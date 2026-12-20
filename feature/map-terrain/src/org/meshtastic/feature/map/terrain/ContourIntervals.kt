@@ -29,15 +29,10 @@ data class ContourIntervalBand(val minorMeters: Float, val indexMeters: Float)
  */
 object ContourIntervals {
 
-    // literal here is one of the table's own values, not a computed quantity; naming each one (Z10_MINOR,
-    // Z10_INDEX, ...) would just relabel the table without adding information, the same tradeoff as the ported
-    // protobuf field numbers in VectorTile.kt.
-    @Suppress("detekt:MagicNumber") // Ported zoom-band lookup table (ContourGenerator.swift:38-58) — every
-    fun forZoom(zoom: Int, metric: Boolean): ContourIntervalBand = when {
-        zoom <= 10 -> if (metric) ContourIntervalBand(500f, 2_500f) else feetBand(minorFeet = 2_000f)
-        zoom <= 12 -> if (metric) ContourIntervalBand(100f, 500f) else feetBand(minorFeet = 500f)
-        zoom <= 14 -> if (metric) ContourIntervalBand(50f, 250f) else feetBand(minorFeet = 200f)
-        else -> if (metric) ContourIntervalBand(20f, 100f) else feetBand(minorFeet = 100f)
+    /** The band for [zoom], in meters, from the metric or the feet family. */
+    fun forZoom(zoom: Int, metric: Boolean): ContourIntervalBand {
+        val band = ZOOM_BANDS.firstOrNull { zoom <= it.maxZoom } ?: FINEST_BAND
+        return if (metric) band.metric else feetBand(band.minorFeet)
     }
 
     private fun feetBand(minorFeet: Float): ContourIntervalBand {
@@ -65,3 +60,12 @@ object ContourIntervals {
     private const val INDEX_MULTIPLIER = 5f
     private const val INDEX_LEVEL_TOLERANCE = 1e-3f
 }
+
+/** One row of the iOS table: the band for zooms up to [maxZoom], in meters and as a feet minor interval. */
+private class ZoomBand(val maxZoom: Int, val metric: ContourIntervalBand, val minorFeet: Float)
+
+private val REGIONAL_BAND = ZoomBand(maxZoom = 10, ContourIntervalBand(500f, 2_500f), minorFeet = 2_000f)
+private val AREA_BAND = ZoomBand(maxZoom = 12, ContourIntervalBand(100f, 500f), minorFeet = 500f)
+private val LOCAL_BAND = ZoomBand(maxZoom = 14, ContourIntervalBand(50f, 250f), minorFeet = 200f)
+private val FINEST_BAND = ZoomBand(maxZoom = Int.MAX_VALUE, ContourIntervalBand(20f, 100f), minorFeet = 100f)
+private val ZOOM_BANDS = listOf(REGIONAL_BAND, AREA_BAND, LOCAL_BAND)

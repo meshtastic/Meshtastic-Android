@@ -14,7 +14,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-@file:Suppress("MagicNumber")
 
 package org.meshtastic.feature.xr
 
@@ -37,7 +36,7 @@ internal class TerrainMeshData(
     val normals: FloatArray,
     val colors: FloatArray,
     val indices: IntArray,
-    val uvs: FloatArray = FloatArray(positions.size / 3 * 2),
+    val uvs: FloatArray = FloatArray(positions.size / VECTOR_COMPONENTS * 2),
 ) {
     val vertexCount: Int
         get() = positions.size / 3
@@ -46,9 +45,11 @@ internal class TerrainMeshData(
     fun vertexBuffer(): ByteBuffer {
         val buffer = ByteBuffer.allocateDirect(vertexCount * BYTES_PER_VERTEX).order(ByteOrder.nativeOrder())
         for (i in 0 until vertexCount) {
-            for (k in 0 until 3) buffer.putFloat(positions[i * 3 + k])
-            for (k in 0 until 3) buffer.putFloat(normals[i * 3 + k])
-            for (k in 0 until 4) buffer.put((colors[i * 4 + k].coerceIn(0f, 1f) * MAX_BYTE).roundToInt().toByte())
+            for (k in 0 until VECTOR_COMPONENTS) buffer.putFloat(positions[i * VECTOR_COMPONENTS + k])
+            for (k in 0 until VECTOR_COMPONENTS) buffer.putFloat(normals[i * VECTOR_COMPONENTS + k])
+            for (k in 0 until RGBA_CHANNELS) {
+                buffer.put((colors[i * RGBA_CHANNELS + k].coerceIn(0f, 1f) * MAX_BYTE).roundToInt().toByte())
+            }
         }
         return buffer.also { it.flip() }
     }
@@ -85,7 +86,7 @@ internal class MeshAccumulator {
     fun quad(c: List<FloatArray>, nx: Float, ny: Float, nz: Float, color: Rgb) {
         val base = count
         c.forEach { vertex(it[0], it[1], it[2], nx, ny, nz, color) }
-        indices.addAll(listOf(base, base + 1, base + 2, base, base + 2, base + 3))
+        indices.addAll(listOf(base, base + 1, base + 2, base, base + 2, base + QUAD_LAST_CORNER))
     }
 
     /** A flat face: [corners] as xyz, filled by [triangles] of corner indices, all facing [nx], [ny], [nz]. */
@@ -121,8 +122,17 @@ internal class MeshAccumulator {
             vertex(0f, bottom, 0f, 0f, -1f, 0f, color)
             vertex(a[0], bottom, a[2], 0f, -1f, 0f, color)
             vertex(b[0], bottom, b[2], 0f, -1f, 0f, color)
-            indices.addAll(listOf(base, base + 1, base + 2, base + 3, base + 4, base + 5))
-            val mid = 2 * PI.toFloat() * (i + 0.5f) / segments
+            indices.addAll(
+                listOf(
+                    base,
+                    base + 1,
+                    base + 2,
+                    base + BOTTOM_CENTER_VERTEX,
+                    base + BOTTOM_A_VERTEX,
+                    base + BOTTOM_B_VERTEX,
+                ),
+            )
+            val mid = 2 * PI.toFloat() * (i + SEGMENT_CENTER) / segments
             quad(listOf(at(i + 1, bottom), at(i, bottom), a, b), cos(mid), 0f, sin(mid), color)
         }
     }
@@ -151,14 +161,14 @@ internal class MeshAccumulator {
     /** Copies a bezel mesh in with one color. */
     fun append(bezel: SpatialBezelMesh, color: Rgb) {
         val base = count
-        for (i in 0 until bezel.positions.size / 3) {
+        for (i in 0 until bezel.positions.size / VECTOR_COMPONENTS) {
             vertex(
-                bezel.positions[i * 3],
-                bezel.positions[i * 3 + 1],
-                bezel.positions[i * 3 + 2],
-                bezel.normals[i * 3],
-                bezel.normals[i * 3 + 1],
-                bezel.normals[i * 3 + 2],
+                bezel.positions[i * VECTOR_COMPONENTS],
+                bezel.positions[i * VECTOR_COMPONENTS + 1],
+                bezel.positions[i * VECTOR_COMPONENTS + 2],
+                bezel.normals[i * VECTOR_COMPONENTS],
+                bezel.normals[i * VECTOR_COMPONENTS + 1],
+                bezel.normals[i * VECTOR_COMPONENTS + 2],
                 color,
             )
         }
@@ -174,15 +184,15 @@ internal class MeshAccumulator {
         for (s in strokes) {
             // Glyph space is x across (-0.3..0.3 of size) and y up (-0.5..0.5 of size).
             fun at(gx: Float, gy: Float): Pair<Float, Float> {
-                val a = (gx - 0.5f) * size * 0.6f
-                val b = (gy - 0.5f) * size
+                val a = (gx - GLYPH_CENTER) * size * GLYPH_WIDTH
+                val b = (gy - GLYPH_CENTER) * size
                 return (cx + rx * a + ux * b) to (cz + rz * a + uz * b)
             }
             val (x0, z0) = at(s[0], s[1])
-            val (x1, z1) = at(s[2], s[3])
+            val (x1, z1) = at(s[2], s[STROKE_END_Y])
             val dx = x1 - x0
             val dz = z1 - z0
-            val length = max(sqrt(dx * dx + dz * dz), 1e-6f)
+            val length = max(sqrt(dx * dx + dz * dz), MIN_LENGTH)
             // Perpendicular, ordered so the quad faces up.
             val px = dz / length * half
             val pz = -dx / length * half
@@ -236,16 +246,16 @@ internal fun terrainMeshData(
     highest: Double,
     textured: Boolean = false,
 ): TerrainMeshData {
-    val count = geometry.positions.size / 3
+    val count = geometry.positions.size / VECTOR_COMPONENTS
     val surface = geometry.columns * geometry.rows
-    val colors = FloatArray(count * 4)
+    val colors = FloatArray(count * RGBA_CHANNELS)
     val span = max(highest - lowest, 1.0)
     for (i in 0 until count) {
         val color =
             if (i >= surface) {
                 SKIRT
             } else {
-                val altitude = geometry.transform.altitude(geometry.positions[i * 3 + 1])
+                val altitude = geometry.transform.altitude(geometry.positions[i * VECTOR_COMPONENTS + 1])
                 val ground =
                     // With an image draped on, it carries the color and the vertex keeps only the light.
                     when {
@@ -253,15 +263,15 @@ internal fun terrainMeshData(
                         altitude <= WATER_LEVEL_METERS -> WATER
                         else -> ramp(((altitude - lowest) / span).toFloat())
                     }
-                val nx = geometry.normals[i * 3]
-                val ny = geometry.normals[i * 3 + 1]
-                val nz = geometry.normals[i * 3 + 2]
+                val nx = geometry.normals[i * VECTOR_COMPONENTS]
+                val ny = geometry.normals[i * VECTOR_COMPONENTS + 1]
+                val nz = geometry.normals[i * VECTOR_COMPONENTS + 2]
                 ground.scaled(bakedLight(nx, ny, nz))
             }
-        colors[i * 4] = color.r
-        colors[i * 4 + 1] = color.g
-        colors[i * 4 + 2] = color.b
-        colors[i * 4 + 3] = 1f
+        colors[i * RGBA_CHANNELS] = color.r
+        colors[i * RGBA_CHANNELS + 1] = color.g
+        colors[i * RGBA_CHANNELS + 2] = color.b
+        colors[i * RGBA_CHANNELS + ALPHA_CHANNEL] = 1f
     }
     // The geometry puts north at v = 1; an image's first row is north, and glTF's v = 0 is that row.
     val source = geometry.textureCoordinates
@@ -269,10 +279,10 @@ internal fun terrainMeshData(
     if (!textured) return TerrainMeshData(geometry.positions, geometry.normals, colors, geometry.indices, uvs)
     // The top alone: the skirt shares the edge's texture coordinates, so an image would run down it in streaks.
     return TerrainMeshData(
-        geometry.positions.copyOf(surface * 3),
-        geometry.normals.copyOf(surface * 3),
-        colors.copyOf(surface * 4),
-        geometry.indices.copyOf(geometry.surfaceTriangleCount * 3),
+        geometry.positions.copyOf(surface * VECTOR_COMPONENTS),
+        geometry.normals.copyOf(surface * VECTOR_COMPONENTS),
+        colors.copyOf(surface * RGBA_CHANNELS),
+        geometry.indices.copyOf(geometry.surfaceTriangleCount * TRIANGLE_CORNERS),
         uvs.copyOf(surface * 2),
     )
 }
@@ -280,21 +290,21 @@ internal fun terrainMeshData(
 /** The table's side in one color, for a terrain whose top is drawn apart with an image on it. */
 internal fun skirtMeshData(geometry: SpatialTerrainGeometry): TerrainMeshData? {
     val surface = geometry.columns * geometry.rows
-    val count = geometry.positions.size / 3 - surface
+    val count = geometry.positions.size / VECTOR_COMPONENTS - surface
     if (count == 0) return null
-    val colors = FloatArray(count * 4)
+    val colors = FloatArray(count * RGBA_CHANNELS)
     for (i in 0 until count) {
-        val at = (surface + i) * 3
+        val at = (surface + i) * VECTOR_COMPONENTS
         val color = SKIRT.scaled(bakedLight(geometry.normals[at], geometry.normals[at + 1], geometry.normals[at + 2]))
-        colors[i * 4] = color.r
-        colors[i * 4 + 1] = color.g
-        colors[i * 4 + 2] = color.b
-        colors[i * 4 + 3] = 1f
+        colors[i * RGBA_CHANNELS] = color.r
+        colors[i * RGBA_CHANNELS + 1] = color.g
+        colors[i * RGBA_CHANNELS + 2] = color.b
+        colors[i * RGBA_CHANNELS + ALPHA_CHANNEL] = 1f
     }
-    val first = geometry.surfaceTriangleCount * 3
+    val first = geometry.surfaceTriangleCount * TRIANGLE_CORNERS
     return TerrainMeshData(
-        geometry.positions.copyOfRange(surface * 3, geometry.positions.size),
-        geometry.normals.copyOfRange(surface * 3, geometry.normals.size),
+        geometry.positions.copyOfRange(surface * VECTOR_COMPONENTS, geometry.positions.size),
+        geometry.normals.copyOfRange(surface * VECTOR_COMPONENTS, geometry.normals.size),
         colors,
         IntArray(geometry.indices.size - first) { geometry.indices[first + it] - surface },
     )
@@ -321,7 +331,7 @@ internal fun bezelMeshData(diskRadius: Float): TerrainMeshData {
     val letterRadius = diskRadius + SpatialWheelLayout.GAP + SpatialWheelLayout.BEZEL_WIDTH / 2
     for (point in SpatialWheelLayout.compassPoints) {
         val p = SpatialWheelLayout.point(letterRadius, point.angle)
-        val len = max(sqrt(p.x * p.x + p.y * p.y), 1e-6f)
+        val len = max(sqrt(p.x * p.x + p.y * p.y), MIN_LENGTH)
         acc.glyph(
             point.letter[0],
             p.x,
@@ -362,9 +372,9 @@ internal fun bakedLight(nx: Float, ny: Float, nz: Float): Float =
     AMBIENT + (1 - AMBIENT) * max(0f, nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2])
 
 private fun ramp(t: Float): Rgb = when {
-    t < 0.35f -> LOWLAND.mix(MIDLAND, t / 0.35f)
-    t < 0.75f -> MIDLAND.mix(HIGHLAND, (t - 0.35f) / 0.4f)
-    else -> HIGHLAND.mix(PEAK, (t - 0.75f) / 0.25f)
+    t < LOWLAND_TOP -> LOWLAND.mix(MIDLAND, t / LOWLAND_TOP)
+    t < MIDLAND_TOP -> MIDLAND.mix(HIGHLAND, (t - LOWLAND_TOP) / MIDLAND_SPAN)
+    else -> HIGHLAND.mix(PEAK, (t - MIDLAND_TOP) / HIGHLAND_SPAN)
 }
 
 private const val WATER_LEVEL_METERS = 0.5
@@ -391,3 +401,20 @@ private val BEZEL = Rgb(0.16f, 0.17f, 0.2f)
 private val KNOB = Rgb(0.7f, 0.72f, 0.76f)
 private val LETTER = Rgb(0.92f, 0.92f, 0.94f)
 private val NORTH = Rgb(0.95f, 0.45f, 0.2f)
+private const val VECTOR_COMPONENTS = 3
+private const val TRIANGLE_CORNERS = 3
+private const val RGBA_CHANNELS = 4
+private const val ALPHA_CHANNEL = 3
+private const val QUAD_LAST_CORNER = 3
+private const val BOTTOM_CENTER_VERTEX = 3
+private const val BOTTOM_A_VERTEX = 4
+private const val BOTTOM_B_VERTEX = 5
+private const val SEGMENT_CENTER = 0.5f
+private const val GLYPH_CENTER = 0.5f
+private const val GLYPH_WIDTH = 0.6f
+private const val STROKE_END_Y = 3
+private const val MIN_LENGTH = 1e-6f
+private const val LOWLAND_TOP = 0.35f
+private const val MIDLAND_TOP = 0.75f
+private const val MIDLAND_SPAN = 0.4f
+private const val HIGHLAND_SPAN = 0.25f

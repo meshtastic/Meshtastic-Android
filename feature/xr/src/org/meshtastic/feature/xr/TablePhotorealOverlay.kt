@@ -40,6 +40,9 @@ import androidx.xr.scenecore.Entity
 import androidx.xr.scenecore.GltfModel
 import androidx.xr.scenecore.GltfModelEntity
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -65,6 +68,7 @@ import org.meshtastic.feature.map.terrain.tiles3d.TilesetTraversal
 import org.meshtastic.feature.map.terrain.tiles3d.isTilesetUrl
 import org.meshtastic.feature.map.terrain.tiles3d.tableTargetError
 import org.meshtastic.feature.map.terrain.tiles3d.tileCachePolicy
+import org.meshtastic.feature.xr.di.rememberXrAccessors
 import org.meshtastic.feature.xr.scene.loadGltfOrNull
 import org.meshtastic.feature.xr.scene.releaseEntity
 import org.meshtastic.feature.xr.scene.toQuaternion
@@ -75,7 +79,9 @@ import meshtasticandroid.feature.xr.generated.resources.Res as XrRes
 /**
  * Where the google app hands the table its Maps API key; null, the chip hidden, in foss or with the placeholder key.
  */
-object PhotorealFeed {
+@SingleIn(AppScope::class)
+@Inject
+class PhotorealFeed {
     val key = MutableStateFlow<String?>(null)
 
     /** `X-Android-Package` and `X-Android-Cert`, which an Android-restricted key needs on a REST request. */
@@ -86,7 +92,7 @@ object PhotorealFeed {
 internal object TablePhotorealOverlay : TableOverlay {
     @Composable
     override fun parts(): TableOverlayParts {
-        val key by PhotorealFeed.key.collectAsStateWithLifecycle()
+        val key by rememberXrAccessors().photorealFeed.key.collectAsStateWithLifecycle()
         var on by remember { mutableStateOf(false) }
         var credits by remember { mutableStateOf("") }
         var failed by remember { mutableStateOf(false) }
@@ -148,7 +154,7 @@ private fun PhotorealTiles(
 ) {
     val credits by rememberUpdatedState(onCredits)
     val failed by rememberUpdatedState(onFail)
-    val headers by PhotorealFeed.appHeaders.collectAsStateWithLifecycle()
+    val headers by rememberXrAccessors().photorealFeed.appHeaders.collectAsStateWithLifecycle()
     val loader = remember(apiKey, headers) { PhotorealLoader(apiKey, headers) }
     DisposableEffect(loader) { onDispose { loader.close() } }
     LaunchedEffect(ground, loader) {

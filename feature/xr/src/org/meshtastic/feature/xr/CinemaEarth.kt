@@ -36,6 +36,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.feature.map.terrain.cinema.CinemaEarthSide
+import org.meshtastic.feature.map.terrain.cinema.CinemaGlobe
 import org.meshtastic.feature.map.terrain.cinema.CinemaOrbit
 import org.meshtastic.feature.map.terrain.cinema.CinemaOrbitSettings
 import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.NANOS_PER_SECOND
@@ -109,7 +110,7 @@ private fun earthParts(dir: File, side: CinemaEarthSide): EarthParts? {
         cover?.let(::cloudImage)?.let {
             roomGlb(sphereMesh(CinemaOrbit.cloudRadius), RoomMaterial(base = GlbImage(it, PNG), blend = true))
         }
-    val glow = CinemaOrbit.airGlow(side)
+    val glow = CinemaGlobe.airGlow(side)
     val airGlb =
         roomGlb(
             sphereMesh(CinemaOrbit.airRadius),
@@ -119,7 +120,7 @@ private fun earthParts(dir: File, side: CinemaEarthSide): EarthParts? {
 }
 
 private fun sphereMesh(radius: Float): TerrainMeshData {
-    val globe = CinemaOrbit.sphere(radius)
+    val globe = CinemaGlobe.sphere(radius)
     val white = FloatArray(globe.positions.size / XYZ * RGBA) { 1f }
     // glTF's v runs down from the image top; the shared helper's runs up from the south.
     val flipped =

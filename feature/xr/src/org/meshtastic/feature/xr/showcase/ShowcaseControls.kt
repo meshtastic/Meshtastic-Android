@@ -63,8 +63,9 @@ import org.meshtastic.core.resources.xr_showcase_title
 import org.meshtastic.core.ui.icon.KeyboardArrowLeft
 import org.meshtastic.core.ui.icon.KeyboardArrowRight
 import org.meshtastic.core.ui.icon.MeshtasticIcons
-import org.meshtastic.feature.node.showcase.ShowcaseModelCard
-import org.meshtastic.feature.node.showcase.ShowcaseModelCardState
+import org.meshtastic.core.ui.showcase.ShowcaseModelCard
+import org.meshtastic.core.ui.showcase.ShowcaseModelCardState
+import org.meshtastic.feature.xr.rememberFollowingSliderState
 
 /** The node picked on the rack, as its card shows it. */
 internal data class ShowcaseNodeCard(val id: Long, val name: String, val isOnline: Boolean)
@@ -154,7 +155,8 @@ private fun Settings(model: ShowcaseControlsModel, actions: ShowcaseControlsActi
         SettingsRow(model, actions)
         model.dim?.let { dim ->
             Text(stringResource(Res.string.xr_showcase_dim), style = MaterialTheme.typography.labelLarge)
-            Slider(value = dim, onValueChange = actions.onDim, modifier = Modifier.heightIn(min = TARGET))
+            val state = rememberFollowingSliderState(value = dim)
+            Slider(state = state, onValueChange = actions.onDim, modifier = Modifier.heightIn(min = TARGET))
         }
     }
 }

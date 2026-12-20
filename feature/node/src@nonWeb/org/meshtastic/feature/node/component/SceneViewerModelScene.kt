@@ -24,7 +24,7 @@ import io.github.sceneview.compose.Lighting
 import io.github.sceneview.compose.ModelSource
 import io.github.sceneview.compose.SceneViewer
 import io.github.sceneview.compose.rememberCameraState
-import org.meshtastic.feature.node.model.GlbBounds
+import org.meshtastic.core.ui.devicemodel.GlbBounds
 
 private const val SUN_LUX = 40_000f
 

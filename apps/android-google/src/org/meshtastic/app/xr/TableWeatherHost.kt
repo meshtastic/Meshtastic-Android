@@ -52,6 +52,7 @@ class TableWeatherHost(
     networkRepository: NetworkRepository,
     private val layers: MapLayersManager,
     private val dispatchers: CoroutineDispatchers,
+    private val weatherFeed: TableWeatherFeed,
     scope: ApplicationCoroutineScope,
 ) : TableWeatherSource {
     private val radarSource = SpatialRadarSource(client, ::decodePng, TableRadarSmoothing::smooth)
@@ -64,7 +65,7 @@ class TableWeatherHost(
 
     /** Hands this to the 3D table. */
     fun start() {
-        TableWeatherFeed.source.value = this
+        weatherFeed.source.value = this
     }
 
     override fun radar(frame: SpatialFrame): Flow<RadarRaster?> = radarSource.radarUpdates(frame).flowOn(dispatchers.io)

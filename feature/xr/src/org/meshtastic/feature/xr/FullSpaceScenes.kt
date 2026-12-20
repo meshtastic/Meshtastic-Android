@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.xr.compose.platform.LocalSession
 import org.meshtastic.core.navigation.PanelHost
+import org.meshtastic.feature.xr.di.rememberXrAccessors
 import org.meshtastic.feature.xr.showcase.ShowcaseScene
 
 /**
@@ -48,7 +49,8 @@ internal fun FullSpaceScenes(inputs: SpatialShellInputs, state: FullSpaceState, 
 /** The terrain table in front of the panel while the map is shown, on made-up nodes when a debug switch asks. */
 @Composable
 private fun TerrainMapScene(inputs: SpatialShellInputs, state: FullSpaceState) {
-    val rooftop by RooftopFeed.focus.collectAsStateWithLifecycle()
+    val rooftopFeed = rememberXrAccessors().rooftopFeed
+    val rooftop by rooftopFeed.focus.collectAsStateWithLifecycle()
     LaunchedEffect(rooftop) { if (rooftop != null) state.mapShown = true }
     if (!state.mapShown) return
     val made = if (state.openAtLaunch) debugNodes() else null
@@ -68,6 +70,6 @@ private fun TerrainMapScene(inputs: SpatialShellInputs, state: FullSpaceState) {
         meshLinks = if (made == null) inputs.meshLinks else emptyList(),
         cards = if (made == null) inputs.cards else null,
         focusPoint = rooftop,
-        onFocusPoint = { RooftopFeed.focus.value = null },
+        onFocusPoint = { rooftopFeed.focus.value = null },
     )
 }

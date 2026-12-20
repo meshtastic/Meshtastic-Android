@@ -35,13 +35,13 @@ import androidx.xr.scenecore.PlaneOrientation
 import androidx.xr.scenecore.PlaneSemanticType
 import kotlinx.coroutines.awaitCancellation
 import org.meshtastic.core.model.DeviceHardware
-import org.meshtastic.feature.node.model.GlbBounds
-import org.meshtastic.feature.node.showcase.ShowcaseCatalog
-import org.meshtastic.feature.node.showcase.ShowcaseDisplayRow
-import org.meshtastic.feature.node.showcase.ShowcaseItem
-import org.meshtastic.feature.node.showcase.ShowcaseModelCardState
-import org.meshtastic.feature.node.showcase.ShowcaseRoomGeometry
-import org.meshtastic.feature.node.showcase.ShowcaseVec3
+import org.meshtastic.core.ui.devicemodel.GlbBounds
+import org.meshtastic.core.ui.showcase.ShowcaseCatalog
+import org.meshtastic.core.ui.showcase.ShowcaseDisplayRow
+import org.meshtastic.core.ui.showcase.ShowcaseItem
+import org.meshtastic.core.ui.showcase.ShowcaseModelCardState
+import org.meshtastic.core.ui.showcase.ShowcaseRoomGeometry
+import org.meshtastic.core.ui.showcase.ShowcaseVec3
 import org.meshtastic.feature.xr.scene.loadGltfOrNull
 import org.meshtastic.feature.xr.scene.mainExecutor
 import org.meshtastic.feature.xr.scene.releaseEntity
@@ -76,7 +76,7 @@ internal fun ShowcaseModels(
                 val row = ShowcaseDisplayRow(table, length = room.rowLength)
                 val pose = room.anchors.poses.getValue(table)
                 val spots = row.place(pose, loaded.map { it.width })
-                loaded.zip(spots) { model, spot ->
+                loaded.zip(spots).forEach { (model, spot) ->
                     val card = { cardFor(model.item, hardware, latest) }
                     model.entity =
                         stand(session, room.root, model, spot, pose.toPose().rotation, executor) {

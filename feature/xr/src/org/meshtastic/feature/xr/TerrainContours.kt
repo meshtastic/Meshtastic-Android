@@ -14,7 +14,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-@file:Suppress("MagicNumber")
 
 package org.meshtastic.feature.xr
 
@@ -179,7 +178,7 @@ internal object TerrainContours {
                 .map { Piece(at(it.start), at(it.endInclusive), normal, edges) }
         }
 
-        private fun at(t: Float) = FloatArray(3) { from[it] + (to[it] - from[it]) * t }
+        private fun at(t: Float) = FloatArray(VECTOR_COMPONENTS) { from[it] + (to[it] - from[it]) * t }
     }
 
     /** The drawn top of the terrain, without its skirt, with each vertex's height in meters. */
@@ -192,7 +191,7 @@ internal object TerrainContours {
         val lowest = altitudes.minOrNull() ?: 0.0
         val highest = altitudes.maxOrNull() ?: 0.0
 
-        private fun altitude(triangle: Int, corner: Int) = altitudes[indices[triangle * 3 + corner]]
+        private fun altitude(triangle: Int, corner: Int) = altitudes[indices[triangle * TRIANGLE_CORNERS + corner]]
 
         /** The finest spacing that keeps the relief to [MAX_LINES] lines and the lines to [triangleBudget]. */
         fun fittedSpacing(units: ContourUnits, triangleBudget: Int): Double {
@@ -217,30 +216,34 @@ internal object TerrainContours {
         fun cut(triangle: Int, level: Double): Piece? {
             val ends = ArrayList<FloatArray>(2)
             val edges = ArrayList<Long>(2)
-            for (corner in 0 until 3) {
-                val p = indices[triangle * 3 + corner]
-                val q = indices[triangle * 3 + (corner + 1) % 3]
+            for (corner in 0 until TRIANGLE_CORNERS) {
+                val p = indices[triangle * TRIANGLE_CORNERS + corner]
+                val q = indices[triangle * TRIANGLE_CORNERS + (corner + 1) % TRIANGLE_CORNERS]
                 if ((altitudes[p] >= level) == (altitudes[q] >= level)) continue
                 // From the lower index, so the triangle across this edge works out the very same point.
                 val lo = min(p, q)
                 val hi = max(p, q)
                 val t = ((level - altitudes[lo]) / (altitudes[hi] - altitudes[lo])).toFloat()
-                ends += FloatArray(3) { positions[lo * 3 + it] + (positions[hi * 3 + it] - positions[lo * 3 + it]) * t }
+                ends +=
+                    FloatArray(VECTOR_COMPONENTS) {
+                        val from = positions[lo * VECTOR_COMPONENTS + it]
+                        from + (positions[hi * VECTOR_COMPONENTS + it] - from) * t
+                    }
                 edges += lo.toLong() * altitudes.size + hi
             }
             return if (ends.size == 2) Piece(ends[0], ends[1], normal(triangle), edges.toLongArray()) else null
         }
 
         private fun normal(triangle: Int): FloatArray {
-            val a = indices[triangle * 3] * 3
-            val b = indices[triangle * 3 + 1] * 3
-            val c = indices[triangle * 3 + 2] * 3
-            val u = FloatArray(3) { positions[b + it] - positions[a + it] }
-            val v = FloatArray(3) { positions[c + it] - positions[a + it] }
+            val a = indices[triangle * TRIANGLE_CORNERS] * VECTOR_COMPONENTS
+            val b = indices[triangle * TRIANGLE_CORNERS + 1] * VECTOR_COMPONENTS
+            val c = indices[triangle * TRIANGLE_CORNERS + 2] * VECTOR_COMPONENTS
+            val u = FloatArray(VECTOR_COMPONENTS) { positions[b + it] - positions[a + it] }
+            val v = FloatArray(VECTOR_COMPONENTS) { positions[c + it] - positions[a + it] }
             val n = cross(u, v)
             val length = max(sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]), SHORTEST)
             val up = if (n[1] < 0) -length else length
-            return FloatArray(3) { n[it] / up }
+            return FloatArray(VECTOR_COMPONENTS) { n[it] / up }
         }
     }
 
@@ -254,28 +257,29 @@ internal object TerrainContours {
 
         /** A strip [halfWidth] each side of the piece, lying in its triangle's plane and facing up from it. */
         fun ribbon(piece: Piece, halfWidth: Float, color: Rgb) {
-            val along = FloatArray(3) { piece.to[it] - piece.from[it] }
+            val along = FloatArray(VECTOR_COMPONENTS) { piece.to[it] - piece.from[it] }
             val length = sqrt(along[0] * along[0] + along[1] * along[1] + along[2] * along[2])
             if (length < SHORTEST) return
-            for (i in 0 until 3) along[i] /= length
+            for (i in 0 until VECTOR_COMPONENTS) along[i] /= length
             val n = piece.normal
             val side = cross(n, along)
             // Counter-clockwise seen from above the triangle: along the line, then across it.
             val ends = listOf(piece.from, piece.to, piece.to, piece.from)
-            for (corner in 0 until 4) {
+            for (corner in 0 until QUAD_CORNERS) {
                 val across = if (corner < 2) -halfWidth else halfWidth
-                val v = count * 4 + corner
-                for (i in 0 until 3) {
-                    positions[v * 3 + i] = ends[corner][i] + side[i] * across + n[i] * LIFT
-                    normals[v * 3 + i] = n[i]
+                val v = count * QUAD_CORNERS + corner
+                for (i in 0 until VECTOR_COMPONENTS) {
+                    positions[v * VECTOR_COMPONENTS + i] = ends[corner][i] + side[i] * across + n[i] * LIFT
+                    normals[v * VECTOR_COMPONENTS + i] = n[i]
                 }
-                colors[v * 4] = color.r
-                colors[v * 4 + 1] = color.g
-                colors[v * 4 + 2] = color.b
-                colors[v * 4 + 3] = 1f
+                colors[v * RGBA_CHANNELS] = color.r
+                colors[v * RGBA_CHANNELS + 1] = color.g
+                colors[v * RGBA_CHANNELS + 2] = color.b
+                colors[v * RGBA_CHANNELS + ALPHA_CHANNEL] = 1f
             }
-            val base = count * 4
-            intArrayOf(base, base + 1, base + 2, base, base + 2, base + 3).copyInto(indices, count * 6)
+            val base = count * QUAD_CORNERS
+            intArrayOf(base, base + 1, base + 2, base, base + 2, base + QUAD_LAST_CORNER)
+                .copyInto(indices, count * QUAD_INDEX_COUNT)
             count++
         }
 
@@ -283,10 +287,10 @@ internal object TerrainContours {
             null
         } else {
             TerrainMeshData(
-                positions.copyOf(count * 12),
-                normals.copyOf(count * 12),
-                colors.copyOf(count * 16),
-                indices.copyOf(count * 6),
+                positions.copyOf(count * QUAD_VECTOR_FLOATS),
+                normals.copyOf(count * QUAD_VECTOR_FLOATS),
+                colors.copyOf(count * QUAD_COLOR_FLOATS),
+                indices.copyOf(count * QUAD_INDEX_COUNT),
             )
         }
     }
@@ -294,3 +298,13 @@ internal object TerrainContours {
     private fun cross(u: FloatArray, v: FloatArray) =
         floatArrayOf(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
 }
+
+private const val TRIANGLE_CORNERS = 3
+private const val VECTOR_COMPONENTS = 3
+private const val RGBA_CHANNELS = 4
+private const val ALPHA_CHANNEL = 3
+private const val QUAD_CORNERS = 4
+private const val QUAD_LAST_CORNER = 3
+private const val QUAD_VECTOR_FLOATS = 12
+private const val QUAD_COLOR_FLOATS = 16
+private const val QUAD_INDEX_COUNT = 6

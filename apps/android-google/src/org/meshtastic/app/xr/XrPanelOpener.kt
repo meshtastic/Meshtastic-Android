@@ -35,11 +35,11 @@ import org.meshtastic.feature.xr.windowIntent
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class, replaces = [DefaultPanelOpener::class])
 @Inject
-class XrPanelOpener(private val application: Application) : PanelOpener {
-    override val canOpen: State<Boolean> = XrSpace.session
+class XrPanelOpener(private val application: Application, private val xrSpace: XrSpace) : PanelOpener {
+    override val canOpen: State<Boolean> = xrSpace.session
 
     override fun open(target: PanelTarget) {
-        val placement = placementFor(target, XrSpace.fullSpace.value)
+        val placement = placementFor(target, xrSpace.fullSpace.value)
         if (placement == PanelPlacement.DOCKED_PANEL) {
             PanelHost.docked.open(target)
         } else {

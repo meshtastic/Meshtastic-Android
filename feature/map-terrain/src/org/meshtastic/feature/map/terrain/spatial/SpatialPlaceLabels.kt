@@ -14,7 +14,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-@file:Suppress("MagicNumber")
 
 package org.meshtastic.feature.map.terrain.spatial
 
@@ -94,18 +93,18 @@ object SpatialPlaceLabels {
 
     /** The size, weight and case each kind is printed in. */
     fun style(kind: PlaceKind): PlaceStyle = when (kind) {
-        PlaceKind.Region -> PlaceStyle(13f, uppercase = true, kernPoints = 2f)
-        PlaceKind.City -> PlaceStyle(15f, weight = 600)
-        PlaceKind.Town -> PlaceStyle(13f, weight = 500)
-        PlaceKind.Water -> PlaceStyle(12f, italic = true, kernPoints = 0.5f)
-        PlaceKind.Village -> PlaceStyle(11.5f)
-        PlaceKind.Suburb -> PlaceStyle(11f, weight = 500, uppercase = true, kernPoints = 1.2f)
-        PlaceKind.Neighborhood -> PlaceStyle(10f, weight = 500, uppercase = true, kernPoints = 1f)
+        PlaceKind.Region -> PlaceStyle(REGION_POINTS, uppercase = true, kernPoints = 2f)
+        PlaceKind.City -> PlaceStyle(CITY_POINTS, weight = 600)
+        PlaceKind.Town -> PlaceStyle(TOWN_POINTS, weight = 500)
+        PlaceKind.Water -> PlaceStyle(WATER_POINTS, italic = true, kernPoints = 0.5f)
+        PlaceKind.Village -> PlaceStyle(VILLAGE_POINTS)
+        PlaceKind.Suburb -> PlaceStyle(SUBURB_POINTS, weight = 500, uppercase = true, kernPoints = 1.2f)
+        PlaceKind.Neighborhood -> PlaceStyle(NEIGHBORHOOD_POINTS, weight = 500, uppercase = true, kernPoints = 1f)
     }
 
     /** The 2D map zoom that draws [bounds] [canvasPoints] wide: a name shows when its `min_zoom` is at most this. */
     fun styleZoom(bounds: GeoBounds, canvasPoints: Float = CANVAS_POINTS): Double {
-        val lonSpan = max(bounds.east - bounds.west, 1e-9)
+        val lonSpan = max(bounds.east - bounds.west, MIN_LON_SPAN_DEGREES)
         return log2(canvasPoints / TILE_POINTS * FULL_TURN / lonSpan)
     }
 
@@ -155,3 +154,12 @@ object SpatialPlaceLabels {
         abs(centerX - other.centerX) < (width + other.width) / 2 + 2 * PADDING &&
             abs(centerY - other.centerY) < (height + other.height) / 2 + 2 * PADDING
 }
+
+private const val REGION_POINTS = 13f
+private const val CITY_POINTS = 15f
+private const val TOWN_POINTS = 13f
+private const val WATER_POINTS = 12f
+private const val VILLAGE_POINTS = 11.5f
+private const val SUBURB_POINTS = 11f
+private const val NEIGHBORHOOD_POINTS = 10f
+private const val MIN_LON_SPAN_DEGREES = 1e-9

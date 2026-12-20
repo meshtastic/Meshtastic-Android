@@ -179,10 +179,10 @@ class DeskAnchor(
         val made = space ?: return
         val parent = home ?: return
         val pose = table.transformPoseTo(Pose.Identity, parent)
-        val scale = table.getScale(Space.REAL_WORLD)
+        val scale = table.getScale(Space.ACTIVITY)
         table.parent = parent
         table.setPose(pose)
-        table.setScale(scale, Space.REAL_WORLD)
+        table.setScale(scale, Space.ACTIVITY)
         space = null
         liftedFrom = record
         release(made)
@@ -263,18 +263,18 @@ class DeskAnchor(
         val tablePose = table.transformPoseTo(Pose.Identity, session.scene.perceptionSpace)
         val planes = Plane.subscribe(session).value.toList()
         if (!nearest) return planes.firstNotNullOfOrNull { anchorOn(it, tablePose) }
-        val radius = table.getScale(Space.REAL_WORLD) * TABLE_DISK_RADIUS
+        val radius = table.getScale(Space.ACTIVITY) * TABLE_DISK_RADIUS
         val reaches = planes.map { reachOf(it, tablePose, radius) }
         return nearestDesk(reaches)?.let { i -> reaches[i]?.let { anchorAt(planes[i], tablePose, it.spot) } }
     }
 
     private fun attach(anchor: Anchor) {
         val made = AnchorSpace.create(session, anchor)
-        val scale = table.getScale(Space.REAL_WORLD)
+        val scale = table.getScale(Space.ACTIVITY)
         home = home ?: table.parent
         table.parent = made
         table.setPose(Pose.Identity)
-        table.setScale(scale, Space.REAL_WORLD)
+        table.setScale(scale, Space.ACTIVITY)
         space = made
     }
 
@@ -384,5 +384,6 @@ private suspend fun persistAnchor(anchor: Anchor): UUID? = try {
 private fun unpersistAnchor(session: Session, uuid: String) {
     // Teardown: an anchor the system no longer has is already gone.
     runCatching { Anchor.unpersist(session, UUID.fromString(uuid)) }
-        .onFailure { Logger.w(it) { "Desk anchor was already gone" } }
+        .exceptionOrNull()
+        ?.let { Logger.w(it) { "Desk anchor was already gone" } }
 }

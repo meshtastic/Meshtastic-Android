@@ -36,13 +36,13 @@ import androidx.xr.scenecore.SpatialCapability
 import androidx.xr.scenecore.scene
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.model.DeviceLink
+import org.meshtastic.core.ui.showcase.ShowcaseModelCardState
+import org.meshtastic.core.ui.showcase.ShowcasePose
+import org.meshtastic.core.ui.showcase.ShowcaseRoomGeometry
+import org.meshtastic.core.ui.showcase.ShowcaseVec3
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
-import org.meshtastic.feature.node.showcase.ShowcaseModelCardState
-import org.meshtastic.feature.node.showcase.ShowcasePose
-import org.meshtastic.feature.node.showcase.ShowcaseRoomGeometry
-import org.meshtastic.feature.node.showcase.ShowcaseVec3
+import org.meshtastic.feature.xr.di.rememberXrAccessors
 import org.meshtastic.feature.xr.passthroughOpacity
-import org.meshtastic.feature.xr.passthroughStep
 import org.meshtastic.feature.xr.rememberSceneUnderstandingGrant
 import kotlin.math.PI
 
@@ -129,6 +129,7 @@ fun ShowcaseScene(source: ShowcaseSource, onClose: () -> Unit) {
 /** Hides or shows the app's main panel and dims passthrough; leaving restores the panel and the orbiter's step. */
 @Composable
 private fun ShowcaseWindowAndLight(session: Session, room: ShowcaseRoom, choices: ShowcaseChoices) {
+    val passthrough = rememberXrAccessors().passthroughStep.step
     LaunchedEffect(room.onRealSurfaces) { choices.dim = if (room.onRealSurfaces) 0f else 1f }
     DisposableEffect(session, choices.appShown) {
         session.scene.mainPanelEntity.setEnabled(choices.appShown)
@@ -139,7 +140,7 @@ private fun ShowcaseWindowAndLight(session: Session, room: ShowcaseRoom, choices
         if (SpatialCapability.PASSTHROUGH_CONTROL in session.scene.spatialCapabilities) {
             environment.preferredPassthroughOpacity = 1f - choices.dim
         }
-        onDispose { environment.preferredPassthroughOpacity = passthroughOpacity(passthroughStep.value) }
+        onDispose { environment.preferredPassthroughOpacity = passthroughOpacity(passthrough.value) }
     }
 }
 

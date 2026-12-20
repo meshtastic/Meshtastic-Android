@@ -41,6 +41,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
@@ -49,12 +52,14 @@ import org.meshtastic.core.resources.xr_room_orbit_speed
 import org.meshtastic.feature.map.terrain.cinema.CinemaEarthSide
 import org.meshtastic.feature.map.terrain.cinema.CinemaOrbit
 import org.meshtastic.feature.map.terrain.cinema.CinemaOrbitSettings
+import org.meshtastic.feature.xr.di.rememberXrAccessors
 
 /** The orbit settings for the space station: the panel's side and speed, still with the system's Reduce Motion. */
 @Composable
 internal fun rememberCinemaOrbitSettings(): CinemaOrbitSettings {
-    val side by CinemaOrbitChoice.side.collectAsStateWithLifecycle()
-    val speed by CinemaOrbitChoice.speed.collectAsStateWithLifecycle()
+    val choice = rememberXrAccessors().cinemaOrbitChoice
+    val side by choice.side.collectAsStateWithLifecycle()
+    val speed by choice.speed.collectAsStateWithLifecycle()
     val reduceMotion = rememberReduceMotion()
     return remember(side, speed, reduceMotion) {
         CinemaOrbitSettings(side, CinemaOrbit.speed(speed), reduceMotion)
@@ -89,24 +94,28 @@ private fun animationsOff(resolver: ContentResolver): Boolean =
 /** Night side on or off and the orbit's speed, for the orbiter while the space station is shown. */
 @Composable
 internal fun CinemaOrbitControls() {
-    val side by CinemaOrbitChoice.side.collectAsStateWithLifecycle()
-    val speed by CinemaOrbitChoice.speed.collectAsStateWithLifecycle()
+    val choice = rememberXrAccessors().cinemaOrbitChoice
+    val side by choice.side.collectAsStateWithLifecycle()
+    val speed by choice.speed.collectAsStateWithLifecycle()
     val speedLabel = stringResource(Res.string.xr_room_orbit_speed)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(
             selected = side == CinemaEarthSide.NIGHT,
             onClick = {
-                CinemaOrbitChoice.side.value =
-                    if (side == CinemaEarthSide.NIGHT) CinemaEarthSide.DAY else CinemaEarthSide.NIGHT
+                choice.side.value = if (side == CinemaEarthSide.NIGHT) CinemaEarthSide.DAY else CinemaEarthSide.NIGHT
             },
             label = { Text(stringResource(Res.string.xr_room_orbit_night)) },
             modifier = Modifier.heightIn(min = XrTargetSize),
         )
+        val state =
+            rememberFollowingSliderState(
+                value = speed.toFloat(),
+                valueRange = 1f..CinemaOrbit.MAXIMUM_SPEED.toFloat(),
+                steps = CinemaOrbit.MAXIMUM_SPEED - 2,
+            )
         Slider(
-            value = speed.toFloat(),
-            onValueChange = { CinemaOrbitChoice.speed.value = CinemaOrbit.speed(it.toInt()) },
-            valueRange = 1f..CinemaOrbit.MAXIMUM_SPEED.toFloat(),
-            steps = CinemaOrbit.MAXIMUM_SPEED - 2,
+            state = state,
+            onValueChange = { choice.speed.value = CinemaOrbit.speed(it.toInt()) },
             modifier = Modifier.width(SLIDER_WIDTH).semantics { contentDescription = speedLabel },
         )
     }
@@ -115,7 +124,9 @@ internal fun CinemaOrbitControls() {
 private val SLIDER_WIDTH = 200.dp
 
 /** The space station panel's orbit choices: which side of Earth is under the cupola, and how fast it turns. */
-internal object CinemaOrbitChoice {
+@SingleIn(AppScope::class)
+@Inject
+class CinemaOrbitChoice {
     val side = MutableStateFlow(CinemaEarthSide.DAY)
     val speed = MutableStateFlow(1)
 }

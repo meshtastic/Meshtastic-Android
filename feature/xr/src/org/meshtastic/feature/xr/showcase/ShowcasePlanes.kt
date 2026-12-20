@@ -28,7 +28,7 @@ import androidx.xr.scenecore.Entity
 import androidx.xr.scenecore.scene
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
-import org.meshtastic.feature.node.showcase.ShowcaseVec3
+import org.meshtastic.core.ui.showcase.ShowcaseVec3
 import org.meshtastic.feature.xr.SceneUnderstandingGrant
 import kotlin.math.atan2
 import kotlin.time.Duration.Companion.seconds

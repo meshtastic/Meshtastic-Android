@@ -24,6 +24,7 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialModelTransform
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
 import org.meshtastic.feature.map.terrain.spatial.Vec3
+import org.meshtastic.feature.map.terrain.spatial.terrainHit
 import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -38,7 +39,7 @@ class TerrainLineOfSightTest {
 
     @Test
     fun `flat profile has physical distances bulge and Fresnel radius regardless of display exaggeration`() {
-        val profile = linkProfile(ground(), west, east, 100.0, 100.0, 915.0)
+        val profile = linkProfile(ground(), LinkEnd(west, 100.0), LinkEnd(east, 100.0), 915.0)
         val middle = profile.samples[profile.samples.size / 2]
         val distance = profile.distanceMeters
         assertEquals(1335.84, distance, 0.1)
@@ -52,18 +53,18 @@ class TerrainLineOfSightTest {
 
     @Test
     fun `low antennas lose Fresnel clearance before losing line of sight`() {
-        val profile = linkProfile(ground(), west, east, 2.0, 2.0, 915.0)
+        val profile = linkProfile(ground(), LinkEnd(west, 2.0), LinkEnd(east, 2.0), 915.0)
         assertEquals(LinkVerdict.Marginal, profile.verdict)
         assertTrue(profile.worst.clearance > 0)
         assertTrue(profile.worst.fraction < 0.6)
-        assertEquals(LinkVerdict.Blocked, linkProfile(ground(), west, east, 0.0, 0.0, 915.0).verdict)
+        assertEquals(LinkVerdict.Blocked, linkProfile(ground(), LinkEnd(west, 0.0), LinkEnd(east, 0.0), 915.0).verdict)
     }
 
     @Test
     fun `ridge blocks link and reversing endpoints preserves verdict`() {
         val terrain = ground(ridge = 200f)
-        val profile = linkProfile(terrain, west, east, 10.0, 20.0, 915.0)
-        val reverse = linkProfile(terrain, east, west, 20.0, 10.0, 915.0)
+        val profile = linkProfile(terrain, LinkEnd(west, 10.0), LinkEnd(east, 20.0), 915.0)
+        val reverse = linkProfile(terrain, LinkEnd(east, 20.0), LinkEnd(west, 10.0), 915.0)
         assertEquals(LinkVerdict.Blocked, profile.verdict)
         assertEquals(profile.verdict, reverse.verdict)
         assertEquals(profile.distanceMeters, reverse.distanceMeters, 1e-5)
@@ -78,19 +79,21 @@ class TerrainLineOfSightTest {
         val grid = SpatialHeightGrid(columns, rows, heights, BooleanArray(heights.size) { true }, 0f, 20f)
         val frame = SpatialFrame(GeoBounds(south = -0.01, west = -0.01, north = 0.01, east = 0.01))
         val terrain = SpatialTerrainGeometry(grid, SpatialModelTransform(frame, 0.0, 20.0))
-        val profile = linkProfile(terrain, west, east, 10.0, 10.0, 915.0)
+        val profile = linkProfile(terrain, LinkEnd(west, 10.0), LinkEnd(east, 10.0), 915.0)
         assertEquals(LinkVerdict.Blocked, profile.verdict)
     }
 
     @Test
     fun `coincident antennas have a finite profile and invalid parameters fail explicitly`() {
-        val profile = linkProfile(ground(), west, west, 2.0, 2.0, 915.0)
+        val profile = linkProfile(ground(), LinkEnd(west, 2.0), LinkEnd(west, 2.0), 915.0)
         assertEquals(0.0, profile.distanceMeters)
         assertTrue(profile.samples.all { it.radius == 0.0 && it.line.isFinite() })
         assertEquals(LinkVerdict.Clear, profile.verdict)
         assertEquals(LinkVerdict.Blocked, ProfileSample(0.0, 5.0, 4.0, 0.0).verdict)
-        assertFailsWith<IllegalArgumentException> { linkProfile(ground(), west, east, 2.0, 2.0, 0.0) }
-        assertFailsWith<IllegalArgumentException> { linkProfile(ground(), west, east, 2.0, 2.0, 915.0, count = 0) }
+        assertFailsWith<IllegalArgumentException> { linkProfile(ground(), LinkEnd(west, 2.0), LinkEnd(east, 2.0), 0.0) }
+        assertFailsWith<IllegalArgumentException> {
+            linkProfile(ground(), LinkEnd(west, 2.0), LinkEnd(east, 2.0), 915.0, count = 0)
+        }
     }
 
     @Test
@@ -137,38 +140,51 @@ class TerrainLineOfSightTest {
     @Test
     fun `missing terrain is unknown and never visible but measured flat ground keeps verdicts`() {
         val missing = ground(coverage = { _, _ -> false })
-        assertEquals(LinkVerdict.Unknown, linkProfile(missing, west, east, 10.0, 10.0, 915.0).verdict)
+        assertEquals(LinkVerdict.Unknown, linkProfile(missing, LinkEnd(west, 10.0), LinkEnd(east, 10.0), 915.0).verdict)
         val node = SpatialNodeSnapshot(1, east)
         val plan =
             relayPlan(missing, listOf(NodeMarker(node, missing.surfacePosition(east))), west, 10.0, 915.0) { 10.0 }
         assertEquals(0, plan.seen)
         assertEquals(LinkVerdict.Unknown, plan.links.single().second.verdict)
-        assertEquals(LinkVerdict.Clear, linkProfile(ground(), west, east, 10.0, 10.0, 915.0).verdict)
+        assertEquals(LinkVerdict.Clear, linkProfile(ground(), LinkEnd(west, 10.0), LinkEnd(east, 10.0), 915.0).verdict)
     }
 
     @Test
     fun `coverage checks the path and its endpoints without invalidating other links`() {
         val missingMiddle = ground(coverage = { column, _ -> column != 2 })
-        assertEquals(LinkVerdict.Unknown, linkProfile(missingMiddle, west, east, 10.0, 10.0, 915.0).verdict)
+        assertEquals(
+            LinkVerdict.Unknown,
+            linkProfile(missingMiddle, LinkEnd(west, 10.0), LinkEnd(east, 10.0), 915.0).verdict,
+        )
         val sameSide = LatLon(0.0, -0.004)
-        assertEquals(LinkVerdict.Clear, linkProfile(missingMiddle, west, sameSide, 10.0, 10.0, 915.0).verdict)
+        assertEquals(
+            LinkVerdict.Clear,
+            linkProfile(missingMiddle, LinkEnd(west, 10.0), LinkEnd(sameSide, 10.0), 915.0).verdict,
+        )
         val missingEnd = ground(coverage = { column, _ -> column != 1 })
-        assertEquals(LinkVerdict.Unknown, linkProfile(missingEnd, west, sameSide, 10.0, 10.0, 915.0).verdict)
-        assertEquals(LinkVerdict.Unknown, linkProfile(missingEnd, west, west, 10.0, 10.0, 915.0).verdict)
+        assertEquals(
+            LinkVerdict.Unknown,
+            linkProfile(missingEnd, LinkEnd(west, 10.0), LinkEnd(sameSide, 10.0), 915.0).verdict,
+        )
+        assertEquals(
+            LinkVerdict.Unknown,
+            linkProfile(missingEnd, LinkEnd(west, 10.0), LinkEnd(west, 10.0), 915.0).verdict,
+        )
     }
 
     @Test
     fun `coincident antennas keep their profile but have no link mesh`() {
-        val profile = linkProfile(ground(), west, west, 2.0, 2.0, 915.0)
+        val profile = linkProfile(ground(), LinkEnd(west, 2.0), LinkEnd(west, 2.0), 915.0)
         assertEquals(LinkVerdict.Clear, profile.verdict)
         assertNull(linkMeshData(profile))
-        assertNotNull(linkMeshData(linkProfile(ground(), west, east, 2.0, 2.0, 915.0)))
+        assertNotNull(linkMeshData(linkProfile(ground(), LinkEnd(west, 2.0), LinkEnd(east, 2.0), 915.0)))
     }
 
     @Test
     fun `a link of one verdict is drawn as one rod`() {
         // Without elevation in the middle, every interval reads Unknown, so the whole link is one color.
-        val profile = linkProfile(ground(coverage = { column, _ -> column != 2 }), west, east, 2.0, 2.0, 915.0)
+        val profile =
+            linkProfile(ground(coverage = { column, _ -> column != 2 }), LinkEnd(west, 2.0), LinkEnd(east, 2.0), 915.0)
         assertEquals(LinkVerdict.Unknown, profile.verdict)
         assertTrue(profile.samples.size > 2)
         val oneRod =
@@ -180,7 +196,7 @@ class TerrainLineOfSightTest {
     @Test
     fun `analysis rods use profile antennas and the terrain vertical transform`() {
         val terrain = ground(ridge = 10f)
-        val profile = linkProfile(terrain, west, east, 2.0, 2.0, 915.0)
+        val profile = linkProfile(terrain, LinkEnd(west, 2.0), LinkEnd(east, 2.0), 915.0)
         assertEquals(LinkVerdict.Blocked, profile.verdict)
         assertEquals(terrain.transform.height(profile.samples.first().line), profile.from.y)
         assertEquals(terrain.transform.height(profile.samples.last().line), profile.to.y)

@@ -33,26 +33,25 @@ import kotlinx.serialization.protobuf.ProtoType
  * them in, which is a supply-chain trade this feature doesn't need to make for a ~60-line schema). Field numbers below
  * are copied verbatim from https://github.com/mapbox/vector-tile-spec/blob/master/2.1/vector_tile.proto.
  */
-@Suppress("detekt:MagicNumber") // ProtoBuffer field numbers from mapbox/vector-tile-spec/2.1/vector_tile.proto
 @Serializable
-data class VectorTile(@ProtoNumber(3) val layers: List<Layer> = emptyList()) {
+data class VectorTile(@ProtoNumber(TILE_LAYERS) val layers: List<Layer> = emptyList()) {
 
     @Serializable
     data class Layer(
-        @ProtoNumber(1) val name: String = "",
-        @ProtoNumber(2) val features: List<Feature> = emptyList(),
-        @ProtoNumber(3) val keys: List<String> = emptyList(),
-        @ProtoNumber(4) val values: List<Value> = emptyList(),
-        @ProtoNumber(5) val extent: Int = DEFAULT_EXTENT,
-        @ProtoNumber(15) val version: Int = 1,
+        @ProtoNumber(LAYER_NAME) val name: String = "",
+        @ProtoNumber(LAYER_FEATURES) val features: List<Feature> = emptyList(),
+        @ProtoNumber(LAYER_KEYS) val keys: List<String> = emptyList(),
+        @ProtoNumber(LAYER_VALUES) val values: List<Value> = emptyList(),
+        @ProtoNumber(LAYER_EXTENT) val extent: Int = DEFAULT_EXTENT,
+        @ProtoNumber(LAYER_VERSION) val version: Int = 1,
     )
 
     @Serializable
     data class Feature(
-        @ProtoNumber(1) val id: Long? = null,
-        @ProtoNumber(2) val tags: List<Int> = emptyList(),
-        @ProtoNumber(3) val type: Int = GEOM_UNKNOWN,
-        @ProtoNumber(4) val geometry: List<Int> = emptyList(),
+        @ProtoNumber(FEATURE_ID) val id: Long? = null,
+        @ProtoNumber(FEATURE_TAGS) val tags: List<Int> = emptyList(),
+        @ProtoNumber(FEATURE_TYPE) val type: Int = GEOM_UNKNOWN,
+        @ProtoNumber(FEATURE_GEOMETRY) val geometry: List<Int> = emptyList(),
     ) {
         /** Resolves the `tags` key/value index pairs against the owning [layer]'s tables. */
         fun properties(layer: Layer): Map<String, Any> = buildMap {
@@ -70,13 +69,13 @@ data class VectorTile(@ProtoNumber(3) val layers: List<Layer> = emptyList()) {
     /** Exactly one field is set in a valid tile. */
     @Serializable
     data class Value(
-        @ProtoNumber(1) val stringValue: String? = null,
-        @ProtoNumber(2) val floatValue: Float? = null,
-        @ProtoNumber(3) val doubleValue: Double? = null,
-        @ProtoNumber(4) val intValue: Long? = null,
-        @ProtoNumber(5) val uintValue: Long? = null,
-        @ProtoNumber(6) @ProtoType(ProtoIntegerType.SIGNED) val sintValue: Long? = null,
-        @ProtoNumber(7) val boolValue: Boolean? = null,
+        @ProtoNumber(VALUE_STRING) val stringValue: String? = null,
+        @ProtoNumber(VALUE_FLOAT) val floatValue: Float? = null,
+        @ProtoNumber(VALUE_DOUBLE) val doubleValue: Double? = null,
+        @ProtoNumber(VALUE_INT) val intValue: Long? = null,
+        @ProtoNumber(VALUE_UINT) val uintValue: Long? = null,
+        @ProtoNumber(VALUE_SINT) @ProtoType(ProtoIntegerType.SIGNED) val sintValue: Long? = null,
+        @ProtoNumber(VALUE_BOOL) val boolValue: Boolean? = null,
     ) {
         /** The set field as a String, Float, Double, Long or Boolean. */
         fun toAny(): Any? = stringValue ?: doubleValue ?: floatValue ?: intValue ?: uintValue ?: sintValue ?: boolValue
@@ -90,3 +89,22 @@ data class VectorTile(@ProtoNumber(3) val layers: List<Layer> = emptyList()) {
         const val GEOM_POLYGON = 3
     }
 }
+
+private const val TILE_LAYERS = 3
+private const val LAYER_NAME = 1
+private const val LAYER_FEATURES = 2
+private const val LAYER_KEYS = 3
+private const val LAYER_VALUES = 4
+private const val LAYER_EXTENT = 5
+private const val LAYER_VERSION = 15
+private const val FEATURE_ID = 1
+private const val FEATURE_TAGS = 2
+private const val FEATURE_TYPE = 3
+private const val FEATURE_GEOMETRY = 4
+private const val VALUE_STRING = 1
+private const val VALUE_FLOAT = 2
+private const val VALUE_DOUBLE = 3
+private const val VALUE_INT = 4
+private const val VALUE_UINT = 5
+private const val VALUE_SINT = 6
+private const val VALUE_BOOL = 7

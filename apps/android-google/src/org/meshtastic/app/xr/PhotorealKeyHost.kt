@@ -28,8 +28,8 @@ import java.security.MessageDigest
 object PhotorealKeyHost {
     private const val MAPS_KEY = "com.google.android.geo.API_KEY"
 
-    /** Reads the key once from the application's manifest meta-data. */
-    fun start(context: Context) {
+    /** Reads the key once from the application's manifest meta-data into [feed]. */
+    fun start(context: Context, feed: PhotorealFeed) {
         val raw =
             try {
                 context.packageManager
@@ -40,8 +40,8 @@ object PhotorealKeyHost {
                 Logger.w(e) { "Could not read the Maps key from the manifest" }
                 null
             }
-        PhotorealFeed.appHeaders.value = appHeaders(context)
-        PhotorealFeed.key.value = Photoreal.usableKey(raw)
+        feed.appHeaders.value = appHeaders(context)
+        feed.key.value = Photoreal.usableKey(raw)
     }
 
     /** The package and signing-certificate SHA-1 an Android-restricted key checks on a REST call. */

@@ -23,6 +23,9 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,6 +38,7 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialCoverageEstimate
 import org.meshtastic.feature.map.terrain.spatial.SpatialFrame
 import org.meshtastic.feature.map.terrain.spatial.SpatialRainClouds
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
+import org.meshtastic.feature.xr.di.rememberXrAccessors
 import org.meshtastic.feature.xr.di.rememberXrDispatchers
 import org.meshtastic.feature.xr.table.TableWeatherRules
 
@@ -54,7 +58,9 @@ interface TableWeatherSource {
 }
 
 /** Where the app hands the table its [TableWeatherSource]; empty in a build without one. */
-object TableWeatherFeed {
+@SingleIn(AppScope::class)
+@Inject
+class TableWeatherFeed {
     val source = MutableStateFlow<TableWeatherSource?>(null)
 }
 
@@ -62,7 +68,7 @@ object TableWeatherFeed {
 internal object TableRadarOverlay : TableOverlay {
     @Composable
     override fun parts(): TableOverlayParts {
-        val source by TableWeatherFeed.source.collectAsStateWithLifecycle()
+        val source by rememberXrAccessors().tableWeatherFeed.source.collectAsStateWithLifecycle()
         var on by remember { mutableStateOf(false) }
         return TableOverlayParts(
             chip = {

@@ -33,6 +33,7 @@ import org.meshtastic.core.ui.board.TraceRouteBoard
 import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoard
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoardPose
+import org.meshtastic.feature.xr.di.rememberXrAccessors
 import org.meshtastic.feature.xr.scene.scenePose
 
 /**
@@ -65,7 +66,7 @@ internal fun CinemaBoardBody(anchor: CinemaBoard, focusNodeNum: Int?, onNodeClic
 
 @Composable
 private fun rememberBoardsShown(focusNodeNum: Int?): BoardsSnapshot? {
-    val feed by CinemaBoardsSource.feed.collectAsStateWithLifecycle()
+    val feed by rememberXrAccessors().cinemaBoardsSource.feed.collectAsStateWithLifecycle()
     val snapshot by
         remember(feed, focusNodeNum) { feed?.boards(focusNodeNum) ?: emptyFlow() }.collectAsStateWithLifecycle(null)
     return snapshot

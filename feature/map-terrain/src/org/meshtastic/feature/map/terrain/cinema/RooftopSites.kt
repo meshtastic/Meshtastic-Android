@@ -14,7 +14,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-@file:Suppress("MagicNumber")
 
 package org.meshtastic.feature.map.terrain.cinema
 
@@ -145,8 +144,11 @@ object RooftopSites {
             if (clearer || wider) best = face
         }
         return best?.let {
-            val bearing = atan2(it.outward.east, it.outward.north) * 180 / PI
-            SkyDeck(frame.coordinate(it.middle + it.outward * DECK_OVERHANG_METERS), (bearing + 360) % 360)
+            val bearing = atan2(it.outward.east, it.outward.north) * DEGREES_PER_HALF_TURN / PI
+            SkyDeck(
+                frame.coordinate(it.middle + it.outward * DECK_OVERHANG_METERS),
+                (bearing + FULL_TURN_DEGREES) % FULL_TURN_DEGREES,
+            )
         }
     }
 
@@ -156,7 +158,7 @@ object RooftopSites {
         if (length < SHORTEST_FACE_METERS) return null
         val along = (q - p) * (1 / length)
         val outward = Meters(along.north, -along.east)
-        val middle = (p + q) * 0.5
+        val middle = (p + q) * MIDPOINT_WEIGHT
         val score = towers.sumOf { (place, height) ->
             val toward = place - middle
             val distance = toward.length
@@ -177,7 +179,7 @@ object RooftopSites {
         back(deck, DECK_OVERHANG_METERS + INSIDE_TOWER_METERS, facing)
 
     private fun back(deck: LatLon, meters: Double, facing: Double): LatLon {
-        val bearing = facing * PI / 180
+        val bearing = facing * PI / DEGREES_PER_HALF_TURN
         return LocalFrame(deck).coordinate(Meters(-meters * sin(bearing), -meters * cos(bearing)))
     }
 
@@ -186,7 +188,7 @@ object RooftopSites {
         val latitude = center?.latitude ?: ((box.south + box.north) / 2)
         val longitude = center?.longitude ?: ((box.west + box.east) / 2)
         val dLat = SEARCH_RADIUS_METERS / Geodesy.METERS_PER_DEGREE_LATITUDE
-        val dLon = dLat / max(0.01, cos(latitude * PI / 180))
+        val dLon = dLat / max(MIN_COS_LATITUDE, cos(latitude * PI / DEGREES_PER_HALF_TURN))
         return GeoBounds(
             south = max(box.south, latitude - dLat),
             west = max(box.west, longitude - dLon),
@@ -224,7 +226,7 @@ object RooftopSites {
                 .map { it.coordinate }
                 .filter { box.contains(it) }
                 .map {
-                    val dLon = dLat / cos(it.latitude * PI / 180)
+                    val dLon = dLat / cos(it.latitude * PI / DEGREES_PER_HALF_TURN)
                     GeoBounds(
                         south = max(it.latitude - dLat, box.south),
                         west = max(it.longitude - dLon, box.west),
@@ -256,3 +258,8 @@ object RooftopSites {
     /** Whether [point] is on the roof [outline] goes round. */
     fun isOnRoof(outline: List<LatLon>, point: LatLon): Boolean = Footprints.contains(outline, point)
 }
+
+private const val DEGREES_PER_HALF_TURN = 180
+private const val FULL_TURN_DEGREES = 360
+private const val MIDPOINT_WEIGHT = 0.5
+private const val MIN_COS_LATITUDE = 0.01

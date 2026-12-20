@@ -24,6 +24,9 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.compose.resources.stringResource
@@ -34,6 +37,7 @@ import org.meshtastic.core.resources.xr_table_download_offer
 import org.meshtastic.core.resources.xr_table_download_progress
 import org.meshtastic.feature.map.terrain.GeoBounds
 import org.meshtastic.feature.map.terrain.spatial.SpatialCircle
+import org.meshtastic.feature.xr.di.rememberXrAccessors
 import org.meshtastic.feature.xr.table.TableDownloadChip
 import org.meshtastic.feature.xr.table.TableDownloadPlan
 import org.meshtastic.feature.xr.table.TableDownloadProgress
@@ -55,7 +59,9 @@ interface TableDownloadSource {
 }
 
 /** Where the app hands the table its [TableDownloadSource]; empty in a build with no offline maps. */
-object TableDownloadFeed {
+@SingleIn(AppScope::class)
+@Inject
+class TableDownloadFeed {
     val source = MutableStateFlow<TableDownloadSource?>(null)
 }
 
@@ -63,7 +69,7 @@ object TableDownloadFeed {
 internal object TableDownloadOverlay : TableOverlay {
     @Composable
     override fun parts(): TableOverlayParts {
-        val source by TableDownloadFeed.source.collectAsStateWithLifecycle()
+        val source by rememberXrAccessors().tableDownloadFeed.source.collectAsStateWithLifecycle()
         var circle by remember { mutableStateOf<SpatialCircle?>(null) }
         var startedFor by remember { mutableStateOf<GeoBounds?>(null) }
         val progress by produceState<TableDownloadProgress?>(null, source) { source?.progress?.collect { value = it } }

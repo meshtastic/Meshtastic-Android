@@ -18,7 +18,6 @@ package org.meshtastic.feature.node.component
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,9 +32,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.IconToggleButton
-import androidx.compose.material3.IconToggleButtonColors
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -51,12 +47,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.zacsweers.metrox.viewmodel.metroViewModel
@@ -66,12 +58,13 @@ import org.meshtastic.core.model.heroImageFile
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.chirpy
 import org.meshtastic.core.resources.close
-import org.meshtastic.core.resources.device_model_banana_for_scale
 import org.meshtastic.core.resources.device_model_load_failed
 import org.meshtastic.core.resources.device_model_view_in_space
 import org.meshtastic.core.resources.info
 import org.meshtastic.core.ui.component.DeviceHardwareImage
 import org.meshtastic.core.ui.component.MeshtasticDialogWindow
+import org.meshtastic.core.ui.devicemodel.BananaToggle
+import org.meshtastic.core.ui.devicemodel.chirpyTaps
 import org.meshtastic.core.ui.icon.Close
 import org.meshtastic.core.ui.icon.Info
 import org.meshtastic.core.ui.icon.MeshtasticIcons
@@ -269,39 +262,6 @@ fun ModelNotice(
         }
     }
 }
-
-/** Stands a real-size banana beside the model, or takes it away. */
-@Composable
-fun BananaToggle(
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-    colors: IconToggleButtonColors =
-        IconButtonDefaults.iconToggleButtonColors(checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer),
-) {
-    IconToggleButton(checked = checked, onCheckedChange = onCheckedChange, modifier = modifier, colors = colors) {
-        val label = stringResource(Res.string.device_model_banana_for_scale)
-        // The emoji is the icon: it keeps its own colors, so the checked state shows in the container.
-        Text(
-            text = BANANA_EMOJI,
-            fontSize = 22.sp,
-            modifier = Modifier.clearAndSetSemantics { contentDescription = label },
-        )
-    }
-}
-
-private const val BANANA_EMOJI = "🍌"
-
-/**
- * The easter egg on a viewer's title: every seventh tap calls [onToggle]. No ripple and no semantics, so it stays
- * hidden.
- */
-fun Modifier.chirpyTaps(onToggle: () -> Unit): Modifier = pointerInput(onToggle) {
-    var taps = 0
-    detectTapGestures { if (++taps % CHIRPY_TAPS == 0) onToggle() }
-}
-
-private const val CHIRPY_TAPS = 7
 
 @Composable
 private fun ModelFallback(deviceHardware: DeviceHardware) {

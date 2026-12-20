@@ -73,6 +73,11 @@ import org.meshtastic.core.resources.device_model_user_button
 import org.meshtastic.core.resources.mirror_back
 import org.meshtastic.core.resources.mirror_hint_select_touch
 import org.meshtastic.core.resources.select
+import org.meshtastic.core.ui.devicemodel.BananaForScale
+import org.meshtastic.core.ui.devicemodel.BananaToggle
+import org.meshtastic.core.ui.devicemodel.GlbBounds
+import org.meshtastic.core.ui.devicemodel.chirpyTaps
+import org.meshtastic.core.ui.devicemodel.toBitmap
 import org.meshtastic.core.ui.icon.ArrowBack
 import org.meshtastic.core.ui.icon.Check
 import org.meshtastic.core.ui.icon.Close
@@ -86,11 +91,7 @@ import org.meshtastic.core.ui.input.toDevicePixel
 import org.meshtastic.core.ui.input.userPressIsButton
 import org.meshtastic.core.ui.util.DeviceModelArViewer
 import org.meshtastic.feature.map.terrain.cinema.CinemaModelStandLayout
-import org.meshtastic.feature.node.component.BananaToggle
-import org.meshtastic.feature.node.component.chirpyTaps
-import org.meshtastic.feature.node.component.toBitmap
-import org.meshtastic.feature.node.model.BananaForScale
-import org.meshtastic.feature.node.model.GlbBounds
+import org.meshtastic.feature.xr.di.rememberXrAccessors
 import org.meshtastic.feature.xr.scene.holdGltfUntilCancelled
 import org.meshtastic.feature.xr.scene.loadGltfOrNull
 import org.meshtastic.feature.xr.scene.releaseEntity
@@ -168,8 +169,9 @@ private fun DeviceModelInSpace(session: Session, shown: InSpaceModel, actions: I
     }
     var failed by remember { mutableStateOf(false) }
     var device by remember { mutableStateOf<GltfModelEntity?>(null) }
-    val onStand by CinemaModelStand.open.collectAsStateWithLifecycle()
-    val zoom by CinemaModelStand.zoom.collectAsStateWithLifecycle()
+    val stand = rememberXrAccessors().cinemaModelStand
+    val onStand by stand.open.collectAsStateWithLifecycle()
+    val zoom by stand.zoom.collectAsStateWithLifecycle()
     if (LocalSpatialCapabilities.current.isContent3dEnabled) {
         LaunchedEffect(session, glb, onStand) {
             failed = false
@@ -368,8 +370,9 @@ private fun InSpaceChrome(shown: InSpaceModel, actions: InSpaceActions, failed: 
                 }
                 onScreenInput?.let { ScreenButtons(userButton, onEvent = { eventCode -> it(eventCode, 0, 0) }) }
                 if (onStand) {
-                    val zoom by CinemaModelStand.zoom.collectAsStateWithLifecycle()
-                    CinemaModelStandSize(zoom, onZoomChange = { CinemaModelStand.zoom.value = it })
+                    val stand = rememberXrAccessors().cinemaModelStand
+                    val zoom by stand.zoom.collectAsStateWithLifecycle()
+                    CinemaModelStandSize(zoom, onZoomChange = { stand.zoom.value = it })
                 }
                 notice?.let {
                     Text(
@@ -433,7 +436,7 @@ private fun besidePanel(session: Session, model: GltfModel): GltfModelEntity {
 
 /** The model on the cinema's stand, in the floor-origin activity space, which is in meters as the model is. */
 private fun standEntity(session: Session, model: GltfModel): GltfModelEntity =
-    GltfModelEntity.create(session, model, CinemaModelStand.pose(), session.scene.activitySpace)
+    GltfModelEntity.create(session, model, cinemaStandPose(), session.scene.activitySpace)
 
 private const val MODEL_NAME = "device"
 private const val BANANA_NAME = "banana"

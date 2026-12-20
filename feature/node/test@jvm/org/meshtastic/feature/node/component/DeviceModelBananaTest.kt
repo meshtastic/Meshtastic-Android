@@ -39,10 +39,10 @@ import org.meshtastic.core.testing.node.FakeNodeRepository
 import org.meshtastic.core.testing.radio.FakeDisplayMirrorManager
 import org.meshtastic.core.testing.radio.FakeRadioConfigRepository
 import org.meshtastic.core.testing.radio.FakeRadioController
-import org.meshtastic.feature.node.model.BananaForScale
-import org.meshtastic.feature.node.model.GlbBounds
-import org.meshtastic.feature.node.model.GlbMerge
-import org.meshtastic.feature.node.model.RestPose
+import org.meshtastic.core.ui.devicemodel.BananaForScale
+import org.meshtastic.core.ui.devicemodel.GlbBounds
+import org.meshtastic.core.ui.devicemodel.GlbMerge
+import org.meshtastic.core.ui.devicemodel.RestPose
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.test.AfterTest

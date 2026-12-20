@@ -14,7 +14,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-@file:Suppress("MagicNumber")
 
 package org.meshtastic.feature.map.terrain.spatial
 
@@ -91,11 +90,11 @@ object SpatialRainClouds {
     fun faded(image: RadarRaster, factor: (u: Double, v: Double) -> Double): RadarRaster {
         val out = IntArray(image.argb.size)
         for (row in 0 until image.height) {
-            val v = (row + 0.5) / image.height
+            val v = (row + PIXEL_CENTER) / image.height
             for (column in 0 until image.width) {
                 val index = row * image.width + column
                 val pixel = image.argb[index]
-                val scale = factor((column + 0.5) / image.width, v).coerceIn(0.0, 1.0)
+                val scale = factor((column + PIXEL_CENTER) / image.width, v).coerceIn(0.0, 1.0)
                 val alpha = ((pixel ushr ALPHA_SHIFT) * scale).roundToInt()
                 if (alpha > 0) out[index] = (alpha shl ALPHA_SHIFT) or (pixel and COLOR_MASK)
             }
@@ -114,7 +113,7 @@ object SpatialRainClouds {
     /** Three box passes of radius r have a variance of r(r+1); this is the r whose variance is the Gaussian's. */
     private fun boxRadius(image: RadarRaster, blur: Double): Int {
         val sigma = max(image.width, image.height) * blur
-        return ((sqrt(1 + 4 * sigma * sigma) - 1) / 2).roundToInt()
+        return ((sqrt(1 + BOX_RADIUS_SIGMA_FACTOR * sigma * sigma) - 1) / 2).roundToInt()
     }
 
     /** A Gaussian blur as three box blurs each way, holding the edge pixel past the image's edge. */
@@ -123,26 +122,32 @@ object SpatialRainClouds {
         var from = plane
         var to = FloatArray(plane.size)
         repeat(BOX_PASSES) {
-            boxPass(from, to, lines = image.height, length = image.width, lineStride = image.width, step = 1, radius)
+            boxPass(
+                from,
+                to,
+                BoxAxis(lines = image.height, length = image.width, lineStride = image.width, step = 1),
+                radius,
+            )
             from = to.also { to = from }
         }
         repeat(BOX_PASSES) {
-            boxPass(from, to, lines = image.width, length = image.height, lineStride = 1, step = image.width, radius)
+            boxPass(
+                from,
+                to,
+                BoxAxis(lines = image.width, length = image.height, lineStride = 1, step = image.width),
+                radius,
+            )
             from = to.also { to = from }
         }
         return from
     }
 
-    @Suppress("LongParameterList") // one strided pass serves rows and columns
-    private fun boxPass(
-        from: FloatArray,
-        to: FloatArray,
-        lines: Int,
-        length: Int,
-        lineStride: Int,
-        step: Int,
-        radius: Int,
-    ) {
+    /** One strided pass along [axis], so the same code blurs rows and columns. */
+    private fun boxPass(from: FloatArray, to: FloatArray, axis: BoxAxis, radius: Int) {
+        val lines = axis.lines
+        val length = axis.length
+        val lineStride = axis.lineStride
+        val step = axis.step
         val window = 2 * radius + 1
         for (line in 0 until lines) {
             val base = line * lineStride
@@ -156,3 +161,9 @@ object SpatialRainClouds {
         }
     }
 }
+
+/** The lines of a blur pass, each [length] samples [step] apart, starting [lineStride] apart. */
+private class BoxAxis(val lines: Int, val length: Int, val lineStride: Int, val step: Int)
+
+private const val PIXEL_CENTER = 0.5
+private const val BOX_RADIUS_SIGMA_FACTOR = 4

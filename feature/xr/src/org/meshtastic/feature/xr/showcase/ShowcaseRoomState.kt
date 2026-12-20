@@ -44,17 +44,17 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.meshtastic.core.model.util.onlineTimeThreshold
+import org.meshtastic.core.ui.showcase.ShowcaseAnchor
+import org.meshtastic.core.ui.showcase.ShowcaseAnchors
+import org.meshtastic.core.ui.showcase.ShowcaseLayout
+import org.meshtastic.core.ui.showcase.ShowcaseRackGrid
+import org.meshtastic.core.ui.showcase.ShowcaseRoomGeometry
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.NANOS_PER_SECOND
-import org.meshtastic.feature.node.showcase.ShowcaseAnchor
-import org.meshtastic.feature.node.showcase.ShowcaseAnchors
-import org.meshtastic.feature.node.showcase.ShowcaseLayout
-import org.meshtastic.feature.node.showcase.ShowcaseRackGrid
-import org.meshtastic.feature.node.showcase.ShowcaseRoomGeometry
 import org.meshtastic.feature.xr.SceneUnderstandingGrant
-import org.meshtastic.feature.xr.TableTrafficSource
 import org.meshtastic.feature.xr.createMesh
 import org.meshtastic.feature.xr.destroy
+import org.meshtastic.feature.xr.di.rememberXrAccessors
 import org.meshtastic.feature.xr.scene.releaseEntity
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
@@ -184,7 +184,7 @@ internal fun ShowcaseRackPanel(
 /** Each rack node's traffic glow, from the table's traffic feed; empty while there is none. */
 @Composable
 private fun rememberRackGlow(nodes: List<SpatialNodeSnapshot>): Map<Int, Float> {
-    val feed by TableTrafficSource.feed.collectAsStateWithLifecycle()
+    val feed by rememberXrAccessors().tableTrafficSource.feed.collectAsStateWithLifecycle()
     var glow by remember { mutableStateOf(emptyMap<Int, Float>()) }
     val radio by rememberUpdatedState(nodes.firstOrNull { it.isConnectedRadio }?.id?.toInt())
     LaunchedEffect(feed) {

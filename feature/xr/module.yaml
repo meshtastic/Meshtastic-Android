@@ -22,7 +22,6 @@ dependencies:
   - //core/resources
   - //core/ui
   - //feature/map-terrain
-  - //feature/node
   - $libs.androidx.activity.compose
   - $libs.kermit
   - $libs.kotlinx.coroutines.core

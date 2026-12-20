@@ -21,6 +21,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.xr.runtime.Session
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoard
 import org.meshtastic.feature.map.terrain.cinema.LookoutSiteKind
+import org.meshtastic.feature.xr.di.rememberXrAccessors
 
 /**
  * What the shown [room] adds to the Full Space scene beyond its environment: Earth past the cupola, the real ground
@@ -34,9 +35,10 @@ internal fun CinemaRoomScene(
     inputs: SpatialShellInputs,
     boardContent: @Composable (CinemaBoard) -> Unit = {},
 ) {
+    val stand = rememberXrAccessors().cinemaModelStand
     DisposableEffect(room != null) {
-        CinemaModelStand.open.value = room != null
-        onDispose { CinemaModelStand.open.value = false }
+        stand.open.value = room != null
+        onDispose { stand.open.value = false }
     }
     room ?: return
     val kind = cinemaRoomKind(room.name)

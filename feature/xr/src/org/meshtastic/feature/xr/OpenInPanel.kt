@@ -29,6 +29,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.xr.compose.platform.LocalSession
 import androidx.xr.compose.platform.LocalSpatialCapabilities
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.navigation.DockedPanels
 import org.meshtastic.core.navigation.NotificationDeepLinks
@@ -36,6 +39,7 @@ import org.meshtastic.core.navigation.PanelHost
 import org.meshtastic.core.navigation.PanelTarget
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.xr_panel_open_map
+import org.meshtastic.feature.xr.di.rememberXrAccessors
 
 /** Full Space docks every screen; Home Space opens chat in the bubble activity and the rest in the window activity. */
 fun placementFor(target: PanelTarget, fullSpace: Boolean): PanelPlacement = when {
@@ -58,7 +62,9 @@ fun windowIntent(context: Context, target: PanelTarget, placement: PanelPlacemen
  * Whether the app has an XR session and is in Full Space, kept by [TrackXrSpace] for the XR panel opener, which lives
  * outside composition.
  */
-object XrSpace {
+@SingleIn(AppScope::class)
+@Inject
+class XrSpace {
     val session: MutableState<Boolean> = mutableStateOf(false)
     val fullSpace: MutableState<Boolean> = mutableStateOf(false)
 }
@@ -68,9 +74,10 @@ object XrSpace {
 fun TrackXrSpace() {
     val session = LocalSession.current != null
     val fullSpace = LocalSpatialCapabilities.current.isSpatialUiEnabled
+    val space = rememberXrAccessors().xrSpace
     SideEffect {
-        XrSpace.session.value = session
-        XrSpace.fullSpace.value = session && fullSpace
+        space.session.value = session
+        space.fullSpace.value = session && fullSpace
     }
 }
 

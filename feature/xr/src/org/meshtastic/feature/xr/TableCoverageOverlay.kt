@@ -33,6 +33,7 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialCoverageOpacity
 import org.meshtastic.feature.map.terrain.spatial.SpatialCoverageTexture
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
 import org.meshtastic.feature.map.terrain.spatial.SpatialWeatherRadar
+import org.meshtastic.feature.xr.di.rememberXrAccessors
 import org.meshtastic.feature.xr.di.rememberXrDispatchers
 import org.meshtastic.feature.xr.table.TableWeatherRules
 
@@ -42,7 +43,7 @@ internal object TableCoverageOverlay : TableOverlay {
 
     @Composable
     override fun parts(input: TableInput?): TableOverlayParts {
-        val source by TableWeatherFeed.source.collectAsStateWithLifecycle()
+        val source by rememberXrAccessors().tableWeatherFeed.source.collectAsStateWithLifecycle()
         var on by remember { mutableStateOf(false) }
         val node = input?.let { TableWeatherRules.coverageNode(it.nodes) }
         return TableOverlayParts(

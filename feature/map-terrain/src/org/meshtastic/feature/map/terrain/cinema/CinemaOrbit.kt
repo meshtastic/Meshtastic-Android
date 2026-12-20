@@ -21,7 +21,6 @@ import org.meshtastic.feature.map.terrain.spatial.Quat
 import org.meshtastic.feature.map.terrain.spatial.Vec3
 import org.meshtastic.feature.map.terrain.spatial.cross
 import org.meshtastic.feature.map.terrain.spatial.dot
-import org.meshtastic.feature.map.terrain.spatial.get
 import org.meshtastic.feature.map.terrain.spatial.minus
 import org.meshtastic.feature.map.terrain.spatial.normalized
 import org.meshtastic.feature.map.terrain.spatial.plus
@@ -31,7 +30,6 @@ import kotlin.math.PI
 import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.cos
-import kotlin.math.pow
 import kotlin.math.sin
 
 /** Which side of Earth is under the space station's cupola: the sunlit ground, or the dark side and its city lights. */
@@ -59,13 +57,12 @@ class CinemaGlobeMesh(
  * Where Earth and the sun are outside the space station's cupola and how fast the ground goes by, in the cinema stage's
  * axes: the seat at the origin, the front at -z, right +x, up +y, in meters.
  */
-@Suppress("MagicNumber", "TooManyFunctions") // The numbers are the painted cupola's own, each named by its constant.
 object CinemaOrbit {
     const val ALTITUDE_KM = 420.0
     const val EARTH_RADIUS_KM = 6371.0
 
     /** One trip round Earth. */
-    const val PERIOD_SECONDS = 92.0 * 60
+    const val PERIOD_SECONDS = PERIOD_MINUTES * SECONDS_PER_MINUTE
 
     /** The panel's speed runs from real time to this many times faster. */
     const val MAXIMUM_SPEED = 10
@@ -76,13 +73,13 @@ object CinemaOrbit {
     /** How far out the globe's center is drawn; Earth is to scale for this distance. */
     const val GLOBE_DISTANCE = 1_200f
     val globeRadius: Float = GLOBE_DISTANCE * (EARTH_RADIUS_KM / (EARTH_RADIUS_KM + ALTITUDE_KM)).toFloat()
-    val cloudRadius: Float = globeRadius * ((EARTH_RADIUS_KM + 8) / EARTH_RADIUS_KM).toFloat()
-    val airRadius: Float = globeRadius * ((EARTH_RADIUS_KM + 70) / EARTH_RADIUS_KM).toFloat()
+    val cloudRadius: Float = globeRadius * ((EARTH_RADIUS_KM + CLOUD_HEIGHT_KM) / EARTH_RADIUS_KM).toFloat()
+    val airRadius: Float = globeRadius * ((EARTH_RADIUS_KM + AIR_HEIGHT_KM) / EARTH_RADIUS_KM).toFloat()
 
     /** The point on the ground under the station when the room opens, and the way north runs from it. */
     const val NADIR_LATITUDE = 25.0
     const val NADIR_LONGITUDE = -78.0
-    val north: Vec3 = Vec3(0.35f, 0f, -1f).normalized()
+    val north: Vec3 = Vec3(NORTH_EASTWARD, 0f, -1f).normalized()
 
     /** The way the station flies over the ground, in degrees east of north. */
     const val TRACK_HEADING_DEGREES = 45.0
@@ -95,7 +92,7 @@ object CinemaOrbit {
     }
 
     /** Earth's center: up and behind the seat, so its edge crosses the cupola's front windows. */
-    val earthDirection: Vec3 = direction(azimuth = 180.0, elevation = 64.0)
+    val earthDirection: Vec3 = direction(azimuth = EARTH_AZIMUTH, elevation = EARTH_ELEVATION)
 
     private val up: Vec3 = -earthDirection
     private val northHere: Vec3 = (north - up * north.dot(up)).normalized()
@@ -103,10 +100,10 @@ object CinemaOrbit {
 
     /** The unit vector toward the sun: over the ground under the station by day, just past Earth's edge by night. */
     fun sunDirection(side: CinemaEarthSide): Vec3 {
-        val day = direction(azimuth = -50.0, elevation = -10.0)
+        val day = direction(azimuth = DAY_SUN_AZIMUTH, elevation = DAY_SUN_ELEVATION)
         if (side == CinemaEarthSide.DAY) return day
         val across = (day - earthDirection * day.dot(earthDirection)).normalized()
-        val angle = 72.0.radians()
+        val angle = NIGHT_SUN_PAST_EARTH_DEGREES.radians()
         return (earthDirection * cos(angle).toFloat() + across * sin(angle).toFloat()).normalized()
     }
 
@@ -130,10 +127,6 @@ object CinemaOrbit {
         return Vec3((cos(lat) * cos(lon)).toFloat(), sin(lat).toFloat(), (-cos(lat) * sin(lon)).toFloat())
     }
 
-    /** Where a coordinate falls on an equirectangular texture, as u from longitude -180 and v up from the south. */
-    fun textureCoordinate(latitude: Double, longitude: Double): Pair<Float, Float> =
-        ((longitude + 180) / 360).toFloat() to ((latitude + 90) / 180).toFloat()
-
     /** The globe's turn before it has moved: the nadir point faces the seat, with north running along [north]. */
     val orientation: Quat = run {
         val lat = NADIR_LATITUDE.radians()
@@ -151,12 +144,10 @@ object CinemaOrbit {
     }
 
     /** The ground globe's rotation about its center, in stage axes, once it has turned [angle] radians. */
-    fun groundOrientation(angle: Double): Quat = turned(angle)
+    fun groundOrientation(angle: Double): Quat = Quat.axisAngle(spinAxis, (angle % (2 * PI)).toFloat()) * orientation
 
     /** The cloud shell's rotation about the globe's center, in stage axes, once the ground has turned [angle]. */
-    fun cloudOrientation(angle: Double): Quat = turned(angle * CLOUD_RATE)
-
-    private fun turned(angle: Double): Quat = Quat.axisAngle(spinAxis, (angle % (2 * PI)).toFloat()) * orientation
+    fun cloudOrientation(angle: Double): Quat = groundOrientation(angle * CLOUD_RATE)
 
     /** The point on the ground straight under the station once the globe has turned [angle] radians. */
     fun nadir(angle: Double): LatLon {
@@ -167,76 +158,20 @@ object CinemaOrbit {
 
     /** One trip's ground track from the opening nadir, as [samples] even steps and the point that closes the loop. */
     fun groundTrack(samples: Int): List<LatLon> = (0..samples).map { nadir(2 * PI * it / samples) }
-
-    /** A globe of [radius] with an equirectangular texture laid over it and its triangles' fronts facing out. */
-    fun sphere(radius: Float, segments: Int = 160, rings: Int = 80): CinemaGlobeMesh {
-        val row = segments + 1
-        val count = row * (rings + 1)
-        val positions = FloatArray(count * 3)
-        val normals = FloatArray(count * 3)
-        val coordinates = FloatArray(count * 2)
-        for (ring in 0..rings) {
-            val latitude = 90 - 180.0 * ring / rings
-            for (segment in 0..segments) {
-                val longitude = -180 + 360.0 * segment / segments
-                val vertex = ring * row + segment
-                val normal = surfacePoint(latitude, longitude)
-                for (axis in 0..2) {
-                    normals[vertex * 3 + axis] = normal[axis]
-                    positions[vertex * 3 + axis] = normal[axis] * radius
-                }
-                val (u, v) = textureCoordinate(latitude, longitude)
-                coordinates[vertex * 2] = u
-                coordinates[vertex * 2 + 1] = v
-            }
-        }
-        val indices = ArrayList<Int>(segments * (rings - 1) * 6)
-        for (ring in 0 until rings) {
-            for (segment in 0 until segments) {
-                val a = ring * row + segment
-                val b = a + row
-                // Down a ring, then east: counterclockwise seen from outside. The rings at the poles are single fans.
-                if (ring > 0) indices += listOf(a, b, a + 1)
-                if (ring < rings - 1) indices += listOf(a + 1, b, b + 1)
-            }
-        }
-        return CinemaGlobeMesh(positions, normals, coordinates, indices.toIntArray())
-    }
-
-    /**
-     * The air's glow for the shell at [airRadius], which does not turn: RGBA rows from the north, [width] by half that,
-     * bright at the globe's edge as seen from the seat where the sun lights it, blue by day and red toward night.
-     */
-    fun airGlow(side: CinemaEarthSide, width: Int = 1024): ByteArray {
-        val height = width / 2
-        val center = earthDirection * GLOBE_DISTANCE
-        val sun = sunDirection(side)
-        val blue = Vec3(0.3f, 0.55f, 1.0f)
-        val red = Vec3(0.95f, 0.4f, 0.15f)
-        val pixels = ByteArray(width * height * 4)
-        for (y in 0 until height) {
-            val latitude = 90 - 180 * (y + 0.5) / height
-            for (x in 0 until width) {
-                val normal = surfacePoint(latitude, -180 + 360 * (x + 0.5) / width)
-                val facing = normal.dot((-(center + normal * airRadius)).normalized())
-                val lit = smoothstep(-0.25f, 0.2f, normal.dot(sun))
-                val amount = if (facing > 0) minOf((1 - facing).pow(7) * lit * 1.4f, 1f) else 0f
-                if (amount <= 0.002f) continue
-                val color = red + (blue - red) * smoothstep(0f, 0.6f, lit)
-                val i = (y * width + x) * 4
-                for (channel in 0..2) pixels[i + channel] = (color[channel] * 255).toInt().toByte()
-                pixels[i + 3] = (amount * 255).toInt().toByte()
-            }
-        }
-        return pixels
-    }
-
-    private fun smoothstep(low: Float, high: Float, value: Float): Float {
-        val t = ((value - low) / (high - low)).coerceIn(0f, 1f)
-        return t * t * (3 - 2 * t)
-    }
-
-    private fun Double.radians(): Double = this * PI / 180
-
-    private fun Double.degrees(): Double = this * 180 / PI
 }
+
+private fun Double.radians(): Double = this * PI / HALF_TURN_DEGREES
+
+private fun Double.degrees(): Double = this * HALF_TURN_DEGREES / PI
+
+private const val HALF_TURN_DEGREES = 180.0
+private const val PERIOD_MINUTES = 92.0
+private const val SECONDS_PER_MINUTE = 60
+private const val CLOUD_HEIGHT_KM = 8
+private const val AIR_HEIGHT_KM = 70
+private const val NORTH_EASTWARD = 0.35f
+private const val EARTH_AZIMUTH = 180.0
+private const val EARTH_ELEVATION = 64.0
+private const val DAY_SUN_AZIMUTH = -50.0
+private const val DAY_SUN_ELEVATION = -10.0
+private const val NIGHT_SUN_PAST_EARTH_DEGREES = 72.0

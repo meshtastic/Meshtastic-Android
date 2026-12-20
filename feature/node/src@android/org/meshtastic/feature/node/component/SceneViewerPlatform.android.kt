@@ -16,7 +16,6 @@
  */
 package org.meshtastic.feature.node.component
 
-import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -43,8 +42,8 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberModelLoader
 import org.meshtastic.core.common.util.safeCatching
-import org.meshtastic.feature.node.model.GlbBounds
-import org.meshtastic.proto.DisplayFrame
+import org.meshtastic.core.ui.devicemodel.GlbBounds
+import org.meshtastic.core.ui.devicemodel.toBitmap
 import org.meshtastic.sdk.DisplayImage
 import java.nio.ByteBuffer
 import io.github.sceneview.node.ImageNode as ImageNodeImpl
@@ -169,26 +168,6 @@ fun SceneScope.DeviceScreenNode(screenMin: FloatArray, screenMax: FloatArray, fr
 }
 
 private const val SCREEN_LIFT_METERS = 0.0001f
-private const val PIXELS_PER_PAGE = 8
-private const val PIXEL_ON = 0xFFE8F4FF.toInt()
-private const val PIXEL_OFF = 0xFF05070A.toInt()
-
-/** MONO_VLSB only: byte `(y / 8) * width + x`, bit `y % 8`. */
-fun DisplayImage.toBitmap(): Bitmap? {
-    if (
-        format == DisplayFrame.Format.RGB565 || pixels.size < (height + PIXELS_PER_PAGE - 1) / PIXELS_PER_PAGE * width
-    ) {
-        return null
-    }
-    val argb =
-        IntArray(width * height) { i ->
-            val x = i % width
-            val y = i / width
-            val set = pixels[(y / PIXELS_PER_PAGE) * width + x].toInt() and (1 shl (y % PIXELS_PER_PAGE)) != 0
-            if (set) PIXEL_ON else PIXEL_OFF
-        }
-    return Bitmap.createBitmap(argb, width, height, Bitmap.Config.ARGB_8888)
-}
 
 private fun orbitEye(bounds: GlbBounds): Position {
     val eye = orbitEyeOffset(bounds)

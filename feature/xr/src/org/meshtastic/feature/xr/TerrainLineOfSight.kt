@@ -14,7 +14,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-@file:Suppress("MagicNumber")
 
 package org.meshtastic.feature.xr
 
@@ -79,23 +78,22 @@ internal class LinkProfile(
 }
 
 /**
- * The link from [a] to [b] over [geometry]'s ground: the line between antennas [mastA] and [mastB] meters above it,
+ * The link between [from] and [to] over [geometry]'s ground: the line between their antennas, each its mast above it,
  * checked against the ground plus the Earth's bulge (k = 4/3, the usual allowance for radio bending) and the first
  * Fresnel zone at [frequencyMHz].
  *
  * Elevation is sampled once per terrain grid cell (about 50 m on a 10 km table). A ridge narrower than one cell can be
  * missed, so a link may be reported as [LinkVerdict.Clear] even when that ridge obstructs it.
  */
-@Suppress("LongParameterList")
 internal fun linkProfile(
     geometry: SpatialTerrainGeometry,
-    a: LatLon,
-    b: LatLon,
-    mastA: Double,
-    mastB: Double,
+    from: LinkEnd,
+    to: LinkEnd,
     frequencyMHz: Double,
     count: Int = PROFILE_SAMPLES,
 ): LinkProfile {
+    val (a, mastA) = from
+    val (b, mastB) = to
     require(frequencyMHz.isFinite() && frequencyMHz > 0)
     require(count >= 2)
     require(mastA.isFinite() && mastA >= 0 && mastB.isFinite() && mastB >= 0)
@@ -119,7 +117,7 @@ internal fun linkProfile(
     }
     val start = groundAt(0.0) + mastA
     val end = groundAt(1.0) + mastB
-    val wavelength = SPEED_OF_LIGHT / (frequencyMHz * 1e6)
+    val wavelength = SPEED_OF_LIGHT / (frequencyMHz * HZ_PER_MHZ)
     var hasTerrain = true
     val samples =
         (0..steps).map { i ->
@@ -190,7 +188,7 @@ internal fun relayPlan(
     val foot = geometry.surfacePosition(at)
     val top = geometry.transform.position(at, geometry.transform.altitude(foot.y) + mastMeters)
     val links = markers.map {
-        it to linkProfile(geometry, at, it.node.coordinate, mastMeters, mastOf(it), frequencyMHz)
+        it to linkProfile(geometry, LinkEnd(at, mastMeters), LinkEnd(it.node.coordinate, mastOf(it)), frequencyMHz)
     }
     return RelayPlan(foot, top, links)
 }
@@ -198,18 +196,18 @@ internal fun relayPlan(
 /** The relay's mast in white, then a link to each node in its verdict's colors. */
 internal fun relayMeshData(plan: RelayPlan): TerrainMeshData {
     val acc = MeshAccumulator()
-    val white = Rgb(0.96f, 0.97f, 1f)
+    val white = Rgb(RELAY_RED, RELAY_GREEN, 1f)
     acc.rod(plan.foot, plan.top, RELAY_HALF, white)
-    acc.sphere(plan.top.x, plan.top.y, plan.top.z, RELAY_HALF * 2.4f, white)
+    acc.sphere(plan.top.x, plan.top.y, plan.top.z, RELAY_HALF * RELAY_TOP_SCALE, white)
     for ((_, profile) in plan.links) acc.link(profile)
     return acc.build()
 }
 
 internal fun verdictColor(verdict: LinkVerdict): Rgb = when (verdict) {
-    LinkVerdict.Clear -> Rgb(0.30f, 0.85f, 0.45f)
-    LinkVerdict.Marginal -> Rgb(0.98f, 0.75f, 0.20f)
-    LinkVerdict.Blocked -> Rgb(0.95f, 0.30f, 0.28f)
-    LinkVerdict.Unknown -> Rgb(0.65f, 0.68f, 0.72f)
+    LinkVerdict.Clear -> Rgb(CLEAR_RED, CLEAR_GREEN, CLEAR_BLUE)
+    LinkVerdict.Marginal -> Rgb(MARGINAL_RED, MARGINAL_GREEN, MARGINAL_BLUE)
+    LinkVerdict.Blocked -> Rgb(BLOCKED_RED, BLOCKED_GREEN, BLOCKED_BLUE)
+    LinkVerdict.Unknown -> Rgb(UNKNOWN_RED, UNKNOWN_GREEN, UNKNOWN_BLUE)
 }
 
 /** Every corner contributing to the interpolated ground must have measured elevation, including at the ends. */
@@ -237,3 +235,22 @@ private const val SPEED_OF_LIGHT = 299_792_458.0
 private const val PROFILE_SAMPLES = 96
 private const val LINK_HALF = 0.0022f
 private const val RELAY_HALF = 0.003f
+private const val HZ_PER_MHZ = 1e6
+private const val RELAY_RED = 0.96f
+private const val RELAY_GREEN = 0.97f
+private const val RELAY_TOP_SCALE = 2.4f
+private const val CLEAR_RED = 0.30f
+private const val CLEAR_GREEN = 0.85f
+private const val CLEAR_BLUE = 0.45f
+private const val MARGINAL_RED = 0.98f
+private const val MARGINAL_GREEN = 0.75f
+private const val MARGINAL_BLUE = 0.20f
+private const val BLOCKED_RED = 0.95f
+private const val BLOCKED_GREEN = 0.30f
+private const val BLOCKED_BLUE = 0.28f
+private const val UNKNOWN_RED = 0.65f
+private const val UNKNOWN_GREEN = 0.68f
+private const val UNKNOWN_BLUE = 0.72f
+
+/** One end of a link: where it is and how high its antenna stands above the ground, in meters. */
+internal data class LinkEnd(val coordinate: LatLon, val mastMeters: Double)

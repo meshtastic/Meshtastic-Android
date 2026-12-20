@@ -14,15 +14,12 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.feature.xr
+package org.meshtastic.feature.map.terrain.spatial
 
-import org.meshtastic.feature.map.terrain.spatial.LatLon
-import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
-import org.meshtastic.feature.map.terrain.spatial.Vec3
 import kotlin.math.abs
 
 /** Finds the nearest surface along a local-space segment. A ray below or outside the disk cannot drop a relay. */
-internal fun terrainHit(geometry: SpatialTerrainGeometry, near: Vec3, far: Vec3): LatLon? {
+fun terrainHit(geometry: SpatialTerrainGeometry, near: Vec3, far: Vec3): LatLon? {
     val direction = far - near
     val positions = geometry.positions
     fun vertex(index: Int): Vec3 =
@@ -55,13 +52,6 @@ private fun triangleHit(near: Vec3, direction: Vec3, a: Vec3, edge1: Vec3, edge2
     val v = direction.dot(q) / determinant
     return if (u in 0f..1f && v >= 0f && u + v <= 1f) edge2.dot(q) / determinant else null
 }
-
-private operator fun Vec3.minus(other: Vec3): Vec3 = Vec3(x - other.x, y - other.y, z - other.z)
-
-private fun Vec3.dot(other: Vec3): Float = x * other.x + y * other.y + z * other.z
-
-private fun Vec3.cross(other: Vec3): Vec3 =
-    Vec3(y * other.z - z * other.y, z * other.x - x * other.z, x * other.y - y * other.x)
 
 private const val HIT_EPSILON = 1e-10f
 
