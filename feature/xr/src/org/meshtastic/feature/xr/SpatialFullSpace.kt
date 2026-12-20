@@ -16,9 +16,12 @@
  */
 package org.meshtastic.feature.xr
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
@@ -29,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.xr.scenecore.Entity
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.xr_cinema_leave
 import org.meshtastic.core.resources.xr_showcase_title
 import org.meshtastic.core.ui.icon.Memory
 import org.meshtastic.core.ui.icon.MeshtasticIcons
@@ -41,6 +45,7 @@ internal fun SpatialFullSpace(inputs: SpatialShellInputs, state: FullSpaceState)
         OpenMapPanelButton()
         if (state.rooms.isNotEmpty()) CinemaButton(state.rooms.size, state.roomIndex) { state.roomIndex = it }
         CinemaRoomControls(state.rooms.getOrNull(state.roomIndex))
+        if (state.rooms.getOrNull(state.roomIndex) != null) LeaveRoomButton { state.roomIndex = NO_ROOM }
         if (inputs.showcase != null) ShowcaseButton { state.showcaseShown = !state.showcaseShown }
         PassthroughButton(showcaseOpen = state.showcaseShown)
         HandTrackingNotice(handTracking)
@@ -71,5 +76,13 @@ internal class FullSpaceState(
 private fun ShowcaseButton(onClick: () -> Unit) {
     FilledTonalIconButton(onClick = onClick, modifier = Modifier.size(XrTargetSize)) {
         Icon(MeshtasticIcons.Memory, contentDescription = stringResource(Res.string.xr_showcase_title))
+    }
+}
+
+/** Back to the system environment from a cinema room, without the palm card's hand tracking. */
+@Composable
+private fun LeaveRoomButton(onClick: () -> Unit) {
+    FilledTonalButton(onClick = onClick, modifier = Modifier.heightIn(min = XrTargetSize)) {
+        Text(stringResource(Res.string.xr_cinema_leave))
     }
 }

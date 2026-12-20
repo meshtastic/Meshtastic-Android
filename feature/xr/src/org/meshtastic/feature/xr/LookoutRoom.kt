@@ -41,7 +41,7 @@ import androidx.xr.runtime.Session
 import androidx.xr.runtime.math.Pose
 import androidx.xr.runtime.math.Vector3
 import co.touchlab.kermit.Logger
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
@@ -64,6 +64,7 @@ import org.meshtastic.feature.map.terrain.spatial.ElevationTileSource
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import java.io.File
 import java.io.IOException
+import org.meshtastic.feature.xr.di.rememberXrDispatchers
 
 /**
  * The fire lookout (on a summit) or the lighthouse (on a headland): the real ground out the windows, held until it is
@@ -77,13 +78,14 @@ internal fun LookoutRoom(
     nodes: List<SpatialNodeSnapshot>,
 ) {
     val context = LocalContext.current
+    val compute = rememberXrDispatchers().default
     var unavailable by remember(kind, terrain) { mutableStateOf(false) }
     LaunchedEffect(kind, terrain) {
         LookoutRooms.sites.value = emptyList()
         LookoutRooms.index.value = 0
         val file = CinemaRoomFiles.lookoutSites(context.cacheDir, kind.name.lowercase())
         LookoutRooms.sites.value =
-            terrainResult { findSites(kind, terrain, file) }
+            terrainResult { findSites(kind, terrain, file, compute) }
                 .getOrElse {
                     unavailable = true
                     emptyList()
@@ -118,6 +120,7 @@ private fun LookoutSiteGround(
     onFail: () -> Unit,
 ) {
     val fail by rememberUpdatedState(onFail)
+    val compute = rememberXrDispatchers().default
     val ground by
         produceState<LookoutGround?>(null, site, terrain) {
             value = null
@@ -125,7 +128,7 @@ private fun LookoutSiteGround(
                 terrainResult {
                     val bounds = DownloadedRegions.holding(site.coordinate, terrain.regionBounds()) ?: terrain.bounds()
                     bounds?.let {
-                        withContext(Dispatchers.Default) { lookoutGround(site, it, LookoutSampler(terrain.source())) }
+                        withContext(compute) { lookoutGround(site, it, LookoutSampler(terrain.source())) }
                     }
                 }
                     .getOrElse {
@@ -136,7 +139,7 @@ private fun LookoutSiteGround(
     val shown = ground ?: return
     val glb by
         produceState<ByteArray?>(null, shown) {
-            value = withContext(Dispatchers.Default) { roomGlb(lookoutGroundMesh(shown), RoomMaterial(unlit = true)) }
+            value = withContext(compute) { roomGlb(lookoutGroundMesh(shown), RoomMaterial(unlit = true)) }
         }
     val eye = Pose(Vector3(0f, CinemaAnchors.SEATED_EYE_HEIGHT, 0f))
     RoomModel(session, glb, "lookout ground", eye)
@@ -185,13 +188,18 @@ private const val UNAVAILABLE_DISTANCE = 1.5f
 private const val UNAVAILABLE_WIDTH = 0.8f
 private const val UNAVAILABLE_HEIGHT = 0.2f
 
-private suspend fun findSites(kind: LookoutSiteKind, terrain: RoomTerrain, file: File): List<LookoutSite> {
+private suspend fun findSites(
+    kind: LookoutSiteKind,
+    terrain: RoomTerrain,
+    file: File,
+    compute: CoroutineDispatcher,
+): List<LookoutSite> {
     val (regions, source) = terrain.snapshot()
     if (regions.isEmpty()) return emptyList()
     val key = LookoutSiteCache.key(regions)
     val kept = withContext(ioDispatcher) { readOrNull(file) }?.let { LookoutSiteCache.decode(it, key) }
     return kept
-        ?: search(kind, regions, source).also { found ->
+        ?: search(kind, regions, source, compute).also { found ->
             if (found.isNotEmpty()) {
                 withContext(ioDispatcher) {
                     try {
@@ -208,7 +216,8 @@ private suspend fun search(
     kind: LookoutSiteKind,
     regions: List<GeoBounds>,
     source: ElevationTileSource,
-): List<LookoutSite> = withContext(Dispatchers.Default) {
+    compute: CoroutineDispatcher,
+): List<LookoutSite> = withContext(compute) {
     when (kind) {
         LookoutSiteKind.SUMMIT -> DownloadedRegions.summits(regions, source)
         LookoutSiteKind.COAST -> DownloadedRegions.headlands(regions, source)

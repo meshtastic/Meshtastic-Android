@@ -52,6 +52,7 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialWheelDrag
 import org.meshtastic.feature.map.terrain.spatial.SpatialWheelLayout
 import org.meshtastic.feature.map.terrain.spatial.SpatialWheelMotion
 import org.meshtastic.feature.map.terrain.spatial.Vec3
+import org.meshtastic.feature.xr.scene.releaseEntity
 import org.meshtastic.feature.xr.scene.mainExecutor
 import java.util.concurrent.Executor
 import kotlin.math.PI
@@ -198,9 +199,8 @@ internal fun rememberTableStage(
  * Entities go before the meshes and material they borrow: the native side aborts if either is released while an entity
  * still holds it, and detaching an entity does not release it.
  */
-@Suppress("DEPRECATION")
 internal fun destroy(entities: List<Entity>, meshes: List<CustomMesh>) {
-    entities.forEach { it.dispose() }
+    entities.forEach(::releaseEntity)
     meshes.forEach { it.close() }
 }
 

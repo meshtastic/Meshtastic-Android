@@ -14,8 +14,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-@file:Suppress("MagicNumber")
-
 package org.meshtastic.feature.xr
 
 import android.content.Context
@@ -340,11 +338,11 @@ internal fun withLocalAnchor(nodes: List<SpatialNodeSnapshot>): List<SpatialNode
 
 @Composable
 private fun Notice(text: String, modifier: Modifier = Modifier, alignment: Alignment = Alignment.Center) {
-    Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = alignment) {
+    Box(modifier.fillMaxSize().padding(NOTICE_MARGIN), contentAlignment = alignment) {
         Surface(shape = MaterialTheme.shapes.large, tonalElevation = 3.dp) {
             Text(
                 text,
-                modifier = Modifier.padding(16.dp).widthIn(max = 360.dp),
+                modifier = Modifier.padding(NOTICE_PADDING).widthIn(max = 360.dp),
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,
             )
@@ -360,6 +358,9 @@ private const val TAP_SLOP = 0.02f
 
 // Twice the closest the table zooms, so a focus point with no mesh around it still zooms to its limit.
 private const val FOCUS_POINT_RADIUS_METERS = 2000.0
+
+private val NOTICE_MARGIN = 24.dp
+private val NOTICE_PADDING = 16.dp
 
 internal enum class TerrainStatus {
     Loading,

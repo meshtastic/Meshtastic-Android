@@ -23,7 +23,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,6 +35,7 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialCoverageEstimate
 import org.meshtastic.feature.map.terrain.spatial.SpatialFrame
 import org.meshtastic.feature.map.terrain.spatial.SpatialRainClouds
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
+import org.meshtastic.feature.xr.di.rememberXrDispatchers
 import org.meshtastic.feature.xr.table.TableWeatherRules
 
 /** What the app offers the table's radar and coverage overlays. */
@@ -80,12 +80,13 @@ private fun RainClouds(source: TableWeatherSource?, on: Boolean, stage: TableSta
     val online by (source?.online ?: MutableStateFlow(false)).collectAsStateWithLifecycle()
     val frame =
         TableWeatherRules.radarFrame(on, source?.radarOffered == true, online, ground?.geometry?.transform?.frame)
+    val compute = rememberXrDispatchers().default
     val sheets by
         produceState<List<DrapeSheet>?>(null, source, frame, ground) {
             value = null
             if (source == null || frame == null || ground == null) return@produceState
             source.radar(frame).collect { radar ->
-                value = radar?.let { withContext(Dispatchers.Default) { cloudSheets(it) } }
+                value = radar?.let { withContext(compute) { cloudSheets(it) } }
             }
         }
     DrapeSheets(stage, ground, sheets)

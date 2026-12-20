@@ -23,11 +23,11 @@ import androidx.xr.compose.platform.LocalSession
 import androidx.xr.runtime.math.Pose
 import androidx.xr.scenecore.GltfModel
 import androidx.xr.scenecore.GltfModelEntity
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.withContext
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
 import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.XYZ
+import org.meshtastic.feature.xr.di.rememberXrDispatchers
 import org.meshtastic.feature.xr.scene.loadGltfOrNull
 import org.meshtastic.feature.xr.scene.releaseEntity
 import java.io.ByteArrayOutputStream
@@ -39,6 +39,7 @@ internal class DrapeSheet(val width: Int, val height: Int, val argb: IntArray, v
 @Composable
 internal fun DrapeSheets(stage: TableStage?, ground: Ground?, sheets: List<DrapeSheet>?) {
     val session = LocalSession.current ?: return
+    val compute = rememberXrDispatchers().default
     LaunchedEffect(session, stage, ground, sheets) {
         val table = stage ?: return@LaunchedEffect
         val land = ground ?: return@LaunchedEffect
@@ -46,7 +47,7 @@ internal fun DrapeSheets(stage: TableStage?, ground: Ground?, sheets: List<Drape
         val models = ArrayList<GltfModel>()
         try {
             for ((index, sheet) in sheets.withIndex()) {
-                val glb = withContext(Dispatchers.Default) { sheetGlb(land.geometry, sheet) }
+                val glb = withContext(compute) { sheetGlb(land.geometry, sheet) }
                 loadGltfOrNull(session, glb, "table-drape-$index")?.let(models::add)
             }
             val entities = models.map { GltfModelEntity.create(session, it, Pose.Identity, table.wheel) }

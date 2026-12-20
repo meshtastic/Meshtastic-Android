@@ -14,8 +14,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-@file:Suppress("MagicNumber")
-
 package org.meshtastic.feature.xr
 
 import android.graphics.Color
@@ -112,7 +110,7 @@ internal fun routePaths(markers: List<NodeMarker>, route: TerrainRoute?): List<C
         .map { (a, b) ->
             val dx = b.x - a.x
             val dz = b.z - a.z
-            val length = sqrt(dx * dx + dz * dz).coerceAtLeast(1e-6f)
+            val length = sqrt(dx * dx + dz * dz).coerceAtLeast(MIN_LENGTH)
             val sx = -dz / length * ROUTE_SHIFT
             val sz = dx / length * ROUTE_SHIFT
             Vec3(a.x + sx, a.y, a.z + sz) to Vec3(b.x + sx, b.y, b.z + sz)
@@ -166,7 +164,7 @@ internal fun markerMeshData(
 /** A rod thinner than the radio's arcs and straight where they rise, so the two kinds of link tell apart. */
 private fun MeshAccumulator.link(line: LinkLine) {
     val length = distance(line.from, line.to)
-    if (length < 1e-7f) return
+    if (length < MIN_LINK_LENGTH) return
     val drawn = if (line.isDashed) dashes(length, LINK_DASH, LINK_DASH_GAP) else listOf(0f..length)
     fun at(along: Float) = Vec3(
         line.from.x + (line.to.x - line.from.x) * along / length,
@@ -185,18 +183,29 @@ private fun distance(a: Vec3, b: Vec3): Float {
 
 /** The app's signal colors, as the node list's signal bars show them; gray when the radio gave no reading. */
 internal fun signalColor(signal: SpatialSignal?): Rgb = when (signal) {
-    SpatialSignal.GOOD -> rgb(0x3FB86D)
-    SpatialSignal.FAIR -> rgb(0xE8A33E)
-    SpatialSignal.BAD -> rgb(0xE07000)
-    SpatialSignal.NONE -> rgb(0xE05252)
-    null -> Rgb(0.5f, 0.52f, 0.56f)
+    SpatialSignal.GOOD -> SIGNAL_GOOD
+    SpatialSignal.FAIR -> SIGNAL_FAIR
+    SpatialSignal.BAD -> SIGNAL_BAD
+    SpatialSignal.NONE -> SIGNAL_NONE
+    null -> SIGNAL_UNKNOWN
 }
 
-private fun rgb(hex: Int) = Rgb((hex shr 16 and 0xFF) / 255f, (hex shr 8 and 0xFF) / 255f, (hex and 0xFF) / 255f)
+private fun rgb(hex: Int) = Rgb(
+    (hex shr RED_SHIFT and CHANNEL_MASK) / CHANNEL_MAX,
+    (hex shr GREEN_SHIFT and CHANNEL_MASK) / CHANNEL_MAX,
+    (hex and CHANNEL_MASK) / CHANNEL_MAX,
+)
 
-private fun Int.toRgb() = Rgb(Color.red(this) / 255f, Color.green(this) / 255f, Color.blue(this) / 255f)
+private fun Int.toRgb() =
+    Rgb(Color.red(this) / CHANNEL_MAX, Color.green(this) / CHANNEL_MAX, Color.blue(this) / CHANNEL_MAX)
 
 private const val PIN_HEIGHT = 0.03f
+private const val MIN_LENGTH = 1e-6f
+private const val MIN_LINK_LENGTH = 1e-7f
+private const val CHANNEL_MAX = 255f
+private const val CHANNEL_MASK = 0xFF
+private const val RED_SHIFT = 16
+private const val GREEN_SHIFT = 8
 internal const val PIN_STALK = 0.0012f
 internal const val PIN_RADIUS = 0.007f
 private const val RADIO_BALL = 1.35f
@@ -222,3 +231,8 @@ private val STALK = Rgb(0.92f, 0.92f, 0.94f)
 private val RADIO = Rgb(0.95f, 0.45f, 0.2f)
 private val TOWER = Rgb(0.78f, 0.8f, 0.84f)
 private val BEACON = Rgb(0.95f, 0.2f, 0.2f)
+private val SIGNAL_GOOD = rgb(0x3FB86D)
+private val SIGNAL_FAIR = rgb(0xE8A33E)
+private val SIGNAL_BAD = rgb(0xE07000)
+private val SIGNAL_NONE = rgb(0xE05252)
+private val SIGNAL_UNKNOWN = Rgb(0.5f, 0.52f, 0.56f)

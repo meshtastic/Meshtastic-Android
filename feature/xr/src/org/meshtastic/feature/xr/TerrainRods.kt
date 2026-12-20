@@ -14,8 +14,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-@file:Suppress("MagicNumber")
-
 package org.meshtastic.feature.xr
 
 import org.meshtastic.feature.map.terrain.spatial.Vec3
@@ -47,20 +45,20 @@ internal fun MeshAccumulator.arc(from: Vec3, to: Vec3, half: Float, color: Rgb) 
 internal fun MeshAccumulator.rod(a: Vec3, b: Vec3, half: Float, color: Rgb) {
     val d = floatArrayOf(b.x - a.x, b.y - a.y, b.z - a.z)
     val length = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
-    if (length < 1e-7f) return
+    if (length < MIN_ROD_LENGTH) return
     for (k in 0..2) d[k] /= length
     // Any axis not along the rod gives a perpendicular.
-    val axis = if (kotlin.math.abs(d[1]) < 0.9f) floatArrayOf(0f, 1f, 0f) else floatArrayOf(1f, 0f, 0f)
+    val axis = if (kotlin.math.abs(d[1]) < NEAR_VERTICAL) floatArrayOf(0f, 1f, 0f) else floatArrayOf(1f, 0f, 0f)
     val u = cross(d, axis).normalized()
     val v = cross(u, d)
     val corners =
         listOf(1f to 1f, -1f to 1f, -1f to -1f, 1f to -1f).map { (s, t) ->
-            FloatArray(3) { (u[it] * s + v[it] * t) * half }
+            FloatArray(AXES) { (u[it] * s + v[it] * t) * half }
         }
-    for (k in 0..3) {
+    for (k in 0 until SIDES) {
         val c0 = corners[k]
-        val c1 = corners[(k + 1) % 4]
-        val normal = FloatArray(3) { c0[it] + c1[it] }.normalized()
+        val c1 = corners[(k + 1) % SIDES]
+        val normal = FloatArray(AXES) { c0[it] + c1[it] }.normalized()
         val quad =
             listOf(
                 floatArrayOf(a.x + c0[0], a.y + c0[1], a.z + c0[2]),
@@ -77,10 +75,17 @@ private fun cross(a: FloatArray, b: FloatArray) =
     floatArrayOf(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
 
 private fun FloatArray.normalized(): FloatArray {
-    val length = sqrt(this[0] * this[0] + this[1] * this[1] + this[2] * this[2]).coerceAtLeast(1e-9f)
-    return FloatArray(3) { this[it] / length }
+    val length = sqrt(this[0] * this[0] + this[1] * this[1] + this[2] * this[2]).coerceAtLeast(MIN_NORMAL_LENGTH)
+    return FloatArray(AXES) { this[it] / length }
 }
 
 private const val ARC_STEPS = 14
 private const val ARC_MAX_LIFT = 0.06f
 private const val ARC_LIFT_SHARE = 0.18f
+private const val MIN_ROD_LENGTH = 1e-7f
+private const val MIN_NORMAL_LENGTH = 1e-9f
+
+/** Past this share of the rod along y, x serves as the perpendicular instead. */
+private const val NEAR_VERTICAL = 0.9f
+private const val AXES = 3
+private const val SIDES = 4

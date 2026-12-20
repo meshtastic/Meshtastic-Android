@@ -23,7 +23,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
@@ -34,6 +33,7 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialCoverageOpacity
 import org.meshtastic.feature.map.terrain.spatial.SpatialCoverageTexture
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
 import org.meshtastic.feature.map.terrain.spatial.SpatialWeatherRadar
+import org.meshtastic.feature.xr.di.rememberXrDispatchers
 import org.meshtastic.feature.xr.table.TableWeatherRules
 
 /** The connected radio's newest saved coverage estimate draped on the table, behind its own chip. */
@@ -52,6 +52,7 @@ internal object TableCoverageOverlay : TableOverlay {
                 }
             },
             entities = { stage, ground ->
+                val compute = rememberXrDispatchers().default
                 val sheets by
                     produceState<List<DrapeSheet>?>(null, source, on, node, ground) {
                         value = null
@@ -59,7 +60,7 @@ internal object TableCoverageOverlay : TableOverlay {
                         val land = ground
                         if (!on || from == null || node == null || land == null) return@produceState
                         from.coverage(node).collect { estimate ->
-                            value = estimate?.let { withContext(Dispatchers.Default) { drape(it, node, land) } }
+                            value = estimate?.let { withContext(compute) { drape(it, node, land) } }
                         }
                     }
                 DrapeSheets(stage, ground, sheets)

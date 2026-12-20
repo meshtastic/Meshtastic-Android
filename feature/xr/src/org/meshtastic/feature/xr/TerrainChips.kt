@@ -14,8 +14,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-@file:Suppress("MagicNumber")
-
 package org.meshtastic.feature.xr
 
 import android.graphics.Bitmap
@@ -49,8 +47,8 @@ internal fun terrainChips(markers: List<NodeMarker>, keep: Set<Long> = emptySet(
                     it.node.isConnectedRadio -> 0
                     it.node.isFavorite -> 1
                     it.node.isInfrastructure -> 2
-                    it.node.isOnline -> 3
-                    else -> 4
+                    it.node.isOnline -> ONLINE_RANK
+                    else -> OFFLINE_RANK
                 }
             }
             .take(MAX_CHIPS)
@@ -81,8 +79,8 @@ internal fun chipMeshData(): TerrainMeshData {
     return TerrainMeshData(
         positions = floatArrayOf(-w, -h, 0f, w, -h, 0f, w, h, 0f, -w, h, 0f),
         normals = floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 0f, 0f, 1f, 0f, 0f, 1f),
-        colors = FloatArray(16) { 1f },
-        indices = intArrayOf(0, 1, 2, 0, 2, 3),
+        colors = FloatArray(CHIP_COLOR_FLOATS) { 1f },
+        indices = intArrayOf(0, 1, 2, 0, 2, LAST_CORNER),
         // An image's first row is the top.
         uvs = floatArrayOf(0f, 1f, 1f, 1f, 1f, 0f, 0f, 0f),
     )
@@ -109,24 +107,31 @@ internal object ChipImage {
             }
         val middle = WIDTH / 2f
         val half = (text.measureText(name) / 2 + PADDING).coerceIn(MIN_HALF_WIDTH, WIDTH / 2f)
-        plate.color = Color.rgb((color.r * 255).toInt(), (color.g * 255).toInt(), (color.b * 255).toInt())
+        plate.color = Color.rgb((color.r * CHANNEL_MAX).toInt(), (color.g * CHANNEL_MAX).toInt(), (color.b * CHANNEL_MAX).toInt())
         canvas.drawRoundRect(middle - half, 0f, middle + half, HEIGHT.toFloat(), CORNER, CORNER, plate)
         text.color = if (isLight(color)) Color.BLACK else Color.WHITE
         val baseline = HEIGHT / 2f - (text.descent() + text.ascent()) / 2f
         canvas.drawText(name, middle, baseline, text)
         val out = ByteArrayOutputStream()
-        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        bitmap.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, out)
         bitmap.recycle()
         return out.toByteArray()
     }
 
     /** The rule the app's node colors use to pick black text over white. */
-    fun isLight(color: Rgb): Boolean = 0.299f * color.r + 0.587f * color.g + 0.114f * color.b > 0.5f
+    fun isLight(color: Rgb): Boolean =
+        LUMA_RED * color.r + LUMA_GREEN * color.g + LUMA_BLUE * color.b > LIGHT_LUMA
 
     // The 2D chip is 28 dp high, with 8 dp corners and padding, and at least 64 dp wide: four pixels to the dp here.
     private const val CORNER = 32f
     private const val PADDING = 32f
     private const val MIN_HALF_WIDTH = 128f
+    private const val CHANNEL_MAX = 255
+    private const val PNG_QUALITY = 100
+    private const val LUMA_RED = 0.299f
+    private const val LUMA_GREEN = 0.587f
+    private const val LUMA_BLUE = 0.114f
+    private const val LIGHT_LUMA = 0.5f
 
     /** The name's text size, as a share of the chip's height. */
     const val TEXT_SHARE = 0.55f
@@ -137,6 +142,13 @@ internal const val CHIP_HALF_HEIGHT = CHIP_HALF_WIDTH * ChipImage.HEIGHT / ChipI
 
 /** The most chips on the table: each is an entity and an image of its own. */
 private const val MAX_CHIPS = 18
+
+private const val ONLINE_RANK = 3
+private const val OFFLINE_RANK = 4
+
+/** RGBA for each of the quad's four corners. */
+private const val CHIP_COLOR_FLOATS = 16
+private const val LAST_CORNER = 3
 
 /** Above the ball at the top of the pin, the connected radio's larger one included. */
 internal const val CHIP_LIFT = 0.011f

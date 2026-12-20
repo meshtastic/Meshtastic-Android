@@ -27,7 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.xr.runtime.Session
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
@@ -45,6 +45,7 @@ import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.map.terrain.spatial.Quat
 import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.DEG
 import org.meshtastic.feature.map.terrain.spatial.Vec3
+import org.meshtastic.feature.xr.di.rememberXrDispatchers
 import org.meshtastic.feature.xr.scene.scenePose
 
 /**
@@ -54,6 +55,7 @@ import org.meshtastic.feature.xr.scene.scenePose
 @Composable
 internal fun RooftopRoom(session: Session, skyDeck: Boolean, terrain: RoomTerrain) {
     val source by RooftopFeed.source.collectAsStateWithLifecycle()
+    val compute = rememberXrDispatchers().default
     val city by
         produceState<Pair<RooftopSite, ByteArray>?>(null, source, skyDeck, terrain) {
             value = null
@@ -61,7 +63,7 @@ internal fun RooftopRoom(session: Session, skyDeck: Boolean, terrain: RoomTerrai
             val rooftops = source ?: return@produceState
             value =
                 try {
-                    buildCity(rooftops, skyDeck, terrain)
+                    buildCity(rooftops, skyDeck, terrain, compute)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
@@ -90,11 +92,12 @@ private suspend fun buildCity(
     rooftops: RooftopSource,
     skyDeck: Boolean,
     terrain: RoomTerrain,
+    compute: CoroutineDispatcher,
 ): Pair<RooftopSite, ByteArray>? {
     val search = rooftops.rooftops(null) ?: return null
     val roof = search.tallest.firstOrNull()
     val deck = roof?.takeIf { skyDeck }?.let { RooftopSites.deck(it, search.neighbors) }
-    return if (roof == null || (skyDeck && deck == null)) null else cityRound(rooftops, roof, deck, terrain)
+    return if (roof == null || (skyDeck && deck == null)) null else cityRound(rooftops, roof, deck, terrain, compute)
 }
 
 private suspend fun cityRound(
@@ -102,13 +105,14 @@ private suspend fun cityRound(
     roof: Rooftop,
     deck: SkyDeck?,
     terrain: RoomTerrain,
+    compute: CoroutineDispatcher,
 ): Pair<RooftopSite, ByteArray>? {
     val coordinate = deck?.coordinate ?: roof.coordinate
     val ground = terrain.elevations(listOf(coordinate)).single() ?: 0.0
     val site = RooftopSite(coordinate, ground, roof.heightMeters, deck?.facing)
     val footprints = rooftops.city(site)
     val grounds = terrain.elevations(footprints.map { it.middle() })
-    return withContext(Dispatchers.Default) {
+    return withContext(compute) {
         val buildings = RooftopCity.select(site, footprints, grounds)
         RooftopCityMesh.meshData(buildings, site.eyeElevationMeters)?.let {
             site to roomGlb(it, RoomMaterial(unlit = true))

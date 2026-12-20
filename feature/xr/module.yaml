@@ -16,6 +16,7 @@ dependencies:
   - //core/model
   - //core/navigation
   - //core/common
+  - //core/di
   - //core/network
   - //core/repository
   - //core/resources
