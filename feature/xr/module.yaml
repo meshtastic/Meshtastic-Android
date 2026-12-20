@@ -5,6 +5,7 @@ product:
 apply:
   - //kmp-library.module-template.yaml
   - //kmp-compose.module-template.yaml
+  - //metro.module-template.yaml
 
 # Maven Central, after CI's mirror of it (kotlin-toolchain-setup), for artifacts newer than the mirror's daily sync.
 repositories:

@@ -2684,6 +2684,7 @@ xr_route_no_return
 xr_route_row
 xr_routes
 xr_show_in_3d
+xr_table_anchor_desk
 xr_table_download_done
 xr_table_download_failed
 xr_table_download_offer
