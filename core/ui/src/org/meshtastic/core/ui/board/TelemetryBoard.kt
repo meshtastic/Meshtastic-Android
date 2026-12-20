@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.feature.xr.boards
+package org.meshtastic.core.ui.board
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -45,7 +45,7 @@ import org.meshtastic.core.ui.util.formatAgo
 /** The Telemetry wall board: every reading the Telemetry widget shows for one node, dimmed once they are stale. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun TelemetryBoard(state: TelemetryWidgetState, isConnected: Boolean, modifier: Modifier = Modifier) {
+fun TelemetryBoard(state: TelemetryWidgetState, isConnected: Boolean, modifier: Modifier = Modifier) {
     val showing = state as? TelemetryWidgetState.Showing
     BoardFrame(
         icon = MeshtasticIcons.Temperature,

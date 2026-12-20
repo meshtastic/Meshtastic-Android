@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.feature.xr.boards
+package org.meshtastic.core.ui.board
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -48,7 +48,7 @@ private const val MAX_BATTERY_PERCENT = 100
 /** The Node Tracker wall board: the Node Tracker widget's readings for one node, dimmed once they are stale. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun NodeTrackerBoard(state: NodeTrackerWidgetState, isConnected: Boolean, modifier: Modifier = Modifier) {
+fun NodeTrackerBoard(state: NodeTrackerWidgetState, isConnected: Boolean, modifier: Modifier = Modifier) {
     val tracking = state as? NodeTrackerWidgetState.Tracking
     BoardFrame(
         icon = MeshtasticIcons.PinDrop,

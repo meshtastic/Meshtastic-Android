@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.feature.xr.boards
+package org.meshtastic.core.ui.board
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,7 +45,7 @@ import org.meshtastic.core.ui.icon.NoDevice
 
 /** A wall board's frame: [title] over [content], on a surface the room does not show through. */
 @Composable
-internal fun BoardFrame(
+fun BoardFrame(
     icon: ImageVector,
     title: String,
     modifier: Modifier = Modifier,
@@ -81,7 +81,7 @@ internal fun BoardFrame(
 
 /** A board with nothing to show: the reason when no radio is connected, else [title] and [hint]. */
 @Composable
-internal fun BoardEmpty(
+fun BoardEmpty(
     isConnected: Boolean,
     icon: ImageVector,
     title: String,
@@ -103,12 +103,7 @@ internal fun BoardEmpty(
 
 /** A label over its value, sized to read from across a room. */
 @Composable
-internal fun BoardStat(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
-    valueColor: Color = Color.Unspecified,
-) {
+fun BoardStat(label: String, value: String, modifier: Modifier = Modifier, valueColor: Color = Color.Unspecified) {
     Column(modifier) {
         Text(label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.headlineSmall, color = valueColor, maxLines = 1)

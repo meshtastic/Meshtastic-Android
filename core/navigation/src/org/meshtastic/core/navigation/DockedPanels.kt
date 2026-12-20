@@ -31,9 +31,12 @@ import org.meshtastic.core.common.util.CommonUri
  */
 @Stable
 class DockedPanels(
-    private val maxPanels: Int = MAX_DOCKED_PANELS,
+    maxPanels: Int = MAX_DOCKED_PANELS,
     private val route: (String) -> List<NavKey>? = ::routeDeepLink,
 ) {
+    /** The most panels open at once; XR keeps three, desktop lifts it. A lower cap applies at the next [open]. */
+    var maxPanels: Int = maxPanels
+
     private val open = mutableStateListOf<DockedPanel>()
 
     val panels: List<DockedPanel>

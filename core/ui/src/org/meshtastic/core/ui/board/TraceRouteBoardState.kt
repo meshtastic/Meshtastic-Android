@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.feature.xr.boards
+package org.meshtastic.core.ui.board
 
 import org.meshtastic.core.model.MeshLog
 import org.meshtastic.core.model.Node
@@ -23,7 +23,7 @@ import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.fullRouteDiscovery
 
 /** What the Trace Route board renders: the newest route that was answered or overheard, as Apple's cinema board. */
-internal sealed interface TraceRouteBoardState {
+sealed interface TraceRouteBoardState {
     /** No route has been answered or overheard yet. */
     data object NoRoutes : TraceRouteBoardState
 
@@ -54,13 +54,13 @@ internal sealed interface TraceRouteBoardState {
  * broadcast address; a node missing from the node DB is named by its id. [snr] is the signal this stop received the
  * packet at, in dB, null for the first stop and for a reading the firmware marked unknown.
  */
-internal data class TraceRouteStop(val nodeNum: Int, val name: String?, val snr: Float?, val viaMqtt: Boolean = false)
+data class TraceRouteStop(val nodeNum: Int, val name: String?, val snr: Float?, val viaMqtt: Boolean = false)
 
 /**
  * The board's state from the traceroute [responses] other nodes sent and the [requests] this app sent, in any order.
  * Requests that reached us and responses to a broadcast carry no route from us, so they are passed over.
  */
-internal fun traceRouteBoardState(
+fun traceRouteBoardState(
     responses: List<MeshLog>,
     requests: List<MeshLog>,
     nodes: Map<Int, Node>,

@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ApplicationScope
+import androidx.compose.ui.window.FrameWindowScope
 import androidx.compose.ui.window.Tray
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
@@ -117,7 +118,12 @@ import org.meshtastic.desktop.tray.TRAY_ICON_DARK
 import org.meshtastic.desktop.tray.TRAY_ICON_LIGHT
 import org.meshtastic.desktop.tray.TrayMenuItem
 import org.meshtastic.desktop.tray.canHideToTray
+import org.meshtastic.desktop.tray.rememberTrayStatusLine
 import org.meshtastic.desktop.ui.DesktopMainScreen
+import org.meshtastic.desktop.windows.BoardKind
+import org.meshtastic.desktop.windows.SideWindows
+import org.meshtastic.desktop.windows.WindowMenu
+import org.meshtastic.desktop.windows.rememberSideWindowsState
 import org.meshtastic.feature.intro.AppIntroGate
 import org.meshtastic.feature.map.maplibre.ProvideMapRendererCheck
 import org.meshtastic.feature.map.maplibre.mapLibreProviders
@@ -320,11 +326,14 @@ private fun ApplicationScope.MeshtasticDesktopApp(
     WindowBoundsManager(desktopPrefs, windowState, forcedWindowSize) { isWindowReady = true }
 
     // One menu model for both tray backends, so the rows cannot drift apart between platforms.
+    val sideWindows = rememberSideWindowsState(accessors.desktopWindowStore)
+    val statusLine = rememberTrayStatusLine(accessors)
     val trayTooltip = stringResource(Res.string.desktop_tray_tooltip)
     val updateLabel = updateInfo?.let { stringResource(Res.string.desktop_update_download, it.versionName) }
     val showLabel = stringResource(Res.string.desktop_tray_show)
     val quitLabel = stringResource(Res.string.desktop_tray_quit)
     val trayMenuItems = buildList {
+        if (statusLine != null) add(TrayMenuItem(statusLine) { isAppVisible = true })
         if (updateInfo != null && updateLabel != null) {
             add(TrayMenuItem(updateLabel) { openUrl(updateInfo.releaseUrl) })
         }
@@ -340,7 +349,7 @@ private fun ApplicationScope.MeshtasticDesktopApp(
         SniTrayEffect(
             isDarkTheme = isSystemInDarkTheme(),
             title = APP_WINDOW_TITLE,
-            tooltip = trayTooltip,
+            tooltip = statusLine ?: trayTooltip,
             menuItems = trayMenuItems,
             onActivate = { isAppVisible = true },
             onRegistrationChange = { registered ->
@@ -354,7 +363,7 @@ private fun ApplicationScope.MeshtasticDesktopApp(
         Tray(
             state = trayState,
             icon = trayIcon,
-            tooltip = trayTooltip,
+            tooltip = statusLine ?: trayTooltip,
             onAction = { isAppVisible = true },
             menu = { trayMenuItems.forEach { item -> Item(item.label, onClick = item.onClick) } },
         )
@@ -370,6 +379,7 @@ private fun ApplicationScope.MeshtasticDesktopApp(
             windowState,
             visible = isAppVisible,
             accessors = accessors,
+            onPinBoard = sideWindows::pin,
         ) {
             // Minimize to the tray on close — but only where the tray icon can actually be clicked
             // back. Where it cannot, there is nowhere to minimize to, so quit instead; otherwise the
@@ -379,6 +389,17 @@ private fun ApplicationScope.MeshtasticDesktopApp(
             } else {
                 exitApplication()
             }
+        }
+        SideWindows(
+            state = sideWindows,
+            store = accessors.desktopWindowStore,
+            feed = accessors.desktopBoardsFeed,
+            icon = appIcon,
+            appTitle = APP_WINDOW_TITLE,
+            visible = isAppVisible,
+            isDarkTheme = isDarkTheme,
+        ) { content ->
+            MeshtasticWindowContent(uiViewModel, isDarkTheme, accessors, content)
         }
     }
 }
@@ -473,6 +494,7 @@ private fun ApplicationScope.MeshtasticWindow(
     windowState: WindowState,
     visible: Boolean,
     accessors: DesktopAppAccessors,
+    onPinBoard: (BoardKind) -> Unit,
     onCloseRequest: () -> Unit,
 ) {
     val multiBackstack = rememberMultiBackstack(startDestination(uiViewModel.currentDeviceAddressFlow.value))
@@ -485,25 +507,39 @@ private fun ApplicationScope.MeshtasticWindow(
         visible = visible,
         onPreviewKeyEvent = { event -> handleKeyboardShortcut(event, multiBackstack, ::exitApplication) },
     ) {
-        val eventEdition by uiViewModel.eventEdition.collectAsStateWithLifecycle()
-        val eventThemeEnabled by uiViewModel.eventThemeEnabled.collectAsStateWithLifecycle()
-        val screenWakeLock = remember { DesktopScreenWakeLock() }
+        WindowMenu(onPin = onPinBoard)
+        MeshtasticWindowContent(uiViewModel, isDarkTheme, accessors) {
+            AppIntroGate(uiViewModel) { DesktopMainScreen(uiViewModel, multiBackstack) }
+        }
+    }
+}
 
-        CoilImageLoaderSetup(accessors)
-        // Provided ahead of any map, so no map attaches to a renderer its host can't use.
-        ProvideMapRendererCheck(window) {
-            // Each window hands MapLibre its own GPU context; the map composites into Compose from there.
-            ProvideMapPresentationHost(host = rememberAwtComposeMapPresentationHost(window)) {
-                CompositionLocalProvider(
-                    // Compose's keepScreenOn does nothing on desktop, so screens that keep awake hold the OS here.
-                    LocalScreenWakeLock provides screenWakeLock,
-                    *mapLibreProviders(desktopMapViewProvider()),
-                ) {
-                    ProvideEventTheme(eventEdition, eventThemeEnabled, uiViewModel::setEventThemeEnabled) {
-                        AppTheme(darkTheme = isDarkTheme) {
-                            AppIntroGate(uiViewModel) { DesktopMainScreen(uiViewModel, multiBackstack) }
-                        }
-                    }
+/** What every Meshtastic window wraps its content in: theme, wake lock, Coil and its own map presentation host. */
+@Suppress("ViewModelForwarding")
+@Composable
+@OptIn(ExperimentalCoilApi::class)
+private fun FrameWindowScope.MeshtasticWindowContent(
+    uiViewModel: UIViewModel,
+    isDarkTheme: Boolean,
+    accessors: DesktopAppAccessors,
+    content: @Composable () -> Unit,
+) {
+    val eventEdition by uiViewModel.eventEdition.collectAsStateWithLifecycle()
+    val eventThemeEnabled by uiViewModel.eventThemeEnabled.collectAsStateWithLifecycle()
+    val screenWakeLock = remember { DesktopScreenWakeLock() }
+
+    CoilImageLoaderSetup(accessors)
+    // Provided ahead of any map, so no map attaches to a renderer its host can't use.
+    ProvideMapRendererCheck(window) {
+        // Each window hands MapLibre its own GPU context; the map composites into Compose from there.
+        ProvideMapPresentationHost(host = rememberAwtComposeMapPresentationHost(window)) {
+            CompositionLocalProvider(
+                // Compose's keepScreenOn does nothing on desktop, so screens that keep awake hold the OS here.
+                LocalScreenWakeLock provides screenWakeLock,
+                *mapLibreProviders(desktopMapViewProvider()),
+            ) {
+                ProvideEventTheme(eventEdition, eventThemeEnabled, uiViewModel::setEventThemeEnabled) {
+                    AppTheme(darkTheme = isDarkTheme) { content() }
                 }
             }
         }
