@@ -230,6 +230,9 @@ private data class WindowTheme(
     val onEventThemeEnabledChange: (Boolean) -> Unit,
 )
 
+/** Whether onboarding is done, and how to mark it done, read from the [UIViewModel] once in [DesktopShell]. */
+@Immutable private data class IntroState(val completed: Boolean, val onCompleted: () -> Unit)
+
 /** Owns the app's one [UIViewModel]: its state is collected here and passed down as values and callbacks. */
 @Composable
 private fun ApplicationScope.DesktopShell(
@@ -242,6 +245,7 @@ private fun ApplicationScope.DesktopShell(
     val localePref by uiViewModel.locale.collectAsState()
     val eventEdition by uiViewModel.eventEdition.collectAsState()
     val eventThemeEnabled by uiViewModel.eventThemeEnabled.collectAsState()
+    val appIntroCompleted by uiViewModel.appIntroCompleted.collectAsState()
     DeepLinkHandler(args, accessors.launchOptions, onDeepLink = uiViewModel::handleDeepLink)
     MeshServiceLifecycle()
     DesktopMcpLifecycle()
@@ -250,6 +254,7 @@ private fun ApplicationScope.DesktopShell(
     ThemeAndLocaleProvider(
         localePref = localePref,
         theme = theme,
+        intro = IntroState(appIntroCompleted, uiViewModel::onAppIntroCompleted),
         startAddress = { uiViewModel.currentDeviceAddressFlow.value },
         forcedWindowSize = forcedWindowSize,
         accessors = accessors,
@@ -301,6 +306,7 @@ private fun ApplicationScope.DeepLinkHandler(
 private fun ApplicationScope.ThemeAndLocaleProvider(
     localePref: String,
     theme: WindowTheme,
+    intro: IntroState,
     startAddress: () -> String?,
     forcedWindowSize: DpSize?,
     accessors: DesktopAppAccessors,
@@ -308,7 +314,7 @@ private fun ApplicationScope.ThemeAndLocaleProvider(
     val systemLocale = remember { Locale.getDefault() }
     Locale.setDefault(resolveLocale(localePref, systemLocale))
 
-    MeshtasticDesktopApp(theme, startAddress, forcedWindowSize, accessors)
+    MeshtasticDesktopApp(theme, intro, startAddress, forcedWindowSize, accessors)
 }
 
 // ----- Application chrome (tray, window, navigation) -----
@@ -318,6 +324,7 @@ private fun ApplicationScope.ThemeAndLocaleProvider(
 @OptIn(ExperimentalCoilApi::class)
 private fun ApplicationScope.MeshtasticDesktopApp(
     theme: WindowTheme,
+    intro: IntroState,
     startAddress: () -> String?,
     forcedWindowSize: DpSize?,
     accessors: DesktopAppAccessors,
@@ -392,6 +399,7 @@ private fun ApplicationScope.MeshtasticDesktopApp(
         // (navigation backstack, scroll positions) survives a hide-to-tray round trip.
         MeshtasticWindow(
             theme,
+            intro,
             startAddress,
             appIcon,
             windowState,
@@ -506,6 +514,7 @@ private fun WindowBoundsManager(
 @OptIn(ExperimentalCoilApi::class)
 private fun ApplicationScope.MeshtasticWindow(
     theme: WindowTheme,
+    intro: IntroState,
     startAddress: () -> String?,
     appIcon: Painter,
     windowState: WindowState,
@@ -515,7 +524,8 @@ private fun ApplicationScope.MeshtasticWindow(
     onCloseRequest: () -> Unit,
 ) {
     val multiBackstack = rememberMultiBackstack(startDestination(startAddress()))
-    // The Window installs a store of its own; the main screen shares the shell's UIViewModel from the app store.
+    // The Window installs a store of its own. MeshtasticMainScreen's UIViewModel must be the shell's, which takes the
+    // deep links and import requests it shows, so the main screen resolves ViewModels from the app store.
     val appViewModelStoreOwner = checkNotNull(LocalViewModelStoreOwner.current)
 
     Window(
@@ -529,7 +539,7 @@ private fun ApplicationScope.MeshtasticWindow(
         WindowMenu(onPin = onPinBoard)
         MeshtasticWindowContent(theme, accessors) {
             CompositionLocalProvider(LocalViewModelStoreOwner provides appViewModelStoreOwner) {
-                DesktopMainScreen(multiBackstack)
+                DesktopMainScreen(multiBackstack, intro.completed, intro.onCompleted)
             }
         }
     }
