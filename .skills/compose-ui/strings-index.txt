@@ -1780,6 +1780,7 @@ nox_index
 offline_maps
 offline_maps_empty
 offline_terrain_cache_detail
+offline_terrain_depth_reduced
 offline_terrain_empty
 offline_terrain_manager
 offline_terrain_regional_detail
@@ -2683,6 +2684,10 @@ xr_route_no_return
 xr_route_row
 xr_routes
 xr_show_in_3d
+xr_table_download_done
+xr_table_download_failed
+xr_table_download_offer
+xr_table_download_progress
 xr_table_gestures
 xr_table_traffic
 xr_terrain_buildings

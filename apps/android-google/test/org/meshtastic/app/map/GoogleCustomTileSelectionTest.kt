@@ -31,6 +31,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.Json
 import okio.Path.Companion.toOkioPath
+import org.meshtastic.app.map.offline.pmtiles.OfflineRegionExtractor
 import org.meshtastic.app.map.prefs.map.GoogleCameraPosition
 import org.meshtastic.app.map.prefs.map.GoogleMapSelectionPrefs
 import org.meshtastic.app.map.prefs.map.GoogleMapsPrefs
@@ -235,6 +236,7 @@ class GoogleCustomTileSelectionTest {
 
         return MapViewModel(
             fileStorage = fileStorage,
+            offlineRegionExtractor = OfflineRegionExtractor(fileStorage),
             dispatchers = CoroutineDispatchers(dispatcher, dispatcher, dispatcher),
             mapLayersManager = mapLayersManager,
             layerOpacityStore = LayerOpacityStore(mapPrefs, CoroutineDispatchers(dispatcher, dispatcher, dispatcher)),

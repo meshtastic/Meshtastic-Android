@@ -20,17 +20,26 @@ import ch.poole.geo.pmtiles.Constants
 import ch.poole.geo.pmtiles.Reader
 import co.touchlab.kermit.Logger
 import com.google.android.gms.maps.model.LatLngBounds
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.meshtastic.app.map.MapFileStorage
 import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.feature.map.terrain.ArchiveChangedException
 import org.meshtastic.feature.map.terrain.RangeCheckedHttpChannel
 import org.meshtastic.feature.map.terrain.gunzipBounded
+import java.io.File
 import java.io.IOException
 import kotlin.uuid.Uuid
 
@@ -71,7 +80,16 @@ enum class OfflineDownloadFailure {
  * many tiles would take an impractically long time on a phone connection. Coalescing requests to raise this cap is the
  * natural next step; see the module README.
  */
-internal class OfflineRegionExtractor(private val store: OfflineRegionStore) {
+@SingleIn(AppScope::class)
+@Inject
+class OfflineRegionExtractor(fileStorage: MapFileStorage) {
+
+    internal val store = OfflineRegionStore(File(fileStorage.filesDir, OfflineRegionStore.DIRECTORY))
+
+    private val regionsAddedState = MutableStateFlow(0)
+
+    /** Counts regions this extractor has added, so every reader of [store] can reload. */
+    val regionsAdded: StateFlow<Int> = regionsAddedState.asStateFlow()
 
     // Serializes downloads so two concurrent starts can't both pass the same totalBytes()/list() precheck and
     // together blow past MAX_TOTAL_BYTES/MAX_REGIONS — every download must go through this one instance.
@@ -128,6 +146,7 @@ internal class OfflineRegionExtractor(private val store: OfflineRegionStore) {
                         protomapsBuildUrl = buildUrl.toString(),
                     )
                         .also { store.add(it) }
+                        .also { regionsAddedState.update { count -> count + 1 } }
                 } catch (e: IOException) {
                     LOG.w(e) { "Offline region extraction failed" }
                     archiveFile.delete()
