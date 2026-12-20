@@ -317,5 +317,6 @@
     <!-- WRITE -->
     <!-- XR -->
     <string name="xr_link_clear">Tøm</string>
+    <string name="xr_panel_close">Lukk</string>
     <string name="you">Deg</string>
 </resources>

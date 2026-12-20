@@ -298,5 +298,6 @@
     <!-- WRITE -->
     <!-- XR -->
     <string name="xr_link_clear">Netwaye</string>
+    <string name="xr_panel_close">Fèmen</string>
     <string name="you">Ou</string>
 </resources>

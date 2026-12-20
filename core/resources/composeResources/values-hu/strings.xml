@@ -769,5 +769,6 @@
     <!-- WRITE -->
     <!-- XR -->
     <string name="xr_link_clear">Töröl</string>
+    <string name="xr_panel_close">Bezárás</string>
     <string name="you">Te</string>
 </resources>

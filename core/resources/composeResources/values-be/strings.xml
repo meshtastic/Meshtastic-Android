@@ -321,5 +321,6 @@
     <!-- WRITE -->
     <!-- XR -->
     <string name="xr_link_clear">Скінуць</string>
+    <string name="xr_panel_close">Закрыть</string>
     <string name="you">Вы</string>
 </resources>

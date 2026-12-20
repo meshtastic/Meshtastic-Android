@@ -506,6 +506,9 @@
     <!-- WRITE -->
     <!-- XR -->
     <string name="xr_link_clear">Очисти</string>
+    <string name="xr_panel_back">Назад</string>
+    <string name="xr_panel_close">Затвори</string>
+    <string name="xr_showcase_online">На мрежи</string>
     <string name="xr_table_traffic">Саобраћај</string>
     <string name="you">Ти</string>
 </resources>

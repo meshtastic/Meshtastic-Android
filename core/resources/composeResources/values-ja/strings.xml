@@ -457,9 +457,11 @@
     <string name="desc_node_filter_clear">ノードフィルターをクリアします</string>
     <string name="description">説明</string>
     <!-- DESKTOP -->
+    <string name="desktop_board_opacity">%1$d%</string>
     <string name="desktop_notification_title">Meshtastic</string>
     <string name="desktop_tray_quit">終了</string>
     <string name="desktop_tray_show">Meshtastic を表示</string>
+    <string name="desktop_tray_status_unread">未読 %1$d 件</string>
     <string name="desktop_tray_tooltip">Meshtastic デスクトップ</string>
     <string name="desktop_update_available_message">Meshtastic デスクトップ %1$s をダウンロードできます。</string>
     <string name="desktop_update_available_title">アプリの更新があります</string>
@@ -2646,6 +2648,8 @@
     <string name="xr_link_title">%1$s → %2$s</string>
     <string name="xr_link_unknown">標高を利用できません</string>
     <string name="xr_node_details">ノードの詳細</string>
+    <string name="xr_panel_back">戻る</string>
+    <string name="xr_panel_close">閉じる</string>
     <string name="xr_relay_details">%1$s のマスト · %2$s MHz と仮定 · 長押しで移動</string>
     <string name="xr_relay_title">ここの中継から %2$d 台中 %1$d 台が見えます</string>
     <string name="xr_route_row">%1$s · %2$s</string>

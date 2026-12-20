@@ -351,9 +351,11 @@
     <string name="desc_node_filter_clear">eemalda sõlmefilter</string>
     <string name="description">Kirjeldus</string>
     <!-- DESKTOP -->
+    <string name="desktop_board_opacity">%1$d%</string>
     <string name="desktop_notification_title">Kärgvõrgustik</string>
     <string name="desktop_tray_quit">Sule</string>
     <string name="desktop_tray_show">Näita Meshtastic</string>
+    <string name="desktop_tray_status_unread">%1$d lugemata</string>
     <string name="desktop_tray_tooltip">Meshtastic töölaud</string>
     <string name="desktop_update_available_message">Meshtastic töölaud %1$s on allalaadimiseks valmis.</string>
     <string name="desktop_update_available_title">Rakenduse värskendus on saadaval</string>
@@ -1755,6 +1757,8 @@
     <!-- XR -->
     <string name="xr_link_clear">Kustuta</string>
     <string name="xr_node_details">Sõlme üksikasjad</string>
+    <string name="xr_panel_back">Tagasi</string>
+    <string name="xr_panel_close">Sulge</string>
     <string name="xr_terrain_links">Lingid</string>
     <string name="you">Sina</string>
     <string name="zoom_in">Zoomi sisse</string>

@@ -367,9 +367,11 @@
     <string name="desc_node_filter_clear">tyhjennä suodatukset</string>
     <string name="description">Kuvaus</string>
     <!-- DESKTOP -->
+    <string name="desktop_board_opacity">%1$d%</string>
     <string name="desktop_notification_title">Meshtastic</string>
     <string name="desktop_tray_quit">Lopeta</string>
     <string name="desktop_tray_show">Näytä Meshtastic</string>
+    <string name="desktop_tray_status_unread">%1$d lukematonta</string>
     <string name="desktop_tray_tooltip">Meshtastic työpöytä</string>
     <string name="desktop_update_available_message">Meshtastic työpöytä %1$s on valmis ladattavaksi.</string>
     <string name="desktop_update_available_title">Sovelluksen päivitys on saatavilla</string>
@@ -1829,6 +1831,8 @@
     <!-- XR -->
     <string name="xr_link_clear">Tyhjennä</string>
     <string name="xr_node_details">Radion tiedot</string>
+    <string name="xr_panel_back">Edellinen</string>
+    <string name="xr_panel_close">Sulje</string>
     <string name="xr_table_download_offer">Lataa tämä alue</string>
     <string name="xr_terrain_layer_elevation">Korkeus</string>
     <string name="xr_terrain_links">Linkit</string>

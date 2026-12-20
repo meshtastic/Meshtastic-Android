@@ -303,5 +303,6 @@
     <!-- WRITE -->
     <!-- XR -->
     <string name="xr_link_clear">Καθαρό, Εκκαθάριση,</string>
+    <string name="xr_panel_close">Κλείσιμο</string>
     <string name="you">Εσύ</string>
 </resources>
