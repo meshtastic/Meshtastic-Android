@@ -24,12 +24,10 @@ import co.touchlab.kermit.Logger
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import org.meshtastic.core.common.di.ApplicationCoroutineScope
 import org.meshtastic.core.datastore.di.CorePreferencesDataStore
-import org.meshtastic.core.di.CoroutineDispatchers
 import java.io.IOException
 
 /**
@@ -40,9 +38,10 @@ import java.io.IOException
  */
 @SingleIn(AppScope::class)
 @Inject
-class DesktopPreferencesDataSource(private val dataStore: CorePreferencesDataStore, dispatchers: CoroutineDispatchers) {
-
-    private val scope = CoroutineScope(SupervisorJob() + dispatchers.io)
+class DesktopPreferencesDataSource(
+    private val dataStore: CorePreferencesDataStore,
+    private val scope: ApplicationCoroutineScope,
+) {
 
     /** Window geometry in dp; [x] and [y] are NaN when no position is saved. */
     data class WindowBounds(val width: Float, val height: Float, val x: Float, val y: Float)

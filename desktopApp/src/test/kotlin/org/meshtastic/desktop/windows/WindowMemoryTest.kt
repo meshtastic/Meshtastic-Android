@@ -16,7 +16,6 @@
  */
 package org.meshtastic.desktop.windows
 
-import org.meshtastic.core.model.Node
 import org.meshtastic.core.navigation.PanelTarget
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -58,13 +57,5 @@ class WindowMemoryTest {
         val seen = generateSequence(1f) { nextBoardOpacity(it) }.take(5).toList()
 
         assertEquals(listOf(1f, 0.8f, 0.6f, 0.4f, 1f), seen)
-    }
-
-    @Test
-    fun `the tracker follows the most recently heard node that is not ours`() {
-        val nodes = listOf(Node(num = 1, lastHeard = 900), Node(num = 2, lastHeard = 500), Node(num = 3, lastHeard = 0))
-
-        assertEquals(2, lastHeardOther(nodes, ourNum = 1))
-        assertNull(lastHeardOther(listOf(Node(num = 3, lastHeard = 0)), ourNum = 1))
     }
 }

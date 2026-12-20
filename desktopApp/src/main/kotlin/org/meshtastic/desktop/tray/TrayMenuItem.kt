@@ -22,15 +22,19 @@ package org.meshtastic.desktop.tray
  * The same model drives Compose's AWT-backed `Tray` on macOS and Windows and the StatusNotifierItem menu on Linux, so
  * the labels and their order cannot drift apart between platforms.
  */
-internal data class TrayMenuItem(val label: String, val onClick: () -> Unit)
+internal data class TrayMenuItem(val label: String, val id: Int? = null, val onClick: () -> Unit)
 
 /**
- * The menu as the tray backends consume it: an ordered list whose position is the item's identity.
- *
- * dbusmenu addresses items by integer id, with 0 reserved for the root, so an item's id is its index + 1. Rebuilding
- * the list is therefore enough to change the menu — see [DbusMenuExport].
+ * dbusmenu addresses items by integer id, with 0 reserved for the root. An item with an [TrayMenuItem.id] keeps it
+ * whichever rows come and go, so a host's cached layout never routes a click to a neighbor; an item without one is
+ * addressed by its index + 1.
  */
-internal fun List<TrayMenuItem>.itemForDbusMenuId(id: Int): TrayMenuItem? = getOrNull(id - ROOT_ID - 1)
+internal fun List<TrayMenuItem>.dbusMenuIds(): List<Int> = mapIndexed { index, item ->
+    item.id ?: dbusMenuIdForIndex(index)
+}
+
+/** The item a dbusmenu [id] addresses, or null when the menu no longer has it. */
+internal fun List<TrayMenuItem>.itemForDbusMenuId(id: Int): TrayMenuItem? = getOrNull(dbusMenuIds().indexOf(id))
 
 /** dbusmenu's reserved id for the root node, whose children are the visible rows. */
 internal const val ROOT_ID: Int = 0

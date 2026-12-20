@@ -18,6 +18,9 @@ package org.meshtastic.core.ui.component
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.meshtastic.core.ui.qr.ScannedQrCodeDialog
 import org.meshtastic.core.ui.share.SharedContactImportDialog
@@ -26,7 +29,8 @@ import org.meshtastic.sdk.ConnectionState
 
 /**
  * Shared composable that renders [SharedContactImportDialog] while connected and [ScannedQrCodeDialog] whenever a
- * request is pending; the channel dialog applies only once a radio is connected.
+ * request is pending; the channel dialog applies only once a radio is connected, and dismissing it while disconnected
+ * sets it aside until the radio connects rather than discarding the import.
  *
  * This eliminates identical boilerplate from Android `MainScreen` and Desktop `DesktopMainScreen`.
  */
@@ -44,10 +48,13 @@ fun SharedDialogs(uiViewModel: UIViewModel) {
     }
 
     requestChannelSet?.let { newChannelSet ->
-        ScannedQrCodeDialog(
-            newChannelSet,
-            onDismiss = { uiViewModel.clearRequestChannelUrl() },
-            connected = connected,
-        )
+        var setAside by remember(newChannelSet) { mutableStateOf(false) }
+        if (connected || !setAside) {
+            ScannedQrCodeDialog(
+                newChannelSet,
+                onDismiss = { if (connected) uiViewModel.clearRequestChannelUrl() else setAside = true },
+                connected = connected,
+            )
+        }
     }
 }

@@ -217,7 +217,8 @@ private class PhotorealLoader(private val apiKey: String, private val appHeaders
         withContext(Dispatchers.IO) {
             try {
                 select(region, tableDiameter)
-            } catch (_: SessionEnded) {
+            } catch (e: SessionEnded) {
+                Logger.d(e) { "3D Tiles session ended, starting a new one" }
                 traversal = newTraversal()
                 select(region, tableDiameter)
             }

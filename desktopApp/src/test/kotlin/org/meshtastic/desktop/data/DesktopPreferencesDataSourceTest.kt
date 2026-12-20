@@ -22,7 +22,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import okio.FileSystem
 import org.meshtastic.core.datastore.di.asCorePreferencesDataStore
-import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.core.testing.platform.FakeApplicationCoroutineScope
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -54,7 +54,7 @@ class DesktopPreferencesDataSourceTest {
         val source =
             DesktopPreferencesDataSource(
                 dataStore.asCorePreferencesDataStore(),
-                CoroutineDispatchers(io = io, main = io, default = io),
+                FakeApplicationCoroutineScope(io),
             )
 
         assertEquals(DesktopPreferencesDataSource.WindowBounds(900f, 650f, 50f, 40f), source.savedWindowBounds())

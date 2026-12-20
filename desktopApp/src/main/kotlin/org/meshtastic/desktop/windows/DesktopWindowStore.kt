@@ -77,11 +77,6 @@ class DesktopWindowStore(private val dataStore: CorePreferencesDataStore) {
 
     internal suspend fun setOpenPanels(panels: List<PanelTarget>) = write {
         it[OPEN_PANELS] = panels.joinToString("\n") { p -> p.deepLinkPath }
-        val kept = panels.mapTo(mutableSetOf()) { p -> panelBoundsKey(p).name }
-        it.asMap()
-            .keys
-            .filter { key -> key.name.startsWith(PANEL_BOUNDS_PREFIX) && key.name !in kept }
-            .forEach { key -> it.remove(key) }
     }
 
     internal suspend fun setPanelBounds(target: PanelTarget, bounds: SavedBounds) = write {

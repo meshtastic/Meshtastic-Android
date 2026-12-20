@@ -36,6 +36,7 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.desktop_menu_open_map
 import org.meshtastic.core.resources.desktop_menu_pin_board
 import org.meshtastic.core.resources.desktop_menu_window
+import org.meshtastic.core.ui.board.BoardsSnapshot
 import org.meshtastic.core.ui.theme.AppTheme
 
 /** A [SideWindowsState] that reopens what [store] saved. */
@@ -70,7 +71,7 @@ internal fun SideWindows(
     )
     val anyBoard = state.boards.isNotEmpty()
     val boards by
-        produceState<DesktopBoards?>(initialValue = null, anyBoard) {
+        produceState<BoardsSnapshot?>(initialValue = null, anyBoard) {
             if (anyBoard) feed.boards().collect { value = it }
         }
     BoardWindows(state.boards, state.placements, boards, store, visible) { content ->

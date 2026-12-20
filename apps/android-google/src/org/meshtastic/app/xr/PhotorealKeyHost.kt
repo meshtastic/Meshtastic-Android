@@ -19,6 +19,7 @@ package org.meshtastic.app.xr
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import co.touchlab.kermit.Logger
 import org.meshtastic.feature.xr.PhotorealFeed
 import org.meshtastic.feature.xr.table.Photoreal
 import java.security.MessageDigest
@@ -35,7 +36,8 @@ object PhotorealKeyHost {
                     .getApplicationInfo(context.packageName, PackageManager.GET_META_DATA)
                     .metaData
                     ?.getString(MAPS_KEY)
-            } catch (_: PackageManager.NameNotFoundException) {
+            } catch (e: PackageManager.NameNotFoundException) {
+                Logger.w(e) { "Could not read the Maps key from the manifest" }
                 null
             }
         PhotorealFeed.appHeaders.value = appHeaders(context)
@@ -51,7 +53,8 @@ object PhotorealKeyHost {
                         .getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
                         .signingInfo
                         ?.apkContentsSigners
-                } catch (_: PackageManager.NameNotFoundException) {
+                } catch (e: PackageManager.NameNotFoundException) {
+                    Logger.w(e) { "Could not read the signing certificate" }
                     null
                 }
             } else {

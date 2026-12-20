@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.xr.table
 
+import co.touchlab.kermit.Logger
 import org.meshtastic.core.model.InterfaceId
 import org.meshtastic.core.model.isLinkableAddress
 
@@ -77,22 +78,23 @@ object PassthroughQr {
         return kind != null && kind != InterfaceId.NOP && isLinkableAddress(address, virtualAllowed = false)
     }
 
-    private fun decoded(value: String): String? = try {
-        buildString {
-            var i = 0
-            while (i < value.length) {
-                if (value[i] == '%') {
-                    append(value.substring(i + 1, i + HEX_ESCAPE).toInt(HEX).toChar())
-                    i += HEX_ESCAPE
-                } else {
-                    append(value[i++])
-                }
+    private fun decoded(value: String): String? {
+        val out = StringBuilder()
+        var i = 0
+        while (i < value.length) {
+            if (value[i] != '%') {
+                out.append(value[i++])
+                continue
             }
+            val code = value.takeIf { i + HEX_ESCAPE <= it.length }?.substring(i + 1, i + HEX_ESCAPE)?.toIntOrNull(HEX)
+            if (code == null) {
+                Logger.d { "Scanned link has a malformed percent escape" }
+                return null
+            }
+            out.append(code.toChar())
+            i += HEX_ESCAPE
         }
-    } catch (_: IndexOutOfBoundsException) {
-        null
-    } catch (_: NumberFormatException) {
-        null
+        return out.toString()
     }
 
     /**

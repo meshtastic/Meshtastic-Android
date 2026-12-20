@@ -37,6 +37,7 @@ import org.meshtastic.core.resources.getStringSuspend
 import org.meshtastic.core.ui.util.rememberOpenUrl
 import org.meshtastic.desktop.di.DesktopAppAccessors
 import org.meshtastic.desktop.notification.DesktopOS
+import org.meshtastic.desktop.tray.ROOT_ID
 import org.meshtastic.desktop.tray.SniTrayEffect
 import org.meshtastic.desktop.tray.TRAY_ICON_DARK
 import org.meshtastic.desktop.tray.TRAY_ICON_LIGHT
@@ -89,14 +90,19 @@ internal fun rememberTrayMenuItems(
     val showLabel = stringResource(Res.string.desktop_tray_show)
     val quitLabel = stringResource(Res.string.desktop_tray_quit)
     return buildList {
-        if (statusLine != null) add(TrayMenuItem(statusLine, onShow))
+        if (statusLine != null) add(TrayMenuItem(statusLine, TRAY_STATUS_ID, onShow))
         if (updateInfo != null && updateLabel != null) {
-            add(TrayMenuItem(updateLabel) { openUrl(updateInfo.releaseUrl) })
+            add(TrayMenuItem(updateLabel, TRAY_UPDATE_ID) { openUrl(updateInfo.releaseUrl) })
         }
-        add(TrayMenuItem(showLabel, onShow))
-        add(TrayMenuItem(quitLabel, onQuit))
+        add(TrayMenuItem(showLabel, TRAY_SHOW_ID, onShow))
+        add(TrayMenuItem(quitLabel, TRAY_QUIT_ID, onQuit))
     }
 }
+
+private const val TRAY_STATUS_ID = ROOT_ID + 1
+private const val TRAY_UPDATE_ID = ROOT_ID + 2
+private const val TRAY_SHOW_ID = ROOT_ID + 3
+private const val TRAY_QUIT_ID = ROOT_ID + 4
 
 /** The tray icon: StatusNotifierItem on Linux, Compose's AWT tray elsewhere. */
 @Composable

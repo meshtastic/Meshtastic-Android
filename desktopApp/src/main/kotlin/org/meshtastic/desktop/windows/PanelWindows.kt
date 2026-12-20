@@ -18,18 +18,14 @@ package org.meshtastic.desktop.windows
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.FrameWindowScope
 import androidx.compose.ui.window.Window
-import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
-import androidx.compose.ui.window.rememberWindowState
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.appshell.PanelNavDisplay
 import org.meshtastic.core.navigation.DockedPanel
@@ -57,20 +53,16 @@ internal fun PanelWindows(
     visible: Boolean,
     windowContent: WindowContent,
 ) {
-    val onBoundsChange by rememberUpdatedState(onBoundsChange)
     LaunchedEffect(store) {
         snapshotFlow { PanelHost.docked.panels.map { it.target } }.collect { store.setOpenPanels(it) }
     }
     PanelHost.docked.panels.forEach { panel ->
         key(panel.target) {
-            val state = rememberPanelWindowState(bounds[panel.target])
-            LaunchedEffect(state) {
-                snapshotFlow { state.savedBounds() }
-                    .collect { saved ->
-                        onBoundsChange(panel.target, saved)
-                        store.setPanelBounds(panel.target, saved)
-                    }
-            }
+            val state =
+                rememberPersistedWindowState(bounds[panel.target], DEFAULT_PANEL_SIZE) {
+                    onBoundsChange(panel.target, it)
+                }
+            PersistLatest(bounds[panel.target]) { saved -> saved?.let { store.setPanelBounds(panel.target, it) } }
             PanelWindow(panel, state, icon, appTitle, visible, windowContent)
         }
     }
@@ -103,20 +95,5 @@ private fun panelTitle(target: PanelTarget): String = when (target) {
     is PanelTarget.Chat -> stringResource(Res.string.messages)
     is PanelTarget.Node -> stringResource(Res.string.nodes)
 }
-
-@Composable
-private fun rememberPanelWindowState(saved: SavedBounds?): WindowState = rememberWindowState(
-    size = saved?.let { DpSize(it.width.dp, it.height.dp) } ?: DEFAULT_PANEL_SIZE,
-    position =
-    saved?.takeIf { !it.x.isNaN() && !it.y.isNaN() }?.let { WindowPosition(it.x.dp, it.y.dp) }
-        ?: WindowPosition.PlatformDefault,
-)
-
-private fun WindowState.savedBounds(): SavedBounds = SavedBounds(
-    width = size.width.value,
-    height = size.height.value,
-    x = if (position.isSpecified) position.x.value else Float.NaN,
-    y = if (position.isSpecified) position.y.value else Float.NaN,
-)
 
 private val DEFAULT_PANEL_SIZE = DpSize(480.dp, 720.dp)
