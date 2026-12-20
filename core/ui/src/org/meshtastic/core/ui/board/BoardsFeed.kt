@@ -70,15 +70,19 @@ data class BoardsSnapshot(
 )
 
 /**
- * Telemetry of our own node, the tracker on the most recently heard other node and the newest trace route, recomputed
- * on every [ticks] emission so staleness and AQI lapse age while the mesh is quiet.
+ * The boards for [boardNodes] of [focusNodeNum] and the newest trace route, recomputed on every [ticks] emission so
+ * staleness and AQI lapse age while the mesh is quiet.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-fun boardsFeed(sources: BoardsSources, ticks: Flow<Unit> = boardTicks()): Flow<BoardsSnapshot> {
+fun boardsFeed(
+    sources: BoardsSources,
+    ticks: Flow<Unit> = boardTicks(),
+    focusNodeNum: Int? = null,
+): Flow<BoardsSnapshot> {
     val inputs = boardInputs(sources)
     val history =
         inputs
-            .map { it.ourNode?.num }
+            .map { boardNodes(focusNodeNum, it.ourNode?.num, it.nodes.values).telemetry }
             .distinctUntilChanged()
             .flatMapLatest { num ->
                 num?.let { n ->
@@ -91,18 +95,19 @@ fun boardsFeed(sources: BoardsSources, ticks: Flow<Unit> = boardTicks()): Flow<B
             (responses, requests),
             _,
         ->
+        val chosen = boardNodes(focusNodeNum, input.ourNode?.num, input.nodes.values)
         BoardsSnapshot(
             telemetry =
             telemetryWidgetState(
-                nodeNum = input.ourNode?.num,
+                nodeNum = chosen.telemetry,
                 hidden = emptySet(),
                 seen = emptySet(),
                 inputs = TelemetryWidgetInputs(input.nodes, input.ourNode?.num, input.units, input.temperature),
-                history = telemetryFor(input.ourNode?.num, telemetry),
+                history = telemetryFor(chosen.telemetry, telemetry),
             ),
             tracker =
             nodeTrackerState(
-                lastHeardOther(input.nodes.values, input.ourNode?.num),
+                chosen.tracked,
                 NodeTrackerInputs(input.nodes, input.ourNode, input.connection, input.units),
             ),
             traceRoute = traceRouteBoardState(responses, requests, input.nodes),
@@ -126,6 +131,19 @@ fun boardTicks(): Flow<Unit> = flow {
 /** The node the tracker board follows: the most recently heard one that is neither ours nor ignored. */
 fun lastHeardOther(nodes: Collection<Node>, ourNum: Int?): Int? =
     nodes.filter { it.num != ourNum && it.lastHeard > 0 && !it.isIgnored }.maxByOrNull { it.lastHeard }?.num
+
+/** The node the Node Tracker board follows and the one the Telemetry board follows, null for none. */
+data class BoardNodes(val tracked: Int?, val telemetry: Int?)
+
+/**
+ * Both boards follow the node the user picked. Without one, telemetry shows the connected radio's own readings and the
+ * tracker the most recently heard other node, since tracking our own radio has no distance or signal to show.
+ */
+fun boardNodes(focusNodeNum: Int?, ourNodeNum: Int?, nodes: Collection<Node>): BoardNodes {
+    val focused = focusNodeNum?.takeIf { focus -> nodes.any { it.num == focus } }
+    val tracked = focused?.takeIf { it != ourNodeNum } ?: lastHeardOther(nodes, ourNodeNum)
+    return BoardNodes(tracked = tracked, telemetry = focused ?: ourNodeNum)
+}
 
 /** The trace route requests this app sent and awaits a reply to. */
 fun localTraceRouteRequests(logs: List<MeshLog>): List<MeshLog> = logs.filter {

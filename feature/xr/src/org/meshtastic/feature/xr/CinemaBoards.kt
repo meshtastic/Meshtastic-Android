@@ -26,11 +26,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.xr.compose.platform.LocalSession
 import androidx.xr.runtime.Session
 import kotlinx.coroutines.flow.emptyFlow
+import org.meshtastic.core.ui.board.BoardsSnapshot
 import org.meshtastic.core.ui.board.NodeTrackerBoard
 import org.meshtastic.core.ui.board.TelemetryBoard
 import org.meshtastic.core.ui.board.TraceRouteBoard
-import org.meshtastic.core.ui.board.TraceRouteBoardState
-import org.meshtastic.core.ui.board.traceRouteBoardState
 import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoard
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoardPose
@@ -64,29 +63,23 @@ internal fun CinemaBoardBody(anchor: CinemaBoard, focusNodeNum: Int?, onNodeClic
     WallBoardBody(board, shown, onNodeClick)
 }
 
-private class BoardsShown(val snapshot: CinemaBoardsSnapshot, val traceRoute: TraceRouteBoardState)
-
 @Composable
-private fun rememberBoardsShown(focusNodeNum: Int?): BoardsShown? {
+private fun rememberBoardsShown(focusNodeNum: Int?): BoardsSnapshot? {
     val feed by CinemaBoardsSource.feed.collectAsStateWithLifecycle()
     val snapshot by
         remember(feed, focusNodeNum) { feed?.boards(focusNodeNum) ?: emptyFlow() }.collectAsStateWithLifecycle(null)
-    val shown = snapshot ?: return null
-    return remember(shown) {
-        BoardsShown(shown, traceRouteBoardState(shown.traceRouteResponses, shown.traceRouteRequests, shown.nodes))
-    }
+    return snapshot
 }
 
 @Composable
-private fun WallBoardBody(board: WallBoard, shown: BoardsShown, onNodeClick: ((Int) -> Unit)?) {
+private fun WallBoardBody(board: WallBoard, data: BoardsSnapshot, onNodeClick: ((Int) -> Unit)?) {
     val modifier = Modifier.fillMaxSize()
-    val data = shown.snapshot
     when (board) {
         WallBoard.Tracker -> NodeTrackerBoard(data.tracker, data.isConnected, modifier)
 
         WallBoard.TraceRoute ->
             TraceRouteBoard(
-                shown.traceRoute,
+                data.traceRoute,
                 data.isConnected,
                 modifier,
                 onNodeClick = onNodeClick,

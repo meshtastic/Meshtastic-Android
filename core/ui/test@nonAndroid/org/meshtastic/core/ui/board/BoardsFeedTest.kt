@@ -67,6 +67,30 @@ class BoardsFeedTest {
     }
 
     @Test
+    fun `a picked node drives both boards`() {
+        val nodes =
+            listOf(Node(num = OURS, lastHeard = 900), Node(num = 2, lastHeard = 500), Node(num = 3, lastHeard = 800))
+
+        assertEquals(BoardNodes(tracked = 2, telemetry = 2), boardNodes(2, OURS, nodes))
+    }
+
+    @Test
+    fun `with no pick telemetry shows our radio and the tracker the newest heard other node`() {
+        val nodes =
+            listOf(
+                Node(num = OURS, lastHeard = 900),
+                Node(num = 2, lastHeard = 500),
+                Node(num = 3, lastHeard = 800),
+                Node(num = 4, lastHeard = 950, isIgnored = true),
+            )
+
+        assertEquals(BoardNodes(tracked = 3, telemetry = OURS), boardNodes(null, OURS, nodes))
+        // A pick of our own radio, or of a node no longer in the DB, still tracks another node.
+        assertEquals(BoardNodes(tracked = 3, telemetry = OURS), boardNodes(OURS, OURS, nodes))
+        assertEquals(BoardNodes(tracked = 3, telemetry = OURS), boardNodes(99, OURS, nodes))
+    }
+
+    @Test
     fun `the tracker passes over an ignored node however recently it was heard`() {
         val nodes =
             listOf(
