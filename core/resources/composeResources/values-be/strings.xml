@@ -263,6 +263,7 @@
     <string name="routing_error_no_route">Няма маршруту</string>
     <string name="routing_error_timeout">Скончыўся час чакання</string>
     <string name="rssi">адносная магутнасць</string>
+    <!-- SAVE -->
     <string name="save">Запісаць</string>
     <string name="save_changes">Запісаць</string>
     <!-- SCAN -->

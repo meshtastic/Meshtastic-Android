@@ -1189,6 +1189,7 @@
     <string name="rssi">RSSI</string>
     <string name="rssi_definition">Indikator für die empfangene Signalstärke, eine Messung zur Bestimmung der von der Antenne empfangenen Leistungsstärke. Ein höherer RSSI-Wert weist im Allgemeinen auf eine stärkere und stabilere Verbindung hin.</string>
     <string name="sats">Satelliten</string>
+    <!-- SAVE -->
     <string name="save">Speichern</string>
     <string name="save_changes">Speichern</string>
     <string name="save_rangetest">Reichweitentest exportieren</string>
@@ -1489,6 +1490,7 @@
     <!-- XR -->
     <string name="xr_link_clear">Leeren</string>
     <string name="xr_node_details">Knotendetails</string>
+    <string name="xr_table_traffic">Verkehr</string>
     <string name="xr_terrain_layer_elevation">Höhe</string>
     <string name="xr_terrain_links">Links</string>
     <string name="you">Du</string>
