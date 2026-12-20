@@ -20,6 +20,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
@@ -56,7 +57,6 @@ import androidx.compose.ui.window.rememberTrayState
 import androidx.compose.ui.window.rememberWindowState
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import co.touchlab.kermit.Logger
 import coil3.ImageLoader
@@ -85,6 +85,7 @@ import org.meshtastic.core.common.state.LaunchOptions
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.common.util.createOwnerOnlyDirectories
 import org.meshtastic.core.common.util.desktopDataDir
+import org.meshtastic.core.model.EventFirmwareEdition
 import org.meshtastic.core.navigation.MultiBackstack
 import org.meshtastic.core.navigation.SettingsRoute
 import org.meshtastic.core.navigation.TopLevelDestination
@@ -124,7 +125,6 @@ import org.meshtastic.desktop.windows.BoardKind
 import org.meshtastic.desktop.windows.SideWindows
 import org.meshtastic.desktop.windows.WindowMenu
 import org.meshtastic.desktop.windows.rememberSideWindowsState
-import org.meshtastic.feature.intro.AppIntroGate
 import org.meshtastic.feature.map.maplibre.ProvideMapRendererCheck
 import org.meshtastic.feature.map.maplibre.mapLibreProviders
 import java.awt.Desktop
@@ -221,7 +221,16 @@ private class AppViewModelStoreOwner : ViewModelStoreOwner {
     fun clear() = viewModelStore.clear()
 }
 
-@Suppress("ViewModelForwarding")
+/** The theme every window draws with, read from the [UIViewModel] once in [DesktopShell]. */
+@Immutable
+private data class WindowTheme(
+    val isDark: Boolean,
+    val eventEdition: EventFirmwareEdition?,
+    val eventThemeEnabled: Boolean,
+    val onEventThemeEnabledChange: (Boolean) -> Unit,
+)
+
+/** Owns the app's one [UIViewModel]: its state is collected here and passed down as values and callbacks. */
 @Composable
 private fun ApplicationScope.DesktopShell(
     args: Array<String>,
@@ -229,11 +238,22 @@ private fun ApplicationScope.DesktopShell(
     accessors: DesktopAppAccessors,
     uiViewModel: UIViewModel = metroViewModel(),
 ) {
-    DeepLinkHandler(args, uiViewModel, accessors.launchOptions)
+    val themePref by uiViewModel.theme.collectAsState()
+    val localePref by uiViewModel.locale.collectAsState()
+    val eventEdition by uiViewModel.eventEdition.collectAsState()
+    val eventThemeEnabled by uiViewModel.eventThemeEnabled.collectAsState()
+    DeepLinkHandler(args, accessors.launchOptions, onDeepLink = uiViewModel::handleDeepLink)
     MeshServiceLifecycle()
     DesktopMcpLifecycle()
     LaunchedEffect(accessors) { accessors.unreadBadgeSync.run() }
-    ThemeAndLocaleProvider(uiViewModel, forcedWindowSize, accessors)
+    val theme = WindowTheme(isDarkTheme(themePref), eventEdition, eventThemeEnabled, uiViewModel::setEventThemeEnabled)
+    ThemeAndLocaleProvider(
+        localePref = localePref,
+        theme = theme,
+        startAddress = { uiViewModel.currentDeviceAddressFlow.value },
+        forcedWindowSize = forcedWindowSize,
+        accessors = accessors,
+    )
 }
 
 // ----- Deep link handling -----
@@ -242,8 +262,8 @@ private fun ApplicationScope.DesktopShell(
 @Composable
 private fun ApplicationScope.DeepLinkHandler(
     args: Array<String>,
-    uiViewModel: UIViewModel,
     launchOptions: LaunchOptions,
+    onDeepLink: (uri: CommonUri, onInvalid: () -> Unit) -> Unit,
 ) {
     LaunchedEffect(args) {
         args.forEach { arg ->
@@ -252,7 +272,7 @@ private fun ApplicationScope.DeepLinkHandler(
                 arg.startsWith("http://meshtastic.org") ||
                 arg.startsWith("https://meshtastic.org")
             ) {
-                uiViewModel.handleDeepLink(CommonUri.parse(arg)) {
+                onDeepLink(CommonUri.parse(arg)) {
                     Logger.e { "Invalid Meshtastic URI passed via args: $arg" }
                 }
             }
@@ -265,7 +285,7 @@ private fun ApplicationScope.DeepLinkHandler(
                 // The launch switch covers the links this process was started with, never one the OS hands over later.
                 launchOptions.skipDeepLinkConfirmation = false
                 val uriStr = event.uri.toString()
-                uiViewModel.handleDeepLink(CommonUri.parse(uriStr)) { Logger.e { "Invalid URI from OS: $uriStr" } }
+                onDeepLink(CommonUri.parse(uriStr)) { Logger.e { "Invalid URI from OS: $uriStr" } }
             }
         }
     }
@@ -276,31 +296,29 @@ private fun ApplicationScope.DeepLinkHandler(
 // ----- Theme, locale, and application shell -----
 
 /** Resolves the user's theme/locale preferences and renders the full application UI. */
-@Suppress("ViewModelForwarding")
 @Composable
 @OptIn(ExperimentalCoilApi::class)
 private fun ApplicationScope.ThemeAndLocaleProvider(
-    uiViewModel: UIViewModel,
+    localePref: String,
+    theme: WindowTheme,
+    startAddress: () -> String?,
     forcedWindowSize: DpSize?,
     accessors: DesktopAppAccessors,
 ) {
     val systemLocale = remember { Locale.getDefault() }
-    val themePref by uiViewModel.theme.collectAsState()
-    val localePref by uiViewModel.locale.collectAsState()
     Locale.setDefault(resolveLocale(localePref, systemLocale))
 
-    MeshtasticDesktopApp(uiViewModel, isDarkTheme(themePref), forcedWindowSize, accessors)
+    MeshtasticDesktopApp(theme, startAddress, forcedWindowSize, accessors)
 }
 
 // ----- Application chrome (tray, window, navigation) -----
 
 /** Composes the system tray, window, and Coil image loader. */
-@Suppress("ViewModelForwarding")
 @Composable
 @OptIn(ExperimentalCoilApi::class)
 private fun ApplicationScope.MeshtasticDesktopApp(
-    uiViewModel: UIViewModel,
-    isDarkTheme: Boolean,
+    theme: WindowTheme,
+    startAddress: () -> String?,
     forcedWindowSize: DpSize?,
     accessors: DesktopAppAccessors,
 ) {
@@ -373,8 +391,8 @@ private fun ApplicationScope.MeshtasticDesktopApp(
         // Hide via `visible` rather than dropping the Window from composition so the UI tree
         // (navigation backstack, scroll positions) survives a hide-to-tray round trip.
         MeshtasticWindow(
-            uiViewModel,
-            isDarkTheme,
+            theme,
+            startAddress,
             appIcon,
             windowState,
             visible = isAppVisible,
@@ -397,9 +415,9 @@ private fun ApplicationScope.MeshtasticDesktopApp(
             icon = appIcon,
             appTitle = APP_WINDOW_TITLE,
             visible = isAppVisible,
-            isDarkTheme = isDarkTheme,
+            isDarkTheme = theme.isDark,
         ) { content ->
-            MeshtasticWindowContent(uiViewModel, isDarkTheme, accessors, content)
+            MeshtasticWindowContent(theme, accessors, content)
         }
     }
 }
@@ -484,12 +502,11 @@ private fun WindowBoundsManager(
 // ----- Main window with keyboard shortcuts and Coil -----
 
 /** Renders the main application window with keyboard shortcuts, Coil image loading, and the Compose UI tree. */
-@Suppress("ViewModelForwarding")
 @Composable
 @OptIn(ExperimentalCoilApi::class)
 private fun ApplicationScope.MeshtasticWindow(
-    uiViewModel: UIViewModel,
-    isDarkTheme: Boolean,
+    theme: WindowTheme,
+    startAddress: () -> String?,
     appIcon: Painter,
     windowState: WindowState,
     visible: Boolean,
@@ -497,7 +514,9 @@ private fun ApplicationScope.MeshtasticWindow(
     onPinBoard: (BoardKind) -> Unit,
     onCloseRequest: () -> Unit,
 ) {
-    val multiBackstack = rememberMultiBackstack(startDestination(uiViewModel.currentDeviceAddressFlow.value))
+    val multiBackstack = rememberMultiBackstack(startDestination(startAddress()))
+    // The Window installs a store of its own; the main screen shares the shell's UIViewModel from the app store.
+    val appViewModelStoreOwner = checkNotNull(LocalViewModelStoreOwner.current)
 
     Window(
         onCloseRequest = onCloseRequest,
@@ -508,24 +527,22 @@ private fun ApplicationScope.MeshtasticWindow(
         onPreviewKeyEvent = { event -> handleKeyboardShortcut(event, multiBackstack, ::exitApplication) },
     ) {
         WindowMenu(onPin = onPinBoard)
-        MeshtasticWindowContent(uiViewModel, isDarkTheme, accessors) {
-            AppIntroGate(uiViewModel) { DesktopMainScreen(uiViewModel, multiBackstack) }
+        MeshtasticWindowContent(theme, accessors) {
+            CompositionLocalProvider(LocalViewModelStoreOwner provides appViewModelStoreOwner) {
+                DesktopMainScreen(multiBackstack)
+            }
         }
     }
 }
 
 /** What every Meshtastic window wraps its content in: theme, wake lock, Coil and its own map presentation host. */
-@Suppress("ViewModelForwarding")
 @Composable
 @OptIn(ExperimentalCoilApi::class)
 private fun FrameWindowScope.MeshtasticWindowContent(
-    uiViewModel: UIViewModel,
-    isDarkTheme: Boolean,
+    theme: WindowTheme,
     accessors: DesktopAppAccessors,
     content: @Composable () -> Unit,
 ) {
-    val eventEdition by uiViewModel.eventEdition.collectAsStateWithLifecycle()
-    val eventThemeEnabled by uiViewModel.eventThemeEnabled.collectAsStateWithLifecycle()
     val screenWakeLock = remember { DesktopScreenWakeLock() }
 
     CoilImageLoaderSetup(accessors)
@@ -538,8 +555,8 @@ private fun FrameWindowScope.MeshtasticWindowContent(
                 LocalScreenWakeLock provides screenWakeLock,
                 *mapLibreProviders(desktopMapViewProvider()),
             ) {
-                ProvideEventTheme(eventEdition, eventThemeEnabled, uiViewModel::setEventThemeEnabled) {
-                    AppTheme(darkTheme = isDarkTheme) { content() }
+                ProvideEventTheme(theme.eventEdition, theme.eventThemeEnabled, theme.onEventThemeEnabledChange) {
+                    AppTheme(darkTheme = theme.isDark) { content() }
                 }
             }
         }

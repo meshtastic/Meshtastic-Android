@@ -20,21 +20,33 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.meshtastic.appshell.MeshtasticMainScreen
 import org.meshtastic.core.navigation.MultiBackstack
 import org.meshtastic.core.ui.viewmodel.UIViewModel
+import org.meshtastic.feature.intro.AppIntroductionScreen
+import org.meshtastic.feature.intro.IntroViewModel
 
-/** The shared [MeshtasticMainScreen] on a surface, with room under it for the desktop window's bottom edge. */
-@Suppress("ViewModelForwarding")
+/**
+ * The onboarding flow until it has been completed once, then the shared [MeshtasticMainScreen] on a surface with room
+ * under it for the desktop window's bottom edge.
+ */
 @Composable
-fun DesktopMainScreen(uiViewModel: UIViewModel, multiBackstack: MultiBackstack, modifier: Modifier = Modifier) {
+fun DesktopMainScreen(
+    multiBackstack: MultiBackstack,
+    modifier: Modifier = Modifier,
+    uiViewModel: UIViewModel = metroViewModel(),
+) {
+    val appIntroCompleted by uiViewModel.appIntroCompleted.collectAsStateWithLifecycle()
+    if (!appIntroCompleted) {
+        AppIntroductionScreen(onDone = uiViewModel::onAppIntroCompleted, viewModel = metroViewModel<IntroViewModel>())
+        return
+    }
     Surface(modifier = modifier.fillMaxSize()) {
-        MeshtasticMainScreen(
-            uiViewModel = uiViewModel,
-            multiBackstack = multiBackstack,
-            hostModifier = Modifier.padding(bottom = 24.dp),
-        )
+        MeshtasticMainScreen(multiBackstack = multiBackstack, hostModifier = Modifier.padding(bottom = 24.dp))
     }
 }
