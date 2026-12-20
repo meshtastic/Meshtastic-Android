@@ -24,15 +24,11 @@ import androidx.xr.runtime.math.Quaternion
 import androidx.xr.runtime.math.Vector3
 import androidx.xr.scenecore.Space
 import androidx.xr.scenecore.scene
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.withContext
 import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoard
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoardPose
 import org.meshtastic.feature.map.terrain.spatial.Vec3
-import java.io.File
-import java.io.IOException
 
 /**
  * Puts the main panel on [room]'s screen anchor, as visionOS's cinema puts its window, and gives back the panel's own
@@ -42,7 +38,7 @@ import java.io.IOException
 @Composable
 internal fun MainPanelOnScreen(session: Session, room: CinemaRoom?) {
     LaunchedEffect(session, room) {
-        val screen = room?.let { loadAnchors(it) }?.let(::screenPanelPose) ?: return@LaunchedEffect
+        val screen = room?.let { roomAnchors(it) }?.let(::screenPanelPose) ?: return@LaunchedEffect
         val panel = session.scene.mainPanelEntity
         val before = panel.getPose(Space.ACTIVITY)
         val at = screen.position
@@ -71,19 +67,3 @@ internal fun screenPanelPose(anchors: CinemaAnchors): CinemaBoardPose? {
 
 /** How far the main panel stands in front of the screen's wall, so the panel and its children stay in the room. */
 internal const val SCREEN_WALL_GAP = 0.3f
-
-/** `<room>_anchors.json` beside the room's glb, or null when it is missing or not one a room script writes. */
-internal suspend fun loadAnchors(room: CinemaRoom): CinemaAnchors? = withContext(Dispatchers.IO) {
-    File(room.geometry.parentFile, "${room.name}$ANCHORS_SUFFIX")
-        .takeIf { it.isFile }
-        ?.let { file ->
-            try {
-                file.readText()
-            } catch (_: IOException) {
-                null
-            }
-        }
-        ?.let(CinemaAnchors::parse)
-}
-
-private const val ANCHORS_SUFFIX = "_anchors.json"

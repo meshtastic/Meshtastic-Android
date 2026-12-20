@@ -40,10 +40,8 @@ import androidx.xr.runtime.math.Quaternion
 import androidx.xr.runtime.math.Vector3
 import androidx.xr.scenecore.PanelEntity
 import androidx.xr.scenecore.scene
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.withContext
 import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoard
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoardPose
@@ -52,7 +50,6 @@ import org.meshtastic.feature.xr.boards.TelemetryBoard
 import org.meshtastic.feature.xr.boards.TraceRouteBoard
 import org.meshtastic.feature.xr.boards.TraceRouteBoardState
 import org.meshtastic.feature.xr.boards.traceRouteBoardState
-import java.io.File
 import kotlin.math.roundToInt
 
 /**
@@ -67,7 +64,7 @@ internal fun CinemaBoards(room: CinemaRoom?, focusNodeNum: Int?, onNodeClick: ((
     val anchors by
         produceState<CinemaAnchors?>(null, room) {
             value = null
-            value = loadAnchors(room)
+            value = roomAnchors(room)
         }
     val shown = rememberBoardsShown(focusNodeNum) ?: return
     wallBoardPoses(anchors).forEach { (board, pose) ->
@@ -108,13 +105,6 @@ private fun WallBoardBody(board: WallBoard, shown: BoardsShown, onNodeClick: ((I
 
 private val SCROLL_ROOMS = setOf(CinemaRoomKind.HAM_SHACK, CinemaRoomKind.CASTLE)
 
-private suspend fun loadAnchors(room: CinemaRoom): CinemaAnchors? = withContext(Dispatchers.IO) {
-    File(room.geometry.parentFile, "${room.name}$ANCHORS_SUFFIX")
-        .takeIf { it.isFile }
-        ?.readText()
-        ?.let(CinemaAnchors::parse)
-}
-
 /** [content] on a panel the size of [pose]'s board, standing on it in the activity space. */
 @Composable
 private fun BoardPanel(session: Session, board: WallBoard, pose: CinemaBoardPose, content: @Composable () -> Unit) {
@@ -150,8 +140,6 @@ private fun BoardPanel(session: Session, board: WallBoard, pose: CinemaBoardPose
         }
     }
 }
-
-private const val ANCHORS_SUFFIX = "_anchors.json"
 
 /** A 0.95 m board gets 950 dp: the boards' 32 dp padding and headline type then read from the seat. */
 private const val BOARD_DP_PER_METER = 1000f

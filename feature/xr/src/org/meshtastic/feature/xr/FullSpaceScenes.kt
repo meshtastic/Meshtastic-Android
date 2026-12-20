@@ -21,7 +21,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.xr.compose.platform.LocalSession
-
 import org.meshtastic.core.navigation.PanelHost
 import org.meshtastic.feature.xr.showcase.ShowcaseScene
 
