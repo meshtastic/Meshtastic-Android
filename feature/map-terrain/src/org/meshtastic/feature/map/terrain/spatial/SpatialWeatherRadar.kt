@@ -25,7 +25,6 @@ import io.ktor.http.isSuccess
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.IOException
 import org.meshtastic.feature.map.terrain.GeoBounds
-import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
@@ -79,7 +78,7 @@ data class RadarCells(val columns: Int, val rows: Int, val padded: MercatorBox) 
             // Cells are square in degrees, so in Mercator they are taller by 1 / cos(latitude).
             val middle = (bounds.minY + bounds.maxY) / 2
             val latitude = SpatialFrame.latitudeOfMercatorY((1 - middle / SpatialWeatherRadar.MERCATOR_WORLD_HALF) / 2)
-            val cellHeight = CELL_METERS / max(cos(latitude * PI / 180), MIN_COS_LATITUDE)
+            val cellHeight = CELL_METERS / max(cos(latitude * SpatialUnits.DEG), MIN_COS_LATITUDE)
             val columns = max(1, (bounds.width / CELL_METERS).roundToInt())
             val rows = max(1, (bounds.height / cellHeight).roundToInt())
             val empty = bounds.width <= 0.0 || bounds.height <= 0.0

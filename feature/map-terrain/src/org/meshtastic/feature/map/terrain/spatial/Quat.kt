@@ -48,6 +48,8 @@ data class Quat(val x: Float, val y: Float, val z: Float, val w: Float) {
         val IDENTITY = Quat(0f, 0f, 0f, 1f)
 
         private const val QUARTER = 4f
+        private const val AXES = 3
+        private const val W = 3
         private const val MIN_LENGTH = 1e-6f
         private const val NEAR_AXIS = 0.9f
         private val X_AXIS = Vec3(1f, 0f, 0f)
@@ -74,27 +76,36 @@ data class Quat(val x: Float, val y: Float, val z: Float, val w: Float) {
         fun fromTo(from: Vec3, to: Vec3): Quat {
             val a = from.normalizedOrNull()
             val b = to.normalizedOrNull()
-            if (a == null || b == null) return IDENTITY
-            val w = 1f + a.dot(b)
-            if (w < MIN_LENGTH) {
-                val axis = a.cross(if (abs(a.x) < NEAR_AXIS) X_AXIS else Y_AXIS).normalized()
-                return Quat(axis.x, axis.y, axis.z, 0f)
+            return when {
+                a == null || b == null -> IDENTITY
+
+                1f + a.dot(b) < MIN_LENGTH -> halfTurnFrom(a)
+
+                else -> {
+                    val c = a.cross(b)
+                    val w = 1f + a.dot(b)
+                    val n = sqrt(c.dot(c) + w * w)
+                    Quat(c.x / n, c.y / n, c.z / n, w / n)
+                }
             }
-            val c = a.cross(b)
-            val n = sqrt(c.dot(c) + w * w)
-            return Quat(c.x / n, c.y / n, c.z / n, w / n)
         }
 
-        /** The turn taking +z to [forward] with +y as near [up] as it can be; identity when they are parallel. */
+        private fun halfTurnFrom(a: Vec3): Quat {
+            val axis = a.cross(if (abs(a.x) < NEAR_AXIS) X_AXIS else Y_AXIS).normalized()
+            return Quat(axis.x, axis.y, axis.z, 0f)
+        }
+
+        /** The turn taking +z to [forward] with +y as near [up] as it can be; identity when [forward] is zero. */
         fun lookRotation(forward: Vec3, up: Vec3 = Y_AXIS): Quat {
             val front = forward.normalizedOrNull() ?: return IDENTITY
-            val right = up.cross(front).normalizedOrNull() ?: return fromTo(Z_AXIS, front)
-            return fromBasis(right, front.cross(right), front)
+            val right = up.cross(front).normalizedOrNull()
+            return if (right == null) fromTo(Z_AXIS, front) else fromBasis(right, front.cross(right), front)
         }
 
         /** The turn that takes the orthonormal right-handed axes [from] onto [to], each as x, y and z. */
         fun between(from: List<Vec3>, to: List<Vec3>): Quat {
-            fun m(row: Int, column: Int) = (0..2).sumOf { (to[it][row] * from[it][column]).toDouble() }.toFloat()
+            fun m(row: Int, column: Int) =
+                (0 until AXES).sumOf { (to[it][row] * from[it][column]).toDouble() }.toFloat()
             return fromMatrix(::m)
         }
 
@@ -104,21 +115,23 @@ data class Quat(val x: Float, val y: Float, val z: Float, val w: Float) {
             val diagonal = listOf(m(0, 0), m(1, 1), m(2, 2))
             val trace = diagonal.sum()
             val i = diagonal.indexOf(diagonal.max())
-            val j = (i + 1) % 3
-            val k = (i + 2) % 3
-            val parts = FloatArray(QUARTER.toInt())
+            val j = (i + 1) % AXES
+            val k = (i + 2) % AXES
+            val parts = FloatArray(AXES + 1)
             if (trace > 0) {
                 val s = sqrt(trace + 1) * 2
-                parts[3] = s / QUARTER
-                for (a in 0..2) parts[a] = (m((a + 2) % 3, (a + 1) % 3) - m((a + 1) % 3, (a + 2) % 3)) / s
+                parts[W] = s / QUARTER
+                for (a in 0 until AXES) {
+                    parts[a] = (m((a + 2) % AXES, (a + 1) % AXES) - m((a + 1) % AXES, (a + 2) % AXES)) / s
+                }
             } else {
                 val s = sqrt(1 + m(i, i) - m(j, j) - m(k, k)) * 2
                 parts[i] = s / QUARTER
                 parts[j] = (m(i, j) + m(j, i)) / s
                 parts[k] = (m(i, k) + m(k, i)) / s
-                parts[3] = (m(k, j) - m(j, k)) / s
+                parts[W] = (m(k, j) - m(j, k)) / s
             }
-            return Quat(parts[0], parts[1], parts[2], parts[3])
+            return Quat(parts[0], parts[1], parts[2], parts[W])
         }
     }
 }

@@ -159,7 +159,7 @@ object TerrainTileMath {
  * This box grown outward to whole tile edges at [zoom], with [epsilon] tiles of slack so an edge already on a tile line
  * stays put.
  */
-fun GeoBounds.snappedToTiles(zoom: Int, epsilon: Double = 1e-9): GeoBounds {
+fun GeoBounds.snappedToTiles(zoom: Int, epsilon: Double = TILE_EDGE_SLACK): GeoBounds {
     val (left, top) = TerrainTileMath.tilePosition(zoom, north, west)
     val (right, bottom) = TerrainTileMath.tilePosition(zoom, south, east)
     val northwest = TerrainTileMath.lonLatAt(zoom, floor(left + epsilon), floor(top + epsilon))
@@ -171,3 +171,5 @@ fun GeoBounds.snappedToTiles(zoom: Int, epsilon: Double = 1e-9): GeoBounds {
         east = southeast.longitude,
     )
 }
+
+private const val TILE_EDGE_SLACK = 1e-9

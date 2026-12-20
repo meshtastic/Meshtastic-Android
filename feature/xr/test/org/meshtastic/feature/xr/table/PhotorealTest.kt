@@ -101,7 +101,7 @@ class PhotorealTest {
     }
 
     private fun apply(p: TilePlacement, x: Double, y: Double, z: Double): DoubleArray {
-        val (qx, qy, qz, qw) = p.rotation.let { listOf(it.x, it.y, it.z, it.w).map(Float::toDouble) }
+        val (qx, qy, qz, qw) = p.orientation.let { listOf(it.x, it.y, it.z, it.w).map(Float::toDouble) }
         val v = doubleArrayOf(x * p.scale, y * p.scale, z * p.scale)
         // v' = v + 2w(q×v) + 2q×(q×v)
         val t = cross(doubleArrayOf(qx, qy, qz), v).map { it * 2 }.toDoubleArray()
