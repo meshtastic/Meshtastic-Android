@@ -63,6 +63,7 @@ import org.meshtastic.feature.map.terrain.spatial.ElevationTileSource
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import java.io.File
 import java.io.IOException
+import org.meshtastic.core.common.util.ioDispatcher
 
 /**
  * The fire lookout (on a summit) or the lighthouse (on a headland): the real ground out the windows, held until it is
@@ -188,11 +189,11 @@ private suspend fun findSites(kind: LookoutSiteKind, terrain: RoomTerrain, file:
     val (regions, source) = terrain.snapshot()
     if (regions.isEmpty()) return emptyList()
     val key = LookoutSiteCache.key(regions)
-    val kept = withContext(Dispatchers.IO) { readOrNull(file) }?.let { LookoutSiteCache.decode(it, key) }
+    val kept = withContext(ioDispatcher) { readOrNull(file) }?.let { LookoutSiteCache.decode(it, key) }
     return kept
         ?: search(kind, regions, source).also { found ->
             if (found.isNotEmpty()) {
-                withContext(Dispatchers.IO) {
+                withContext(ioDispatcher) {
                     try {
                         file.writeText(LookoutSiteCache.encode(key, found))
                     } catch (e: IOException) {

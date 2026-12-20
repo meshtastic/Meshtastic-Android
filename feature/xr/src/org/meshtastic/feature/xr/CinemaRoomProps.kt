@@ -27,10 +27,10 @@ import androidx.xr.scenecore.GltfModelEntity
 import androidx.xr.scenecore.scene
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.withContext
 import java.io.File
+import org.meshtastic.core.common.util.ioDispatcher
 
 /** The `<room>_props.glb` beside [room]'s geometry, or null when the room has none. */
 internal fun roomProps(room: CinemaRoom): File? =
@@ -61,7 +61,7 @@ internal fun CinemaRoomProps(session: Session, room: CinemaRoom?) {
 }
 
 private suspend fun loadProps(session: Session, name: String, file: File): GltfModel? = runCatching {
-    GltfModel.create(session, withContext(Dispatchers.IO) { file.readBytes() }, file.name)
+    GltfModel.create(session, withContext(ioDispatcher) { file.readBytes() }, file.name)
 }
     .onFailure { e ->
         if (e is CancellationException) throw e

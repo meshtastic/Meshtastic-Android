@@ -34,7 +34,6 @@ import androidx.xr.scenecore.CustomMesh
 import androidx.xr.scenecore.Entity
 import androidx.xr.scenecore.MeshEntity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,6 +48,7 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialTraffic
 import org.meshtastic.feature.map.terrain.spatial.SpatialTrafficScene
 import org.meshtastic.feature.map.terrain.spatial.Vec3
 import java.io.File
+import org.meshtastic.core.common.util.ioDispatcher
 
 /** A packet the radio heard live, with where its sender and the connected radio stand when they have positions. */
 class TableTrafficPacket(
@@ -131,7 +131,7 @@ private fun TrafficEntities(feed: TableTrafficFeed, stage: TableStage?, ground: 
         val dots = TrafficDots.create(session, table)
         val engine = SpatialAudioEngine(session)
         try {
-            engine.load(File(cacheDir, "xr-cues"), Dispatchers.IO)
+            engine.load(File(cacheDir, "xr-cues"), ioDispatcher)
             val pins = TrafficPins {
                 if (land.circle.contains(it)) land.geometry.surfacePosition(it, PULSE_LIFT) else null
             }

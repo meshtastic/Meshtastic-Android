@@ -32,7 +32,6 @@ import androidx.xr.scenecore.SpatialEnvironment.SpatialEnvironmentPreference
 import androidx.xr.scenecore.scene
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
@@ -40,6 +39,7 @@ import org.meshtastic.core.resources.xr_cinema_next
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Weekend
 import java.io.File
+import org.meshtastic.core.common.util.ioDispatcher
 
 /** Where the app keeps its cinema rooms. */
 internal fun cinemaDir(context: Context): File = File(context.filesDir, CINEMA_DIR)
@@ -96,7 +96,7 @@ private suspend fun loadRoom(session: Session, room: CinemaRoom): SpatialEnviron
 }
 
 // The Path overloads only take paths inside the APK's assets, so files go in as bytes.
-private suspend fun File.bytes(): ByteArray = withContext(Dispatchers.IO) { readBytes() }
+private suspend fun File.bytes(): ByteArray = withContext(ioDispatcher) { readBytes() }
 
 private suspend fun <T> load(name: String, create: suspend () -> T): T? = try {
     create()

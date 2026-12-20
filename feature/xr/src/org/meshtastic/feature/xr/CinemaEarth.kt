@@ -33,7 +33,6 @@ import androidx.xr.scenecore.GltfModelEntity
 import androidx.xr.scenecore.scene
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
@@ -43,6 +42,7 @@ import org.meshtastic.feature.map.terrain.cinema.CinemaOrbitSettings
 import org.meshtastic.feature.map.terrain.cinema.CinemaQuat
 import java.io.ByteArrayOutputStream
 import java.io.File
+import org.meshtastic.core.common.util.ioDispatcher
 
 /**
  * Earth outside the space station's cupola, to scale: the ground lit by the room's light, city lights glowing on the
@@ -55,7 +55,7 @@ internal fun CinemaEarth(session: Session, dir: File, settings: CinemaOrbitSetti
     val current by rememberUpdatedState(settings)
     LaunchedEffect(session, dir, settings.side) {
         val side = settings.side
-        val parts = withContext(Dispatchers.IO) { earthParts(dir, side) } ?: return@LaunchedEffect
+        val parts = withContext(ioDispatcher) { earthParts(dir, side) } ?: return@LaunchedEffect
         val center = CinemaOrbit.earthDirection.let { Vector3(it.x, it.y, it.z) } * CinemaOrbit.GLOBE_DISTANCE
         val loaded = ArrayList<Pair<GltfModelEntity, GltfModel>>()
         try {
