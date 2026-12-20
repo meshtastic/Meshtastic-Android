@@ -21,10 +21,10 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 
 /** Shows the onboarding flow until [appIntroCompleted], then [content]; the Android activity gates its own. */
 @Composable
-fun AppIntroGate(appIntroCompleted: Boolean, onAppIntroCompleted: () -> Unit, content: @Composable () -> Unit) {
+fun AppIntroGate(appIntroCompleted: Boolean, onAppIntroComplete: () -> Unit, content: @Composable () -> Unit) {
     if (appIntroCompleted) {
         content()
     } else {
-        AppIntroductionScreen(onDone = onAppIntroCompleted, viewModel = metroViewModel<IntroViewModel>())
+        AppIntroductionScreen(onDone = onAppIntroComplete, viewModel = metroViewModel<IntroViewModel>())
     }
 }

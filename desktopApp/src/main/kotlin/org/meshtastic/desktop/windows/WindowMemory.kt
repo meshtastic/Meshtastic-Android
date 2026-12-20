@@ -41,10 +41,10 @@ internal data class SavedBounds(val width: Float, val height: Float, val x: Floa
 
     companion object {
         fun decode(raw: String?): SavedBounds? {
-            val fields = raw?.split(SEPARATOR) ?: return null
+            val fields = raw?.split(SEPARATOR).orEmpty()
             val parts = fields.mapNotNull { it.toFloatOrNull() }
             if (fields.size != FIELDS || parts.size != FIELDS) return null
-            return SavedBounds(parts[0], parts[1], parts[2], parts[3])
+            return SavedBounds(parts[0], parts[1], parts[2], parts.last())
         }
     }
 }
@@ -64,12 +64,12 @@ internal data class BoardPlacement(val x: Float, val y: Float, val opacity: Floa
         val DEFAULT = BoardPlacement(x = Float.NaN, y = Float.NaN, opacity = 1f, alwaysOnTop = true)
 
         fun decode(raw: String?): BoardPlacement {
-            val parts = raw?.split(SEPARATOR) ?: return DEFAULT
-            if (parts.size != FIELDS) return DEFAULT
-            val x = parts[0].toFloatOrNull() ?: return DEFAULT
-            val y = parts[1].toFloatOrNull() ?: return DEFAULT
-            val opacity = parts[2].toFloatOrNull()?.coerceIn(MIN_BOARD_OPACITY, 1f) ?: return DEFAULT
-            return BoardPlacement(x, y, opacity, parts[3].toBooleanStrictOrNull() ?: DEFAULT.alwaysOnTop)
+            val parts = raw?.split(SEPARATOR).orEmpty()
+            val floats = parts.take(FLOAT_FIELDS).mapNotNull { it.toFloatOrNull() }
+            if (parts.size != FIELDS || floats.size != FLOAT_FIELDS) return DEFAULT
+            val (x, y, opacity) = floats
+            val onTop = parts.last().toBooleanStrictOrNull() ?: DEFAULT.alwaysOnTop
+            return BoardPlacement(x, y, opacity.coerceIn(MIN_BOARD_OPACITY, 1f), onTop)
         }
     }
 }
@@ -84,3 +84,4 @@ private val BOARD_OPACITY_STEPS = listOf(1f, 0.8f, 0.6f, MIN_BOARD_OPACITY)
 private const val EPSILON = 0.01f
 private const val SEPARATOR = ","
 private const val FIELDS = 4
+private const val FLOAT_FIELDS = 3

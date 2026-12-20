@@ -45,11 +45,11 @@ import kotlinx.coroutines.flow.emptyFlow
 import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoard
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoardPose
-import org.meshtastic.feature.xr.boards.NodeTrackerBoard
-import org.meshtastic.feature.xr.boards.TelemetryBoard
-import org.meshtastic.feature.xr.boards.TraceRouteBoard
-import org.meshtastic.feature.xr.boards.TraceRouteBoardState
-import org.meshtastic.feature.xr.boards.traceRouteBoardState
+import org.meshtastic.core.ui.board.NodeTrackerBoard
+import org.meshtastic.core.ui.board.TelemetryBoard
+import org.meshtastic.core.ui.board.TraceRouteBoard
+import org.meshtastic.core.ui.board.TraceRouteBoardState
+import org.meshtastic.core.ui.board.traceRouteBoardState
 import kotlin.math.roundToInt
 
 /**
@@ -98,7 +98,16 @@ private fun WallBoardBody(board: WallBoard, shown: BoardsShown, onNodeClick: ((I
     val data = shown.snapshot
     when (board) {
         WallBoard.Tracker -> NodeTrackerBoard(data.tracker, data.isConnected, modifier)
-        WallBoard.TraceRoute -> TraceRouteBoard(shown.traceRoute, data.isConnected, modifier, onNodeClick)
+
+        WallBoard.TraceRoute ->
+            TraceRouteBoard(
+                shown.traceRoute,
+                data.isConnected,
+                modifier,
+                onNodeClick = onNodeClick,
+                hopMinHeight = XrTargetSize,
+            )
+
         WallBoard.Telemetry -> TelemetryBoard(data.telemetry, data.isConnected, modifier)
     }
 }

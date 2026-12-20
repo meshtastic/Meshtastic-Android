@@ -34,10 +34,10 @@ import org.meshtastic.feature.intro.AppIntroGate
 fun DesktopMainScreen(
     multiBackstack: MultiBackstack,
     appIntroCompleted: Boolean,
-    onAppIntroCompleted: () -> Unit,
+    onAppIntroComplete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    AppIntroGate(appIntroCompleted, onAppIntroCompleted) {
+    AppIntroGate(appIntroCompleted, onAppIntroComplete) {
         Surface(modifier = modifier.fillMaxSize()) {
             MeshtasticMainScreen(multiBackstack = multiBackstack, hostModifier = Modifier.padding(bottom = 24.dp))
         }

@@ -18,7 +18,9 @@ package org.meshtastic.desktop.windows
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.unit.DpSize
@@ -43,17 +45,19 @@ internal typealias WindowContent = @Composable FrameWindowScope.(content: @Compo
 
 /**
  * One window per open panel in [PanelHost.docked]. Closing a window, or back from its first screen, closes the panel;
- * each target's size and position are kept in [bounds] and saved through [store].
+ * each target's size and position are read from [bounds], reported to [onBoundsChange] and saved through [store].
  */
 @Composable
 internal fun PanelWindows(
-    bounds: MutableMap<PanelTarget, SavedBounds>,
+    bounds: Map<PanelTarget, SavedBounds>,
+    onBoundsChange: (PanelTarget, SavedBounds) -> Unit,
     store: DesktopWindowStore,
     icon: Painter,
     appTitle: String,
     visible: Boolean,
     windowContent: WindowContent,
 ) {
+    val onBoundsChange by rememberUpdatedState(onBoundsChange)
     LaunchedEffect(store) {
         snapshotFlow { PanelHost.docked.panels.map { it.target } }.collect { store.setOpenPanels(it) }
     }
@@ -63,7 +67,7 @@ internal fun PanelWindows(
             LaunchedEffect(state) {
                 snapshotFlow { state.savedBounds() }
                     .collect { saved ->
-                        bounds[panel.target] = saved
+                        onBoundsChange(panel.target, saved)
                         store.setPanelBounds(panel.target, saved)
                     }
             }

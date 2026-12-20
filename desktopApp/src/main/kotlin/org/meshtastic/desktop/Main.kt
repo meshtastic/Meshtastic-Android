@@ -16,7 +16,6 @@
  */
 package org.meshtastic.desktop
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -26,7 +25,6 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -47,7 +45,6 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ApplicationScope
 import androidx.compose.ui.window.FrameWindowScope
-import androidx.compose.ui.window.Tray
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
@@ -90,22 +87,14 @@ import org.meshtastic.core.navigation.MultiBackstack
 import org.meshtastic.core.navigation.SettingsRoute
 import org.meshtastic.core.navigation.TopLevelDestination
 import org.meshtastic.core.navigation.rememberMultiBackstack
-import org.meshtastic.core.repository.Notification
 import org.meshtastic.core.resources.Res
-import org.meshtastic.core.resources.desktop_tray_quit
-import org.meshtastic.core.resources.desktop_tray_show
 import org.meshtastic.core.resources.desktop_tray_tooltip
-import org.meshtastic.core.resources.desktop_update_available_message
-import org.meshtastic.core.resources.desktop_update_available_title
-import org.meshtastic.core.resources.desktop_update_download
-import org.meshtastic.core.resources.getStringSuspend
 import org.meshtastic.core.ui.di.MeshtasticDiRoot
 import org.meshtastic.core.ui.navigation.startDestination
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.core.ui.theme.ProvideEventTheme
 import org.meshtastic.core.ui.theme.isDarkTheme
 import org.meshtastic.core.ui.util.LocalScreenWakeLock
-import org.meshtastic.core.ui.util.rememberOpenUrl
 import org.meshtastic.core.ui.viewmodel.UIViewModel
 import org.meshtastic.desktop.data.DesktopPreferencesDataSource
 import org.meshtastic.desktop.di.DesktopAppAccessors
@@ -114,10 +103,7 @@ import org.meshtastic.desktop.map.desktopMapViewProvider
 import org.meshtastic.desktop.mcp.DesktopMcpLifecycle
 import org.meshtastic.desktop.notification.DesktopOS
 import org.meshtastic.desktop.power.DesktopScreenWakeLock
-import org.meshtastic.desktop.tray.SniTrayEffect
 import org.meshtastic.desktop.tray.TRAY_ICON_DARK
-import org.meshtastic.desktop.tray.TRAY_ICON_LIGHT
-import org.meshtastic.desktop.tray.TrayMenuItem
 import org.meshtastic.desktop.tray.canHideToTray
 import org.meshtastic.desktop.tray.rememberTrayStatusLine
 import org.meshtastic.desktop.ui.DesktopMainScreen
@@ -141,7 +127,7 @@ private const val DISK_CACHE_MAX_BYTES = 32L * 1024L * 1024L // 32 MiB
 private const val SKIP_CONNECT_CONFIRM_ARG = "--skip-connect-confirm"
 
 /** The window title, and the title the Linux tray item reports to its host. */
-private const val APP_WINDOW_TITLE = "Meshtastic Desktop"
+internal const val APP_WINDOW_TITLE = "Meshtastic Desktop"
 
 /**
  * Loads an SVG from JVM classpath resources and returns a [Painter].
@@ -151,7 +137,7 @@ private const val APP_WINDOW_TITLE = "Meshtastic Desktop"
  * raster images — not raw SVGs. Since the desktop module is a JVM-only host shell, classpath resource access is safe.
  */
 @Composable
-private fun svgPainterResource(path: String, density: Density): Painter = remember(path, density) {
+internal fun svgPainterResource(path: String, density: Density): Painter = remember(path, density) {
     val classLoader =
         requireNotNull(Thread.currentThread().contextClassLoader) {
             "Missing context class loader while loading resource: $path"
@@ -270,6 +256,7 @@ private fun ApplicationScope.DeepLinkHandler(
     launchOptions: LaunchOptions,
     onDeepLink: (uri: CommonUri, onInvalid: () -> Unit) -> Unit,
 ) {
+    val onDeepLink by rememberUpdatedState(onDeepLink)
     LaunchedEffect(args) {
         args.forEach { arg ->
             if (
@@ -334,9 +321,6 @@ private fun ApplicationScope.MeshtasticDesktopApp(
     val trayState = rememberTrayState()
     val density = LocalDensity.current
     val appIcon = svgPainterResource(TRAY_ICON_DARK, density)
-
-    val trayIcon = svgPainterResource(if (isSystemInDarkTheme()) TRAY_ICON_LIGHT else TRAY_ICON_DARK, density)
-
     val notificationManager = accessors.desktopNotificationManager
     val desktopPrefs = accessors.desktopPreferencesDataSource
     val windowState = rememberWindowState()
@@ -345,54 +329,27 @@ private fun ApplicationScope.MeshtasticDesktopApp(
         notificationManager.fallbackNotifications.collect { notification -> trayState.sendNotification(notification) }
     }
 
-    val openUrl = rememberOpenUrl()
     val updateInfo = rememberAvailableUpdate(notificationManager, accessors)
 
     WindowBoundsManager(desktopPrefs, windowState, forcedWindowSize) { isWindowReady = true }
 
-    // One menu model for both tray backends, so the rows cannot drift apart between platforms.
     val sideWindows = rememberSideWindowsState(accessors.desktopWindowStore)
     val statusLine = rememberTrayStatusLine(accessors)
-    val trayTooltip = stringResource(Res.string.desktop_tray_tooltip)
-    val updateLabel = updateInfo?.let { stringResource(Res.string.desktop_update_download, it.versionName) }
-    val showLabel = stringResource(Res.string.desktop_tray_show)
-    val quitLabel = stringResource(Res.string.desktop_tray_quit)
-    val trayMenuItems = buildList {
-        if (statusLine != null) add(TrayMenuItem(statusLine) { isAppVisible = true })
-        if (updateInfo != null && updateLabel != null) {
-            add(TrayMenuItem(updateLabel) { openUrl(updateInfo.releaseUrl) })
-        }
-        add(TrayMenuItem(showLabel) { isAppVisible = true })
-        add(TrayMenuItem(quitLabel) { exitApplication() })
-    }
-
+    val trayMenuItems =
+        rememberTrayMenuItems(statusLine, updateInfo, onShow = { isAppVisible = true }, onQuit = ::exitApplication)
     var isSniTrayRegistered by remember { mutableStateOf(false) }
-
-    if (DesktopOS.current() == DesktopOS.Linux) {
-        // AWT's tray is XEmbed, which GNOME and Plasma only proxy — and the proxy drops clicks. Speak
-        // StatusNotifierItem directly instead; Compose's Tray would just plant an inert icon here.
-        SniTrayEffect(
-            isDarkTheme = isSystemInDarkTheme(),
-            title = APP_WINDOW_TITLE,
-            tooltip = statusLine ?: trayTooltip,
-            menuItems = trayMenuItems,
-            onActivate = { isAppVisible = true },
-            onRegistrationChange = { registered ->
-                isSniTrayRegistered = registered
-                // Losing the tray while hidden strands the window just as hiding into no tray would — a panel
-                // crash or a disabled extension gets there after the fact. Bring the window back so close quits.
-                if (!registered) isAppVisible = true
-            },
-        )
-    } else {
-        Tray(
-            state = trayState,
-            icon = trayIcon,
-            tooltip = statusLine ?: trayTooltip,
-            onAction = { isAppVisible = true },
-            menu = { trayMenuItems.forEach { item -> Item(item.label, onClick = item.onClick) } },
-        )
-    }
+    DesktopTray(
+        trayState = trayState,
+        tooltip = statusLine ?: stringResource(Res.string.desktop_tray_tooltip),
+        menuItems = trayMenuItems,
+        onShow = { isAppVisible = true },
+        onSniRegistrationChange = { registered ->
+            isSniTrayRegistered = registered
+            // Losing the tray while hidden strands the window just as hiding into no tray would — a panel
+            // crash or a disabled extension gets there after the fact. Bring the window back so close quits.
+            if (!registered) isAppVisible = true
+        },
+    )
 
     if (isWindowReady) {
         // Hide via `visible` rather than dropping the Window from composition so the UI tree
@@ -428,42 +385,6 @@ private fun ApplicationScope.MeshtasticDesktopApp(
             MeshtasticWindowContent(theme, accessors, content)
         }
     }
-}
-
-// ----- Update discovery -----
-
-/**
- * Checks once per launch whether a newer release is published on GitHub and surfaces it via a native notification.
- * Release builds only — dev builds carry the bare base version and would match or trail every published release.
- * Flatpak installs (FLATPAK_ID is set inside the sandbox) update through Flathub instead, so don't point them at
- * GitHub.
- */
-@Composable
-private fun rememberAvailableUpdate(
-    notificationManager: DesktopNotificationManager,
-    accessors: DesktopAppAccessors,
-): UpdateChecker.UpdateInfo? {
-    val buildConfig = accessors.buildConfigProvider
-    val httpClient = accessors.httpClient
-    val updateInfo by
-        produceState<UpdateChecker.UpdateInfo?>(initialValue = null) {
-            if (!buildConfig.isDebug && System.getenv("FLATPAK_ID") == null) {
-                value = UpdateChecker(httpClient).check(buildConfig.versionName)
-            }
-        }
-
-    LaunchedEffect(updateInfo) {
-        updateInfo?.let { update ->
-            notificationManager.dispatch(
-                Notification(
-                    title = getStringSuspend(Res.string.desktop_update_available_title),
-                    message = getStringSuspend(Res.string.desktop_update_available_message, update.versionName),
-                    category = Notification.Category.Service,
-                ),
-            )
-        }
-    }
-    return updateInfo
 }
 
 // ----- Window bounds persistence -----

@@ -38,29 +38,6 @@ import org.meshtastic.core.resources.desktop_menu_pin_board
 import org.meshtastic.core.resources.desktop_menu_window
 import org.meshtastic.core.ui.theme.AppTheme
 
-/** The panel windows and pinned boards beside the main window, restored from the last quit before any is shown. */
-@Stable
-internal class SideWindowsState {
-    val boards = mutableStateListOf<BoardKind>()
-    val placements = mutableStateMapOf<BoardKind, BoardPlacement>()
-    val panelBounds = mutableMapOf<PanelTarget, SavedBounds>()
-    var isRestored by mutableStateOf(false)
-        private set
-
-    fun pin(kind: BoardKind) {
-        if (kind !in boards) boards.add(kind)
-    }
-
-    fun restore(saved: SavedWindows) {
-        PanelHost.docked.maxPanels = Int.MAX_VALUE
-        saved.panels.forEach { PanelHost.docked.open(it) }
-        boards.addAll(saved.boards.distinct())
-        placements.putAll(saved.boardPlacements)
-        panelBounds.putAll(saved.panelBounds)
-        isRestored = true
-    }
-}
-
 /** A [SideWindowsState] that reopens what [store] saved. */
 @Composable
 internal fun rememberSideWindowsState(store: DesktopWindowStore): SideWindowsState {
@@ -82,7 +59,15 @@ internal fun SideWindows(
     windowContent: WindowContent,
 ) {
     if (!state.isRestored) return
-    PanelWindows(state.panelBounds, store, icon, appTitle, visible, windowContent)
+    PanelWindows(
+        state.panelBounds,
+        { target, saved -> state.panelBounds[target] = saved },
+        store,
+        icon,
+        appTitle,
+        visible,
+        windowContent,
+    )
     val anyBoard = state.boards.isNotEmpty()
     val boards by
         produceState<DesktopBoards?>(initialValue = null, anyBoard) {
@@ -104,5 +89,28 @@ internal fun FrameWindowScope.WindowMenu(onPin: (BoardKind) -> Unit) {
                 BoardKind.entries.forEach { kind -> Item(boardTitle(kind), onClick = { onPin(kind) }) }
             }
         }
+    }
+}
+
+/** The panel windows and pinned boards beside the main window, restored from the last quit before any is shown. */
+@Stable
+internal class SideWindowsState {
+    val boards = mutableStateListOf<BoardKind>()
+    val placements = mutableStateMapOf<BoardKind, BoardPlacement>()
+    val panelBounds = mutableMapOf<PanelTarget, SavedBounds>()
+    var isRestored by mutableStateOf(false)
+        private set
+
+    fun pin(kind: BoardKind) {
+        if (kind !in boards) boards.add(kind)
+    }
+
+    fun restore(saved: SavedWindows) {
+        PanelHost.docked.maxPanels = Int.MAX_VALUE
+        saved.panels.forEach { PanelHost.docked.open(it) }
+        boards.addAll(saved.boards.distinct())
+        placements.putAll(saved.boardPlacements)
+        panelBounds.putAll(saved.panelBounds)
+        isRestored = true
     }
 }
