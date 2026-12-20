@@ -681,5 +681,7 @@
     <!-- WRITE -->
     <!-- XR -->
     <string name="xr_link_clear">Limpar</string>
+    <string name="xr_panel_back">Voltar</string>
+    <string name="xr_panel_close">Fechar</string>
     <string name="you">Você</string>
 </resources>

@@ -321,5 +321,6 @@
     <!-- WRITE -->
     <!-- XR -->
     <string name="xr_link_clear">Počisti</string>
+    <string name="xr_panel_close">Zapri</string>
     <string name="you">Jaz</string>
 </resources>

@@ -273,5 +273,6 @@
     <!-- WRITE -->
     <!-- XR -->
     <string name="xr_link_clear">Netejar</string>
+    <string name="xr_panel_close">Tancar</string>
     <string name="you">Tu</string>
 </resources>

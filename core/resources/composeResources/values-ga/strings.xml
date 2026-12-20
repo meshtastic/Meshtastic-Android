@@ -311,5 +311,6 @@
     <!-- WRITE -->
     <!-- XR -->
     <string name="xr_link_clear">Glan</string>
+    <string name="xr_panel_close">Dún</string>
     <string name="you">Tú</string>
 </resources>

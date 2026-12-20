@@ -249,5 +249,6 @@
     <!-- WRITE -->
     <!-- XR -->
     <string name="xr_link_clear">נקה</string>
+    <string name="xr_panel_close">סגור</string>
     <string name="you">אתה</string>
 </resources>

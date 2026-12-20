@@ -265,5 +265,6 @@
     <!-- WRITE -->
     <!-- XR -->
     <string name="xr_link_clear">Limpar</string>
+    <string name="xr_panel_close">Pechar</string>
     <string name="you">Ti</string>
 </resources>

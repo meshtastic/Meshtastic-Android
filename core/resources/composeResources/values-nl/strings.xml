@@ -449,5 +449,6 @@
     <!-- WRITE -->
     <!-- XR -->
     <string name="xr_link_clear">Wis</string>
+    <string name="xr_panel_close">Sluit</string>
     <string name="you">Jij</string>
 </resources>

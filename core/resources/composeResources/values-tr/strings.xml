@@ -547,5 +547,6 @@
     <!-- WRITE -->
     <!-- XR -->
     <string name="xr_link_clear">Temizle</string>
+    <string name="xr_panel_close">Kapat</string>
     <string name="you">Siz</string>
 </resources>

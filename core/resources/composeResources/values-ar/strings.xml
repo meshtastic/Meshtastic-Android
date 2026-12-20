@@ -279,5 +279,6 @@
     <!-- WRITE -->
     <!-- XR -->
     <string name="xr_link_clear">مسح</string>
+    <string name="xr_panel_close">أغلق</string>
     <string name="you">أنت</string>
 </resources>

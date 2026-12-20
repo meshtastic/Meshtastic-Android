@@ -777,5 +777,6 @@ Estos datos de ubicación pueden ser utilizados para fines como aparecer en un m
     <!-- WRITE -->
     <!-- XR -->
     <string name="xr_link_clear">Limpiar</string>
+    <string name="xr_panel_close">Cerrar</string>
     <string name="you">Usted</string>
 </resources>

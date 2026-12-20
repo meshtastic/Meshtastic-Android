@@ -370,6 +370,7 @@
     <!-- DESKTOP -->
     <string name="desktop_notification_title">Meshtastic</string>
     <string name="desktop_tray_quit">Ukončit</string>
+    <string name="desktop_tray_status_unread">%1$d nepřečtených</string>
     <string name="desktop_update_available_title">Je k dispozici aktualizace aplikace</string>
     <string name="desktop_update_download">Stáhnout aktualizaci %1$s</string>
     <string name="details">Podrobnosti</string>
@@ -1860,6 +1861,8 @@
     <!-- XR -->
     <string name="xr_link_clear">Vymazat</string>
     <string name="xr_node_details">Detaily uzlu</string>
+    <string name="xr_panel_back">Zpět</string>
+    <string name="xr_panel_close">Zavřít</string>
     <string name="xr_table_download_offer">Stáhnout tuto oblast</string>
     <string name="you">Vy</string>
     <string name="zoom_in">Přiblížit</string>
