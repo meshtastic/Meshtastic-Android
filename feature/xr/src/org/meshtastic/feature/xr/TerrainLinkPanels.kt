@@ -84,9 +84,12 @@ internal fun linkPanelText(units: ContourUnits?): LinkPanelText = LinkPanelText(
 
 /** The relay's card: how many nodes it would reach, then each node with its verdict's dot. */
 internal object RelayPanel {
+    /** Pixel width of the card. */
+    const val WIDTH = 760
+
     fun draw(plan: RelayPlan, mastMeters: Double, frequencyMHz: Double, labels: LinkPanelText): Bitmap {
         val rows = plan.links.sortedBy { it.second.verdict.ordinal }.take(MAX_ROWS)
-        val width = 760
+        val width = WIDTH
         val height = 150 + rows.size * 52 + 24
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -151,13 +154,23 @@ internal object LinkPanel {
     const val WIDTH = 960
     const val HEIGHT = 480
 
-    @Suppress("LongMethod")
+    /** Pixel height of the card's smaller text, for sizing the card so it reads at the user's font scale. */
+    const val SMALL_TEXT_PX = 30f
+
     fun draw(fromName: String, toName: String, profile: LinkProfile, labels: LinkPanelText): Bitmap {
         val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.color = labels.background
         canvas.drawRoundRect(RectF(0f, 0f, WIDTH.toFloat(), HEIGHT.toFloat()), 36f, 36f, paint)
+        canvas.drawHeader(fromName, toName, profile, labels)
+        // Synthetic fallback ground cannot support a profile chart or clearance verdict.
+        if (profile.hasTerrain) canvas.drawChart(profile, labels, paint)
+        return bitmap
+    }
+
+    private fun Canvas.drawHeader(fromName: String, toName: String, profile: LinkProfile, labels: LinkPanelText) {
+        val canvas = this
 
         val text =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -196,10 +209,10 @@ internal object LinkPanel {
         val badgeWidth = badgeText.measureText(label) + 40f
         canvas.drawRoundRect(RectF(WIDTH - 36f - badgeWidth, 40f, WIDTH - 36f, 88f), 24f, 24f, badge)
         canvas.drawText(label, WIDTH - 16f - badgeWidth, 75f, badgeText)
+    }
 
-        // Synthetic fallback ground cannot support a profile chart or clearance verdict.
-        if (!profile.hasTerrain) return bitmap
-
+    private fun Canvas.drawChart(profile: LinkProfile, labels: LinkPanelText, paint: Paint) {
+        val canvas = this
         // The chart: meters up the side, the link along the bottom.
         val left = 36f
         val right = WIDTH - 36f
@@ -244,7 +257,6 @@ internal object LinkPanel {
                 strokeWidth = 5f
             }
         canvas.drawLine(x(0.0), y(samples.first().line), x(1.0), y(samples.last().line), line)
-        return bitmap
     }
 }
 
