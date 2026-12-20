@@ -26,6 +26,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class JvmFileServiceTest {
@@ -51,6 +52,26 @@ class JvmFileServiceTest {
 
         assertTrue(written)
         assertEquals("hello", target.readText())
+    }
+
+    @Test
+    fun `a failed export preserves the original and removes the staged file`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val service = JvmFileService(CoroutineDispatchers(dispatcher, dispatcher, dispatcher))
+        val target = File(dir, "profile.cfg").apply { writeText("original") }
+        val uri = CommonUri.parse(target.toURI().toString())
+
+        assertFalse(
+            service.write(uri) {
+                it.writeUtf8("incomplete")
+                it.flush()
+                error("interrupted")
+            },
+        )
+        assertEquals("original", target.readText())
+        assertEquals(listOf(target), dir.listFiles()?.toList())
+        assertTrue(service.write(uri) { it.writeUtf8("new") })
+        assertEquals("new", target.readText())
     }
 
     @Test

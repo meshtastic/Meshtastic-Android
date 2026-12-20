@@ -43,7 +43,7 @@ class AndroidFileService(private val context: Application, private val dispatche
             try {
                 val pfd = context.contentResolver.openFileDescriptor(uri.toAndroidUri(), "wt")
                 if (pfd == null) {
-                    Logger.e { "Failed to obtain file descriptor for URI: $uri" }
+                    Logger.e { "Failed to obtain file descriptor" }
                     return@withContext false
                 }
                 pfd.use { descriptor ->
@@ -52,8 +52,8 @@ class AndroidFileService(private val context: Application, private val dispatche
                 true
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
-                Logger.e(e) { "Failed to write to URI: $uri" }
+            } catch (_: Exception) {
+                Logger.e { "Failed to write file" }
                 false
             }
         }
@@ -69,8 +69,8 @@ class AndroidFileService(private val context: Application, private val dispatche
                 success
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
-                Logger.e(e) { "Failed to read from URI: $uri" }
+            } catch (_: Exception) {
+                Logger.e { "Failed to read file" }
                 false
             }
         }

@@ -39,8 +39,8 @@ class WebFileService : FileService {
         writeWebFile(uri, buffer.readByteArray())
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Throwable) {
-        Logger.e(e) { "Failed to write to URI: $uri" }
+    } catch (_: Throwable) {
+        Logger.e { "Failed to write file" }
         false
     }
 
@@ -62,8 +62,8 @@ class WebFileService : FileService {
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Throwable) {
-            Logger.e(e) { "Failed to read from URI: $uri" }
+        } catch (_: Throwable) {
+            Logger.e { "Failed to read file" }
             false
         }
 }

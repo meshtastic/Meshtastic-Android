@@ -32,6 +32,8 @@ import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.repository.FileService
 import java.io.File
 import java.net.URI
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
@@ -39,14 +41,22 @@ class JvmFileService(private val dispatchers: CoroutineDispatchers) : FileServic
     override suspend fun write(uri: CommonUri, block: suspend (BufferedSink) -> Unit): Boolean =
         withContext(dispatchers.io) {
             try {
-                val file = uri.toFile()
-                file.parentFile?.mkdirs()
-                file.sink().buffer().use { sink -> block(sink) }
+                // A failed export must never leave the selected profile truncated. Stage alongside
+                // the destination so the final rename stays on the same filesystem.
+                val target = uri.toFile().absoluteFile.toPath()
+                val directory = Files.createDirectories(target.parent)
+                val staged = Files.createTempFile(directory, ".export-", ".tmp")
+                try {
+                    staged.toFile().sink().buffer().use { sink -> block(sink) }
+                    Files.move(staged, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+                } finally {
+                    Files.deleteIfExists(staged)
+                }
                 true
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
-                Logger.e(e) { "Failed to write to URI: $uri" }
+            } catch (_: Exception) {
+                Logger.e { "Failed to write file" }
                 false
             }
         }
@@ -59,8 +69,8 @@ class JvmFileService(private val dispatchers: CoroutineDispatchers) : FileServic
                 true
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
-                Logger.e(e) { "Failed to read from URI: $uri" }
+            } catch (_: Exception) {
+                Logger.e { "Failed to read file" }
                 false
             }
         }
