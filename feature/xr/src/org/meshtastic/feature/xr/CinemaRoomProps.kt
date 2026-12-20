@@ -25,11 +25,11 @@ import androidx.xr.scenecore.ExperimentalGltfAnimationApi
 import androidx.xr.scenecore.GltfModelEntity
 import androidx.xr.scenecore.scene
 import co.touchlab.kermit.Logger
-import java.io.IOException
 import kotlinx.coroutines.withContext
 import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.feature.xr.scene.showGltfUntilCancelled
 import java.io.File
+import java.io.IOException
 
 /** The `<room>_props.glb` beside [room]'s geometry, or null when the room has none. */
 internal fun roomProps(room: CinemaRoom): File? = CinemaRoomFiles.props(room).takeIf { it.isFile }
