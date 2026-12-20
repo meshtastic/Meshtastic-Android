@@ -23,7 +23,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import okio.IOException
+import kotlinx.io.IOException
+import org.meshtastic.feature.map.terrain.GeoBounds
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
@@ -40,6 +41,7 @@ class SpatialRadarSource(
 ) {
     private val mutex = Mutex()
     private var cache: SpatialWeatherRadarCache? = null
+    private var settled: Settled? = null
 
     /** The radar over [frame] for the current period, or null when the table is outside the coverage or it failed. */
     suspend fun radar(frame: SpatialFrame): RadarRaster? = mutex.withLock {
@@ -47,7 +49,11 @@ class SpatialRadarSource(
         val center = LatLon((bounds.south + bounds.north) / 2, (bounds.west + bounds.east) / 2)
         if (!SpatialWeatherRadar.covers(center)) return@withLock null
         val period = SpatialWeatherRadar.refreshPeriod(epochSeconds())
-        cache?.current(bounds, period) ?: fetchOrRecover(frame, period, retried = false)
+        cache?.current(bounds, period)?.let {
+            return@withLock it
+        }
+        val done = settled?.takeIf { it.bounds == bounds && it.period == period }
+        if (done != null) done.image else fetchOrRecover(frame, period, retried = false)
     }
 
     /** [radar] now and again at the start of every period after, for as long as it is collected. */
@@ -75,14 +81,19 @@ class SpatialRadarSource(
             return image
         }
         return when (val recovery = SpatialWeatherRadar.afterFailedFetch(cache, bounds, period, retried)) {
-            is RadarRecovery.Keep -> recovery.image
+            is RadarRecovery.Keep -> recovery.image.also { settled = Settled(bounds, period, it) }
 
             RadarRecovery.Retry -> {
                 delay(SpatialWeatherRadar.RETRY_DELAY)
-                fetchOrRecover(frame, period, retried = true)
+                fetchOrRecover(frame, SpatialWeatherRadar.refreshPeriod(epochSeconds()), retried = true)
             }
 
-            RadarRecovery.Clear -> null
+            RadarRecovery.Clear -> {
+                settled = Settled(bounds, period, null)
+                null
+            }
         }
     }
+
+    private class Settled(val bounds: GeoBounds, val period: Long, val image: RadarRaster?)
 }

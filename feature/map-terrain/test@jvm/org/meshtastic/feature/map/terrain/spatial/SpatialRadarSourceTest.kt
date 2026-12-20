@@ -38,6 +38,7 @@ class SpatialRadarSourceTest {
 
     private class Server {
         var status = HttpStatusCode.OK
+        var failures = 0
         val asked = mutableListOf<String>()
     }
 
@@ -47,7 +48,9 @@ class SpatialRadarSourceTest {
             dispatcher = StandardTestDispatcher(testScheduler)
             addHandler {
                 server.asked += it.url.toString()
-                respond(content = "", status = server.status)
+                val failed = server.failures > 0
+                if (failed) server.failures--
+                respond(content = "", status = if (failed) HttpStatusCode.ServiceUnavailable else server.status)
             }
         }
         return SpatialRadarSource(
@@ -88,11 +91,12 @@ class SpatialRadarSourceTest {
         testScheduler.advanceTimeBy(300.seconds)
         server.status = HttpStatusCode.ServiceUnavailable
         assertSame(image, source.radar(seattle))
+        assertSame(image, source.radar(seattle))
         assertEquals(2, server.asked.size)
     }
 
     @Test
-    fun `a failed fetch with nothing to keep retries once after thirty seconds then clears`() =
+    fun `a failed fetch with nothing to keep retries once after thirty seconds then clears for the period`() =
         runTest(timeout = 10.seconds) {
             val server = Server()
             server.status = HttpStatusCode.ServiceUnavailable
@@ -102,9 +106,20 @@ class SpatialRadarSourceTest {
             assertEquals(2, server.asked.size)
             assertEquals(30_000, testScheduler.currentTime - before)
             server.status = HttpStatusCode.OK
+            assertNull(source.radar(seattle))
+            assertEquals(2, server.asked.size)
+            testScheduler.advanceTimeBy(270.seconds)
             assertSame(image, source.radar(seattle))
             assertEquals(3, server.asked.size)
         }
+
+    @Test
+    fun `a retry that lands in the next period asks for that period`() = runTest(timeout = 10.seconds) {
+        val server = Server()
+        server.failures = 1
+        assertSame(image, source(server, startSeconds = 300_299).radar(seattle))
+        assertEquals(listOf("period=1000", "period=1001"), server.asked.map { it.substringAfterLast('&') })
+    }
 
     @Test
     fun `updates come again at the start of the next period`() = runTest(timeout = 10.seconds) {

@@ -23,7 +23,7 @@ import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsBytes
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.withTimeoutOrNull
-import okio.IOException
+import kotlinx.io.IOException
 import org.meshtastic.feature.map.terrain.GeoBounds
 import kotlin.math.abs
 import kotlin.math.atan
