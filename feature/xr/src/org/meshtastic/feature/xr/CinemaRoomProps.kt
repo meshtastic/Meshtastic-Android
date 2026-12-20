@@ -18,10 +18,7 @@ package org.meshtastic.feature.xr
 
 import android.animation.ValueAnimator
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.math.Pose
 import androidx.xr.scenecore.ExperimentalGltfAnimationApi
@@ -31,6 +28,7 @@ import androidx.xr.scenecore.scene
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -42,25 +40,22 @@ internal fun roomProps(room: CinemaRoom): File? =
 @OptIn(ExperimentalGltfAnimationApi::class)
 @Composable
 internal fun CinemaRoomProps(session: Session, room: CinemaRoom?) {
-    key(session, room) {
-        val model by
-            produceState<GltfModel?>(null) {
-                val file = room?.let(::roomProps)
-                value = if (room == null || file == null) null else loadProps(session, room.name, file)
-            }
-        DisposableEffect(model) {
-            val loaded = model
-            val entity = loaded?.let { GltfModelEntity.create(session, it, Pose.Identity, session.scene.activitySpace) }
-            if (entity != null && ValueAnimator.areAnimatorsEnabled()) {
+    LaunchedEffect(session, room) {
+        val file = room?.let(::roomProps) ?: return@LaunchedEffect
+        val model = loadProps(session, room.name, file) ?: return@LaunchedEffect
+        var entity: GltfModelEntity? = null
+        try {
+            entity = GltfModelEntity.create(session, model, Pose.Identity, session.scene.activitySpace)
+            if (ValueAnimator.areAnimatorsEnabled()) {
                 entity.getAnimations().forEach {
                     it.loop = true
                     it.start()
                 }
             }
-            onDispose {
-                entity?.dispose()
-                loaded?.close()
-            }
+            awaitCancellation()
+        } finally {
+            entity?.dispose()
+            model.close()
         }
     }
 }
