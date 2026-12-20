@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.core.model.ScreenColors
 import org.meshtastic.core.repository.AdminController
 import org.meshtastic.core.repository.ConnectionStateProvider
 import org.meshtastic.core.repository.DeviceModelRepository
@@ -53,13 +54,17 @@ sealed interface DeviceModelState {
 
     data object Failed : DeviceModelState
 
-    /** [copyright] is the model's own notice, shown wherever the model is; [screen] is its display glass, if marked. */
+    /**
+     * [copyright] is the model's own notice, shown wherever the model is; [screen] is its display glass, if marked;
+     * [screenColors] is the panel's ink, if the model declares it.
+     */
     data class Ready(
         val imageFile: String,
         val glb: ByteArray,
         val bounds: GlbBounds,
         val copyright: String?,
         val screen: GlbBounds? = null,
+        val screenColors: ScreenColors? = null,
     ) : DeviceModelState {
         override fun equals(other: Any?): Boolean =
             this === other || (other is Ready && imageFile == other.imageFile && bounds == other.bounds)
@@ -171,6 +176,7 @@ class DeviceModelViewModel(
                     BananaForScale.framing(it.bounds),
                     it.copyright,
                     ready.screen,
+                    ready.screenColors,
                 )
             }
         }
@@ -194,6 +200,7 @@ class DeviceModelViewModel(
                             bounds,
                             GlbBounds.copyright(bytes),
                             GlbBounds.screen(bytes),
+                            ScreenColors.fromGlb(bytes),
                         )
                     }
                 }

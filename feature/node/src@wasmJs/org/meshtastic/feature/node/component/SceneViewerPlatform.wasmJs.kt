@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import org.meshtastic.core.model.ScreenColors
 import org.meshtastic.core.ui.devicemodel.GlbBounds
 import org.meshtastic.sdk.DisplayImage
 
@@ -34,6 +35,7 @@ internal actual fun DeviceModelScene(
     visible: Boolean,
     screen: GlbBounds?,
     screenFrame: DisplayImage?,
+    screenColors: ScreenColors?,
 ) {
     val currentOnError by rememberUpdatedState(onError)
     LaunchedEffect(Unit) { currentOnError() }

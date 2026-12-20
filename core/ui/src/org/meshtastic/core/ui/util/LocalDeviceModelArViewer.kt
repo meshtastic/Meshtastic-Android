@@ -18,6 +18,7 @@ package org.meshtastic.core.ui.util
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
+import org.meshtastic.core.model.ScreenColors
 import org.meshtastic.sdk.DisplayImage
 
 /** Null where there is no AR runtime at all: desktop and the foss flavor. */
@@ -31,11 +32,11 @@ interface DeviceModelArViewer {
 
     /**
      * [notice] is the model's own copyright line, shown with it. With [screenMin]/[screenMax] (the display glass, in
-     * model coordinates) and a [screenFrame], the live device screen is drawn on the model. [banana] is the banana's
-     * GLB, standing beside the model at its real size while [bananaShown]; [onBananaShownChange] shows or hides it.
-     * [onToggleChirpy] swaps the model for Chirpy or back, after which [glb], [title] and [notice] are the new model's.
-     * [onScreenInput] sends the device behind the live screen a firmware input event with its touch coordinates in
-     * display pixels; null while the device takes none.
+     * model coordinates) and a [screenFrame], the live device screen is drawn on the model, in [screenColors] when the
+     * model declares its panel's ink. [banana] is the banana's GLB, standing beside the model at its real size while
+     * [bananaShown]; [onBananaShownChange] shows or hides it. [onToggleChirpy] swaps the model for Chirpy or back,
+     * after which [glb], [title] and [notice] are the new model's. [onScreenInput] sends the device behind the live
+     * screen a firmware input event with its touch coordinates in display pixels; null while the device takes none.
      */
     @Composable
     @Suppress("LongParameterList")
@@ -47,6 +48,7 @@ interface DeviceModelArViewer {
         screenMin: FloatArray?,
         screenMax: FloatArray?,
         screenFrame: DisplayImage?,
+        screenColors: ScreenColors?,
         banana: ByteArray?,
         bananaShown: Boolean,
         onBananaShownChange: (Boolean) -> Unit,

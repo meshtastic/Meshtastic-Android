@@ -18,24 +18,38 @@ package org.meshtastic.feature.settings.debugging
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.repository.DisplayMirrorManager
+import org.meshtastic.core.testing.device.FakeDeviceHardwareRepository
+import org.meshtastic.core.testing.device.FakeDeviceModelRepository
 import org.meshtastic.core.testing.node.FakeNodeRepository
-import org.meshtastic.core.testing.radio.FakeDisplayMirrorManager
 import org.meshtastic.core.testing.radio.FakeRadioConfigRepository
 import org.meshtastic.core.testing.radio.FakeRadioController
 import org.meshtastic.core.ui.input.INPUT_DOWN
 import org.meshtastic.proto.DeviceMetadata
+import org.meshtastic.proto.DisplayFrame
 import org.meshtastic.proto.DisplayInfo
+import org.meshtastic.proto.DisplayPalette
+import org.meshtastic.proto.HardwareModel
+import org.meshtastic.proto.User
 import org.meshtastic.sdk.ConnectionState
+import org.meshtastic.sdk.DisplayImage
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -45,7 +59,9 @@ class DisplayMirrorViewModelTest {
     private val radioController = FakeRadioController()
     private val nodeRepository = FakeNodeRepository()
     private val radioConfigRepository = FakeRadioConfigRepository()
-    private val mirrorManager = FakeDisplayMirrorManager()
+    private val mirrorManager = SettableMirrorManager()
+    private val deviceHardwareRepository = FakeDeviceHardwareRepository()
+    private val deviceModelRepository = FakeDeviceModelRepository()
 
     @BeforeTest
     fun setUp() {
@@ -64,8 +80,50 @@ class DisplayMirrorViewModelTest {
         nodeRepository = nodeRepository,
         adminController = radioController,
         radioConfigRepository = radioConfigRepository,
+        deviceHardwareRepository = deviceHardwareRepository,
+        deviceModelRepository = deviceModelRepository,
         dispatchers = CoroutineDispatchers(testDispatcher, testDispatcher, testDispatcher),
     )
+
+    private fun glbWithScreen(screen: String): ByteArray {
+        val text = """{"asset":{"version":"2.0","extras":{"screen":"$screen"}}}""".encodeToByteArray()
+        val body = text + ByteArray((4 - text.size % 4) % 4) { ' '.code.toByte() }
+        val header = ByteArray(20)
+        fun put(offset: Int, value: Int) = repeat(4) { header[offset + it] = (value ushr (8 * it)).toByte() }
+        put(0, 0x46546C67)
+        put(4, 2)
+        put(8, header.size + body.size)
+        put(12, body.size)
+        put(16, 0x4E4F534A)
+        return header + body
+    }
+
+    @Test
+    fun `a signature 0 frame is drawn in the connected device model's colors`() = runTest(testDispatcher) {
+        deviceHardwareRepository.setHardwareForModel(
+            HardwareModel.TBEAM.value,
+            DeviceHardware(images = listOf("tbeam.svg", "tbeam-case.svg")),
+        )
+        deviceModelRepository.models["tbeam-case.svg"] = glbWithScreen("panel=eink on=#000000 off=#cbcccb")
+        nodeRepository.setOurNode(
+            Node(
+                num = 1,
+                user = User.Builder().also { it.hw_model = HardwareModel.TBEAM }.build(),
+                metadata =
+                DeviceMetadata.Builder().also { wb -> wb.display = DisplayInfo.Builder().build() }.build(),
+            ),
+        )
+        val viewModel = viewModel()
+        backgroundScope.launch { viewModel.renderedFrame.collect {} }
+        mirrorManager.frames.value =
+            DisplayImage(8, 8, DisplayFrame.Format.MONO_VLSB, 1, 0, ByteArray(8) { 0x01 }.toByteString())
+
+        val pixels = IntArray(64)
+        assertNotNull(viewModel.renderedFrame.value).readPixels(pixels, width = 8, height = 8)
+
+        assertEquals(0xFF000000.toInt(), pixels[0])
+        assertEquals(0xFFCBCCCB.toInt(), pixels[8])
+    }
 
     private fun ourNode(display: DisplayInfo?) =
         Node(num = 1, metadata = DeviceMetadata.Builder().also { wb -> wb.display = display }.build())
@@ -118,4 +176,18 @@ class DisplayMirrorViewModelTest {
 
         assertTrue(viewModel.supported.value)
     }
+}
+
+private class SettableMirrorManager : DisplayMirrorManager {
+    val frames = MutableStateFlow<DisplayImage?>(null)
+    override val frame: StateFlow<DisplayImage?> = frames
+    override val palette: StateFlow<DisplayPalette?> = MutableStateFlow(null)
+
+    override fun handleImage(image: DisplayImage) {
+        frames.value = image
+    }
+
+    override fun handlePalette(palette: DisplayPalette) = Unit
+
+    override fun reset() = Unit
 }

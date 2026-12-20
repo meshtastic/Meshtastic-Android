@@ -27,6 +27,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.meshtastic.core.model.readIntLe
 
 /**
  * Two GLBs as one, so a renderer that takes a single model can show both. The base file's JSON and binary data are kept

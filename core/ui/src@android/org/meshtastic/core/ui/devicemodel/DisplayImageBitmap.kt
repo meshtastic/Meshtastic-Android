@@ -17,22 +17,25 @@
 package org.meshtastic.core.ui.devicemodel
 
 import android.graphics.Bitmap
+import org.meshtastic.core.model.ScreenColors
 import org.meshtastic.proto.DisplayFrame
 import org.meshtastic.sdk.DisplayImage
 
-/** MONO_VLSB only: byte `(y / 8) * width + x`, bit `y % 8`. */
-fun DisplayImage.toBitmap(): Bitmap? {
+/** MONO_VLSB only: byte `(y / 8) * width + x`, bit `y % 8`; [colors] replace the default ink when given. */
+fun DisplayImage.toBitmap(colors: ScreenColors? = null): Bitmap? {
     if (
         format == DisplayFrame.Format.RGB565 || pixels.size < (height + PIXELS_PER_PAGE - 1) / PIXELS_PER_PAGE * width
     ) {
         return null
     }
+    val on = colors?.on ?: PIXEL_ON
+    val off = colors?.off ?: PIXEL_OFF
     val argb =
         IntArray(width * height) { i ->
             val x = i % width
             val y = i / width
             val set = pixels[(y / PIXELS_PER_PAGE) * width + x].toInt() and (1 shl (y % PIXELS_PER_PAGE)) != 0
-            if (set) PIXEL_ON else PIXEL_OFF
+            if (set) on else off
         }
     return Bitmap.createBitmap(argb, width, height, Bitmap.Config.ARGB_8888)
 }

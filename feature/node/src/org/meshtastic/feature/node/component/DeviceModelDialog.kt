@@ -142,6 +142,7 @@ fun DeviceModelDialog(
                     screenMin = it.screen?.min,
                     screenMax = it.screen?.max,
                     screenFrame = screenFrame,
+                    screenColors = it.screenColors,
                     banana = banana,
                     bananaShown = bananaShown,
                     onBananaShownChange = { shown -> bananaShown = shown },
@@ -210,6 +211,7 @@ private fun OrbitContent(
                                 visible = visible,
                                 screen = current.screen,
                                 screenFrame = screenFrame,
+                                screenColors = current.screenColors,
                             )
                             current.copyright?.let {
                                 ModelNotice(it, Modifier.align(Alignment.BottomEnd).padding(16.dp))

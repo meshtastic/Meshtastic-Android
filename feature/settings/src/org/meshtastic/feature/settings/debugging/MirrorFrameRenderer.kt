@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import okio.ByteString
 import org.jetbrains.compose.resources.stringResource
+import org.meshtastic.core.model.ScreenColors
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.mirror_device_screen
 import org.meshtastic.proto.DisplayFrame
@@ -125,9 +126,27 @@ internal fun DisplayPalette.resolveRegions(): List<ResolvedRegion> = regions.map
     )
 }
 
-internal fun renderFrame(frame: DisplayImage, palette: DisplayPalette?): ImageBitmap = when (frame.format) {
+internal fun renderFrame(
+    frame: DisplayImage,
+    palette: DisplayPalette?,
+    modelColors: ScreenColors? = null,
+): ImageBitmap = when (frame.format) {
     DisplayFrame.Format.RGB565 -> renderRgb565Frame(frame)
-    else -> renderMonoFrame(frame, palette)
+    else -> renderMonoFrame(frame, palette, modelColors)
+}
+
+/**
+ * A palette's defaults when the frame has one; the model's panel colors only for a frame that references no palette
+ * ([paletteSignature] 0); else white on black.
+ */
+internal fun monoDefaults(
+    paletteSignature: Int,
+    palette: DisplayPalette?,
+    modelColors: ScreenColors?,
+): Pair<Color, Color> = when {
+    palette != null -> rgb565ToColor(palette.default_on_color) to rgb565ToColor(palette.default_off_color)
+    modelColors != null && paletteSignature == 0 -> Color(modelColors.on) to Color(modelColors.off)
+    else -> Color.White to Color.Black
 }
 
 /** True-color frames (LVGL/MUI devices): little-endian RGB565, drawn as horizontal same-color runs. */
@@ -165,9 +184,8 @@ private fun renderRgb565Frame(frame: DisplayImage): ImageBitmap {
     return bitmap
 }
 
-private fun renderMonoFrame(frame: DisplayImage, palette: DisplayPalette?): ImageBitmap {
-    val defaultOn = palette?.let { rgb565ToColor(it.default_on_color) } ?: Color.White
-    val defaultOff = palette?.let { rgb565ToColor(it.default_off_color) } ?: Color.Black
+private fun renderMonoFrame(frame: DisplayImage, palette: DisplayPalette?, modelColors: ScreenColors?): ImageBitmap {
+    val (defaultOn, defaultOff) = monoDefaults(frame.paletteSignature, palette, modelColors)
     val regions = palette?.resolveRegions().orEmpty()
 
     val bitmap = ImageBitmap(frame.width, frame.height)

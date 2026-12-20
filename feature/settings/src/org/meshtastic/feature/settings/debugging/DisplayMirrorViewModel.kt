@@ -24,18 +24,26 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.core.model.ScreenColors
+import org.meshtastic.core.model.heroImageFile
 import org.meshtastic.core.repository.AdminController
 import org.meshtastic.core.repository.ConnectionStateProvider
+import org.meshtastic.core.repository.DeviceHardwareRepository
+import org.meshtastic.core.repository.DeviceModelRepository
 import org.meshtastic.core.repository.DisplayMirrorManager
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.RadioConfigRepository
@@ -54,27 +62,50 @@ class DisplayMirrorViewModel(
     nodeRepository: NodeRepository,
     private val adminController: AdminController,
     radioConfigRepository: RadioConfigRepository,
-    dispatchers: CoroutineDispatchers,
+    deviceHardwareRepository: DeviceHardwareRepository,
+    deviceModelRepository: DeviceModelRepository,
+    private val dispatchers: CoroutineDispatchers,
 ) : ViewModel() {
 
     val frame: StateFlow<DisplayImage?> = displayMirrorManager.frame
 
     val palette: StateFlow<DisplayPalette?> = displayMirrorManager.palette
 
+    /** The connected device's panel colors from its 3D model; null until fetched or when the model declares none. */
+    private val modelColors: Flow<ScreenColors?> =
+        combine(nodeRepository.ourNodeInfo, nodeRepository.myNodeInfo) { node, myInfo ->
+            node?.user?.hw_model?.value?.let { it to myInfo?.pioEnv }
+        }
+            .distinctUntilChanged()
+            .flatMapLatest { key ->
+                if (key == null) {
+                    flowOf(null)
+                } else {
+                    deviceHardwareRepository.observeDeviceHardware(key.first, key.second).map { hardware ->
+                        hardware
+                            ?.heroImageFile
+                            ?.let { deviceModelRepository.getModel(it) }
+                            ?.let { glb ->
+                                withContext(dispatchers.default) { ScreenColors.fromGlb(glb) }
+                            }
+                    }
+                }
+            }
+
     /**
      * The current frame as a 1:1 bitmap, rendered off the main thread (an 800x480 frame is tens of milliseconds); the
      * last bitmap stays up while the next renders. A palette only applies when the frame references it, otherwise the
-     * frame renders monochrome.
+     * frame renders monochrome, in the connected device's model colors when it declares them.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     val renderedFrame: StateFlow<ImageBitmap?> =
-        combine(frame, palette) { image, framePalette -> image to framePalette }
-            .mapLatest { (image, framePalette) ->
+        combine(frame, palette, modelColors) { image, framePalette, colors -> Triple(image, framePalette, colors) }
+            .mapLatest { (image, framePalette, colors) ->
                 image?.let {
                     val activePalette = framePalette?.takeIf { p ->
                         it.paletteSignature != 0 && p.signature == it.paletteSignature
                     }
-                    withContext(dispatchers.default) { renderFrame(it, activePalette) }
+                    withContext(dispatchers.default) { renderFrame(it, activePalette, colors) }
                 }
             }
             .stateInWhileSubscribed(initialValue = null)

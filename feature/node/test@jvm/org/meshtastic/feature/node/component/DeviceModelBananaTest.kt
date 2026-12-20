@@ -27,12 +27,14 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.float
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.core.model.ScreenColors
 import org.meshtastic.core.repository.DeviceModelRepository
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.testing.node.FakeNodeRepository
@@ -173,6 +175,24 @@ class DeviceModelBananaTest {
 
         viewModel.setBanana(false)
         assertNull(viewModel.withBanana.value)
+    }
+
+    @Test
+    fun `the banana copy of a model keeps the panel colors the device declared`() = runTest {
+        val screened =
+            withJson(Res.readBytes(DeviceModelViewModel.CHIRPY_MODEL)) { json ->
+                val asset = json.getValue("asset").jsonObject
+                val extras = JsonObject(mapOf("screen" to JsonPrimitive("panel=eink on=#000000 off=#cbcccb")))
+                JsonObject(json + ("asset" to JsonObject(asset + ("extras" to extras))))
+            }
+        val viewModel = viewModel(mapOf("eink.png" to screened))
+        viewModel.load("eink.png")
+        val alone = assertIs<DeviceModelState.Ready>(viewModel.state.first { it is DeviceModelState.Ready })
+        assertEquals(ScreenColors(0xFF000000.toInt(), 0xFFCBCCCB.toInt()), alone.screenColors)
+
+        viewModel.setBanana(true)
+
+        assertEquals(alone.screenColors, assertNotNull(viewModel.withBanana.first { it != null }).screenColors)
     }
 
     @Test
