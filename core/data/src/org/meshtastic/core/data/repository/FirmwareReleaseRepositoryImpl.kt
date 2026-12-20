@@ -62,7 +62,9 @@ open class FirmwareReleaseRepositoryImpl(
 
     /** API release-list refresh shared by the stable and alpha flows (node detail collects both together). */
     private val releaseRefresher =
-        SingleFlightRefresher(dispatchers.io, "FirmwareReleaseRepository") { fetchAndPersistReleases() }
+        SingleFlightRefresher(dispatchers.io, "FirmwareReleaseRepository", ::releasesNeedRefresh) {
+            fetchAndPersistReleases()
+        }
 
     /** Nightly lives on its own host, not in the API's release list, so it refreshes on its own flight. */
     private val nightlyRefresher =
@@ -228,6 +230,12 @@ open class FirmwareReleaseRepositoryImpl(
         writeMutex.withLock {
             localDataSource.replaceFirmwareReleases(mapOf(FirmwareReleaseType.NIGHTLY to listOfNotNull(nightly)))
         }
+    }
+
+    /** Re-checked inside the flight: a collector that read stale rows before another flight landed must not refetch. */
+    private suspend fun releasesNeedRefresh(): Boolean {
+        val rows = localDataSource.getLatestReleases(listOf(FirmwareReleaseType.STABLE, FirmwareReleaseType.ALPHA))
+        return rows.values.any { it == null || it.isStale() }
     }
 
     private fun FirmwareReleaseEntity.isStale(): Boolean = (nowMillis - this.lastUpdated) > CACHE_EXPIRATION_TIME_MS

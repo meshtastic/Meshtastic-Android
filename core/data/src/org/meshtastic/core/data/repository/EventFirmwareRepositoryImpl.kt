@@ -75,7 +75,7 @@ class EventFirmwareRepositoryImpl(
 
     /** Shared refresh; a caller that stops waiting can't abort it, and the fetch still lands in the DB. */
     private val refresher =
-        SingleFlightRefresher(dispatchers.io, "EventFirmwareRepository") {
+        SingleFlightRefresher(dispatchers.io, "EventFirmwareRepository", ::needsRefresh) {
             lastAttemptMillis = nowMillis
             val editions = remoteDataSource.getEventFirmware().editions
             if (editions.isNotEmpty()) {
@@ -102,11 +102,15 @@ class EventFirmwareRepositoryImpl(
 
     /** Refreshes if the cache is stale and the retry cooldown has elapsed. See [lastAttemptMillis] for the cooldown. */
     private suspend fun maybeRefresh(maxWaitMs: Long) {
-        val stale = nowMillis - lastRefreshMillis > CACHE_EXPIRATION_TIME_MS
-        val retryCooldownElapsed = nowMillis - lastAttemptMillis > REFRESH_RETRY_COOLDOWN_MS
-        if (stale && retryCooldownElapsed) {
+        if (needsRefresh()) {
             refresher.refresh(maxWaitMs = maxWaitMs)
         }
+    }
+
+    private fun needsRefresh(): Boolean {
+        val stale = nowMillis - lastRefreshMillis > CACHE_EXPIRATION_TIME_MS
+        val retryCooldownElapsed = nowMillis - lastAttemptMillis > REFRESH_RETRY_COOLDOWN_MS
+        return stale && retryCooldownElapsed
     }
 
     /** Seeds the table from the bundled snapshot if empty (fresh install, data clear). */

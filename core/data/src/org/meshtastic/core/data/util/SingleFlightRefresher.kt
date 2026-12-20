@@ -41,6 +41,7 @@ import kotlin.coroutines.CoroutineContext
 internal class SingleFlightRefresher(
     context: CoroutineContext,
     private val tag: String,
+    private val isRefreshNeeded: suspend () -> Boolean = { true },
     private val fetchAndPersist: suspend () -> Unit,
 ) {
 
@@ -49,23 +50,38 @@ internal class SingleFlightRefresher(
 
     private var inFlight: Deferred<Unit>? = null
 
+    /** Whether [inFlight] is certain to fetch; a [force] caller must not join one that may skip. */
+    private var inFlightForced = false
+
     private val scope = CoroutineScope(context + SupervisorJob())
 
     /**
      * Starts (or joins) the shared refresh. When [maxWaitMs] is set, the caller waits at most that long before falling
      * back to cached data; the refresh itself always runs to completion, bounded only by the HttpClient's own
      * timeout/retry policy.
+     *
+     * A new flight re-checks [isRefreshNeeded] first, so a caller whose staleness read predates a flight that has since
+     * landed doesn't start a second network call; [force] skips that check.
      */
-    suspend fun refresh(maxWaitMs: Long? = null) {
+    suspend fun refresh(maxWaitMs: Long? = null, force: Boolean = false) {
         val refresh = guard.withLock {
-            inFlight?.takeIf { it.isActive }
-                ?: scope
+            val active = inFlight?.takeIf { it.isActive }
+            if (active != null && (!force || inFlightForced)) {
+                active
+            } else {
+                // A forced caller facing a skippable flight queues behind it, so forced callers still share one flight.
+                scope
                     .async {
-                        safeCatching { fetchAndPersist() }
-                            .onFailure { e -> Logger.w(e) { "$tag: network refresh failed" } }
+                        active?.join()
+                        safeCatching { if (force || isRefreshNeeded()) fetchAndPersist() }
+                            .onFailure { e -> Logger.w(e) { "$tag: refresh failed" } }
                         Unit
                     }
-                    .also { inFlight = it }
+                    .also {
+                        inFlight = it
+                        inFlightForced = force
+                    }
+            }
         }
         if (maxWaitMs == null) {
             refresh.join()

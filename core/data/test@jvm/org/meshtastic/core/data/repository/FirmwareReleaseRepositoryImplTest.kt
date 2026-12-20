@@ -25,6 +25,8 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import kotlinx.serialization.json.Json
 import org.meshtastic.core.data.datasource.FirmwareReleaseLocalDataSource
+import org.meshtastic.core.database.DatabaseProvider
+import org.meshtastic.core.database.MeshtasticDatabase
 import org.meshtastic.core.database.entity.FirmwareReleaseEntity
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.FirmwareRelease
@@ -331,6 +333,68 @@ class FirmwareReleaseRepositoryImplTest {
         alphaCollector.join()
 
         assertEquals(1, api.firmwareReleasesCalls, "stable and alpha collectors share one refresh")
+    }
+
+    @Test
+    fun collectorWhoseStaleReadPredatesAnotherFlightDoesNotStartASecondRefresh() = runRealTimeTest {
+        dao.insert(staleRow("v2.7.26.54e0d8d", FirmwareReleaseType.STABLE))
+        dao.insert(staleRow("v2.7.27.abc1234", FirmwareReleaseType.ALPHA))
+        api.firmwareReleases = {
+            NetworkFirmwareReleases(
+                releases =
+                Releases(stable = listOf(release("v2.7.28.def5678")), alpha = listOf(release("v2.7.29.fedcba9"))),
+            )
+        }
+        // The alpha collector's reads are: latest alpha, stable guard, then its fetch decision (the third). Parking
+        // after that read lets the stable collector complete a whole refresh while the alpha decision is still stale.
+        val decisionRead = 3
+        val staleDecisionMade = CompletableDeferred<Unit>()
+        val resumeAlpha = CompletableDeferred<Unit>()
+        var reads = 0
+        val parkingProvider =
+            object : DatabaseProvider by dbProvider {
+                override suspend fun <T> withReadDb(block: suspend (MeshtasticDatabase) -> T): T {
+                    val result = dbProvider.withReadDb(block)
+                    if (++reads == decisionRead) {
+                        staleDecisionMade.complete(Unit)
+                        resumeAlpha.await()
+                    }
+                    return result
+                }
+            }
+        val parkedRepository =
+            FirmwareReleaseRepositoryImpl(
+                remoteDataSource = FirmwareReleaseRemoteDataSource(api, dispatchers),
+                localDataSource = FirmwareReleaseLocalDataSource(parkingProvider),
+                assetReader = seed,
+                json = Json { ignoreUnknownKeys = true },
+                dispatchers = dispatchers,
+            )
+
+        val alphaCollector = launch { parkedRepository.alphaRelease.collect {} }
+        withTimeout(2_000) { staleDecisionMade.await() }
+        parkedRepository.stableRelease.collect {}
+        assertEquals(1, api.firmwareReleasesCalls, "stable collector completed one refresh")
+
+        resumeAlpha.complete(Unit)
+        alphaCollector.join()
+
+        assertEquals(1, api.firmwareReleasesCalls, "a decision made before another flight landed must not refetch")
+    }
+
+    @Test
+    fun missingAlphaChannelStillFetchesWhenStableIsFresh() = runRealTimeTest {
+        dao.insert(FirmwareReleaseEntity(id = "v2.7.26.54e0d8d", releaseType = FirmwareReleaseType.STABLE))
+        api.firmwareReleases = {
+            NetworkFirmwareReleases(
+                releases =
+                Releases(stable = listOf(release("v2.7.26.54e0d8d")), alpha = listOf(release("v2.7.29.fedcba9"))),
+            )
+        }
+
+        repository.alphaRelease.collect {}
+
+        assertEquals(1, api.firmwareReleasesCalls, "an alpha collector with no cached alpha row reaches the API")
     }
 
     @Test

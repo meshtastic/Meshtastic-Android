@@ -104,4 +104,30 @@ class SingleFlightRefresherTest {
 
         assertEquals(2, attempts, "a failed flight is not reused; the next caller starts a fresh one")
     }
+
+    @Test
+    fun forcedCallerDoesNotJoinAFlightThatSkipsItsFetch() = runRealTimeTest {
+        val work = GatedWork()
+        val decision = CompletableDeferred<Unit>()
+        val refresher =
+            SingleFlightRefresher(
+                Dispatchers.Unconfined,
+                "test",
+                isRefreshNeeded = {
+                    decision.await()
+                    false
+                },
+            ) {
+                work.run()
+            }
+
+        val skippable = launch(Dispatchers.Unconfined) { refresher.refresh() }
+        val forced = launch(Dispatchers.Unconfined) { refresher.refresh(force = true) }
+        decision.complete(Unit)
+        work.gate.complete(Unit)
+        skippable.join()
+        forced.join()
+
+        assertEquals(1, work.completions, "the forced caller's fetch runs even though the joined flight skipped")
+    }
 }
