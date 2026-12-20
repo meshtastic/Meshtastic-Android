@@ -94,11 +94,21 @@ fun SpatialShell(inputs: SpatialShellInputs, modifier: Modifier = Modifier, cont
     }
 }
 
-/** The node "Show in 3D" asked for, until the map has centered on it. [show] is null without an XR session. */
+/**
+ * The node "Show in 3D" asked for: [nodeId] until the map has centered on it, [selectedNodeId] until another is asked
+ * for. [show] is null without an XR session.
+ */
 @Stable
-internal class NodeFocus(private val state: MutableState<Long?>, val show: ((Int) -> Unit)?) {
+internal class NodeFocus(
+    private val state: MutableState<Long?>,
+    private val selected: MutableState<Long?>,
+    val show: ((Int) -> Unit)?,
+) {
     val nodeId: Long?
         get() = state.value
+
+    val selectedNodeId: Long?
+        get() = selected.value
 
     fun clear() {
         state.value = null
@@ -109,16 +119,18 @@ internal class NodeFocus(private val state: MutableState<Long?>, val show: ((Int
 @Composable
 private fun rememberNodeFocus(session: Session?, onShow: () -> Unit): NodeFocus {
     val state = rememberSaveable { mutableStateOf<Long?>(null) }
+    val selected = rememberSaveable { mutableStateOf<Long?>(null) }
     val shown by rememberUpdatedState(onShow)
     return remember(session) {
         val show = session?.let { xr ->
             { nodeNum: Int ->
                 state.value = nodeNum.toLong()
+                selected.value = nodeNum.toLong()
                 shown()
                 xr.scene.requestFullSpace()
             }
         }
-        NodeFocus(state, show)
+        NodeFocus(state, selected, show)
     }
 }
 

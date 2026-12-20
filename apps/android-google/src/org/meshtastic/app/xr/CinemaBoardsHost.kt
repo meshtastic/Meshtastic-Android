@@ -76,9 +76,11 @@ class CinemaBoardsHost(
             inputs
                 .map { cinemaBoardNodes(focusNodeNum, it.ourNode?.num, it.nodes.values).telemetry }
                 .distinctUntilChanged()
-                .flatMapLatest { num -> num?.let(::telemetryOf) ?: flowOf(emptyList()) }
-        return combine(inputs, history, traceRoutes(), ticks()) { input, telemetry, (responses, requests), _ ->
+                .flatMapLatest { num -> num?.let { n -> telemetryOf(n).map { n to it } } ?: flowOf(null to emptyList()) }
+        return combine(inputs, history, traceRoutes(), ticks()) { input, tagged, (responses, requests), _ ->
             val chosen = cinemaBoardNodes(focusNodeNum, input.ourNode?.num, input.nodes.values)
+            // Until the new node's history arrives, the last node's readings are not shown as its.
+            val telemetry = tagged.second.takeIf { tagged.first == chosen.telemetry }.orEmpty()
             CinemaBoardsSnapshot(
                 tracker =
                 nodeTrackerState(
