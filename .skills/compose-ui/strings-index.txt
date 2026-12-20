@@ -2705,6 +2705,7 @@ xr_room_orbit_speed
 xr_room_show_rooftop
 xr_room_show_tower
 xr_room_site_of
+xr_room_terrain_unavailable
 xr_route_clear
 xr_route_empty
 xr_route_hops_each_way

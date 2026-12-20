@@ -86,7 +86,9 @@ internal fun LookoutMarkers(
 ) {
     val sightings by
         produceState(emptyList<LookoutSighting>(), ground, nodes) {
-            value = lookoutSightings(ground, nodes, LookoutSampler(terrain.source()))
+            value =
+                terrainResult { lookoutSightings(ground, nodes, LookoutSampler(terrain.source())) }
+                    .getOrDefault(emptyList())
         }
     val markers = LookoutMarkerGrouping.markers(sightings.map { it.point })
     val width = (2 * MARKER_DISTANCE * tan(LookoutMarkerGrouping.MARKER_WIDTH_DEGREES / 2 / DEGREES)).toFloat()

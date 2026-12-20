@@ -2813,6 +2813,7 @@
     <string name="xr_room_show_rooftop">Show rooftop</string>
     <string name="xr_room_show_tower">Show tower</string>
     <string name="xr_room_site_of">%1$d of %2$d</string>
+    <string name="xr_room_terrain_unavailable">Terrain for this room could not be loaded</string>
     <string name="xr_route_clear">Clear trace route</string>
     <string name="xr_route_empty">No trace routes with positions</string>
     <string name="xr_route_hops_each_way">%1$s out · %2$s back</string>

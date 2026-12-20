@@ -28,10 +28,10 @@ import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.feature.map.terrain.GeoBounds
 import org.meshtastic.feature.map.terrain.cinema.CityFootprint
+import org.meshtastic.feature.map.terrain.cinema.DownloadedRegions
 import org.meshtastic.feature.map.terrain.cinema.RooftopCity
 import org.meshtastic.feature.map.terrain.cinema.RooftopSearch
 import org.meshtastic.feature.map.terrain.cinema.RooftopSite
-import org.meshtastic.feature.map.terrain.cinema.RooftopSites
 import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.xr.RooftopFeed
 import org.meshtastic.feature.xr.RooftopSource
@@ -51,11 +51,7 @@ class RooftopHost(private val application: Application, private val dispatchers:
 
     override suspend fun rooftops(center: LatLon?): RooftopSearch? = withContext(dispatchers.io) {
         safeCatching {
-            basemapBox()?.let { box ->
-                RooftopSites.search(RooftopSites.searchBox(box, center)) { bounds, maxTiles ->
-                    read(bounds, maxTiles)
-                }
-            }
+            DownloadedRegions.rooftops(basemapRegions(), center) { bounds, maxTiles -> read(bounds, maxTiles) }
         }
             .getOrNull()
             ?.takeIf { it.tallest.isNotEmpty() }
@@ -65,18 +61,10 @@ class RooftopHost(private val application: Application, private val dispatchers:
         safeCatching { read(RooftopCity.bounds(site), RooftopCity.MAX_TILES) }.getOrDefault(emptyList())
     }
 
-    private fun basemapBox(): GeoBounds? = store
+    private fun basemapRegions(): List<GeoBounds> = store
         .list()
         .filter { it.includesBasemap && it.maxZoom >= OfflineBuildings.MIN_ZOOM }
         .map { GeoBounds(it.southLat, it.westLon, it.northLat, it.eastLon) }
-        .reduceOrNull { a, b ->
-            GeoBounds(
-                minOf(a.south, b.south),
-                minOf(a.west, b.west),
-                maxOf(a.north, b.north),
-                maxOf(a.east, b.east),
-            )
-        }
 
     private fun read(bounds: GeoBounds, maxTiles: Int): List<CityFootprint> {
         val footprints = mutableListOf<CityFootprint>()

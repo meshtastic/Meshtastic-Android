@@ -17,18 +17,26 @@
 package org.meshtastic.feature.xr
 
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.math.Pose
 import androidx.xr.runtime.math.Vector3
@@ -37,15 +45,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
+import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.xr_room_next_site
 import org.meshtastic.core.resources.xr_room_site_of
+import org.meshtastic.core.resources.xr_room_terrain_unavailable
 import org.meshtastic.core.ui.icon.ChevronRight
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.feature.map.terrain.GeoBounds
 import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors
+import org.meshtastic.feature.map.terrain.cinema.DownloadedRegions
 import org.meshtastic.feature.map.terrain.cinema.LookoutSampler
-import org.meshtastic.feature.map.terrain.cinema.LookoutSearch
 import org.meshtastic.feature.map.terrain.cinema.LookoutSite
 import org.meshtastic.feature.map.terrain.cinema.LookoutSiteCache
 import org.meshtastic.feature.map.terrain.cinema.LookoutSiteKind
@@ -66,20 +76,50 @@ internal fun LookoutRoom(
     nodes: List<SpatialNodeSnapshot>,
 ) {
     val context = LocalContext.current
+    var unavailable by remember(kind, terrain) { mutableStateOf(false) }
     LaunchedEffect(kind, terrain) {
         LookoutRooms.sites.value = emptyList()
         LookoutRooms.index.value = 0
+        val file = File(context.cacheDir, "cinema_${kind.name.lowercase()}.txt")
         LookoutRooms.sites.value =
-            findSites(kind, terrain, File(context.cacheDir, "cinema_${kind.name.lowercase()}.txt"))
+            terrainResult { findSites(kind, terrain, file) }
+                .getOrElse {
+                    unavailable = true
+                    emptyList()
+                }
     }
+    if (unavailable) {
+        LookoutUnavailable(session)
+    } else {
+        LookoutStage(session, terrain, nodes) { unavailable = true }
+    }
+}
+
+@Composable
+private fun LookoutStage(
+    session: Session,
+    terrain: RoomTerrain,
+    nodes: List<SpatialNodeSnapshot>,
+    onUnavailable: () -> Unit,
+) {
     val sites by LookoutRooms.sites.collectAsState()
     val index by LookoutRooms.index.collectAsState()
     val site = sites.getOrNull(index) ?: return
+    val failed by rememberUpdatedState(onUnavailable)
     val ground by
         produceState<LookoutGround?>(null, site, terrain) {
             value = null
-            val bounds = terrain.bounds() ?: return@produceState
-            value = withContext(Dispatchers.Default) { lookoutGround(site, bounds, LookoutSampler(terrain.source())) }
+            value =
+                terrainResult {
+                    val bounds = DownloadedRegions.holding(site.coordinate, terrain.regionBounds()) ?: terrain.bounds()
+                    bounds?.let {
+                        withContext(Dispatchers.Default) { lookoutGround(site, it, LookoutSampler(terrain.source())) }
+                    }
+                }
+                    .getOrElse {
+                        failed()
+                        null
+                    }
         }
     val shown = ground ?: return
     val glb by
@@ -108,12 +148,38 @@ internal fun LookoutSiteChooser() {
     }
 }
 
+/** A line in front of the seat saying the terrain could not be read, in place of an empty room. */
+@Composable
+private fun LookoutUnavailable(session: Session) {
+    val pose = Pose(Vector3(0f, CinemaAnchors.SEATED_EYE_HEIGHT, -UNAVAILABLE_DISTANCE))
+    RoomPanel(session, "lookout unavailable", pose, UNAVAILABLE_WIDTH, UNAVAILABLE_HEIGHT) {
+        Surface(shape = MaterialTheme.shapes.large) {
+            Text(
+                stringResource(Res.string.xr_room_terrain_unavailable),
+                modifier = Modifier.padding(16.dp),
+                style = MaterialTheme.typography.titleMedium,
+            )
+        }
+    }
+}
+
+/** [block]'s result, a failure when reading the terrain failed; cancellation still propagates. */
+internal suspend fun <T> terrainResult(block: suspend () -> T): Result<T> = safeCatching {
+    block()
+}
+    .onFailure { Logger.w(it) { "Lookout terrain unavailable" } }
+
+private const val UNAVAILABLE_DISTANCE = 1.5f
+private const val UNAVAILABLE_WIDTH = 0.8f
+private const val UNAVAILABLE_HEIGHT = 0.2f
+
 private suspend fun findSites(kind: LookoutSiteKind, terrain: RoomTerrain, file: File): List<LookoutSite> {
-    val bounds = terrain.bounds() ?: return emptyList()
-    val key = LookoutSiteCache.key(terrain.regionBounds())
+    val regions = terrain.regionBounds()
+    if (regions.isEmpty()) return emptyList()
+    val key = LookoutSiteCache.key(regions)
     val kept = withContext(Dispatchers.IO) { readOrNull(file) }?.let { LookoutSiteCache.decode(it, key) }
     return kept
-        ?: search(kind, bounds, terrain.source()).also { found ->
+        ?: search(kind, regions, terrain.source()).also { found ->
             if (found.isNotEmpty()) {
                 withContext(Dispatchers.IO) {
                     try {
@@ -126,13 +192,16 @@ private suspend fun findSites(kind: LookoutSiteKind, terrain: RoomTerrain, file:
         }
 }
 
-private suspend fun search(kind: LookoutSiteKind, bounds: GeoBounds, source: ElevationTileSource): List<LookoutSite> =
-    withContext(Dispatchers.Default) {
-        when (kind) {
-            LookoutSiteKind.SUMMIT -> LookoutSearch.summits(bounds, source)
-            LookoutSiteKind.COAST -> LookoutSearch.headlands(bounds, source)
-        }
+private suspend fun search(
+    kind: LookoutSiteKind,
+    regions: List<GeoBounds>,
+    source: ElevationTileSource,
+): List<LookoutSite> = withContext(Dispatchers.Default) {
+    when (kind) {
+        LookoutSiteKind.SUMMIT -> DownloadedRegions.summits(regions, source)
+        LookoutSiteKind.COAST -> DownloadedRegions.headlands(regions, source)
     }
+}
 
 /** The lookout rooms' sites and which one the room stands on; the orbiter's chooser steps through them. */
 internal object LookoutRooms {
