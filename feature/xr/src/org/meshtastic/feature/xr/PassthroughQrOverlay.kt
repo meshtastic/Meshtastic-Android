@@ -40,6 +40,7 @@ import co.touchlab.kermit.Logger
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
@@ -52,13 +53,16 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 import org.jetbrains.compose.resources.stringResource
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.xr_int_qr_connect
 import org.meshtastic.core.resources.xr_int_qr_denied
 import org.meshtastic.core.resources.xr_int_qr_join
 import org.meshtastic.core.resources.xr_int_qr_scan
 import org.meshtastic.core.resources.xr_int_qr_unopened
+import org.meshtastic.feature.xr.di.FeatureXrAccessors
 import org.meshtastic.feature.xr.scene.mainExecutor
 import org.meshtastic.feature.xr.table.PassthroughQr
 import org.meshtastic.feature.xr.table.QrOffer
@@ -160,7 +164,8 @@ private object SessionQrCodes {
                 return it
             }
         scope?.cancel()
-        val made = CoroutineScope(SupervisorJob() + mainExecutor.asCoroutineDispatcher())
+        val app = graphAccessor<FeatureXrAccessors>().applicationScope
+        val made = app + SupervisorJob(app.coroutineContext[Job]) + mainExecutor.asCoroutineDispatcher()
         val shared = scan(session).shareIn(made, SharingStarted.WhileSubscribed(), replay = 1)
         this.session = session
         scope = made
