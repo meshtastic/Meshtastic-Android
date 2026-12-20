@@ -44,6 +44,14 @@ class FirmwareReleaseLocalDataSource(private val dbManager: DatabaseProvider) {
         }
     }
 
+    /** Latest row per type read from one database snapshot, so a device switch can't split the answer. */
+    suspend fun getLatestReleases(types: List<FirmwareReleaseType>): Map<FirmwareReleaseType, FirmwareReleaseEntity?> =
+        dbManager.withReadDb {
+            types.associateWith { type ->
+                it.firmwareReleaseDao().getReleasesByType(type).maxByOrNull { entity -> entity.asDeviceVersion() }
+            }
+        }
+
     suspend fun getLatestRelease(releaseType: FirmwareReleaseType): FirmwareReleaseEntity? = dbManager.withReadDb {
         it.firmwareReleaseDao().getReleasesByType(releaseType).maxByOrNull { entity -> entity.asDeviceVersion() }
     }

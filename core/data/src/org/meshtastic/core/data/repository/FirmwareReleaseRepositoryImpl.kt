@@ -234,12 +234,8 @@ open class FirmwareReleaseRepositoryImpl(
 
     /** Re-checked inside the flight: a collector that read stale rows before another flight landed must not refetch. */
     private suspend fun releasesNeedRefresh(): Boolean {
-        val rows =
-            listOfNotNull(
-                localDataSource.getLatestRelease(FirmwareReleaseType.STABLE),
-                localDataSource.getLatestRelease(FirmwareReleaseType.ALPHA),
-            )
-        return rows.isEmpty() || rows.any { it.isStale() }
+        val rows = localDataSource.getLatestReleases(listOf(FirmwareReleaseType.STABLE, FirmwareReleaseType.ALPHA))
+        return rows.values.any { it == null || it.isStale() }
     }
 
     private fun FirmwareReleaseEntity.isStale(): Boolean = (nowMillis - this.lastUpdated) > CACHE_EXPIRATION_TIME_MS

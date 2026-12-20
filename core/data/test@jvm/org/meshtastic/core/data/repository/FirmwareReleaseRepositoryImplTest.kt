@@ -383,6 +383,21 @@ class FirmwareReleaseRepositoryImplTest {
     }
 
     @Test
+    fun missingAlphaChannelStillFetchesWhenStableIsFresh() = runRealTimeTest {
+        dao.insert(FirmwareReleaseEntity(id = "v2.7.26.54e0d8d", releaseType = FirmwareReleaseType.STABLE))
+        api.firmwareReleases = {
+            NetworkFirmwareReleases(
+                releases =
+                Releases(stable = listOf(release("v2.7.26.54e0d8d")), alpha = listOf(release("v2.7.29.fedcba9"))),
+            )
+        }
+
+        repository.alphaRelease.collect {}
+
+        assertEquals(1, api.firmwareReleasesCalls, "an alpha collector with no cached alpha row reaches the API")
+    }
+
+    @Test
     fun olderBundledSnapshotNeverRegressesCache() = runRealTimeTest {
         // A successful network refresh left the cache newer than the (weekly) bundle.
         dao.insert(FirmwareReleaseEntity(id = "v2.8.0.abc1234", releaseType = FirmwareReleaseType.STABLE))

@@ -50,6 +50,9 @@ internal class SingleFlightRefresher(
 
     private var inFlight: Deferred<Unit>? = null
 
+    /** Whether [inFlight] is certain to fetch; a [force] caller must not join one that may skip. */
+    private var inFlightForced = false
+
     private val scope = CoroutineScope(context + SupervisorJob())
 
     /**
@@ -62,14 +65,23 @@ internal class SingleFlightRefresher(
      */
     suspend fun refresh(maxWaitMs: Long? = null, force: Boolean = false) {
         val refresh = guard.withLock {
-            inFlight?.takeIf { it.isActive }
-                ?: scope
+            val active = inFlight?.takeIf { it.isActive }
+            if (active != null && (!force || inFlightForced)) {
+                active
+            } else {
+                // A forced caller facing a skippable flight queues behind it, so forced callers still share one flight.
+                scope
                     .async {
+                        active?.join()
                         safeCatching { if (force || isRefreshNeeded()) fetchAndPersist() }
                             .onFailure { e -> Logger.w(e) { "$tag: refresh failed" } }
                         Unit
                     }
-                    .also { inFlight = it }
+                    .also {
+                        inFlight = it
+                        inFlightForced = force
+                    }
+            }
         }
         if (maxWaitMs == null) {
             refresh.join()
