@@ -75,12 +75,12 @@ internal fun fenceMeshData(
  * measures in, or null when none of it is. An end already inside is returned as it is.
  */
 internal fun clipToCircle(from: LatLon, to: LatLon, circle: SpatialCircle): Pair<LatLon, LatLon>? {
-    val east = circle.metersPerDegreeLongitude
-    val north = Geodesy.METERS_PER_DEGREE_LATITUDE
-    val x = (from.longitude - circle.longitude) * east
-    val z = (from.latitude - circle.latitude) * north
-    val dx = (to.longitude - from.longitude) * east
-    val dz = (to.latitude - from.latitude) * north
+    val start = circle.localFrame.of(from)
+    val end = circle.localFrame.of(to)
+    val x = start.east
+    val z = start.north
+    val dx = end.east - x
+    val dz = end.north - z
     // |(x, z) + t (dx, dz)| = r, as a t² + 2 halfB t + c = 0.
     val a = dx * dx + dz * dz
     val halfB = x * dx + z * dz
@@ -90,10 +90,7 @@ internal fun clipToCircle(from: LatLon, to: LatLon, circle: SpatialCircle): Pair
     val root = sqrt(discriminant)
     val enter = max(0.0, (-halfB - root) / a)
     val leave = min(1.0, (-halfB + root) / a)
-    fun at(t: Double) = LatLon(
-        from.latitude + (to.latitude - from.latitude) * t,
-        from.longitude + (to.longitude - from.longitude) * t,
-    )
+    fun at(t: Double) = circle.localFrame.coordinate(x + dx * t, z + dz * t)
     return if (enter < leave) (if (enter == 0.0) from else at(enter)) to (if (leave == 1.0) to else at(leave)) else null
 }
 

@@ -17,8 +17,8 @@
 package org.meshtastic.feature.map.terrain.cinema
 
 import org.meshtastic.feature.map.terrain.spatial.LatLon
+import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.DEG
 import org.meshtastic.feature.map.terrain.spatial.Vec3
-import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.pow
@@ -177,8 +177,6 @@ object LookoutView {
         return Vec3((x / length).toFloat(), (y / length).toFloat(), (z / length).toFloat())
     }
 }
-
-private const val DEG = PI / 180
 
 /** The fire lookout's floor above its summit, as apple's tower stands. */
 private const val SUMMIT_STAND_HEIGHT = 34.0

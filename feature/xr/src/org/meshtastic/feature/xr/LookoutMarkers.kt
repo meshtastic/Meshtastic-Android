@@ -29,20 +29,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.xr.runtime.Session
-import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors
-import org.meshtastic.feature.map.terrain.cinema.CinemaQuat
-import org.meshtastic.feature.map.terrain.cinema.DownloadedRegions
 import org.meshtastic.feature.map.terrain.cinema.LookoutCardPlacement
 import org.meshtastic.feature.map.terrain.cinema.LookoutMarkerGrouping
 import org.meshtastic.feature.map.terrain.cinema.LookoutMarkerGrouping.ViewPoint
 import org.meshtastic.feature.map.terrain.cinema.LookoutSampler
 import org.meshtastic.feature.map.terrain.cinema.LookoutView
+import org.meshtastic.feature.map.terrain.spatial.LocalFrame
+import org.meshtastic.feature.map.terrain.spatial.Quat
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
+import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.DEGREES
 import org.meshtastic.feature.map.terrain.spatial.Vec3
-import kotlin.math.PI
 import kotlin.math.atan2
-import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.tan
 
@@ -56,14 +54,13 @@ internal suspend fun lookoutSightings(
     sampler: LookoutSampler,
 ): List<LookoutSighting> {
     val site = ground.site.coordinate
-    val perLatitude = Geodesy.METERS_PER_DEGREE_LATITUDE
-    val perLongitude = perLatitude * cos(site.latitude * DEG)
+    val frame = LocalFrame(site)
     val outer = ground.distances.last()
     val heading = lookoutHeading(ground.site)
     return nodes
         .mapNotNull { node ->
-            val north = (node.coordinate.latitude - site.latitude) * perLatitude
-            val east = DownloadedRegions.wrappedDegrees(node.coordinate.longitude - site.longitude) * perLongitude
+            val north = frame.north(node.coordinate.latitude)
+            val east = frame.east(node.coordinate.longitude)
             val distance = hypot(north, east)
             if (distance > outer || distance < LookoutView.INNER_RADIUS) return@mapNotNull null
             val bearing = atan2(east, north) * DEGREES
@@ -103,7 +100,7 @@ internal fun LookoutMarkers(
                 toward.z * MARKER_DISTANCE,
             )
         // Turned about +y to face the seat, as the model stand is.
-        val facing = CinemaQuat.aroundY(atan2(-position.x, -position.z))
+        val facing = Quat.aroundY(atan2(-position.x, -position.z))
         key(first.node.id) {
             RoomPanel(session, "marker ${first.node.id}", roomPose(position, facing), width, width / 2) {
                 LookoutMarkerLabel(marker.members.map { sightings[it].node.shortName })
@@ -128,9 +125,6 @@ private fun LookoutMarkerLabel(names: List<String>) {
 
 // Past the rooms' 1.5 m clear zone and in front of the walls: a panel behind room geometry is hidden.
 private const val MARKER_DISTANCE = 1.8f
-private const val DEGREES = 180 / PI
-
-private const val DEG = PI / 180
 
 /** A node seen from the lookout: its place in the view and its distance. */
 internal data class LookoutSighting(val node: SpatialNodeSnapshot, val point: ViewPoint, val distance: Double)

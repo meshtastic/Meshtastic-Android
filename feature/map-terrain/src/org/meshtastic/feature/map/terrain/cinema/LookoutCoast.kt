@@ -21,6 +21,7 @@ package org.meshtastic.feature.map.terrain.cinema
 import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.feature.map.terrain.GeoBounds
 import org.meshtastic.feature.map.terrain.spatial.LatLon
+import org.meshtastic.feature.map.terrain.spatial.LocalFrame
 import org.meshtastic.feature.map.terrain.spatial.SpatialCircle
 import kotlin.math.PI
 import kotlin.math.cos
@@ -212,7 +213,7 @@ object LookoutCoast {
                     bounds.north - (bounds.north - bounds.south) * (candidate.index / columns + 0.5) / rows,
                     bounds.west + (bounds.east - bounds.west) * (candidate.index % columns + 0.5) / columns,
                 )
-            val frame = LocalMeters(coordinate)
+            val frame = LocalFrame(coordinate)
             val clear = chosen.none { frame.of(it.coordinate).length < spacing }
             if (clear && area?.contains(coordinate) != false) {
                 chosen.add(Headland(coordinate, candidate.elevation, candidate.facing))
