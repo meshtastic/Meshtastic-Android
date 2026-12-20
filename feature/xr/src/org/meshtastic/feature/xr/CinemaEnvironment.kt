@@ -40,6 +40,8 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Weekend
 import org.meshtastic.feature.xr.scene.loadGltfOrNull
 import java.io.File
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.getValue
 
 /** Where the app keeps its cinema rooms. */
 internal fun cinemaDir(context: Context): File = CinemaRoomFiles.dir(context)
@@ -60,10 +62,16 @@ internal fun CinemaButton(count: Int, index: Int, onIndexChange: (Int) -> Unit) 
 
 /**
  * Shows [room] as the environment while [fullSpace], lit by its own IBL; null, or Home Space, where app environments do
- * not apply, restores the system's.
+ * not apply, restores the system's. [onApplied] is told the room once its geometry and lighting are up, or null.
  */
 @Composable
-internal fun CinemaEnvironment(session: Session, room: CinemaRoom?, fullSpace: Boolean) {
+internal fun CinemaEnvironment(
+    session: Session,
+    room: CinemaRoom?,
+    fullSpace: Boolean,
+    onApplied: (CinemaRoom?) -> Unit = {},
+) {
+    val applied by rememberUpdatedState(onApplied)
     // The environment holds its geometry natively and a model closed under it can abort the process, so a room
     // stays loaded for the session once shown.
     val loaded = remember(session) { mutableMapOf<CinemaRoom, SpatialEnvironmentPreference>() }
@@ -71,6 +79,7 @@ internal fun CinemaEnvironment(session: Session, room: CinemaRoom?, fullSpace: B
         val shown = room?.takeIf { fullSpace }
         val preference = shown?.let { loaded[it] ?: loadRoom(session, it)?.also { made -> loaded[it] = made } }
         session.scene.spatialEnvironment.preferredSpatialEnvironment = preference
+        applied(shown?.takeIf { preference != null })
     }
     DisposableEffect(session) { onDispose { session.scene.spatialEnvironment.preferredSpatialEnvironment = null } }
 }

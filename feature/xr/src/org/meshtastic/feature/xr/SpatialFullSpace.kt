@@ -61,6 +61,9 @@ internal class FullSpaceState(
     var roomIndex by roomIndex
     var table by mutableStateOf<Entity?>(null)
     var showcaseShown by mutableStateOf(false)
+
+    /** The cinema room the environment actually shows, its geometry and lighting loaded; null for the system's. */
+    var appliedRoom by mutableStateOf<CinemaRoom?>(null)
 }
 
 /** Opens or closes the Showcase. */

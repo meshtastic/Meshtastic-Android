@@ -81,7 +81,11 @@ fun SpatialShell(inputs: SpatialShellInputs, modifier: Modifier = Modifier, cont
             content()
         }
         // Outside the Full Space branch, so its loaded rooms are kept for the return from Home Space.
-        if (session != null) CinemaEnvironment(session, rooms.getOrNull(roomIndex.intValue), fullSpace = spatial)
+        if (session != null) {
+            CinemaEnvironment(session, rooms.getOrNull(roomIndex.intValue), fullSpace = spatial) {
+                fullSpace.appliedRoom = it
+            }
+        }
         if (spatial) {
             if (session != null) CinemaRoomProps(session, rooms.getOrNull(roomIndex.intValue))
             ChirpyCompanion(inputs.unreadMessages)
