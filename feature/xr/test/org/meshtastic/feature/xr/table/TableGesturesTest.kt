@@ -98,4 +98,14 @@ class TableGesturesTest {
         assertEquals(PinchStep.Scale(1.0), pinch.on(TablePointer(1, Action.Move, 0.1f, 0f)))
         assertEquals(PinchStep.Scale(2.0), pinch.on(TablePointer(1, Action.Move, 0.2f, 0f)))
     }
+
+    @Test
+    fun `a canceled hand ends the pinch and frees its place`() {
+        val pinch = TablePinch()
+        pinch.on(TablePointer(0, Action.Down, 0f, 0f))
+        pinch.on(TablePointer(1, Action.Down, 0.1f, 0f))
+
+        assertEquals(PinchStep.End, pinch.on(TablePointer(1, Action.Cancel, 0.1f, 0f)))
+        assertEquals(PinchStep.Scale(1.0), pinch.on(TablePointer(2, Action.Down, 0.3f, 0f)))
+    }
 }

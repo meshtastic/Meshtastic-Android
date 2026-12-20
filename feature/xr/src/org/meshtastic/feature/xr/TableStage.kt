@@ -300,7 +300,9 @@ private fun createPlate(session: Session, root: Entity, spec: PlateSpec, mainExe
     var drag: SpatialWheelDrag? = null
     entity.addComponent(
         InteractableComponent.create(session, mainExecutor) { event ->
-            val hit = event.hitInfoList.firstOrNull()?.hitPosition ?: return@create
+            val seen = event.hitInfoList.firstOrNull()?.hitPosition ?: return@create
+            // SceneCore reports the hit in activity space; the wheel and the ground read the plate's own frame.
+            val hit = session.scene.activitySpace.transformPositionTo(seen, entity)
             val seconds = event.timestamp / MILLIS_PER_SECOND
             when (event.action) {
                 InputEvent.Action.DOWN -> drag = SpatialWheelDrag(motion.grab(), hit.x, hit.z)
@@ -329,13 +331,9 @@ private data class PlateSpec(val diskRadius: Float, val material: KhronosUnlitMa
 
 private fun pointerAction(action: InputEvent.Action): TablePointer.Action? = when (action) {
     InputEvent.Action.DOWN -> TablePointer.Action.Down
-
     InputEvent.Action.MOVE -> TablePointer.Action.Move
-
-    InputEvent.Action.UP,
-    InputEvent.Action.CANCEL,
-    -> TablePointer.Action.Up
-
+    InputEvent.Action.UP -> TablePointer.Action.Up
+    InputEvent.Action.CANCEL -> TablePointer.Action.Cancel
     else -> null
 }
 

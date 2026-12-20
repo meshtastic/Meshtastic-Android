@@ -75,4 +75,13 @@ class TablePlateTest {
 
         assertNull(taps.on(TablePointer(hand = 0, TablePointer.Action.Up, x = 0f, z = 0f)))
     }
+
+    @Test
+    fun `a canceled pinch is no tap even where it went down`() {
+        val taps = TableTaps(slop = 0.02f)
+        taps.on(TablePointer(hand = 1, TablePointer.Action.Down, x = 0.1f, z = 0.2f))
+
+        assertNull(taps.on(TablePointer(hand = 1, TablePointer.Action.Cancel, x = 0.1f, z = 0.2f)))
+        assertNull(taps.on(TablePointer(hand = 1, TablePointer.Action.Up, x = 0.1f, z = 0.2f)))
+    }
 }

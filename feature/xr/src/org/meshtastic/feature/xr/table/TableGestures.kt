@@ -58,7 +58,8 @@ internal class TablePinch {
 
     /** Takes one hand's [pointer] and says what the pinch did. */
     fun on(pointer: TablePointer): PinchStep = when {
-        pointer.action == TablePointer.Action.Up -> lift(pointer.hand)
+        pointer.action == TablePointer.Action.Up || pointer.action == TablePointer.Action.Cancel ->
+            lift(pointer.hand)
 
         pointer.hand !in held && held.size >= 2 -> PinchStep.None
 
@@ -120,6 +121,11 @@ internal class TableTaps(private val slop: Float) {
         }
 
         TablePointer.Action.Up -> downs.remove(pointer.hand)?.takeIf { within(it, pointer) }
+
+        TablePointer.Action.Cancel -> {
+            downs.remove(pointer.hand)
+            null
+        }
     }
 
     private fun within(down: Pair<Float, Float>, pointer: TablePointer) =

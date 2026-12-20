@@ -70,5 +70,6 @@ internal data class TablePointer(val hand: Int, val action: Action, val x: Float
         Down,
         Move,
         Up,
+        Cancel,
     }
 }
