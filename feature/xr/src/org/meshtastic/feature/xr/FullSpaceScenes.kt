@@ -42,7 +42,7 @@ internal fun FullSpaceScenes(inputs: SpatialShellInputs, state: FullSpaceState, 
     }
     inputs.panelContent?.let { DockedPanelRow(PanelHost.docked, it) }
     MessageCue(inputs.unreadMessages, inputs.ioDispatcher) { state.table }
-    FullSpacePalmCard(handTracking)
+    FullSpacePalmCard(handTracking, onLeaveRoom = room?.let { { state.roomIndex = NO_ROOM } })
 }
 
 /** The terrain table in front of the panel while the map is shown, on made-up nodes when a debug switch asks. */

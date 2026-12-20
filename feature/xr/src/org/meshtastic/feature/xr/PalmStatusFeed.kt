@@ -22,9 +22,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 /** The palm-up status card in the Full Space scene, fed by [PalmStatusSource]; draws nothing without hand tracking. */
 @Composable
-internal fun FullSpacePalmCard(permission: HandTrackingPermission) {
+internal fun FullSpacePalmCard(permission: HandTrackingPermission, onLeaveRoom: (() -> Unit)? = null) {
     val status = PalmStatusSource.status.collectAsStateWithLifecycle().value ?: return
-    PalmStatusCard(status, permission)
+    PalmStatusCard(status, permission, onLeaveRoom)
 }
 
 /** The palm card's contents, kept current by the app; null while it has none to show. */

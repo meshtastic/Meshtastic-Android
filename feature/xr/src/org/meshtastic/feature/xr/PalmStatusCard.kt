@@ -84,13 +84,14 @@ import org.meshtastic.feature.map.terrain.spatial.Vec3
 import org.meshtastic.feature.xr.scene.releaseEntity
 import org.meshtastic.feature.xr.scene.rememberPanelViews
 import kotlin.math.roundToInt
+import org.meshtastic.core.resources.xr_cinema_leave
 
 private const val HAND_TRACKING_PERMISSION = "android.permission.HAND_TRACKING"
 private const val PREFS = "xr_palm_card"
 private const val ASKED = "hand_tracking_asked"
 private const val CARD_NAME = "palm status"
 private const val CARD_WIDTH_DP = 320
-private const val CARD_HEIGHT_DP = 180
+private const val CARD_HEIGHT_DP = 248
 
 /** The card's real width: its 22sp name is 11 mm tall, over 1.5 degrees at an arm's-length 40 cm. */
 private const val CARD_WIDTH_METERS = 0.16f
@@ -101,7 +102,11 @@ private const val CARD_WIDTH_METERS = 0.16f
  * says why and asks again.
  */
 @Composable
-fun PalmStatusCard(status: PalmStatus, permission: HandTrackingPermission = rememberHandTrackingPermission()) {
+fun PalmStatusCard(
+    status: PalmStatus,
+    permission: HandTrackingPermission = rememberHandTrackingPermission(),
+    onLeaveRoom: (() -> Unit)? = null,
+) {
     val session = LocalSession.current ?: return
     val context = LocalContext.current
     @Suppress("UnnecessaryLaunchedEffect") // The first prompt runs once per install, never per recomposition.
@@ -112,7 +117,7 @@ fun PalmStatusCard(status: PalmStatus, permission: HandTrackingPermission = reme
             permission.request()
         }
     }
-    if (permission.granted) PalmCardPanel(session, status)
+    if (permission.granted) PalmCardPanel(session, status, onLeaveRoom)
 }
 
 /** Hand tracking for the palm card: whether it is held, whether the user refused it, and a way to ask again. */
@@ -191,15 +196,16 @@ private fun Context.holds(permission: String) =
 
 /** The card as a panel that follows whichever palm is up, the hand the user does not point with first. */
 @Composable
-private fun PalmCardPanel(session: Session, status: PalmStatus) {
+private fun PalmCardPanel(session: Session, status: PalmStatus, onLeaveRoom: (() -> Unit)?) {
     val context = LocalContext.current
     val views = rememberPanelViews()
     val shown by rememberUpdatedState(status)
+    val leave by rememberUpdatedState(onLeaveRoom)
     LaunchedEffect(session) {
         val hands = trackedHands(session, context) ?: return@LaunchedEffect
         val density = views.density
         val pixels = IntSize2d((CARD_WIDTH_DP * density).roundToInt(), (CARD_HEIGHT_DP * density).roundToInt())
-        val view = views.create { PalmStatusCardContent(shown, Modifier.fillMaxSize()) }
+        val view = views.create { PalmStatusCardContent(shown, Modifier.fillMaxSize(), leave) }
         val panel = PanelEntity.create(session, view, pixels, CARD_NAME, Pose.Identity, session.scene.activitySpace)
         panel.setScale(CARD_WIDTH_METERS / panel.size.width)
         panel.setEnabled(false)
@@ -277,7 +283,7 @@ private fun Vector3.toVec3() = Vec3(x, y, z)
 
 /** The card's face: the radio's name, its link and battery, and the unread messages, in type sized for a palm. */
 @Composable
-internal fun PalmStatusCardContent(status: PalmStatus, modifier: Modifier = Modifier) {
+internal fun PalmStatusCardContent(status: PalmStatus, modifier: Modifier = Modifier, onLeaveRoom: (() -> Unit)? = null) {
     val link =
         stringResource(
             when (status.link) {
@@ -312,6 +318,12 @@ internal fun PalmStatusCardContent(status: PalmStatus, modifier: Modifier = Modi
                 text = stringResource(Res.string.live_update_unread, status.unreadMessages),
                 style = MaterialTheme.typography.headlineSmall,
             )
+            // Out of a cinema room without the orbiter, which the room can hide.
+            onLeaveRoom?.let {
+                FilledTonalButton(onClick = it, modifier = Modifier.heightIn(min = XrTargetSize)) {
+                    Text(stringResource(Res.string.xr_cinema_leave))
+                }
+            }
         }
     }
 }
