@@ -16,7 +16,16 @@
  */
 package org.meshtastic.feature.map.terrain.cinema
 
+import org.meshtastic.feature.map.terrain.spatial.Quat
 import org.meshtastic.feature.map.terrain.spatial.Vec3
+import org.meshtastic.feature.map.terrain.spatial.cross
+import org.meshtastic.feature.map.terrain.spatial.dot
+import org.meshtastic.feature.map.terrain.spatial.get
+import org.meshtastic.feature.map.terrain.spatial.minus
+import org.meshtastic.feature.map.terrain.spatial.normalized
+import org.meshtastic.feature.map.terrain.spatial.plus
+import org.meshtastic.feature.map.terrain.spatial.times
+import org.meshtastic.feature.map.terrain.spatial.unaryMinus
 import kotlin.math.PI
 import kotlin.math.acos
 import kotlin.math.asin
@@ -98,7 +107,7 @@ class CinemaOrbitTest {
     fun `turning about the spin axis runs the ground under the station back along its track`() {
         val axis = CinemaOrbit.spinAxis
         assertEquals(0f, axis.dot(up), 1e-4f)
-        val moved = CinemaQuat.axisAngle(axis, 0.01f).rotate(up)
+        val moved = Quat.axisAngle(axis, 0.01f).rotate(up)
         val northHere = (CinemaOrbit.north - up * CinemaOrbit.north.dot(up)).normalized()
         assertTrue((moved - up).dot(northHere) < 0)
     }

@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.xr.showcase
 
+import org.meshtastic.feature.map.terrain.spatial.Quat
 import org.meshtastic.feature.node.showcase.ShowcaseAnchor
 import org.meshtastic.feature.node.showcase.ShowcasePose
 import org.meshtastic.feature.node.showcase.ShowcaseRoomGeometry
@@ -90,7 +91,7 @@ object ShowcaseSurfaces {
     }
 
     /** A turn of [yaw] radians about +Y. */
-    fun yawRotation(yaw: Float): ShowcaseRotation = ShowcaseRotation(0f, sin(yaw / 2), 0f, cos(yaw / 2))
+    fun yawRotation(yaw: Float): ShowcaseRotation = Quat.aroundY(yaw).let { ShowcaseRotation(it.x, it.y, it.z, it.w) }
 
     private fun reach(at: ShowcaseVec3): Float = hypot(at.x, at.z)
 

@@ -84,8 +84,24 @@ class PhotorealTest {
         assertNull(cache.get("b", nowEpochSeconds = 0))
     }
 
+    // Each tile is 4 bytes under a 10-byte cap: the third put pushes out the first, and an oversized tile is never
+    // kept.
+    @Test
+    fun `the oldest tiles go once the byte cap is passed`() {
+        val cache = PhotorealCache(maxBytes = 10)
+        val keep = TileCachePolicy.Store(freshUntilEpochSeconds = 100, staleUntilEpochSeconds = 200)
+        cache.put("a", ByteArray(4), keep)
+        cache.put("b", ByteArray(4), keep)
+        cache.put("c", ByteArray(4), keep)
+        cache.put("huge", ByteArray(11), keep)
+        assertNull(cache.get("a", nowEpochSeconds = 0))
+        assertContentEquals(ByteArray(4), cache.get("b", nowEpochSeconds = 0))
+        assertContentEquals(ByteArray(4), cache.get("c", nowEpochSeconds = 0))
+        assertNull(cache.get("huge", nowEpochSeconds = 0))
+    }
+
     private fun apply(p: TilePlacement, x: Double, y: Double, z: Double): DoubleArray {
-        val (qx, qy, qz, qw) = p.rotation.toList()
+        val (qx, qy, qz, qw) = p.rotation.let { listOf(it.x, it.y, it.z, it.w).map(Float::toDouble) }
         val v = doubleArrayOf(x * p.scale, y * p.scale, z * p.scale)
         // v' = v + 2w(q×v) + 2q×(q×v)
         val t = cross(doubleArrayOf(qx, qy, qz), v).map { it * 2 }.toDoubleArray()

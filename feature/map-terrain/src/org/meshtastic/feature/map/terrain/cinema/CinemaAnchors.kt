@@ -16,7 +16,15 @@
  */
 package org.meshtastic.feature.map.terrain.cinema
 
+import org.meshtastic.feature.map.terrain.spatial.Quat
 import org.meshtastic.feature.map.terrain.spatial.Vec3
+import org.meshtastic.feature.map.terrain.spatial.cross
+import org.meshtastic.feature.map.terrain.spatial.get
+import org.meshtastic.feature.map.terrain.spatial.length
+import org.meshtastic.feature.map.terrain.spatial.minus
+import org.meshtastic.feature.map.terrain.spatial.plus
+import org.meshtastic.feature.map.terrain.spatial.times
+import org.meshtastic.feature.map.terrain.spatial.unaryMinus
 
 /** The boards in a cinema room that the app draws live panels on, by their key in `<room>_anchors.json`. */
 enum class CinemaBoard(val key: String) {
@@ -44,13 +52,13 @@ enum class CinemaPosture(val rise: Float) {
 private const val STANDING_RISE = 0.3f
 
 /** Where a panel goes: its center in the room's floor-origin frame, its turn, and its size, all in meters. */
-data class CinemaBoardPose(val position: Vec3, val orientation: CinemaQuat, val width: Float, val height: Float)
+data class CinemaBoardPose(val position: Vec3, val orientation: Quat, val width: Float, val height: Float)
 
 /**
  * One board as the room's render script wrote it: its center in meters from the render camera, its size, and the turn
  * that lays a panel (+x its right, +y its up, +z its front) on it.
  */
-data class CinemaBoardAnchor(val center: Vec3, val width: Float, val height: Float, val orientation: CinemaQuat) {
+data class CinemaBoardAnchor(val center: Vec3, val width: Float, val height: Float, val orientation: Quat) {
     /** The board's front, toward the seat. */
     val normal: Vec3
         get() = orientation.rotate(Vec3(0f, 0f, 1f))
@@ -113,7 +121,7 @@ data class CinemaAnchors(val eyeHeight: Float, val boards: Map<String, CinemaBoa
                 center = vector(fields["center"]),
                 width = size[0],
                 height = size[1],
-                orientation = CinemaQuat.fromBasis(up.cross(normal), up, normal),
+                orientation = Quat.fromBasis(up.cross(normal), up, normal),
             )
         }
 

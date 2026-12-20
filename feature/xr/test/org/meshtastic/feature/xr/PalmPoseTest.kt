@@ -143,8 +143,8 @@ class PalmPoseTest {
         val pose = PalmPose.cardPose(palm, Vec3(0f, 1.4f, -0.1f))
 
         val diagonal = cos(PI.toFloat() / 4)
-        assertVec(Vec3(0f, diagonal, diagonal), PalmPose.rotate(pose.rotation, Vec3(0f, 0f, 1f)))
-        assertVec(Vec3(0f, diagonal, -diagonal), PalmPose.rotate(pose.rotation, Vec3(0f, 1f, 0f)))
-        assertVec(Vec3(1f, 0f, 0f), PalmPose.rotate(pose.rotation, Vec3(1f, 0f, 0f)))
+        assertVec(Vec3(0f, diagonal, diagonal), pose.rotation.rotate(Vec3(0f, 0f, 1f)))
+        assertVec(Vec3(0f, diagonal, -diagonal), pose.rotation.rotate(Vec3(0f, 1f, 0f)))
+        assertVec(Vec3(1f, 0f, 0f), pose.rotation.rotate(Vec3(1f, 0f, 0f)))
     }
 }

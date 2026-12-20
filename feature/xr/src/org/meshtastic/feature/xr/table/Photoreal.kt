@@ -16,9 +16,9 @@
  */
 package org.meshtastic.feature.xr.table
 
+import org.meshtastic.feature.map.terrain.spatial.Quat
 import org.meshtastic.feature.map.terrain.tiles3d.EnuFrame
 import org.meshtastic.feature.map.terrain.tiles3d.TileCachePolicy
-import kotlin.math.sqrt
 
 /**
  * The rules Photorealistic 3D Tiles on the table follow: which key turns them on, where they sit, and their credits.
@@ -104,64 +104,52 @@ object Photoreal {
         val origin = doubleArrayOf(o.x, o.y, o.z)
         val translation = DoubleArray(AXES) { r -> -scale * (0 until AXES).sumOf { ecefToTable[r][it] * origin[it] } }
         translation[1] -= scale * baseHeight
-        return TilePlacement(translation, quaternion(m), scale)
-    }
-
-    private fun quaternion(m: Array<DoubleArray>): DoubleArray {
-        val trace = m[0][0] + m[1][1] + m[2][2]
-        return when {
-            trace > 0 -> {
-                val s = sqrt(trace + 1) * 2
-                doubleArrayOf((m[2][1] - m[1][2]) / s, (m[0][2] - m[2][0]) / s, (m[1][0] - m[0][1]) / s, s / QUARTER)
-            }
-
-            m[0][0] > m[1][1] && m[0][0] > m[2][2] -> {
-                val s = sqrt(1 + m[0][0] - m[1][1] - m[2][2]) * 2
-                doubleArrayOf(s / QUARTER, (m[0][1] + m[1][0]) / s, (m[0][2] + m[2][0]) / s, (m[2][1] - m[1][2]) / s)
-            }
-
-            m[1][1] > m[2][2] -> {
-                val s = sqrt(1 + m[1][1] - m[0][0] - m[2][2]) * 2
-                doubleArrayOf((m[0][1] + m[1][0]) / s, s / QUARTER, (m[1][2] + m[2][1]) / s, (m[0][2] - m[2][0]) / s)
-            }
-
-            else -> {
-                val s = sqrt(1 + m[2][2] - m[0][0] - m[1][1]) * 2
-                doubleArrayOf((m[0][2] + m[2][0]) / s, (m[1][2] + m[2][1]) / s, s / QUARTER, (m[1][0] - m[0][1]) / s)
-            }
-        }
+        return TilePlacement(translation, Quat.fromMatrix { row, column -> m[row][column].toFloat() }, scale)
     }
 
     private fun littleEndianInt(bytes: ByteArray, at: Int): Int =
         (0 until Int.SIZE_BYTES).sumOf { (bytes[at + it].toInt() and BYTE_MASK) shl (it * Byte.SIZE_BITS) }
 
     private const val AXES = 3
-    private const val QUARTER = 4.0
     private const val GLB_HEADER = 12
     private const val CHUNK_HEADER = 8
     private const val BYTE_MASK = 0xFF
 }
 
 /** A tile's pose on the table: [translation] xyz, [rotation] as a unit quaternion x, y, z, w, and a uniform [scale]. */
-class TilePlacement(val translation: DoubleArray, val rotation: DoubleArray, val scale: Double)
+class TilePlacement(val translation: DoubleArray, val rotation: Quat, val scale: Double)
 
 /**
  * Tile bytes kept in memory only as long as each response's [TileCachePolicy] allows; the Map Tiles policies forbid
- * keeping them past that or on disk.
+ * keeping them past that or on disk. Past [maxBytes] the oldest entries go first.
  */
-class PhotorealCache {
+class PhotorealCache(private val maxBytes: Long = DEFAULT_MAX_BYTES) {
     private class Kept(val bytes: ByteArray, val freshUntil: Long)
 
-    private val kept = HashMap<String, Kept>()
+    private val kept = LinkedHashMap<String, Kept>()
+    private var totalBytes = 0L
 
     /** The bytes for [url] while they are fresh at [nowEpochSeconds]; drops every entry that has expired. */
     fun get(url: String, nowEpochSeconds: Long): ByteArray? {
-        kept.entries.removeAll { it.value.freshUntil <= nowEpochSeconds }
+        val expired = kept.filterValues { it.freshUntil <= nowEpochSeconds }.keys
+        expired.forEach(::remove)
         return kept[url]?.bytes
     }
 
-    /** Keeps [bytes] for [url] when [policy] allows storing them. */
+    /** Keeps [bytes] for [url] when [policy] allows storing them and they fit under [maxBytes]. */
     fun put(url: String, bytes: ByteArray, policy: TileCachePolicy) {
-        if (policy is TileCachePolicy.Store) kept[url] = Kept(bytes, policy.freshUntilEpochSeconds)
+        if (policy !is TileCachePolicy.Store || bytes.size > maxBytes) return
+        remove(url)
+        while (totalBytes + bytes.size > maxBytes) remove(kept.keys.first())
+        kept[url] = Kept(bytes, policy.freshUntilEpochSeconds)
+        totalBytes += bytes.size
+    }
+
+    private fun remove(url: String) {
+        kept.remove(url)?.let { totalBytes -= it.bytes.size }
+    }
+
+    private companion object {
+        const val DEFAULT_MAX_BYTES = 64L * 1024 * 1024
     }
 }
