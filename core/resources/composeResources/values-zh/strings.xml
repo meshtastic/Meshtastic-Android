@@ -1343,6 +1343,7 @@
     <string name="show_precision_circle">显示精度圈</string>
     <string name="show_translation">显示翻译</string>
     <string name="show_waypoints">显示航点</string>
+    <!-- SHOWCASE -->
     <string name="shutdown">关机</string>
     <string name="shutdown_node_name">节点 (%1$s</string>
     <string name="shutdown_warning">⚠️ 警告！此操作将会关闭该节点。你需要使用电源开关按键才能重启设备~</string>

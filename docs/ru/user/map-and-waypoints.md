@@ -76,9 +76,10 @@ On an Android XR headset, the Google Play build adds a **Full Space** button. Fu
 - buildings, where a downloaded offline region reaches zoom 13 or closer
 - the names of cities, towns, neighborhoods and lakes from a downloaded offline region, the bigger places first, printed flat on the ground
 - nodes as chips like the 2D map's, with routers and other infrastructure nodes standing as towers
+- a thin straight line between each pair of nodes that Neighbor Info reports from the last day say hear each other, colored by the weaker direction's signal quality and dashed when only one of the two reports the other
 - comets that fly along the links from each node your node hears, colored by signal quality, and along both directions of the last traceroute that had a route
 
-The table's control panel holds the base map and **Elevation** chips, **Contours**, **Buildings**, **Places** and a **Zoom** slider, plus the credits for what is on the table. **Buildings** appears only when a downloaded region has them, and **Places** only when a region is downloaded. The terrain downloads as the table builds, so it needs a network connection; if that fails the app says the terrain could not be loaded. With no positioned nodes there is no area to show. Where no terrain data exists, the ground is drawn flat.
+The table's control panel holds the base map and **Elevation** chips, **Contours**, **Buildings**, **Places**, **Links** and a **Zoom** slider, plus the credits for what is on the table. **Buildings** appears only when a downloaded region has them, **Places** only when a region is downloaded, and **Links** only when there are links to show. The terrain downloads as the table builds, so it needs a network connection; if that fails the app says the terrain could not be loaded. With no positioned nodes there is no area to show. Where no terrain data exists, the ground is drawn flat.
 
 ## Путевые точки
 

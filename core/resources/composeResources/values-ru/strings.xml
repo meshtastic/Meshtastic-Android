@@ -2152,6 +2152,7 @@
     <string name="show_precision_circle">Показывать точные круги</string>
     <string name="show_translation">Показать перевод</string>
     <string name="show_waypoints">Показать путевые точки</string>
+    <!-- SHOWCASE -->
     <string name="shutdown">Выключение</string>
     <string name="shutdown_node_name">Узел: %1$s</string>
     <string name="shutdown_warning">⚠️ Эта нода будет ВЫКЛЮЧЕНА. Для её включения потребуется физическое взаимодействие.</string>

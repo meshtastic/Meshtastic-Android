@@ -1484,6 +1484,7 @@
     <string name="show_precision_circle">Näita täpsusringid</string>
     <string name="show_translation">Näita tõlget</string>
     <string name="show_waypoints">Kuva teekonnapunktid</string>
+    <!-- SHOWCASE -->
     <string name="shutdown">Lülita välja</string>
     <string name="shutdown_node_name">Sõlm: %1$s</string>
     <string name="shutdown_warning">⚠️ See LÜLITAB sõlme välja. Uuesti sisselülitamiseks on vaja füüsilist sekkumist.</string>
@@ -1753,6 +1754,7 @@
     <!-- XR -->
     <string name="xr_link_clear">Kustuta</string>
     <string name="xr_node_details">Sõlme üksikasjad</string>
+    <string name="xr_terrain_links">Lingid</string>
     <string name="you">Sina</string>
     <string name="zoom_in">Zoomi sisse</string>
     <string name="zoom_out">Zoomi välja</string>

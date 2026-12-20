@@ -456,6 +456,7 @@
     <string name="short_name">Kısa Ad</string>
     <!-- SHOW -->
     <string name="show_password">Şifreyi göster</string>
+    <!-- SHOWCASE -->
     <string name="shutdown">Kapat</string>
     <!-- SIGNAL -->
     <string name="signal">Sinyal</string>

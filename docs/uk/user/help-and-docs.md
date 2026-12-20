@@ -1,9 +1,9 @@
 ---
-title: Help & In-App Docs
+title: Довідка та документація в додатку
 parent: Посібник користувача
 nav_order: 21
 last_updated: 2026-10-21
-description: Browse this documentation inside the app, search it, and ask Chirpy — the on-device AI assistant — questions about Meshtastic.
+description: Переглядайте цю документацію безпосередньо в додатку, шукайте в ній і ставте запитання про Meshtastic локальному ШІ-асистенту Chirpy.
 aliases:
   - help
   - docs-browser
@@ -11,41 +11,41 @@ aliases:
   - assistant
 ---
 
-# Help & In-App Docs
+# Довідка та документація в додатку
 
-This same user documentation ships **inside the app**, so you can read it offline without leaving Meshtastic. Open it from **Settings → Help & Documentation**.
+Ця сама документація користувача постачається **всередині додатка**, тож ви можете читати її офлайн, не виходячи з Meshtastic. Відкрийте її через **Налаштування → Довідка та документація**.
 
-## Browsing
+## Перегляд
 
-The docs browser lists every user-guide page. Tap a page to read it; images and cross-links work as they do here.
+Браузер документації містить список усіх сторінок посібника користувача. Торкніться сторінки, щоб прочитати її; зображення та перехресні посилання працюють так само, як і тут.
 
-![In-app documentation browser table of contents](../../assets/screenshots/docs-browser_toc.png)
+![Зміст вбудованого браузера документації](../../assets/screenshots/docs-browser_toc.png)
 
-### Search
+### Пошук
 
-Tap the search field at the top of the docs browser to open a full-screen search view. Type to filter pages by title and keywords — results update as you type, under the same field. The back arrow, or the keyboard's search action, closes the view. The field hides while you scroll down the page list and comes back when you scroll up.
+Торкніться поля пошуку у верхній частині браузера документації, щоб відкрити повноекранний режим пошуку. Вводьте запит, щоб фільтрувати сторінки за заголовком і ключовими словами — результати оновлюються під час введення просто під тим самим полем. Стрілка «Назад» або кнопка пошуку на клавіатурі закриває цей екран. Поле ховається під час прокручування списку сторінок униз і з'являється знову під час прокручування вгору.
 
-![Searching the in-app documentation](../../assets/screenshots/docs-browser_search.png)
+![Пошук у вбудованій документації](../../assets/screenshots/docs-browser_search.png)
 
-A page open in the browser:
+Сторінка, відкрита у браузері:
 
-![A documentation page rendered in the app](../../assets/screenshots/docs-browser_page.png)
+![Сторінка документації, відображена в додатку](../../assets/screenshots/docs-browser_page.png)
 
-### Pages in your language
+### Сторінки вашою мовою
 
-With the app set to a language other than English, a page that has a community translation opens in that language, labeled **Community translated** under its title. On the Google-flavor Android build, a page with no community translation opens in English and is then machine-translated on the phone, labeled **Auto-translated**. FOSS and desktop builds show such a page in English.
+Якщо в додатку встановлено мову, відмінну від англійської, сторінка з перекладом спільноти відкривається цією мовою з позначкою **Перекладено спільнотою** під заголовком. У збірці Android для Google Play сторінка без перекладу спільноти відкривається англійською, а потім автоматично перекладається на телефоні з позначкою **Автопереклад**. Збірки FOSS і настільні версії показують таку сторінку англійською.
 
-## Chirpy — the AI Assistant
+## Chirpy — ШІ-асистент
 
-**Chirpy** answers plain-language questions about Meshtastic using this bundled documentation as its source. Tap the Chirpy button in the docs browser, type a question, and it replies with an answer and links to the relevant pages.
+**Chirpy** відповідає на запитання про Meshtastic звичайною мовою, використовуючи цю вбудовану документацію як джерело. Торкніться кнопки Chirpy у браузері документації, введіть запитання, і він надасть відповідь із посиланнями на відповідні сторінки.
 
-![Chirpy AI assistant answering a question with page links](../../assets/screenshots/docs-browser_chirpy.png)
+![ШІ-асистент Chirpy відповідає на запитання з посиланнями на сторінки](../../assets/screenshots/docs-browser_chirpy.png)
 
-Chirpy is Google-flavor Android only. On FOSS and desktop builds the assistant button does not appear at all — the same is true on a phone whose hardware cannot run the on-device model. Browsing and the docs browser's own search work normally on every platform.
+Chirpy доступний лише у збірці Android для Google Play. У збірках FOSS і настільних версіях кнопка асистента взагалі не відображається — те саме стосується телефонів, чиє обладнання не може запускати локальну модель. Перегляд і власний пошук браузера документації працюють нормально на всіх платформах.
 
-> 🔒 **Privacy:** On supported phones running the Google-flavor build, Chirpy runs **on-device** using Gemini Nano — your questions never leave your phone. A small model downloads on first use.
+> 🔒 **Приватність:** На підтримуваних телефонах зі збіркою Google Play асистент Chirpy працює **локально на пристрої** за допомогою Gemini Nano — ваші запитання ніколи не покидають телефон. Під час першого використання завантажується невелика модель.
 
-## Related Topics
+## Пов'язані теми
 
-- [Translate the App](translate) — how these pages get localized into other languages
-- [App Functions](app-functions) — the separate system-AI integration (distinct from Chirpy)
+- [Переклад додатка](translate) — як ці сторінки локалізуються іншими мовами
+- [Функції додатка](app-functions) — окрема інтеграція із системним ШІ (відмінна від Chirpy)

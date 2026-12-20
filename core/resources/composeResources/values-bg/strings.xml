@@ -1213,6 +1213,7 @@
     <string name="show_password">Показване на паролата</string>
     <string name="show_translation">Показване на превода</string>
     <string name="show_waypoints">Показване на пътни точки</string>
+    <!-- SHOWCASE -->
     <string name="shutdown">Изключване</string>
     <string name="shutdown_node_name">Възел: %1$s</string>
     <string name="shutdown_warning">⚠️ Това ще ИЗКЛЮЧИ възела. Ще е необходимо физическо взаимодействие, за да се включи отново.</string>
@@ -1415,6 +1416,7 @@
     <string name="xr_node_details">Детайли за възела</string>
     <string name="xr_route_row">%1$s · %2$s</string>
     <string name="xr_terrain_layer_elevation">Височина</string>
+    <string name="xr_terrain_links">Връзки</string>
     <string name="xr_terrain_map">3D карта</string>
     <string name="xr_terrain_unavailable">Теренът не можа да бъде зареден. Проверете връзката и опитайте отново.</string>
     <string name="you">Вие</string>

@@ -76,9 +76,10 @@ Android XR のヘッドセットでは、Google Play 版に「**フルスペー�
 - 建物（ダウンロードしたオフラインのリージョンがズーム 13 以上に達している場所）
 - the names of cities, towns, neighborhoods and lakes from a downloaded offline region, the bigger places first, printed flat on the ground
 - 2D マップと同じようなチップで表示されるノード。ルーターなどのインフラのノードは塔として表示されます
+- a thin straight line between each pair of nodes that Neighbor Info reports from the last day say hear each other, colored by the weaker direction's signal quality and dashed when only one of the two reports the other
 - 自分のノードが受信する各ノードからのリンクに沿って飛ぶ彗星（信号品質で色分け）、および、ルートが得られた最後のルート追跡の両方向に沿って飛ぶ彗星
 
-The table's control panel holds the base map and **Elevation** chips, **Contours**, **Buildings**, **Places** and a **Zoom** slider, plus the credits for what is on the table. **Buildings** appears only when a downloaded region has them, and **Places** only when a region is downloaded. 地形はテーブルを作るときにダウンロードされるため、ネットワーク接続が必要です。失敗した場合は、地形を読み込めなかったと表示されます。位置のあるノードがない場合は、表示するエリアがありません。地形のデータがない場所では、地面は平らに描かれます。
+The table's control panel holds the base map and **Elevation** chips, **Contours**, **Buildings**, **Places**, **Links** and a **Zoom** slider, plus the credits for what is on the table. **Buildings** appears only when a downloaded region has them, **Places** only when a region is downloaded, and **Links** only when there are links to show. 地形はテーブルを作るときにダウンロードされるため、ネットワーク接続が必要です。失敗した場合は、地形を読み込めなかったと表示されます。位置のあるノードがない場合は、表示するエリアがありません。地形のデータがない場所では、地面は平らに描かれます。
 
 ## ウェイポイント
 

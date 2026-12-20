@@ -1169,6 +1169,7 @@ You can find detailed instructions and documentation on the official Meshtastic 
     <string name="show_password">顯示密碼</string>
     <string name="show_precision_circle">顯示定位精準度</string>
     <string name="show_waypoints">顯示路徑</string>
+    <!-- SHOWCASE -->
     <string name="shutdown">關機</string>
     <string name="shutdown_node_name">裝置：%1$s</string>
     <string name="shutdown_warning">⚠️ 這將會關閉節點。需要實體操作才能重新開啟。</string>
@@ -1369,6 +1370,7 @@ You can find detailed instructions and documentation on the official Meshtastic 
     <string name="xr_link_clear">清除</string>
     <string name="xr_node_details">節點詳細資訊</string>
     <string name="xr_terrain_layer_elevation">高度</string>
+    <string name="xr_terrain_links">連結</string>
     <string name="you">你</string>
     <string name="zoom_in">放大</string>
     <string name="zoom_out">縮小</string>

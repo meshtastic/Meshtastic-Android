@@ -583,6 +583,7 @@
     <string name="show_password">Mostrar senha</string>
     <string name="show_precision_circle">Mostrar círculos de precisão</string>
     <string name="show_waypoints">Mostrar Waypoints</string>
+    <!-- SHOWCASE -->
     <string name="shutdown">Desligar</string>
     <!-- SIGNAL -->
     <string name="signal">Sinal</string>

@@ -1336,6 +1336,7 @@
     <string name="show_precision_circle">Mostra cerchi precisi</string>
     <string name="show_translation">Mostra la traduzione</string>
     <string name="show_waypoints">Mostra Waypoint</string>
+    <!-- SHOWCASE -->
     <string name="shutdown">Spegni</string>
     <string name="shutdown_node_name">Nodo: %1$s</string>
     <string name="shutdown_warning">⚠️ Il nodo verrà SPENTO. Sarà necessario un intervento manuale per riaccenderlo.</string>
