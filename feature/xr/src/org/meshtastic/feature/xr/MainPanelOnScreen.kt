@@ -32,6 +32,7 @@ import org.meshtastic.feature.map.terrain.cinema.CinemaBoard
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoardPose
 import org.meshtastic.feature.map.terrain.spatial.Vec3
 import java.io.File
+import java.io.IOException
 
 /**
  * Puts the main panel on [room]'s screen anchor, as visionOS's cinema puts its window, and gives back the panel's own
@@ -75,7 +76,13 @@ internal const val SCREEN_WALL_GAP = 0.3f
 internal suspend fun loadAnchors(room: CinemaRoom): CinemaAnchors? = withContext(Dispatchers.IO) {
     File(room.geometry.parentFile, "${room.name}$ANCHORS_SUFFIX")
         .takeIf { it.isFile }
-        ?.readText()
+        ?.let { file ->
+            try {
+                file.readText()
+            } catch (_: IOException) {
+                null
+            }
+        }
         ?.let(CinemaAnchors::parse)
 }
 
