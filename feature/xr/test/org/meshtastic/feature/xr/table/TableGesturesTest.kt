@@ -67,4 +67,35 @@ class TableGesturesTest {
 
         assertEquals(PinchStep.Scale(2.0), pinch.on(TablePointer(1, Action.Move, 0.4f, 0f)))
     }
+
+    @Test
+    fun `a third hand neither joins nor ends the pinch`() {
+        val pinch = TablePinch()
+        pinch.on(TablePointer(0, Action.Down, 0f, 0f))
+        pinch.on(TablePointer(1, Action.Down, 0.1f, 0f))
+
+        assertEquals(PinchStep.None, pinch.on(TablePointer(2, Action.Down, 0.5f, 0f)))
+        assertEquals(PinchStep.None, pinch.on(TablePointer(2, Action.Up, 0.5f, 0f)))
+        assertEquals(PinchStep.Scale(2.0), pinch.on(TablePointer(1, Action.Move, 0.2f, 0f)))
+    }
+
+    @Test
+    fun `lifting a hand that never pressed leaves the pinch going`() {
+        val pinch = TablePinch()
+        pinch.on(TablePointer(0, Action.Down, 0f, 0f))
+        pinch.on(TablePointer(1, Action.Down, 0.1f, 0f))
+
+        assertEquals(PinchStep.None, pinch.on(TablePointer(7, Action.Up, 0.3f, 0f)))
+        assertEquals(PinchStep.Scale(4.0), pinch.on(TablePointer(1, Action.Move, 0.4f, 0f)))
+    }
+
+    @Test
+    fun `hands that start together pinch from their first span apart`() {
+        val pinch = TablePinch()
+        pinch.on(TablePointer(0, Action.Down, 0f, 0f))
+
+        assertEquals(PinchStep.None, pinch.on(TablePointer(1, Action.Down, 0f, 0f)))
+        assertEquals(PinchStep.Scale(1.0), pinch.on(TablePointer(1, Action.Move, 0.1f, 0f)))
+        assertEquals(PinchStep.Scale(2.0), pinch.on(TablePointer(1, Action.Move, 0.2f, 0f)))
+    }
 }

@@ -54,21 +54,27 @@ internal class TablePinch {
     private var startSpan: Float? = null
 
     /** Takes one hand's [pointer] and says what the pinch did. */
-    fun on(pointer: TablePointer): PinchStep {
-        if (pointer.action == TablePointer.Action.Up) {
-            held.remove(pointer.hand)
-            val ended = startSpan != null
-            startSpan = null
-            return if (ended) PinchStep.End else PinchStep.None
+    fun on(pointer: TablePointer): PinchStep = when {
+        pointer.action == TablePointer.Action.Up -> lift(pointer.hand)
+
+        pointer.hand !in held && held.size >= 2 -> PinchStep.None
+
+        else -> {
+            held[pointer.hand] = pointer.x to pointer.z
+            scale()
         }
-        held[pointer.hand] = pointer.x to pointer.z
-        val span = span()
-        val start = span?.let { startSpan ?: it.also { startSpan = it } }
-        return if (span != null && start != null && start > 0f) {
-            PinchStep.Scale((span / start).toDouble())
-        } else {
-            PinchStep.None
-        }
+    }
+
+    private fun lift(hand: Int): PinchStep {
+        val ended = held.remove(hand) != null && startSpan != null
+        if (ended) startSpan = null
+        return if (ended) PinchStep.End else PinchStep.None
+    }
+
+    private fun scale(): PinchStep {
+        val span = span() ?: return PinchStep.None
+        val start = startSpan ?: span.takeIf { it > 0f }?.also { startSpan = it }
+        return if (start != null) PinchStep.Scale((span / start).toDouble()) else PinchStep.None
     }
 
     private fun span(): Float? {
