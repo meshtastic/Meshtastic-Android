@@ -311,6 +311,22 @@ Traffic Management settings are exported but not applied on import. Export befor
 reset, or to copy one node's setup onto another. The section is shown for your
 own node only, not over remote admin.
 
+#### Edit a configuration file
+
+Open **Config files** next to **Settings**. Choose **Import configuration** to open a Meshtastic
+`.cfg` file, **Use current device** to start with the radio's configuration, or **New configuration**
+to create a profile from scratch. You can edit files without a connected radio.
+
+Open a section and select a field to change it. **Apply** updates the draft. The trash icon removes
+a field or section from the draft. To abandon your changes, go back to the top of the profile,
+go back again and choose **Discard**.
+
+**Save** exports the draft to a `.cfg` file. Choose a new filename to keep the original. Profiles
+can contain passwords, channel keys and location data, so keep them private. Saving a file leaves
+the radio unchanged. To install a saved profile, use **Settings → Backup & Restore → Import configuration**.
+
+#### Back up app data
+
 The same section backs up the app's own data for a node: its messages and nodes as stored in the
 app, not the node's settings.
 
