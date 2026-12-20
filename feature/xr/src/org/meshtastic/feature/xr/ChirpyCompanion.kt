@@ -38,9 +38,9 @@ import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
 import meshtasticandroid.feature.xr.generated.resources.Res
+import org.meshtastic.feature.xr.scene.releaseEntity
 import java.util.concurrent.Executor
 import java.util.function.Consumer
-import org.meshtastic.feature.xr.scene.releaseEntity
 
 /**
  * Chirpy stands past the main panel's left edge in Full Space, idles, waves when Full Space opens and hops when
