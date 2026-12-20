@@ -1829,6 +1829,7 @@
     <!-- XR -->
     <string name="xr_link_clear">Tyhjennä</string>
     <string name="xr_node_details">Radion tiedot</string>
+    <string name="xr_table_download_offer">Lataa tämä alue</string>
     <string name="xr_terrain_layer_elevation">Korkeus</string>
     <string name="xr_terrain_links">Linkit</string>
     <string name="you">Sinä</string>
