@@ -1416,6 +1416,7 @@
     <string name="xr_link_clear">Изчисти</string>
     <string name="xr_node_details">Детайли за възела</string>
     <string name="xr_route_row">%1$s · %2$s</string>
+    <string name="xr_table_download_offer">Изтегляне на тази област</string>
     <string name="xr_terrain_layer_elevation">Височина</string>
     <string name="xr_terrain_links">Връзки</string>
     <string name="xr_terrain_map">3D карта</string>

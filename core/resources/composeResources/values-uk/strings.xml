@@ -2817,6 +2817,7 @@
     <string name="xr_route_row">%1$s · %2$s</string>
     <string name="xr_routes">Трасування маршруту</string>
     <string name="xr_show_in_3d">Показати в 3D</string>
+    <string name="xr_table_download_offer">Завантажити цю область</string>
     <string name="xr_table_gestures">Торкніться поверхні, щоб розмістити. Зводьте пальці для масштабування, перетягуйте для обертання. Торкніться двох міток вузлів, щоб перевірити зв'язок; утримуйте рельєф, щоб спланувати ретранслятор.</string>
     <string name="xr_terrain_buildings">Будівлі</string>
     <string name="xr_terrain_empty">Поки немає вузлів із координатами, тому немає області для показу.</string>

@@ -1860,6 +1860,7 @@
     <!-- XR -->
     <string name="xr_link_clear">Vymazat</string>
     <string name="xr_node_details">Detaily uzlu</string>
+    <string name="xr_table_download_offer">Stáhnout tuto oblast</string>
     <string name="you">Vy</string>
     <string name="zoom_in">Přiblížit</string>
     <string name="zoom_out">Oddálit</string>

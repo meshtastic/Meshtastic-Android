@@ -2649,6 +2649,7 @@
     <string name="xr_relay_details">%1$s のマスト · %2$s MHz と仮定 · 長押しで移動</string>
     <string name="xr_relay_title">ここの中継から %2$d 台中 %1$d 台が見えます</string>
     <string name="xr_route_row">%1$s · %2$s</string>
+    <string name="xr_table_download_offer">このエリアをダウンロード</string>
     <string name="xr_table_gestures">面をタップして配置します。ピンチでサイズ変更、ドラッグで回転します。2 つのノードのラベルをタップするとリンクを確認でき、地形を長押しすると中継を計画できます。</string>
     <string name="xr_terrain_buildings">建物</string>
     <string name="xr_terrain_empty">位置情報のあるノードがまだないため、表示するエリアがありません。</string>

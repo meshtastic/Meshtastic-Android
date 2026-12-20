@@ -936,5 +936,6 @@
     <!-- WRITE -->
     <!-- XR -->
     <string name="xr_link_clear">Limpar</string>
+    <string name="xr_table_download_offer">Transferir esta área</string>
     <string name="you">Você</string>
 </resources>
