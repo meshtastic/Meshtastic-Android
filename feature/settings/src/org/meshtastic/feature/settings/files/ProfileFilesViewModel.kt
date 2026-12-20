@@ -37,14 +37,24 @@ import org.meshtastic.proto.DeviceProfile
 
 private const val PROFILE_TIMEOUT_MS = 10_000L
 
-internal enum class ProfileNotice { READ_FAILED, TOO_LARGE, INVALID, UNSUPPORTED, UNAVAILABLE, PICKER_FAILED, WRITE_FAILED, SAVED }
+internal enum class ProfileNotice {
+    READ_FAILED,
+    TOO_LARGE,
+    INVALID,
+    UNSUPPORTED,
+    UNAVAILABLE,
+    PICKER_FAILED,
+    WRITE_FAILED,
+    SAVED,
+}
 
 internal class ProfileDraft(
     val document: ProfileDocument,
     val fields: JsonObject = document.initial,
     val saved: JsonObject = document.initial,
 ) {
-    val dirty get() = fields != saved
+    val dirty
+        get() = fields != saved
 
     fun edit(field: ProfileField, value: JsonElement?): ProfileDraft {
         val updated = fields.changed(field.path, value)
@@ -63,10 +73,7 @@ internal data class ProfileState(
 /** Only the Save picker callback can consume a validated export. No draft or profile is put into saved state. */
 @ViewModelKey
 @ContributesIntoMap(AppScope::class, binding<ViewModel>())
-class ProfileFilesViewModel(
-    private val files: FileService,
-    private val radio: RadioConfigRepository,
-) : ViewModel() {
+class ProfileFilesViewModel(private val files: FileService, private val radio: RadioConfigRepository) : ViewModel() {
     private val mutableState = MutableStateFlow(ProfileState())
     internal val state = mutableState.asStateFlow()
     private var pendingExport: ByteArray? = null
@@ -80,9 +87,10 @@ class ProfileFilesViewModel(
     internal fun importFile(uri: CommonUri) = load {
         var bytes: ByteArray? = null
         val limit = MAX_PROFILE_BYTES + 1L
-        val read = files.readAtMost(uri, limit) { source ->
-            if (!source.request(limit)) bytes = source.readByteArray()
-        }
+        val read =
+            files.readAtMost(uri, limit) { source ->
+                if (!source.request(limit)) bytes = source.readByteArray()
+            }
         val data = bytes
         when {
             !read -> ProfileState(notice = ProfileNotice.READ_FAILED)
@@ -92,11 +100,15 @@ class ProfileFilesViewModel(
     }
 
     internal fun fromDevice() = load {
-        val profile = withTimeoutOrNull(PROFILE_TIMEOUT_MS) {
-            radio.deviceProfileFlow.first {
-                it.long_name != null || it.short_name != null || it.config?.device != null || it.config?.lora != null
+        val profile =
+            withTimeoutOrNull(PROFILE_TIMEOUT_MS) {
+                radio.deviceProfileFlow.first {
+                    it.long_name != null ||
+                        it.short_name != null ||
+                        it.config?.device != null ||
+                        it.config?.lora != null
+                }
             }
-        }
         if (profile == null) ProfileState(notice = ProfileNotice.UNAVAILABLE) else open(profile)
     }
 
@@ -122,12 +134,14 @@ class ProfileFilesViewModel(
 
     internal fun edit(field: ProfileField, input: String?): Boolean {
         val current = state.value.draft ?: return false
-        return !state.value.busy && safeCatching {
-            val value = input?.let { field.validatedValue(it) }
-            val updated = current.edit(field, value)
-            pendingExport = null
-            mutableState.value = ProfileState(draft = updated)
-        }.isSuccess
+        return !state.value.busy &&
+            safeCatching {
+                val value = input?.let { field.validatedValue(it) }
+                val updated = current.edit(field, value)
+                pendingExport = null
+                mutableState.value = ProfileState(draft = updated)
+            }
+                .isSuccess
     }
 
     internal fun prepareSave(): Boolean {
@@ -149,11 +163,15 @@ class ProfileFilesViewModel(
         mutableState.value = ProfileState(current, busy = true)
         viewModelScope.launch {
             val success = safeCatching { files.write(uri) { it.write(bytes) } }.getOrDefault(false)
-            mutableState.value = if (success) {
-                ProfileState(ProfileDraft(current.document, current.fields, current.fields), notice = ProfileNotice.SAVED)
-            } else {
-                ProfileState(current, notice = ProfileNotice.WRITE_FAILED)
-            }
+            mutableState.value =
+                if (success) {
+                    ProfileState(
+                        ProfileDraft(current.document, current.fields, current.fields),
+                        notice = ProfileNotice.SAVED,
+                    )
+                } else {
+                    ProfileState(current, notice = ProfileNotice.WRITE_FAILED)
+                }
         }
     }
 }

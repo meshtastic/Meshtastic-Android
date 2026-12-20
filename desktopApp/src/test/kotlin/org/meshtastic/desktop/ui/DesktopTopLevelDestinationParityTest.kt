@@ -31,7 +31,7 @@ import kotlin.test.assertFalse
 
 /**
  * Keeps Desktop top-level destinations aligned with Android top-level navigation (Messages, Nodes, Map, Settings,
- * Connect).
+ * Config files, Connect).
  */
 class DesktopTopLevelDestinationParityTest {
 
@@ -45,6 +45,7 @@ class DesktopTopLevelDestinationParityTest {
                 NodesRoute.Nodes::class,
                 MapRoute.Map::class,
                 SettingsRoute.Settings::class,
+                SettingsRoute.ConfigFiles::class,
                 ConnectionsRoute.Connections::class,
             )
 

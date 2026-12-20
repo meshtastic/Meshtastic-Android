@@ -39,14 +39,11 @@ private const val CHANNELS = "channelUrl"
 private const val MAX_CHANNELS = 8
 
 /**
- * A .cfg is a binary DeviceProfile. Use the pinned serializers' names and descriptors for the
- * in-memory form only, including fields omitted from the wire because they have default values.
- * Expand the channel URL so channel settings can be edited without handling a URL containing keys.
+ * A .cfg is a binary DeviceProfile. Use the pinned serializers' names and descriptors for the in-memory form only,
+ * including fields omitted from the wire because they have default values. Expand the channel URL so channel settings
+ * can be edited without handling a URL containing keys.
  */
-internal class ProfileDocument private constructor(
-    private val source: DeviceProfile,
-    val initial: JsonObject,
-) {
+internal class ProfileDocument private constructor(private val source: DeviceProfile, val initial: JsonObject) {
     companion object {
         fun empty(): ProfileDocument = ProfileDocument(DeviceProfile.Builder().build(), JsonObject(emptyMap()))
 
@@ -71,11 +68,12 @@ internal class ProfileDocument private constructor(
         // The installer gives the URL's LoRa section priority. Keep its copy in sync when the
         // radio section changes, unless the user specifically edited the URL's LoRa settings.
         val synced = channels.withRadioSettings(edited, initial[CHANNELS])
-        val url = if (channelFields == initial[CHANNELS] && synced == channels) {
-            source.channel_url
-        } else {
-            synced.getChannelUrl().toString()
-        }
+        val url =
+            if (channelFields == initial[CHANNELS] && synced == channels) {
+                source.channel_url
+            } else {
+                synced.getChannelUrl().toString()
+            }
         return edited.newBuilder().also { it.channel_url = url }.build()
     }
 
@@ -107,10 +105,17 @@ internal class ProfileField(
     val type: SerialDescriptor = DeviceProfileSerializer.descriptor,
     val value: JsonElement? = null,
 ) {
-    val name: String get() = path.lastOrNull().orEmpty()
-    val isList: Boolean get() = type.kind == StructureKind.LIST
-    val isGroup: Boolean get() = type.kind == StructureKind.CLASS || isList
-    val text: String get() = (value as? JsonPrimitive)?.content.orEmpty()
+    val name: String
+        get() = path.lastOrNull().orEmpty()
+
+    val isList: Boolean
+        get() = type.kind == StructureKind.LIST
+
+    val isGroup: Boolean
+        get() = type.kind == StructureKind.CLASS || isList
+
+    val text: String
+        get() = (value as? JsonPrimitive)?.content.orEmpty()
 
     fun children(): List<ProfileField> = if (isList) {
         val array = value as? JsonArray
@@ -123,7 +128,8 @@ internal class ProfileField(
     } else {
         List(type.elementsCount) { index ->
             val key = type.getElementName(index)
-            val descriptor = if (key == CHANNELS) ChannelSetSerializer.descriptor else type.getElementDescriptor(index)
+            val descriptor =
+                if (key == CHANNELS) ChannelSetSerializer.descriptor else type.getElementDescriptor(index)
             ProfileField(path + key, descriptor, value?.jsonObject?.get(key))
         }
     }

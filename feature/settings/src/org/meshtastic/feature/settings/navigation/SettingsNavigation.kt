@@ -61,6 +61,7 @@ import org.meshtastic.feature.settings.appfunctions.AppFunctionsSettingsViewMode
 import org.meshtastic.feature.settings.debugging.DebugScreen
 import org.meshtastic.feature.settings.debugging.DebugViewModel
 import org.meshtastic.feature.settings.di.FeatureSettingsCommonAccessors
+import org.meshtastic.feature.settings.files.ProfileFilesScreen
 import org.meshtastic.feature.settings.filter.FilterSettingsScreen
 import org.meshtastic.feature.settings.filter.FilterSettingsViewModel
 import org.meshtastic.feature.settings.radio.CleanNodeDatabaseScreen
@@ -278,6 +279,8 @@ fun EntryProviderScope<NavKey>.settingsGraph(
     backStack: NavBackStack<NavKey>,
     radioConfigViewModelProvider: @Composable (SettingsRoute.Settings?) -> RadioConfigViewModel,
 ) {
+    entry<SettingsRoute.ConfigFiles> { ProfileFilesScreen() }
+
     entry<SettingsRoute.Settings> { args ->
         val isTabRoot = backStack.firstOrNull() == args
         SettingsScreen(

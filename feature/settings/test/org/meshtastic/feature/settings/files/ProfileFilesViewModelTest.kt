@@ -50,22 +50,36 @@ class ProfileFilesViewModelTest {
     private val editor = ProfileFilesViewModel(files, radio)
     private val source = CommonUri.parse("file:///original.cfg")
     private val target = CommonUri.parse("file:///copy.cfg")
-    private val profile = DeviceProfile.Builder().apply {
-        short_name = "Test"
-        ringtone = "test:d=4,o=5,b=100:c"
-        canned_messages = "One|Two"
-        is_licensed = false
-        config = LocalConfig.Builder().apply {
-            lora = Config.LoRaConfig.Builder().apply { hop_limit = 2 }.build()
-        }.build()
-        module_config = LocalModuleConfig.Builder().apply {
-            mqtt = ModuleConfig.MQTTConfig.Builder().apply { enabled = true }.build()
-        }.build()
-        channel_url = ChannelSet.Builder().apply {
-            settings = listOf(ChannelSettings.Builder().apply { name = "Test" }.build())
-            lora_config = config?.lora
-        }.build().getChannelUrl().toString()
-    }.build()
+    private val profile =
+        DeviceProfile.Builder()
+            .apply {
+                short_name = "Test"
+                ringtone = "test:d=4,o=5,b=100:c"
+                canned_messages = "One|Two"
+                is_licensed = false
+                config =
+                    LocalConfig.Builder()
+                        .apply {
+                            lora = Config.LoRaConfig.Builder().apply { hop_limit = 2 }.build()
+                        }
+                        .build()
+                module_config =
+                    LocalModuleConfig.Builder()
+                        .apply {
+                            mqtt = ModuleConfig.MQTTConfig.Builder().apply { enabled = true }.build()
+                        }
+                        .build()
+                channel_url =
+                    ChannelSet.Builder()
+                        .apply {
+                            settings = listOf(ChannelSettings.Builder().apply { name = "Test" }.build())
+                            lora_config = config?.lora
+                        }
+                        .build()
+                        .getChannelUrl()
+                        .toString()
+            }
+            .build()
 
     @BeforeTest
     fun setup() {
@@ -73,8 +87,7 @@ class ProfileFilesViewModelTest {
         radio.setDeviceProfile(profile)
     }
 
-    @AfterTest
-    fun tearDown() = Dispatchers.resetMain()
+    @AfterTest fun tearDown() = Dispatchers.resetMain()
 
     @Test
     fun importAndEditOnlyWriteOnSave() = runTest(dispatcher) {

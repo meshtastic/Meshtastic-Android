@@ -115,6 +115,8 @@ sealed interface SettingsRoute : Route {
         SettingsRoute,
         Graph
 
+    @Serializable data object ConfigFiles : SettingsRoute
+
     @Serializable data object DeviceConfiguration : SettingsRoute
 
     @Serializable data object ModuleConfiguration : SettingsRoute

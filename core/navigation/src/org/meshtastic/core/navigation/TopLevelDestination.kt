@@ -20,6 +20,7 @@ import androidx.navigation3.runtime.NavKey
 import org.jetbrains.compose.resources.StringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.bottom_nav_settings
+import org.meshtastic.core.resources.config_files
 import org.meshtastic.core.resources.connect
 import org.meshtastic.core.resources.map
 import org.meshtastic.core.resources.messages
@@ -36,6 +37,7 @@ enum class TopLevelDestination(val label: StringResource, val route: Route) {
     Nodes(Res.string.nodes, NodesRoute.Nodes),
     Map(Res.string.map, MapRoute.Map()),
     Settings(Res.string.bottom_nav_settings, SettingsRoute.Settings()),
+    ConfigFiles(Res.string.config_files, SettingsRoute.ConfigFiles),
     Connect(Res.string.connect, ConnectionsRoute.Connections()),
     ;
 

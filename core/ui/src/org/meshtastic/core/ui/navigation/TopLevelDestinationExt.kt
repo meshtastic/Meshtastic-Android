@@ -19,6 +19,7 @@ package org.meshtastic.core.ui.navigation
 import org.jetbrains.compose.resources.DrawableResource
 import org.meshtastic.core.navigation.TopLevelDestination
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.ic_folder_open
 import org.meshtastic.core.resources.ic_forum
 import org.meshtastic.core.resources.ic_map
 import org.meshtastic.core.resources.ic_nodes
@@ -33,5 +34,6 @@ val TopLevelDestination.icon: DrawableResource
             TopLevelDestination.Nodes -> Res.drawable.ic_nodes
             TopLevelDestination.Map -> Res.drawable.ic_map
             TopLevelDestination.Settings -> Res.drawable.ic_settings
+            TopLevelDestination.ConfigFiles -> Res.drawable.ic_folder_open
             TopLevelDestination.Connect -> Res.drawable.ic_wifi
         }

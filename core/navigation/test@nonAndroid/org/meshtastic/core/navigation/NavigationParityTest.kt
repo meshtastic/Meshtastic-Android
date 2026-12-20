@@ -24,7 +24,8 @@ class NavigationParityTest {
 
     @Test
     fun `all top level destinations are defined`() {
-        assertEquals(5, TopLevelDestination.entries.size)
+        assertEquals(6, TopLevelDestination.entries.size)
+        assertEquals(TopLevelDestination.Settings.ordinal + 1, TopLevelDestination.ConfigFiles.ordinal)
     }
 
     @Test
