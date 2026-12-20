@@ -50,7 +50,7 @@ internal fun linkFor(
     val markers = picked.mapNotNull(parts.markers::get)
     if (picked.size != 2 || markers.size != 2) return null
     val (a, b) = markers
-    val profile = linkProfile(ground.geometry, a.node.coordinate, b.node.coordinate, mastOf(a), mastOf(b), frequencyMHz)
+    val profile = linkProfile(ground.geometry, LinkEnd(a.node.coordinate, mastOf(a)), LinkEnd(b.node.coordinate, mastOf(b)), frequencyMHz)
     val glb = linkMeshData(profile)?.let { terrainGlb(it, whitePng(), "image/png") }
     val panel = LinkPanel.draw(a.node.shortName, b.node.shortName, profile, labels)
     val above = Vec3((a.top.x + b.top.x) / 2, max(a.top.y, b.top.y) + PANEL_LIFT, (a.top.z + b.top.z) / 2)

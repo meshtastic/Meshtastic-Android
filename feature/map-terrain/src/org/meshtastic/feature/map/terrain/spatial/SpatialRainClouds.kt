@@ -122,26 +122,19 @@ object SpatialRainClouds {
         var from = plane
         var to = FloatArray(plane.size)
         repeat(BOX_PASSES) {
-            boxPass(from, to, lines = image.height, length = image.width, lineStride = image.width, step = 1, radius)
+            boxPass(from, to, BoxAxis(lines = image.height, length = image.width, lineStride = image.width, step = 1), radius)
             from = to.also { to = from }
         }
         repeat(BOX_PASSES) {
-            boxPass(from, to, lines = image.width, length = image.height, lineStride = 1, step = image.width, radius)
+            boxPass(from, to, BoxAxis(lines = image.width, length = image.height, lineStride = 1, step = image.width), radius)
             from = to.also { to = from }
         }
         return from
     }
 
-    @Suppress("LongParameterList") // one strided pass serves rows and columns
-    private fun boxPass(
-        from: FloatArray,
-        to: FloatArray,
-        lines: Int,
-        length: Int,
-        lineStride: Int,
-        step: Int,
-        radius: Int,
-    ) {
+    /** One strided pass along [axis], so the same code blurs rows and columns. */
+    private fun boxPass(from: FloatArray, to: FloatArray, axis: BoxAxis, radius: Int) {
+        val (lines, length, lineStride, step) = axis
         val window = 2 * radius + 1
         for (line in 0 until lines) {
             val base = line * lineStride
@@ -155,6 +148,9 @@ object SpatialRainClouds {
         }
     }
 }
+
+/** The lines of a blur pass, each [length] samples [step] apart, starting [lineStride] apart. */
+private data class BoxAxis(val lines: Int, val length: Int, val lineStride: Int, val step: Int)
 
 private const val PIXEL_CENTER = 0.5
 private const val BOX_RADIUS_SIGMA_FACTOR = 4

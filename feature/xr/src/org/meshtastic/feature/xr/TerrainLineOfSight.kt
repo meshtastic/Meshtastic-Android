@@ -78,23 +78,22 @@ internal class LinkProfile(
 }
 
 /**
- * The link from [a] to [b] over [geometry]'s ground: the line between antennas [mastA] and [mastB] meters above it,
+ * The link between [from] and [to] over [geometry]'s ground: the line between their antennas, each its mast above it,
  * checked against the ground plus the Earth's bulge (k = 4/3, the usual allowance for radio bending) and the first
  * Fresnel zone at [frequencyMHz].
  *
  * Elevation is sampled once per terrain grid cell (about 50 m on a 10 km table). A ridge narrower than one cell can be
  * missed, so a link may be reported as [LinkVerdict.Clear] even when that ridge obstructs it.
  */
-@Suppress("LongParameterList")
 internal fun linkProfile(
     geometry: SpatialTerrainGeometry,
-    a: LatLon,
-    b: LatLon,
-    mastA: Double,
-    mastB: Double,
+    from: LinkEnd,
+    to: LinkEnd,
     frequencyMHz: Double,
     count: Int = PROFILE_SAMPLES,
 ): LinkProfile {
+    val (a, mastA) = from
+    val (b, mastB) = to
     require(frequencyMHz.isFinite() && frequencyMHz > 0)
     require(count >= 2)
     require(mastA.isFinite() && mastA >= 0 && mastB.isFinite() && mastB >= 0)
@@ -189,7 +188,7 @@ internal fun relayPlan(
     val foot = geometry.surfacePosition(at)
     val top = geometry.transform.position(at, geometry.transform.altitude(foot.y) + mastMeters)
     val links = markers.map {
-        it to linkProfile(geometry, at, it.node.coordinate, mastMeters, mastOf(it), frequencyMHz)
+        it to linkProfile(geometry, LinkEnd(at, mastMeters), LinkEnd(it.node.coordinate, mastOf(it)), frequencyMHz)
     }
     return RelayPlan(foot, top, links)
 }
@@ -252,3 +251,6 @@ private const val BLOCKED_BLUE = 0.28f
 private const val UNKNOWN_RED = 0.65f
 private const val UNKNOWN_GREEN = 0.68f
 private const val UNKNOWN_BLUE = 0.72f
+
+/** One end of a link: where it is and how high its antenna stands above the ground, in meters. */
+internal data class LinkEnd(val coordinate: LatLon, val mastMeters: Double)

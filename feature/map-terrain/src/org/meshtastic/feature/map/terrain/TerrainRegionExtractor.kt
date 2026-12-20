@@ -70,7 +70,6 @@ class TerrainRegionExtractor(
         fun fetchTile(zoom: Int, x: Int, y: Int): ByteArray?
     }
 
-    @Suppress("SuspendFunSwallowedCancellation") // cancellation deletes the partial region, then is rethrown
     fun download(bounds: GeoBounds, maxZoom: Int): Flow<TerrainDownloadState> = flow {
         val globalZoomRange = globalTerrainZooms(maxZoom)
         val regionalZoomRange = regionalTerrainZooms(maxZoom)

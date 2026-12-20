@@ -100,25 +100,22 @@ object MvtDecoder {
         val rings = mutableListOf<MutableList<TileCoord>>()
         var cursor = TileCoord(0, 0)
 
-        @Suppress("detekt:DoubleMutabilityForCollection")
-        var current: MutableList<TileCoord>? = null
-
         for (step in collectDeltaSteps(commands)) {
             when (step.command) {
                 COMMAND_MOVE_TO -> {
                     cursor = TileCoord(cursor.x + step.dx, cursor.y + step.dy)
-                    current = mutableListOf(cursor).also { rings += it }
+                    rings += mutableListOf(cursor)
                 }
 
                 COMMAND_LINE_TO -> {
                     cursor = TileCoord(cursor.x + step.dx, cursor.y + step.dy)
-                    current?.add(cursor)
+                    rings.lastOrNull()?.add(cursor)
                 }
 
                 COMMAND_CLOSE_PATH ->
                     // ClosePath draws an implicit edge back to the ring's start; materialize it so every ring this
                     // decoder returns is already a closed polygon, whether or not the caller re-closes it itself.
-                    current?.let { ring -> if (ring.size > 1) ring.add(ring.first()) }
+                    rings.lastOrNull()?.let { ring -> if (ring.size > 1) ring.add(ring.first()) }
             }
         }
         return rings
