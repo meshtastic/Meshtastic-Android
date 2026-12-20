@@ -23,14 +23,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.math.IntSize2d
 import androidx.xr.runtime.math.Pose
-import androidx.xr.runtime.math.Quaternion
-import androidx.xr.runtime.math.Vector3
 import androidx.xr.scenecore.GltfModelEntity
 import androidx.xr.scenecore.PanelEntity
 import androidx.xr.scenecore.scene
 import kotlinx.coroutines.awaitCancellation
-import org.meshtastic.feature.map.terrain.cinema.CinemaQuat
-import org.meshtastic.feature.map.terrain.spatial.Vec3
 import org.meshtastic.feature.xr.scene.releaseEntity
 import org.meshtastic.feature.xr.scene.rememberPanelViews
 import org.meshtastic.feature.xr.scene.showGltfUntilCancelled
@@ -77,12 +73,6 @@ internal fun RoomPanel(
         }
     }
 }
-
-/** A cinema-frame position and turn as a SceneCore pose. */
-internal fun roomPose(position: Vec3, orientation: CinemaQuat = CinemaQuat.IDENTITY): Pose = Pose(
-    Vector3(position.x, position.y, position.z),
-    Quaternion(orientation.x, orientation.y, orientation.z, orientation.w),
-)
 
 /** A 0.95 m board gets 950 dp, as the wall boards do, so their padding and type read from the seat. */
 private const val ROOM_PANEL_DP_PER_METER = 1000f

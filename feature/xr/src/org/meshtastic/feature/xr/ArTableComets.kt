@@ -21,7 +21,9 @@ import dev.romainguy.kotlin.math.Quaternion
 import io.github.sceneview.math.Position
 import io.github.sceneview.node.Node
 import org.meshtastic.feature.map.terrain.spatial.CometSchedule
-import kotlin.math.sqrt
+import org.meshtastic.feature.map.terrain.spatial.Quat
+import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.NANOS_PER_SECOND
+import org.meshtastic.feature.map.terrain.spatial.Vec3
 
 /** One comet on the phone's table: [CometPath] says where its head is, the frame loop moves [node] there. */
 internal class ArComet(val path: CometPath) {
@@ -37,7 +39,7 @@ internal class ArComet(val path: CometPath) {
             return
         }
         n.position = Position(pose.position.x, pose.position.y, pose.position.z)
-        n.quaternion = towards(pose.direction.x, pose.direction.y, pose.direction.z)
+        n.quaternion = Quat.fromTo(COMET_FORWARD, pose.direction).let { Quaternion(it.x, it.y, it.z, it.w) }
         n.isVisible = true
     }
 }
@@ -77,27 +79,9 @@ internal class CometFlight(parts: TableNodes, private val demo: Boolean) {
     }
 
     private companion object {
-        const val NANOS_PER_SECOND = 1_000_000_000.0
         const val MAX_STEP = 0.1
     }
 }
 
-/** The rotation that turns +z toward (x, y, z), which is the way a comet's mesh points. */
-private fun towards(x: Float, y: Float, z: Float): Quaternion {
-    val length = sqrt(x * x + y * y + z * z)
-    if (length < EPSILON) return Quaternion()
-    val bx = x / length
-    val by = y / length
-    val bz = z / length
-    // Half-way between +z and b: axis +z × b, angle from their dot product.
-    val w = 1f + bz
-    return if (w < EPSILON) {
-        Quaternion(0f, 1f, 0f, 0f)
-    } else {
-        val q = Quaternion(-by, bx, 0f, w)
-        val n = sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w)
-        Quaternion(q.x / n, q.y / n, q.z / n, q.w / n)
-    }
-}
-
-private const val EPSILON = 1e-6f
+/** The way a comet's mesh points. */
+private val COMET_FORWARD = Vec3(0f, 0f, 1f)

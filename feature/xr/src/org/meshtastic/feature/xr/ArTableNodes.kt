@@ -33,6 +33,7 @@ import org.meshtastic.feature.map.terrain.spatial.NodeLayerRefresher
 import org.meshtastic.feature.map.terrain.spatial.SpatialCircle
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
+import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.NANOS_PER_SECOND
 import org.meshtastic.feature.map.terrain.spatial.SpatialWaypointSnapshot
 import java.io.ByteArrayOutputStream
 
@@ -264,4 +265,3 @@ private const val PHONE_CHIP_SCALE = 1.8f
 private const val CHIP_HALF_WIDTH_INDEX = 3
 private const val CHIP_TOP_INDEX = 7
 private const val PNG_QUALITY = 100
-private const val NANOS_PER_SECOND = 1_000_000_000.0

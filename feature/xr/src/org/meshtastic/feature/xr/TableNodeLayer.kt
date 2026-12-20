@@ -42,6 +42,7 @@ import org.meshtastic.feature.map.terrain.spatial.CometSchedule
 import org.meshtastic.feature.map.terrain.spatial.HeardTracker
 import org.meshtastic.feature.map.terrain.spatial.NodeLayerRefresher
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
+import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.NANOS_PER_SECOND
 import org.meshtastic.feature.map.terrain.spatial.SpatialWaypointSnapshot
 import org.meshtastic.feature.map.terrain.spatial.SpatialWheelMotion
 import org.meshtastic.feature.map.terrain.spatial.Vec3
@@ -313,4 +314,3 @@ private fun createComets(
     return CometEntities(TerrainComets(links, nodes.routes.map(::comet)), entities, meshes.values.toList())
 }
 
-private const val NANOS_PER_SECOND = 1_000_000_000.0

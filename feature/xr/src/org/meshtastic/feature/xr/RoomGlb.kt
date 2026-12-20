@@ -20,6 +20,7 @@ import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.roundToInt
+import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.XYZ
 
 /** An image carried inside a glb, with its MIME type. */
 internal class GlbImage(val bytes: ByteArray, val mimeType: String)
@@ -123,7 +124,6 @@ private fun pack(json: String, bin: ByteArray): ByteArray {
 
 private const val ALIGN = 4
 private const val RGBA = 4
-private const val XYZ = 3
 private const val BYTE_MAX = 255f
 private const val ARRAY_BUFFER = 34962
 private const val ELEMENT_ARRAY_BUFFER = 34963

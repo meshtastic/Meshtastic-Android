@@ -45,6 +45,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.meshtastic.core.model.util.onlineTimeThreshold
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
+import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.NANOS_PER_SECOND
 import org.meshtastic.feature.node.showcase.ShowcaseAnchor
 import org.meshtastic.feature.node.showcase.ShowcaseAnchors
 import org.meshtastic.feature.node.showcase.ShowcaseLayout
@@ -191,16 +192,14 @@ private fun rememberRackGlow(nodes: List<SpatialNodeSnapshot>): Map<Int, Float> 
         val heard = Channel<Int>(Channel.UNLIMITED)
         launch { packets.collect { heard.trySend(it.event.from) } }
         while (true) {
-            if (!pulse.active) pulse.heard(heard.receive(), radio, withFrameNanos { it } / NANOS)
-            val now = withFrameNanos { it } / NANOS
+            if (!pulse.active) pulse.heard(heard.receive(), radio, withFrameNanos { it } / NANOS_PER_SECOND)
+            val now = withFrameNanos { it } / NANOS_PER_SECOND
             while (true) pulse.heard(heard.tryReceive().getOrNull() ?: break, radio, now)
             glow = pulse.boosts(now)
         }
     }
     return glow
 }
-
-private const val NANOS = 1e9
 
 private val RACK_TICK = 30.seconds
 private val RACK_SIZE = ShowcasePanelSize(IntSize2d(1400, 450), widthMeters = ShowcaseRoomGeometry.RACK_WIDTH)

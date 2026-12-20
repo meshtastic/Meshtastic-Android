@@ -43,6 +43,7 @@ import org.meshtastic.feature.map.terrain.spatial.Vec3
 import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.tan
+import org.meshtastic.feature.xr.scene.scenePose
 
 /**
  * The nodes in [ground]'s view, nearest first: each at its true bearing from the room's front and its angle above level
@@ -102,7 +103,7 @@ internal fun LookoutMarkers(
         // Turned about +y to face the seat, as the model stand is.
         val facing = Quat.aroundY(atan2(-position.x, -position.z))
         key(first.node.id) {
-            RoomPanel(session, "marker ${first.node.id}", roomPose(position, facing), width, width / 2) {
+            RoomPanel(session, "marker ${first.node.id}", scenePose(position, facing), width, width / 2) {
                 LookoutMarkerLabel(marker.members.map { sightings[it].node.shortName })
             }
         }

@@ -34,6 +34,7 @@ import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoard
 import java.io.File
 import java.io.IOException
+import org.meshtastic.feature.xr.scene.scenePose
 
 /** The anchors in [room]'s `<room>_anchors.json` beside its glb; null when the file is missing or unreadable. */
 internal suspend fun roomAnchors(room: CinemaRoom): CinemaAnchors? = withContext(ioDispatcher) {
@@ -64,7 +65,7 @@ internal fun CinemaScrollBoards(session: Session, room: CinemaRoom, content: @Co
             RoomPanel(
                 session,
                 "scroll ${board.key}",
-                roomPose(pose.position, pose.orientation),
+                scenePose(pose.position, pose.orientation),
                 pose.width,
                 pose.height,
             ) {

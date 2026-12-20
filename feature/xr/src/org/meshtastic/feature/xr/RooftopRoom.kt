@@ -35,7 +35,6 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.xr_room_show_rooftop
 import org.meshtastic.core.resources.xr_room_show_tower
 import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors
-import org.meshtastic.feature.map.terrain.cinema.CinemaQuat
 import org.meshtastic.feature.map.terrain.cinema.CityFootprint
 import org.meshtastic.feature.map.terrain.cinema.Rooftop
 import org.meshtastic.feature.map.terrain.cinema.RooftopCity
@@ -43,8 +42,10 @@ import org.meshtastic.feature.map.terrain.cinema.RooftopSite
 import org.meshtastic.feature.map.terrain.cinema.RooftopSites
 import org.meshtastic.feature.map.terrain.cinema.SkyDeck
 import org.meshtastic.feature.map.terrain.spatial.LatLon
+import org.meshtastic.feature.map.terrain.spatial.Quat
+import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.DEG
 import org.meshtastic.feature.map.terrain.spatial.Vec3
-import kotlin.math.PI
+import org.meshtastic.feature.xr.scene.scenePose
 
 /**
  * The city rooftop ([skyDeck] false) or the sky deck: the city round the tallest building in the downloaded basemap,
@@ -71,8 +72,8 @@ internal fun RooftopRoom(session: Session, skyDeck: Boolean, terrain: RoomTerrai
         }
     val (site, glb) = city ?: return
     // The room's front faces a sky deck's way out; turned about +y, a bearing f east of north lands on -z.
-    val turn = CinemaQuat.aroundY(((site.facing ?: 0.0) * DEG).toFloat())
-    RoomModel(session, glb, "city", roomPose(Vec3(0f, CinemaAnchors.SEATED_EYE_HEIGHT, 0f), turn))
+    val turn = Quat.aroundY(((site.facing ?: 0.0) * DEG).toFloat())
+    RoomModel(session, glb, "city", scenePose(Vec3(0f, CinemaAnchors.SEATED_EYE_HEIGHT, 0f), turn))
 }
 
 /** Show Rooftop on the rooftop, Show Tower on the sky deck: opens the 3D map on the building. */
@@ -117,8 +118,6 @@ private suspend fun cityRound(
 
 private fun CityFootprint.middle(): LatLon =
     LatLon(outline.sumOf { it.latitude } / outline.size, outline.sumOf { it.longitude } / outline.size)
-
-private const val DEG = PI / 180
 
 /** The site the city rooftop or sky deck stands on now, for Show Rooftop and Show Tower. */
 internal object RooftopRooms {

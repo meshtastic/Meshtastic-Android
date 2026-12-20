@@ -38,11 +38,13 @@ import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.feature.map.terrain.cinema.CinemaEarthSide
 import org.meshtastic.feature.map.terrain.cinema.CinemaOrbit
 import org.meshtastic.feature.map.terrain.cinema.CinemaOrbitSettings
-import org.meshtastic.feature.map.terrain.cinema.CinemaQuat
+import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.NANOS_PER_SECOND
+import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.XYZ
 import org.meshtastic.feature.xr.scene.loadGltfOrNull
 import org.meshtastic.feature.xr.scene.releaseEntity
 import java.io.ByteArrayOutputStream
 import java.io.File
+import org.meshtastic.feature.xr.scene.toQuaternion
 
 /**
  * Earth outside the space station's cupola, to scale: the ground lit by the room's light, city lights glowing on the
@@ -155,14 +157,10 @@ private fun Bitmap.png(): ByteArray {
     return out.toByteArray()
 }
 
-private fun CinemaQuat.toQuaternion() = Quaternion(x, y, z, w)
-
 private const val GROUND = "ground"
 private const val LIGHTS = "lights"
 private const val CLOUDS = "clouds"
 private const val PNG = "image/png"
-private const val NANOS_PER_SECOND = 1e9
-private const val XYZ = 3
 private const val RGBA = 4
 private const val BYTE = 0xFF
 private const val CLOUD_WHITE = 245

@@ -34,6 +34,7 @@ import org.meshtastic.core.ui.board.traceRouteBoardState
 import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoard
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoardPose
+import org.meshtastic.feature.xr.scene.scenePose
 
 /**
  * The live boards on [room]'s walls while it is the environment, each a panel on its anchor from the room's
@@ -101,6 +102,6 @@ private val SCROLL_ROOMS = setOf(CinemaRoomKind.HAM_SHACK, CinemaRoomKind.CASTLE
 /** [content] on a panel the size of [pose]'s board, standing on it in the activity space. */
 @Composable
 private fun BoardPanel(session: Session, board: WallBoard, pose: CinemaBoardPose, content: @Composable () -> Unit) {
-    val at = remember(pose) { roomPose(pose.position, pose.orientation) }
+    val at = remember(pose) { scenePose(pose.position, pose.orientation) }
     RoomPanel(session, board.name, at, pose.width, pose.height, content = content)
 }

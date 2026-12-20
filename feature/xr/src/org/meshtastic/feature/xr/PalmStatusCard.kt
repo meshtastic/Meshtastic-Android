@@ -63,8 +63,6 @@ import androidx.xr.runtime.Session
 import androidx.xr.runtime.SessionConfigureSuccess
 import androidx.xr.runtime.math.IntSize2d
 import androidx.xr.runtime.math.Pose
-import androidx.xr.runtime.math.Quaternion
-import androidx.xr.runtime.math.Vector3
 import androidx.xr.scenecore.PanelEntity
 import androidx.xr.scenecore.scene
 import co.touchlab.kermit.Logger
@@ -84,6 +82,9 @@ import org.meshtastic.core.resources.xr_cinema_leave
 import org.meshtastic.feature.map.terrain.spatial.Vec3
 import org.meshtastic.feature.xr.scene.releaseEntity
 import org.meshtastic.feature.xr.scene.rememberPanelViews
+import org.meshtastic.feature.xr.scene.scenePose
+import org.meshtastic.feature.xr.scene.toQuat
+import org.meshtastic.feature.xr.scene.toVec3
 import kotlin.math.roundToInt
 
 private const val HAND_TRACKING_PERMISSION = "android.permission.HAND_TRACKING"
@@ -253,7 +254,7 @@ private fun trackedHands(session: Session, context: Context): List<Hand>? {
 private fun palmCardPose(session: Session, hand: Hand.State, up: BooleanArray, index: Int): Pose? {
     val joint = hand.handJoints[HandJointType.PALM]?.takeIf { hand.trackingState == TrackingState.TRACKING }
     val palm = joint?.translation?.toVec3()
-    val rotation = joint?.rotation?.let { Quat(it.x, it.y, it.z, it.w) }
+    val rotation = joint?.rotation?.toQuat()
     if (palm == null || rotation == null) {
         up[index] = false
         return null
@@ -263,11 +264,7 @@ private fun palmCardPose(session: Session, hand: Hand.State, up: BooleanArray, i
     return PalmPose.cardPose(palm, viewer)
         .takeIf { up[index] }
         ?.let { card ->
-            val inPerception =
-                Pose(
-                    Vector3(card.position.x, card.position.y, card.position.z),
-                    Quaternion(card.rotation.x, card.rotation.y, card.rotation.z, card.rotation.w),
-                )
+            val inPerception = scenePose(card.position, card.rotation)
             session.scene.perceptionSpace.transformPoseTo(inPerception, session.scene.activitySpace)
         }
 }
@@ -278,8 +275,6 @@ private fun headPosition(session: Session): Vec3? {
     val device = ArDevice.getInstance(session).state.value
     return device.devicePose.translation.takeIf { device.trackingState == TrackingState.TRACKING }?.toVec3()
 }
-
-private fun Vector3.toVec3() = Vec3(x, y, z)
 
 /** The card's face: the radio's name, its link and battery, and the unread messages, in type sized for a palm. */
 @Composable

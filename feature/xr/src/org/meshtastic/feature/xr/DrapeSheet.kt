@@ -27,6 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.withContext
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
+import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.XYZ
 import org.meshtastic.feature.xr.scene.loadGltfOrNull
 import org.meshtastic.feature.xr.scene.releaseEntity
 import java.io.ByteArrayOutputStream
@@ -92,7 +93,6 @@ internal fun blended(glb: ByteArray): ByteArray {
     return text.replaceFirst(MASK, replacement).toByteArray(Charsets.ISO_8859_1)
 }
 
-private const val XYZ = 3
 private const val UV = 2
 private const val RGBA = 4
 private const val MASK = "\"alphaMode\":\"MASK\",\"alphaCutoff\":0.5,"

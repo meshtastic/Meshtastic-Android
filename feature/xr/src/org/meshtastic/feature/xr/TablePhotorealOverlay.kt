@@ -35,7 +35,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.xr.compose.platform.LocalSession
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.math.Pose
-import androidx.xr.runtime.math.Quaternion
 import androidx.xr.runtime.math.Vector3
 import androidx.xr.scenecore.Entity
 import androidx.xr.scenecore.GltfModel
@@ -68,6 +67,7 @@ import org.meshtastic.feature.map.terrain.tiles3d.tableTargetError
 import org.meshtastic.feature.map.terrain.tiles3d.tileCachePolicy
 import org.meshtastic.feature.xr.scene.loadGltfOrNull
 import org.meshtastic.feature.xr.scene.releaseEntity
+import org.meshtastic.feature.xr.scene.toQuaternion
 import org.meshtastic.feature.xr.table.Photoreal
 import org.meshtastic.feature.xr.table.PhotorealCache
 import meshtasticandroid.feature.xr.generated.resources.Res as XrRes
@@ -162,9 +162,7 @@ private fun PhotorealTiles(
             val pose =
                 Pose(
                     placement.translation.let { Vector3(it[0].toFloat(), it[1].toFloat(), it[2].toFloat()) },
-                    placement.rotation.let {
-                        Quaternion(it[0].toFloat(), it[1].toFloat(), it[2].toFloat(), it.last().toFloat())
-                    },
+                    placement.orientation.toQuaternion(),
                 )
             val tiles = runCatching { loader.load(region, transform.diskRadius * 2.0) }
             tiles.exceptionOrNull()?.let { if (it is CancellationException) throw it }

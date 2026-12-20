@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.xr
 
+import org.meshtastic.feature.map.terrain.spatial.Quat
 import org.meshtastic.feature.map.terrain.spatial.Vec3
 import org.meshtastic.feature.map.terrain.spatial.dot
 import org.meshtastic.feature.map.terrain.spatial.minus
@@ -24,9 +25,6 @@ import kotlin.math.PI
 import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.cos
-
-/** The shared rotation, under the name this package's callers use. */
-internal typealias Quat = org.meshtastic.feature.map.terrain.spatial.Quat
 
 /** Where the palm card sits and which way it faces. */
 internal data class PalmCardPose(val position: Vec3, val rotation: Quat)

@@ -47,6 +47,7 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialPacketEvent
 import org.meshtastic.feature.map.terrain.spatial.SpatialPulse
 import org.meshtastic.feature.map.terrain.spatial.SpatialTraffic
 import org.meshtastic.feature.map.terrain.spatial.SpatialTrafficScene
+import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.NANOS_PER_SECOND
 import org.meshtastic.feature.map.terrain.spatial.Vec3
 
 /** A packet the radio heard live, with where its sender and the connected radio stand when they have positions. */
@@ -217,7 +218,6 @@ private fun Vec3.toVector() = Vector3(x, y, z)
 /** The least time between two traffic cues, so a busy mesh is a pulse now and then rather than a din. */
 internal const val TRAFFIC_CUE_GAP_SECONDS = 2.0
 
-private const val NANOS_PER_SECOND = 1_000_000_000.0
 private const val PULSE_RADIUS = 0.006f
 private const val PULSE_LIFT = 0.01f
 private val PULSE_COLOR = Rgb(r = 0.55f, g = 0.95f, b = 1f)

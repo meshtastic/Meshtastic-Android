@@ -117,17 +117,7 @@ object Photoreal {
 }
 
 /** A tile's pose on the table: [translation] xyz, [orientation] as a unit rotation, and a uniform [scale]. */
-class TilePlacement(val translation: DoubleArray, val orientation: Quat, val scale: Double) {
-    /** [orientation] as x, y, z, w, for callers not yet moved to it. */
-    val rotation: DoubleArray
-        get() =
-            doubleArrayOf(
-                orientation.x.toDouble(),
-                orientation.y.toDouble(),
-                orientation.z.toDouble(),
-                orientation.w.toDouble(),
-            )
-}
+class TilePlacement(val translation: DoubleArray, val orientation: Quat, val scale: Double)
 
 /**
  * Tile bytes kept in memory only as long as each response's [TileCachePolicy] allows; the Map Tiles policies forbid
