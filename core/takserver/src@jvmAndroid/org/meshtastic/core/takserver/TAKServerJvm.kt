@@ -27,11 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.repository.TakCertificateStore
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -66,12 +62,11 @@ private const val TLS_HANDSHAKE_TIMEOUT_MS = 10_000
  */
 internal class TAKServerJvm(
     private val dispatchers: CoroutineDispatchers,
-    private val certificateManager: TakCertificateManager,
+    val certificateManager: TakCertificateManager,
     private val port: Int = DEFAULT_TAK_PORT,
-) : TAKServer {
+) {
 
-    private var serverSocket: ServerSocket? = null
-    private val restartMutex = Mutex()
+    @Volatile private var serverSocket: ServerSocket? = null
 
     @Volatile private var running = false
     private var serverScope: CoroutineScope? = null
@@ -85,46 +80,40 @@ internal class TAKServerJvm(
      */
     private val pendingSockets = mutableSetOf<Socket>()
 
-    override val connectionCount: StateFlow<Int>
+    val connectionCount: StateFlow<Int>
         field: MutableStateFlow<Int> = MutableStateFlow(0)
 
-    override val rejectedConnectionCount: StateFlow<Int>
+    val rejectedConnectionCount: StateFlow<Int>
         field: MutableStateFlow<Int> = MutableStateFlow(0)
 
     /** The port the listener is bound to, or null when not running. Lets tests bind port 0 and discover the result. */
     internal val boundPort: Int?
         get() = serverSocket?.localPort?.takeIf { it > 0 }
 
-    override var onMessage: ((CoTMessage, TAKClientInfo?) -> Unit)? = null
-    override var onClientConnected: (() -> Unit)? = null
+    var onMessage: ((CoTMessage, TAKClientInfo?) -> Unit)? = null
+    var onClientConnected: (() -> Unit)? = null
 
-    override suspend fun start(scope: CoroutineScope): Result<Unit> {
+    // The coordinator already loaded the identity on IO and serializes binds with teardown.
+    fun start(scope: CoroutineScope, identity: TakCertificateManager.Loaded, enabled: () -> Boolean): Result<Unit> {
         if (running) {
             Logger.w { "TAK Server already running on port $port" }
             return Result.success(Unit)
         }
 
         return try {
-            // Key generation on first start can take a few seconds (three RSA-2048 keys); keep it off Main.
-            val sslContext = withContext(dispatchers.io) { certificateManager.getOrCreate().sslContext }
-            serverScope = scope
-
-            // Bind on the IO dispatcher — bind() can briefly block.
-            val boundSocket =
-                withContext(dispatchers.io) {
-                    val factory = sslContext.serverSocketFactory
-                    // Use the address-specific overload so we bind to loopback only.
-                    val loopback = InetAddress.getByName("127.0.0.1")
-                    val tls = factory.createServerSocket(port, SERVER_SOCKET_BACKLOG, loopback) as SSLServerSocket
-                    configureTlsServerSocket(tls)
-                    tls
-                }
+            val factory = identity.sslContext.serverSocketFactory
+            val loopback = InetAddress.getByName("127.0.0.1")
+            check(enabled()) { "TAK start superseded" }
+            val boundSocket = factory.createServerSocket(port, SERVER_SOCKET_BACKLOG, loopback) as SSLServerSocket
             serverSocket = boundSocket
+            configureTlsServerSocket(boundSocket)
+            check(enabled()) { "TAK start superseded during bind" }
+            serverScope = scope
             running = true
             rejectedConnectionCount.value = 0
             Logger.i { "TAK Server listening on 127.0.0.1:${boundSocket.localPort} (TLS, mTLS enforced)" }
 
-            acceptJob = scope.launch(dispatchers.io) { acceptLoop() }
+            acceptJob = scope.launch(dispatchers.io) { acceptLoop(boundSocket, scope, enabled) }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -152,13 +141,14 @@ internal class TAKServerJvm(
         tls.reuseAddress = true
     }
 
-    private suspend fun acceptLoop() {
-        val scope = serverScope ?: return
-        while (running && scope.coroutineIsActive) {
+    private suspend fun acceptLoop(bound: ServerSocket, scope: CoroutineScope, enabled: () -> Boolean) {
+        while (serverSocket === bound && scope.coroutineIsActive && enabled()) {
             try {
-                val clientSocket = withContext(dispatchers.io) { serverSocket?.accept() }
-                if (clientSocket != null) {
-                    handleConnection(clientSocket)
+                val clientSocket = bound.accept()
+                if (enabled() && serverSocket === bound) {
+                    handleConnection(clientSocket, scope, bound)
+                } else {
+                    clientSocket.close()
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -172,8 +162,7 @@ internal class TAKServerJvm(
         }
     }
 
-    private fun handleConnection(clientSocket: Socket) {
-        val scope = serverScope ?: return
+    private fun handleConnection(clientSocket: Socket, scope: CoroutineScope, bound: ServerSocket) {
         val endpoint = clientSocket.remoteSocketAddress?.toString() ?: "unknown"
 
         if (clientSocket.inetAddress?.isLoopbackAddress != true) {
@@ -197,15 +186,24 @@ internal class TAKServerJvm(
                 ioDispatcher = dispatchers.io,
             )
 
-        connectionsLock.withLock { pendingSockets += clientSocket }
+        connectionsLock.withLock {
+            if (!running || serverSocket !== bound) {
+                connection.close()
+                return
+            }
+            pendingSockets += clientSocket
+        }
         // Launch on IO so socket reads/writes don't queue behind CPU work on Default
         scope.launch(dispatchers.io) {
             // Completing the handshake here (not on the accept loop) keeps a slow or hostile client from
             // stalling accepts, and lets us reject anything but our own issued client certificate.
             val accepted = verifyIssuedClient(clientSocket, endpoint)
-            connectionsLock.withLock { pendingSockets -= clientSocket }
-            if (!accepted) return@launch
             connectionsLock.withLock {
+                // A stop or rebind may have removed this pending handshake in the meantime.
+                if (!pendingSockets.remove(clientSocket) || !accepted) {
+                    connection.close()
+                    return@launch
+                }
                 connections[connectionId] = connection
                 connectionCount.value = connections.size
                 // An issued client getting in means the current package is in use, so the re-import notice is stale.
@@ -227,7 +225,7 @@ internal class TAKServerJvm(
                 val tls = clientSocket as SSLSocket
                 tls.soTimeout = TLS_HANDSHAKE_TIMEOUT_MS
                 tls.startHandshake()
-                val issued = certificateManager.isIssuedClient(tls.session.peerCertificates.firstOrNull())
+                val issued = certificateManager.authorizeClient(tls.session.peerCertificates.firstOrNull())
                 // TAKClientConnection reads block indefinitely between keepalives; restore the default.
                 if (issued) tls.soTimeout = 0
                 issued
@@ -244,44 +242,6 @@ internal class TAKServerJvm(
         }
         return accepted
     }
-
-    override val certificates: TakCertificateProvider =
-        object : TakCertificateProvider {
-            override suspend fun dataPackageCredentials(): TakDataPackageCredentials? = try {
-                withContext(dispatchers.io) {
-                    val material = certificateManager.getOrCreate().material
-                    TakDataPackageCredentials(
-                        clientP12 = material.clientP12,
-                        truststoreP12 = material.truststoreP12,
-                        password = material.password,
-                    )
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Logger.e(e) { "TAK: could not load certificates for the data package" }
-                null
-            }
-
-            override suspend fun regenerate(): Result<Unit> = restartMutex.withLock {
-                try {
-                    withContext(dispatchers.io) { certificateManager.regenerate() }
-                    // A running listener still holds the old SSLContext (and old client sessions): rebind on the
-                    // same scope so the new identity takes effect immediately.
-                    val scope = serverScope
-                    if (running && scope != null) {
-                        stop()
-                        start(scope).getOrThrow()
-                    }
-                    Result.success(Unit)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Logger.e(e) { "TAK: certificate regeneration failed" }
-                    Result.failure(e)
-                }
-            }
-        }
 
     private fun handleConnectionEvent(connectionId: String, event: TAKConnectionEvent) {
         when (event) {
@@ -321,7 +281,7 @@ internal class TAKServerJvm(
         }
     }
 
-    override fun stop() {
+    fun stop() {
         running = false
         acceptJob?.cancel()
         acceptJob = null
@@ -352,7 +312,7 @@ internal class TAKServerJvm(
         Logger.i { "TAK Server stopped" }
     }
 
-    override suspend fun broadcast(cotMessage: CoTMessage) {
+    fun broadcast(cotMessage: CoTMessage) {
         val currentConnections = connectionsLock.withLock { connections.values.toList() }
         if (currentConnections.isEmpty()) {
             Logger.d { "broadcast ${cotMessage.type}: no TAK clients connected, dropping" }
@@ -369,7 +329,7 @@ internal class TAKServerJvm(
         }
     }
 
-    override suspend fun broadcastRawXml(xml: String) {
+    fun broadcastRawXml(xml: String) {
         val currentConnections = connectionsLock.withLock { connections.values.toList() }
         if (currentConnections.isEmpty()) return
         Logger.d { "broadcastRawXml to ${currentConnections.size} TAK client(s)" }
@@ -383,17 +343,5 @@ internal class TAKServerJvm(
         }
     }
 
-    override suspend fun hasConnections(): Boolean = connectionsLock.withLock { connections.isNotEmpty() }
+    fun hasConnections(): Boolean = connectionsLock.withLock { connections.isNotEmpty() }
 }
-
-/**
- * `actual` factory for the KMP `expect fun createTAKServer` declared in `commonMain`. Both the Desktop JVM target and
- * the Android target share this source set, so both run the same JSSE-based TLS listener backed by the per-install PKI
- * kept in [certificateStore].
- */
-actual fun createTAKServer(
-    dispatchers: CoroutineDispatchers,
-    certificateStore: TakCertificateStore,
-    port: Int,
-): TAKServer =
-    TAKServerJvm(dispatchers = dispatchers, certificateManager = TakCertificateManager(certificateStore), port = port)

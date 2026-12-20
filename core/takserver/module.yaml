@@ -36,6 +36,7 @@ dependencies:
 dependencies@jvmAndroid:
   - $libs.bouncycastle.bcprov
   - $libs.bouncycastle.bcpkix
+  - $libs.ktor.http.cio
 
 test-dependencies:
   - //core/testing

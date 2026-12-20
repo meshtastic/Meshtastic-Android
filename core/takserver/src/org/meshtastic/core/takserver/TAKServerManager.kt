@@ -36,11 +36,16 @@ data class InboundCoTMessage(val cotMessage: CoTMessage, val clientInfo: TAKClie
 
 interface TAKServerManager {
     val isSupported: Boolean
+
+    /** CoT availability. A secondary listener can fail independently and set [martiDegraded]. */
     val isRunning: StateFlow<Boolean>
     val isStarting: StateFlow<Boolean>
     val connectionCount: StateFlow<Int>
     val rejectedConnectionCount: StateFlow<Int>
     val hasStartError: StateFlow<Boolean>
+
+    /** True when configured HTTPS discovery is unavailable while CoT remains operational. */
+    val martiDegraded: StateFlow<Boolean>
     val inboundMessages: SharedFlow<InboundCoTMessage>
 
     /**
@@ -62,16 +67,26 @@ interface TAKServerManager {
     fun broadcastRawXml(xml: String)
 }
 
+/** Socket state can change during certificate rotation without a manager start or stop. */
+internal interface TransportStatus {
+    val cotRunning: StateFlow<Boolean>
+    val hasTransportError: StateFlow<Boolean>
+    val martiDegraded: StateFlow<Boolean>
+}
+
 internal class TAKServerManagerImpl(private val takServer: TAKServer) : TAKServerManager {
 
     private var scope: CoroutineScope? = null
 
+    // Guards queued manager work and callback installation before TAKServer.start is invoked.
+    // The transport owner alone controls socket generations and certificate replacement.
     @Volatile private var startGeneration = 0L
 
     override val isSupported = takServer.isSupported
 
+    private val transport = takServer as? TransportStatus
     private val _isRunning = MutableStateFlow(false)
-    override val isRunning: StateFlow<Boolean> = _isRunning.asStateFlow()
+    override val isRunning: StateFlow<Boolean> = transport?.cotRunning ?: _isRunning.asStateFlow()
 
     private val _isStarting = MutableStateFlow(false)
     override val isStarting: StateFlow<Boolean> = _isStarting.asStateFlow()
@@ -81,7 +96,9 @@ internal class TAKServerManagerImpl(private val takServer: TAKServer) : TAKServe
     override val rejectedConnectionCount: StateFlow<Int> = takServer.rejectedConnectionCount
 
     private val _hasStartError = MutableStateFlow(false)
-    override val hasStartError: StateFlow<Boolean> = _hasStartError.asStateFlow()
+    override val hasStartError: StateFlow<Boolean> = transport?.hasTransportError ?: _hasStartError.asStateFlow()
+
+    override val martiDegraded: StateFlow<Boolean> = transport?.martiDegraded ?: MutableStateFlow(false)
 
     private val _inboundMessages = MutableSharedFlow<InboundCoTMessage>(extraBufferCapacity = 64)
     override val inboundMessages: SharedFlow<InboundCoTMessage> = _inboundMessages.asSharedFlow()
@@ -105,7 +122,7 @@ internal class TAKServerManagerImpl(private val takServer: TAKServer) : TAKServe
 
     override fun start(scope: CoroutineScope) {
         if (!isSupported) return
-        if (_isRunning.value || _isStarting.value) {
+        if (isRunning.value || _isStarting.value) {
             Logger.w { "TAKServerManager already running" }
             return
         }
@@ -116,7 +133,7 @@ internal class TAKServerManagerImpl(private val takServer: TAKServer) : TAKServe
         // overwrite the active scope without actually restarting the server.
         this.scope = scope
 
-        scope.launch {
+        val startup = scope.launch {
             lifecycleMutex.withLock {
                 if (generation != startGeneration) return@withLock
                 // Wire up inbound message handler BEFORE starting so no messages are lost.
@@ -145,11 +162,18 @@ internal class TAKServerManagerImpl(private val takServer: TAKServer) : TAKServe
                 } else {
                     _hasStartError.value = true
                     Logger.e(result.exceptionOrNull()) { "Failed to start TAK Server" }
-                    // Clear both callbacks if start failed so we don't hold a reference unnecessarily
-                    takServer.onMessage = null
-                    takServer.onClientConnected = null
+                    // A coordinator can recover via certificate rotation without calling manager.start again.
+                    // It owns these callbacks for the enabled interval, until explicit stop.
+                    if (transport == null) {
+                        takServer.onMessage = null
+                        takServer.onClientConnected = null
+                    }
                 }
             }
+        }
+        // A cancelled start may never enter its launch block or reach the normal result path.
+        startup.invokeOnCompletion { cause ->
+            if (cause != null && generation == startGeneration) _isStarting.value = false
         }
     }
 
@@ -170,13 +194,14 @@ internal class TAKServerManagerImpl(private val takServer: TAKServer) : TAKServe
     }
 
     override fun broadcast(cotMessage: CoTMessage) {
-        if (!_isRunning.value) return
+        if (!isRunning.value) return
         scope?.launch {
-            if (takServer.hasConnections()) {
-                takServer.broadcast(cotMessage)
-            } else {
-                // No TAK clients connected — queue for delivery when one reconnects
-                offlineQueueMutex.withLock {
+            // Serialize the connection check with enqueue and drain. A reconnect cannot drain
+            // an empty queue between observing no clients and enqueuing the message.
+            offlineQueueMutex.withLock {
+                if (takServer.hasConnections()) {
+                    takServer.broadcast(cotMessage)
+                } else {
                     // Evict expired entries
                     val cutoff = Clock.System.now() - OFFLINE_QUEUE_TTL
                     while (offlineQueue.isNotEmpty() && offlineQueue.first().enqueuedAt < cutoff) {
@@ -193,7 +218,7 @@ internal class TAKServerManagerImpl(private val takServer: TAKServer) : TAKServe
     }
 
     override fun broadcastRawXml(xml: String) {
-        if (!_isRunning.value) return
+        if (!isRunning.value) return
         scope?.launch { takServer.broadcastRawXml(xml) }
     }
 
@@ -202,9 +227,11 @@ internal class TAKServerManagerImpl(private val takServer: TAKServer) : TAKServe
      * (Connected event).
      */
     internal fun drainOfflineQueue() {
-        if (!_isRunning.value) return
+        // The authenticated connection is already registered when this callback fires.
+        // The owner may still be publishing readiness or starting the secondary listener.
         scope?.launch {
             val messages = offlineQueueMutex.withLock {
+                if (!takServer.hasConnections()) return@launch
                 val cutoff = Clock.System.now() - OFFLINE_QUEUE_TTL
                 val valid = offlineQueue.filter { it.enqueuedAt >= cutoff }.map { it.cotMessage }
                 offlineQueue.clear()
