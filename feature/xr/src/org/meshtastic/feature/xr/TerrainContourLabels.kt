@@ -50,9 +50,18 @@ internal class ContourLabelMetrics(
 ) {
     companion object {
         /** For a round table of [diskRadius]: a printed map's proportions, the numbers small beside the ground. */
-        fun forTable(diskRadius: Float): ContourLabelMetrics {
+        fun forTable(diskRadius: Float, grow: Float = 1f): ContourLabelMetrics {
             val unit = 2 * diskRadius / 2048
-            return ContourLabelMetrics(30 * unit, 16 * unit, 6 * unit, 640 * unit, 140 * unit)
+            return ContourLabelMetrics(30 * unit * grow, 16 * unit * grow, 6 * unit, 640 * unit, 140 * unit * grow)
+        }
+
+        /**
+         * How much to grow the labels of a table [tableMeters] across, seen from [viewingMeters], so they follow the
+         * user's [fontScale] and never read below 14 dp: the factor [forTable] takes.
+         */
+        fun grow(tableMeters: Float, viewingMeters: Float, fontScale: Float): Float {
+            val glyph = forTable(1f).height / 2 * tableMeters
+            return labelScale(glyph, viewingMeters, fontScale)
         }
     }
 }

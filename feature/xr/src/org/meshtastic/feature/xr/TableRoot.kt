@@ -179,10 +179,9 @@ fun SpatialTerrainMap(
  */
 @Composable
 private fun rememberTakenCircle(nodes: List<SpatialNodeSnapshot>, focusPoint: RooftopFocus?): SpatialCircle? {
-    // A plain holder, not state: the request arrives as a parameter, so nothing needs to observe this write.
-    val last = remember { arrayOfNulls<LatLon>(1) }
-    focusPoint?.let { last[0] = it.center }
-    val lastPoint = last[0]
+    var kept by remember { mutableStateOf<LatLon?>(null) }
+    val lastPoint = focusPoint?.center ?: kept
+    LaunchedEffect(focusPoint) { focusPoint?.let { kept = it.center } }
     return remember(nodes.isNotEmpty(), lastPoint.takeIf { nodes.isEmpty() }) {
         SpatialMapArea.meshCircle(withLocalAnchor(nodes))
             ?: lastPoint?.let { SpatialCircle(it.latitude, it.longitude, FOCUS_POINT_RADIUS_METERS) }
