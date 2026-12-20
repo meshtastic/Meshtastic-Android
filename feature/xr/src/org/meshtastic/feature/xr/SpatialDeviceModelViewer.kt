@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.xr
 
+import org.meshtastic.feature.xr.di.rememberXrAccessors
 import android.content.Context
 import android.graphics.drawable.BitmapDrawable
 import android.view.GestureDetector
@@ -168,8 +169,9 @@ private fun DeviceModelInSpace(session: Session, shown: InSpaceModel, actions: I
     }
     var failed by remember { mutableStateOf(false) }
     var device by remember { mutableStateOf<GltfModelEntity?>(null) }
-    val onStand by CinemaModelStand.open.collectAsStateWithLifecycle()
-    val zoom by CinemaModelStand.zoom.collectAsStateWithLifecycle()
+    val stand = rememberXrAccessors().cinemaModelStand
+    val onStand by stand.open.collectAsStateWithLifecycle()
+    val zoom by stand.zoom.collectAsStateWithLifecycle()
     if (LocalSpatialCapabilities.current.isContent3dEnabled) {
         LaunchedEffect(session, glb, onStand) {
             failed = false
@@ -368,8 +370,9 @@ private fun InSpaceChrome(shown: InSpaceModel, actions: InSpaceActions, failed: 
                 }
                 onScreenInput?.let { ScreenButtons(userButton, onEvent = { eventCode -> it(eventCode, 0, 0) }) }
                 if (onStand) {
-                    val zoom by CinemaModelStand.zoom.collectAsStateWithLifecycle()
-                    CinemaModelStandSize(zoom, onZoomChange = { CinemaModelStand.zoom.value = it })
+                    val stand = rememberXrAccessors().cinemaModelStand
+                    val zoom by stand.zoom.collectAsStateWithLifecycle()
+                    CinemaModelStandSize(zoom, onZoomChange = { stand.zoom.value = it })
                 }
                 notice?.let {
                     Text(
@@ -433,7 +436,7 @@ private fun besidePanel(session: Session, model: GltfModel): GltfModelEntity {
 
 /** The model on the cinema's stand, in the floor-origin activity space, which is in meters as the model is. */
 private fun standEntity(session: Session, model: GltfModel): GltfModelEntity =
-    GltfModelEntity.create(session, model, CinemaModelStand.pose(), session.scene.activitySpace)
+    GltfModelEntity.create(session, model, cinemaStandPose(), session.scene.activitySpace)
 
 private const val MODEL_NAME = "device"
 private const val BANANA_NAME = "banana"

@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.xr
 
+import org.meshtastic.feature.xr.di.rememberXrAccessors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.xr.runtime.Session
@@ -34,9 +35,10 @@ internal fun CinemaRoomScene(
     inputs: SpatialShellInputs,
     boardContent: @Composable (CinemaBoard) -> Unit = {},
 ) {
+    val stand = rememberXrAccessors().cinemaModelStand
     DisposableEffect(room != null) {
-        CinemaModelStand.open.value = room != null
-        onDispose { CinemaModelStand.open.value = false }
+        stand.open.value = room != null
+        onDispose { stand.open.value = false }
     }
     room ?: return
     val kind = cinemaRoomKind(room.name)

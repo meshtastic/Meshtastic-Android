@@ -25,6 +25,7 @@ import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.repository.SpatialAnchorPrefs
 import org.meshtastic.feature.xr.CinemaBoardsSource
+import org.meshtastic.feature.xr.CinemaModelStand
 import org.meshtastic.feature.xr.PalmStatusSource
 import org.meshtastic.feature.xr.PassthroughStep
 import org.meshtastic.feature.xr.PhotorealFeed
@@ -51,6 +52,7 @@ interface FeatureXrAccessors {
     val rooftopRooms: RooftopRooms
     val xrSpace: XrSpace
     val passthroughStep: PassthroughStep
+    val cinemaModelStand: CinemaModelStand
 }
 
 /** The app's injected dispatchers, for the XR composables' background work. */
