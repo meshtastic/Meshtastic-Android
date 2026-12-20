@@ -16,14 +16,17 @@
  */
 package org.meshtastic.feature.map.terrain
 
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.seconds
 
 class TerrariumTileDecodeTest {
 
     @Test
-    fun `a lossless WebP tile decodes to its Terrarium elevations in row order`() {
+    fun `a lossless WebP tile decodes to its Terrarium elevations in row order`() = runTest(timeout = 30.seconds) {
+        awaitSkia()
         val tile = decodeTerrariumTile(TWO_BY_TWO_WEBP)
 
         assertEquals(2, tile.width)

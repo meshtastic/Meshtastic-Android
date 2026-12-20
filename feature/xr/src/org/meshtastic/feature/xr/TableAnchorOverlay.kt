@@ -83,7 +83,7 @@ private class DeskState {
         launchDrop(scope) { desk.drop() }
     }
 
-    private fun launchDrop(scope: CoroutineScope, drop: suspend () -> Boolean) {
+    private fun launchDrop(scope: CoroutineScope, drop: suspend () -> Unit) {
         busy = true
         tried = true
         scope.launch {

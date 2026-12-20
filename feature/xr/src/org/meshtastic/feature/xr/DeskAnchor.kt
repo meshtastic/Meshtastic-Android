@@ -233,9 +233,7 @@ class DeskAnchor(
     }
 
     private fun release(made: AnchorSpace) {
-        val anchor = made.anchor
-        made.dispose()
-        anchor?.detach()
+        made.anchor?.detach()
     }
 }
 
