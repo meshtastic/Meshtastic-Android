@@ -22,7 +22,6 @@ import android.os.Looper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.xr.compose.platform.LocalSession
@@ -37,6 +36,7 @@ import androidx.xr.scenecore.GltfModelEntity
 import androidx.xr.scenecore.scene
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.awaitCancellation
 import meshtasticandroid.feature.xr.generated.resources.Res
 import java.util.concurrent.Executor
 import java.util.function.Consumer
@@ -48,24 +48,25 @@ import java.util.function.Consumer
 @Composable
 internal fun ChirpyCompanion(unreadMessages: UnreadMessages?) {
     val session = LocalSession.current ?: return
-    val model by produceState<GltfModel?>(null, session) { value = loadChirpy(session) }
-    val loaded = model ?: return
     val unread by rememberUpdatedState(unreadMessages)
-    // Made and released inside the effect, so an abandoned composition never holds the entity.
-    LaunchedEffect(session, loaded) {
-        val panel = session.scene.mainPanelEntity
-        val perch = chirpyPerch(panel.size.width)
-        val pose = Pose(Vector3(perch.x, perch.y, perch.z), Quaternion.fromEulerAngles(0f, CHIRPY_TURN_DEGREES, 0f))
-        val entity = GltfModelEntity.create(session, loaded, pose, panel)
-        val director = ChirpyDirector(entity, ValueAnimator.areAnimatorsEnabled())
+    LaunchedEffect(session) {
+        val model = loadChirpy(session) ?: return@LaunchedEffect
+        var entity: GltfModelEntity? = null
+        var director: ChirpyDirector? = null
         try {
-            director.react(ChirpyEvent.FullSpaceOpened)
+            val panel = session.scene.mainPanelEntity
+            val perch = chirpyPerch(panel.size.width)
+            val pose = Pose(Vector3(perch.x, perch.y, perch.z), Quaternion.fromEulerAngles(0f, CHIRPY_TURN_DEGREES, 0f))
+            val placed = GltfModelEntity.create(session, model, pose, panel).also { entity = it }
+            val cues = ChirpyDirector(placed, ValueAnimator.areAnimatorsEnabled()).also { director = it }
+            cues.react(ChirpyEvent.FullSpaceOpened)
             val tracker = UnreadCueTracker()
-            snapshotFlow { unread }.collect { if (tracker.cue(it) != null) director.react(ChirpyEvent.MessageArrived) }
+            snapshotFlow { unread }.collect { if (tracker.cue(it) != null) cues.react(ChirpyEvent.MessageArrived) }
+            awaitCancellation()
         } finally {
-            director.close()
-            entity.dispose()
-            loaded.close()
+            director?.close()
+            entity?.dispose()
+            model.close()
         }
     }
 }
