@@ -43,6 +43,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharedFlow
@@ -198,6 +199,9 @@ private object SessionQrCodes {
             } finally {
                 configureForQr(session, prior)
             }
+        } else {
+            // A completed flow would stay cached for the session; staying open lets the next subscription retry.
+            awaitCancellation()
         }
     }
 }

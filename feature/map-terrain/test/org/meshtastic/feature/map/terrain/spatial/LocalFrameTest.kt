@@ -60,6 +60,17 @@ class LocalFrameTest {
     fun `zooming on a node across 180 degrees keeps it in view`() {
         val peer = LatLon(0.0, -179.99)
         val full = assertNotNull(SpatialCircle.around(listOf(LatLon(0.0, 179.99), peer)))
-        assertTrue(SpatialZoom.circle(full, zoom = 4.0, center = peer).contains(peer))
+        val zoomed = SpatialZoom.circle(full, zoom = 4.0, center = peer)
+        // Zoom 4 is clamped to the 1 km floor: 1,280.2 m / 1,000 m.
+        assertEquals(1_000.0, zoomed.radiusMeters, absoluteTolerance = 1e-6)
+        assertTrue(zoomed.contains(peer))
+    }
+
+    @Test
+    fun `a zoomed circle pulled toward the pole keeps its rim inside the full circle`() {
+        val full = SpatialCircle(latitude = 70.0, longitude = 0.0, radiusMeters = 100_000.0)
+        val zoomed = SpatialZoom.circle(full, zoom = 4.0, center = LatLon(71.0, 0.0))
+        val eastRim = LatLon(zoomed.latitude, zoomed.longitude + zoomed.radiusMeters / zoomed.metersPerDegreeLongitude)
+        assertTrue(full.localFrame.of(eastRim).length <= full.radiusMeters + 1.0)
     }
 }

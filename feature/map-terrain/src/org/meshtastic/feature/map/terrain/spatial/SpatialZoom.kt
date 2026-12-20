@@ -17,6 +17,7 @@
 package org.meshtastic.feature.map.terrain.spatial
 
 import org.meshtastic.core.common.util.Geodesy
+import kotlin.math.cos
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
@@ -74,8 +75,13 @@ object SpatialZoom {
         val east = offset.east
         val north = offset.north
         val distance = sqrt(east * east + north * north)
-        val room = full.radiusMeters - radius
-        val factor = if (distance > room && distance > 0) room / distance else 1.0
+        fun pull(room: Double) = if (distance > room && distance > 0) room / distance else 1.0
+        // The returned circle measures its rim at its own latitude; poleward of the full center a degree of longitude
+        // is
+        // shorter, so its rim reaches further in the full frame and the room shrinks to keep it inside.
+        val shifted = full.latitude + north * pull(full.radiusMeters - radius) / Geodesy.METERS_PER_DEGREE_LATITUDE
+        val stretch = max(1.0, cos(full.latitude * SpatialUnits.DEG) / cos(shifted * SpatialUnits.DEG))
+        val factor = pull(full.radiusMeters - radius * stretch)
         return SpatialCircle(
             full.latitude + north * factor / Geodesy.METERS_PER_DEGREE_LATITUDE,
             LocalFrame.wrappedDegrees(full.longitude + east * factor / full.metersPerDegreeLongitude),

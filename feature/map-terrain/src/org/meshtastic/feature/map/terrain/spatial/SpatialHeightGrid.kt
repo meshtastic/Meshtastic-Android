@@ -263,7 +263,10 @@ class SpatialHeightGrid(
             val size = TerrainSampling.TILE_SIZE
             val z = plan.samplingZoom
             val bounds = frame.bounds
-            val longitudes = List(plan.columns) { bounds.west + (bounds.east - bounds.west) * it / (plan.columns - 1) }
+            val longitudes =
+                List(plan.columns) {
+                    LocalFrame.wrappedDegrees(bounds.west + (bounds.east - bounds.west) * it / (plan.columns - 1))
+                }
             val latitudes = List(plan.rows) { bounds.north - (bounds.north - bounds.south) * it / (plan.rows - 1) }
             // tilePixel is separable: x/px depend on longitude only, y/py on latitude only.
             val columnPixels = longitudes.map { TerrainSampling.tilePixel(frame.centerLatitude, it, z, size) }
