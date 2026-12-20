@@ -31,7 +31,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,21 +90,31 @@ internal fun LookoutRoom(
     if (unavailable) {
         LookoutUnavailable(session)
     } else {
-        LookoutStage(session, terrain, nodes) { unavailable = true }
+        LookoutStage(session, terrain, nodes)
     }
 }
 
 @Composable
-private fun LookoutStage(
-    session: Session,
-    terrain: RoomTerrain,
-    nodes: List<SpatialNodeSnapshot>,
-    onUnavailable: () -> Unit,
-) {
+private fun LookoutStage(session: Session, terrain: RoomTerrain, nodes: List<SpatialNodeSnapshot>) {
     val sites by LookoutRooms.sites.collectAsState()
     val index by LookoutRooms.index.collectAsState()
     val site = sites.getOrNull(index) ?: return
-    val failed by rememberUpdatedState(onUnavailable)
+    var failed by remember(terrain) { mutableStateOf<LookoutSite?>(null) }
+    if (failed == site) {
+        LookoutUnavailable(session)
+    } else {
+        LookoutSiteGround(session, site, terrain, nodes) { failed = site }
+    }
+}
+
+@Composable
+private fun LookoutSiteGround(
+    session: Session,
+    site: LookoutSite,
+    terrain: RoomTerrain,
+    nodes: List<SpatialNodeSnapshot>,
+    onFailed: () -> Unit,
+) {
     val ground by
         produceState<LookoutGround?>(null, site, terrain) {
             value = null
@@ -117,7 +126,7 @@ private fun LookoutStage(
                     }
                 }
                     .getOrElse {
-                        failed()
+                        onFailed()
                         null
                     }
         }

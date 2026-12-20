@@ -44,8 +44,8 @@ class LookoutSightingsTest {
     private val site = LatLon(0.0, 0.0)
 
     // A ground 100 m below the eye everywhere, out to 20 km.
-    private fun ground(facing: Double?) = LookoutGround(
-        site = LookoutSite(site, 0f, LookoutSiteKind.COAST, facing),
+    private fun ground(facing: Double?, at: LatLon = site) = LookoutGround(
+        site = LookoutSite(at, 0f, LookoutSiteKind.COAST, facing),
         eye = 100.0,
         elevations = FloatArray(1),
         distances = doubleArrayOf(20.0, 20_000.0),
@@ -80,6 +80,16 @@ class LookoutSightingsTest {
         // atan(100 / 1000) = 5.71 degrees, plus the curve: 1000² / (2 · 7450000) = 0.067 m more drop.
         val seen = lookoutSightings(ground(facing = 0.0), listOf(nodeAt(1, 1_000.0, 0.0)), LookoutSampler(NoTiles))
         assertTrue(abs(seen.single().point.elevation + 5.714) < 0.01)
+    }
+
+    @Test
+    fun `a node 2 km east across the antimeridian is seen due east`() = runTest(timeout = 10.seconds) {
+        // 0.02 degrees of longitude at the equator is 0.02 * 111320 = 2226 m.
+        val ground = ground(facing = 0.0, at = LatLon(0.0, 179.99))
+        val node = SpatialNodeSnapshot(id = 1, coordinate = LatLon(0.0, -179.99))
+        val seen = lookoutSightings(ground, listOf(node), LookoutSampler(NoTiles)).single()
+        assertTrue(abs(seen.distance - 2_226.4) < 1)
+        assertTrue(abs(seen.point.azimuth - 90) < 0.1)
     }
 
     @Test

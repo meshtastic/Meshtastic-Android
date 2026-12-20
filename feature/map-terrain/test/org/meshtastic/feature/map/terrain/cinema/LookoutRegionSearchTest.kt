@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.runTest
 import org.meshtastic.feature.map.terrain.ElevationTile
 import org.meshtastic.feature.map.terrain.GeoBounds
 import org.meshtastic.feature.map.terrain.spatial.ElevationTileSource
+import org.meshtastic.feature.map.terrain.spatial.LatLon
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.seconds
@@ -43,10 +44,39 @@ class LookoutRegionSearchTest {
     fun `two far apart regions are scanned without the ground between them`() = runTest(timeout = 10.seconds) {
         val west = GeoBounds(south = 40.0, west = -120.0, north = 40.2, east = -119.8)
         val east = GeoBounds(south = 40.0, west = -80.0, north = 40.2, east = -79.8)
-        val source = Recording()
-        DownloadedRegions.summits(listOf(west, east), source)
-        DownloadedRegions.headlands(listOf(west, east), source)
-        assertEquals(setOf(170, 171, 284, 285), source.columns)
+        val summits = Recording()
+        val headlands = Recording()
+        DownloadedRegions.summits(listOf(west, east), summits)
+        DownloadedRegions.headlands(listOf(west, east), headlands)
+        assertEquals(setOf(170, 171, 284, 285), summits.columns)
+        assertEquals(setOf(170, 171, 284, 285), headlands.columns)
+    }
+
+    @Test
+    fun `sites 2 km apart across the antimeridian keep the lookout spacing`() {
+        // 0.02 degrees of longitude at the equator is 0.02 * 111320 = 2226 m, inside the 3 km spacing.
+        val west = LookoutSite(LatLon(0.0, 179.99), 500f, LookoutSiteKind.SUMMIT)
+        val east = LookoutSite(LatLon(0.0, -179.99), 400f, LookoutSiteKind.SUMMIT)
+        assertEquals(listOf(west), DownloadedRegions.spaced(listOf(west, east)))
+    }
+
+    @Test
+    fun `a rooftop two overlapping regions both find is offered once`() = runTest(timeout = 10.seconds) {
+        val region = GeoBounds(south = 40.0, west = -120.0, north = 40.2, east = -119.8)
+        val tower =
+            CityFootprint(
+                outline =
+                listOf(
+                    LatLon(40.1, -119.9),
+                    LatLon(40.1, -119.89974),
+                    LatLon(40.1002, -119.89974),
+                    LatLon(40.1002, -119.9),
+                ),
+                heightMeters = 100.0,
+            )
+        val search = DownloadedRegions.rooftops(listOf(region, region), center = null) { _, _ -> listOf(tower) }
+        assertEquals(1, search?.tallest?.size)
+        assertEquals(1, search?.neighbors?.size)
     }
 
     @Test

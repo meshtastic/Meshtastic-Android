@@ -32,6 +32,7 @@ import androidx.xr.runtime.Session
 import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors
 import org.meshtastic.feature.map.terrain.cinema.CinemaQuat
+import org.meshtastic.feature.map.terrain.cinema.DownloadedRegions
 import org.meshtastic.feature.map.terrain.cinema.LookoutCardPlacement
 import org.meshtastic.feature.map.terrain.cinema.LookoutMarkerGrouping
 import org.meshtastic.feature.map.terrain.cinema.LookoutMarkerGrouping.ViewPoint
@@ -62,7 +63,7 @@ internal suspend fun lookoutSightings(
     return nodes
         .mapNotNull { node ->
             val north = (node.coordinate.latitude - site.latitude) * perLatitude
-            val east = (node.coordinate.longitude - site.longitude) * perLongitude
+            val east = DownloadedRegions.wrappedDegrees(node.coordinate.longitude - site.longitude) * perLongitude
             val distance = hypot(north, east)
             if (distance > outer || distance < LookoutView.INNER_RADIUS) return@mapNotNull null
             val bearing = atan2(east, north) * DEGREES
