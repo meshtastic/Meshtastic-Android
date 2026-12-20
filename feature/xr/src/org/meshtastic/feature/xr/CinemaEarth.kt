@@ -97,9 +97,9 @@ private suspend fun place(
 private class EarthParts(val ground: ByteArray, val clouds: ByteArray?, val air: ByteArray?)
 
 private fun earthParts(dir: File, side: CinemaEarthSide): EarthParts? {
-    val ground = File(dir, "$PREFIX$GROUND.png").takeIf { it.isFile }?.readBytes() ?: return null
-    val lights = File(dir, "$PREFIX$LIGHTS.png").takeIf { side == CinemaEarthSide.NIGHT && it.isFile }?.readBytes()
-    val cover = File(dir, "$PREFIX$CLOUDS.png").takeIf { it.isFile }?.readBytes()
+    val ground = CinemaRoomFiles.earth(dir, GROUND).takeIf { it.isFile }?.readBytes() ?: return null
+    val lights = CinemaRoomFiles.earth(dir, LIGHTS).takeIf { side == CinemaEarthSide.NIGHT && it.isFile }?.readBytes()
+    val cover = CinemaRoomFiles.earth(dir, CLOUDS).takeIf { it.isFile }?.readBytes()
     val globe = sphereMesh(CinemaOrbit.globeRadius)
     val groundGlb =
         roomGlb(globe, RoomMaterial(base = GlbImage(ground, PNG), emissive = lights?.let { GlbImage(it, PNG) }))
@@ -157,7 +157,6 @@ private fun Bitmap.png(): ByteArray {
 
 private fun CinemaQuat.toQuaternion() = Quaternion(x, y, z, w)
 
-private const val PREFIX = "space_earth_"
 private const val GROUND = "ground"
 private const val LIGHTS = "lights"
 private const val CLOUDS = "clouds"

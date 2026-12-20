@@ -37,7 +37,7 @@ import java.io.IOException
 
 /** The anchors in [room]'s `<room>_anchors.json` beside its glb; null when the file is missing or unreadable. */
 internal suspend fun roomAnchors(room: CinemaRoom): CinemaAnchors? = withContext(ioDispatcher) {
-    File(room.geometry.parentFile, "${room.name}$ANCHORS_SUFFIX").let(::readOrNull)?.let(CinemaAnchors::parse)
+    CinemaRoomFiles.anchors(room).let(::readOrNull)?.let(CinemaAnchors::parse)
 }
 
 /** [file]'s text; null when it is missing or cannot be read. */
@@ -75,4 +75,3 @@ internal fun CinemaScrollBoards(session: Session, room: CinemaRoom, content: @Co
 }
 
 private val SCROLL_BOARDS = listOf(CinemaBoard.TeamStatus, CinemaBoard.TraceRoute, CinemaBoard.NodeStatus)
-private const val ANCHORS_SUFFIX = "_anchors.json"

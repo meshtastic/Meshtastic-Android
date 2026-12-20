@@ -81,7 +81,7 @@ internal fun LookoutRoom(
     LaunchedEffect(kind, terrain) {
         LookoutRooms.sites.value = emptyList()
         LookoutRooms.index.value = 0
-        val file = File(context.cacheDir, "cinema_${kind.name.lowercase()}.txt")
+        val file = CinemaRoomFiles.lookoutSites(context.cacheDir, kind.name.lowercase())
         LookoutRooms.sites.value =
             terrainResult { findSites(kind, terrain, file) }
                 .getOrElse {

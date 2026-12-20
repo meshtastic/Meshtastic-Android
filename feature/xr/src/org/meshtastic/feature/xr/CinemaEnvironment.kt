@@ -42,14 +42,10 @@ import org.meshtastic.feature.xr.scene.loadGltfOrNull
 import java.io.File
 
 /** Where the app keeps its cinema rooms. */
-internal fun cinemaDir(context: Context): File = File(context.filesDir, CINEMA_DIR)
+internal fun cinemaDir(context: Context): File = CinemaRoomFiles.dir(context)
 
 /** The rooms in [dir], each a `<name>.glb` beside its `<name>_ibl.zip`, by name. */
-internal fun cinemaRooms(dir: File): List<CinemaRoom> = dir.listFiles { file -> file.extension == "glb" }
-    .orEmpty()
-    .map { CinemaRoom(it.nameWithoutExtension, it, File(it.parentFile, "${it.nameWithoutExtension}$IBL_SUFFIX")) }
-    .filter { it.lighting.isFile }
-    .sortedBy { it.name }
+internal fun cinemaRooms(dir: File): List<CinemaRoom> = CinemaRoomFiles.rooms(dir)
 
 /** Steps to the next of [count] rooms on each tap; after the last, [NO_ROOM] returns to the system environment. */
 @Composable
@@ -106,8 +102,6 @@ private suspend fun <T> load(name: String, create: suspend () -> T): T? = try {
     null
 }
 
-private const val CINEMA_DIR = "cinema"
-private const val IBL_SUFFIX = "_ibl.zip"
 
 /** A cinema room: its near-field glb and the cmgen IBL zip made from its seat. */
 internal data class CinemaRoom(val name: String, val geometry: File, val lighting: File)
