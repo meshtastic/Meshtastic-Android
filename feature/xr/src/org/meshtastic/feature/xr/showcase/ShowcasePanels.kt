@@ -51,10 +51,10 @@ import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.xr_showcase_brought_to_you_by
 import org.meshtastic.core.resources.xr_showcase_rack_description
-import org.meshtastic.feature.map.terrain.spatial.NodeActivityGlow
 import org.meshtastic.core.ui.showcase.ShowcasePose
 import org.meshtastic.core.ui.showcase.ShowcaseRackGrid
 import org.meshtastic.core.ui.showcase.ShowcaseRoomGeometry
+import org.meshtastic.feature.map.terrain.spatial.NodeActivityGlow
 import org.meshtastic.feature.xr.scene.releaseEntity
 import org.meshtastic.feature.xr.scene.rememberPanelViews
 

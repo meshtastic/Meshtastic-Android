@@ -16,10 +16,6 @@
  */
 package org.meshtastic.feature.xr
 
-import org.meshtastic.feature.xr.di.rememberXrAccessors
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.SingleIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -35,6 +31,9 @@ import androidx.xr.compose.platform.LocalSession
 import androidx.xr.compose.platform.LocalSpatialCapabilities
 import androidx.xr.scenecore.SpatialEnvironment
 import androidx.xr.scenecore.scene
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
@@ -44,6 +43,7 @@ import org.meshtastic.core.resources.xr_audit_passthrough_off
 import org.meshtastic.core.resources.xr_audit_passthrough_system
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Visibility
+import org.meshtastic.feature.xr.di.rememberXrAccessors
 
 /**
  * Steps passthrough from the system's choice to dimmed to hidden and back, for the orbiter. Draws nothing where the

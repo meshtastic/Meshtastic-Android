@@ -16,10 +16,6 @@
  */
 package org.meshtastic.feature.xr
 
-import org.meshtastic.feature.xr.di.rememberXrAccessors
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.SingleIn
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -33,6 +29,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.xr.compose.platform.LocalSession
 import androidx.xr.compose.platform.LocalSpatialCapabilities
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.navigation.DockedPanels
 import org.meshtastic.core.navigation.NotificationDeepLinks
@@ -40,6 +39,7 @@ import org.meshtastic.core.navigation.PanelHost
 import org.meshtastic.core.navigation.PanelTarget
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.xr_panel_open_map
+import org.meshtastic.feature.xr.di.rememberXrAccessors
 
 /** Full Space docks every screen; Home Space opens chat in the bubble activity and the rest in the window activity. */
 fun placementFor(target: PanelTarget, fullSpace: Boolean): PanelPlacement = when {

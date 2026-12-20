@@ -224,10 +224,11 @@ internal object TerrainContours {
                 val lo = min(p, q)
                 val hi = max(p, q)
                 val t = ((level - altitudes[lo]) / (altitudes[hi] - altitudes[lo])).toFloat()
-                ends += FloatArray(VECTOR_COMPONENTS) {
-                    val from = positions[lo * VECTOR_COMPONENTS + it]
-                    from + (positions[hi * VECTOR_COMPONENTS + it] - from) * t
-                }
+                ends +=
+                    FloatArray(VECTOR_COMPONENTS) {
+                        val from = positions[lo * VECTOR_COMPONENTS + it]
+                        from + (positions[hi * VECTOR_COMPONENTS + it] - from) * t
+                    }
                 edges += lo.toLong() * altitudes.size + hi
             }
             return if (ends.size == 2) Piece(ends[0], ends[1], normal(triangle), edges.toLongArray()) else null

@@ -16,7 +16,6 @@
  */
 package org.meshtastic.feature.xr
 
-import org.meshtastic.feature.map.terrain.spatial.terrainHit
 import org.meshtastic.feature.map.terrain.GeoBounds
 import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.map.terrain.spatial.SpatialFrame
@@ -25,6 +24,7 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialModelTransform
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
 import org.meshtastic.feature.map.terrain.spatial.Vec3
+import org.meshtastic.feature.map.terrain.spatial.terrainHit
 import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals

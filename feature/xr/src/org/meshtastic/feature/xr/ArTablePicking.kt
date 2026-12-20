@@ -16,7 +16,6 @@
  */
 package org.meshtastic.feature.xr
 
-import org.meshtastic.feature.map.terrain.spatial.terrainHit
 import android.graphics.Bitmap
 import android.opengl.Matrix
 import androidx.compose.ui.unit.IntSize
@@ -32,6 +31,7 @@ import kotlinx.coroutines.ensureActive
 import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
 import org.meshtastic.feature.map.terrain.spatial.Vec3
+import org.meshtastic.feature.map.terrain.spatial.terrainHit
 import kotlin.math.max
 
 /** A link being checked: its rod on the ground, its side view over the middle. */

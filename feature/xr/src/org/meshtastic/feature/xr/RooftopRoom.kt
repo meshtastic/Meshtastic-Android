@@ -16,10 +16,6 @@
  */
 package org.meshtastic.feature.xr
 
-import org.meshtastic.feature.xr.di.rememberXrAccessors
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.SingleIn
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
@@ -30,6 +26,9 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.xr.runtime.Session
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,6 +48,7 @@ import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.map.terrain.spatial.Quat
 import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.DEG
 import org.meshtastic.feature.map.terrain.spatial.Vec3
+import org.meshtastic.feature.xr.di.rememberXrAccessors
 import org.meshtastic.feature.xr.di.rememberXrDispatchers
 import org.meshtastic.feature.xr.scene.scenePose
 

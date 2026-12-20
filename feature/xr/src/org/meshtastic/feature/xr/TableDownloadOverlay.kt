@@ -16,10 +16,6 @@
  */
 package org.meshtastic.feature.xr
 
-import org.meshtastic.feature.xr.di.rememberXrAccessors
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.SingleIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,6 +24,9 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.compose.resources.stringResource
@@ -38,6 +37,7 @@ import org.meshtastic.core.resources.xr_table_download_offer
 import org.meshtastic.core.resources.xr_table_download_progress
 import org.meshtastic.feature.map.terrain.GeoBounds
 import org.meshtastic.feature.map.terrain.spatial.SpatialCircle
+import org.meshtastic.feature.xr.di.rememberXrAccessors
 import org.meshtastic.feature.xr.table.TableDownloadChip
 import org.meshtastic.feature.xr.table.TableDownloadPlan
 import org.meshtastic.feature.xr.table.TableDownloadProgress

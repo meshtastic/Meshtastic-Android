@@ -16,7 +16,6 @@
  */
 package org.meshtastic.feature.xr
 
-import org.meshtastic.feature.xr.di.rememberXrAccessors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +33,7 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialCoverageOpacity
 import org.meshtastic.feature.map.terrain.spatial.SpatialCoverageTexture
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
 import org.meshtastic.feature.map.terrain.spatial.SpatialWeatherRadar
+import org.meshtastic.feature.xr.di.rememberXrAccessors
 import org.meshtastic.feature.xr.di.rememberXrDispatchers
 import org.meshtastic.feature.xr.table.TableWeatherRules
 

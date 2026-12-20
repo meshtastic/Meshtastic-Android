@@ -64,4 +64,3 @@ fun Modifier.chirpyTaps(onToggle: () -> Unit): Modifier = pointerInput(onToggle)
 }
 
 private const val CHIRPY_TAPS = 7
-

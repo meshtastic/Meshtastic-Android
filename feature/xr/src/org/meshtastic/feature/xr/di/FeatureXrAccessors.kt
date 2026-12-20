@@ -60,5 +60,4 @@ internal fun rememberXrDispatchers(): CoroutineDispatchers = remember {
 }
 
 /** The XR graph entry points, resolved once per composition. */
-@Composable
-internal fun rememberXrAccessors(): FeatureXrAccessors = remember { graphAccessor<FeatureXrAccessors>() }
+@Composable internal fun rememberXrAccessors(): FeatureXrAccessors = remember { graphAccessor<FeatureXrAccessors>() }

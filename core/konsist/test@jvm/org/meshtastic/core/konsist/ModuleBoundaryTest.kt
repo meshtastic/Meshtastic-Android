@@ -28,8 +28,8 @@ class ModuleBoundaryTest {
 
     /**
      * The MapLibre renderer draws feature:map's shared map model and map-terrain's elevation tiles. Coverage samples
-     * the same elevation tiles and computes the estimate feature:map's Site Planner form describes. The XR scenes
-     * build the terrain table from map-terrain's spatial model.
+     * the same elevation tiles and computes the estimate feature:map's Site Planner form describes. The XR scenes build
+     * the terrain table from map-terrain's spatial model.
      */
     private val allowedFeatureImports =
         mapOf(

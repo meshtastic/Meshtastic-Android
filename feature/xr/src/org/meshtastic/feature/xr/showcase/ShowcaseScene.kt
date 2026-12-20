@@ -36,13 +36,13 @@ import androidx.xr.scenecore.SpatialCapability
 import androidx.xr.scenecore.scene
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.model.DeviceLink
-import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import org.meshtastic.core.ui.showcase.ShowcaseModelCardState
 import org.meshtastic.core.ui.showcase.ShowcasePose
 import org.meshtastic.core.ui.showcase.ShowcaseRoomGeometry
 import org.meshtastic.core.ui.showcase.ShowcaseVec3
-import org.meshtastic.feature.xr.passthroughOpacity
+import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import org.meshtastic.feature.xr.di.rememberXrAccessors
+import org.meshtastic.feature.xr.passthroughOpacity
 import org.meshtastic.feature.xr.rememberSceneUnderstandingGrant
 import kotlin.math.PI
 

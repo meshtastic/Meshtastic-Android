@@ -42,8 +42,8 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberModelLoader
 import org.meshtastic.core.common.util.safeCatching
-import org.meshtastic.core.ui.devicemodel.toBitmap
 import org.meshtastic.core.ui.devicemodel.GlbBounds
+import org.meshtastic.core.ui.devicemodel.toBitmap
 import org.meshtastic.sdk.DisplayImage
 import java.nio.ByteBuffer
 import io.github.sceneview.node.ImageNode as ImageNodeImpl

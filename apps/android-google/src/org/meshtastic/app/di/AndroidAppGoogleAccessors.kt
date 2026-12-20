@@ -16,7 +16,6 @@
  */
 package org.meshtastic.app.di
 
-import org.meshtastic.feature.xr.PhotorealFeed
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesTo
 import org.meshtastic.app.ai.appfunctions.AppFunctionStateSync
@@ -28,6 +27,7 @@ import org.meshtastic.app.xr.TableDownloadHost
 import org.meshtastic.app.xr.TableWeatherHost
 import org.meshtastic.app.xr.TerrainKeeperHost
 import org.meshtastic.app.xr.TrafficHost
+import org.meshtastic.feature.xr.PhotorealFeed
 
 /** Bindings read by google-flavor Android services, which the graph does not construct. */
 @ContributesTo(AppScope::class)

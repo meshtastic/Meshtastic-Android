@@ -73,6 +73,11 @@ import org.meshtastic.core.resources.device_model_user_button
 import org.meshtastic.core.resources.mirror_back
 import org.meshtastic.core.resources.mirror_hint_select_touch
 import org.meshtastic.core.resources.select
+import org.meshtastic.core.ui.devicemodel.BananaForScale
+import org.meshtastic.core.ui.devicemodel.BananaToggle
+import org.meshtastic.core.ui.devicemodel.GlbBounds
+import org.meshtastic.core.ui.devicemodel.chirpyTaps
+import org.meshtastic.core.ui.devicemodel.toBitmap
 import org.meshtastic.core.ui.icon.ArrowBack
 import org.meshtastic.core.ui.icon.Check
 import org.meshtastic.core.ui.icon.Close
@@ -86,11 +91,6 @@ import org.meshtastic.core.ui.input.toDevicePixel
 import org.meshtastic.core.ui.input.userPressIsButton
 import org.meshtastic.core.ui.util.DeviceModelArViewer
 import org.meshtastic.feature.map.terrain.cinema.CinemaModelStandLayout
-import org.meshtastic.core.ui.devicemodel.BananaToggle
-import org.meshtastic.core.ui.devicemodel.chirpyTaps
-import org.meshtastic.core.ui.devicemodel.toBitmap
-import org.meshtastic.core.ui.devicemodel.BananaForScale
-import org.meshtastic.core.ui.devicemodel.GlbBounds
 import org.meshtastic.feature.xr.scene.holdGltfUntilCancelled
 import org.meshtastic.feature.xr.scene.loadGltfOrNull
 import org.meshtastic.feature.xr.scene.releaseEntity

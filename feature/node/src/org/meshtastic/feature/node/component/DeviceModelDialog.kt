@@ -62,9 +62,9 @@ import org.meshtastic.core.resources.device_model_load_failed
 import org.meshtastic.core.resources.device_model_view_in_space
 import org.meshtastic.core.resources.info
 import org.meshtastic.core.ui.component.DeviceHardwareImage
+import org.meshtastic.core.ui.component.MeshtasticDialogWindow
 import org.meshtastic.core.ui.devicemodel.BananaToggle
 import org.meshtastic.core.ui.devicemodel.chirpyTaps
-import org.meshtastic.core.ui.component.MeshtasticDialogWindow
 import org.meshtastic.core.ui.icon.Close
 import org.meshtastic.core.ui.icon.Info
 import org.meshtastic.core.ui.icon.MeshtasticIcons
