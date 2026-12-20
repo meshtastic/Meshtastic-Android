@@ -40,7 +40,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.xr.compose.platform.LocalSession
 import androidx.xr.compose.platform.LocalSpatialCapabilities
 import androidx.xr.runtime.Session
@@ -63,8 +63,6 @@ import androidx.xr.scenecore.MovableComponent
 import androidx.xr.scenecore.PanelEntity
 import androidx.xr.scenecore.Space
 import androidx.xr.scenecore.scene
-import co.touchlab.kermit.Logger
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
@@ -93,6 +91,10 @@ import org.meshtastic.feature.node.component.chirpyTaps
 import org.meshtastic.feature.node.component.toBitmap
 import org.meshtastic.feature.node.model.BananaForScale
 import org.meshtastic.feature.node.model.GlbBounds
+import org.meshtastic.feature.xr.scene.holdGltfUntilCancelled
+import org.meshtastic.feature.xr.scene.loadGltfOrNull
+import org.meshtastic.feature.xr.scene.releaseEntity
+import org.meshtastic.feature.xr.scene.showGltfUntilCancelled
 import org.meshtastic.sdk.DisplayImage
 import kotlin.math.roundToInt
 
@@ -136,17 +138,16 @@ private class SpatialOrFallbackViewer(private val fallback: DeviceModelArViewer?
         } else {
             DeviceModelInSpace(
                 session,
-                glb,
-                title,
-                notice,
-                onDismiss,
-                screen = if (screenMin != null && screenMax != null) GlbBounds(screenMin, screenMax) else null,
-                screenFrame = screenFrame,
-                banana = banana,
-                bananaShown = bananaShown,
-                onBananaShownChange = onBananaShownChange,
-                onToggleChirpy = onToggleChirpy,
-                onScreenInput = onScreenInput,
+                InSpaceModel(
+                    glb = glb,
+                    title = title,
+                    notice = notice,
+                    screen = if (screenMin != null && screenMax != null) GlbBounds(screenMin, screenMax) else null,
+                    screenFrame = screenFrame,
+                    banana = banana,
+                    bananaShown = bananaShown,
+                ),
+                InSpaceActions(onDismiss, onBananaShownChange, onToggleChirpy, onScreenInput),
             )
         }
     }
@@ -157,69 +158,59 @@ private class SpatialOrFallbackViewer(private val fallback: DeviceModelArViewer?
  * is scaled beyond undoing the main panel's own scale. 3D content shows only in Full Space, so opening it asks for it.
  */
 @Composable
-@Suppress("LongParameterList")
-private fun DeviceModelInSpace(
-    session: Session,
-    glb: ByteArray,
-    title: String,
-    notice: String?,
-    onDismiss: () -> Unit,
-    screen: GlbBounds?,
-    screenFrame: DisplayImage?,
-    banana: ByteArray?,
-    bananaShown: Boolean,
-    onBananaShownChange: (Boolean) -> Unit,
-    onToggleChirpy: () -> Unit,
-    onScreenInput: ((eventCode: Int, touchX: Int, touchY: Int) -> Unit)?,
-) {
-    BackHandler(onBack = onDismiss)
+private fun DeviceModelInSpace(session: Session, shown: InSpaceModel, actions: InSpaceActions) {
+    val glb = shown.glb
+    val title = shown.title
+    BackHandler(onBack = actions.onDismiss)
     DisposableEffect(session) {
         session.scene.requestFullSpace()
         onDispose {}
     }
     var failed by remember { mutableStateOf(false) }
     var device by remember { mutableStateOf<GltfModelEntity?>(null) }
-    val onStand by CinemaModelStand.open.collectAsState()
-    val zoom by CinemaModelStand.zoom.collectAsState()
+    val onStand by CinemaModelStand.open.collectAsStateWithLifecycle()
+    val zoom by CinemaModelStand.zoom.collectAsStateWithLifecycle()
     if (LocalSpatialCapabilities.current.isContent3dEnabled) {
         LaunchedEffect(session, glb, onStand) {
             failed = false
-            val model =
-                loadModel(session, glb, MODEL_NAME)
-                    ?: run {
-                        failed = true
-                        return@LaunchedEffect
-                    }
-            val entity = if (onStand) standEntity(session, model) else besidePanel(session, model)
-            entity.contentDescription = title
-            entity.addComponent(MovableComponent.createSystemMovable(session))
-            device = entity
-            try {
-                awaitCancellation()
-            } finally {
-                device = null
-                release(entity, model)
+            val model = loadGltfOrNull(session, glb, MODEL_NAME)
+            failed = model == null
+            if (model != null) {
+                holdGltfUntilCancelled(model, onShown = { device = it }) {
+                    val entity = if (onStand) standEntity(session, it) else besidePanel(session, it)
+                    entity.contentDescription = title
+                    entity.addComponent(MovableComponent.createSystemMovable(session))
+                    entity
+                }
             }
         }
         LaunchedEffect(device, onStand, zoom) {
             if (onStand) device?.setScale(CinemaModelStandLayout.clampZoom(zoom))
         }
-        DeviceScreenPanel(session, device, screen, screenFrame, onScreenInput)
-        DeviceBanana(session, device, glb, banana?.takeIf { bananaShown })
+        DeviceScreenPanel(session, device, shown.screen, shown.screenFrame, actions.onScreenInput)
+        DeviceBanana(session, device, glb, shown.banana?.takeIf { shown.bananaShown })
     }
-    InSpaceChrome(
-        title = title,
-        notice = notice,
-        failed = failed,
-        onDismiss = onDismiss,
-        bananaShown = bananaShown,
-        onBananaShownChange = onBananaShownChange,
-        onToggleChirpy = onToggleChirpy,
-        userButton = userPressIsButton(screenFrame?.format),
-        onScreenInput = onScreenInput,
-        onStand = onStand,
-    )
+    InSpaceChrome(shown, actions, failed = failed, onStand = onStand)
 }
+
+/** What the device model in space shows. */
+private class InSpaceModel(
+    val glb: ByteArray,
+    val title: String,
+    val notice: String?,
+    val screen: GlbBounds?,
+    val screenFrame: DisplayImage?,
+    val banana: ByteArray?,
+    val bananaShown: Boolean,
+)
+
+/** What the device model in space reports back. */
+private class InSpaceActions(
+    val onDismiss: () -> Unit,
+    val onBananaShownChange: (Boolean) -> Unit,
+    val onToggleChirpy: () -> Unit,
+    val onScreenInput: ((eventCode: Int, touchX: Int, touchY: Int) -> Unit)?,
+)
 
 /**
  * The live screen on the display glass, a child of [device] so it moves and turns with it. While [onInput] is set, a
@@ -265,7 +256,7 @@ private fun DeviceScreenPanel(
             awaitCancellation()
         } finally {
             // Disposing the device disposes its children, so the panel may already be gone.
-            if (!panel.isDisposed) panel.parent = null
+            releaseEntity(panel)
         }
     }
 }
@@ -332,31 +323,22 @@ private fun DeviceBanana(session: Session, device: GltfModelEntity?, glb: ByteAr
         val at =
             GlbBounds.parse(glb)?.let { d -> GlbBounds.parse(bananaGlb)?.let { BananaForScale.beside(d, it) } }
                 ?: return@LaunchedEffect
-        val model = loadModel(session, bananaGlb, BANANA_NAME) ?: return@LaunchedEffect
-        val entity = GltfModelEntity.create(session, model, Pose(Vector3(at[0], at[1], at[2])), parent)
-        try {
-            awaitCancellation()
-        } finally {
-            release(entity, model)
+        showGltfUntilCancelled(session, bananaGlb, BANANA_NAME) {
+            GltfModelEntity.create(session, it, Pose(Vector3(at[0], at[1], at[2])), parent)
         }
     }
 }
 
 @Composable
-@Suppress("LongParameterList")
-private fun InSpaceChrome(
-    title: String,
-    notice: String?,
-    failed: Boolean,
-    onDismiss: () -> Unit,
-    bananaShown: Boolean,
-    onBananaShownChange: (Boolean) -> Unit,
-    onToggleChirpy: () -> Unit,
-    userButton: Boolean,
-    onScreenInput: ((eventCode: Int, touchX: Int, touchY: Int) -> Unit)?,
-    onStand: Boolean = false,
-) {
-    val toggleChirpy by rememberUpdatedState(onToggleChirpy)
+private fun InSpaceChrome(shown: InSpaceModel, actions: InSpaceActions, failed: Boolean, onStand: Boolean) {
+    val title = shown.title
+    val notice = shown.notice
+    val bananaShown = shown.bananaShown
+    val onDismiss = actions.onDismiss
+    val onBananaShownChange = actions.onBananaShownChange
+    val onScreenInput = actions.onScreenInput
+    val userButton = userPressIsButton(shown.screenFrame?.format)
+    val toggleChirpy by rememberUpdatedState(actions.onToggleChirpy)
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
             Column(
@@ -386,7 +368,7 @@ private fun InSpaceChrome(
                 }
                 onScreenInput?.let { ScreenButtons(userButton, onEvent = { eventCode -> it(eventCode, 0, 0) }) }
                 if (onStand) {
-                    val zoom by CinemaModelStand.zoom.collectAsState()
+                    val zoom by CinemaModelStand.zoom.collectAsStateWithLifecycle()
                     CinemaModelStandSize(zoom, onZoomChange = { CinemaModelStand.zoom.value = it })
                 }
                 notice?.let {
@@ -452,22 +434,6 @@ private fun besidePanel(session: Session, model: GltfModel): GltfModelEntity {
 /** The model on the cinema's stand, in the floor-origin activity space, which is in meters as the model is. */
 private fun standEntity(session: Session, model: GltfModel): GltfModelEntity =
     GltfModelEntity.create(session, model, CinemaModelStand.pose(), session.scene.activitySpace)
-
-/** The entity goes before the model it borrows: the native side aborts if the model is released while it is held. */
-@Suppress("DEPRECATION")
-private fun release(entity: GltfModelEntity, model: GltfModel) {
-    entity.dispose()
-    model.close()
-}
-
-private suspend fun loadModel(session: Session, glb: ByteArray, name: String): GltfModel? = try {
-    GltfModel.create(session, glb, name)
-} catch (e: CancellationException) {
-    throw e
-} catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-    Logger.w(e) { "Model $name failed to load in space" }
-    null
-}
 
 private const val MODEL_NAME = "device"
 private const val BANANA_NAME = "banana"
