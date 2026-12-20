@@ -81,7 +81,7 @@ object SpatialZoom {
         // shorter, so its rim reaches further in the full frame and the room shrinks to keep it inside.
         val shifted = full.latitude + north * pull(full.radiusMeters - radius) / Geodesy.METERS_PER_DEGREE_LATITUDE
         val stretch = max(1.0, cos(full.latitude * SpatialUnits.DEG) / cos(shifted * SpatialUnits.DEG))
-        val factor = pull(full.radiusMeters - radius * stretch)
+        val factor = pull(max(0.0, full.radiusMeters - radius * stretch))
         return SpatialCircle(
             full.latitude + north * factor / Geodesy.METERS_PER_DEGREE_LATITUDE,
             LocalFrame.wrappedDegrees(full.longitude + east * factor / full.metersPerDegreeLongitude),

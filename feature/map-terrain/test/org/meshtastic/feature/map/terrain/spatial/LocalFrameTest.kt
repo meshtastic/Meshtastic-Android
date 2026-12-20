@@ -67,10 +67,19 @@ class LocalFrameTest {
     }
 
     @Test
+    fun `a zoom past a full circle that cannot hold it stays on the near side`() {
+        val full = SpatialCircle(latitude = 80.0, longitude = 0.0, radiusMeters = 1_333_805.54)
+        val zoomed = SpatialZoom.circle(full, zoom = 1.1, center = LatLon(84.0, 0.0))
+        assertTrue(zoomed.latitude >= full.latitude)
+    }
+
+    @Test
     fun `a zoomed circle pulled toward the pole keeps its rim inside the full circle`() {
         val full = SpatialCircle(latitude = 70.0, longitude = 0.0, radiusMeters = 100_000.0)
-        val zoomed = SpatialZoom.circle(full, zoom = 4.0, center = LatLon(71.0, 0.0))
-        val eastRim = LatLon(zoomed.latitude, zoomed.longitude + zoomed.radiusMeters / zoomed.metersPerDegreeLongitude)
-        assertTrue(full.localFrame.of(eastRim).length <= full.radiusMeters + 1.0)
+        val zoomed = SpatialZoom.circle(full, zoom = 4.0, center = LatLon(71.0, 3.0))
+        val offset = full.localFrame.of(LatLon(zoomed.latitude, zoomed.longitude))
+        val scale = zoomed.radiusMeters / offset.length
+        val outerRim = zoomed.localFrame.coordinate(east = offset.east * scale, north = offset.north * scale)
+        assertTrue(full.localFrame.of(outerRim).length <= full.radiusMeters + 1.0)
     }
 }
