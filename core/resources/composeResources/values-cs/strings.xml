@@ -1502,6 +1502,7 @@
     <string name="rssi">RSSI</string>
     <string name="rssi_definition">Indikátor síly přijímaného signálu, měření, které se používá k určení hladiny výkonu přijímané anténou. Vyšší hodnota RSSI obvykle znamená silnější a stabilnější spojení.</string>
     <string name="sats">Satelitů</string>
+    <!-- SAVE -->
     <string name="save">Uložit</string>
     <string name="save_and_restart">Uložit a restartovat</string>
     <string name="save_changes">Uložit</string>

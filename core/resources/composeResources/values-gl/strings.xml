@@ -214,6 +214,7 @@
     <!-- ROLE -->
     <string name="role_client">Cliente</string>
     <!-- ROUTING -->
+    <!-- SAVE -->
     <string name="save">Gardar</string>
     <string name="save_changes">Gardar</string>
     <!-- SCAN -->
