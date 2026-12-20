@@ -25,6 +25,7 @@ import org.meshtastic.feature.xr.ChirpyMoodEvent.ALERT
 import org.meshtastic.feature.xr.ChirpyMoodEvent.CONNECTION_LOST
 import org.meshtastic.feature.xr.ChirpyMoodEvent.CONNECTION_RESTORED
 import org.meshtastic.feature.xr.ChirpyMoodEvent.DIRECT_MESSAGE
+import org.meshtastic.feature.xr.ChirpyMoodEvent.LOW_BATTERY
 import org.meshtastic.feature.xr.ChirpyMoodEvent.MESSAGE
 import org.meshtastic.feature.xr.ChirpyMoodEvent.NODE_JOINED
 import kotlin.test.Test
@@ -91,5 +92,14 @@ class ChirpyMoodTest {
         assertEquals(HAPPY, muted?.expression)
         assertNull(muted?.clip)
         assertEquals(CHIRPY_HOP, fire(MESSAGE, 20_000L)?.clip)
+    }
+
+    @Test
+    fun `a low battery dropped during a hold shows once the hold ends`() {
+        fire(DIRECT_MESSAGE, 0L)
+        assertNull(fire(LOW_BATTERY, 1_000L))
+        assertEquals(SLEEPY, shownAt(5_000L))
+        mood = mood.settle(5_000L)
+        assertEquals(NEUTRAL, shownAt(10_000L))
     }
 }

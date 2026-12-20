@@ -24,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.withFrameNanos
 import androidx.xr.compose.platform.LocalSession
 import androidx.xr.runtime.Session
@@ -38,7 +39,12 @@ import androidx.xr.scenecore.GltfModelNode
 import androidx.xr.scenecore.scene
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import meshtasticandroid.feature.xr.generated.resources.Res
 import org.meshtastic.feature.xr.scene.releaseEntity
 import org.meshtastic.core.common.di.graphAccessor
@@ -46,7 +52,6 @@ import org.meshtastic.feature.xr.di.FeatureXrAccessors
 import java.util.concurrent.Executor
 import java.util.function.Consumer
 import kotlin.random.Random
-import kotlin.time.TimeSource
 
 /**
  * Chirpy stands past the main panel's lower left corner in Full Space, idles, waves when Full Space opens, and reacts to
@@ -67,21 +72,17 @@ internal fun ChirpyCompanion(unreadMessages: UnreadMessages?) {
             val placed = GltfModelEntity.create(session, model, pose, panel).also { entity = it }
             val motion = ValueAnimator.areAnimatorsEnabled()
             val cues = ChirpyDirector(placed, motion).also { director = it }
-            chirpyClip(ChirpyEvent.FullSpaceOpened, cues.names)?.let(cues::play)
-            val clock = TimeSource.Monotonic.markNow()
-            var mood = ChirpyMood()
+            val waved = chirpyClip(ChirpyEvent.FullSpaceOpened, cues.names)?.let(cues::play) == true
+            val startMs = withFrameMillis { it }
+            val keeper = ChirpyMoodKeeper(ChirpyMood(lastClipMs = startMs.takeIf { waved }))
             val repos = graphAccessor<FeatureXrAccessors>()
+            val sources = ChirpyMoodSources.of(repos.serviceRepository, repos.nodeRepository, snapshotFlow { unread })
             launch {
-                chirpyMoodEvents(repos.serviceRepository, repos.nodeRepository, snapshotFlow { unread }).collect {
-                    val (next, reaction) = reduceChirpyMood(mood, it, clock.elapsedNow().inWholeMilliseconds)
-                    mood = next
-                    reaction?.clip?.let(cues::play)
+                chirpyMoodEvents(sources).collect { event ->
+                    keeper.react(event, withFrameMillis { it })?.clip?.let(cues::play)
                 }
             }
-            ChirpyFacePoser(placed).run(motion) { nowMs ->
-                mood = mood.settle(nowMs)
-                mood.expression
-            }
+            guardFace { ChirpyFacePoser(placed).run(motion, keeper) }
         } finally {
             director?.close()
             entity?.let(::releaseEntity)
@@ -90,50 +91,93 @@ internal fun ChirpyCompanion(unreadMessages: UnreadMessages?) {
     }
 }
 
-/** Poses the model's Face nodes, writing to a node only when its pose changes. */
+/** Holds Chirpy's mood; every time is the frame clock's, so holds and events agree. */
+private class ChirpyMoodKeeper(private var mood: ChirpyMood) {
+    /** Bumped on every event, so a still face wakes for it. */
+    val changes = MutableStateFlow(0)
+
+    /** Applies [event] at [nowMs] and returns what to show, null when it was dropped. */
+    fun react(event: ChirpyMoodEvent, nowMs: Long): ChirpyReaction? {
+        val (next, reaction) = reduceChirpyMood(mood, event, nowMs)
+        mood = next
+        changes.update { it + 1 }
+        return reaction
+    }
+
+    /** The expression at [nowMs], once any hold that ran out has reverted. */
+    fun expressionAt(nowMs: Long): ChirpyExpression {
+        mood = mood.settle(nowMs)
+        return mood.expression
+    }
+
+    /** When the current hold runs out, or null for none or one held until the link returns. */
+    fun holdEndsAt(): Long? = mood.holdUntilMs.takeIf { mood.holding != null && it != Long.MAX_VALUE }
+}
+
+/** Poses the model's Face nodes, writing a node's pose or scale only when that part changes. */
 private class ChirpyFacePoser(entity: GltfModelEntity) {
     private val nodes: Map<String, GltfModelNode> =
         entity.nodes.mapNotNull { node -> node.name?.takeIf { it in FACE_NODES }?.let { it to node } }.toMap()
-    private val rest: Map<String, Pose> = nodes.mapValues { it.value.localPose }
+    private val rest: Map<String, Pair<GltfModelNode, Pose>> = nodes.mapValues { it.value to it.value.localPose }
     private val shown = mutableMapOf<String, FacePose>()
+    private val frame = mutableMapOf<String, FacePose>()
 
-    /** Each frame shows what [expression] gives for the elapsed milliseconds, blinking and looking if [motion]. */
-    suspend fun run(motion: Boolean, expression: (Long) -> ChirpyExpression): Nothing {
+    /** Shows [keeper]'s expression: every frame with blinks and gaze if [motion], else only when it changes. */
+    suspend fun run(motion: Boolean, keeper: ChirpyMoodKeeper): Nothing = if (motion) moving(keeper) else still(keeper)
+
+    private suspend fun moving(keeper: ChirpyMoodKeeper): Nothing {
         val start = withFrameNanos { it }
         var blinkAt = -1f
         var nextBlink = BLINK_MIN_GAP_S
         while (true) {
-            val nanos = withFrameNanos { it } - start
-            val t = nanos / NANOS_PER_SECOND
-            if (motion && t > nextBlink) {
+            val nanos = withFrameNanos { it }
+            val t = (nanos - start) / NANOS_PER_SECOND
+            if (t > nextBlink) {
                 blinkAt = t
                 nextBlink = t + BLINK_MIN_GAP_S + Random.nextFloat() * BLINK_SPREAD_S
             }
-            val face = expression(nanos / NANOS_PER_MILLI)
-            show(
-                if (motion) {
-                    chirpyFace(face, chirpyBlink(t, blinkAt), chirpyLook(t), t)
-                } else {
-                    chirpyFace(face, 0f, 0f, 0f)
-                },
-            )
+            val face = keeper.expressionAt(nanos / NANOS_PER_MILLI)
+            show(chirpyFace(face, chirpyBlink(t, blinkAt), chirpyLook(t), t, frame))
+        }
+    }
+
+    private suspend fun still(keeper: ChirpyMoodKeeper): Nothing {
+        while (true) {
+            val now = withFrameMillis { it }
+            val seen = keeper.changes.value
+            show(chirpyFace(keeper.expressionAt(now), 0f, 0f, 0f, frame))
+            val wait = keeper.holdEndsAt()?.let { (it - now).coerceAtLeast(1L) } ?: Long.MAX_VALUE
+            withTimeoutOrNull(wait) { keeper.changes.first { it != seen } }
         }
     }
 
     private fun show(poses: Map<String, FacePose>) {
         for ((name, pose) in poses) {
-            val node = nodes[name]
-            val home = rest[name]
-            if (node == null || home == null || shown[name] == pose) continue
-            node.localPose =
-                Pose(
-                    home.translation + Vector3(pose.dx, pose.dy, 0f),
-                    Quaternion.fromEulerAngles(0f, 0f, pose.roll * DEGREES_PER_RADIAN),
-                )
-            node.localScale = Vector3(pose.sx, pose.sy, pose.sz)
+            val (node, home) = rest[name] ?: continue
+            val was = shown[name]
+            if (was?.samePlace(pose) != true) {
+                node.localPose =
+                    Pose(
+                        home.translation + Vector3(pose.dx, pose.dy, 0f),
+                        Quaternion.fromEulerAngles(0f, 0f, pose.roll * DEGREES_PER_RADIAN),
+                    )
+            }
+            if (was?.sameScale(pose) != true) node.localScale = Vector3(pose.sx, pose.sy, pose.sz)
             shown[name] = pose
         }
     }
+}
+
+/** Runs [pose]; if the alpha node API rejects a lookup or a write, logs it and leaves the face at rest. */
+private suspend fun guardFace(pose: suspend () -> Nothing): Nothing = try {
+    pose()
+} catch (e: IllegalStateException) {
+    if (e is CancellationException) throw e
+    Logger.w(e) { "Chirpy's face could not be posed" }
+    awaitCancellation()
+} catch (e: IllegalArgumentException) {
+    Logger.w(e) { "Chirpy's face could not be posed" }
+    awaitCancellation()
 }
 
 /** Keeps [CHIRPY_IDLE] looping and plays one-shot clips over it, restarting idle if a one-shot stopped it. */
@@ -152,17 +196,24 @@ private class ChirpyDirector(entity: GltfModelEntity, private val animate: Boole
         playIdle()
     }
 
-    /** Plays the one-shot [name], replacing any one-shot still playing; nothing with animations removed. */
-    fun play(name: String) {
-        val clip = clips[name]?.takeIf { animate && it !== idle } ?: return
-        oneShot?.first?.stop()
-        clearOneShot()
+    /**
+     * Plays the one-shot [name] and returns whether it started. A one-shot still playing is never cut short, since
+     * stopping it mid-clip would leave its nodes off rest; nothing plays with animations removed.
+     */
+    fun play(name: String): Boolean {
+        val clip = clips[name]?.takeIf { animate && it !== idle && oneShot == null } ?: return false
         val listener =
-            Consumer<GltfAnimation.AnimationState> { if (it == GltfAnimation.AnimationState.STOPPED) playIdle() }
+            Consumer<GltfAnimation.AnimationState> {
+                if (it == GltfAnimation.AnimationState.STOPPED) {
+                    clearOneShot()
+                    playIdle()
+                }
+            }
         clip.addAnimationStateListener(mainExecutor, listener)
         oneShot = clip to listener
         clip.loop = false
         clip.start()
+        return true
     }
 
     private fun playIdle() {

@@ -24,20 +24,23 @@ import kotlin.math.sin
 /**
  * Every face node's pose for [expression], ported from the Chirpy vtuber's `drawFace`: [blink] (0 open to 1 shut)
  * closes the pill eyes, [lookX] (-1 to 1) slides the eyes and half as far the mouth, and [seconds] drives the heart
- * pulse and the drifting z. Nodes the expression does not draw are [FacePose.HIDDEN].
+ * pulse and the drifting z. Nodes the expression does not draw are [FacePose.HIDDEN]. Writes into [into] and returns
+ * it.
  */
 internal fun chirpyFace(
     expression: ChirpyExpression,
     blink: Float,
     lookX: Float,
     seconds: Float,
+    into: MutableMap<String, FacePose> = mutableMapOf(),
 ): Map<String, FacePose> {
     val gx = lookX * LOOK_SPAN * FACE_W
-    return FACE_NODES.associateWith { FacePose.HIDDEN } +
-        brows(expression) +
-        eyes(expression, blink, gx, seconds) +
-        mouth(expression, gx) +
-        zzz(expression, seconds)
+    for (node in FACE_NODES) into[node] = FacePose.HIDDEN
+    brows(expression, into)
+    eyes(expression, blink, gx, seconds, into)
+    mouth(expression, gx, into)
+    zzz(expression, seconds, into)
+    return into
 }
 
 /** The vtuber's blink: a half sine over [BLINK_SECONDS] from [startedAt], 0 outside it. */
@@ -58,6 +61,12 @@ internal data class FacePose(
     val sy: Float = 1f,
     val sz: Float = 1f,
 ) {
+    /** Whether [other] sits in the same place with the same roll. */
+    fun samePlace(other: FacePose): Boolean = dx == other.dx && dy == other.dy && roll == other.roll
+
+    /** Whether [other] has the same scale. */
+    fun sameScale(other: FacePose): Boolean = sx == other.sx && sy == other.sy && sz == other.sz
+
     companion object {
         /** Scaled to nothing. */
         val HIDDEN = FacePose(sx = 0f, sy = 0f, sz = 0f)
@@ -74,59 +83,79 @@ internal enum class ChirpyExpression {
     ANGRY,
 }
 
-private fun brows(expression: ChirpyExpression): Map<String, FacePose> {
-    if (expression != ChirpyExpression.ANGRY) return mapOf(BROW_L to FacePose(), BROW_R to FacePose())
+private fun brows(expression: ChirpyExpression, into: MutableMap<String, FacePose>) {
+    if (expression != ChirpyExpression.ANGRY) {
+        into[BROW_L] = FacePose()
+        into[BROW_R] = FacePose()
+        return
+    }
     // The inner end drops by the tilt while the outer stays, so the brow rolls and its middle drops half the tilt.
     val tilt = ANGRY_TILT * FACE_H
     val roll = atan2(tilt, BROW_SPAN * FACE_W)
-    return mapOf(BROW_L to FacePose(dy = -tilt / 2f, roll = -roll), BROW_R to FacePose(dy = -tilt / 2f, roll = roll))
+    into[BROW_L] = FacePose(dy = -tilt / 2f, roll = -roll)
+    into[BROW_R] = FacePose(dy = -tilt / 2f, roll = roll)
 }
 
-private fun eyes(expression: ChirpyExpression, blink: Float, gx: Float, seconds: Float): Map<String, FacePose> {
+private fun eyes(
+    expression: ChirpyExpression,
+    blink: Float,
+    gx: Float,
+    seconds: Float,
+    into: MutableMap<String, FacePose>,
+) {
     val look = FacePose(dx = gx)
-    val shown: Map<String, FacePose> =
-        when (expression) {
-            ChirpyExpression.HEARTS -> {
-                val pulse = 1f + HEART_PULSE * sin(seconds * HEART_RATE)
-                mapOf("EyeHeart" to look.copy(sx = pulse, sy = pulse))
-            }
-
-            ChirpyExpression.HAPPY -> mapOf("EyeArc" to look)
-
-            ChirpyExpression.SURPRISED -> mapOf("EyeRing" to look, "EyePupil" to look)
-
-            ChirpyExpression.SLEEPY -> mapOf("EyeLine" to look)
-
-            ChirpyExpression.NEUTRAL,
-            ChirpyExpression.ANGRY,
-            -> {
-                val open = 1f - min(1f, blink * BLINK_GAIN)
-                val squint = if (expression == ChirpyExpression.ANGRY) ANGRY_SQUINT else 1f
-                mapOf("EyePill" to look.copy(sy = open * squint))
-            }
+    fun pair(left: String, right: String, pose: FacePose) {
+        into[left] = pose
+        into[right] = pose
+    }
+    when (expression) {
+        ChirpyExpression.HEARTS -> {
+            val pulse = 1f + HEART_PULSE * sin(seconds * HEART_RATE)
+            pair("EyeHeartL", "EyeHeartR", look.copy(sx = pulse, sy = pulse))
         }
-    return shown.flatMap { (part, pose) -> listOf("${part}L" to pose, "${part}R" to pose) }.toMap()
+
+        ChirpyExpression.HAPPY -> pair("EyeArcL", "EyeArcR", look)
+
+        ChirpyExpression.SURPRISED -> {
+            pair("EyeRingL", "EyeRingR", look)
+            pair("EyePupilL", "EyePupilR", look)
+        }
+
+        ChirpyExpression.SLEEPY -> pair("EyeLineL", "EyeLineR", look)
+
+        ChirpyExpression.NEUTRAL,
+        ChirpyExpression.ANGRY,
+        -> {
+            val open = 1f - min(1f, blink * BLINK_GAIN)
+            val squint = if (expression == ChirpyExpression.ANGRY) ANGRY_SQUINT else 1f
+            pair("EyePillL", "EyePillR", look.copy(sy = open * squint))
+        }
+    }
 }
 
-private fun mouth(expression: ChirpyExpression, gx: Float): Map<String, FacePose> {
-    val curve =
+/**
+ * The mouth line's curve depth follows the vtuber's curve over the resting one, capped at [MOUTH_DEPTH_MAX] so the
+ * stroke does not thicken much; a smile also widens as the vtuber's does, and a frown is the line turned over.
+ */
+private fun mouth(expression: ChirpyExpression, gx: Float, into: MutableMap<String, FacePose>) {
+    into[MOUTH_LINE] =
         when (expression) {
-            ChirpyExpression.ANGRY -> FROWN_CURVE
+            ChirpyExpression.ANGRY -> FacePose(dx = gx / 2f, roll = PI.toFloat(), sy = -FROWN_CURVE / REST_CURVE)
 
             ChirpyExpression.HAPPY,
             ChirpyExpression.HEARTS,
-            -> SMILE_CURVE
+            ->
+                FacePose(dx = gx / 2f, sx = SMILE_WIDTH, sy = min(SMILE_CURVE / REST_CURVE, MOUTH_DEPTH_MAX))
 
-            else -> REST_CURVE
+            else -> FacePose(dx = gx / 2f)
         }
-    return mapOf(MOUTH_LINE to FacePose(dx = gx / 2f, sy = curve / REST_CURVE))
 }
 
-private fun zzz(expression: ChirpyExpression, seconds: Float): Map<String, FacePose> {
-    if (expression != ChirpyExpression.SLEEPY) return emptyMap()
+private fun zzz(expression: ChirpyExpression, seconds: Float, into: MutableMap<String, FacePose>) {
+    if (expression != ChirpyExpression.SLEEPY) return
     val drift = (seconds * ZZZ_RATE) % 1f
     val fade = 1f - drift
-    return mapOf(ZZZ to FacePose(dx = drift * ZZZ_DRIFT_X, dy = drift * ZZZ_DRIFT_Y, sx = fade, sy = fade, sz = fade))
+    into[ZZZ] = FacePose(dx = drift * ZZZ_DRIFT_X, dy = drift * ZZZ_DRIFT_Y, sx = fade, sy = fade, sz = fade)
 }
 
 private const val BROW_L = "BrowL"
@@ -156,6 +185,10 @@ private const val HEART_RATE = 8f
 private const val REST_CURVE = 0.02f
 private const val SMILE_CURVE = 0.045f
 private const val FROWN_CURVE = -0.03f
+private const val MOUTH_DEPTH_MAX = 1.5f
+
+/** The vtuber's mouth width at full smile over its resting width: (0.08 + 0.03) / 0.08. */
+private const val SMILE_WIDTH = 1.375f
 private const val ZZZ_RATE = 0.6f
 private const val ZZZ_DRIFT_X = 20f * FACE_W / FACE_PIXELS_ACROSS
 private const val ZZZ_DRIFT_Y = 40f * FACE_W / FACE_PIXELS_ACROSS

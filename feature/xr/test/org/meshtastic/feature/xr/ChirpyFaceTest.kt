@@ -43,8 +43,9 @@ class ChirpyFaceTest {
         // atan(0.07 * 0.0284 / (0.21 * 0.0328)) = 0.28098 rad, the inner ends down.
         assertEquals(-0.28098f, angry.getValue("BrowL").roll, 1e-4f)
         assertEquals(0.28098f, angry.getValue("BrowR").roll, 1e-4f)
-        // curve -0.03H over the rest curve 0.02H
-        assertEquals(-1.5f, angry.getValue("MouthLine").sy, 1e-6f)
+        // The frown is the resting line turned over, 0.03H deep against the resting 0.02H.
+        assertEquals(PI.toFloat(), angry.getValue("MouthLine").roll, 1e-6f)
+        assertEquals(1.5f, angry.getValue("MouthLine").sy, 1e-6f)
     }
 
     @Test
@@ -52,7 +53,9 @@ class ChirpyFaceTest {
         val happy = face(ChirpyExpression.HAPPY)
         assertEquals(FACE_NODES.toSet(), happy.keys)
         assertEquals(setOf("EyeArcL", "EyeArcR", "BrowL", "BrowR", "MouthLine"), shown(happy))
-        assertEquals(2.25f, happy.getValue("MouthLine").sy, 1e-6f)
+        // The smile's 0.045H curve capped at 1.5 deep, and the vtuber's full-smile width (0.08 + 0.03) / 0.08.
+        assertEquals(1.5f, happy.getValue("MouthLine").sy, 1e-6f)
+        assertEquals(1.375f, happy.getValue("MouthLine").sx, 1e-6f)
         assertEquals(
             setOf("EyeRingL", "EyeRingR", "EyePupilL", "EyePupilR", "BrowL", "BrowR", "MouthLine"),
             shown(face(ChirpyExpression.SURPRISED)),

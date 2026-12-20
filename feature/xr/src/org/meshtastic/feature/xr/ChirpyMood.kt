@@ -40,7 +40,10 @@ internal fun reduceChirpyMood(
     val releases = event == ChirpyMoodEvent.CONNECTION_RESTORED && mood.holding == ChirpyMoodEvent.CONNECTION_LOST
     val outranked = mood.holding != null && mood.holding.ordinal <= event.ordinal && !releases
     val pointless = event == ChirpyMoodEvent.CONNECTION_RESTORED && !state.connectionLost
-    if (cooling || outranked || pointless) return mood to null
+    val deferred = event == ChirpyMoodEvent.LOW_BATTERY && outranked && !cooling
+    if (cooling || outranked || pointless) {
+        return mood.copy(lowBatteryPending = mood.lowBatteryPending || deferred) to null
+    }
     val clipLast = mood.lastClipMs
     val clip = event.clip?.takeIf { clipLast == null || nowMs - clipLast >= CHIRPY_CLIP_GAP_MS }
     val holdMs = event.holdMs.takeIf { event != ChirpyMoodEvent.CONNECTION_LOST }
@@ -51,11 +54,15 @@ internal fun reduceChirpyMood(
             holdUntilMs = holdMs?.let { nowMs + it } ?: Long.MAX_VALUE,
             lastFiredMs = mood.lastFiredMs + (event to nowMs),
             lastClipMs = if (clip != null) nowMs else clipLast,
+            lowBatteryPending = mood.lowBatteryPending && event != ChirpyMoodEvent.LOW_BATTERY,
         )
     return next to ChirpyReaction(event.expression, clip, holdMs)
 }
 
-/** The mood once a hold run out by [nowMs] reverts: to the sleepy hold while the link is lost, else neutral. */
+/**
+ * The mood once a hold run out by [nowMs] reverts: to the sleepy hold while the link is lost, then to a low battery
+ * that a hold dropped, else neutral.
+ */
 internal fun ChirpyMood.settle(nowMs: Long): ChirpyMood = when {
     holding == null || nowMs < holdUntilMs -> this
 
@@ -66,10 +73,19 @@ internal fun ChirpyMood.settle(nowMs: Long): ChirpyMood = when {
             holdUntilMs = Long.MAX_VALUE,
         )
 
+    lowBatteryPending ->
+        copy(
+            expression = ChirpyMoodEvent.LOW_BATTERY.expression,
+            holding = ChirpyMoodEvent.LOW_BATTERY,
+            holdUntilMs = nowMs + ChirpyMoodEvent.LOW_BATTERY.holdMs,
+            lowBatteryPending = false,
+            lastFiredMs = lastFiredMs + (ChirpyMoodEvent.LOW_BATTERY to nowMs),
+        )
+
     else -> copy(expression = ChirpyExpression.NEUTRAL, holding = null)
 }
 
-/** Chirpy's expression, what holds it and until when, and when each event and the last body clip fired. */
+/** Chirpy's expression, what holds it and until when, when each event and the last clip fired, and what waits. */
 internal data class ChirpyMood(
     val expression: ChirpyExpression = ChirpyExpression.NEUTRAL,
     val holding: ChirpyMoodEvent? = null,
@@ -77,6 +93,7 @@ internal data class ChirpyMood(
     val connectionLost: Boolean = false,
     val lastFiredMs: Map<ChirpyMoodEvent, Long> = emptyMap(),
     val lastClipMs: Long? = null,
+    val lowBatteryPending: Boolean = false,
 )
 
 /** What to show: the expression, a one-shot clip if one may play, and the hold (null holds until restored). */

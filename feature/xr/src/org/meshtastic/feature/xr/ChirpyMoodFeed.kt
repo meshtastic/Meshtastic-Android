@@ -17,6 +17,7 @@
 package org.meshtastic.feature.xr
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.drop
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.runningFold
+import org.meshtastic.core.model.service.TracerouteResponse
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.proto.MeshPacket
@@ -32,36 +34,56 @@ import org.meshtastic.proto.PortNum
 import org.meshtastic.sdk.ConnectionState
 
 /**
- * Chirpy's mood events from the app's repositories: alerts and DMs from received text packets, messages from rises in
- * [unread], link loss and return, the local node's battery going low, the node count rising and traceroute replies.
+ * Chirpy's mood events. None fires for a source's first value except a link that is already down, which starts him
+ * sleepy: alerts and DMs come from received text packets, messages from rises in the unread count, low battery when the
+ * local node drops into 1-20 %, node joins from the node count rising while connected, and traceroute replies.
  */
-internal fun chirpyMoodEvents(
-    service: ServiceRepository,
-    nodes: NodeRepository,
-    unread: Flow<UnreadMessages?>,
-): Flow<ChirpyMoodEvent> {
+internal fun chirpyMoodEvents(sources: ChirpyMoodSources): Flow<ChirpyMoodEvent> {
     val unreadCues = UnreadCueTracker()
     return merge(
-        service.meshPacketFlow.mapNotNull { textEvent(it, nodes.myNodeInfo.value?.myNodeNum) },
-        unread.mapNotNull { if (unreadCues.cue(it) != null) ChirpyMoodEvent.MESSAGE else null },
-        service.connectionState.mapNotNull(::linked).distinctUntilChanged().drop(1).map {
-            if (it) ChirpyMoodEvent.CONNECTION_RESTORED else ChirpyMoodEvent.CONNECTION_LOST
-        },
-        nodes.ourNodeInfo
-            .map { it?.batteryLevel in LOW_BATTERY_PERCENTS }
-            .distinctUntilChanged()
+        sources.packets.mapNotNull { textEvent(it, sources.myNodeNum()) },
+        sources.unread.mapNotNull { if (unreadCues.cue(it) != null) ChirpyMoodEvent.MESSAGE else null },
+        sources.connection.mapNotNull(::linked).distinctUntilChanged().edges(::linkEvent).filterNotNull(),
+        sources.batteryLevel
+            .map { it in LOW_BATTERY_PERCENTS }
+            .edges { before, now -> if (before == false && now) ChirpyMoodEvent.LOW_BATTERY else null }
+            .filterNotNull(),
+        sources.nodeCount
+            .edges { before, now -> before != null && before > 0 && now > before }
             .mapNotNull {
-                if (it) ChirpyMoodEvent.LOW_BATTERY else null
+                val connected = sources.connection.value == ConnectionState.Connected
+                if (it && connected) ChirpyMoodEvent.NODE_JOINED else null
             },
-        nodes.totalNodeCount
-            .edges { before, now -> before != null && now > before }
-            .mapNotNull { if (it) ChirpyMoodEvent.NODE_JOINED else null },
-        service.tracerouteResponse
+        sources.traceroutes
             .drop(1)
             .filterNotNull()
             .distinctUntilChangedBy { it.requestId }
             .mapNotNull { if (it.hasOverlay) ChirpyMoodEvent.TRACEROUTE_SUCCESS else null },
     )
+}
+
+/** The flows [chirpyMoodEvents] reads, and the local node number at the moment a packet arrives. */
+internal class ChirpyMoodSources(
+    val packets: Flow<MeshPacket>,
+    val unread: Flow<UnreadMessages?>,
+    val connection: StateFlow<ConnectionState>,
+    val batteryLevel: Flow<Int?>,
+    val nodeCount: Flow<Int>,
+    val traceroutes: Flow<TracerouteResponse?>,
+    val myNodeNum: () -> Int?,
+) {
+    companion object {
+        /** The sources from the app's repositories plus the shell's [unread] totals. */
+        fun of(service: ServiceRepository, nodes: NodeRepository, unread: Flow<UnreadMessages?>) = ChirpyMoodSources(
+            packets = service.meshPacketFlow,
+            unread = unread,
+            connection = service.connectionState,
+            batteryLevel = nodes.ourNodeInfo.map { it?.batteryLevel },
+            nodeCount = nodes.totalNodeCount,
+            traceroutes = service.tracerouteResponse,
+            myNodeNum = { nodes.myNodeInfo.value?.myNodeNum },
+        )
+    }
 }
 
 /** Alert for a received text carrying the bell character, DM for one sent to [myNodeNum], else null. */
@@ -73,6 +95,13 @@ private fun textEvent(packet: MeshPacket, myNodeNum: Int?): ChirpyMoodEvent? {
         myNodeNum != null && packet.to == myNodeNum -> ChirpyMoodEvent.DIRECT_MESSAGE
         else -> null
     }
+}
+
+/** Lost when the link drops or is already down at the start; restored when it comes back after that. */
+private fun linkEvent(before: Boolean?, now: Boolean): ChirpyMoodEvent? = when {
+    !now -> ChirpyMoodEvent.CONNECTION_LOST
+    before == false -> ChirpyMoodEvent.CONNECTION_RESTORED
+    else -> null
 }
 
 /** Whether the radio is linked; null while connecting or configuring, which neither loses nor restores it. */
