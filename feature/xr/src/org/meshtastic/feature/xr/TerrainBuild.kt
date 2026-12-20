@@ -113,7 +113,7 @@ internal fun TerrainEntities(
         statusChanged(TerrainStatus.Loading)
         val built =
             try {
-                val perUnit = table.wheel.getScale(Space.REAL_WORLD)
+                val perUnit = table.wheel.getScale(Space.ACTIVITY)
                 withContext(buildDispatcher) {
                     buildTerrain(circle, current, http, cache, regions, ContourLabelSize(perUnit, fontScale))
                 }

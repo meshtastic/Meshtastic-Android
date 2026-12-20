@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.xr.showcase
 
+import org.meshtastic.feature.xr.rememberFollowingSliderState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -154,7 +155,8 @@ private fun Settings(model: ShowcaseControlsModel, actions: ShowcaseControlsActi
         SettingsRow(model, actions)
         model.dim?.let { dim ->
             Text(stringResource(Res.string.xr_showcase_dim), style = MaterialTheme.typography.labelLarge)
-            Slider(value = dim, onValueChange = actions.onDim, modifier = Modifier.heightIn(min = TARGET))
+            val state = rememberFollowingSliderState(value = dim, onValueChange = actions.onDim)
+            Slider(state = state, modifier = Modifier.heightIn(min = TARGET))
         }
     }
 }

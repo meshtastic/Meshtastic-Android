@@ -33,10 +33,11 @@ import org.meshtastic.feature.map.terrain.cinema.CinemaModelStandLayout
 @Composable
 internal fun CinemaModelStandSize(zoom: Float, onZoomChange: (Float) -> Unit, modifier: Modifier = Modifier) {
     val label = stringResource(Res.string.xr_room_model_size)
-    Slider(
-        value = CinemaModelStandLayout.clampZoom(zoom),
-        onValueChange = { onZoomChange(CinemaModelStandLayout.clampZoom(it)) },
-        valueRange = 1f..CinemaModelStandLayout.MAXIMUM_ZOOM,
-        modifier = modifier.semantics { contentDescription = label },
-    )
+    val state =
+        rememberFollowingSliderState(
+            value = CinemaModelStandLayout.clampZoom(zoom),
+            onValueChange = { onZoomChange(CinemaModelStandLayout.clampZoom(it)) },
+            valueRange = 1f..CinemaModelStandLayout.MAXIMUM_ZOOM,
+        )
+    Slider(state = state, modifier = modifier.semantics { contentDescription = label })
 }

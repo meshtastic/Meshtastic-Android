@@ -76,7 +76,7 @@ internal fun ShowcaseModels(
                 val row = ShowcaseDisplayRow(table, length = room.rowLength)
                 val pose = room.anchors.poses.getValue(table)
                 val spots = row.place(pose, loaded.map { it.width })
-                loaded.zip(spots) { model, spot ->
+                loaded.zip(spots).forEach { (model, spot) ->
                     val card = { cardFor(model.item, hardware, latest) }
                     model.entity =
                         stand(session, room.root, model, spot, pose.toPose().rotation, executor) {

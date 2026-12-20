@@ -268,7 +268,7 @@ private fun createNodeLayer(
     val meshes = listOfNotNull(nodes.mesh, waypoints.mesh, waypoints.fences).map { createMesh(session, it) }
     val drawn = meshes.map { MeshEntity.create(session, it, listOf(material), 0, Pose.Identity, table.wheel) }
     val against = yawRotation(-yaw)
-    val glyph = CHIP_HALF_HEIGHT * 2f * ChipImage.TEXT_SHARE * table.wheel.getScale(Space.REAL_WORLD)
+    val glyph = CHIP_HALF_HEIGHT * 2f * ChipImage.TEXT_SHARE * table.wheel.getScale(Space.ACTIVITY)
     val grow = labelScale(glyph, TABLE_VIEWING_METERS, fontScale)
     val chips =
         built.chips.map { (chip, model) ->
