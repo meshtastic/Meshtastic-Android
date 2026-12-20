@@ -16,6 +16,7 @@
  */
 package org.meshtastic.app.xr
 
+import co.touchlab.kermit.Logger
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.LatLngBounds
 import dev.zacsweers.metro.AppScope
@@ -70,17 +71,23 @@ class TableDownloadHost(
         val box = LatLngBounds(LatLng(bounds.south, bounds.west), LatLng(bounds.north, bounds.east))
         progressState.value = TableDownloadProgress.Running(0, 0)
         job = scope.launch {
-            extractor.download(box, zooms).collect { state ->
-                progressState.value =
-                    when (state) {
-                        is OfflineDownloadState.InProgress ->
-                            TableDownloadProgress.Running(state.completed, state.total)
+            safeCatching {
+                extractor.download(box, zooms).collect { state ->
+                    progressState.value =
+                        when (state) {
+                            is OfflineDownloadState.InProgress ->
+                                TableDownloadProgress.Running(state.completed, state.total)
 
-                        is OfflineDownloadState.Complete -> TableDownloadProgress.Done
+                            is OfflineDownloadState.Complete -> TableDownloadProgress.Done
 
-                        is OfflineDownloadState.Failed -> TableDownloadProgress.Failed
-                    }
+                            is OfflineDownloadState.Failed -> TableDownloadProgress.Failed
+                        }
+                }
             }
+                .onFailure { e ->
+                    Logger.w(e) { "Table area download failed" }
+                    progressState.value = TableDownloadProgress.Failed
+                }
         }
     }
 }

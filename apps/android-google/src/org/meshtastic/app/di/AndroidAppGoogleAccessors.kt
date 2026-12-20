@@ -31,6 +31,5 @@ interface AndroidAppGoogleAccessors {
     val appFunctionStateSync: AppFunctionStateSync
     val terrainKeeperHost: TerrainKeeperHost
     val trafficHost: TrafficHost
-
     val tableDownloadHost: TableDownloadHost
 }

@@ -25,8 +25,12 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.meshtastic.app.map.MapFileStorage
@@ -81,6 +85,11 @@ enum class OfflineDownloadFailure {
 class OfflineRegionExtractor(fileStorage: MapFileStorage) {
 
     internal val store = OfflineRegionStore(File(fileStorage.filesDir, OfflineRegionStore.DIRECTORY))
+
+    private val regionsAddedState = MutableStateFlow(0)
+
+    /** Counts regions this extractor has added, so every reader of [store] can reload. */
+    val regionsAdded: StateFlow<Int> = regionsAddedState.asStateFlow()
 
     // Serializes downloads so two concurrent starts can't both pass the same totalBytes()/list() precheck and
     // together blow past MAX_TOTAL_BYTES/MAX_REGIONS — every download must go through this one instance.
@@ -137,6 +146,7 @@ class OfflineRegionExtractor(fileStorage: MapFileStorage) {
                         protomapsBuildUrl = buildUrl.toString(),
                     )
                         .also { store.add(it) }
+                        .also { regionsAddedState.update { count -> count + 1 } }
                 } catch (e: IOException) {
                     LOG.w(e) { "Offline region extraction failed" }
                     archiveFile.delete()

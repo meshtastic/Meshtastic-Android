@@ -65,34 +65,32 @@ internal object TableDownloadOverlay : TableOverlay {
     override fun parts(): TableOverlayParts {
         val source by TableDownloadFeed.source.collectAsState()
         var circle by remember { mutableStateOf<SpatialCircle?>(null) }
-        var startedHere by remember { mutableStateOf(false) }
+        var startedFor by remember { mutableStateOf<GeoBounds?>(null) }
         val progress by produceState<TableDownloadProgress?>(null, source) { source?.progress?.collect { value = it } }
         val done = progress == TableDownloadProgress.Done
-        val zooms by
-            produceState<IntRange?>(null, source, circle, done) {
+        val area = circle?.let { TableDownloadPlan.area(it.bounds) }
+        val planned by
+            produceState<Pair<GeoBounds, IntRange>?>(null, source, area, done) {
                 val from = source
-                val area = circle
-                value =
-                    if (from != null && area != null) {
-                        TableDownloadPlan.offer(area.bounds, from.regions(), from.maxTiles)
-                    } else {
-                        null
-                    }
+                value = null
+                if (from != null && area != null) {
+                    value = TableDownloadPlan.offer(area, from.regions(), from.maxTiles)?.let { area to it }
+                }
             }
         return TableOverlayParts(
             chip = {
                 val from = source
-                val area = circle
-                val offer = zooms
+                val plan = planned?.takeIf { it.first == area }
                 val start = {
-                    if (from != null && area != null && offer != null) {
-                        startedHere = true
-                        from.download(area.bounds, offer)
+                    if (from != null && plan != null) {
+                        startedFor = plan.first
+                        from.download(plan.first, plan.second)
                     }
                 }
-                DownloadChip(TableDownloadPlan.chip(progress, startedHere, offer != null), progress, start)
+                val startedHere = startedFor != null && startedFor == area
+                DownloadChip(TableDownloadPlan.chip(progress, startedHere, plan != null), progress, start)
             },
-            entities = { _, ground -> LaunchedEffect(ground) { if (ground != null) circle = ground.circle } },
+            entities = { _, ground -> LaunchedEffect(ground) { circle = ground?.circle } },
         )
     }
 }

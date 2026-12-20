@@ -49,6 +49,12 @@ object TableDownloadPlan {
     /** Protomaps puts every building in zoom 15, so deeper adds nothing the table draws. */
     const val MAX_ZOOM = 15
 
+    /** [bounds] with longitudes in -180 until 180, as the downloader keeps them, so both count the same tiles. */
+    fun area(bounds: GeoBounds): GeoBounds = bounds.copy(west = wrapped(bounds.west), east = wrapped(bounds.east))
+
+    private fun wrapped(longitude: Double): Double =
+        ((longitude + HALF_TURN) % FULL_TURN + FULL_TURN) % FULL_TURN - HALF_TURN
+
     /** Zooms 0 through the deepest whose tiles over [bounds], summed from zoom 0, stay within [maxTiles]. */
     fun zooms(bounds: GeoBounds, maxTiles: Int): IntRange? {
         var total = 0L
@@ -75,4 +81,7 @@ object TableDownloadPlan {
         offered -> TableDownloadChip.Offer
         else -> TableDownloadChip.Hidden
     }
+
+    private const val HALF_TURN = 180.0
+    private const val FULL_TURN = 360.0
 }

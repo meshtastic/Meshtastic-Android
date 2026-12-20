@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
@@ -559,11 +560,11 @@ class MapViewModel(
         OfflineRegionTileSet.estimateTileCount(bounds, zoomRange)
 
     fun downloadOfflineRegion(bounds: LatLngBounds, zoomRange: IntRange) {
+        if (_offlineDownloadState.value is OfflineDownloadState.InProgress) return
+        // Set before the launch: the shared extractor may be busy with another download and emit nothing for a while.
+        _offlineDownloadState.value = OfflineDownloadState.InProgress(0, 0)
         viewModelScope.launch {
-            offlineRegionExtractor.download(bounds, zoomRange).collect { state ->
-                _offlineDownloadState.value = state
-                if (state is OfflineDownloadState.Complete) _offlineRegions.value = offlineRegionStore.list()
-            }
+            offlineRegionExtractor.download(bounds, zoomRange).collect { state -> _offlineDownloadState.value = state }
         }
     }
 
@@ -709,6 +710,11 @@ class MapViewModel(
 
     init {
         viewModelScope.launch { mapLayersManager.layerProblems.collect { _errorFlow.emit(it.message()) } }
+        viewModelScope.launch {
+            offlineRegionExtractor.regionsAdded.drop(1).collect {
+                _offlineRegions.value = withContext(dispatchers.io) { offlineRegionStore.list() }
+            }
+        }
         viewModelScope.launch {
             val savedCamera = googleMapsPrefs.cameraPosition.first()
             if (savedCamera == null) {

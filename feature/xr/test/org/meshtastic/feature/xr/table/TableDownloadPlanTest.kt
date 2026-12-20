@@ -89,4 +89,21 @@ class TableDownloadPlanTest {
             TableDownloadPlan.chip(TableDownloadProgress.Running(1, 2), startedHere = false, offered = true),
         )
     }
+
+    @Test
+    fun `area wraps longitudes past the antimeridian into the downloader range`() {
+        val wrapped = GeoBounds(south = 10.0, west = 179.0, north = 11.0, east = -179.0)
+        assertEquals(wrapped, TableDownloadPlan.area(GeoBounds(south = 10.0, west = 179.0, north = 11.0, east = 181.0)))
+        assertEquals(
+            wrapped,
+            TableDownloadPlan.area(GeoBounds(south = 10.0, west = -181.0, north = 11.0, east = -179.0)),
+        )
+    }
+
+    @Test
+    fun `a table across the antimeridian counts both edge columns`() {
+        // Zoom 0 is 1 tile; zoom 1 is columns 1 and 0 in row 0, so 3 tiles by zoom 1 and only zoom 0 fits in 2.
+        val across = GeoBounds(south = 10.0, west = 179.0, north = 11.0, east = 181.0)
+        assertEquals(0..0, TableDownloadPlan.zooms(TableDownloadPlan.area(across), maxTiles = 2))
+    }
 }
