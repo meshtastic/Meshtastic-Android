@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -113,8 +114,9 @@ private fun LookoutSiteGround(
     site: LookoutSite,
     terrain: RoomTerrain,
     nodes: List<SpatialNodeSnapshot>,
-    onFailed: () -> Unit,
+    onFail: () -> Unit,
 ) {
+    val fail by rememberUpdatedState(onFail)
     val ground by
         produceState<LookoutGround?>(null, site, terrain) {
             value = null
@@ -126,7 +128,7 @@ private fun LookoutSiteGround(
                     }
                 }
                     .getOrElse {
-                        onFailed()
+                        fail()
                         null
                     }
         }
