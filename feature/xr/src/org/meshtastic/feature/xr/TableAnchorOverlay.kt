@@ -69,6 +69,9 @@ private class DeskState {
     var anchored by mutableStateOf(false)
     var canSnap by mutableStateOf(false)
     var tried by mutableStateOf(false)
+
+    /** A release of the bar while the anchor was still starting, dropped once it has. */
+    var pendingDrop = false
     private var busy = false
 
     fun refresh() {
@@ -116,15 +119,18 @@ private fun DeskBinding(stage: TableStage, desk: DeskState, grant: SceneUndersta
             anchor.start()
             desk.started = true
             desk.refresh()
+            if (desk.pendingDrop && !anchor.held) desk.drop(scope)
+            desk.pendingDrop = false
         }
         stage.grab.onDown = {
             anchor.held = true
+            desk.pendingDrop = false
             anchor.lift()
             desk.refresh()
         }
         stage.grab.onUp = {
             anchor.held = false
-            if (desk.started) desk.drop(scope)
+            if (desk.started) desk.drop(scope) else desk.pendingDrop = true
         }
         onDispose {
             start.cancel()
@@ -135,6 +141,7 @@ private fun DeskBinding(stage: TableStage, desk: DeskState, grant: SceneUndersta
             anchor.dispose()
             desk.anchor = null
             desk.started = false
+            desk.pendingDrop = false
             desk.refresh()
         }
     }

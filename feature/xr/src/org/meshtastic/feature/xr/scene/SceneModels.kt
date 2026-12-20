@@ -1,0 +1,136 @@
+/*
+ * Copyright (c) 2026 Meshtastic LLC
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+package org.meshtastic.feature.xr.scene
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionContext
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCompositionContext
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.compose.LocalSavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import androidx.xr.runtime.Session
+import androidx.xr.scenecore.Entity
+import androidx.xr.scenecore.GltfModel
+import androidx.xr.scenecore.GltfModelEntity
+import co.touchlab.kermit.Logger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.awaitCancellation
+import java.util.concurrent.Executor
+
+/** [glb] as a model, or null, logged, when SceneCore refuses it. A cancel still cancels. */
+internal suspend fun loadGltfOrNull(session: Session, glb: ByteArray, name: String): GltfModel? = runCatching {
+    GltfModel.create(session, glb, name)
+}
+    .onFailure { e ->
+        if (e is CancellationException) throw e
+        Logger.w(e) { "Model $name failed to load in space" }
+    }
+    .getOrNull()
+
+/**
+ * Loads [glb], shows it as the entity [place] makes and holds both until cancelled, releasing the entity before the
+ * model it borrows: the native side aborts if the model goes first. [onShown] is told the entity and then null.
+ */
+internal suspend fun showGltfUntilCancelled(
+    session: Session,
+    glb: ByteArray,
+    name: String,
+    onShown: (GltfModelEntity?) -> Unit = {},
+    place: (GltfModel) -> GltfModelEntity,
+) {
+    val model = loadGltfOrNull(session, glb, name) ?: return
+    holdGltfUntilCancelled(model, onShown, place)
+}
+
+/** As [showGltfUntilCancelled] for a model already loaded; the model is closed on the way out either way. */
+internal suspend fun holdGltfUntilCancelled(
+    model: GltfModel,
+    onShown: (GltfModelEntity?) -> Unit = {},
+    place: (GltfModel) -> GltfModelEntity,
+): Nothing {
+    try {
+        val entity = place(model)
+        try {
+            onShown(entity)
+            awaitCancellation()
+        } finally {
+            onShown(null)
+            releaseEntity(entity)
+        }
+    } finally {
+        model.close()
+    }
+}
+
+/**
+ * Releases [entity] now. `parent = null` only detaches it until a garbage collection, and a mesh, material or model
+ * closed after that would still be held, which aborts on the native side.
+ */
+internal fun releaseEntity(entity: Entity) {
+    if (!entity.isDisposed) entity.dispose()
+}
+
+/** Posts to the main thread, where SceneCore input callbacks and per-frame steps share state. */
+internal val mainExecutor: Executor by lazy {
+    val handler = Handler(Looper.getMainLooper())
+    Executor { handler.post(it) }
+}
+
+/**
+ * Makes the [ComposeView]s that panels outside the activity's own view tree draw with. Such a view finds neither the
+ * lifecycle nor the saved state by itself, and Compose will not start without them; it borrows the caller's
+ * composition, so the app's theme reaches it.
+ */
+internal class PanelViews(
+    private val context: Context,
+    private val lifecycle: LifecycleOwner,
+    private val savedState: SavedStateRegistryOwner,
+    private val composition: CompositionContext,
+) {
+    /** The context's density, for sizing panels in dp. */
+    val density: Float
+        get() = context.resources.displayMetrics.density
+
+    /** A view drawing [content]. */
+    fun create(content: @Composable () -> Unit): ComposeView = ComposeView(context).apply {
+        setViewTreeLifecycleOwner(lifecycle)
+        setViewTreeSavedStateRegistryOwner(savedState)
+        setParentCompositionContext(composition)
+        setContent(content)
+    }
+}
+
+/** [PanelViews] for this point in the composition. */
+@Composable
+internal fun rememberPanelViews(): PanelViews {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current
+    val savedState = LocalSavedStateRegistryOwner.current
+    val composition = rememberCompositionContext()
+    return remember(context, lifecycle, savedState, composition) {
+        PanelViews(context, lifecycle, savedState, composition)
+    }
+}

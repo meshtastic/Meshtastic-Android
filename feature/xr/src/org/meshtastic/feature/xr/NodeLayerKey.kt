@@ -16,14 +16,12 @@
  */
 package org.meshtastic.feature.xr
 
-import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.feature.map.terrain.spatial.LatLon
+import org.meshtastic.feature.map.terrain.spatial.LocalFrame
 import org.meshtastic.feature.map.terrain.spatial.SpatialCircle
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
 import org.meshtastic.feature.map.terrain.spatial.SpatialWaypointSnapshot
-import kotlin.math.cos
-import kotlin.math.sqrt
 
 /**
  * What the node layers are drawn from: the nodes inside [circle] by id, without when each was last heard, which drives
@@ -59,12 +57,8 @@ internal fun cellMeters(geometry: SpatialTerrainGeometry): Double =
     geometry.transform.frame.widthMeters / geometry.columns
 
 /** Whether [now] is more than [cellMeters] from [drawn], the position a node was last drawn at. */
-internal fun movedBeyond(drawn: LatLon, now: LatLon, cellMeters: Double): Boolean {
-    val east =
-        (now.longitude - drawn.longitude) * Geodesy.METERS_PER_DEGREE_LATITUDE * cos(Math.toRadians(drawn.latitude))
-    val north = (now.latitude - drawn.latitude) * Geodesy.METERS_PER_DEGREE_LATITUDE
-    return sqrt(east * east + north * north) > cellMeters
-}
+internal fun movedBeyond(drawn: LatLon, now: LatLon, cellMeters: Double): Boolean =
+    LocalFrame(drawn).of(now).length > cellMeters
 
 /**
  * Whether the node layers drawn from the [drawn] key are out of date with the [now] key (both from [nodeLayerKey]): a

@@ -14,8 +14,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-@file:Suppress("MagicNumber")
-
 package org.meshtastic.feature.xr
 
 import androidx.compose.runtime.Composable
@@ -23,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.math.Pose
 import androidx.xr.scenecore.CustomMesh
@@ -30,6 +29,7 @@ import androidx.xr.scenecore.Entity
 import androidx.xr.scenecore.GltfModel
 import androidx.xr.scenecore.GltfModelEntity
 import androidx.xr.scenecore.MeshEntity
+import androidx.xr.scenecore.Space
 import co.touchlab.kermit.Logger
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
@@ -50,22 +50,40 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialFrame
 import org.meshtastic.feature.map.terrain.spatial.SpatialHeightGrid
 import org.meshtastic.feature.map.terrain.spatial.SpatialModelTransform
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
+import org.meshtastic.feature.xr.scene.loadGltfOrNull
 
 /** What the map stands on once built, and what to say about it. */
-@Suppress("LongParameterList")
 internal class BuiltTerrain(
     val geometry: SpatialTerrainGeometry,
     val terrain: TerrainMeshData,
     /** The table's side, apart from [terrain] when an image is draped on it. */
     val skirt: TerrainMeshData?,
     val bezel: TerrainMeshData,
+    /** What stands on or is written over the ground. */
+    val overlays: TerrainOverlays,
+    /** JPEG to drape over [terrain], null to draw it in its elevation colors. */
+    val image: ByteArray?,
+    val flat: Boolean,
+) {
+    val buildings: TerrainMeshData?
+        get() = overlays.buildings
+
+    val contours: TerrainMeshData?
+        get() = overlays.contours
+
+    val labels: ContourLabelSheet?
+        get() = overlays.labels
+
+    val places: PlacesLayer?
+        get() = overlays.places
+}
+
+/** The buildings, contour lines, their elevation [labels] and the place names over one ground build. */
+internal class TerrainOverlays(
     val buildings: TerrainMeshData?,
     val contours: TerrainMeshData?,
     /** The elevations set in the index lines, null with no contours or no line long enough to carry one. */
     val labels: ContourLabelSheet?,
-    /** JPEG to drape over [terrain], null to draw it in its elevation colors. */
-    val image: ByteArray?,
-    val flat: Boolean,
     val places: PlacesLayer? = null,
 )
 
@@ -89,12 +107,16 @@ internal fun TerrainEntities(
     // recomposition.
     val current by rememberUpdatedState(layers)
     val regions by rememberUpdatedState(terrainRegions)
+    val fontScale by rememberUpdatedState(LocalDensity.current.fontScale)
     LaunchedEffect(stage, circle, layers.imagery, layers.buildings != null, layers.contours, layers.places != null) {
         val table = stage ?: return@LaunchedEffect
         statusChanged(TerrainStatus.Loading)
         val built =
             try {
-                withContext(buildDispatcher) { buildTerrain(circle, current, http, cache, regions) }
+                val perUnit = table.wheel.getScale(Space.REAL_WORLD)
+                withContext(buildDispatcher) {
+                    buildTerrain(circle, current, http, cache, regions, ContourLabelSize(perUnit, fontScale))
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
@@ -109,16 +131,21 @@ internal fun TerrainEntities(
         try {
             built.image?.let { image ->
                 val glb = withContext(buildDispatcher) { terrainGlb(built.terrain, image, "image/jpeg") }
-                models += GltfModel.create(session, glb, "terrain")
+                val terrain = loadGltfOrNull(session, glb, "terrain")
+                if (terrain == null) {
+                    statusChanged(TerrainStatus.Failed)
+                    return@LaunchedEffect
+                }
+                models += terrain
             }
             built.places?.let { places ->
                 val glb =
                     withContext(buildDispatcher) { terrainGlb(places.mesh, places.image, "image/png", cutout = true) }
-                models += GltfModel.create(session, glb, "places")
+                loadGltfOrNull(session, glb, "places")?.let(models::add)
             }
             built.labels?.let { sheet ->
                 val glb = withContext(buildDispatcher) { contourLabelGlb(sheet) }
-                models += GltfModel.create(session, glb, "contour-labels")
+                loadGltfOrNull(session, glb, "contour-labels")?.let(models::add)
             }
             made = true
         } finally {
@@ -193,6 +220,7 @@ internal suspend fun buildTerrain(
     http: HttpClient,
     cache: TerrainCache,
     terrainRegions: suspend () -> List<RegionTerrain>,
+    labelSize: ContourLabelSize? = null,
 ): BuiltTerrain = coroutineScope {
     val imagery = layers.imagery
     val buildings = layers.buildings
@@ -227,7 +255,7 @@ internal suspend fun buildTerrain(
     val geometry = SpatialTerrainGeometry(grid, transform)
     val image = kept ?: draped?.await()
     val labels = contours?.let { units ->
-        val metrics = ContourLabelMetrics.forTable(transform.diskRadius)
+        val metrics = ContourLabelMetrics.forTable(transform.diskRadius, labelSize?.grow(transform.diskRadius) ?: 1f)
         // Clear of the rim by the gap a label keeps from its own line.
         val reach = transform.diskRadius - metrics.gap
         ContourLabels.place(TerrainContours.indexLines(geometry, units), units, metrics, reach)
@@ -242,17 +270,27 @@ internal suspend fun buildTerrain(
         terrain = terrainMeshData(geometry, grid.baseElevation.toDouble(), grid.maxElevation.toDouble(), image != null),
         skirt = if (image != null) skirtMeshData(geometry) else null,
         bezel = bezelMeshData(transform.diskRadius),
-        buildings = raised,
-        contours = lines,
-        labels = labels?.let { ContourLabelSheet.of(it, geometry, TerrainContours.indexColor(image != null)) },
+        overlays =
+        TerrainOverlays(
+            buildings = raised,
+            contours = lines,
+            labels = labels?.let { ContourLabelSheet.of(it, geometry, TerrainContours.indexColor(image != null)) },
+            places = names?.await()?.let { TerrainPlaces.layer(it, geometry) },
+        ),
         image = image,
         flat = !grid.hasAnyTerrain,
-        places = names?.await()?.let { TerrainPlaces.layer(it, geometry) },
     )
 }
 
+/** How big the table stands, in real-world [metersPerUnit] of its model, and the user's [fontScale]. */
+internal class ContourLabelSize(private val metersPerUnit: Float, private val fontScale: Float) {
+    /** The factor [ContourLabelMetrics.forTable] takes for a disk of [diskRadius] model units. */
+    fun grow(diskRadius: Float): Float =
+        ContourLabelMetrics.grow(2 * diskRadius * metersPerUnit, TABLE_VIEWING_METERS, fontScale)
+}
+
 private val TerrainMeshData?.triangleCount: Int
-    get() = if (this == null) 0 else indices.size / 3
+    get() = if (this == null) 0 else indices.size / TRIANGLE_CORNERS
 
 /**
  * The ground from [sample], kept in [cache] for [circle] unless it was built from region stand-ins, so the next build
@@ -308,3 +346,5 @@ internal suspend fun <T> orWithout(what: String, fallback: T, read: suspend () -
 }
 
 private const val MAX_TRIANGLES = 90_000
+
+private const val TRIANGLE_CORNERS = 3

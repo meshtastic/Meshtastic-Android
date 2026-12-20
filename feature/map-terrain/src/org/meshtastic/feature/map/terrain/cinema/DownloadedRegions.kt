@@ -19,8 +19,8 @@ package org.meshtastic.feature.map.terrain.cinema
 import org.meshtastic.feature.map.terrain.GeoBounds
 import org.meshtastic.feature.map.terrain.spatial.ElevationTileSource
 import org.meshtastic.feature.map.terrain.spatial.LatLon
+import org.meshtastic.feature.map.terrain.spatial.LocalFrame
 import org.meshtastic.feature.map.terrain.spatial.SpatialCircle
-import kotlin.math.round
 
 /** The downloaded regions as boxes a search scans one at a time, never the box round all of them. */
 object DownloadedRegions {
@@ -87,20 +87,12 @@ object DownloadedRegions {
     internal fun spaced(sites: List<LookoutSite>): List<LookoutSite> {
         val kept = ArrayList<LookoutSite>()
         for (site in sites) {
-            if (kept.none { LocalMeters(it.coordinate).of(nearest(site.coordinate, it.coordinate)).length < SPACING }) {
+            if (kept.none { LocalFrame(it.coordinate).of(site.coordinate).length < SPACING }) {
                 kept += site
             }
         }
         return kept
     }
 
-    // [point] moved by whole turns of longitude to the side of [origin] it is nearest.
-    private fun nearest(point: LatLon, origin: LatLon): LatLon =
-        point.copy(longitude = origin.longitude + wrappedDegrees(point.longitude - origin.longitude))
-
-    /** [degrees] of longitude as the shortest signed angle, in -180..180. */
-    fun wrappedDegrees(degrees: Double): Double = degrees - TURN * round(degrees / TURN)
-
-    private const val TURN = 360.0
     private const val SPACING = LookoutSearch.SPACING_METERS
 }

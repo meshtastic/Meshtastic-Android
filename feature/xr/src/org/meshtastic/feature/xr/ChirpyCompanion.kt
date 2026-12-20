@@ -38,6 +38,7 @@ import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
 import meshtasticandroid.feature.xr.generated.resources.Res
+import org.meshtastic.feature.xr.scene.releaseEntity
 import java.util.concurrent.Executor
 import java.util.function.Consumer
 
@@ -65,7 +66,7 @@ internal fun ChirpyCompanion(unreadMessages: UnreadMessages?) {
             awaitCancellation()
         } finally {
             director?.close()
-            entity?.dispose()
+            entity?.let(::releaseEntity)
             model.close()
         }
     }

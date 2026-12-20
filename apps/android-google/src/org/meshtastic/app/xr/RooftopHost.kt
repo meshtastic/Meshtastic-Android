@@ -17,6 +17,7 @@
 package org.meshtastic.app.xr
 
 import android.app.Application
+import co.touchlab.kermit.Logger
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -53,12 +54,16 @@ class RooftopHost(private val application: Application, private val dispatchers:
         safeCatching {
             DownloadedRegions.rooftops(basemapRegions(), center) { bounds, maxTiles -> read(bounds, maxTiles) }
         }
+            // Class only: a message can name tile coordinates, which place the user.
+            .onFailure { Logger.w { "Rooftop search failed: ${it::class.simpleName}" } }
             .getOrNull()
             ?.takeIf { it.tallest.isNotEmpty() }
     }
 
     override suspend fun city(site: RooftopSite): List<CityFootprint> = withContext(dispatchers.io) {
-        safeCatching { read(RooftopCity.bounds(site), RooftopCity.MAX_TILES) }.getOrDefault(emptyList())
+        safeCatching { read(RooftopCity.bounds(site), RooftopCity.MAX_TILES) }
+            .onFailure { Logger.w { "Rooftop city failed to read: ${it::class.simpleName}" } }
+            .getOrDefault(emptyList())
     }
 
     private fun basemapRegions(): List<GeoBounds> = store

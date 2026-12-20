@@ -16,16 +16,15 @@
  */
 package org.meshtastic.feature.xr
 
+import org.meshtastic.feature.map.terrain.spatial.Quat
 import org.meshtastic.feature.map.terrain.spatial.Vec3
+import org.meshtastic.feature.map.terrain.spatial.dot
+import org.meshtastic.feature.map.terrain.spatial.minus
+import org.meshtastic.feature.map.terrain.spatial.normalizedOrNull
 import kotlin.math.PI
 import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.cos
-import kotlin.math.sin
-import kotlin.math.sqrt
-
-/** A rotation as a unit quaternion. */
-internal data class Quat(val x: Float, val y: Float, val z: Float, val w: Float)
 
 /** Where the palm card sits and which way it faces. */
 internal data class PalmCardPose(val position: Vec3, val rotation: Quat)
@@ -54,30 +53,30 @@ internal object PalmPose {
     const val VIEWER_REACH_METERS = 0.35f
 
     private val UP = Vec3(0f, 1f, 0f)
-    private const val MIN_LENGTH = 1e-6f
+    private val X_AXIS = Vec3(1f, 0f, 0f)
     private const val HALF_TURN_DEGREES = 180f
 
     /** Out of the palm: OpenXR's palm joint has +Y out of the back of the hand. */
-    fun normal(palm: Quat): Vec3 = rotate(palm, Vec3(0f, -1f, 0f))
+    fun normal(palm: Quat): Vec3 = palm.rotate(Vec3(0f, -1f, 0f))
 
     /** From the palm toward the wrist: OpenXR's palm joint has +Z along the metacarpal, away from the fingertips. */
-    fun towardWrist(palm: Quat): Vec3 = rotate(palm, Vec3(0f, 0f, 1f))
+    fun towardWrist(palm: Quat): Vec3 = palm.rotate(Vec3(0f, 0f, 1f))
 
     /** Whether the card shows for a palm at [palm] facing [normal], seen from [viewer], given that it [wasShown]. */
     fun isShown(wasShown: Boolean, palm: Vec3, normal: Vec3, viewer: Vec3): Boolean {
-        val out = unit(normal)
-        val toViewer = unit(minus(viewer, palm))
+        val out = normal.normalizedOrNull()
+        val toViewer = (viewer - palm).normalizedOrNull()
         val upLimit = if (wasShown) HIDE_UP_DEGREES else SHOW_UP_DEGREES
         val facingLimit = if (wasShown) HIDE_FACING_DEGREES else SHOW_FACING_DEGREES
         return out != null &&
             toViewer != null &&
-            dot(out, UP) >= cosDegrees(upLimit) &&
-            dot(out, toViewer) >= cosDegrees(facingLimit)
+            out.dot(UP) >= cosDegrees(upLimit) &&
+            out.dot(toViewer) >= cosDegrees(facingLimit)
     }
 
     /** Where the eyes are taken to be without head tracking: up from the palm and back along the forearm. */
     fun estimatedViewer(palm: Vec3, towardWrist: Vec3): Vec3 {
-        val back = unit(Vec3(towardWrist.x, 0f, towardWrist.z)) ?: Vec3(0f, 0f, 0f)
+        val back = Vec3(towardWrist.x, 0f, towardWrist.z).normalizedOrNull() ?: Vec3(0f, 0f, 0f)
         return Vec3(
             palm.x + back.x * VIEWER_REACH_METERS,
             palm.y + VIEWER_REACH_METERS,
@@ -88,33 +87,11 @@ internal object PalmPose {
     /** The card straight above the palm whichever way the hand tilts, its face (+Z) turned and tipped to [viewer]. */
     fun cardPose(palm: Vec3, viewer: Vec3): PalmCardPose {
         val position = Vec3(palm.x, palm.y + CARD_RISE_METERS, palm.z)
-        val facing = unit(minus(viewer, position)) ?: Vec3(0f, 0f, 1f)
-        val yaw = atan2(facing.x, facing.z) / 2
-        val pitch = -asin(facing.y.coerceIn(-1f, 1f)) / 2
+        val facing = (viewer - position).normalizedOrNull() ?: Vec3(0f, 0f, 1f)
+        val yaw = atan2(facing.x, facing.z)
+        val pitch = -asin(facing.y.coerceIn(-1f, 1f))
         // Yaw about y, then pitch about the turned x.
-        val rotation = Quat(cos(yaw) * sin(pitch), sin(yaw) * cos(pitch), -sin(yaw) * sin(pitch), cos(yaw) * cos(pitch))
-        return PalmCardPose(position, rotation)
-    }
-
-    /** [v] turned by [q]. */
-    fun rotate(q: Quat, v: Vec3): Vec3 {
-        val tx = 2 * (q.y * v.z - q.z * v.y)
-        val ty = 2 * (q.z * v.x - q.x * v.z)
-        val tz = 2 * (q.x * v.y - q.y * v.x)
-        return Vec3(
-            v.x + q.w * tx + (q.y * tz - q.z * ty),
-            v.y + q.w * ty + (q.z * tx - q.x * tz),
-            v.z + q.w * tz + (q.x * ty - q.y * tx),
-        )
-    }
-
-    private fun minus(a: Vec3, b: Vec3) = Vec3(a.x - b.x, a.y - b.y, a.z - b.z)
-
-    private fun dot(a: Vec3, b: Vec3) = a.x * b.x + a.y * b.y + a.z * b.z
-
-    private fun unit(v: Vec3): Vec3? {
-        val length = sqrt(dot(v, v))
-        return if (length < MIN_LENGTH) null else Vec3(v.x / length, v.y / length, v.z / length)
+        return PalmCardPose(position, Quat.aroundY(yaw) * Quat.axisAngle(X_AXIS, pitch))
     }
 
     private fun cosDegrees(degrees: Float) = cos(degrees * PI.toFloat() / HALF_TURN_DEGREES)

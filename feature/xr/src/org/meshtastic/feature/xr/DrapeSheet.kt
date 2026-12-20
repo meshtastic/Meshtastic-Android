@@ -23,10 +23,13 @@ import androidx.xr.compose.platform.LocalSession
 import androidx.xr.runtime.math.Pose
 import androidx.xr.scenecore.GltfModel
 import androidx.xr.scenecore.GltfModelEntity
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.withContext
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
+import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.XYZ
+import org.meshtastic.feature.xr.di.rememberXrDispatchers
+import org.meshtastic.feature.xr.scene.loadGltfOrNull
+import org.meshtastic.feature.xr.scene.releaseEntity
 import java.io.ByteArrayOutputStream
 
 /** One see-through image laid over the ground at [lift] model units, its alpha scaled by [opacity]. */
@@ -36,6 +39,7 @@ internal class DrapeSheet(val width: Int, val height: Int, val argb: IntArray, v
 @Composable
 internal fun DrapeSheets(stage: TableStage?, ground: Ground?, sheets: List<DrapeSheet>?) {
     val session = LocalSession.current ?: return
+    val compute = rememberXrDispatchers().default
     LaunchedEffect(session, stage, ground, sheets) {
         val table = stage ?: return@LaunchedEffect
         val land = ground ?: return@LaunchedEffect
@@ -43,14 +47,14 @@ internal fun DrapeSheets(stage: TableStage?, ground: Ground?, sheets: List<Drape
         val models = ArrayList<GltfModel>()
         try {
             for ((index, sheet) in sheets.withIndex()) {
-                val glb = withContext(Dispatchers.Default) { sheetGlb(land.geometry, sheet) }
-                models += GltfModel.create(session, glb, "table-drape-$index")
+                val glb = withContext(compute) { sheetGlb(land.geometry, sheet) }
+                loadGltfOrNull(session, glb, "table-drape-$index")?.let(models::add)
             }
             val entities = models.map { GltfModelEntity.create(session, it, Pose.Identity, table.wheel) }
             try {
                 awaitCancellation()
             } finally {
-                entities.forEach { it.dispose() }
+                entities.forEach(::releaseEntity)
             }
         } finally {
             models.forEach { it.close() }
@@ -90,7 +94,6 @@ internal fun blended(glb: ByteArray): ByteArray {
     return text.replaceFirst(MASK, replacement).toByteArray(Charsets.ISO_8859_1)
 }
 
-private const val XYZ = 3
 private const val UV = 2
 private const val RGBA = 4
 private const val MASK = "\"alphaMode\":\"MASK\",\"alphaCutoff\":0.5,"

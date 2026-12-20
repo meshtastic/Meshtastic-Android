@@ -2676,6 +2676,7 @@ xr_board_seconds
 xr_board_signal_unknown
 xr_board_telemetry_empty
 xr_board_tracker_empty
+xr_cinema_leave
 xr_cinema_next
 xr_full_space
 xr_home_space

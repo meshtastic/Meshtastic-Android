@@ -31,16 +31,18 @@ import androidx.xr.runtime.math.Vector3
 import androidx.xr.scenecore.GltfModel
 import androidx.xr.scenecore.GltfModelEntity
 import androidx.xr.scenecore.scene
-import co.touchlab.kermit.Logger
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
+import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.feature.map.terrain.cinema.CinemaEarthSide
 import org.meshtastic.feature.map.terrain.cinema.CinemaOrbit
 import org.meshtastic.feature.map.terrain.cinema.CinemaOrbitSettings
-import org.meshtastic.feature.map.terrain.cinema.CinemaQuat
+import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.NANOS_PER_SECOND
+import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.XYZ
+import org.meshtastic.feature.xr.scene.loadGltfOrNull
+import org.meshtastic.feature.xr.scene.releaseEntity
+import org.meshtastic.feature.xr.scene.toQuaternion
 import java.io.ByteArrayOutputStream
 import java.io.File
 
@@ -55,7 +57,7 @@ internal fun CinemaEarth(session: Session, dir: File, settings: CinemaOrbitSetti
     val current by rememberUpdatedState(settings)
     LaunchedEffect(session, dir, settings.side) {
         val side = settings.side
-        val parts = withContext(Dispatchers.IO) { earthParts(dir, side) } ?: return@LaunchedEffect
+        val parts = withContext(ioDispatcher) { earthParts(dir, side) } ?: return@LaunchedEffect
         val center = CinemaOrbit.earthDirection.let { Vector3(it.x, it.y, it.z) } * CinemaOrbit.GLOBE_DISTANCE
         val loaded = ArrayList<Pair<GltfModelEntity, GltfModel>>()
         try {
@@ -73,7 +75,7 @@ internal fun CinemaEarth(session: Session, dir: File, settings: CinemaOrbitSetti
             }
         } finally {
             loaded.forEach { (entity, model) ->
-                entity.dispose()
+                releaseEntity(entity)
                 model.close()
             }
         }
@@ -87,15 +89,7 @@ private suspend fun place(
     center: Vector3,
     loaded: MutableList<Pair<GltfModelEntity, GltfModel>>,
 ): GltfModelEntity? {
-    val model =
-        try {
-            GltfModel.create(session, glb, name)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            Logger.w(e) { "Cinema $name failed to load" }
-            return null
-        }
+    val model = loadGltfOrNull(session, glb, name) ?: return null
     val start = if (name == "air") Quaternion.Identity else CinemaOrbit.groundOrientation(0.0).toQuaternion()
     val entity = GltfModelEntity.create(session, model, Pose(center, start), session.scene.activitySpace)
     loaded += entity to model
@@ -105,9 +99,9 @@ private suspend fun place(
 private class EarthParts(val ground: ByteArray, val clouds: ByteArray?, val air: ByteArray?)
 
 private fun earthParts(dir: File, side: CinemaEarthSide): EarthParts? {
-    val ground = File(dir, "$PREFIX$GROUND.png").takeIf { it.isFile }?.readBytes() ?: return null
-    val lights = File(dir, "$PREFIX$LIGHTS.png").takeIf { side == CinemaEarthSide.NIGHT && it.isFile }?.readBytes()
-    val cover = File(dir, "$PREFIX$CLOUDS.png").takeIf { it.isFile }?.readBytes()
+    val ground = CinemaRoomFiles.earth(dir, GROUND).takeIf { it.isFile }?.readBytes() ?: return null
+    val lights = CinemaRoomFiles.earth(dir, LIGHTS).takeIf { side == CinemaEarthSide.NIGHT && it.isFile }?.readBytes()
+    val cover = CinemaRoomFiles.earth(dir, CLOUDS).takeIf { it.isFile }?.readBytes()
     val globe = sphereMesh(CinemaOrbit.globeRadius)
     val groundGlb =
         roomGlb(globe, RoomMaterial(base = GlbImage(ground, PNG), emissive = lights?.let { GlbImage(it, PNG) }))
@@ -163,15 +157,10 @@ private fun Bitmap.png(): ByteArray {
     return out.toByteArray()
 }
 
-private fun CinemaQuat.toQuaternion() = Quaternion(x, y, z, w)
-
-private const val PREFIX = "space_earth_"
 private const val GROUND = "ground"
 private const val LIGHTS = "lights"
 private const val CLOUDS = "clouds"
 private const val PNG = "image/png"
-private const val NANOS_PER_SECOND = 1e9
-private const val XYZ = 3
 private const val RGBA = 4
 private const val BYTE = 0xFF
 private const val CLOUD_WHITE = 245

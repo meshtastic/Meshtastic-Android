@@ -16,12 +16,14 @@
  */
 package org.meshtastic.feature.xr
 
-import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.feature.map.terrain.GeoBounds
 import org.meshtastic.feature.map.terrain.cinema.LookoutSampler
 import org.meshtastic.feature.map.terrain.cinema.LookoutSite
 import org.meshtastic.feature.map.terrain.cinema.LookoutView
 import org.meshtastic.feature.map.terrain.spatial.LatLon
+import org.meshtastic.feature.map.terrain.spatial.LocalFrame
+import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.DEG
+import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.XYZ
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -46,8 +48,7 @@ internal suspend fun lookoutGround(site: LookoutSite, bounds: GeoBounds, sampler
     val columns = LookoutView.SPOKES + 1
     val floor = site.elevation + site.kind.standHeight
     val outer = outerRadius(site.coordinate, bounds)
-    val perLatitude = Geodesy.METERS_PER_DEGREE_LATITUDE
-    val perLongitude = perLatitude * cos(site.coordinate.latitude * DEG)
+    val frame = LocalFrame(site.coordinate)
     val elevations = FloatArray(rings * columns)
     val known = BooleanArray(rings * columns)
     val distances = DoubleArray(rings) { LookoutView.ringDistance(it, outer) }
@@ -56,11 +57,7 @@ internal suspend fun lookoutGround(site: LookoutSite, bounds: GeoBounds, sampler
         val distance = distances[ring]
         for (spoke in 0 until columns) {
             val bearing = (spoke % LookoutView.SPOKES).toDouble() / LookoutView.SPOKES * 2 * PI
-            val at =
-                LatLon(
-                    site.coordinate.latitude + distance * cos(bearing) / perLatitude,
-                    site.coordinate.longitude + distance * sin(bearing) / perLongitude,
-                )
+            val at = frame.coordinate(east = distance * sin(bearing), north = distance * cos(bearing))
             var elevation = sampler.elevation(at, LookoutView.zoom(distance)) ?: continue
             // The tower's footing cuts the ground flat: nothing right round it stands above its floor.
             if (distance < LookoutView.FOOTING_RADIUS) elevation = min(elevation, (floor - FOOTING_DROP).toFloat())
@@ -166,8 +163,7 @@ private fun heightColor(elevation: Float, lowest: Float, highest: Float): FloatA
 
 /** How far the terrain reaches from [site]: to the farthest corner of [bounds], 5 km to [LookoutView.MAX_RADIUS]. */
 private fun outerRadius(site: LatLon, bounds: GeoBounds): Double {
-    val perLatitude = Geodesy.METERS_PER_DEGREE_LATITUDE
-    val perLongitude = perLatitude * cos(site.latitude * DEG)
+    val frame = LocalFrame(site)
     val reach =
         listOf(
             bounds.south to bounds.west,
@@ -175,15 +171,10 @@ private fun outerRadius(site: LatLon, bounds: GeoBounds): Double {
             bounds.north to bounds.west,
             bounds.north to bounds.east,
         )
-            .maxOf { (lat, lon) ->
-                val north = (lat - site.latitude) * perLatitude
-                val east = (lon - site.longitude) * perLongitude
-                sqrt(north * north + east * east)
-            }
+            .maxOf { (lat, lon) -> frame.of(LatLon(lat, lon)).length }
     return min(LookoutView.MAX_RADIUS, max(MIN_RADIUS, reach))
 }
 
-private const val XYZ = 3
 private const val RGBA = 4
 private const val TRIANGLE_PAIR = 6
 private const val FULL_TURN = 360.0
@@ -195,5 +186,3 @@ private val WATER = floatArrayOf(0.16f, 0.27f, 0.36f)
 private val LOW = floatArrayOf(0.24f, 0.33f, 0.18f)
 private val MID = floatArrayOf(0.42f, 0.36f, 0.25f)
 private val HIGH = floatArrayOf(0.62f, 0.61f, 0.58f)
-
-private const val DEG = PI / 180

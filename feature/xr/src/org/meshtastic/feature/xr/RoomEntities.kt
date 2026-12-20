@@ -19,28 +19,17 @@ package org.meshtastic.feature.xr
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCompositionContext
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.setViewTreeLifecycleOwner
-import androidx.savedstate.compose.LocalSavedStateRegistryOwner
-import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.math.IntSize2d
 import androidx.xr.runtime.math.Pose
-import androidx.xr.runtime.math.Quaternion
-import androidx.xr.runtime.math.Vector3
-import androidx.xr.scenecore.GltfModel
 import androidx.xr.scenecore.GltfModelEntity
 import androidx.xr.scenecore.PanelEntity
 import androidx.xr.scenecore.scene
-import co.touchlab.kermit.Logger
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
-import org.meshtastic.feature.map.terrain.cinema.CinemaQuat
-import org.meshtastic.feature.map.terrain.spatial.Vec3
+import org.meshtastic.feature.xr.scene.releaseEntity
+import org.meshtastic.feature.xr.scene.rememberPanelViews
+import org.meshtastic.feature.xr.scene.showGltfUntilCancelled
 import kotlin.math.roundToInt
 
 /** [glb] shown in the activity space at [pose] while composed; [glb] null shows nothing. */
@@ -48,21 +37,8 @@ import kotlin.math.roundToInt
 internal fun RoomModel(session: Session, glb: ByteArray?, name: String, pose: Pose = Pose.Identity) {
     LaunchedEffect(session, glb, pose) {
         val bytes = glb ?: return@LaunchedEffect
-        val model =
-            try {
-                GltfModel.create(session, bytes, name)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                Logger.w(e) { "Cinema $name failed to load" }
-                return@LaunchedEffect
-            }
-        val entity = GltfModelEntity.create(session, model, pose, session.scene.activitySpace)
-        try {
-            awaitCancellation()
-        } finally {
-            entity.dispose()
-            model.close()
+        showGltfUntilCancelled(session, bytes, name) {
+            GltfModelEntity.create(session, it, pose, session.scene.activitySpace)
         }
     }
 }
@@ -78,39 +54,25 @@ internal fun RoomPanel(
     dpPerMeter: Float = ROOM_PANEL_DP_PER_METER,
     content: @Composable () -> Unit,
 ) {
-    val context = LocalContext.current
-    val composition = rememberCompositionContext()
-    // A view outside the activity's own tree finds neither of these by itself, and Compose will not start without.
-    val lifecycle = LocalLifecycleOwner.current
-    val savedState = LocalSavedStateRegistryOwner.current
+    val views = rememberPanelViews()
     val shown by rememberUpdatedState(content)
     LaunchedEffect(session, name, pose, widthMeters, heightMeters) {
-        val density = context.resources.displayMetrics.density
+        val density = views.density
         val pixels =
             IntSize2d(
                 (widthMeters * dpPerMeter * density).roundToInt(),
                 (heightMeters * dpPerMeter * density).roundToInt(),
             )
-        val view = ComposeView(context)
-        view.setViewTreeLifecycleOwner(lifecycle)
-        view.setViewTreeSavedStateRegistryOwner(savedState)
-        view.setParentCompositionContext(composition)
-        view.setContent { shown() }
+        val view = views.create { shown() }
         val panel = PanelEntity.create(session, view, pixels, name, pose, session.scene.activitySpace)
         panel.setScale(widthMeters / panel.size.width)
         try {
             awaitCancellation()
         } finally {
-            if (!panel.isDisposed) panel.dispose()
+            releaseEntity(panel)
         }
     }
 }
-
-/** A cinema-frame position and turn as a SceneCore pose. */
-internal fun roomPose(position: Vec3, orientation: CinemaQuat = CinemaQuat.IDENTITY): Pose = Pose(
-    Vector3(position.x, position.y, position.z),
-    Quaternion(orientation.x, orientation.y, orientation.z, orientation.w),
-)
 
 /** A 0.95 m board gets 950 dp, as the wall boards do, so their padding and type read from the seat. */
 private const val ROOM_PANEL_DP_PER_METER = 1000f

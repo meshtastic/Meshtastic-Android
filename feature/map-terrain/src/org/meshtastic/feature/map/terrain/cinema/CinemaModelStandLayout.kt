@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.map.terrain.cinema
 
+import org.meshtastic.feature.map.terrain.spatial.Quat
 import org.meshtastic.feature.map.terrain.spatial.Vec3
 import kotlin.math.atan2
 import kotlin.math.max
@@ -69,5 +70,5 @@ object CinemaModelStandLayout {
     ): Vec3 = Vec3(PLACE_X, eyeHeight - BELOW_EYE + posture.rise, PLACE_Z)
 
     /** The stand's turn about +y that points its front (+z) at the seat from [place]. */
-    fun facing(place: Vec3): CinemaQuat = CinemaQuat.aroundY(atan2(-place.x, -place.z))
+    fun facing(place: Vec3): Quat = Quat.aroundY(atan2(-place.x, -place.z))
 }

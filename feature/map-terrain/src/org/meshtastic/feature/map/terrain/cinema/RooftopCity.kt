@@ -21,6 +21,7 @@ package org.meshtastic.feature.map.terrain.cinema
 import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.feature.map.terrain.GeoBounds
 import org.meshtastic.feature.map.terrain.spatial.LatLon
+import org.meshtastic.feature.map.terrain.spatial.LocalFrame
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.acos
@@ -128,7 +129,7 @@ object RooftopCity {
         grounds: List<Double?>,
         triangleBudget: Int = TRIANGLE_BUDGET,
     ): List<CityBuilding> {
-        val frame = LocalMeters(site.coordinate)
+        val frame = LocalFrame(site.coordinate)
         val home = site.facing?.let { RooftopSites.towerBehind(site.coordinate, it) } ?: site.coordinate
         val placed =
             footprints
@@ -148,7 +149,7 @@ object RooftopCity {
 
     private fun place(
         site: RooftopSite,
-        frame: LocalMeters,
+        frame: LocalFrame,
         home: LatLon,
         footprint: CityFootprint,
         ground: Double,

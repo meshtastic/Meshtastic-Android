@@ -53,7 +53,7 @@
         <property
             android:name="android.window.PROPERTY_XR_ACTIVITY_START_MODE"
             android:value="XR_ACTIVITY_START_MODE_HOME_SPACE" />
-        <!-- Cinema rooms hide passthrough while the user may walk around the table. -->
+        <!-- Cinema rooms are walkable full environments. -->
         <property
             android:name="android.window.PROPERTY_XR_BOUNDARY_TYPE_RECOMMENDED"
             android:value="XR_BOUNDARY_TYPE_LARGE" />

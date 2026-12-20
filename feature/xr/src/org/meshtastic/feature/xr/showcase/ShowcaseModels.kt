@@ -16,12 +16,9 @@
  */
 package org.meshtastic.feature.xr.showcase
 
-import android.os.Handler
-import android.os.Looper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.math.Pose
@@ -36,8 +33,6 @@ import androidx.xr.scenecore.InteractableComponent
 import androidx.xr.scenecore.MovableComponent
 import androidx.xr.scenecore.PlaneOrientation
 import androidx.xr.scenecore.PlaneSemanticType
-import co.touchlab.kermit.Logger
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.feature.node.model.GlbBounds
@@ -47,6 +42,10 @@ import org.meshtastic.feature.node.showcase.ShowcaseItem
 import org.meshtastic.feature.node.showcase.ShowcaseModelCardState
 import org.meshtastic.feature.node.showcase.ShowcaseRoomGeometry
 import org.meshtastic.feature.node.showcase.ShowcaseVec3
+import org.meshtastic.feature.xr.scene.loadGltfOrNull
+import org.meshtastic.feature.xr.scene.mainExecutor
+import org.meshtastic.feature.xr.scene.releaseEntity
+import org.meshtastic.feature.xr.scene.showGltfUntilCancelled
 import org.meshtastic.feature.xr.yawRotation
 import java.util.concurrent.Executor
 
@@ -63,7 +62,7 @@ internal fun ShowcaseModels(
 ) {
     val pick by rememberUpdatedState(onPick)
     val latest by rememberUpdatedState(source)
-    val executor = remember { mainExecutor() }
+    val executor = mainExecutor
     LaunchedEffect(session, room) {
         val placed = mutableListOf<Loaded>()
         try {
@@ -100,19 +99,13 @@ internal fun ShowcaseChirpy(session: Session, room: ShowcaseRoom, source: Showca
         val bounds = GlbBounds.parse(glb) ?: return@LaunchedEffect
         val tall = bounds.max[1] - bounds.min[1]
         if (tall <= 0f) return@LaunchedEffect
-        val model = loadModel(session, glb, CHIRPY_NAME) ?: return@LaunchedEffect
         val scale = CHIRPY_HEIGHT / tall
         val base = if (room.pedestal) CHIRPY_PEDESTAL_HEIGHT else 0f
         val eye = ShowcaseRoomGeometry.SEATED_EYE
         val yaw = ShowcaseSurfaces.yawToward(eye.x - CHIRPY_SPOT.x, eye.z - CHIRPY_SPOT.z)
         val at = Vector3(CHIRPY_SPOT.x, base - bounds.min[1] * scale, CHIRPY_SPOT.z)
-        val entity = GltfModelEntity.create(session, model, Pose(at, yawRotation(yaw)), room.root)
-        entity.setScale(scale)
-        try {
-            awaitCancellation()
-        } finally {
-            if (!entity.isDisposed) entity.dispose()
-            model.close()
+        showGltfUntilCancelled(session, glb, CHIRPY_NAME) { model ->
+            GltfModelEntity.create(session, model, Pose(at, yawRotation(yaw)), room.root).apply { setScale(scale) }
         }
     }
 }
@@ -125,14 +118,14 @@ private class Loaded(val item: ShowcaseItem, val model: GltfModel, val bounds: G
 
     /** The entity goes before the model it borrows. */
     fun release() {
-        entity?.takeUnless { it.isDisposed }?.dispose()
+        entity?.let(::releaseEntity)
         model.close()
     }
 }
 
 private suspend fun fetch(session: Session, source: ShowcaseSource, item: ShowcaseItem): Loaded? {
     val glb = source.model(item.modelFile) ?: return null
-    return loadModel(session, glb, item.id)?.let { Loaded(item, it, GlbBounds.parse(glb)) }
+    return loadGltfOrNull(session, glb, item.id)?.let { Loaded(item, it, GlbBounds.parse(glb)) }
 }
 
 private fun stand(
@@ -173,23 +166,6 @@ private fun cardFor(item: ShowcaseItem, hardware: List<DeviceHardware>, source: 
         links = source.links,
         regionCode = source.regionCode,
     )
-
-internal fun mainExecutor(): Executor {
-    val handler = Handler(Looper.getMainLooper())
-    return Executor { handler.post(it) }
-}
-
-internal suspend fun loadModel(session: Session, glb: ByteArray, name: String): GltfModel? = try {
-    GltfModel.create(session, glb, name)
-} catch (e: CancellationException) {
-    throw e
-} catch (e: IllegalArgumentException) {
-    Logger.w(e) { "Showcase model $name failed to load" }
-    null
-} catch (e: IllegalStateException) {
-    Logger.w(e) { "Showcase model $name failed to load" }
-    null
-}
 
 private const val CHIRPY_NAME = "chirpy"
 private const val DEFAULT_WIDTH = 0.08f

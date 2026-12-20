@@ -70,7 +70,10 @@ fun SpatialShell(inputs: SpatialShellInputs, modifier: Modifier = Modifier, cont
     val focus = rememberNodeFocus(session) { mapShown.value = true }
     val fullSpace = remember(focus, rooms) { FullSpaceState(openAtLaunch, focus, rooms, mapShown, roomIndex) }
     val openDeskTable = if (tableAvailable) ({ tableShown = true }) else null
-    if (session != null) TrackXrSpace()
+    if (session != null) {
+        TrackXrSpace()
+        ReleaseQrCodesWith(session)
+    }
     Box(modifier.fillMaxSize()) {
         // Off XR, the map's toolbar opens the table on the camera through this.
         CompositionLocalProvider(
@@ -81,7 +84,11 @@ fun SpatialShell(inputs: SpatialShellInputs, modifier: Modifier = Modifier, cont
             content()
         }
         // Outside the Full Space branch, so its loaded rooms are kept for the return from Home Space.
-        if (session != null) CinemaEnvironment(session, rooms.getOrNull(roomIndex.intValue), fullSpace = spatial)
+        if (session != null) {
+            CinemaEnvironment(session, rooms.getOrNull(roomIndex.intValue), fullSpace = spatial) {
+                fullSpace.appliedRoom = it
+            }
+        }
         if (spatial) {
             if (session != null) CinemaRoomProps(session, rooms.getOrNull(roomIndex.intValue))
             ChirpyCompanion(inputs.unreadMessages)
@@ -94,11 +101,21 @@ fun SpatialShell(inputs: SpatialShellInputs, modifier: Modifier = Modifier, cont
     }
 }
 
-/** The node "Show in 3D" asked for, until the map has centered on it. [show] is null without an XR session. */
+/**
+ * The node "Show in 3D" asked for: [nodeId] until the map has centered on it, [selectedNodeId] until another is asked
+ * for. [show] is null without an XR session.
+ */
 @Stable
-internal class NodeFocus(private val state: MutableState<Long?>, val show: ((Int) -> Unit)?) {
+internal class NodeFocus(
+    private val state: MutableState<Long?>,
+    private val selected: MutableState<Long?>,
+    val show: ((Int) -> Unit)?,
+) {
     val nodeId: Long?
         get() = state.value
+
+    val selectedNodeId: Long?
+        get() = selected.value
 
     fun clear() {
         state.value = null
@@ -109,16 +126,18 @@ internal class NodeFocus(private val state: MutableState<Long?>, val show: ((Int
 @Composable
 private fun rememberNodeFocus(session: Session?, onShow: () -> Unit): NodeFocus {
     val state = rememberSaveable { mutableStateOf<Long?>(null) }
+    val selected = rememberSaveable { mutableStateOf<Long?>(null) }
     val shown by rememberUpdatedState(onShow)
     return remember(session) {
         val show = session?.let { xr ->
             { nodeNum: Int ->
                 state.value = nodeNum.toLong()
+                selected.value = nodeNum.toLong()
                 shown()
                 xr.scene.requestFullSpace()
             }
         }
-        NodeFocus(state, show)
+        NodeFocus(state, selected, show)
     }
 }
 

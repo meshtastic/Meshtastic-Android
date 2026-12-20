@@ -14,8 +14,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-@file:Suppress("MagicNumber")
-
 package org.meshtastic.feature.xr
 
 import android.graphics.Bitmap
@@ -25,6 +23,7 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import org.meshtastic.core.common.util.NumberFormatter
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
+import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.XYZ
 import org.meshtastic.feature.map.terrain.spatial.Vec2
 import java.io.ByteArrayOutputStream
 import kotlin.math.abs
@@ -50,9 +49,24 @@ internal class ContourLabelMetrics(
 ) {
     companion object {
         /** For a round table of [diskRadius]: a printed map's proportions, the numbers small beside the ground. */
-        fun forTable(diskRadius: Float): ContourLabelMetrics {
-            val unit = 2 * diskRadius / 2048
-            return ContourLabelMetrics(30 * unit, 16 * unit, 6 * unit, 640 * unit, 140 * unit)
+        fun forTable(diskRadius: Float, grow: Float = 1f): ContourLabelMetrics {
+            val unit = 2 * diskRadius / LabelLayout.TABLE_UNITS
+            return ContourLabelMetrics(
+                LabelLayout.HEIGHT * unit * grow,
+                LabelLayout.CHAR_WIDTH * unit * grow,
+                LabelLayout.GAP * unit,
+                LabelLayout.SPACING * unit,
+                LabelLayout.CLEARANCE * unit * grow,
+            )
+        }
+
+        /**
+         * How much to grow the labels of a table [tableMeters] across, seen from [viewingMeters], so they follow the
+         * user's [fontScale] and never read below 14 dp: the factor [forTable] takes.
+         */
+        fun grow(tableMeters: Float, viewingMeters: Float, fontScale: Float): Float {
+            val glyph = forTable(1f).height / 2 * tableMeters * ContourLabelImage.TEXT_SHARE
+            return labelScale(glyph, viewingMeters, fontScale)
         }
     }
 }
@@ -190,7 +204,12 @@ internal object ContourLabels {
         val start = at(along - half)
         val end = at(along + half)
         val chord = hypot(end.x - start.x, end.y - start.y)
-        if (chord < STRAIGHT_SHARE * 2 * half || stray(along - half, along + half) > metrics.height / 3) return null
+        if (
+            chord < STRAIGHT_SHARE * 2 * half ||
+            stray(along - half, along + half) > metrics.height / LabelLayout.MAX_STRAY_SHARE
+        ) {
+            return null
+        }
         // Read from the table's south edge before it turns: west to east, or south to north on a line close to
         // north and south, so neighboring lines there read the same way.
         val dx = end.x - start.x
@@ -282,14 +301,14 @@ internal class ContourLabelSheet(
             for (label in labels) {
                 val cell = texts.indexOf(label.text)
                 val share = min(label.text.length.toFloat() / CELL_CHARS, 1f)
-                val left = (cell % COLUMNS + 0.5f - share / 2) / COLUMNS
-                val right = (cell % COLUMNS + 0.5f + share / 2) / COLUMNS
+                val left = (cell % COLUMNS + LabelLayout.MIDDLE - share / 2) / COLUMNS
+                val right = (cell % COLUMNS + LabelLayout.MIDDLE + share / 2) / COLUMNS
                 // An image's first row is the top.
                 val top = (cell / COLUMNS).toFloat() / rows
                 val bottom = (cell / COLUMNS + 1).toFloat() / rows
                 val across = max(1, (label.width / step).roundToInt())
                 val down = max(1, (label.height / step).roundToInt())
-                val first = positions.size / 3
+                val first = positions.size / XYZ
                 for (t in 0..down) {
                     for (s in 0..across) {
                         val fs = s.toFloat() / across
@@ -310,8 +329,8 @@ internal class ContourLabelSheet(
             val mesh =
                 TerrainMeshData(
                     positions = positions.toFloatArray(),
-                    normals = FloatArray(positions.size) { if (it % 3 == 1) 1f else 0f },
-                    colors = FloatArray(positions.size / 3 * 4) { 1f },
+                    normals = FloatArray(positions.size) { if (it % XYZ == 1) 1f else 0f },
+                    colors = FloatArray(positions.size / XYZ * LabelLayout.RGBA) { 1f },
                     indices = indices.toIntArray(),
                     uvs = uvs.toFloatArray(),
                 )
@@ -349,7 +368,9 @@ internal object ContourLabelImage {
     // A cell is as much wider than high as the longest number's quad.
     private const val CELL_HEIGHT = 60
     private const val CELL_WIDTH = 160
-    private const val TEXT_SHARE = 0.7f
+
+    /** The share of a label's height its digits fill. */
+    const val TEXT_SHARE = 0.7f
     private const val HALO_SHARE = 0.16f
     private const val FIT = 0.92f
 
@@ -363,9 +384,9 @@ internal object ContourLabelImage {
                 textAlign = Paint.Align.CENTER
                 color =
                     Color.rgb(
-                        (sheet.color.r * 255).toInt(),
-                        (sheet.color.g * 255).toInt(),
-                        (sheet.color.b * 255).toInt(),
+                        (sheet.color.r * LabelLayout.CHANNEL_MAX).toInt(),
+                        (sheet.color.g * LabelLayout.CHANNEL_MAX).toInt(),
+                        (sheet.color.b * LabelLayout.CHANNEL_MAX).toInt(),
                     )
             }
         val halo =
@@ -381,14 +402,33 @@ internal object ContourLabelImage {
             fill.textSize *= min(1f, room / fill.measureText(text))
             halo.textSize = fill.textSize
             halo.strokeWidth = fill.textSize * HALO_SHARE
-            val x = (cell % sheet.columns + 0.5f) * CELL_WIDTH
-            val y = (cell / sheet.columns + 0.5f) * CELL_HEIGHT - (fill.descent() + fill.ascent()) / 2
+            val x = (cell % sheet.columns + LabelLayout.MIDDLE) * CELL_WIDTH
+            val y = (cell / sheet.columns + LabelLayout.MIDDLE) * CELL_HEIGHT - (fill.descent() + fill.ascent()) / 2
             canvas.drawText(text, x, y, halo)
             canvas.drawText(text, x, y, fill)
         }
         val out = ByteArrayOutputStream()
-        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        bitmap.compress(Bitmap.CompressFormat.PNG, LabelLayout.PNG_QUALITY, out)
         bitmap.recycle()
         return out.toByteArray()
     }
+}
+
+/** Label proportions on a table [TABLE_UNITS] across, as a printed map sets them, and the label image's layout. */
+private object LabelLayout {
+    const val TABLE_UNITS = 2048
+    const val HEIGHT = 30
+    const val CHAR_WIDTH = 16
+    const val GAP = 6
+    const val SPACING = 640
+    const val CLEARANCE = 140
+
+    /** A label's line strays from straight by at most this fraction of its height. */
+    const val MAX_STRAY_SHARE = 3
+
+    /** The middle of a cell, as a share of it. */
+    const val MIDDLE = 0.5f
+    const val RGBA = 4
+    const val CHANNEL_MAX = 255
+    const val PNG_QUALITY = 100
 }

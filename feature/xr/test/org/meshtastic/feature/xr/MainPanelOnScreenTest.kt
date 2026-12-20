@@ -63,6 +63,31 @@ class MainPanelOnScreenTest {
         assertNull(screenPanelPose(anchors))
     }
 
+    @Test
+    fun `a panel too close in a room without a screen is pushed out to 1_2 m on its bearing`() {
+        // 0.6 m along the 3-4-5 bearing: 0.36 east and 0.48 back becomes 0.72 and 0.96, 1.2 m away.
+        val (x, z) = clampedInFront(0.36f, -0.48f)
+
+        assertEquals(0.72f, x, TOLERANCE)
+        assertEquals(-0.96f, z, TOLERANCE)
+    }
+
+    @Test
+    fun `a panel too far in a room without a screen is pulled in to 1_5 m`() {
+        val (x, z) = clampedInFront(0f, -3f)
+
+        assertEquals(0f, x, TOLERANCE)
+        assertEquals(-1.5f, z, TOLERANCE)
+    }
+
+    @Test
+    fun `a panel already within reach stays where it is`() {
+        val (x, z) = clampedInFront(0f, -1.3f)
+
+        assertEquals(0f, x, TOLERANCE)
+        assertEquals(-1.3f, z, TOLERANCE)
+    }
+
     private companion object {
         const val TOLERANCE = 1e-4f
     }

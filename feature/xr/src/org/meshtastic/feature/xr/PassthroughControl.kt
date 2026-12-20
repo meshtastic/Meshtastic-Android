@@ -22,11 +22,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.xr.compose.platform.LocalSession
 import androidx.xr.compose.platform.LocalSpatialCapabilities
 import androidx.xr.scenecore.SpatialEnvironment
@@ -50,7 +50,7 @@ import org.meshtastic.core.ui.icon.Visibility
 internal fun PassthroughButton(showcaseOpen: Boolean) {
     val session = LocalSession.current ?: return
     if (!LocalSpatialCapabilities.current.isPassthroughControlEnabled) return
-    val step by passthroughStep.collectAsState()
+    val step by passthroughStep.collectAsStateWithLifecycle()
     LaunchedEffect(session, step, showcaseOpen) {
         if (showcaseOpen) return@LaunchedEffect
         session.scene.spatialEnvironment.preferredPassthroughOpacity = passthroughOpacity(step)

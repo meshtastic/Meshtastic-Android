@@ -18,49 +18,15 @@ package org.meshtastic.feature.xr
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import org.meshtastic.core.model.MeshLog
-import org.meshtastic.core.model.Node
-import org.meshtastic.core.model.widget.NodeTrackerWidgetState
-import org.meshtastic.core.model.widget.TelemetryWidgetState
-
-/**
- * What the cinema's wall boards show: the tracked node, the telemetry node, the stored traceroute responses and the
- * requests this app sent, and the node DB that names the route's stops.
- */
-class CinemaBoardsSnapshot(
-    val tracker: NodeTrackerWidgetState,
-    val telemetry: TelemetryWidgetState,
-    val traceRouteResponses: List<MeshLog>,
-    val traceRouteRequests: List<MeshLog>,
-    val nodes: Map<Int, Node>,
-    val isConnected: Boolean,
-)
+import org.meshtastic.core.ui.board.BoardsSnapshot
 
 /** Where the cinema's wall boards read live mesh data; the app hands one to [CinemaBoardsSource]. */
 fun interface CinemaBoardsFeed {
     /** The boards' data as it changes, following [focusNodeNum] when the user picked a node. */
-    fun boards(focusNodeNum: Int?): Flow<CinemaBoardsSnapshot>
+    fun boards(focusNodeNum: Int?): Flow<BoardsSnapshot>
 }
 
 /** The feed the wall boards read, set by the app; with none the cinema shows no boards. */
 object CinemaBoardsSource {
     val feed = MutableStateFlow<CinemaBoardsFeed?>(null)
-}
-
-/** The node the Node Tracker board follows and the one the Telemetry board follows, null for none. */
-data class CinemaBoardNodes(val tracked: Int?, val telemetry: Int?)
-
-/**
- * Both boards follow the node the user picked. Without one, telemetry shows the connected radio's own readings and the
- * tracker the most recently heard other node, since tracking our own radio has no distance or signal to show.
- */
-fun cinemaBoardNodes(focusNodeNum: Int?, ourNodeNum: Int?, nodes: Collection<Node>): CinemaBoardNodes {
-    val focused = focusNodeNum?.takeIf { focus -> nodes.any { it.num == focus } }
-    val tracked =
-        focused?.takeIf { it != ourNodeNum }
-            ?: nodes
-                .filter { it.num != ourNodeNum && it.lastHeard > 0 && !it.isIgnored }
-                .maxByOrNull { it.lastHeard }
-                ?.num
-    return CinemaBoardNodes(tracked = tracked, telemetry = focused ?: ourNodeNum)
 }

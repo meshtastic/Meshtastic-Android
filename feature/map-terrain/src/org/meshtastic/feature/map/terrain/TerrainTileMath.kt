@@ -20,7 +20,9 @@ import org.meshtastic.core.common.util.Geodesy
 import kotlin.math.PI
 import kotlin.math.asinh
 import kotlin.math.atan
+import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.pow
 import kotlin.math.sinh
 import kotlin.math.tan
@@ -58,10 +60,18 @@ object TerrainTileMath {
         return TileIndex(zoom, (x * n).toInt().coerceIn(0, max), (y * n).toInt().coerceIn(0, max))
     }
 
-    /** The largest valid tile-column/row index at [zoom] — `2^zoom - 1`, the same bound [tileAt] clamps into. */
-    private fun tileCountAlongAxis(zoom: Int): Double = 2.0.pow(zoom)
+    /** Where a point falls in fractional tile units at [zoom], as (x, y): `x = 3.25` is a quarter into column 3. */
+    fun tilePosition(zoom: Int, latitude: Double, longitude: Double): Pair<Double, Double> {
+        val n = 2.0.pow(zoom)
+        val (x, y) = worldFraction(latitude, longitude)
+        return x * n to y * n
+    }
 
-    private fun maxTileIndex(zoom: Int): Int = (tileCountAlongAxis(zoom).toInt() - 1)
+    /** Column [x] wrapped into the columns at [zoom], so a column past either side of ±180 names a real tile. */
+    fun wrappedColumn(zoom: Int, x: Int): Int {
+        val n = 1 shl zoom
+        return (x % n + n) % n
+    }
 
     /**
      * The x-index ranges [tilesAt] must enumerate for [bounds] at [zoom] — normally a single `[west.x, east.x]` range,
@@ -73,7 +83,7 @@ object TerrainTileMath {
         if (northwest.x <= southeast.x) {
             listOf(northwest.x..southeast.x)
         } else {
-            listOf(northwest.x..maxTileIndex(zoom), 0..southeast.x)
+            listOf(northwest.x..(1 shl zoom) - 1, 0..southeast.x)
         }
 
     /** Every tile in [bounds] at [zoom], inclusive of both corners' own tiles. Antimeridian-aware — see [xRangesAt]. */
@@ -137,10 +147,29 @@ object TerrainTileMath {
     /** Ground meters between samples of a tile row's center latitude, at [zoom] with [tileSize] samples per tile. */
     fun metersPerPixel(zoom: Int, tileY: Int, tileSize: Int): Double {
         val latitudeRadians = lonLatAt(zoom, 0.0, tileY + ROW_CENTER).latitude * PI / HALF_TURN_DEGREES
-        return Geodesy.WEB_MERCATOR_EQUATOR_M * cos(latitudeRadians) / (tileSize * tileCountAlongAxis(zoom))
+        return Geodesy.WEB_MERCATOR_EQUATOR_M * cos(latitudeRadians) / (tileSize * 2.0.pow(zoom))
     }
 
     private const val ROW_CENTER = 0.5
     private const val HALF_TURN_DEGREES = 180.0
     private const val FULL_TURN_DEGREES = 360.0
 }
+
+/**
+ * This box grown outward to whole tile edges at [zoom], with [epsilon] tiles of slack so an edge already on a tile line
+ * stays put.
+ */
+fun GeoBounds.snappedToTiles(zoom: Int, epsilon: Double = TILE_EDGE_SLACK): GeoBounds {
+    val (left, top) = TerrainTileMath.tilePosition(zoom, north, west)
+    val (right, bottom) = TerrainTileMath.tilePosition(zoom, south, east)
+    val northwest = TerrainTileMath.lonLatAt(zoom, floor(left + epsilon), floor(top + epsilon))
+    val southeast = TerrainTileMath.lonLatAt(zoom, ceil(right - epsilon), ceil(bottom - epsilon))
+    return GeoBounds(
+        south = southeast.latitude,
+        west = northwest.longitude,
+        north = northwest.latitude,
+        east = southeast.longitude,
+    )
+}
+
+private const val TILE_EDGE_SLACK = 1e-9

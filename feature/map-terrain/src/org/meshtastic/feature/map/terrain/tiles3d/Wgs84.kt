@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.map.terrain.tiles3d
 
+import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.DEG
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -69,8 +70,6 @@ object Wgs84 {
     }
 
     private fun primeVerticalRadius(sinLat: Double) = SEMI_MAJOR_AXIS / sqrt(1 - ECCENTRICITY_SQUARED * sinLat * sinLat)
-
-    private const val DEG = PI / 180
 }
 
 /**

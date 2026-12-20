@@ -16,8 +16,8 @@
  */
 package org.meshtastic.feature.map.terrain.cinema
 
+import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.DEG
 import org.meshtastic.feature.map.terrain.spatial.Vec3
-import kotlin.math.PI
 import kotlin.math.atan
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -64,5 +64,3 @@ object LookoutCardPlacement {
 
     private fun Double.degrees(): Double = this / DEG
 }
-
-private const val DEG = PI / 180

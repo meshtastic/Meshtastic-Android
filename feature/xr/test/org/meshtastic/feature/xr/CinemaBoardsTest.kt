@@ -16,7 +16,6 @@
  */
 package org.meshtastic.feature.xr
 
-import org.meshtastic.core.model.Node
 import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors
 import kotlin.math.abs
 import kotlin.test.Test
@@ -58,34 +57,6 @@ class CinemaBoardsTest {
         assertNear(0.95f, assertNotNull(poses[WallBoard.Telemetry]).width)
     }
 
-    @Test
-    fun `a picked node drives both boards`() {
-        val nodes =
-            listOf(Node(num = OURS, lastHeard = 900), Node(num = 2, lastHeard = 500), Node(num = 3, lastHeard = 800))
-
-        assertEquals(CinemaBoardNodes(tracked = 2, telemetry = 2), cinemaBoardNodes(2, OURS, nodes))
-    }
-
-    @Test
-    fun `with no pick telemetry shows our radio and the tracker the newest heard other node`() {
-        val nodes =
-            listOf(
-                Node(num = OURS, lastHeard = 900),
-                Node(num = 2, lastHeard = 500),
-                Node(num = 3, lastHeard = 800),
-                Node(num = 4, lastHeard = 950, isIgnored = true),
-            )
-
-        assertEquals(CinemaBoardNodes(tracked = 3, telemetry = OURS), cinemaBoardNodes(null, OURS, nodes))
-        // A pick of our own radio, or of a node no longer in the DB, still tracks another node.
-        assertEquals(CinemaBoardNodes(tracked = 3, telemetry = OURS), cinemaBoardNodes(OURS, OURS, nodes))
-        assertEquals(CinemaBoardNodes(tracked = 3, telemetry = OURS), cinemaBoardNodes(99, OURS, nodes))
-    }
-
     private fun assertNear(expected: Float, actual: Float) =
         assertTrue(abs(expected - actual) < 1e-4f, "expected $expected, was $actual")
-
-    private companion object {
-        const val OURS = 1
-    }
 }

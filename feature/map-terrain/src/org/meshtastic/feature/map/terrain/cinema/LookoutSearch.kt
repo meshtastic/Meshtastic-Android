@@ -16,17 +16,15 @@
  */
 package org.meshtastic.feature.map.terrain.cinema
 
-import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.feature.map.terrain.ElevationTile
 import org.meshtastic.feature.map.terrain.GeoBounds
 import org.meshtastic.feature.map.terrain.TerrainTileMath
 import org.meshtastic.feature.map.terrain.spatial.ElevationTileSource
 import org.meshtastic.feature.map.terrain.spatial.LatLon
+import org.meshtastic.feature.map.terrain.spatial.LocalFrame
 import org.meshtastic.feature.map.terrain.spatial.SpatialCircle
 import org.meshtastic.feature.map.terrain.spatial.SpatialFrame
 import org.meshtastic.feature.map.terrain.spatial.TerrainSampling
-import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 
@@ -235,12 +233,11 @@ object LookoutSearch {
         var best: LookoutSite? = null
         for ((reach, step) in steps) {
             val center = (best ?: site).coordinate
-            val perLatitude = Geodesy.METERS_PER_DEGREE_LATITUDE
-            val perLongitude = perLatitude * cos(center.latitude * DEG)
+            val frame = LocalFrame(center)
             val offsets = generateSequence(-reach) { it + step }.takeWhile { it <= reach }.toList()
             for (north in offsets) {
                 for (east in offsets) {
-                    val at = LatLon(center.latitude + north / perLatitude, center.longitude + east / perLongitude)
+                    val at = frame.coordinate(east, north)
                     val elevation = sampler.elevation(at, zoom) ?: continue
                     if (elevation > (best?.elevation ?: -Float.MAX_VALUE)) {
                         best = site.copy(coordinate = at, elevation = elevation)
@@ -261,10 +258,8 @@ object LookoutSearch {
         }
     }
 
-    private fun apart(a: LatLon, b: LatLon): Double = LocalMeters(a).of(b).length
+    private fun apart(a: LatLon, b: LatLon): Double = LocalFrame(a).of(b).length
 }
-
-private const val DEG = PI / 180
 
 /** A pixel's or cell's middle, in its own units. */
 private const val CENTER = 0.5

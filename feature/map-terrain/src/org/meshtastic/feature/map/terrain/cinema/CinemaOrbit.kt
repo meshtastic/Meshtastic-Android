@@ -17,7 +17,16 @@
 package org.meshtastic.feature.map.terrain.cinema
 
 import org.meshtastic.feature.map.terrain.spatial.LatLon
+import org.meshtastic.feature.map.terrain.spatial.Quat
 import org.meshtastic.feature.map.terrain.spatial.Vec3
+import org.meshtastic.feature.map.terrain.spatial.cross
+import org.meshtastic.feature.map.terrain.spatial.dot
+import org.meshtastic.feature.map.terrain.spatial.get
+import org.meshtastic.feature.map.terrain.spatial.minus
+import org.meshtastic.feature.map.terrain.spatial.normalized
+import org.meshtastic.feature.map.terrain.spatial.plus
+import org.meshtastic.feature.map.terrain.spatial.times
+import org.meshtastic.feature.map.terrain.spatial.unaryMinus
 import kotlin.math.PI
 import kotlin.math.asin
 import kotlin.math.atan2
@@ -126,12 +135,12 @@ object CinemaOrbit {
         ((longitude + 180) / 360).toFloat() to ((latitude + 90) / 180).toFloat()
 
     /** The globe's turn before it has moved: the nadir point faces the seat, with north running along [north]. */
-    val orientation: CinemaQuat = run {
+    val orientation: Quat = run {
         val lat = NADIR_LATITUDE.radians()
         val lon = NADIR_LONGITUDE.radians()
         val up0 = surfacePoint(NADIR_LATITUDE, NADIR_LONGITUDE)
         val north0 = Vec3((-sin(lat) * cos(lon)).toFloat(), cos(lat).toFloat(), (sin(lat) * sin(lon)).toFloat())
-        CinemaQuat.between(from = listOf(north0.cross(up0), north0, up0), to = listOf(eastHere, northHere, up))
+        Quat.between(from = listOf(north0.cross(up0), north0, up0), to = listOf(eastHere, northHere, up))
     }
 
     /** The stage axis the globe turns about, so the ground under the station runs back along its track. */
@@ -142,13 +151,12 @@ object CinemaOrbit {
     }
 
     /** The ground globe's rotation about its center, in stage axes, once it has turned [angle] radians. */
-    fun groundOrientation(angle: Double): CinemaQuat = turned(angle)
+    fun groundOrientation(angle: Double): Quat = turned(angle)
 
     /** The cloud shell's rotation about the globe's center, in stage axes, once the ground has turned [angle]. */
-    fun cloudOrientation(angle: Double): CinemaQuat = turned(angle * CLOUD_RATE)
+    fun cloudOrientation(angle: Double): Quat = turned(angle * CLOUD_RATE)
 
-    private fun turned(angle: Double): CinemaQuat =
-        CinemaQuat.axisAngle(spinAxis, (angle % (2 * PI)).toFloat()) * orientation
+    private fun turned(angle: Double): Quat = Quat.axisAngle(spinAxis, (angle % (2 * PI)).toFloat()) * orientation
 
     /** The point on the ground straight under the station once the globe has turned [angle] radians. */
     fun nadir(angle: Double): LatLon {

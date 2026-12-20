@@ -14,8 +14,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-@file:Suppress("MagicNumber", "ReturnCount", "LongMethod", "CyclomaticComplexMethod", "NestedBlockDepth")
-
 package org.meshtastic.feature.map.terrain.spatial
 
 import kotlinx.coroutines.currentCoroutineContext
@@ -51,14 +49,12 @@ object TerrainSampling {
     data class TilePixel(val x: Int, val y: Int, val px: Double, val py: Double)
 
     fun tilePixel(latitude: Double, longitude: Double, z: Int, size: Int): TilePixel {
-        val n = (1 shl z).toDouble()
-        val (worldX, worldY) = TerrainTileMath.worldFraction(latitude, longitude.coerceIn(-180.0, 180.0))
-        val xt = worldX * n
-        val yt = worldY * n
+        val clamped = longitude.coerceIn(-HALF_TURN_DEGREES, HALF_TURN_DEGREES)
+        val (xt, yt) = TerrainTileMath.tilePosition(z, latitude, clamped)
         val maxIndex = (1 shl z) - 1
         val x = floor(xt).toInt().coerceIn(0, maxIndex)
         val y = floor(yt).toInt().coerceIn(0, maxIndex)
-        return TilePixel(x, y, (xt - x) * size - 0.5, (yt - y) * size - 0.5)
+        return TilePixel(x, y, (xt - x) * size - HALF_TEXEL, (yt - y) * size - HALF_TEXEL)
     }
 
     /** Bilinear elevation at a sample-centered pixel position, edge-clamped. */
@@ -80,6 +76,11 @@ object TerrainSampling {
     fun metersPerSample(z: Int, y: Int, size: Int): Double = TerrainTileMath.metersPerPixel(z, y, size)
 
     fun equatorMeters(): Double = Geodesy.WEB_MERCATOR_EQUATOR_M
+
+    /** Half a texel: sample centers sit this far in from a pixel's edge. */
+    const val HALF_TEXEL = 0.5
+
+    private const val HALF_TURN_DEGREES = 180.0
 }
 
 /** Elevations sampled on a regular lon/lat grid over a box: the ground the terrain mesh is built on. */
@@ -124,31 +125,11 @@ class SpatialHeightGrid(
      * spikes; every other cell keeps its own height), then uncovered cells sit at the lowest covered height with a
      * short feathered slope into it.
      */
-    fun cleaned(featherCells: Int = 6): SpatialHeightGrid {
+    fun cleaned(featherCells: Int = DEFAULT_FEATHER_CELLS): SpatialHeightGrid {
         val count = columns * rows
         if (count == 0) return this
         val clamped = FloatArray(count) { if (covered[it]) max(heights[it], 0f) else 0f }
-
-        val filtered = clamped.copyOf()
-        val window = FloatArray(9)
-        for (j in 0 until rows) {
-            for (i in 0 until columns) {
-                val index = j * columns + i
-                if (!covered[index]) continue
-                var n = 0
-                for (dj in -1..1) {
-                    val jj = (j + dj).coerceIn(0, rows - 1)
-                    for (di in -1..1) {
-                        val ii = (i + di).coerceIn(0, columns - 1)
-                        val neighbor = jj * columns + ii
-                        window[n++] = if (covered[neighbor]) clamped[neighbor] else clamped[index]
-                    }
-                }
-                val median = medianOfNine(window)
-                filtered[index] = if (median < 0.5f) 0f else clamped[index]
-            }
-        }
-
+        val filtered = waterFlattened(clamped)
         var base = Float.MAX_VALUE
         var top = 0f
         for (index in 0 until count) {
@@ -158,26 +139,7 @@ class SpatialHeightGrid(
             }
         }
         if (base == Float.MAX_VALUE) base = 0f
-
-        // Chamfer distance (in cells) from the nearest uncovered cell, two passes.
-        val far = Int.MAX_VALUE / 2
-        val distance = IntArray(count) { if (covered[it]) far else 0 }
-        if (distance.any { it == 0 } && featherCells > 0) {
-            for (j in 0 until rows) {
-                for (i in 0 until columns) {
-                    val index = j * columns + i
-                    if (i > 0) distance[index] = min(distance[index], distance[index - 1] + 1)
-                    if (j > 0) distance[index] = min(distance[index], distance[index - columns] + 1)
-                }
-            }
-            for (j in rows - 1 downTo 0) {
-                for (i in columns - 1 downTo 0) {
-                    val index = j * columns + i
-                    if (i < columns - 1) distance[index] = min(distance[index], distance[index + 1] + 1)
-                    if (j < rows - 1) distance[index] = min(distance[index], distance[index + columns] + 1)
-                }
-            }
-        }
+        val distance = coverageDistance(featherCells)
         for (index in 0 until count) {
             if (!covered[index]) {
                 filtered[index] = base
@@ -186,6 +148,57 @@ class SpatialHeightGrid(
             }
         }
         return SpatialHeightGrid(columns, rows, filtered, covered, base, max(top, base))
+    }
+
+    /** [clamped] with each covered cell whose 3x3 median is in the water band set to sea level. */
+    private fun waterFlattened(clamped: FloatArray): FloatArray {
+        val filtered = clamped.copyOf()
+        val window = FloatArray(MEDIAN_WINDOW)
+        for (j in 0 until rows) {
+            for (i in 0 until columns) {
+                val index = j * columns + i
+                if (covered[index]) {
+                    fillWindow(window, clamped, i, j)
+                    filtered[index] = if (medianOfNine(window) < WATER_BAND_METERS) 0f else clamped[index]
+                }
+            }
+        }
+        return filtered
+    }
+
+    /** The 3x3 neighborhood of cell ([i], [j]), edge-clamped, uncovered neighbors standing in as the cell itself. */
+    private fun fillWindow(window: FloatArray, clamped: FloatArray, i: Int, j: Int) {
+        val index = j * columns + i
+        var n = 0
+        for (dj in -1..1) {
+            val jj = (j + dj).coerceIn(0, rows - 1)
+            for (di in -1..1) {
+                val neighbor = jj * columns + (i + di).coerceIn(0, columns - 1)
+                window[n++] = if (covered[neighbor]) clamped[neighbor] else clamped[index]
+            }
+        }
+    }
+
+    /** Chamfer distance (in cells) from the nearest uncovered cell, two passes; unset with no feather. */
+    private fun coverageDistance(featherCells: Int): IntArray {
+        val far = Int.MAX_VALUE / 2
+        val distance = IntArray(columns * rows) { if (covered[it]) far else 0 }
+        if (distance.none { it == 0 } || featherCells <= 0) return distance
+        for (j in 0 until rows) {
+            for (i in 0 until columns) {
+                val index = j * columns + i
+                if (i > 0) distance[index] = min(distance[index], distance[index - 1] + 1)
+                if (j > 0) distance[index] = min(distance[index], distance[index - columns] + 1)
+            }
+        }
+        for (j in rows - 1 downTo 0) {
+            for (i in columns - 1 downTo 0) {
+                val index = j * columns + i
+                if (i < columns - 1) distance[index] = min(distance[index], distance[index + 1] + 1)
+                if (j < rows - 1) distance[index] = min(distance[index], distance[index + columns] + 1)
+            }
+        }
+        return distance
     }
 
     /** The same ground on a grid at least [minimum] vertices across and down, read bilinearly. */
@@ -212,7 +225,7 @@ class SpatialHeightGrid(
          * Picks a grid that stays under the triangle budget and does not sample finer than twice the data resolution
          * (overzoomed tiles are just bilinear upsampling).
          */
-        fun plan(frame: SpatialFrame, maxTriangles: Int = 400_000, dataMaxZoom: Int): Plan {
+        fun plan(frame: SpatialFrame, maxTriangles: Int = DEFAULT_MAX_TRIANGLES, dataMaxZoom: Int): Plan {
             val width = max(frame.widthMeters, 1.0)
             val depth = max(frame.depthMeters, 1.0)
             val aspect = width / depth
@@ -220,7 +233,7 @@ class SpatialHeightGrid(
             val columnsMinusOne = max(1, (aspect * rowsMinusOne).toInt())
             val budgetStep = max(width / columnsMinusOne, depth / rowsMinusOne)
             val dataStep =
-                TerrainSampling.equatorMeters() * cos(frame.centerLatitude * PI / 180) /
+                TerrainSampling.equatorMeters() * cos(frame.centerLatitude * PI / DEGREES_PER_HALF_TURN) /
                     (1 shl dataMaxZoom).toDouble() /
                     TerrainSampling.TILE_SIZE
             val step = max(budgetStep, dataStep / 2)
@@ -230,12 +243,12 @@ class SpatialHeightGrid(
                 TerrainSampling.tilePixel(
                     frame.centerLatitude,
                     frame.centerLongitude,
-                    8,
+                    PLAN_START_ZOOM,
                     TerrainSampling.TILE_SIZE,
                 )
-            var zoom = 8
-            while (zoom < min(dataMaxZoom + 2, 16)) {
-                val y = pixel.y shl (zoom - 8)
+            var zoom = PLAN_START_ZOOM
+            while (zoom < min(dataMaxZoom + 2, PLAN_MAX_ZOOM)) {
+                val y = pixel.y shl (zoom - PLAN_START_ZOOM)
                 if (TerrainSampling.metersPerSample(zoom, y, TerrainSampling.TILE_SIZE) <= step) break
                 zoom++
             }
@@ -250,7 +263,10 @@ class SpatialHeightGrid(
             val size = TerrainSampling.TILE_SIZE
             val z = plan.samplingZoom
             val bounds = frame.bounds
-            val longitudes = List(plan.columns) { bounds.west + (bounds.east - bounds.west) * it / (plan.columns - 1) }
+            val longitudes =
+                List(plan.columns) {
+                    LocalFrame.wrappedDegrees(bounds.west + (bounds.east - bounds.west) * it / (plan.columns - 1))
+                }
             val latitudes = List(plan.rows) { bounds.north - (bounds.north - bounds.south) * it / (plan.rows - 1) }
             // tilePixel is separable: x/px depend on longitude only, y/py on latitude only.
             val columnPixels = longitudes.map { TerrainSampling.tilePixel(frame.centerLatitude, it, z, size) }
@@ -258,72 +274,122 @@ class SpatialHeightGrid(
 
             val heights = FloatArray(plan.columns * plan.rows)
             val covered = BooleanArray(plan.columns * plan.rows)
-            val tiles = HashMap<Long, Pair<ElevationTile, GeoBounds>?>()
-            var currentTileRow = -1
+            val tiles = TileRowCache(source, z)
             for ((j, row) in rowPixels.withIndex()) {
-                if (row.y != currentTileRow) {
-                    tiles.clear()
-                    currentTileRow = row.y
-                    currentCoroutineContext().ensureActive()
-                }
+                tiles.startRow(row.y)
                 for ((i, column) in columnPixels.withIndex()) {
-                    val key = (column.x.toLong() shl 32) or row.y.toLong()
-                    val entry =
-                        if (tiles.containsKey(key)) {
-                            tiles[key]
-                        } else {
-                            val coverage = source.coverage(z, column.x, row.y)
-                            val tile = if (coverage != null) source.elevationTile(z, column.x, row.y) else null
-                            (if (coverage != null && tile != null) tile to coverage else null).also {
-                                tiles[key] = it
-                            }
-                        }
-                    if (entry == null || !entry.second.contains(LatLon(latitudes[j], longitudes[i]))) continue
-                    val index = j * plan.columns + i
-                    // Pixels are in a [size]-pixel tile; a source may hand back a finer one (Mapterhorn's are 512).
-                    // Scaled about the texel's own edge, so the half-texel centering is not scaled with it.
-                    val tile = entry.first
-                    heights[index] =
-                        TerrainSampling.sample(
-                            tile,
-                            (column.px + 0.5) * tile.width / size - 0.5,
-                            (row.py + 0.5) * tile.height / size - 0.5,
-                        )
-                    covered[index] = true
+                    val entry = tiles.get(column.x)
+                    if (entry != null && entry.second.contains(LatLon(latitudes[j], longitudes[i]))) {
+                        val index = j * plan.columns + i
+                        heights[index] = sampleScaled(entry.first, column, row, size)
+                        covered[index] = true
+                    }
                 }
             }
             return SpatialHeightGrid(plan.columns, plan.rows, heights, covered, 0f, 0f)
         }
 
+        /**
+         * Pixels are in a [size]-pixel tile; a source may hand back a finer one (Mapterhorn's are 512). Scaled about
+         * the texel's own edge, so the half-texel centering is not scaled with it.
+         */
+        private fun sampleScaled(
+            tile: ElevationTile,
+            column: TerrainSampling.TilePixel,
+            row: TerrainSampling.TilePixel,
+            size: Int,
+        ): Float = TerrainSampling.sample(
+            tile,
+            (column.px + TerrainSampling.HALF_TEXEL) * tile.width / size - TerrainSampling.HALF_TEXEL,
+            (row.py + TerrainSampling.HALF_TEXEL) * tile.height / size - TerrainSampling.HALF_TEXEL,
+        )
+
         /** Median of nine values by a fixed comparison network, no sorting allocation per cell. */
         fun medianOfNine(v: FloatArray): Float {
-            fun swap(a: Int, b: Int) {
-                if (v[a] > v[b]) {
-                    val t = v[a]
-                    v[a] = v[b]
-                    v[b] = t
+            for (k in MEDIAN_NETWORK.indices step 2) {
+                val lo = MEDIAN_NETWORK[k]
+                val hi = MEDIAN_NETWORK[k + 1]
+                if (v[lo] > v[hi]) {
+                    val t = v[lo]
+                    v[lo] = v[hi]
+                    v[hi] = t
                 }
             }
-            swap(1, 2)
-            swap(4, 5)
-            swap(7, 8)
-            swap(0, 1)
-            swap(3, 4)
-            swap(6, 7)
-            swap(1, 2)
-            swap(4, 5)
-            swap(7, 8)
-            swap(0, 3)
-            swap(5, 8)
-            swap(4, 7)
-            swap(3, 6)
-            swap(1, 4)
-            swap(2, 5)
-            swap(4, 7)
-            swap(4, 2)
-            swap(6, 4)
-            swap(4, 2)
-            return v[4]
+            return v[MEDIAN_INDEX]
         }
+
+        private const val DEFAULT_FEATHER_CELLS = 6
+        private const val DEFAULT_MAX_TRIANGLES = 400_000
+        private const val MEDIAN_WINDOW = 9
+        private const val MEDIAN_INDEX = 4
+
+        /** A 3x3 median at or under this many meters is water. */
+        private const val WATER_BAND_METERS = 0.5f
+        private const val PLAN_START_ZOOM = 8
+        private const val PLAN_MAX_ZOOM = 16
+        private const val DEGREES_PER_HALF_TURN = 180.0
+
+        /** Compare-and-swap pairs of the nine-input median network. */
+        private val MEDIAN_NETWORK =
+            intArrayOf(
+                1,
+                2,
+                4,
+                5,
+                7,
+                8,
+                0,
+                1,
+                3,
+                4,
+                6,
+                7,
+                1,
+                2,
+                4,
+                5,
+                7,
+                8,
+                0,
+                3,
+                5,
+                8,
+                4,
+                7,
+                3,
+                6,
+                1,
+                4,
+                2,
+                5,
+                4,
+                7,
+                4,
+                2,
+                6,
+                4,
+                4,
+                2,
+            )
+    }
+}
+
+/** One tile row's tiles and coverage, each fetched once; cleared when the row changes. */
+private class TileRowCache(private val source: ElevationTileSource, private val z: Int) {
+    private val tiles = HashMap<Int, Pair<ElevationTile, GeoBounds>?>()
+    private var row = -1
+
+    suspend fun startRow(y: Int) {
+        if (y == row) return
+        tiles.clear()
+        row = y
+        currentCoroutineContext().ensureActive()
+    }
+
+    suspend fun get(x: Int): Pair<ElevationTile, GeoBounds>? {
+        if (tiles.containsKey(x)) return tiles[x]
+        val coverage = source.coverage(z, x, row)
+        val tile = if (coverage != null) source.elevationTile(z, x, row) else null
+        return (if (coverage != null && tile != null) tile to coverage else null).also { tiles[x] = it }
     }
 }

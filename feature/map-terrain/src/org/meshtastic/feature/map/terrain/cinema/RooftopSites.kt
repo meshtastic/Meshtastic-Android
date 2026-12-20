@@ -21,6 +21,7 @@ package org.meshtastic.feature.map.terrain.cinema
 import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.feature.map.terrain.GeoBounds
 import org.meshtastic.feature.map.terrain.spatial.LatLon
+import org.meshtastic.feature.map.terrain.spatial.LocalFrame
 import org.meshtastic.feature.map.terrain.spatial.contains
 import org.meshtastic.feature.map.terrain.spatial.intersects
 import kotlin.math.PI
@@ -114,7 +115,7 @@ object RooftopSites {
         for ((outline, height) in candidates) {
             if (kept.size >= count) break
             val point = Footprints.interiorPoint(outline)
-            val clear = point != null && kept.all { LocalMeters(point).of(it.coordinate).length >= spacing }
+            val clear = point != null && kept.all { LocalFrame(point).of(it.coordinate).length >= spacing }
             if (point != null && clear) kept.add(Rooftop(point, height, outline))
         }
         return kept
@@ -129,7 +130,7 @@ object RooftopSites {
      * enough.
      */
     fun deck(rooftop: Rooftop, others: List<Rooftop>): SkyDeck? {
-        val frame = LocalMeters(rooftop.coordinate)
+        val frame = LocalFrame(rooftop.coordinate)
         val points = Footprints.counterclockwise(rooftop.outline, frame) ?: return null
         val towers =
             others
@@ -177,7 +178,7 @@ object RooftopSites {
 
     private fun back(deck: LatLon, meters: Double, facing: Double): LatLon {
         val bearing = facing * PI / 180
-        return LocalMeters(deck).coordinate(Meters(-meters * sin(bearing), -meters * cos(bearing)))
+        return LocalFrame(deck).coordinate(Meters(-meters * sin(bearing), -meters * cos(bearing)))
     }
 
     /** The box the rooftops are searched in: [box] cut down to [SEARCH_RADIUS_METERS] round [center], or its middle. */

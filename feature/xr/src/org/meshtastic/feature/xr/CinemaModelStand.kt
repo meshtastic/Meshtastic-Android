@@ -20,6 +20,7 @@ import androidx.xr.runtime.math.Pose
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.meshtastic.feature.map.terrain.cinema.CinemaModelStandLayout
 import org.meshtastic.feature.map.terrain.spatial.Vec3
+import org.meshtastic.feature.xr.scene.scenePose
 import kotlin.math.hypot
 
 /** Whether a cinema room is open, so "View in your space" stands the radio on the stand, and how large it stands. */
@@ -36,7 +37,7 @@ internal object CinemaModelStand {
         val out = hypot(place.x, place.z)
         val scale = if (out < CLEAR_METERS) CLEAR_METERS / out else 1f
         val moved = Vec3(place.x * scale, place.y, place.z * scale)
-        return roomPose(moved, CinemaModelStandLayout.facing(moved))
+        return scenePose(moved, CinemaModelStandLayout.facing(moved))
     }
 
     private const val CLEAR_METERS = 1.5f

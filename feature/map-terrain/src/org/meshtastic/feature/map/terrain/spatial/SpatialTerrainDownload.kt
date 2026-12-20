@@ -14,14 +14,11 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-@file:Suppress("MagicNumber", "LongParameterList", "ReturnCount", "TooManyFunctions")
-
 package org.meshtastic.feature.map.terrain.spatial
 
 import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.feature.map.terrain.GeoBounds
-import kotlin.math.ceil
-import kotlin.math.floor
+import org.meshtastic.feature.map.terrain.snappedToTiles
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -32,7 +29,7 @@ object SpatialTerrainCoverage {
      * Fraction of [box] covered by any of [sources], sampled on an (n+1)×(n+1) lattice that includes the box's edges,
      * so a thin uncovered strip along an edge is never missed.
      */
-    fun fraction(box: GeoBounds, sources: List<GeoBounds>, samples: Int = 24): Double {
+    fun fraction(box: GeoBounds, sources: List<GeoBounds>, samples: Int = COVERAGE_SAMPLES): Double {
         if (samples <= 0 || sources.isEmpty()) return 0.0
         // The last sample is the edge itself, not low + span, which can land a hair outside.
         fun position(index: Int, low: Double, high: Double) =
@@ -47,6 +44,8 @@ object SpatialTerrainCoverage {
         }
         return hits.toDouble() / ((samples + 1) * (samples + 1))
     }
+
+    private const val COVERAGE_SAMPLES = 24
 }
 
 /** Why the spatial map can't download its map for the whole box. */
@@ -60,9 +59,13 @@ enum class SpatialTerrainBlock {
 
 /** Storage caps the download decision measures against. */
 data class SpatialStorageLimits(
-    val maxRegionBytes: Long = 512L * 1024 * 1024,
-    val maxTotalBytes: Long = 3L * 1024 * 1024 * 1024,
+    val maxRegionBytes: Long = DEFAULT_MAX_REGION_BYTES,
+    val maxTotalBytes: Long = DEFAULT_MAX_TOTAL_BYTES,
 )
+
+private const val BYTES_PER_MEBIBYTE = 1024L * 1024
+private const val DEFAULT_MAX_REGION_BYTES = 512 * BYTES_PER_MEBIBYTE
+private const val DEFAULT_MAX_TOTAL_BYTES = 3 * 1024 * BYTES_PER_MEBIBYTE
 
 /**
  * What the spatial map should do to keep its box covered by an offline map: streets and terrain. The app keeps one full
@@ -126,6 +129,25 @@ sealed interface SpatialTerrainAutoDecision {
             limits: SpatialStorageLimits = SpatialStorageLimits(),
             terrainOnly: Boolean = false,
         ): SpatialTerrainAutoDecision {
+            // Normally one. A second is left over when the app quit mid-download, or is terrain for a bigger area kept
+            // beside a street map when the bigger street map was too large. Grow from the largest with terrain.
+            val allManaged = regions.filter { it.managedBy == MANAGER }
+            val managed =
+                allManaged.filter { it.hasTerrain }.maxByOrNull { it.bounds.areaSquareKm() } ?: allManaged.firstOrNull()
+            // The app's own check only grows a region the spatial map already made.
+            val skip = isCovered(box, regions, streetsTooLarge, terrainOnly) || isBusy || (growOnly && managed == null)
+            if (skip) return None
+            // Storage counts every region, less the managed ones that the download replaces.
+            val othersBytes = regions.sumOf { it.totalByteCount } - allManaged.sumOf { it.totalByteCount }
+            return download(box, managed, othersBytes, backoff, nowMillis, limits, terrainOnly)
+        }
+
+        private fun isCovered(
+            box: GeoBounds,
+            regions: List<SpatialOfflineRegion>,
+            streetsTooLarge: GeoBounds?,
+            terrainOnly: Boolean,
+        ): Boolean {
             val terrain = regions.filter { it.hasTerrain }.map { it.bounds }
             val streets = regions.filter { it.hasBasemap }.map { it.bounds }
             val hasTerrain = SpatialTerrainCoverage.fraction(box, terrain) >= COVERAGE_THRESHOLD
@@ -133,14 +155,18 @@ sealed interface SpatialTerrainAutoDecision {
                 terrainOnly ||
                     streetsTooLarge?.contains(box) == true ||
                     SpatialTerrainCoverage.fraction(box, streets) >= COVERAGE_THRESHOLD
-            if ((hasTerrain && hasStreets) || isBusy) return None
-            // Normally one. A second is left over when the app quit mid-download, or is terrain for a bigger area kept
-            // beside a street map when the bigger street map was too large. Grow from the largest with terrain.
-            val allManaged = regions.filter { it.managedBy == MANAGER }
-            val managed =
-                allManaged.filter { it.hasTerrain }.maxByOrNull { it.bounds.areaSquareKm() } ?: allManaged.firstOrNull()
-            // The app's own check only grows a region the spatial map already made.
-            if (growOnly && managed == null) return None
+            return hasTerrain && hasStreets
+        }
+
+        private fun download(
+            box: GeoBounds,
+            managed: SpatialOfflineRegion?,
+            othersBytes: Long,
+            backoff: SpatialTerrainBackoff,
+            nowMillis: Long,
+            limits: SpatialStorageLimits,
+            terrainOnly: Boolean,
+        ): SpatialTerrainAutoDecision {
             // A managed region that already spans the box is missing streets or terrain (a download cut short):
             // download the same area again. Otherwise grow it to take in the box. If that gets too big (say the radio
             // is now on another continent), move it to the box; the bare box is last.
@@ -149,16 +175,14 @@ sealed interface SpatialTerrainAutoDecision {
             }
             val target =
                 listOfNotNull(grown, box.expandedForTerrain(), box).firstOrNull { fits(it, limits, terrainOnly) }
-                    ?: return Blocked(SpatialTerrainBlock.TOO_LARGE)
-            // Storage counts every region, less the managed ones that the download replaces.
-            val totalBytes = regions.sumOf { it.totalByteCount }
-            val freed = allManaged.sumOf { it.totalByteCount }
-            val needed = if (terrainOnly) estimatedTerrainBytes(target) else estimatedBytes(target)
-            if (totalBytes - freed + needed > limits.maxTotalBytes) {
-                return Blocked(SpatialTerrainBlock.STORAGE)
+            val needed = target?.let { if (terrainOnly) estimatedTerrainBytes(it) else estimatedBytes(it) } ?: 0L
+            return when {
+                target == null -> Blocked(SpatialTerrainBlock.TOO_LARGE)
+                othersBytes + needed > limits.maxTotalBytes -> Blocked(SpatialTerrainBlock.STORAGE)
+                !backoff.allows(target, nowMillis) -> None
+                managed != null -> Expand(target, managed.id)
+                else -> Create(target)
             }
-            if (!backoff.allows(target, nowMillis)) return None
-            return if (managed != null) Expand(target, managed.id) else Create(target)
         }
 
         /**
@@ -211,9 +235,8 @@ data class SpatialTerrainBackoff(
     val cancelled: Boolean = false,
 ) {
     fun allows(target: GeoBounds, nowMillis: Long): Boolean {
-        if (target != this.target) return true
-        if (gaveUp(target)) return false
-        return retryAfterMillis == null || nowMillis >= retryAfterMillis
+        val retryAt = retryAfterMillis
+        return target != this.target || (!gaveUp(target) && (retryAt == null || nowMillis >= retryAt))
     }
 
     /** True when automatic downloads have stopped for this area (cancelled, or failed too often). */
@@ -245,7 +268,7 @@ fun GeoBounds.sizeInMeters(): Pair<Double, Double> {
 
 fun GeoBounds.areaSquareKm(): Double {
     val (width, height) = sizeInMeters()
-    return width * height / 1_000_000
+    return width * height / SQUARE_METERS_PER_SQUARE_KM
 }
 
 fun GeoBounds.union(other: GeoBounds): GeoBounds = GeoBounds(
@@ -259,21 +282,26 @@ fun GeoBounds.union(other: GeoBounds): GeoBounds = GeoBounds(
  * Pads each side by max([minPadMeters], [ratio] × the box's size) and snaps outward to z10 tile edges, so small moves
  * of the mesh give the same area and nothing is downloaded again.
  */
-fun GeoBounds.expandedForTerrain(ratio: Double = 0.15, minPadMeters: Double = 10_000.0): GeoBounds {
+fun GeoBounds.expandedForTerrain(
+    ratio: Double = TERRAIN_PAD_RATIO,
+    minPadMeters: Double = TERRAIN_MIN_PAD_METERS,
+): GeoBounds {
     val (width, height) = sizeInMeters()
     val frame = SpatialFrame(this)
     val padLon = max(minPadMeters, ratio * width) / frame.metersPerDegreeLongitude
     val padLat = max(minPadMeters, ratio * height) / Geodesy.METERS_PER_DEGREE_LATITUDE
-    val n = 1024.0 // tiles per side at z10
-    val epsilon = 1e-9
-    val x0 = floor((max(west - padLon, -180.0) + 180) / 360 * n + epsilon)
-    val x1 = ceil((min(east + padLon, 180.0) + 180) / 360 * n - epsilon)
-    val yTop = floor(SpatialFrame.mercatorY(min(north + padLat, 85.0)) * n + epsilon)
-    val yBottom = ceil(SpatialFrame.mercatorY(max(south - padLat, -85.0)) * n - epsilon)
     return GeoBounds(
-        south = SpatialFrame.latitudeOfMercatorY(yBottom / n),
-        west = x0 / n * 360 - 180,
-        north = SpatialFrame.latitudeOfMercatorY(yTop / n),
-        east = x1 / n * 360 - 180,
+        south = max(south - padLat, -MAX_LATITUDE),
+        west = max(west - padLon, -HALF_TURN),
+        north = min(north + padLat, MAX_LATITUDE),
+        east = min(east + padLon, HALF_TURN),
     )
+        .snappedToTiles(SNAP_ZOOM)
 }
+
+private const val SNAP_ZOOM = 10
+private const val TERRAIN_PAD_RATIO = 0.15
+private const val TERRAIN_MIN_PAD_METERS = 10_000.0
+private const val SQUARE_METERS_PER_SQUARE_KM = 1_000_000
+private const val MAX_LATITUDE = 85.0
+private const val HALF_TURN = 180.0

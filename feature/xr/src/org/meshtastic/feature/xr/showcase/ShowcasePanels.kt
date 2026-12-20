@@ -31,22 +31,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCompositionContext
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.setViewTreeLifecycleOwner
-import androidx.savedstate.compose.LocalSavedStateRegistryOwner
-import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.math.IntSize2d
 import androidx.xr.runtime.math.Pose
@@ -62,6 +55,8 @@ import org.meshtastic.feature.map.terrain.spatial.NodeActivityGlow
 import org.meshtastic.feature.node.showcase.ShowcasePose
 import org.meshtastic.feature.node.showcase.ShowcaseRackGrid
 import org.meshtastic.feature.node.showcase.ShowcaseRoomGeometry
+import org.meshtastic.feature.xr.scene.releaseEntity
+import org.meshtastic.feature.xr.scene.rememberPanelViews
 
 /**
  * A flat panel [pixels] in size and [widthMeters] wide at [pose] under [parent], drawing [content]. It borrows the
@@ -76,22 +71,15 @@ internal fun ShowcasePanel(
     size: ShowcasePanelSize,
     content: @Composable () -> Unit,
 ) {
-    val context = LocalContext.current
-    val composition = rememberCompositionContext()
-    val lifecycle = LocalLifecycleOwner.current
-    val savedState = LocalSavedStateRegistryOwner.current
+    val views = rememberPanelViews()
     val shown by rememberUpdatedState(content)
     DisposableEffect(session, parent, pose, size) {
         val root = parent ?: return@DisposableEffect onDispose {}
         val at = pose ?: return@DisposableEffect onDispose {}
-        val view = ComposeView(context)
-        view.setViewTreeLifecycleOwner(lifecycle)
-        view.setViewTreeSavedStateRegistryOwner(savedState)
+        val view = views.create { shown() }
         val panel = PanelEntity.create(session, view, size.pixels, name, at.toPose(), root)
         panel.setScale(size.widthMeters / panel.size.width)
-        view.setParentCompositionContext(composition)
-        view.setContent { shown() }
-        onDispose { if (!panel.isDisposed) panel.dispose() }
+        onDispose { releaseEntity(panel) }
     }
 }
 

@@ -20,14 +20,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.xr.runtime.Session
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
@@ -35,7 +35,6 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.xr_room_show_rooftop
 import org.meshtastic.core.resources.xr_room_show_tower
 import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors
-import org.meshtastic.feature.map.terrain.cinema.CinemaQuat
 import org.meshtastic.feature.map.terrain.cinema.CityFootprint
 import org.meshtastic.feature.map.terrain.cinema.Rooftop
 import org.meshtastic.feature.map.terrain.cinema.RooftopCity
@@ -43,8 +42,11 @@ import org.meshtastic.feature.map.terrain.cinema.RooftopSite
 import org.meshtastic.feature.map.terrain.cinema.RooftopSites
 import org.meshtastic.feature.map.terrain.cinema.SkyDeck
 import org.meshtastic.feature.map.terrain.spatial.LatLon
+import org.meshtastic.feature.map.terrain.spatial.Quat
+import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.DEG
 import org.meshtastic.feature.map.terrain.spatial.Vec3
-import kotlin.math.PI
+import org.meshtastic.feature.xr.di.rememberXrDispatchers
+import org.meshtastic.feature.xr.scene.scenePose
 
 /**
  * The city rooftop ([skyDeck] false) or the sky deck: the city round the tallest building in the downloaded basemap,
@@ -52,7 +54,8 @@ import kotlin.math.PI
  */
 @Composable
 internal fun RooftopRoom(session: Session, skyDeck: Boolean, terrain: RoomTerrain) {
-    val source by RooftopFeed.source.collectAsState()
+    val source by RooftopFeed.source.collectAsStateWithLifecycle()
+    val compute = rememberXrDispatchers().default
     val city by
         produceState<Pair<RooftopSite, ByteArray>?>(null, source, skyDeck, terrain) {
             value = null
@@ -60,7 +63,7 @@ internal fun RooftopRoom(session: Session, skyDeck: Boolean, terrain: RoomTerrai
             val rooftops = source ?: return@produceState
             value =
                 try {
-                    buildCity(rooftops, skyDeck, terrain)
+                    buildCity(rooftops, skyDeck, terrain, compute)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
@@ -71,14 +74,14 @@ internal fun RooftopRoom(session: Session, skyDeck: Boolean, terrain: RoomTerrai
         }
     val (site, glb) = city ?: return
     // The room's front faces a sky deck's way out; turned about +y, a bearing f east of north lands on -z.
-    val turn = CinemaQuat.aroundY(((site.facing ?: 0.0) * DEG).toFloat())
-    RoomModel(session, glb, "city", roomPose(Vec3(0f, CinemaAnchors.SEATED_EYE_HEIGHT, 0f), turn))
+    val turn = Quat.aroundY(((site.facing ?: 0.0) * DEG).toFloat())
+    RoomModel(session, glb, "city", scenePose(Vec3(0f, CinemaAnchors.SEATED_EYE_HEIGHT, 0f), turn))
 }
 
 /** Show Rooftop on the rooftop, Show Tower on the sky deck: opens the 3D map on the building. */
 @Composable
 internal fun RooftopShowButton() {
-    val site by RooftopRooms.site.collectAsState()
+    val site by RooftopRooms.site.collectAsStateWithLifecycle()
     val shown = site ?: return
     FilledTonalButton(onClick = { RooftopFeed.show(shown) }, modifier = Modifier.heightIn(min = XrTargetSize)) {
         Text(stringResource(if (shown.isSkyDeck) Res.string.xr_room_show_tower else Res.string.xr_room_show_rooftop))
@@ -89,11 +92,12 @@ private suspend fun buildCity(
     rooftops: RooftopSource,
     skyDeck: Boolean,
     terrain: RoomTerrain,
+    compute: CoroutineDispatcher,
 ): Pair<RooftopSite, ByteArray>? {
     val search = rooftops.rooftops(null) ?: return null
     val roof = search.tallest.firstOrNull()
     val deck = roof?.takeIf { skyDeck }?.let { RooftopSites.deck(it, search.neighbors) }
-    return if (roof == null || (skyDeck && deck == null)) null else cityRound(rooftops, roof, deck, terrain)
+    return if (roof == null || (skyDeck && deck == null)) null else cityRound(rooftops, roof, deck, terrain, compute)
 }
 
 private suspend fun cityRound(
@@ -101,13 +105,14 @@ private suspend fun cityRound(
     roof: Rooftop,
     deck: SkyDeck?,
     terrain: RoomTerrain,
+    compute: CoroutineDispatcher,
 ): Pair<RooftopSite, ByteArray>? {
     val coordinate = deck?.coordinate ?: roof.coordinate
     val ground = terrain.elevations(listOf(coordinate)).single() ?: 0.0
     val site = RooftopSite(coordinate, ground, roof.heightMeters, deck?.facing)
     val footprints = rooftops.city(site)
     val grounds = terrain.elevations(footprints.map { it.middle() })
-    return withContext(Dispatchers.Default) {
+    return withContext(compute) {
         val buildings = RooftopCity.select(site, footprints, grounds)
         RooftopCityMesh.meshData(buildings, site.eyeElevationMeters)?.let {
             site to roomGlb(it, RoomMaterial(unlit = true))
@@ -117,8 +122,6 @@ private suspend fun cityRound(
 
 private fun CityFootprint.middle(): LatLon =
     LatLon(outline.sumOf { it.latitude } / outline.size, outline.sumOf { it.longitude } / outline.size)
-
-private const val DEG = PI / 180
 
 /** The site the city rooftop or sky deck stands on now, for Show Rooftop and Show Tower. */
 internal object RooftopRooms {

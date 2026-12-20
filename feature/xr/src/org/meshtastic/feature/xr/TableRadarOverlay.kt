@@ -17,13 +17,12 @@
 package org.meshtastic.feature.xr
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.Dispatchers
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,6 +35,7 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialCoverageEstimate
 import org.meshtastic.feature.map.terrain.spatial.SpatialFrame
 import org.meshtastic.feature.map.terrain.spatial.SpatialRainClouds
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
+import org.meshtastic.feature.xr.di.rememberXrDispatchers
 import org.meshtastic.feature.xr.table.TableWeatherRules
 
 /** What the app offers the table's radar and coverage overlays. */
@@ -62,7 +62,7 @@ object TableWeatherFeed {
 internal object TableRadarOverlay : TableOverlay {
     @Composable
     override fun parts(): TableOverlayParts {
-        val source by TableWeatherFeed.source.collectAsState()
+        val source by TableWeatherFeed.source.collectAsStateWithLifecycle()
         var on by remember { mutableStateOf(false) }
         return TableOverlayParts(
             chip = {
@@ -77,15 +77,16 @@ internal object TableRadarOverlay : TableOverlay {
 
 @Composable
 private fun RainClouds(source: TableWeatherSource?, on: Boolean, stage: TableStage?, ground: Ground?) {
-    val online by (source?.online ?: MutableStateFlow(false)).collectAsState()
+    val online by (source?.online ?: MutableStateFlow(false)).collectAsStateWithLifecycle()
     val frame =
         TableWeatherRules.radarFrame(on, source?.radarOffered == true, online, ground?.geometry?.transform?.frame)
+    val compute = rememberXrDispatchers().default
     val sheets by
         produceState<List<DrapeSheet>?>(null, source, frame, ground) {
             value = null
             if (source == null || frame == null || ground == null) return@produceState
             source.radar(frame).collect { radar ->
-                value = radar?.let { withContext(Dispatchers.Default) { cloudSheets(it) } }
+                value = radar?.let { withContext(compute) { cloudSheets(it) } }
             }
         }
     DrapeSheets(stage, ground, sheets)

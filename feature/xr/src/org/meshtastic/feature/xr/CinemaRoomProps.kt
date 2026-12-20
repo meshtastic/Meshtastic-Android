@@ -22,19 +22,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.math.Pose
 import androidx.xr.scenecore.ExperimentalGltfAnimationApi
-import androidx.xr.scenecore.GltfModel
 import androidx.xr.scenecore.GltfModelEntity
 import androidx.xr.scenecore.scene
 import co.touchlab.kermit.Logger
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.withContext
+import org.meshtastic.core.common.util.ioDispatcher
+import org.meshtastic.feature.xr.scene.showGltfUntilCancelled
 import java.io.File
+import java.io.IOException
 
 /** The `<room>_props.glb` beside [room]'s geometry, or null when the room has none. */
-internal fun roomProps(room: CinemaRoom): File? =
-    File(room.geometry.parentFile, "${room.name}$PROPS_SUFFIX").takeIf { it.isFile }
+internal fun roomProps(room: CinemaRoom): File? = CinemaRoomFiles.props(room).takeIf { it.isFile }
 
 /** Shows [room]'s animated props at the environment origin, looping unless the system removes animations. */
 @OptIn(ExperimentalGltfAnimationApi::class)
@@ -42,31 +40,22 @@ internal fun roomProps(room: CinemaRoom): File? =
 internal fun CinemaRoomProps(session: Session, room: CinemaRoom?) {
     LaunchedEffect(session, room) {
         val file = room?.let(::roomProps) ?: return@LaunchedEffect
-        val model = loadProps(session, room.name, file) ?: return@LaunchedEffect
-        var entity: GltfModelEntity? = null
-        try {
-            entity = GltfModelEntity.create(session, model, Pose.Identity, session.scene.activitySpace)
-            if (ValueAnimator.areAnimatorsEnabled()) {
-                entity.getAnimations().forEach {
-                    it.loop = true
-                    it.start()
+        val bytes =
+            try {
+                withContext(ioDispatcher) { file.readBytes() }
+            } catch (e: IOException) {
+                Logger.w(e) { "Cinema room props unreadable" }
+                return@LaunchedEffect
+            }
+        showGltfUntilCancelled(session, bytes, file.name) { model ->
+            GltfModelEntity.create(session, model, Pose.Identity, session.scene.activitySpace).also { entity ->
+                if (ValueAnimator.areAnimatorsEnabled()) {
+                    entity.getAnimations().forEach {
+                        it.loop = true
+                        it.start()
+                    }
                 }
             }
-            awaitCancellation()
-        } finally {
-            entity?.dispose()
-            model.close()
         }
     }
 }
-
-private suspend fun loadProps(session: Session, name: String, file: File): GltfModel? = runCatching {
-    GltfModel.create(session, withContext(Dispatchers.IO) { file.readBytes() }, file.name)
-}
-    .onFailure { e ->
-        if (e is CancellationException) throw e
-        Logger.w(e) { "Cinema room $name props failed to load" }
-    }
-    .getOrNull()
-
-private const val PROPS_SUFFIX = "_props.glb"

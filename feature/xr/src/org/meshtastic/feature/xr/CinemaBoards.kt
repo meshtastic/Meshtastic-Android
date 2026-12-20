@@ -18,39 +18,22 @@ package org.meshtastic.feature.xr
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCompositionContext
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.setViewTreeLifecycleOwner
-import androidx.savedstate.compose.LocalSavedStateRegistryOwner
-import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.xr.compose.platform.LocalSession
 import androidx.xr.runtime.Session
-import androidx.xr.runtime.math.IntSize2d
-import androidx.xr.runtime.math.Pose
-import androidx.xr.runtime.math.Quaternion
-import androidx.xr.runtime.math.Vector3
-import androidx.xr.scenecore.PanelEntity
-import androidx.xr.scenecore.scene
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.emptyFlow
+import org.meshtastic.core.ui.board.BoardsSnapshot
 import org.meshtastic.core.ui.board.NodeTrackerBoard
 import org.meshtastic.core.ui.board.TelemetryBoard
 import org.meshtastic.core.ui.board.TraceRouteBoard
-import org.meshtastic.core.ui.board.TraceRouteBoardState
-import org.meshtastic.core.ui.board.traceRouteBoardState
 import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoard
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoardPose
-import kotlin.math.roundToInt
+import org.meshtastic.feature.xr.scene.scenePose
 
 /**
  * The live boards on [room]'s walls while it is the environment, each a panel on its anchor from the room's
@@ -80,28 +63,23 @@ internal fun CinemaBoardBody(anchor: CinemaBoard, focusNodeNum: Int?, onNodeClic
     WallBoardBody(board, shown, onNodeClick)
 }
 
-private class BoardsShown(val snapshot: CinemaBoardsSnapshot, val traceRoute: TraceRouteBoardState)
-
 @Composable
-private fun rememberBoardsShown(focusNodeNum: Int?): BoardsShown? {
-    val feed by CinemaBoardsSource.feed.collectAsState()
-    val snapshot by remember(feed, focusNodeNum) { feed?.boards(focusNodeNum) ?: emptyFlow() }.collectAsState(null)
-    val shown = snapshot ?: return null
-    return remember(shown) {
-        BoardsShown(shown, traceRouteBoardState(shown.traceRouteResponses, shown.traceRouteRequests, shown.nodes))
-    }
+private fun rememberBoardsShown(focusNodeNum: Int?): BoardsSnapshot? {
+    val feed by CinemaBoardsSource.feed.collectAsStateWithLifecycle()
+    val snapshot by
+        remember(feed, focusNodeNum) { feed?.boards(focusNodeNum) ?: emptyFlow() }.collectAsStateWithLifecycle(null)
+    return snapshot
 }
 
 @Composable
-private fun WallBoardBody(board: WallBoard, shown: BoardsShown, onNodeClick: ((Int) -> Unit)?) {
+private fun WallBoardBody(board: WallBoard, data: BoardsSnapshot, onNodeClick: ((Int) -> Unit)?) {
     val modifier = Modifier.fillMaxSize()
-    val data = shown.snapshot
     when (board) {
         WallBoard.Tracker -> NodeTrackerBoard(data.tracker, data.isConnected, modifier)
 
         WallBoard.TraceRoute ->
             TraceRouteBoard(
-                shown.traceRoute,
+                data.traceRoute,
                 data.isConnected,
                 modifier,
                 onNodeClick = onNodeClick,
@@ -117,38 +95,6 @@ private val SCROLL_ROOMS = setOf(CinemaRoomKind.HAM_SHACK, CinemaRoomKind.CASTLE
 /** [content] on a panel the size of [pose]'s board, standing on it in the activity space. */
 @Composable
 private fun BoardPanel(session: Session, board: WallBoard, pose: CinemaBoardPose, content: @Composable () -> Unit) {
-    val context = LocalContext.current
-    val composition = rememberCompositionContext()
-    // A view outside the activity's own tree finds neither of these by itself, and Compose will not start without.
-    val lifecycle = LocalLifecycleOwner.current
-    val savedState = LocalSavedStateRegistryOwner.current
-    val shown by rememberUpdatedState(content)
-    LaunchedEffect(session, board, pose) {
-        val density = context.resources.displayMetrics.density
-        val pixels =
-            IntSize2d(
-                (pose.width * BOARD_DP_PER_METER * density).roundToInt(),
-                (pose.height * BOARD_DP_PER_METER * density).roundToInt(),
-            )
-        val view = ComposeView(context)
-        view.setViewTreeLifecycleOwner(lifecycle)
-        view.setViewTreeSavedStateRegistryOwner(savedState)
-        view.setParentCompositionContext(composition)
-        view.setContent { shown() }
-        val at =
-            Pose(
-                Vector3(pose.position.x, pose.position.y, pose.position.z),
-                Quaternion(pose.orientation.x, pose.orientation.y, pose.orientation.z, pose.orientation.w),
-            )
-        val panel = PanelEntity.create(session, view, pixels, board.name, at, session.scene.activitySpace)
-        panel.setScale(pose.width / panel.size.width)
-        try {
-            awaitCancellation()
-        } finally {
-            if (!panel.isDisposed) panel.dispose()
-        }
-    }
+    val at = remember(pose) { scenePose(pose.position, pose.orientation) }
+    RoomPanel(session, board.name, at, pose.width, pose.height, content = content)
 }
-
-/** A 0.95 m board gets 950 dp: the boards' 32 dp padding and headline type then read from the seat. */
-private const val BOARD_DP_PER_METER = 1000f

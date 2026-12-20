@@ -16,8 +16,8 @@
  */
 package org.meshtastic.feature.map.terrain.spatial
 
+import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.DEG
 import org.meshtastic.sdk.PositionUtils
-import kotlin.math.PI
 import kotlin.math.acos
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -190,7 +190,6 @@ object SpatialBearingMarkers {
     }
 }
 
-private const val DEG = PI / 180
 private const val MAX_OWN_ACCURACY_METERS = 150.0
 private const val MAX_OWN_FIX_AGE_MINUTES = 10
 private const val MIN_DISTANCE_METERS = 250.0

@@ -21,11 +21,8 @@ package org.meshtastic.feature.map.terrain.spatial
 import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.feature.map.terrain.GeoBounds
 import org.meshtastic.feature.map.terrain.TerrainTileMath
-import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.sqrt
 
 /** A latitude and longitude in degrees. */
 data class LatLon(val latitude: Double, val longitude: Double)
@@ -45,8 +42,10 @@ data class SpatialFrame(val bounds: GeoBounds) {
     val centerLatitude: Double = (bounds.south + bounds.north) / 2
     val centerLongitude: Double = (bounds.west + bounds.east) / 2
 
+    private val local = LocalFrame(LatLon(centerLatitude, centerLongitude))
+
     /** Meters per degree of longitude at the center latitude. */
-    val metersPerDegreeLongitude: Double = Geodesy.METERS_PER_DEGREE_LATITUDE * cos(centerLatitude * PI / 180)
+    val metersPerDegreeLongitude: Double = local.metersPerDegreeLongitude
 
     /** Width (east-west) of the box in meters. */
     val widthMeters: Double
@@ -57,20 +56,14 @@ data class SpatialFrame(val bounds: GeoBounds) {
         get() = (bounds.north - bounds.south) * Geodesy.METERS_PER_DEGREE_LATITUDE
 
     /** Local position of a coordinate at a height in meters above sea level. */
-    fun localPosition(latitude: Double, longitude: Double, altitude: Double): Vec3 = Vec3(
-        ((longitude - centerLongitude) * metersPerDegreeLongitude).toFloat(),
-        altitude.toFloat(),
-        (-(latitude - centerLatitude) * Geodesy.METERS_PER_DEGREE_LATITUDE).toFloat(),
-    )
+    fun localPosition(latitude: Double, longitude: Double, altitude: Double): Vec3 =
+        Vec3(local.east(longitude).toFloat(), altitude.toFloat(), (-local.north(latitude)).toFloat())
 
     fun localPosition(coordinate: LatLon, altitude: Double): Vec3 =
         localPosition(coordinate.latitude, coordinate.longitude, altitude)
 
     /** The coordinate at a local x/z position. */
-    fun coordinate(x: Float, z: Float): LatLon = LatLon(
-        latitude = centerLatitude - z.toDouble() / Geodesy.METERS_PER_DEGREE_LATITUDE,
-        longitude = centerLongitude + x.toDouble() / metersPerDegreeLongitude,
-    )
+    fun coordinate(x: Float, z: Float): LatLon = local.coordinate(east = x.toDouble(), north = -z.toDouble())
 
     /**
      * Fraction (0...1) across the box, west to east and north to south, in Web Mercator. Used to line vertices up with
@@ -107,15 +100,14 @@ data class SpatialFrame(val bounds: GeoBounds) {
  */
 data class SpatialCircle(val latitude: Double, val longitude: Double, val radiusMeters: Double) {
 
+    /** The flat-earth frame round the center that the model is built in. */
+    val localFrame: LocalFrame = LocalFrame(LatLon(latitude, longitude))
+
     val metersPerDegreeLongitude: Double
-        get() = Geodesy.METERS_PER_DEGREE_LATITUDE * cos(latitude * PI / 180)
+        get() = localFrame.metersPerDegreeLongitude
 
     /** Ground distance from the center, flat-earth in the same frame the model is built in. */
-    fun distanceMeters(coordinate: LatLon): Double {
-        val x = (coordinate.longitude - longitude) * metersPerDegreeLongitude
-        val z = (coordinate.latitude - latitude) * Geodesy.METERS_PER_DEGREE_LATITUDE
-        return sqrt(x * x + z * z)
-    }
+    fun distanceMeters(coordinate: LatLon): Double = localFrame.of(coordinate).length
 
     fun contains(coordinate: LatLon): Boolean = distanceMeters(coordinate) <= radiusMeters
 
@@ -147,13 +139,16 @@ data class SpatialCircle(val latitude: Double, val longitude: Double, val radius
             var maxLat = first.latitude
             var minLon = first.longitude
             var maxLon = first.longitude
+            // Longitudes are taken relative to the first, so a mesh across the antimeridian is fitted where it is.
             for (c in coordinates) {
+                val lon = first.longitude + LocalFrame.wrappedDegrees(c.longitude - first.longitude)
                 minLat = min(minLat, c.latitude)
                 maxLat = max(maxLat, c.latitude)
-                minLon = min(minLon, c.longitude)
-                maxLon = max(maxLon, c.longitude)
+                minLon = min(minLon, lon)
+                maxLon = max(maxLon, lon)
             }
-            val unpadded = SpatialCircle((minLat + maxLat) / 2, (minLon + maxLon) / 2, 0.0)
+            val centerLon = LocalFrame.wrappedDegrees((minLon + maxLon) / 2)
+            val unpadded = SpatialCircle((minLat + maxLat) / 2, centerLon, 0.0)
             val farthest = coordinates.maxOf { unpadded.distanceMeters(it) }
             return SpatialCircle(
                 unpadded.latitude,

@@ -48,9 +48,12 @@ import androidx.xr.scenecore.AnchorSpace
 import androidx.xr.scenecore.Entity
 import androidx.xr.scenecore.Space
 import androidx.xr.scenecore.scene
+import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import org.meshtastic.core.repository.SpatialAnchorPrefs
 import org.meshtastic.core.repository.SpatialAnchorRecord
@@ -153,6 +156,8 @@ class DeskAnchor(
     private var home: Entity? = null
     private var liftedFrom: SpatialAnchorRecord? = null
     private var asked = false
+    private val dropping = Mutex()
+    private var drops = 0
 
     /** Whether the bar is being dragged; a restore that lands meanwhile leaves the table in the hand. */
     var held: Boolean = false
@@ -198,19 +203,28 @@ class DeskAnchor(
      * [nearest] it goes to the nearest real table within [DESK_REACH_METERS] instead of only one under it.
      */
     suspend fun drop(nearest: Boolean = false): Boolean {
-        if (!canSnap) askOnDrop()
-        val anchor = if (canSnap && space == null) anchorUnderTable(nearest) else null
-        if (anchor != null) attach(anchor)
-        val uuid = anchor?.let { persistAnchor(it) }
-        // A drop off any table forgets only the anchor the table was lifted from, never one still waiting to load.
-        val replaced = if (anchor != null) record else liftedFrom
-        liftedFrom = null
-        replaced?.let { unpersistAnchor(session, it.uuid) }
-        if (anchor != null || replaced != null) {
-            record = uuid?.let { SpatialAnchorRecord(it.toString(), nowMillis()) }
-            prefs.setTableAnchor(record)
+        // One drop at a time, and one superseded while it waited is skipped, so an older drop never forgets the
+        // anchor a newer one persisted.
+        val mine = ++drops
+        return dropping.withLock {
+            // Grabbed again while it waited: the next release drops it.
+            if (mine != drops || held) return@withLock false
+            if (!canSnap) askOnDrop()
+            val anchor = if (canSnap && space == null) anchorUnderTable(nearest) else null
+            if (anchor != null) attach(anchor)
+            val uuid = anchor?.let { persistAnchor(it) }
+            // A drop off any table forgets only the anchor the table was lifted from, never one still waiting to load.
+            val replaced = if (anchor != null) record else liftedFrom
+            liftedFrom = null
+            replaced?.let { unpersistAnchor(session, it.uuid) }
+            if (anchor != null || replaced != null) {
+                record = uuid?.let { SpatialAnchorRecord(it.toString(), nowMillis()) }
+                prefs.setTableAnchor(record)
+            }
+            // Lifted while it persisted: a later drop off any table forgets the anchor this one just stored.
+            if (anchor != null && space == null) liftedFrom = record
+            anchor != null
         }
-        return anchor != null
     }
 
     /** Lets go of the anchor once the table is out of the scene; the persisted anchor stays for the next session. */
@@ -240,6 +254,8 @@ class DeskAnchor(
         val anchor = loaded.anchor
         // A restore landing mid-drag would pull the table out of the hand.
         if (anchor != null && step.action == DeskAnchorAction.RESTORE && !held) attach(anchor) else anchor?.detach()
+        // Held through the restore, the table is in the hand as if lifted, so a drop off a desk forgets the anchor.
+        if (held && step.action == DeskAnchorAction.RESTORE) liftedFrom = stored
         return step
     }
 
@@ -279,11 +295,14 @@ private fun configureForDesk(session: Session): Boolean = try {
             .setAnchorPersistence(AnchorPersistenceMode.LOCAL)
             .build()
     session.configure(config) is SessionConfigureSuccess
-} catch (_: SecurityException) {
+} catch (e: SecurityException) {
+    Logger.w(e) { "Desk anchoring could not be configured" }
     false
-} catch (_: IllegalStateException) {
+} catch (e: IllegalStateException) {
+    Logger.w(e) { "Desk anchoring could not be configured" }
     false
-} catch (_: UnsupportedOperationException) {
+} catch (e: UnsupportedOperationException) {
+    Logger.w(e) { "Desk anchoring could not be configured" }
     false
 }
 
@@ -292,13 +311,17 @@ private fun loadAnchor(session: Session, uuid: String): Loaded = try {
         is AnchorCreateSuccess -> Loaded(DeskAnchorLoad.LOADED, result.anchor)
         else -> Loaded(DeskAnchorLoad.FAILED)
     }
-} catch (_: IllegalArgumentException) {
+} catch (e: IllegalArgumentException) {
+    Logger.w(e) { "Stored desk anchor failed to load" }
     Loaded(DeskAnchorLoad.NOT_FOUND)
-} catch (_: AnchorInvalidUuidException) {
+} catch (e: AnchorInvalidUuidException) {
+    Logger.w(e) { "Stored desk anchor failed to load" }
     Loaded(DeskAnchorLoad.NOT_FOUND)
-} catch (_: AnchorNotAuthorizedException) {
+} catch (e: AnchorNotAuthorizedException) {
+    Logger.w(e) { "Stored desk anchor failed to load" }
     Loaded(DeskAnchorLoad.NOT_AUTHORIZED)
-} catch (_: AnchorRuntimeFailureException) {
+} catch (e: AnchorRuntimeFailureException) {
+    Logger.w(e) { "Stored desk anchor failed to load" }
     Loaded(DeskAnchorLoad.FAILED)
 }
 
@@ -350,13 +373,16 @@ private fun anchorAt(plane: Plane, tablePose: Pose, spot: DeskSpot): Anchor? {
 
 private suspend fun persistAnchor(anchor: Anchor): UUID? = try {
     withTimeoutOrNull(PERSIST_TIMEOUT) { anchor.persist() }
-} catch (_: IllegalStateException) {
+} catch (e: IllegalStateException) {
+    Logger.w(e) { "Desk anchor failed to persist" }
     null
-} catch (_: AnchorRuntimeFailureException) {
+} catch (e: AnchorRuntimeFailureException) {
+    Logger.w(e) { "Desk anchor failed to persist" }
     null
 }
 
 private fun unpersistAnchor(session: Session, uuid: String) {
     // Teardown: an anchor the system no longer has is already gone.
     runCatching { Anchor.unpersist(session, UUID.fromString(uuid)) }
+        .onFailure { Logger.w(it) { "Desk anchor was already gone" } }
 }

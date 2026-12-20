@@ -28,16 +28,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.xr.runtime.Session
 import co.touchlab.kermit.Logger
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoard
+import org.meshtastic.feature.xr.scene.scenePose
 import java.io.File
 import java.io.IOException
 
 /** The anchors in [room]'s `<room>_anchors.json` beside its glb; null when the file is missing or unreadable. */
-internal suspend fun roomAnchors(room: CinemaRoom): CinemaAnchors? = withContext(Dispatchers.IO) {
-    File(room.geometry.parentFile, "${room.name}$ANCHORS_SUFFIX").let(::readOrNull)?.let(CinemaAnchors::parse)
+internal suspend fun roomAnchors(room: CinemaRoom): CinemaAnchors? = withContext(ioDispatcher) {
+    CinemaRoomFiles.anchors(room).let(::readOrNull)?.let(CinemaAnchors::parse)
 }
 
 /** [file]'s text; null when it is missing or cannot be read. */
@@ -64,7 +65,7 @@ internal fun CinemaScrollBoards(session: Session, room: CinemaRoom, content: @Co
             RoomPanel(
                 session,
                 "scroll ${board.key}",
-                roomPose(pose.position, pose.orientation),
+                scenePose(pose.position, pose.orientation),
                 pose.width,
                 pose.height,
             ) {
@@ -75,4 +76,3 @@ internal fun CinemaScrollBoards(session: Session, room: CinemaRoom, content: @Co
 }
 
 private val SCROLL_BOARDS = listOf(CinemaBoard.TeamStatus, CinemaBoard.TraceRoute, CinemaBoard.NodeStatus)
-private const val ANCHORS_SUFFIX = "_anchors.json"

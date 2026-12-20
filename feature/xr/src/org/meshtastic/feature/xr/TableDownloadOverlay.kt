@@ -18,12 +18,12 @@ package org.meshtastic.feature.xr
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.compose.resources.stringResource
@@ -63,7 +63,7 @@ object TableDownloadFeed {
 internal object TableDownloadOverlay : TableOverlay {
     @Composable
     override fun parts(): TableOverlayParts {
-        val source by TableDownloadFeed.source.collectAsState()
+        val source by TableDownloadFeed.source.collectAsStateWithLifecycle()
         var circle by remember { mutableStateOf<SpatialCircle?>(null) }
         var startedFor by remember { mutableStateOf<GeoBounds?>(null) }
         val progress by produceState<TableDownloadProgress?>(null, source) { source?.progress?.collect { value = it } }
