@@ -68,8 +68,9 @@ object CinemaGlobe {
     }
 
     /**
-     * The air's glow for the shell at [CinemaOrbit.airRadius], which does not turn: RGBA rows from the north, [width] by half that,
-     * bright at the globe's edge as seen from the seat where the sun lights it, blue by day and red toward night.
+     * The air's glow for the shell at [CinemaOrbit.airRadius], which does not turn: RGBA rows from the north, [width]
+     * by half that, bright at the globe's edge as seen from the seat where the sun lights it, blue by day and red
+     * toward night.
      */
     fun airGlow(side: CinemaEarthSide, width: Int = AIR_GLOW_WIDTH): ByteArray {
         val height = width / 2

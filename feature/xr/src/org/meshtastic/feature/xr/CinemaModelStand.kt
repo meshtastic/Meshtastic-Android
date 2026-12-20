@@ -16,10 +16,10 @@
  */
 package org.meshtastic.feature.xr
 
+import androidx.xr.runtime.math.Pose
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import androidx.xr.runtime.math.Pose
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.meshtastic.feature.map.terrain.cinema.CinemaModelStandLayout
 import org.meshtastic.feature.map.terrain.spatial.Vec3
@@ -35,8 +35,8 @@ class CinemaModelStand {
 }
 
 /**
- * The stand's pose in the floor-origin activity space: the layout's place, pushed out along its bearing from the
- * seat to the rooms' clear zone, since nothing above 0.9 m may stand within [CLEAR_METERS] of the viewer.
+ * The stand's pose in the floor-origin activity space: the layout's place, pushed out along its bearing from the seat
+ * to the rooms' clear zone, since nothing above 0.9 m may stand within [CLEAR_METERS] of the viewer.
  */
 internal fun cinemaStandPose(): Pose {
     val place = CinemaModelStandLayout.place()

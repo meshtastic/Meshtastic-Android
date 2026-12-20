@@ -16,7 +16,6 @@
  */
 package org.meshtastic.feature.xr.showcase
 
-import org.meshtastic.feature.xr.rememberFollowingSliderState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -66,6 +65,7 @@ import org.meshtastic.core.ui.icon.KeyboardArrowRight
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.showcase.ShowcaseModelCard
 import org.meshtastic.core.ui.showcase.ShowcaseModelCardState
+import org.meshtastic.feature.xr.rememberFollowingSliderState
 
 /** The node picked on the rack, as its card shows it. */
 internal data class ShowcaseNodeCard(val id: Long, val name: String, val isOnline: Boolean)

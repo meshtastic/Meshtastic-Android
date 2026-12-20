@@ -16,7 +16,6 @@
  */
 package org.meshtastic.feature.xr
 
-import org.meshtastic.feature.xr.di.rememberXrAccessors
 import android.content.Context
 import android.graphics.drawable.BitmapDrawable
 import android.view.GestureDetector
@@ -92,6 +91,7 @@ import org.meshtastic.core.ui.input.toDevicePixel
 import org.meshtastic.core.ui.input.userPressIsButton
 import org.meshtastic.core.ui.util.DeviceModelArViewer
 import org.meshtastic.feature.map.terrain.cinema.CinemaModelStandLayout
+import org.meshtastic.feature.xr.di.rememberXrAccessors
 import org.meshtastic.feature.xr.scene.holdGltfUntilCancelled
 import org.meshtastic.feature.xr.scene.loadGltfOrNull
 import org.meshtastic.feature.xr.scene.releaseEntity

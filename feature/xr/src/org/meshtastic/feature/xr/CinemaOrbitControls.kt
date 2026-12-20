@@ -16,10 +16,6 @@
  */
 package org.meshtastic.feature.xr
 
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.SingleIn
-import org.meshtastic.feature.xr.di.rememberXrAccessors
 import android.content.ContentResolver
 import android.database.ContentObserver
 import android.os.Handler
@@ -45,6 +41,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
@@ -53,6 +52,7 @@ import org.meshtastic.core.resources.xr_room_orbit_speed
 import org.meshtastic.feature.map.terrain.cinema.CinemaEarthSide
 import org.meshtastic.feature.map.terrain.cinema.CinemaOrbit
 import org.meshtastic.feature.map.terrain.cinema.CinemaOrbitSettings
+import org.meshtastic.feature.xr.di.rememberXrAccessors
 
 /** The orbit settings for the space station: the panel's side and speed, still with the system's Reduce Motion. */
 @Composable
@@ -102,8 +102,7 @@ internal fun CinemaOrbitControls() {
         FilterChip(
             selected = side == CinemaEarthSide.NIGHT,
             onClick = {
-                choice.side.value =
-                    if (side == CinemaEarthSide.NIGHT) CinemaEarthSide.DAY else CinemaEarthSide.NIGHT
+                choice.side.value = if (side == CinemaEarthSide.NIGHT) CinemaEarthSide.DAY else CinemaEarthSide.NIGHT
             },
             label = { Text(stringResource(Res.string.xr_room_orbit_night)) },
             modifier = Modifier.heightIn(min = XrTargetSize),

@@ -16,12 +16,12 @@
  */
 package org.meshtastic.feature.xr
 
-import org.meshtastic.feature.xr.di.rememberXrAccessors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.xr.runtime.Session
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoard
 import org.meshtastic.feature.map.terrain.cinema.LookoutSiteKind
+import org.meshtastic.feature.xr.di.rememberXrAccessors
 
 /**
  * What the shown [room] adds to the Full Space scene beyond its environment: Earth past the cupola, the real ground

@@ -91,7 +91,9 @@ class TerrainLineOfSightTest {
         assertEquals(LinkVerdict.Clear, profile.verdict)
         assertEquals(LinkVerdict.Blocked, ProfileSample(0.0, 5.0, 4.0, 0.0).verdict)
         assertFailsWith<IllegalArgumentException> { linkProfile(ground(), LinkEnd(west, 2.0), LinkEnd(east, 2.0), 0.0) }
-        assertFailsWith<IllegalArgumentException> { linkProfile(ground(), LinkEnd(west, 2.0), LinkEnd(east, 2.0), 915.0, count = 0) }
+        assertFailsWith<IllegalArgumentException> {
+            linkProfile(ground(), LinkEnd(west, 2.0), LinkEnd(east, 2.0), 915.0, count = 0)
+        }
     }
 
     @Test
@@ -150,12 +152,24 @@ class TerrainLineOfSightTest {
     @Test
     fun `coverage checks the path and its endpoints without invalidating other links`() {
         val missingMiddle = ground(coverage = { column, _ -> column != 2 })
-        assertEquals(LinkVerdict.Unknown, linkProfile(missingMiddle, LinkEnd(west, 10.0), LinkEnd(east, 10.0), 915.0).verdict)
+        assertEquals(
+            LinkVerdict.Unknown,
+            linkProfile(missingMiddle, LinkEnd(west, 10.0), LinkEnd(east, 10.0), 915.0).verdict,
+        )
         val sameSide = LatLon(0.0, -0.004)
-        assertEquals(LinkVerdict.Clear, linkProfile(missingMiddle, LinkEnd(west, 10.0), LinkEnd(sameSide, 10.0), 915.0).verdict)
+        assertEquals(
+            LinkVerdict.Clear,
+            linkProfile(missingMiddle, LinkEnd(west, 10.0), LinkEnd(sameSide, 10.0), 915.0).verdict,
+        )
         val missingEnd = ground(coverage = { column, _ -> column != 1 })
-        assertEquals(LinkVerdict.Unknown, linkProfile(missingEnd, LinkEnd(west, 10.0), LinkEnd(sameSide, 10.0), 915.0).verdict)
-        assertEquals(LinkVerdict.Unknown, linkProfile(missingEnd, LinkEnd(west, 10.0), LinkEnd(west, 10.0), 915.0).verdict)
+        assertEquals(
+            LinkVerdict.Unknown,
+            linkProfile(missingEnd, LinkEnd(west, 10.0), LinkEnd(sameSide, 10.0), 915.0).verdict,
+        )
+        assertEquals(
+            LinkVerdict.Unknown,
+            linkProfile(missingEnd, LinkEnd(west, 10.0), LinkEnd(west, 10.0), 915.0).verdict,
+        )
     }
 
     @Test
@@ -169,7 +183,8 @@ class TerrainLineOfSightTest {
     @Test
     fun `a link of one verdict is drawn as one rod`() {
         // Without elevation in the middle, every interval reads Unknown, so the whole link is one color.
-        val profile = linkProfile(ground(coverage = { column, _ -> column != 2 }), LinkEnd(west, 2.0), LinkEnd(east, 2.0), 915.0)
+        val profile =
+            linkProfile(ground(coverage = { column, _ -> column != 2 }), LinkEnd(west, 2.0), LinkEnd(east, 2.0), 915.0)
         assertEquals(LinkVerdict.Unknown, profile.verdict)
         assertTrue(profile.samples.size > 2)
         val oneRod =

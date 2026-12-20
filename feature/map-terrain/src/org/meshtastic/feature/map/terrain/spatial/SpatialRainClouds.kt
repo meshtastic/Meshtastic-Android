@@ -122,11 +122,21 @@ object SpatialRainClouds {
         var from = plane
         var to = FloatArray(plane.size)
         repeat(BOX_PASSES) {
-            boxPass(from, to, BoxAxis(lines = image.height, length = image.width, lineStride = image.width, step = 1), radius)
+            boxPass(
+                from,
+                to,
+                BoxAxis(lines = image.height, length = image.width, lineStride = image.width, step = 1),
+                radius,
+            )
             from = to.also { to = from }
         }
         repeat(BOX_PASSES) {
-            boxPass(from, to, BoxAxis(lines = image.width, length = image.height, lineStride = 1, step = image.width), radius)
+            boxPass(
+                from,
+                to,
+                BoxAxis(lines = image.width, length = image.height, lineStride = 1, step = image.width),
+                radius,
+            )
             from = to.also { to = from }
         }
         return from

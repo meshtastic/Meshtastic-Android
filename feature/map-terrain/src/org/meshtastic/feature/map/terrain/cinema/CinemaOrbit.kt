@@ -144,8 +144,7 @@ object CinemaOrbit {
     }
 
     /** The ground globe's rotation about its center, in stage axes, once it has turned [angle] radians. */
-    fun groundOrientation(angle: Double): Quat =
-        Quat.axisAngle(spinAxis, (angle % (2 * PI)).toFloat()) * orientation
+    fun groundOrientation(angle: Double): Quat = Quat.axisAngle(spinAxis, (angle % (2 * PI)).toFloat()) * orientation
 
     /** The cloud shell's rotation about the globe's center, in stage axes, once the ground has turned [angle]. */
     fun cloudOrientation(angle: Double): Quat = groundOrientation(angle * CLOUD_RATE)
