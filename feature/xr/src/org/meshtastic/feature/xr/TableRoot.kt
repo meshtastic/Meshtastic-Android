@@ -49,6 +49,9 @@ import androidx.xr.compose.platform.LocalSpatialCapabilities
 import androidx.xr.scenecore.CustomMesh
 import androidx.xr.scenecore.Entity
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.map_offline_terrain_contours
@@ -66,6 +69,8 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import org.meshtastic.feature.map.terrain.spatial.SpatialWaypointSnapshot
 import org.meshtastic.feature.map.terrain.spatial.SpatialWheelMotion
 import org.meshtastic.feature.map.terrain.spatial.SpatialZoom
+import org.meshtastic.feature.xr.table.TableTaps
+import org.meshtastic.feature.xr.table.groundAt
 
 /**
  * The mesh's ground as a round table beside the app panel: a [CustomMesh] heightfield on a turning wheel with compass
@@ -87,6 +92,7 @@ fun SpatialTerrainMap(
     modifier: Modifier = Modifier,
     focusNodeId: Long? = null,
     onFocus: () -> Unit = {},
+    cards: TableCardSource? = null,
 ) {
     // Null until the source says it has some, so the chip is only offered when it does something.
     val buildings by
@@ -138,7 +144,8 @@ fun SpatialTerrainMap(
         onGround = { ground = it },
         onStatus = { status = it },
     )
-    val overlays = tableOverlays.map { it.parts() }
+    val input = rememberTableInput(stage, ground, nodes, zoom, cards)
+    val overlays = tableOverlays.map { it.parts(input) }
     overlays.forEach { it.entities(stage, ground) }
     NodeEntities(stage, session, ground, nodes, waypoints, lines, motion, buildDispatcher, onLayer = { nodeLayer = it })
     TableFrames(stage, ground, nodeLayer, motion, nodes, demo)
@@ -164,6 +171,20 @@ fun SpatialTerrainMap(
     StatusNotice(status, modifier)
 }
 
+/** [table]'s zoom as overlays drive it, focusing among the [nodes] drawn now. */
+private class TableZoomBridge(private val table: TableZoom, private val nodes: () -> List<SpatialNodeSnapshot>) :
+    TableZoomControl {
+    override val zoom: Double
+        get() = SpatialZoom.zoomAt(table.committed.toDouble(), table.full.radiusMeters)
+
+    override val fullRadiusMeters: Double
+        get() = table.full.radiusMeters
+
+    override fun setZoom(zoom: Double) = table.setZoom(zoom)
+
+    override fun focus(node: SpatialNodeSnapshot) = table.focus(node, nodes())
+}
+
 /**
  * The full circle, the zoom slider, where it stood when last let go, and the place the zoom closes in on: null is the
  * middle.
@@ -184,6 +205,12 @@ private class TableZoom(full: SpatialCircle) {
     fun commit() {
         committed = slider
         if (committed <= 0f) center = null
+    }
+
+    /** Rebuilds at [zoom] around the current center, as letting go of the slider there would. */
+    fun setZoom(zoom: Double) {
+        slider = SpatialZoom.sliderFor(zoom, full.radiusMeters).toFloat()
+        commit()
     }
 
     /** Closes in on [node], one of [nodes], at least [SpatialZoom.FOCUS_ZOOM], growing [full] first to hold it. */
@@ -218,6 +245,33 @@ private fun rememberTableZoom(
         focused()
     }
     return zoom
+}
+
+/** What the overlays are told: taps on the plate resolved to the ground under them, and each hand's pointer. */
+@Composable
+private fun rememberTableInput(
+    stage: TableStage?,
+    ground: Ground?,
+    nodes: List<SpatialNodeSnapshot>,
+    zoom: TableZoom,
+    cards: TableCardSource?,
+): TableInput {
+    val shown by rememberUpdatedState(ground)
+    val latest by rememberUpdatedState(nodes)
+    val hits = stage?.plateHits ?: emptyFlow()
+    val pointers = remember(hits) { hits.map { it.pointer } }
+    val taps =
+        remember(hits) {
+            flow {
+                val detector = TableTaps(TAP_SLOP)
+                hits.collect { hit ->
+                    val (x, z) = detector.on(hit.pointer) ?: return@collect
+                    shown?.let { groundAt(it.geometry.transform, x, z, hit.yaw) }?.let { emit(it) }
+                }
+            }
+        }
+    val control = remember(zoom) { TableZoomBridge(zoom) { latest } }
+    return TableInput(nodes, control, taps, pointers, cards)
 }
 
 @Composable
@@ -262,6 +316,9 @@ private fun Notice(text: String, modifier: Modifier = Modifier, alignment: Align
 
 /** A `log.tag.<tag> DEBUG` switch, read only where the map hook is on. */
 private fun debugSwitch(context: Context, tag: String) = opensMapAtLaunch(context) && Log.isLoggable(tag, Log.DEBUG)
+
+// A pinch let go within this many table units of where it went down is a tap; the map is one unit across.
+private const val TAP_SLOP = 0.02f
 
 internal enum class TerrainStatus {
     Loading,

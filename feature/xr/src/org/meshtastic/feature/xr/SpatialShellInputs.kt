@@ -37,4 +37,6 @@ data class SpatialShellInputs(
     val frequencyMHz: Double,
     val unreadMessages: UnreadMessages?,
     val meshLinks: List<TerrainLink>,
+    /** What the table's node card and route picker show; null leaves them off. */
+    val cards: TableCardSource? = null,
 )

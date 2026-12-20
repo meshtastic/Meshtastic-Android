@@ -301,24 +301,20 @@ class SpatialShellViewModel(
         }
             .stateInWhileSubscribed(null)
 
-    /** Draws the listed route [id], or with null takes the route off the table. */
-    fun selectRoute(id: String?) {
-        routePick.value = id?.let(TerrainRoutePick::Stored) ?: TerrainRoutePick.None
+    /** Draws the route [pick] names on the table. */
+    fun pickRoute(pick: TerrainRoutePick) {
+        routePick.value = pick
     }
 
-    private val selectedNode = MutableStateFlow<Int?>(null)
-
-    /** The card of the node picked on the table, null when none is or it has lost its position. */
-    val nodeCard: StateFlow<SpatialNodeCard?> =
-        combine(selectedNode, nodeRepository.nodeDBbyNum, nodeRepository.ourNodeInfo) { num, nodes, ours ->
-            num?.let(nodes::get)?.let { spatialNodeCard(it, ours?.num) }
+    /** Each positioned node's card by the id the table names it with. */
+    val nodeCards: StateFlow<Map<Long, SpatialNodeCard>> =
+        combine(nodeRepository.nodeDBbyNum, nodeRepository.ourNodeInfo) { nodes, ours ->
+            nodes.values
+                .mapNotNull { node -> spatialNodeCard(node, ours?.num)?.let { node.num.toLong() to it } }
+                .toMap()
         }
-            .stateInWhileSubscribed(null)
-
-    /** Shows the card of node [id] as the table names it, or with null closes it. */
-    fun selectNode(id: Long?) {
-        selectedNode.value = id?.toInt()
-    }
+            .flowOn(dispatchers.default)
+            .stateInWhileSubscribed(emptyMap())
 
     val units: StateFlow<MeasurementSystem> = localeUnitsProvider.measurementSystem
 

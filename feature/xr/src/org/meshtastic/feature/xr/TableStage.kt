@@ -47,6 +47,8 @@ import androidx.xr.scenecore.VertexAttributeType
 import androidx.xr.scenecore.VertexLayout
 import androidx.xr.scenecore.scene
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import org.meshtastic.feature.map.terrain.spatial.SpatialVolumeFit
 import org.meshtastic.feature.map.terrain.spatial.SpatialWheelDrag
 import org.meshtastic.feature.map.terrain.spatial.SpatialWheelLayout
@@ -69,6 +71,9 @@ internal class TableStage(
     private val plate: Plate,
     private val handle: CustomMesh,
 ) {
+    /** Each hand's ray on the plate, with the wheel's yaw as it fell. */
+    val plateHits: SharedFlow<PlateHit> = plate.hits
+
     /** Puts the controls where the root is now; set while they are up. */
     var placeControls: (() -> Unit)? = null
     private var rootPose: Pose? = null
@@ -175,7 +180,7 @@ internal fun rememberTableStage(
         val root = createRoot(session, tipped, handle, material, mainExecutor)
         root.entity.contentDescription = description
         val wheel = Entity.create(session, "wheel", Pose(Vector3.Zero, yawRotation(motion.shown)), root.entity)
-        val plate = createPlate(session, root.entity, TABLE_DISK_RADIUS, material, motion, mainExecutor)
+        val plate = createPlate(session, root.entity, PlateSpec(TABLE_DISK_RADIUS, material, motion), mainExecutor)
         val made = TableStage(root.entity, wheel, material, root.scale, plate, handle)
         made.hang(root.bar)
         stage = made
@@ -283,14 +288,9 @@ private fun handleMeshData(diskRadius: Float): TerrainMeshData {
  * A flat disk under the terrain that does not turn, so a ray's hit on it is in the table's own frame: the hand's point
  * around the middle is what [SpatialWheelDrag] follows.
  */
-private fun createPlate(
-    session: Session,
-    root: Entity,
-    diskRadius: Float,
-    material: KhronosUnlitMaterial,
-    motion: SpatialWheelMotion,
-    mainExecutor: Executor,
-): Plate {
+private fun createPlate(session: Session, root: Entity, spec: PlateSpec, mainExecutor: Executor): Plate {
+    val (diskRadius, material, motion) = spec
+    val hits = MutableSharedFlow<PlateHit>(extraBufferCapacity = PLATE_HIT_BUFFER)
     val acc = MeshAccumulator()
     // Out past the knobs, so the ring around the wheel is there to point at and drag.
     val radius = diskRadius + SpatialWheelLayout.REACH + PLATE_MARGIN
@@ -300,7 +300,9 @@ private fun createPlate(
     var drag: SpatialWheelDrag? = null
     entity.addComponent(
         InteractableComponent.create(session, mainExecutor) { event ->
-            val hit = event.hitInfoList.firstOrNull()?.hitPosition ?: return@create
+            val seen = event.hitInfoList.firstOrNull()?.hitPosition ?: return@create
+            // SceneCore reports the hit in activity space; the wheel and the ground read the plate's own frame.
+            val hit = session.scene.activitySpace.transformPositionTo(seen, entity)
             val seconds = event.timestamp / MILLIS_PER_SECOND
             when (event.action) {
                 InputEvent.Action.DOWN -> drag = SpatialWheelDrag(motion.grab(), hit.x, hit.z)
@@ -316,13 +318,36 @@ private fun createPlate(
 
                 else -> Unit
             }
+            pointerAction(event.action)?.let { action ->
+                hits.tryEmit(PlateHit(TablePointer(handOf(event.pointerType), action, hit.x, hit.z), motion.shown))
+            }
         },
     )
-    return Plate(entity, mesh)
+    return Plate(entity, mesh, hits)
 }
 
-/** The plate's entity and the mesh it borrows, which is released after it. */
-internal class Plate(val entity: Entity, val mesh: CustomMesh)
+/** What the plate is made from: the map's [diskRadius], the shared [material], and the wheel's [motion]. */
+private data class PlateSpec(val diskRadius: Float, val material: KhronosUnlitMaterial, val motion: SpatialWheelMotion)
+
+private fun pointerAction(action: InputEvent.Action): TablePointer.Action? = when (action) {
+    InputEvent.Action.DOWN -> TablePointer.Action.Down
+    InputEvent.Action.MOVE -> TablePointer.Action.Move
+    InputEvent.Action.UP -> TablePointer.Action.Up
+    InputEvent.Action.CANCEL -> TablePointer.Action.Cancel
+    else -> null
+}
+
+private fun handOf(pointer: InputEvent.Pointer): Int = when (pointer) {
+    InputEvent.Pointer.LEFT -> HAND_LEFT
+    InputEvent.Pointer.RIGHT -> HAND_RIGHT
+    else -> HAND_OTHER
+}
+
+/** One hand's [pointer] on the plate, and the wheel's [yaw] in radians when it fell. */
+internal class PlateHit(val pointer: TablePointer, val yaw: Float)
+
+/** The plate's entity, the mesh it borrows, which is released after it, and the rays that hit it. */
+internal class Plate(val entity: Entity, val mesh: CustomMesh, val hits: MutableSharedFlow<PlateHit>)
 
 internal fun createMesh(session: Session, data: TerrainMeshData): CustomMesh {
     val layout =
@@ -375,3 +400,7 @@ private const val TIPPED_DEGREES = 50f
 /** Under the terrain's skirt and the bezel, which reach this far below the ground. */
 private const val PLATE_TOP = -0.02f
 private const val MILLIS_PER_SECOND = 1_000.0
+private const val PLATE_HIT_BUFFER = 64
+private const val HAND_LEFT = 0
+private const val HAND_RIGHT = 1
+private const val HAND_OTHER = 2
