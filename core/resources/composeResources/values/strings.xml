@@ -2763,6 +2763,13 @@
     <string name="write_nfc_text">Hold a writable NFC tag against the back of your phone.</string>
     <!-- XR -->
     <string name="xr_ar_unavailable">AR is unavailable. Check that Google Play Services for AR is installed and the camera is available.</string>
+    <string name="xr_audit_desk_refused">The table needs access to room surfaces to sit on a desk</string>
+    <string name="xr_audit_hand_tracking_allow">Allow hand tracking</string>
+    <string name="xr_audit_hand_tracking_refused">The palm card needs hand tracking</string>
+    <string name="xr_audit_passthrough">Passthrough</string>
+    <string name="xr_audit_passthrough_dim">Dimmed</string>
+    <string name="xr_audit_passthrough_off">Hidden</string>
+    <string name="xr_audit_passthrough_system">System</string>
     <string name="xr_board_no_return_route">No return route was reported.</string>
     <string name="xr_board_no_routes_hint">The latest trace route you send or hear shows here.</string>
     <string name="xr_board_no_routes_title">No trace routes yet</string>

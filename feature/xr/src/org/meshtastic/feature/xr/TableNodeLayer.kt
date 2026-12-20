@@ -28,6 +28,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.platform.LocalDensity
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.math.Pose
 import androidx.xr.runtime.math.Vector3
@@ -37,6 +38,7 @@ import androidx.xr.scenecore.GltfModel
 import androidx.xr.scenecore.GltfModelEntity
 import androidx.xr.scenecore.KhronosUnlitMaterial
 import androidx.xr.scenecore.MeshEntity
+import androidx.xr.scenecore.Space
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -106,6 +108,7 @@ internal fun NodeEntities(
     onLayer: (NodeLayer?) -> Unit,
 ) {
     val layerChanged by rememberUpdatedState(onLayer)
+    val fontScale by rememberUpdatedState(LocalDensity.current.fontScale)
     val key = remember(nodes, ground?.circle) { ground?.let { nodeLayerKey(nodes, it.circle) }.orEmpty() }
     val pins = remember(waypoints, ground?.circle) { ground?.let { waypointKey(waypoints, it.circle) }.orEmpty() }
     // The latest of what is wanted, read again after each wait.
@@ -164,7 +167,7 @@ internal fun NodeEntities(
                     }
                     // Nothing suspends from here to the hand-over: a cancel in between would leave entities with
                     // nothing to dispose them. The new layer is up before the old one comes off.
-                    val layer = createNodeLayer(session, table, layers, pins, chipModels, motion.shown)
+                    val layer = createNodeLayer(session, table, layers, pins, chipModels, motion.shown, fontScale)
                     val shown = table.showNodes {
                         layer.retire()
                         destroy(layer.entities, layer.meshes)
@@ -237,14 +240,20 @@ private fun createNodeLayer(
     waypoints: WaypointLayer,
     chipModels: List<Pair<ChipSpec, GltfModel>>,
     yaw: Float,
+    fontScale: Float,
 ): NodeLayer {
     val material = table.material
     val meshes = listOfNotNull(nodes.mesh, waypoints.mesh, waypoints.fences).map { createMesh(session, it) }
     val drawn = meshes.map { MeshEntity.create(session, it, listOf(material), 0, Pose.Identity, table.wheel) }
     val against = yawRotation(-yaw)
+    val glyph = CHIP_HALF_HEIGHT * 2f * ChipImage.TEXT_SHARE * table.wheel.getScale(Space.REAL_WORLD)
+    val grow = labelScale(glyph, TABLE_VIEWING_METERS, fontScale)
     val chips = chipModels.map { (chip, model) ->
-        val at = Vector3(chip.at.x, chip.at.y, chip.at.z)
-        ChipEntity(GltfModelEntity.create(session, model, Pose(at, against), table.wheel), at)
+        // Grown about its middle, so raised by the growth to keep its bottom clear of the pin.
+        val at = Vector3(chip.at.x, chip.at.y + CHIP_HALF_HEIGHT * (grow - 1f), chip.at.z)
+        val entity = GltfModelEntity.create(session, model, Pose(at, against), table.wheel)
+        entity.setScale(grow)
+        ChipEntity(entity, at)
     }
     // Nothing flies with animations turned off in the system settings.
     val comets = if (ValueAnimator.areAnimatorsEnabled()) createComets(session, nodes, table.wheel, material) else null

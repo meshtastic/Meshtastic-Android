@@ -29,6 +29,7 @@ import androidx.xr.scenecore.Entity
 internal fun SpatialFullSpace(inputs: SpatialShellInputs, state: FullSpaceState) {
     FullSpaceOrbiter(onToggleMap = { state.mapShown = !state.mapShown }) {
         if (state.rooms.isNotEmpty()) CinemaButton(state.rooms.size, state.roomIndex) { state.roomIndex = it }
+        PassthroughButton()
     }
     FullSpaceScenes(inputs, state)
 }

@@ -30,7 +30,7 @@ internal fun FullSpaceScenes(inputs: SpatialShellInputs, state: FullSpaceState) 
     MessageCue(inputs.unreadMessages, inputs.ioDispatcher) { state.table }
 }
 
-/** The terrain table beside the panel while the map is shown, on made-up nodes when a debug switch asks. */
+/** The terrain table in front of the panel while the map is shown, on made-up nodes when a debug switch asks. */
 @Composable
 private fun TerrainMapScene(inputs: SpatialShellInputs, state: FullSpaceState) {
     if (!state.mapShown) return

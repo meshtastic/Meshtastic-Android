@@ -210,9 +210,9 @@ internal fun destroy(entities: List<Entity>, meshes: List<CustomMesh>) {
 }
 
 /**
- * A root beside the main panel's right edge, scaled so the table is its real size whatever the panel's scale. The root
- * draws the grab bar at the table's front: the system moves an entity by its own shape, so pinching the bar carries the
- * whole table, and the ring around the wheel is left for turning it.
+ * A root in front of the main panel and under its lower edge, in the central band of view, scaled so the table is its
+ * real size whatever the panel's scale. The root draws the grab bar at the table's front: the system moves an entity by
+ * its own shape, so pinching the bar carries the whole table, and the ring around the wheel is left for turning it.
  */
 private fun createRoot(
     session: Session,
@@ -227,7 +227,8 @@ private fun createRoot(
     val scale = panel.getScale(Space.ACTIVITY)
     val fit = SpatialVolumeFit(TABLE_VOLUME_METERS, TABLE_VOLUME_METERS, TABLE_DISK_RADIUS)
     val reach = fit.diskRadius + SpatialWheelLayout.REACH + TABLE_GAP_METERS
-    val at = Vector3((size.width / 2f + reach / scale), -size.height * DROP_FRACTION, 0f)
+    // The far rim stays in front of the panel, so the panel's lower edge shows over the ground.
+    val at = Vector3(0f, -size.height / 2f - TABLE_DROP_METERS / scale, reach / scale)
     val pose =
         if (tipped) {
             // In front of the panel's lower half, its far side tipped up, so the console's camera sees the table
@@ -394,7 +395,7 @@ internal fun yawRotation(radians: Float): Quaternion =
 internal const val TABLE_DISK_RADIUS = 0.5f
 private const val TABLE_VOLUME_METERS = 0.8f
 private const val TABLE_GAP_METERS = 0.12f
-private const val DROP_FRACTION = 0.25f
+private const val TABLE_DROP_METERS = 0.15f
 private const val PLATE_HALF = 0.004f
 private const val PLATE_MARGIN = 0.012f
 private const val HANDLE_GAP = 0.04f

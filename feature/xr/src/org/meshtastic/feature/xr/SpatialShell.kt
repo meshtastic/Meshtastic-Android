@@ -78,8 +78,8 @@ fun SpatialShell(inputs: SpatialShellInputs, modifier: Modifier = Modifier, cont
         ) {
             content()
         }
-        // Outside the Full Space branch: its rooms stay loaded while the app is in Home Space.
-        if (session != null) CinemaEnvironment(session, rooms.getOrNull(roomIndex.intValue))
+        // Outside the Full Space branch, so its loaded rooms are kept for the return from Home Space.
+        if (session != null) CinemaEnvironment(session, rooms.getOrNull(roomIndex.intValue), fullSpace = spatial)
         if (spatial) {
             SpatialFullSpace(inputs, fullSpace)
         } else {
@@ -122,7 +122,7 @@ internal const val NO_ROOM = -1
 
 /**
  * Opens the terrain table on the camera, for a phone's map toolbar: null on Android XR, where the orbiter's map button
- * opens it beside the panel, on unsupported ARCore devices, and outside [SpatialShell].
+ * opens it in front of the panel, on unsupported ARCore devices, and outside [SpatialShell].
  */
 @Suppress("CompositionLocalAllowlist") // Platform capability, matching core:ui map providers.
 val LocalOpenDeskTable = staticCompositionLocalOf<(() -> Unit)?> { null }

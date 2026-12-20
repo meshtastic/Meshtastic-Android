@@ -2655,6 +2655,13 @@ write_nfc_success
 write_nfc_text
 ### XR ###
 xr_ar_unavailable
+xr_audit_desk_refused
+xr_audit_hand_tracking_allow
+xr_audit_hand_tracking_refused
+xr_audit_passthrough
+xr_audit_passthrough_dim
+xr_audit_passthrough_off
+xr_audit_passthrough_system
 xr_board_no_return_route
 xr_board_no_routes_hint
 xr_board_no_routes_title

@@ -17,31 +17,42 @@
 package org.meshtastic.feature.xr
 
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCompositionContext
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.compose.LocalSavedStateRegistryOwner
@@ -73,11 +84,12 @@ import org.meshtastic.core.resources.device_sleeping
 import org.meshtastic.core.resources.disconnected
 import org.meshtastic.core.resources.live_update_unread
 import org.meshtastic.core.resources.not_connected
+import org.meshtastic.core.resources.xr_audit_hand_tracking_allow
+import org.meshtastic.core.resources.xr_audit_hand_tracking_refused
 import org.meshtastic.feature.map.terrain.spatial.Vec3
 import kotlin.math.roundToInt
 
 private const val HAND_TRACKING_PERMISSION = "android.permission.HAND_TRACKING"
-private const val HEAD_TRACKING_PERMISSION = "android.permission.HEAD_TRACKING"
 private const val PREFS = "xr_palm_card"
 private const val ASKED = "hand_tracking_asked"
 private const val CARD_NAME = "palm status"
@@ -89,24 +101,107 @@ private const val CARD_WIDTH_METERS = 0.16f
 
 /**
  * The palm-up status card, for Full Space: turning a palm up shows [status] floating over it. It asks for hand tracking
- * the first time it is shown and never again, and draws nothing while that is refused.
+ * the first time it is shown, and draws nothing while that is refused; [HandTrackingNotice] with the same [permission]
+ * says why and asks again.
  */
 @Composable
-fun PalmStatusCard(status: PalmStatus) {
+fun PalmStatusCard(status: PalmStatus, permission: HandTrackingPermission = rememberHandTrackingPermission()) {
     val session = LocalSession.current ?: return
     val context = LocalContext.current
-    var granted by remember { mutableStateOf(context.holds(HAND_TRACKING_PERMISSION)) }
-    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
-    @Suppress("UnnecessaryLaunchedEffect") // Permission requests run once per install, never per recomposition.
+    @Suppress("UnnecessaryLaunchedEffect") // The first prompt runs once per install, never per recomposition.
     LaunchedEffect(Unit) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (!granted && !prefs.getBoolean(ASKED, false)) {
+        if (!permission.granted && !prefs.getBoolean(ASKED, false)) {
             prefs.edit().putBoolean(ASKED, true).apply()
-            request.launch(HAND_TRACKING_PERMISSION)
+            permission.request()
         }
     }
-    if (granted) PalmCardPanel(session, status)
+    if (permission.granted) PalmCardPanel(session, status)
 }
+
+/** Hand tracking for the palm card: whether it is held, whether the user refused it, and a way to ask again. */
+@Stable
+class HandTrackingPermission internal constructor(granted: Boolean, refused: Boolean) {
+    /** Whether the app holds hand tracking now. */
+    var granted by mutableStateOf(granted)
+        internal set
+
+    /** Whether the user turned it down, so the card stays hidden until they allow it. */
+    var refused by mutableStateOf(refused)
+        internal set
+
+    internal var ask: () -> Unit = {}
+
+    /** Shows the system prompt, or the app's settings once the system no longer shows one. */
+    fun request() = ask()
+}
+
+/** A [HandTrackingPermission] that re-reads the grant each time the activity resumes, as after a trip to settings. */
+@Composable
+fun rememberHandTrackingPermission(): HandTrackingPermission {
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    val permission =
+        remember(context) {
+            val held = context.holds(HAND_TRACKING_PERMISSION)
+            val asked = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(ASKED, false)
+            HandTrackingPermission(held, refused = asked && !held)
+        }
+    val launcher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+            permission.granted = it
+            permission.refused = !it
+        }
+    permission.ask = {
+        val rationale =
+            activity?.let { ActivityCompat.shouldShowRequestPermissionRationale(it, HAND_TRACKING_PERMISSION) } == true
+        when (handTrackingAsk(permission.granted, permission.refused, rationale)) {
+            HandTrackingAsk.PROMPT -> launcher.launch(HAND_TRACKING_PERMISSION)
+            HandTrackingAsk.SETTINGS -> context.startActivity(appDetails(context))
+            HandTrackingAsk.NONE -> Unit
+        }
+    }
+    LifecycleResumeEffect(permission) {
+        permission.granted = context.holds(HAND_TRACKING_PERMISSION)
+        if (permission.granted) permission.refused = false
+        onPauseOrDispose {}
+    }
+    return permission
+}
+
+/** What asking for hand tracking does now: after a refusal the system stops prompting, so settings is the way back. */
+internal fun handTrackingAsk(granted: Boolean, refused: Boolean, showRationale: Boolean): HandTrackingAsk = when {
+    granted -> HandTrackingAsk.NONE
+    refused && !showRationale -> HandTrackingAsk.SETTINGS
+    else -> HandTrackingAsk.PROMPT
+}
+
+/** The three answers of [handTrackingAsk]. */
+internal enum class HandTrackingAsk {
+    NONE,
+    PROMPT,
+    SETTINGS,
+}
+
+/** Why the palm card is missing and a button to allow hand tracking; nothing while it is held or not yet refused. */
+@Composable
+fun HandTrackingNotice(permission: HandTrackingPermission, modifier: Modifier = Modifier) {
+    if (permission.granted || !permission.refused) return
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(Res.string.xr_audit_hand_tracking_refused), style = MaterialTheme.typography.bodyLarge)
+        FilledTonalButton(onClick = permission::request, modifier = Modifier.heightIn(min = XrTargetSize)) {
+            Text(stringResource(Res.string.xr_audit_hand_tracking_allow))
+        }
+    }
+}
+
+private fun appDetails(context: Context) =
+    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
 private fun Context.holds(permission: String) =
     ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
@@ -149,16 +244,9 @@ private fun PalmCardPanel(session: Session, status: PalmStatus) {
 /** Both hands with hand tracking switched on, the secondary hand first; null where the session refuses it. */
 private fun trackedHands(session: Session, context: Context): List<Hand>? {
     val wanted = session.config.copy(handTracking = HandTrackingMode.BOTH)
-    // The head places the card best, but is its own permission: used when the app already holds it, never asked for.
-    val withHead =
-        if (wanted.deviceTracking == DeviceTrackingMode.DISABLED && context.holds(HEAD_TRACKING_PERMISSION)) {
-            wanted.copy(deviceTracking = DeviceTrackingMode.SPATIAL)
-        } else {
-            wanted
-        }
     val configured =
         try {
-            session.configure(withHead) is SessionConfigureSuccess
+            session.configure(wanted) is SessionConfigureSuccess
         } catch (e: SecurityException) {
             Logger.w(e) { "Hand tracking refused" }
             false

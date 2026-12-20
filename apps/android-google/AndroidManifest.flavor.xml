@@ -41,12 +41,22 @@
     <!-- Lets the XR terrain table find a real table to sit on; asked for when the table opens. -->
     <uses-permission android:name="android.permission.SCENE_UNDERSTANDING_COARSE" />
 
+    <!-- The XR palm card reads the hand's joints; asked for when the card is first shown. -->
+    <uses-permission android:name="android.permission.HAND_TRACKING" />
+    <uses-feature
+        android:name="android.hardware.xr.input.hand_tracking"
+        android:required="false" />
+
     <application
         android:name="org.meshtastic.app.GoogleMeshUtilApplication"
         tools:replace="android:name">
         <property
             android:name="android.window.PROPERTY_XR_ACTIVITY_START_MODE"
             android:value="XR_ACTIVITY_START_MODE_HOME_SPACE" />
+        <!-- Cinema rooms hide passthrough while the user may walk around the table. -->
+        <property
+            android:name="android.window.PROPERTY_XR_BOUNDARY_TYPE_RECOMMENDED"
+            android:value="XR_BOUNDARY_TYPE_LARGE" />
         <meta-data
             android:name="com.google.android.geo.API_KEY"
             android:value="${MAPS_API_KEY}" />
