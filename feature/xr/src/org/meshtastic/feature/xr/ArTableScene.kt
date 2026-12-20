@@ -79,16 +79,6 @@ import org.meshtastic.feature.map.terrain.spatial.HeardTracker
 import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
 
-/** What the phone's table draws over the ground besides the models: the node layer, the picks and the two cards. */
-internal class ArTableOverlay(
-    val parts: TableNodes,
-    val livePicked: List<Long>,
-    val chipNodes: MutableMap<Long, Node>,
-    val flight: CometFlight,
-    val link: TableLink?,
-    val relay: TableRelay?,
-)
-
 /** The camera, the reticle until the table is down, then the table on its anchor. */
 @Composable
 internal fun TableScene(

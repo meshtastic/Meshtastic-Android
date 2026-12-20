@@ -62,16 +62,16 @@ internal fun CinemaButton(count: Int, index: Int, onIndexChange: (Int) -> Unit) 
 
 /**
  * Shows [room] as the environment while [fullSpace], lit by its own IBL; null, or Home Space, where app environments do
- * not apply, restores the system's. [onApplied] is told the room once its geometry and lighting are up, or null.
+ * not apply, restores the system's. [onApply] is told the room once its geometry and lighting are up, or null.
  */
 @Composable
 internal fun CinemaEnvironment(
     session: Session,
     room: CinemaRoom?,
     fullSpace: Boolean,
-    onApplied: (CinemaRoom?) -> Unit = {},
+    onApply: (CinemaRoom?) -> Unit = {},
 ) {
-    val applied by rememberUpdatedState(onApplied)
+    val applied by rememberUpdatedState(onApply)
     // The environment holds its geometry natively and a model closed under it can abort the process, so a room
     // stays loaded for the session once shown.
     val loaded = remember(session) { mutableMapOf<CinemaRoom, SpatialEnvironmentPreference>() }
