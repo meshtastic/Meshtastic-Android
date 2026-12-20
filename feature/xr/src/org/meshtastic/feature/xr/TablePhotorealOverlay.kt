@@ -24,7 +24,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,7 +39,11 @@ import androidx.xr.runtime.math.Vector3
 import androidx.xr.scenecore.Entity
 import androidx.xr.scenecore.GltfModel
 import androidx.xr.scenecore.GltfModelEntity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import co.touchlab.kermit.Logger
+import org.meshtastic.core.common.util.ioDispatcher
+import org.meshtastic.feature.xr.scene.loadGltfOrNull
+import org.meshtastic.feature.xr.scene.releaseEntity
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -48,7 +51,7 @@ import io.ktor.client.statement.bodyAsBytes
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import meshtasticandroid.feature.xr.generated.resources.google_maps_logo_white
@@ -67,7 +70,6 @@ import org.meshtastic.feature.map.terrain.tiles3d.tableTargetError
 import org.meshtastic.feature.map.terrain.tiles3d.tileCachePolicy
 import org.meshtastic.feature.xr.table.Photoreal
 import org.meshtastic.feature.xr.table.PhotorealCache
-import java.io.IOException
 import meshtasticandroid.feature.xr.generated.resources.Res as XrRes
 
 /**
@@ -84,7 +86,7 @@ object PhotorealFeed {
 internal object TablePhotorealOverlay : TableOverlay {
     @Composable
     override fun parts(): TableOverlayParts {
-        val key by PhotorealFeed.key.collectAsState()
+        val key by PhotorealFeed.key.collectAsStateWithLifecycle()
         var on by remember { mutableStateOf(false) }
         var credits by remember { mutableStateOf("") }
         var failed by remember { mutableStateOf(false) }
@@ -146,20 +148,12 @@ private fun PhotorealTiles(
 ) {
     val credits by rememberUpdatedState(onCredits)
     val failed by rememberUpdatedState(onFail)
-    val headers by PhotorealFeed.appHeaders.collectAsState()
+    val headers by PhotorealFeed.appHeaders.collectAsStateWithLifecycle()
     val loader = remember(apiKey, headers) { PhotorealLoader(apiKey, headers) }
     DisposableEffect(loader) { onDispose { loader.close() } }
-    val shown = remember { ArrayList<Entity>() }
-    val models = remember { ArrayList<GltfModel>() }
-    DisposableEffect(ground) {
-        onDispose {
-            shown.forEach { it.dispose() }
-            shown.clear()
-            models.forEach { it.close() }
-            models.clear()
-        }
-    }
-    LaunchedEffect(ground) {
+    LaunchedEffect(ground, loader) {
+        val shown = ArrayList<Entity>()
+        val models = ArrayList<GltfModel>()
         try {
             val transform = ground.geometry.transform
             val circle = ground.circle
@@ -172,33 +166,37 @@ private fun PhotorealTiles(
                         Quaternion(it[0].toFloat(), it[1].toFloat(), it[2].toFloat(), it.last().toFloat())
                     },
                 )
-            val tiles = loader.load(region, transform.diskRadius * 2.0)
-            if (tiles.isEmpty()) {
-                failed()
-                return@LaunchedEffect
+            val tiles = runCatching { loader.load(region, transform.diskRadius * 2.0) }
+            tiles.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+            val loaded = tiles.getOrNull().orEmpty()
+            if (loaded.isEmpty()) {
+                fail(tiles.exceptionOrNull(), failed)
+            } else {
+                credits(Photoreal.attribution(loaded.mapNotNull { Photoreal.glbCopyright(it.second) }))
+                for ((_, bytes) in loaded) {
+                    val model = loadGltfOrNull(session, bytes, PHOTOREAL_TILE_NAME)
+                    if (model == null) {
+                        fail(null, failed)
+                        break
+                    }
+                    models += model
+                    shown +=
+                        GltfModelEntity.create(session, model, pose, parent).apply {
+                            setScale(placement.scale.toFloat())
+                        }
+                }
             }
-            credits(Photoreal.attribution(tiles.mapNotNull { Photoreal.glbCopyright(it.second) }))
-            for ((url, bytes) in tiles) {
-                val model = GltfModel.create(session, bytes, url.substringAfterLast('/').substringBefore('?'))
-                models += model
-                shown +=
-                    GltfModelEntity.create(session, model, pose, parent).apply { setScale(placement.scale.toFloat()) }
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: IOException) {
-            fail(e, failed)
-        } catch (e: IllegalStateException) {
-            fail(e, failed)
-        } catch (e: IllegalArgumentException) {
-            fail(e, failed)
+            awaitCancellation()
+        } finally {
+            shown.forEach(::releaseEntity)
+            models.forEach { it.close() }
         }
     }
 }
 
-private fun fail(error: Throwable, onFailed: () -> Unit) {
+private fun fail(error: Throwable?, onFailed: () -> Unit) {
     // The exception's text can carry a request URL; the class alone says what failed.
-    Logger.w { "Photorealistic 3D Tiles failed: ${error::class.simpleName}" }
+    Logger.w { "Photorealistic 3D Tiles failed: ${error?.let { it::class.simpleName } ?: "no tiles"}" }
     onFailed()
 }
 
@@ -214,7 +212,7 @@ private class PhotorealLoader(private val apiKey: String, private val appHeaders
     private fun newTraversal() = TilesetTraversal(GOOGLE_3D_TILES_ROOT) { url -> fetch(url).decodeToString() }
 
     suspend fun load(region: TableRegion, tableDiameter: Double): List<Pair<String, ByteArray>> =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             try {
                 select(region, tableDiameter)
             } catch (e: SessionEnded) {
@@ -262,6 +260,7 @@ private class PhotorealLoader(private val apiKey: String, private val appHeaders
 
 private class SessionEnded : IllegalStateException("3D Tiles session ended")
 
+private const val PHOTOREAL_TILE_NAME = "photoreal-tile"
 private const val API_KEY_HEADER = "X-Goog-Api-Key"
 
 // The logo assets' 1x height; the policies allow 16 to 19 dp.
