@@ -19,7 +19,7 @@ package org.meshtastic.core.ui.component
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.meshtastic.core.ui.qr.ScannedQrCodeDialog
@@ -39,6 +39,7 @@ fun SharedDialogs(uiViewModel: UIViewModel) {
     val connectionState by uiViewModel.connectionState.collectAsStateWithLifecycle()
     val sharedContactRequested by uiViewModel.sharedContactRequested.collectAsStateWithLifecycle()
     val requestChannelSet by uiViewModel.requestChannelSet.collectAsStateWithLifecycle()
+    val requestChannelId by uiViewModel.requestChannelId.collectAsStateWithLifecycle()
 
     val connected = connectionState == ConnectionState.Connected
     if (connected) {
@@ -48,7 +49,7 @@ fun SharedDialogs(uiViewModel: UIViewModel) {
     }
 
     requestChannelSet?.let { newChannelSet ->
-        var setAside by remember(newChannelSet) { mutableStateOf(false) }
+        var setAside by rememberSaveable(requestChannelId) { mutableStateOf(false) }
         if (connected || !setAside) {
             ScannedQrCodeDialog(
                 newChannelSet,

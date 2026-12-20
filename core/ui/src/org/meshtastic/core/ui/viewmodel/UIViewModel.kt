@@ -364,6 +364,9 @@ class UIViewModel(
 
     val requestChannelSet: StateFlow<ChannelSet?> = pendingRequests.channelSet
 
+    /** Identifies the pending channel request, distinct even when the same link arrives twice. */
+    val requestChannelId: StateFlow<Int> = pendingRequests.channelRequestId
+
     fun setRequestChannelSet(channelSet: ChannelSet?) {
         pendingRequests.setChannelSet(channelSet)
     }

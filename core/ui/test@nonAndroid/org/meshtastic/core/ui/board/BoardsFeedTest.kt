@@ -32,6 +32,7 @@ import org.meshtastic.proto.Data
 import org.meshtastic.proto.FromRadio
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum
+import org.meshtastic.proto.Telemetry
 import org.meshtastic.sdk.ConnectionState
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -76,6 +77,14 @@ class BoardsFeedTest {
             )
 
         assertEquals(OTHER, lastHeardOther(nodes, ourNum = OURS))
+    }
+
+    @Test
+    fun `telemetry loaded for one node is never shown for another`() {
+        val reading = Telemetry.Builder().time(1).build()
+
+        assertEquals(emptyList(), telemetryFor(REMOTE, OURS to listOf(reading)))
+        assertEquals(listOf(reading), telemetryFor(OURS, OURS to listOf(reading)))
     }
 
     @Test

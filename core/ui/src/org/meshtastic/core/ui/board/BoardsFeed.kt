@@ -42,6 +42,7 @@ import org.meshtastic.core.repository.ConnectionStateProvider
 import org.meshtastic.core.repository.MeshLogRepository
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.proto.PortNum
+import org.meshtastic.proto.Telemetry
 import org.meshtastic.sdk.ConnectionState
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.seconds
@@ -80,8 +81,9 @@ fun boardsFeed(sources: BoardsSources, ticks: Flow<Unit> = boardTicks()): Flow<B
             .map { it.ourNode?.num }
             .distinctUntilChanged()
             .flatMapLatest { num ->
-                num?.let { sources.meshLogRepository.getTelemetryFrom(it).onStart { emit(emptyList()) } }
-                    ?: flowOf(emptyList())
+                num?.let { n ->
+                    sources.meshLogRepository.getTelemetryFrom(n).onStart { emit(emptyList()) }.map { n to it }
+                } ?: flowOf<Pair<Int?, List<Telemetry>>>(null to emptyList())
             }
     return combine(inputs, history, traceRoutes(sources.meshLogRepository), ticks) {
             input,
@@ -96,7 +98,7 @@ fun boardsFeed(sources: BoardsSources, ticks: Flow<Unit> = boardTicks()): Flow<B
                 hidden = emptySet(),
                 seen = emptySet(),
                 inputs = TelemetryWidgetInputs(input.nodes, input.ourNode?.num, input.units, input.temperature),
-                history = telemetry,
+                history = telemetryFor(input.ourNode?.num, telemetry),
             ),
             tracker =
             nodeTrackerState(
@@ -108,6 +110,10 @@ fun boardsFeed(sources: BoardsSources, ticks: Flow<Unit> = boardTicks()): Flow<B
         )
     }
 }
+
+/** The [history] only when it was loaded for [nodeNum], so a radio switch never shows one node's readings. */
+internal fun telemetryFor(nodeNum: Int?, history: Pair<Int?, List<Telemetry>>): List<Telemetry> =
+    history.second.takeIf { history.first == nodeNum }.orEmpty()
 
 /** One emission now and one every 30 seconds after. */
 fun boardTicks(): Flow<Unit> = flow {

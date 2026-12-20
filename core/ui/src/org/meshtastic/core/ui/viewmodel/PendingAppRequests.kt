@@ -57,7 +57,12 @@ class PendingAppRequests {
         sharedContact.value = contact
     }
 
+    /** Advances on every channel request, equal ones included, so the UI can tell a repeated link from the last. */
+    val channelRequestId: StateFlow<Int>
+        field: MutableStateFlow<Int> = MutableStateFlow(0)
+
     fun setChannelSet(set: ChannelSet?) {
+        if (set != null) channelRequestId.value += 1
         channelSet.value = set
     }
 }

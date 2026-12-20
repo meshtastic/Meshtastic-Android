@@ -98,7 +98,7 @@ internal fun FrameWindowScope.WindowMenu(onPin: (BoardKind) -> Unit) {
 internal class SideWindowsState {
     val boards = mutableStateListOf<BoardKind>()
     val placements = mutableStateMapOf<BoardKind, BoardPlacement>()
-    val panelBounds = mutableMapOf<PanelTarget, SavedBounds>()
+    val panelBounds = mutableStateMapOf<PanelTarget, SavedBounds>()
     var isRestored by mutableStateOf(false)
         private set
 
