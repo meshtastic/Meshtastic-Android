@@ -31,5 +31,6 @@ class GoogleMeshUtilApplication : MeshUtilApplication() {
         // Off-main: construction forces the AppFunctionsPrefs subgraph and fires AppSearch binder calls.
         applicationScope.launch { graphAccessor<AndroidAppGoogleAccessors>().appFunctionStateSync }
         applicationScope.launch { graphAccessor<AndroidAppGoogleAccessors>().terrainKeeperHost.start() }
+        graphAccessor<AndroidAppGoogleAccessors>().trafficHost.start()
     }
 }

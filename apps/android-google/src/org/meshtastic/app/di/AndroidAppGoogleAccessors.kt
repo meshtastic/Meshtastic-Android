@@ -21,6 +21,7 @@ import dev.zacsweers.metro.ContributesTo
 import org.meshtastic.app.ai.appfunctions.AppFunctionStateSync
 import org.meshtastic.app.ai.appfunctions.MeshtasticAppFunctions
 import org.meshtastic.app.xr.TerrainKeeperHost
+import org.meshtastic.app.xr.TrafficHost
 
 /** Bindings read by google-flavor Android services, which the graph does not construct. */
 @ContributesTo(AppScope::class)
@@ -28,4 +29,5 @@ interface AndroidAppGoogleAccessors {
     val meshtasticAppFunctions: MeshtasticAppFunctions
     val appFunctionStateSync: AppFunctionStateSync
     val terrainKeeperHost: TerrainKeeperHost
+    val trafficHost: TrafficHost
 }
