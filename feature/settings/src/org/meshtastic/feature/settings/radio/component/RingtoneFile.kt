@@ -29,7 +29,9 @@ internal suspend fun readRingtoneFile(fileService: FileService, uri: CommonUri, 
     val read =
         fileService.readAtMost(uri, maxBytes.toLong()) { source ->
             val buffer = Buffer()
-            while (buffer.size < maxBytes && source.read(buffer, maxBytes - buffer.size) != -1L) Unit
+            while (buffer.size < maxBytes) {
+                if (source.read(buffer, maxBytes - buffer.size) == -1L) break
+            }
             text = buffer.readUtf8()
         }
     return text.takeIf { read }
