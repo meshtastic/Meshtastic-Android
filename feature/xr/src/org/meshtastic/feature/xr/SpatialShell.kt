@@ -84,6 +84,7 @@ fun SpatialShell(inputs: SpatialShellInputs, modifier: Modifier = Modifier, cont
         if (session != null) CinemaEnvironment(session, rooms.getOrNull(roomIndex.intValue), fullSpace = spatial)
         if (spatial) {
             if (session != null) CinemaRoomProps(session, rooms.getOrNull(roomIndex.intValue))
+            ChirpyCompanion(inputs.unreadMessages)
             SpatialFullSpace(inputs, fullSpace)
         } else {
             HomeSpaceToggle()
