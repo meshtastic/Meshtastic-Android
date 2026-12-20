@@ -111,7 +111,7 @@ internal fun ProfileRow(
             field = field,
             title = title,
             onDismiss = { edit = false },
-            onRejected = { rejected = true },
+            onReject = { rejected = true },
             onApply = { input -> onEdit(field, input) },
         )
     }
@@ -140,14 +140,14 @@ private fun FieldDialog(
     field: ProfileField,
     title: String,
     onDismiss: () -> Unit,
-    onRejected: () -> Unit,
+    onReject: () -> Unit,
     onApply: (String) -> Boolean,
 ) {
     val choices = field.choices()
     if (choices.isNotEmpty()) {
         MeshtasticDialog(
             title = title,
-            choices = choices.mapValues { (_, value) -> { if (!onApply(value)) onRejected() } },
+            choices = choices.mapValues { (_, value) -> { if (!onApply(value)) onReject() } },
             onDismiss = onDismiss,
         )
     } else {
