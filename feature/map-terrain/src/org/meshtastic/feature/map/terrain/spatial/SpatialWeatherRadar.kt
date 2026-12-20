@@ -14,7 +14,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-@file:Suppress("MagicNumber")
 
 package org.meshtastic.feature.map.terrain.spatial
 
@@ -209,9 +208,9 @@ object SpatialWeatherRadar {
     /** Pixel size for a box, width then height: the Mercator aspect ratio, longest edge [maxEdge]. */
     fun drapeSize(frame: SpatialFrame, maxEdge: Int = TEXTURE_EDGE): Pair<Int, Int> {
         val bounds = frame.bounds
-        val lonFraction = (bounds.east - bounds.west) / 360
+        val lonFraction = (bounds.east - bounds.west) / FULL_TURN_DEGREES
         val latFraction = SpatialFrame.mercatorY(bounds.south) - SpatialFrame.mercatorY(bounds.north)
-        val aspect = max(lonFraction, 1e-9) / max(latFraction, 1e-9)
+        val aspect = max(lonFraction, MIN_SPAN_FRACTION) / max(latFraction, MIN_SPAN_FRACTION)
         val width = if (aspect >= 1) maxEdge.toDouble() else maxEdge * aspect
         val height = if (aspect >= 1) maxEdge / aspect else maxEdge.toDouble()
         return max(MINIMUM_EDGE, width).roundToInt() to max(MINIMUM_EDGE, height).roundToInt()
@@ -267,7 +266,11 @@ object SpatialWeatherRadar {
 private fun unavailable(message: String): Nothing = throw RadarUnavailableException(message)
 
 private fun Double.toFixed2(): String {
-    val hundredths = (abs(this) * 100).roundToLong()
+    val hundredths = (abs(this) * HUNDREDTHS_PER_UNIT).roundToLong()
     val sign = if (this < 0 && hundredths != 0L) "-" else ""
-    return "$sign${hundredths / 100}.${(hundredths % 100).toString().padStart(2, '0')}"
+    return "$sign${hundredths / HUNDREDTHS_PER_UNIT}.${(hundredths % HUNDREDTHS_PER_UNIT).toString().padStart(2, '0')}"
 }
+
+private const val FULL_TURN_DEGREES = 360
+private const val MIN_SPAN_FRACTION = 1e-9
+private const val HUNDREDTHS_PER_UNIT = 100

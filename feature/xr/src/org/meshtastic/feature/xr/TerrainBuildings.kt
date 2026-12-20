@@ -14,7 +14,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-@file:Suppress("MagicNumber")
 
 package org.meshtastic.feature.xr
 
@@ -102,7 +101,7 @@ internal object TerrainBuildings {
         for (building in placed) {
             val corners = Courtyards.cut(building.outline, building.holes)
             val roof = triangulate(corners)
-            val cost = 2 * (building.outline.size + building.holes.sumOf { it.size }) + roof.size / 3
+            val cost = 2 * (building.outline.size + building.holes.sumOf { it.size }) + roof.size / TRIANGLE_CORNERS
             if (triangles + cost > triangleBudget) break
             triangles += cost
             acc.building(building, corners, roof)
@@ -121,7 +120,7 @@ internal object TerrainBuildings {
         val corners = ring(footprint.outline)
         val area = signedArea(corners)
         val limit = transform.diskRadius * DISK_SHARE
-        if (corners.size < 3 || area == 0f || corners.any { hypot(it.x, it.y) > limit }) return null
+        if (corners.size < MIN_POLYGON_CORNERS || area == 0f || corners.any { hypot(it.x, it.y) > limit }) return null
         val ground = footprint.outline.minOf { geometry.groundHeight(it) }
         val heightScale = minOf(transform.verticalExaggeration, MAX_EXAGGERATION) * transform.scale
         val height = max(footprint.heightMeters ?: DEFAULT_HEIGHT_METERS, 1.0)
@@ -132,7 +131,7 @@ internal object TerrainBuildings {
             holes =
             footprint.holes
                 .map(::ring)
-                .filter { it.size >= 3 && signedArea(it) != 0f }
+                .filter { it.size >= MIN_POLYGON_CORNERS && signedArea(it) != 0f }
                 .map { if (signedArea(it) > 0) it.reversed() else it },
             bottom = ground + (minHeight * heightScale).toFloat(),
             top = ground + (height * heightScale).toFloat(),
@@ -144,8 +143,8 @@ internal object TerrainBuildings {
         // Seen from above the outline runs the other way round, so each triangle is turned over.
         val turned =
             IntArray(roof.size) {
-                val corner = it % 3
-                roof[it - corner + if (corner == 0) 0 else 3 - corner]
+                val corner = it % TRIANGLE_CORNERS
+                roof[it - corner + if (corner == 0) 0 else TRIANGLE_CORNERS - corner]
             }
         val top = corners.map { floatArrayOf(it.x, building.top, it.y) }
         face(top, turned, 0f, 1f, 0f, WALLS.scaled(bakedLight(0f, 1f, 0f)))
@@ -206,14 +205,15 @@ internal object TerrainBuildings {
         val corners = if (signedArea(offsets) < 0) offsets.reversed() else offsets
         val roof = triangulate(corners)
         fun corner(triangle: Int, k: Int) = corners[roof[triangle + k]]
-        val largest = (roof.indices step 3).maxByOrNull { abs(cross(corner(it, 0), corner(it, 1), corner(it, 2))) }
+        val largest =
+            (roof.indices step TRIANGLE_CORNERS).maxByOrNull { abs(cross(corner(it, 0), corner(it, 1), corner(it, 2))) }
         return largest?.let {
             val a = corner(it, 0)
             val b = corner(it, 1)
             val c = corner(it, 2)
             LatLon(
-                origin.latitude + (a.y + b.y + c.y) / 3 / DEGREE_SCALE,
-                origin.longitude + (a.x + b.x + c.x) / 3 / DEGREE_SCALE,
+                origin.latitude + (a.y + b.y + c.y) / TRIANGLE_CORNERS / DEGREE_SCALE,
+                origin.longitude + (a.x + b.x + c.x) / TRIANGLE_CORNERS / DEGREE_SCALE,
             )
         }
     }
@@ -265,7 +265,7 @@ internal object TerrainBuildings {
         val remaining = outline.indices.toMutableList()
         val result = ArrayList<Int>()
         var cut = true
-        while (remaining.size > 3 && cut) {
+        while (remaining.size > MIN_POLYGON_CORNERS && cut) {
             val ear = remaining.indices.firstOrNull { isEar(outline, remaining, it) }
             cut = ear != null
             if (ear != null) {
@@ -338,3 +338,6 @@ private object Courtyards {
 private fun cross(a: Vec2, b: Vec2, c: Vec2): Float = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
 
 private fun distance(a: Vec2, b: Vec2): Float = hypot(a.x - b.x, a.y - b.y)
+
+private const val MIN_POLYGON_CORNERS = 3
+private const val TRIANGLE_CORNERS = 3

@@ -14,7 +14,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-@file:Suppress("MagicNumber")
 
 package org.meshtastic.feature.map.terrain.spatial
 
@@ -91,11 +90,11 @@ object SpatialRainClouds {
     fun faded(image: RadarRaster, factor: (u: Double, v: Double) -> Double): RadarRaster {
         val out = IntArray(image.argb.size)
         for (row in 0 until image.height) {
-            val v = (row + 0.5) / image.height
+            val v = (row + PIXEL_CENTER) / image.height
             for (column in 0 until image.width) {
                 val index = row * image.width + column
                 val pixel = image.argb[index]
-                val scale = factor((column + 0.5) / image.width, v).coerceIn(0.0, 1.0)
+                val scale = factor((column + PIXEL_CENTER) / image.width, v).coerceIn(0.0, 1.0)
                 val alpha = ((pixel ushr ALPHA_SHIFT) * scale).roundToInt()
                 if (alpha > 0) out[index] = (alpha shl ALPHA_SHIFT) or (pixel and COLOR_MASK)
             }
@@ -114,7 +113,7 @@ object SpatialRainClouds {
     /** Three box passes of radius r have a variance of r(r+1); this is the r whose variance is the Gaussian's. */
     private fun boxRadius(image: RadarRaster, blur: Double): Int {
         val sigma = max(image.width, image.height) * blur
-        return ((sqrt(1 + 4 * sigma * sigma) - 1) / 2).roundToInt()
+        return ((sqrt(1 + BOX_RADIUS_SIGMA_FACTOR * sigma * sigma) - 1) / 2).roundToInt()
     }
 
     /** A Gaussian blur as three box blurs each way, holding the edge pixel past the image's edge. */
@@ -156,3 +155,6 @@ object SpatialRainClouds {
         }
     }
 }
+
+private const val PIXEL_CENTER = 0.5
+private const val BOX_RADIUS_SIGMA_FACTOR = 4

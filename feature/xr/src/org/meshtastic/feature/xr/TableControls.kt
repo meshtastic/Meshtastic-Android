@@ -14,7 +14,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-@file:Suppress("MagicNumber")
 
 package org.meshtastic.feature.xr
 
@@ -166,7 +165,7 @@ internal fun TableControls(stage: TableStage?, session: Session, content: @Compo
             // forward and down from there.
             val root = table.currentRootPose()
             val half = panel.size.height / 2
-            val lean = CONTROLS_LEAN_DEGREES * PI.toFloat() / 180f
+            val lean = CONTROLS_LEAN_DEGREES * PI.toFloat() / DEGREES_PER_HALF_TURN
             val top = Vector3(0f, CONTROLS_TOP, TABLE_DISK_RADIUS + SpatialWheelLayout.REACH + CONTROLS_GAP)
             val middle = top * table.rootScale + Vector3(0f, -half * cos(lean), half * sin(lean))
             // The system's 32 dp panel corner, which a panel made here does not get: dp to meters by the panel's own
@@ -230,3 +229,4 @@ private val TARGET_GAP = 8.dp
 private const val CONTROLS_LEAN_DEGREES = 35f
 private const val CONTROLS_TOP = -0.08f
 private const val CONTROLS_GAP = 0.05f
+private const val DEGREES_PER_HALF_TURN = 180f

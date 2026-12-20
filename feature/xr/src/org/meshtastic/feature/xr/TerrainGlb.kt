@@ -14,7 +14,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-@file:Suppress("MagicNumber")
 
 package org.meshtastic.feature.xr
 
@@ -38,7 +37,7 @@ internal fun terrainGlb(mesh: TerrainMeshData, image: ByteArray, mimeType: Strin
     fun view(bytes: ByteArray, target: Int?) {
         val offset = bin.size()
         bin.write(bytes)
-        repeat((4 - bytes.size % 4) % 4) { bin.write(0) }
+        repeat((GLB_ALIGNMENT - bytes.size % GLB_ALIGNMENT) % GLB_ALIGNMENT) { bin.write(0) }
         val bound = target?.let { ""","target":$it""" }.orEmpty()
         views += """{"buffer":0,"byteOffset":$offset,"byteLength":${bytes.size}$bound}"""
     }
@@ -50,18 +49,21 @@ internal fun terrainGlb(mesh: TerrainMeshData, image: ByteArray, mimeType: Strin
     }
     view(floats(mesh.positions), ARRAY_BUFFER)
     view(floats(mesh.normals), ARRAY_BUFFER)
-    view(ByteArray(count * 4) { (mesh.colors[it].coerceIn(0f, 1f) * 255f).roundToInt().toByte() }, ARRAY_BUFFER)
+    view(
+        ByteArray(count * RGBA_CHANNELS) { (mesh.colors[it].coerceIn(0f, 1f) * MAX_BYTE).roundToInt().toByte() },
+        ARRAY_BUFFER,
+    )
     view(floats(mesh.uvs), ARRAY_BUFFER)
     val indices = ByteBuffer.allocate(mesh.indices.size * Int.SIZE_BYTES).order(ByteOrder.LITTLE_ENDIAN)
     mesh.indices.forEach { indices.putInt(it) }
     view(indices.array(), ELEMENT_ARRAY_BUFFER)
     view(image, null)
 
-    val low = FloatArray(3) { Float.MAX_VALUE }
-    val high = FloatArray(3) { -Float.MAX_VALUE }
-    for (i in 0 until count * 3) {
-        low[i % 3] = minOf(low[i % 3], mesh.positions[i])
-        high[i % 3] = maxOf(high[i % 3], mesh.positions[i])
+    val low = FloatArray(POSITION_COMPONENTS) { Float.MAX_VALUE }
+    val high = FloatArray(POSITION_COMPONENTS) { -Float.MAX_VALUE }
+    for (i in 0 until count * POSITION_COMPONENTS) {
+        low[i % POSITION_COMPONENTS] = minOf(low[i % POSITION_COMPONENTS], mesh.positions[i])
+        high[i % POSITION_COMPONENTS] = maxOf(high[i % POSITION_COMPONENTS], mesh.positions[i])
     }
     val json =
         """{"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],""" +
@@ -79,7 +81,8 @@ internal fun terrainGlb(mesh: TerrainMeshData, image: ByteArray, mimeType: Strin
             """{"bufferView":3,"componentType":5126,"count":$count,"type":"VEC2"},""" +
             """{"bufferView":4,"componentType":5125,"count":${mesh.indices.size},"type":"SCALAR"}],""" +
             """"bufferViews":[${views.joinToString(",")}],"buffers":[{"byteLength":${bin.size()}}]}"""
-    val jsonBytes = json.toByteArray().let { it + ByteArray((4 - it.size % 4) % 4) { SPACE } }
+    val jsonBytes =
+        json.toByteArray().let { it + ByteArray((GLB_ALIGNMENT - it.size % GLB_ALIGNMENT) % GLB_ALIGNMENT) { SPACE } }
     val total = HEADER_BYTES + CHUNK_HEADER_BYTES + jsonBytes.size + CHUNK_HEADER_BYTES + bin.size()
     val out = ByteBuffer.allocate(total).order(ByteOrder.LITTLE_ENDIAN)
     out.putInt(GLB_MAGIC).putInt(2).putInt(total)
@@ -96,3 +99,7 @@ private const val GLB_MAGIC = 0x46546C67
 private const val JSON_CHUNK = 0x4E4F534A
 private const val BIN_CHUNK = 0x004E4942
 private const val SPACE: Byte = 0x20
+private const val GLB_ALIGNMENT = 4
+private const val RGBA_CHANNELS = 4
+private const val MAX_BYTE = 255f
+private const val POSITION_COMPONENTS = 3

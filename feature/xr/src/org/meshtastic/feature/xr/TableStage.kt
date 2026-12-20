@@ -14,7 +14,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-@file:Suppress("MagicNumber")
 
 package org.meshtastic.feature.xr
 
@@ -284,7 +283,8 @@ private class Root(val entity: Entity, val bar: Entity, val scale: Float)
 private fun handleMeshData(diskRadius: Float): TerrainMeshData {
     val acc = MeshAccumulator()
     val front = diskRadius + SpatialWheelLayout.REACH + HANDLE_GAP
-    acc.box(0f, PLATE_TOP - HANDLE_DROP, front, HANDLE_HALF_LENGTH, HANDLE_HALF, HANDLE_HALF, Rgb(0.82f, 0.84f, 0.88f))
+    val color = Rgb(HANDLE_RED, HANDLE_GREEN, HANDLE_BLUE)
+    acc.box(0f, PLATE_TOP - HANDLE_DROP, front, HANDLE_HALF_LENGTH, HANDLE_HALF, HANDLE_HALF, color)
     return acc.build()
 }
 
@@ -298,7 +298,7 @@ private fun createPlate(session: Session, root: Entity, spec: PlateSpec, mainExe
     val acc = MeshAccumulator()
     // Out past the knobs, so the ring around the wheel is there to point at and drag.
     val radius = diskRadius + SpatialWheelLayout.REACH + PLATE_MARGIN
-    acc.disk(radius, PLATE_TOP - 2 * PLATE_HALF, PLATE_TOP, Rgb(0.1f, 0.1f, 0.12f))
+    acc.disk(radius, PLATE_TOP - 2 * PLATE_HALF, PLATE_TOP, Rgb(PLATE_RED, PLATE_GREEN, PLATE_BLUE))
     val mesh = createMesh(session, acc.build())
     val entity = MeshEntity.create(session, mesh, listOf(material), 0, Pose.Identity, root)
     var drag: SpatialWheelDrag? = null
@@ -367,12 +367,12 @@ internal fun createMesh(session: Session, data: TerrainMeshData): CustomMesh {
     var maxY = -Float.MAX_VALUE
     var maxZ = -Float.MAX_VALUE
     for (i in 0 until data.vertexCount) {
-        minX = minOf(minX, data.positions[i * 3])
-        maxX = maxOf(maxX, data.positions[i * 3])
-        minY = minOf(minY, data.positions[i * 3 + 1])
-        maxY = maxOf(maxY, data.positions[i * 3 + 1])
-        minZ = minOf(minZ, data.positions[i * 3 + 2])
-        maxZ = maxOf(maxZ, data.positions[i * 3 + 2])
+        minX = minOf(minX, data.positions[i * POSITION_STRIDE])
+        maxX = maxOf(maxX, data.positions[i * POSITION_STRIDE])
+        minY = minOf(minY, data.positions[i * POSITION_STRIDE + 1])
+        maxY = maxOf(maxY, data.positions[i * POSITION_STRIDE + 1])
+        minZ = minOf(minZ, data.positions[i * POSITION_STRIDE + 2])
+        maxZ = maxOf(maxZ, data.positions[i * POSITION_STRIDE + 2])
     }
     return CustomMesh.BuilderFromMeshData(session, layout)
         .addVertexData(data.vertexBuffer())
@@ -384,7 +384,7 @@ internal fun createMesh(session: Session, data: TerrainMeshData): CustomMesh {
 
 /** A rotation about +y by [radians], the sense the wheel's yaw is in. */
 internal fun yawRotation(radians: Float): Quaternion =
-    Quaternion.fromAxisAngle(Vector3.Up, radians * 180f / PI.toFloat())
+    Quaternion.fromAxisAngle(Vector3.Up, radians * DEGREES_PER_HALF_TURN / PI.toFloat())
 
 /** The map is a circle in a square one model unit on a side, whatever ground it shows. */
 internal const val TABLE_DISK_RADIUS = 0.5f
@@ -408,3 +408,11 @@ private const val PLATE_HIT_BUFFER = 64
 private const val HAND_LEFT = 0
 private const val HAND_RIGHT = 1
 private const val HAND_OTHER = 2
+private const val HANDLE_RED = 0.82f
+private const val HANDLE_GREEN = 0.84f
+private const val HANDLE_BLUE = 0.88f
+private const val PLATE_RED = 0.1f
+private const val PLATE_GREEN = 0.1f
+private const val PLATE_BLUE = 0.12f
+private const val POSITION_STRIDE = 3
+private const val DEGREES_PER_HALF_TURN = 180f

@@ -14,7 +14,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-@file:Suppress("MagicNumber")
 
 package org.meshtastic.feature.xr
 
@@ -141,10 +140,10 @@ internal object TerrainPlaces {
         val pointsPerUnit = SpatialPlaceLabels.CANVAS_POINTS / (2 * transform.diskRadius)
         val pixelsPerUnit = pointsPerUnit * PIXELS_PER_POINT
         val count = placed.size
-        val positions = FloatArray(count * 12)
-        val normals = FloatArray(count * 12)
-        val uvs = FloatArray(count * 8)
-        val indices = IntArray(count * 6)
+        val positions = FloatArray(count * QUAD_VECTOR_FLOATS)
+        val normals = FloatArray(count * QUAD_VECTOR_FLOATS)
+        val uvs = FloatArray(count * QUAD_UV_FLOATS)
+        val indices = IntArray(count * QUAD_INDEX_COUNT)
         placed.forEachIndexed { i, label ->
             val cell = cells[i]
             val x = label.centerX / pointsPerUnit
@@ -167,17 +166,19 @@ internal object TerrainPlaces {
             val v1 = (cell.top + cell.height).toFloat() / atlasHeight
             val cornerUvs = floatArrayOf(u0, v1, u1, v1, u1, v0, u0, v0)
             corners.forEachIndexed { k, corner ->
-                val v = i * 4 + k
-                positions[v * 3] = corner.x
-                positions[v * 3 + 1] = ground + LIFT
-                positions[v * 3 + 2] = corner.y
-                normals[v * 3 + 1] = 1f
+                val v = i * QUAD_CORNERS + k
+                positions[v * VECTOR_COMPONENTS] = corner.x
+                positions[v * VECTOR_COMPONENTS + 1] = ground + LIFT
+                positions[v * VECTOR_COMPONENTS + 2] = corner.y
+                normals[v * VECTOR_COMPONENTS + 1] = 1f
                 uvs[v * 2] = cornerUvs[k * 2]
                 uvs[v * 2 + 1] = cornerUvs[k * 2 + 1]
             }
-            intArrayOf(0, 1, 2, 0, 2, 3).forEachIndexed { k, corner -> indices[i * 6 + k] = i * 4 + corner }
+            intArrayOf(0, 1, 2, 0, 2, QUAD_LAST_CORNER).forEachIndexed { k, corner ->
+                indices[i * QUAD_INDEX_COUNT + k] = i * QUAD_CORNERS + corner
+            }
         }
-        return TerrainMeshData(positions, normals, FloatArray(count * 16) { 1f }, indices, uvs)
+        return TerrainMeshData(positions, normals, FloatArray(count * QUAD_COLOR_FLOATS) { 1f }, indices, uvs)
     }
 
     /** Light text with a dark outline, which reads over imagery and over the elevation colors alike. */
@@ -201,7 +202,7 @@ internal object TerrainPlaces {
             canvas.drawText(label.text, x, baseline, text)
         }
         val out = ByteArrayOutputStream()
-        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        bitmap.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, out)
         bitmap.recycle()
         return out.toByteArray()
     }
@@ -232,3 +233,12 @@ internal object TerrainPlaces {
     private const val BOLD_FROM = 600
     private const val MEDIUM_FROM = 500
 }
+
+private const val QUAD_CORNERS = 4
+private const val QUAD_LAST_CORNER = 3
+private const val VECTOR_COMPONENTS = 3
+private const val QUAD_VECTOR_FLOATS = 12
+private const val QUAD_UV_FLOATS = 8
+private const val QUAD_COLOR_FLOATS = 16
+private const val QUAD_INDEX_COUNT = 6
+private const val PNG_QUALITY = 100
