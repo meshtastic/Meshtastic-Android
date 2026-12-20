@@ -40,9 +40,9 @@ class ChirpyFaceTest {
     fun `angry squints the pills rolls the brows inward and frowns`() {
         val angry = face(ChirpyExpression.ANGRY)
         assertEquals(0.7f, angry.getValue("EyePillL").sy, 1e-6f)
-        // atan(0.07 * 0.0284 / (0.21 * 0.0328)) = 0.28122 rad, the inner ends down.
-        assertEquals(-0.28122f, angry.getValue("BrowL").roll, 1e-4f)
-        assertEquals(0.28122f, angry.getValue("BrowR").roll, 1e-4f)
+        // atan(0.07 * 0.0284 / (0.21 * 0.0328)) = 0.28098 rad, the inner ends down.
+        assertEquals(-0.28098f, angry.getValue("BrowL").roll, 1e-4f)
+        assertEquals(0.28098f, angry.getValue("BrowR").roll, 1e-4f)
         // curve -0.03H over the rest curve 0.02H
         assertEquals(-1.5f, angry.getValue("MouthLine").sy, 1e-6f)
     }

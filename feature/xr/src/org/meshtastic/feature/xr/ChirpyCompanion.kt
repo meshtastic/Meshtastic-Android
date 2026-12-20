@@ -93,7 +93,7 @@ internal fun ChirpyCompanion(unreadMessages: UnreadMessages?) {
 /** Poses the model's Face nodes, writing to a node only when its pose changes. */
 private class ChirpyFacePoser(entity: GltfModelEntity) {
     private val nodes: Map<String, GltfModelNode> =
-        entity.nodes.filter { it.name in FACE_NODES }.associateBy { it.name }
+        entity.nodes.mapNotNull { node -> node.name?.takeIf { it in FACE_NODES }?.let { it to node } }.toMap()
     private val rest: Map<String, Pose> = nodes.mapValues { it.value.localPose }
     private val shown = mutableMapOf<String, FacePose>()
 
