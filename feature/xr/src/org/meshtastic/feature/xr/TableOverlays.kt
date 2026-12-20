@@ -38,7 +38,14 @@ internal class TableOverlayParts(
 
 /** The overlays the table draws, each a line here; the table's own layers predate this and are drawn directly. */
 internal val tableOverlays: List<TableOverlay> =
-    listOf(TableNodeCardOverlay, TableTraffic, TableDownloadOverlay, TableAnchorOverlay)
+    listOf(
+        TableNodeCardOverlay,
+        TableTraffic,
+        TableDownloadOverlay,
+        TableAnchorOverlay,
+        TableRadarOverlay,
+        TableCoverageOverlay,
+    )
 
 /**
  * What the table tells overlays that take input: the [nodes] on it, its [zoom], [taps] resolved to the ground, each

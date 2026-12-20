@@ -2692,11 +2692,13 @@ xr_route_row
 xr_routes
 xr_show_in_3d
 xr_table_anchor_desk
+xr_table_coverage_chip
 xr_table_download_done
 xr_table_download_failed
 xr_table_download_offer
 xr_table_download_progress
 xr_table_gestures
+xr_table_radar_chip
 xr_table_traffic
 xr_terrain_buildings
 xr_terrain_empty

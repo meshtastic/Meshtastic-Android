@@ -34,5 +34,6 @@ class GoogleMeshUtilApplication : MeshUtilApplication() {
         graphAccessor<AndroidAppGoogleAccessors>().trafficHost.start()
         graphAccessor<AndroidAppGoogleAccessors>().tableDownloadHost.start()
         graphAccessor<AndroidAppGoogleAccessors>().cinemaBoardsHost.start()
+        graphAccessor<AndroidAppGoogleAccessors>().tableWeatherHost.start()
     }
 }
