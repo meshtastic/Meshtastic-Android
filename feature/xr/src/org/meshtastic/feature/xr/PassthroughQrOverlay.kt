@@ -51,6 +51,16 @@ import org.meshtastic.core.resources.xr_int_qr_scan
 import org.meshtastic.core.resources.xr_int_qr_unopened
 import org.meshtastic.feature.xr.table.PassthroughQr
 import org.meshtastic.feature.xr.table.QrOffer
+import org.meshtastic.feature.xr.scene.mainExecutor
+import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.CoroutineScope
 
 /**
  * Watches passthrough for Meshtastic QR codes: a channel link offers to join, a radio label offers to connect. Taking
@@ -78,17 +88,11 @@ internal object PassthroughQrOverlay : TableOverlay {
         val scope = rememberCoroutineScope()
         LaunchedEffect(session, granted) {
             if (session == null || !granted) return@LaunchedEffect
-            val prior = session.config.qrCodeTracking
-            if (!configureForQr(session, QrCodeTrackingMode.DYNAMIC)) return@LaunchedEffect
-            try {
-                collectCodes(session) { states ->
-                    seen = states.filter { it.trackingState == TrackingState.TRACKING }.map { it.data }
-                    val (next, still) = PassthroughQr.next(seen, taken)
-                    offer = next
-                    taken = still
-                }
-            } finally {
-                configureForQr(session, prior)
+            SessionQrCodes.tracked(session).collect { codes ->
+                seen = codes
+                val (next, still) = PassthroughQr.next(seen, taken)
+                offer = next
+                taken = still
             }
         }
         return TableOverlayParts(
@@ -138,8 +142,45 @@ private fun openLink(context: Context, link: String): Boolean {
     }
 }
 
+/**
+ * One QR scan per session, shared by every table that shows the overlay: tracking is switched on while anything
+ * collects and given back as it was when the last stops.
+ */
+private object SessionQrCodes {
+    private var session: Session? = null
+    private var scope: CoroutineScope? = null
+    private var codes: SharedFlow<List<String>>? = null
+
+    /** The data of the QR codes the session is tracking now. Main thread only. */
+    fun tracked(session: Session): SharedFlow<List<String>> {
+        codes?.takeIf { this.session === session }?.let {
+            return it
+        }
+        scope?.cancel()
+        val made = CoroutineScope(SupervisorJob() + mainExecutor.asCoroutineDispatcher())
+        val shared = scan(session).shareIn(made, SharingStarted.WhileSubscribed(), replay = 1)
+        this.session = session
+        scope = made
+        codes = shared
+        return shared
+    }
+
+    private fun scan(session: Session): Flow<List<String>> = flow {
+        val prior = session.config.qrCodeTracking
+        if (configureForQr(session, QrCodeTrackingMode.DYNAMIC)) {
+            try {
+                collectCodes(session) { states ->
+                    emit(states.filter { it.trackingState == TrackingState.TRACKING }.map { it.data })
+                }
+            } finally {
+                configureForQr(session, prior)
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
-private suspend fun collectCodes(session: Session, onStates: (List<QrCode.State>) -> Unit) = QrCode.subscribe(session)
+private suspend fun collectCodes(session: Session, onStates: suspend (List<QrCode.State>) -> Unit) = QrCode.subscribe(session)
     .flatMapLatest { codes ->
         if (codes.isEmpty()) flowOf(emptyList()) else combine(codes.map { it.state }) { it.toList() }
     }
