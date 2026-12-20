@@ -29,8 +29,7 @@ expect fun readKmlDocument(bytes: ByteArray): String?
  *
  * Only entries named in [hrefs] are extracted — a KMZ can carry hundreds of images, and pulling all of them for a
  * document whose overlays name three would be pure waste. Bare KML returns nothing: its hrefs point outside the file,
- * and fetching those is the caller's decision. [budgetBytes] is what is left of the archive's inflate cap once the
- * document has been read; an entry past it is skipped and later ones still read. Expect/actual for the same reason as
- * [readKmlDocument].
+ * and fetching those is the caller's decision. [budgetBytes] caps every byte the pass inflates, skipped entries
+ * included; an entry that would pass it ends the read. Expect/actual for the same reason as [readKmlDocument].
  */
 expect fun readKmlArchiveImages(bytes: ByteArray, hrefs: Set<String>, budgetBytes: Long): Map<String, ByteArray>

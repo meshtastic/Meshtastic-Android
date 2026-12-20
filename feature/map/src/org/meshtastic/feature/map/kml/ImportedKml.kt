@@ -43,8 +43,8 @@ private const val EMPTY_FEATURE_COLLECTION = """{"type":"FeatureCollection","fea
 /**
  * Reads a KML or KMZ and converts it; null when [bytes] is an unreadable archive or holds nothing drawable at all.
  *
- * Only the images the converted document names are extracted. The document and the images share one
- * [MAX_KMZ_INFLATED_BYTES] budget.
+ * Only the images the converted document names are extracted. Each pass over the archive inflates at most
+ * [MAX_KMZ_INFLATED_BYTES], counting the entries it skips.
  */
 fun importKml(bytes: ByteArray): ImportedKml? {
     val document = readKmlDocument(bytes)
@@ -54,6 +54,6 @@ fun importKml(bytes: ByteArray): ImportedKml? {
     return ImportedKml(
         conversion.geoJson,
         conversion.groundOverlays,
-        readKmlArchiveImages(bytes, hrefs, MAX_KMZ_INFLATED_BYTES - document.encodeToByteArray().size),
+        readKmlArchiveImages(bytes, hrefs, MAX_KMZ_INFLATED_BYTES),
     )
 }

@@ -65,7 +65,7 @@ class KmlDocumentTest {
     }
 
     @Test
-    fun `an entry past the budget is skipped and later entries still read`() {
+    fun `an entry past the cap and every entry after it are refused`() {
         val kmz =
             zip(
                 "doc.kml" to "<kml/>".encodeToByteArray(),
@@ -74,14 +74,27 @@ class KmlDocumentTest {
                 "z.png" to byteArrayOf(2),
             )
         val images = readKmlArchiveImages(kmz, setOf("a.png", "bomb.png", "z.png"), MAX_KMZ_INFLATED_BYTES)
-        assertEquals(setOf("a.png", "z.png"), images.keys)
+        assertEquals(setOf("a.png"), images.keys)
     }
 
     @Test
-    fun `images share the budget the document left`() {
+    fun `an entry the document never names still counts against the cap`() {
+        // The zip-bomb shape under a name nobody asks for: skipping it still inflates it, so it has to be counted.
+        val kmz =
+            zip(
+                "doc.kml" to "<kml/>".encodeToByteArray(),
+                "junk.bin" to ByteArray(MAX_KMZ_INFLATED_BYTES.toInt()),
+                "a.png" to byteArrayOf(1),
+            )
+        assertEquals(emptySet(), readKmlArchiveImages(kmz, setOf("a.png"), MAX_KMZ_INFLATED_BYTES).keys)
+    }
+
+    @Test
+    fun `the document's bytes count toward the image pass`() {
+        // "<kml/>" is 6 bytes; a cap of 9 leaves room for a.png's 3 but not b.png's 1 more.
         val kmz =
             zip("doc.kml" to "<kml/>".encodeToByteArray(), "a.png" to byteArrayOf(1, 2, 3), "b.png" to byteArrayOf(4))
-        assertEquals(setOf("b.png"), readKmlArchiveImages(kmz, setOf("a.png", "b.png"), 1).keys)
+        assertEquals(setOf("a.png"), readKmlArchiveImages(kmz, setOf("a.png", "b.png"), 9).keys)
     }
 
     private fun zip(vararg entries: Pair<String, ByteArray>): ByteArray {
