@@ -131,7 +131,12 @@ internal fun TerrainEntities(
         try {
             built.image?.let { image ->
                 val glb = withContext(buildDispatcher) { terrainGlb(built.terrain, image, "image/jpeg") }
-                loadGltfOrNull(session, glb, "terrain")?.let(models::add)
+                val terrain = loadGltfOrNull(session, glb, "terrain")
+                if (terrain == null) {
+                    statusChanged(TerrainStatus.Failed)
+                    return@LaunchedEffect
+                }
+                models += terrain
             }
             built.places?.let { places ->
                 val glb =

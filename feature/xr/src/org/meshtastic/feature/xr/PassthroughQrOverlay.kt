@@ -51,6 +51,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
@@ -166,11 +167,21 @@ private object SessionQrCodes {
         scope?.cancel()
         val app = graphAccessor<FeatureXrAccessors>().applicationScope
         val made = app + SupervisorJob(app.coroutineContext[Job]) + mainExecutor.asCoroutineDispatcher()
-        val shared = scan(session).shareIn(made, SharingStarted.WhileSubscribed(), replay = 1)
+        val shared =
+            scan(session)
+                .onCompletion { if (scope === made) clear() }
+                .shareIn(made, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), replay = 1)
         this.session = session
         scope = made
         codes = shared
         return shared
+    }
+
+    private fun clear() {
+        scope?.cancel()
+        scope = null
+        session = null
+        codes = null
     }
 
     private fun scan(session: Session): Flow<List<String>> = flow {

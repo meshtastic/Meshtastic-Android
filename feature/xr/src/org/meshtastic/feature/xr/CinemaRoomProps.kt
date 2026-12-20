@@ -24,6 +24,8 @@ import androidx.xr.runtime.math.Pose
 import androidx.xr.scenecore.ExperimentalGltfAnimationApi
 import androidx.xr.scenecore.GltfModelEntity
 import androidx.xr.scenecore.scene
+import co.touchlab.kermit.Logger
+import java.io.IOException
 import kotlinx.coroutines.withContext
 import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.feature.xr.scene.showGltfUntilCancelled
@@ -38,7 +40,13 @@ internal fun roomProps(room: CinemaRoom): File? = CinemaRoomFiles.props(room).ta
 internal fun CinemaRoomProps(session: Session, room: CinemaRoom?) {
     LaunchedEffect(session, room) {
         val file = room?.let(::roomProps) ?: return@LaunchedEffect
-        val bytes = withContext(ioDispatcher) { file.readBytes() }
+        val bytes =
+            try {
+                withContext(ioDispatcher) { file.readBytes() }
+            } catch (e: IOException) {
+                Logger.w(e) { "Cinema room props unreadable" }
+                return@LaunchedEffect
+            }
         showGltfUntilCancelled(session, bytes, file.name) { model ->
             GltfModelEntity.create(session, model, Pose.Identity, session.scene.activitySpace).also { entity ->
                 if (ValueAnimator.areAnimatorsEnabled()) {

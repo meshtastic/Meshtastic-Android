@@ -93,8 +93,9 @@ internal class ArModels(private val loader: ModelLoader) {
     private var shown by mutableStateOf<Pair<Any, List<ModelInstance>>?>(null)
     private val retired = ArrayList<ModelInstance>()
 
-    /** The instances made for [key], empty until they are made. */
-    fun of(key: Any): List<ModelInstance> = shown?.takeIf { it.first == key }?.second.orEmpty()
+    /** The newest instances made, kept until those for a new key replace them so the scene never draws a gap. */
+    val current: List<ModelInstance>
+        get() = shown?.second.orEmpty()
 
     fun show(key: Any, glbs: List<ByteArray>) {
         shown?.let { retired += it.second }
@@ -126,7 +127,7 @@ internal fun rememberModels(loader: ModelLoader, key: Any, glbs: () -> List<Byte
         models.destroyRetired()
     }
     DisposableEffect(models) { onDispose { models.destroyAll() } }
-    return models.of(key)
+    return models.current
 }
 
 /** Every model the table draws, each set made and destroyed with what it is drawn from. */

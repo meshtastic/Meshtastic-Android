@@ -119,7 +119,14 @@ internal object SessionAudio {
         val shared = engine ?: SpatialAudioEngine(session).also { engine = it }
         this.session = session
         users++
-        shared.load(File(cacheDir, CUE_DIR), io)
+        var loaded = false
+        try {
+            shared.load(File(cacheDir, CUE_DIR), io)
+            loaded = true
+        } finally {
+            // A cancel or failure mid load must not leave its count holding the pool.
+            if (!loaded) release(shared)
+        }
         return shared
     }
 
