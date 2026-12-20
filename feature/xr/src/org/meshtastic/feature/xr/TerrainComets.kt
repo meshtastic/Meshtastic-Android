@@ -14,14 +14,13 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-@file:Suppress("MagicNumber")
-
 package org.meshtastic.feature.xr
 
 import androidx.xr.runtime.math.Pose
 import androidx.xr.runtime.math.Quaternion
 import androidx.xr.runtime.math.Vector3
 import androidx.xr.scenecore.Entity
+import org.meshtastic.feature.map.terrain.spatial.CometSchedule
 import org.meshtastic.feature.map.terrain.spatial.Vec3
 import kotlin.math.sqrt
 
@@ -75,61 +74,45 @@ internal fun cometMeshData(color: Rgb): TerrainMeshData {
         val shrink = 1 - BEAD_SHRINK * bead / COMET_BEADS
         // Lighter than the line it flies along, or the tail would be lost against it; less so toward its end.
         val light = color.mix(Rgb(1f, 1f, 1f), TAIL_LIGHTEN * (COMET_BEADS - bead) / COMET_BEADS)
-        acc.sphere(0f, 0f, -bead * BEAD_GAP, COMET_BEAD * shrink, light, rings = 4, segments = 6)
+        acc.sphere(0f, 0f, -bead * BEAD_GAP, COMET_BEAD * shrink, light, rings = BEAD_RINGS, segments = BEAD_SEGMENTS)
     }
     return acc.build()
 }
 
-/** One comet in the scene: hidden until it is sent, then moved along its path a frame at a time. */
+/** One comet in the scene: hidden until it is sent, then put where its path says a frame at a time. */
 internal class Comet(val path: CometPath, private val entity: Entity) {
-    private var elapsed = IDLE
+    private var visible = false
 
-    val isFlying: Boolean
-        get() = elapsed >= 0
-
-    /** Sets it off from the start of its path. One already in the air carries on. */
-    fun send() {
-        if (!isFlying) elapsed = 0.0
-    }
-
-    fun step(dt: Double) {
-        if (!isFlying) return
-        val pose = path.at(elapsed)
-        elapsed += dt
+    /** Draws the head [elapsed] seconds along its path, or hides it when null or landed. */
+    fun show(elapsed: Double?) {
+        val pose = elapsed?.let(path::at)
         if (pose == null) {
-            elapsed = IDLE
-            entity.setEnabled(false)
+            if (visible) entity.setEnabled(false)
+            visible = false
             return
         }
         val position = Vector3(pose.position.x, pose.position.y, pose.position.z)
         val heading = Vector3(pose.direction.x, pose.direction.y, pose.direction.z)
         entity.setPose(Pose(position, Quaternion.fromRotation(Vector3(0f, 0f, 1f), heading)))
-        entity.setEnabled(true)
-    }
-
-    private companion object {
-        const val IDLE = -1.0
+        if (!visible) entity.setEnabled(true)
+        visible = true
     }
 }
 
-/**
- * The comets on the table. One flies in from a node along its link each time the radio hears it. A trace route's pair
- * take turns for as long as it is drawn: out along the way there, back along the way back, then a rest.
- */
-internal class TerrainComets(private val links: Map<Long, Comet>, private val route: List<Comet>) {
-    private var resting = 0.0
-    private var next = 0
-    private var demoClock = 0.0
-    private var demoNext = 0
+/** The comets on the table, flown by a [CometSchedule]: links keyed by node first, then the trace route's pair. */
+internal class TerrainComets(links: Map<Long, Comet>, route: List<Comet>) {
+    private val comets = links.values + route
+    private val schedule =
+        CometSchedule(links.map { (id, comet) -> id to comet.path.duration }, route.map { it.path.duration })
     private var retired = false
 
     /** Whether any comet is in the air. */
     val isFlying: Boolean
-        get() = links.values.any { it.isFlying } || route.any { it.isFlying }
+        get() = schedule.isFlying
 
     /** Seconds the longest of the comets takes to land. */
-    val longestFlight: Double =
-        (links.values.map { it.path.duration } + route.map { it.path.duration }).maxOrNull() ?: 0.0
+    val longestFlight: Double
+        get() = schedule.longestFlight
 
     /**
      * Called before the comets' entities are taken out of the scene. The frame loop can still hold these comets for a
@@ -141,34 +124,14 @@ internal class TerrainComets(private val links: Map<Long, Comet>, private val ro
 
     /** The radio heard this node. */
     fun heard(node: Long) {
-        if (!retired) links[node]?.send()
+        if (!retired) schedule.heard(node)
     }
 
     /** [demo] sends a comet down each link in turn, for a map of made-up nodes that are never heard. */
     fun step(dt: Double, demo: Boolean) {
         if (retired) return
-        links.values.forEach { it.step(dt) }
-        route.forEach { it.step(dt) }
-        if (route.isNotEmpty() && route.none { it.isFlying }) {
-            resting += dt
-            if (next > 0 || resting >= ROUTE_REST) {
-                route[next].send()
-                next = (next + 1) % route.size
-                resting = 0.0
-            }
-        }
-        if (demo && links.isNotEmpty()) {
-            demoClock += dt
-            if (demoClock >= DEMO_GAP) {
-                demoClock = 0.0
-                links.values.elementAt(demoNext++ % links.size).send()
-            }
-        }
-    }
-
-    private companion object {
-        const val ROUTE_REST = 1.5
-        const val DEMO_GAP = 1.2
+        schedule.step(dt, demo)
+        comets.forEachIndexed { i, comet -> comet.show(schedule.shownAt(i)) }
     }
 }
 
@@ -180,6 +143,8 @@ private fun distance(a: Vec3, b: Vec3): Float {
 }
 
 private const val COMET_HEAD = 0.0065f
+private const val BEAD_RINGS = 4
+private const val BEAD_SEGMENTS = 6
 private const val COMET_BEAD = 0.0045f
 private const val COMET_BEADS = 6
 private const val BEAD_GAP = 0.0075f
