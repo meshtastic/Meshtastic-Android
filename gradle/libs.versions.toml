@@ -231,7 +231,7 @@ arsceneview = { module = "io.github.sceneview:arsceneview", version.ref = "scene
 kotlin-test-junit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
 # The apps ship guava's android flavor. The Toolchain resolves a conflict by version string alone, so this has to sort
 # above the -jre version CameraX brings, or it is overridden.
-guava-android = { module = "com.google.guava:guava", version = "33.3.1-android" }
+guava-android = { module = "com.google.guava:guava", version = "33.8.0-android" }
 android-maps-utils = { module = "com.google.maps.android:android-maps-utils", version.ref = "android-maps-utils" }
 maplibre-compose = { module = "org.maplibre.compose:maplibre-compose", version.ref = "maplibre-compose" }
 maplibre-compose-material3 = { module = "org.maplibre.compose:maplibre-compose-material3", version.ref = "maplibre-compose" }
