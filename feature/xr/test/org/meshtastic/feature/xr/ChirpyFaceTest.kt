@@ -19,6 +19,7 @@ package org.meshtastic.feature.xr
 import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** Expected values are the Chirpy vtuber's drawFace and frame maths, worked by hand. */
 class ChirpyFaceTest {
@@ -32,7 +33,7 @@ class ChirpyFaceTest {
         assertEquals(1f, chirpyBlink(0.08f, 0f), 1e-6f)
         assertEquals(0f, chirpyBlink(0.16f, 0f), 1e-6f)
         // open = 1 - min(1, blink * 1.25)
-        assertEquals(0f, face(ChirpyExpression.NEUTRAL, blink = 1f).getValue("EyePillL").sy, 1e-6f)
+        assertEquals(FACE_MIN_SCALE, face(ChirpyExpression.NEUTRAL, blink = 1f).getValue("EyePillL").sy, 1e-9f)
         assertEquals(0.5f, face(ChirpyExpression.NEUTRAL, blink = 0.4f).getValue("EyePillR").sy, 1e-6f)
     }
 
@@ -75,5 +76,24 @@ class ChirpyFaceTest {
         assertEquals(0.5f, z.sx, 1e-5f)
         assertEquals(0.000640625f, z.dx, 1e-7f)
         assertEquals(0.00128125f, z.dy, 1e-7f)
+    }
+
+    @Test
+    fun `no face node is ever scaled to zero so a blink cannot erase the eyes`() {
+        // SceneCore's Matrix4 reads rotation by dividing each column by the scale: a zero scale leaves a NaN rotation
+        // that every later pose or scale write carries, so the node never shows again.
+        for (expression in ChirpyExpression.entries) {
+            for (step in 0..BLINK_STEPS) {
+                val poses =
+                    chirpyFace(expression, blink = step / BLINK_STEPS.toFloat(), lookX = 0f, seconds = step * 0.1f)
+                poses.forEach { (node, pose) ->
+                    assertTrue(minOf(pose.sx, pose.sy, pose.sz) > 0f, "$node in $expression at step $step")
+                }
+            }
+        }
+    }
+
+    private companion object {
+        const val BLINK_STEPS = 20
     }
 }

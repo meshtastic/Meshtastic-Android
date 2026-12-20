@@ -45,9 +45,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import meshtasticandroid.feature.xr.generated.resources.Res
-import org.meshtastic.feature.xr.scene.releaseEntity
 import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.feature.xr.di.FeatureXrAccessors
+import org.meshtastic.feature.xr.scene.releaseEntity
 import java.util.concurrent.Executor
 import java.util.function.Consumer
 import kotlin.random.Random

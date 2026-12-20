@@ -68,8 +68,8 @@ internal data class FacePose(
     fun sameScale(other: FacePose): Boolean = sx == other.sx && sy == other.sy && sz == other.sz
 
     companion object {
-        /** Scaled to nothing. */
-        val HIDDEN = FacePose(sx = 0f, sy = 0f, sz = 0f)
+        /** Scaled to almost nothing: SceneCore divides by a node's scale to read its rotation, so zero breaks it. */
+        val HIDDEN = FacePose(sx = FACE_MIN_SCALE, sy = FACE_MIN_SCALE, sz = FACE_MIN_SCALE)
     }
 }
 
@@ -128,7 +128,7 @@ private fun eyes(
         -> {
             val open = 1f - min(1f, blink * BLINK_GAIN)
             val squint = if (expression == ChirpyExpression.ANGRY) ANGRY_SQUINT else 1f
-            pair("EyePillL", "EyePillR", look.copy(sy = open * squint))
+            pair("EyePillL", "EyePillR", look.copy(sy = (open * squint).coerceAtLeast(FACE_MIN_SCALE)))
         }
     }
 }
@@ -155,9 +155,15 @@ private fun mouth(expression: ChirpyExpression, gx: Float, into: MutableMap<Stri
 private fun zzz(expression: ChirpyExpression, seconds: Float, into: MutableMap<String, FacePose>) {
     if (expression != ChirpyExpression.SLEEPY) return
     val drift = (seconds * ZZZ_RATE) % 1f
-    val fade = 1f - drift
+    val fade = (1f - drift).coerceAtLeast(FACE_MIN_SCALE)
     into[ZZZ] = FacePose(dx = drift * ZZZ_DRIFT_X, dy = drift * ZZZ_DRIFT_Y, sx = fade, sy = fade, sz = fade)
 }
+
+/**
+ * The smallest scale a face node is given. SceneCore rebuilds a node's transform from its rotation, which it reads by
+ * dividing by the scale, so a node once scaled to zero comes back with a NaN rotation and never shows again.
+ */
+internal const val FACE_MIN_SCALE = 1e-4f
 
 private const val BROW_L = "BrowL"
 private const val BROW_R = "BrowR"
