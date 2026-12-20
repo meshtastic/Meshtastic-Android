@@ -70,14 +70,15 @@ object SpatialZoom {
         val radius = full.radiusMeters / clamped
         if (center == null || clamped <= 1) return SpatialCircle(full.latitude, full.longitude, radius)
         // Offset of the center from the full circle's center in meters east and north.
-        val east = (center.longitude - full.longitude) * full.metersPerDegreeLongitude
-        val north = (center.latitude - full.latitude) * Geodesy.METERS_PER_DEGREE_LATITUDE
+        val offset = full.localFrame.of(center)
+        val east = offset.east
+        val north = offset.north
         val distance = sqrt(east * east + north * north)
         val room = full.radiusMeters - radius
         val factor = if (distance > room && distance > 0) room / distance else 1.0
         return SpatialCircle(
             full.latitude + north * factor / Geodesy.METERS_PER_DEGREE_LATITUDE,
-            full.longitude + east * factor / full.metersPerDegreeLongitude,
+            LocalFrame.wrappedDegrees(full.longitude + east * factor / full.metersPerDegreeLongitude),
             radius,
         )
     }

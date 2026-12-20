@@ -21,6 +21,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,7 +38,6 @@ import androidx.xr.runtime.QrCodeTrackingMode
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.SessionConfigureSuccess
 import co.touchlab.kermit.Logger
-
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -147,6 +147,12 @@ private fun openLink(context: Context, link: String): Boolean {
     }
 }
 
+/** Lets go of [session]'s shared QR scan once the composition that owns the session leaves. */
+@Composable
+internal fun ReleaseQrCodesWith(session: Session) {
+    DisposableEffect(session) { onDispose { SessionQrCodes.release(session) } }
+}
+
 /**
  * One QR scan per session, shared by every table that shows the overlay: tracking is switched on while anything
  * collects and given back as it was when the last stops.
@@ -171,6 +177,15 @@ private object SessionQrCodes {
         scope = made
         codes = shared
         return shared
+    }
+
+    /** Cancels and forgets the scan of [session], unless another session has replaced it. Main thread only. */
+    fun release(session: Session) {
+        if (this.session !== session) return
+        scope?.cancel()
+        scope = null
+        codes = null
+        this.session = null
     }
 
     private fun scan(session: Session): Flow<List<String>> = flow {

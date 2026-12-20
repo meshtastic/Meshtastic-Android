@@ -55,4 +55,11 @@ class LocalFrameTest {
         assertEquals(1_280.2, circle.radiusMeters, absoluteTolerance = 1.0)
         assertEquals(180.0, abs(circle.longitude), absoluteTolerance = 1e-9)
     }
+
+    @Test
+    fun `zooming on a node across 180 degrees keeps it in view`() {
+        val peer = LatLon(0.0, -179.99)
+        val full = assertNotNull(SpatialCircle.around(listOf(LatLon(0.0, 179.99), peer)))
+        assertTrue(SpatialZoom.circle(full, zoom = 4.0, center = peer).contains(peer))
+    }
 }
