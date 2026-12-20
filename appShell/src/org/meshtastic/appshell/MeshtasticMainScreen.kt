@@ -25,6 +25,7 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import dev.zacsweers.metrox.viewmodel.metroViewModel
+import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.navigation.MultiBackstack
 import org.meshtastic.core.navigation.PanelOpener
 import org.meshtastic.core.navigation.SettingsRoute
@@ -113,18 +114,19 @@ fun EntryProviderScope<NavKey>.sharedNavGraph(
     navigateTopLevel: (NavKey) -> Unit,
     settingsRadioConfigViewModel: @Composable (SettingsRoute.Settings?) -> RadioConfigViewModel,
     panelOpener: PanelOpener? = null,
+    onHandleDeepLink: (CommonUri, onInvalid: () -> Unit) -> Unit = uiViewModel::handleDeepLink,
 ) {
     nodesGraph(
         backStack = backStack,
         scrollToTopEvents = uiViewModel.scrollToTopEventFlow,
-        onHandleDeepLink = uiViewModel::handleDeepLink,
+        onHandleDeepLink = onHandleDeepLink,
         onNavigateToConnections = { navigateTopLevel(TopLevelDestination.Connect.route) },
         panelOpener = panelOpener,
     )
     contactsGraph(
         backStack = backStack,
         scrollToTopEvents = uiViewModel.scrollToTopEventFlow,
-        onHandleDeepLink = uiViewModel::handleDeepLink,
+        onHandleDeepLink = onHandleDeepLink,
         panelOpener = panelOpener,
     )
     firmwareGraph(backStack)

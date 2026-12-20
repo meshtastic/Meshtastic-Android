@@ -24,13 +24,14 @@ import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import dev.zacsweers.metrox.viewmodel.metroViewModel
+import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.ui.component.MeshtasticNavDisplay
 import org.meshtastic.core.ui.viewmodel.UIViewModel
 import org.meshtastic.feature.settings.navigation.rememberSettingsRadioConfigViewModelProvider
 
 /**
  * Every destination over one [backStack] of its own, for a screen shown outside the main window: an XR panel or a Home
- * Space window. [onBack] runs on back from its first screen.
+ * Space window. [onBack] runs on back from its first screen; [onHandleDeepLink] takes the links its screens open.
  */
 @Composable
 fun PanelNavDisplay(
@@ -38,10 +39,11 @@ fun PanelNavDisplay(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     uiViewModel: UIViewModel = metroViewModel(),
+    onHandleDeepLink: (CommonUri, onInvalid: () -> Unit) -> Unit = uiViewModel::handleDeepLink,
 ) {
     val radioConfig = rememberSettingsRadioConfigViewModelProvider(backStack)
     val entries: EntryProviderScope<NavKey>.() -> Unit = {
-        sharedNavGraph(backStack, uiViewModel, { backStack.add(it) }, radioConfig)
+        sharedNavGraph(backStack, uiViewModel, { backStack.add(it) }, radioConfig, onHandleDeepLink = onHandleDeepLink)
     }
     MeshtasticNavDisplay(
         backStack = backStack,

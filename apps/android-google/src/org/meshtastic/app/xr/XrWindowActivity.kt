@@ -16,6 +16,7 @@
  */
 package org.meshtastic.app.xr
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
@@ -28,10 +29,12 @@ import androidx.compose.foundation.layout.recalculateWindowInsets
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.rememberNavBackStack
+import org.meshtastic.app.MainActivity
 import org.meshtastic.app.MeshUtilApplication
 import org.meshtastic.app.di.AndroidAppGraph
 import org.meshtastic.appshell.PanelNavDisplay
@@ -80,7 +83,12 @@ class XrWindowActivity : AppCompatActivity() {
                 AppTheme(dynamicColor = theme == MODE_DYNAMIC, darkTheme = dark) {
                     Box(Modifier.fillMaxSize().recalculateWindowInsets().safeDrawingPadding()) {
                         MapCompositionLocals {
-                            PanelNavDisplay(backStack = backStack, onBack = ::finish, uiViewModel = model)
+                            PanelNavDisplay(
+                                backStack = backStack,
+                                onBack = ::finish,
+                                uiViewModel = model,
+                                onHandleDeepLink = ::handleDeepLink,
+                            )
                         }
                         SharedDialogs(uiViewModel = model)
                         AlertHost(alertManager = model.alertManager)
@@ -88,5 +96,17 @@ class XrWindowActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    // A screen link goes to the main window, which comes forward and opens it; imports stay in this window.
+    private fun handleDeepLink(uri: CommonUri, onInvalid: () -> Unit) {
+        if (DeepLinkRouter.route(uri) == null) {
+            model.handleDeepLink(uri, onInvalid)
+            return
+        }
+        val main =
+            Intent(Intent.ACTION_VIEW, uri.toString().toUri(), this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        startActivity(main)
     }
 }
