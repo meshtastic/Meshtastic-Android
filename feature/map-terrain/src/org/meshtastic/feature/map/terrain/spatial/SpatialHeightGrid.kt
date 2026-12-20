@@ -51,10 +51,7 @@ object TerrainSampling {
     data class TilePixel(val x: Int, val y: Int, val px: Double, val py: Double)
 
     fun tilePixel(latitude: Double, longitude: Double, z: Int, size: Int): TilePixel {
-        val n = (1 shl z).toDouble()
-        val (worldX, worldY) = TerrainTileMath.worldFraction(latitude, longitude.coerceIn(-180.0, 180.0))
-        val xt = worldX * n
-        val yt = worldY * n
+        val (xt, yt) = TerrainTileMath.tilePosition(z, latitude, longitude.coerceIn(-180.0, 180.0))
         val maxIndex = (1 shl z) - 1
         val x = floor(xt).toInt().coerceIn(0, maxIndex)
         val y = floor(yt).toInt().coerceIn(0, maxIndex)

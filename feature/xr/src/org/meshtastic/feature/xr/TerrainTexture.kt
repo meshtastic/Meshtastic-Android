@@ -74,10 +74,9 @@ internal class ImageryPlan(val zoom: Int, val left: Double, val top: Double, val
         /** The coarsest zoom that puts [targetPixels] across the box, held to [maxZoom] and to [maxTiles] tiles. */
         fun of(bounds: GeoBounds, maxZoom: Int, targetPixels: Int, maxTiles: Int): ImageryPlan {
             fun at(zoom: Int): ImageryPlan {
-                val scale = TILE * (1 shl zoom).toDouble()
-                val (west, north) = TerrainTileMath.worldFraction(bounds.north, bounds.west)
-                val (east, south) = TerrainTileMath.worldFraction(bounds.south, bounds.east)
-                return ImageryPlan(zoom, west * scale, north * scale, (east - west) * scale, (south - north) * scale)
+                val (west, north) = TerrainTileMath.tilePosition(zoom, bounds.north, bounds.west)
+                val (east, south) = TerrainTileMath.tilePosition(zoom, bounds.south, bounds.east)
+                return ImageryPlan(zoom, west * TILE, north * TILE, (east - west) * TILE, (south - north) * TILE)
             }
             var zoom = 0
             while (zoom < maxZoom && at(zoom).width < targetPixels) zoom++
@@ -125,7 +124,7 @@ internal suspend fun terrainImage(bounds: GeoBounds, imagery: TerrainImagery, ht
 }
 
 private suspend fun fetchTile(imagery: TerrainImagery, zoom: Int, x: Int, y: Int, http: HttpClient): Bitmap? {
-    val wrapped = Math.floorMod(x, 1 shl zoom)
+    val wrapped = TerrainTileMath.wrappedColumn(zoom, x)
     val url =
         imagery.tileUrl.replace("{z}", zoom.toString()).replace("{x}", wrapped.toString()).replace("{y}", y.toString())
     return try {

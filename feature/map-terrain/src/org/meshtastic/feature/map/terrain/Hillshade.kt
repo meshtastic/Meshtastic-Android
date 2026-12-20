@@ -294,13 +294,13 @@ private object SkyOcclusion {
                 looks[at + 1] = (sin(angle) * distance).roundToInt()
             }
         }
+        val plan = Looks(distances, looks, metersPerSample)
         val result = FloatArray(width * height)
         for (y in 0 until height) {
             for (x in 0 until width) {
                 var sum = 0f
                 for (direction in 0 until VALLEY_DIRECTIONS) {
-                    val steepest =
-                        steepestRise(tile, x + margin, y + margin, direction, distances, looks, metersPerSample)
+                    val steepest = steepestRise(tile, x + margin, y + margin, direction, plan)
                     sum += steepest / sqrt(1 + steepest * steepest)
                 }
                 result[y * width + x] = sum / VALLEY_DIRECTIONS
@@ -309,24 +309,18 @@ private object SkyOcclusion {
         return result
     }
 
-    @Suppress("LongParameterList")
-    private fun steepestRise(
-        tile: ElevationTile,
-        gx: Int,
-        gy: Int,
-        direction: Int,
-        distances: IntArray,
-        looks: IntArray,
-        metersPerSample: Float,
-    ): Float {
+    /** The sample distances of a look, their x/y offsets per direction, and the ground meters per sample. */
+    private class Looks(val distances: IntArray, val offsets: IntArray, val metersPerSample: Float)
+
+    private fun steepestRise(tile: ElevationTile, gx: Int, gy: Int, direction: Int, looks: Looks): Float {
         val base = tile.elevationAt(gx, gy)
         var steepest = 0f
-        for ((step, distance) in distances.withIndex()) {
-            val at = (direction * distances.size + step) * 2
-            val sx = gx + looks[at]
-            val sy = gy + looks[at + 1]
+        for ((step, distance) in looks.distances.withIndex()) {
+            val at = (direction * looks.distances.size + step) * 2
+            val sx = gx + looks.offsets[at]
+            val sy = gy + looks.offsets[at + 1]
             if (sx < 0 || sx >= tile.width || sy < 0 || sy >= tile.height) break
-            steepest = max(steepest, (tile.elevationAt(sx, sy) - base) / (distance * metersPerSample))
+            steepest = max(steepest, (tile.elevationAt(sx, sy) - base) / (distance * looks.metersPerSample))
         }
         return steepest
     }

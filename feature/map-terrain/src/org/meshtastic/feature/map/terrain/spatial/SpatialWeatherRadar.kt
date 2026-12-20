@@ -25,13 +25,12 @@ import io.ktor.http.isSuccess
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.IOException
 import org.meshtastic.feature.map.terrain.GeoBounds
+import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.atan
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
-import kotlin.math.sinh
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -70,7 +69,6 @@ data class RadarCells(val columns: Int, val rows: Int, val padded: MercatorBox) 
         /** One radar cell is 0.01 degrees of longitude: this many Web Mercator meters across. */
         const val CELL_METERS = SpatialWeatherRadar.MERCATOR_WORLD_HALF * 2 / 36_000
 
-        private const val MERCATOR_RADIUS_METERS = 6_378_137.0
         private const val MIN_COS_LATITUDE = 0.01
 
         /**
@@ -79,8 +77,9 @@ data class RadarCells(val columns: Int, val rows: Int, val padded: MercatorBox) 
          */
         fun of(bounds: MercatorBox, outputWidth: Int, outputHeight: Int): RadarCells? {
             // Cells are square in degrees, so in Mercator they are taller by 1 / cos(latitude).
-            val latitude = atan(sinh((bounds.minY + bounds.maxY) / 2 / MERCATOR_RADIUS_METERS))
-            val cellHeight = CELL_METERS / max(cos(latitude), MIN_COS_LATITUDE)
+            val middle = (bounds.minY + bounds.maxY) / 2
+            val latitude = SpatialFrame.latitudeOfMercatorY((1 - middle / SpatialWeatherRadar.MERCATOR_WORLD_HALF) / 2)
+            val cellHeight = CELL_METERS / max(cos(latitude * PI / 180), MIN_COS_LATITUDE)
             val columns = max(1, (bounds.width / CELL_METERS).roundToInt())
             val rows = max(1, (bounds.height / cellHeight).roundToInt())
             val empty = bounds.width <= 0.0 || bounds.height <= 0.0

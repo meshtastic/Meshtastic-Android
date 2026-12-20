@@ -20,8 +20,7 @@ package org.meshtastic.feature.map.terrain.spatial
 
 import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.feature.map.terrain.GeoBounds
-import kotlin.math.ceil
-import kotlin.math.floor
+import org.meshtastic.feature.map.terrain.snappedToTiles
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -264,16 +263,15 @@ fun GeoBounds.expandedForTerrain(ratio: Double = 0.15, minPadMeters: Double = 10
     val frame = SpatialFrame(this)
     val padLon = max(minPadMeters, ratio * width) / frame.metersPerDegreeLongitude
     val padLat = max(minPadMeters, ratio * height) / Geodesy.METERS_PER_DEGREE_LATITUDE
-    val n = 1024.0 // tiles per side at z10
-    val epsilon = 1e-9
-    val x0 = floor((max(west - padLon, -180.0) + 180) / 360 * n + epsilon)
-    val x1 = ceil((min(east + padLon, 180.0) + 180) / 360 * n - epsilon)
-    val yTop = floor(SpatialFrame.mercatorY(min(north + padLat, 85.0)) * n + epsilon)
-    val yBottom = ceil(SpatialFrame.mercatorY(max(south - padLat, -85.0)) * n - epsilon)
     return GeoBounds(
-        south = SpatialFrame.latitudeOfMercatorY(yBottom / n),
-        west = x0 / n * 360 - 180,
-        north = SpatialFrame.latitudeOfMercatorY(yTop / n),
-        east = x1 / n * 360 - 180,
+        south = max(south - padLat, -MAX_LATITUDE),
+        west = max(west - padLon, -HALF_TURN),
+        north = min(north + padLat, MAX_LATITUDE),
+        east = min(east + padLon, HALF_TURN),
     )
+        .snappedToTiles(SNAP_ZOOM)
 }
+
+private const val SNAP_ZOOM = 10
+private const val MAX_LATITUDE = 85.0
+private const val HALF_TURN = 180.0
