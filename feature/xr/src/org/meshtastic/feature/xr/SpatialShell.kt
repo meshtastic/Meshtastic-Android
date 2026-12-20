@@ -81,6 +81,7 @@ fun SpatialShell(inputs: SpatialShellInputs, modifier: Modifier = Modifier, cont
         // Outside the Full Space branch: its rooms stay loaded while the app is in Home Space.
         if (session != null) CinemaEnvironment(session, rooms.getOrNull(roomIndex.intValue))
         if (spatial) {
+            if (session != null) CinemaRoomProps(session, rooms.getOrNull(roomIndex.intValue))
             SpatialFullSpace(inputs, fullSpace)
         } else {
             HomeSpaceToggle()
