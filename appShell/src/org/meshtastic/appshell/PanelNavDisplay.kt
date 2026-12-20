@@ -24,7 +24,6 @@ import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import dev.zacsweers.metrox.viewmodel.metroViewModel
-import org.meshtastic.core.navigation.rememberMultiBackstack
 import org.meshtastic.core.ui.component.MeshtasticNavDisplay
 import org.meshtastic.core.ui.viewmodel.UIViewModel
 import org.meshtastic.feature.settings.navigation.rememberSettingsRadioConfigViewModelProvider
@@ -40,10 +39,10 @@ fun PanelNavDisplay(
     modifier: Modifier = Modifier,
     uiViewModel: UIViewModel = metroViewModel(),
 ) {
-    // Only tab jumps reach these stacks; the panel shows its own.
-    val tabs = rememberMultiBackstack()
     val radioConfig = rememberSettingsRadioConfigViewModelProvider(backStack)
-    val entries: EntryProviderScope<NavKey>.() -> Unit = { sharedNavGraph(backStack, uiViewModel, tabs, radioConfig) }
+    val entries: EntryProviderScope<NavKey>.() -> Unit = {
+        sharedNavGraph(backStack, uiViewModel, { backStack.add(it) }, radioConfig)
+    }
     MeshtasticNavDisplay(
         backStack = backStack,
         entryProvider = entryProvider(builder = entries),

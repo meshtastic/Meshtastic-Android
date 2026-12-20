@@ -25,6 +25,8 @@ import kotlin.math.sqrt
  */
 object Photoreal {
     private const val PLACEHOLDER_KEY = "DEFAULT_API_KEY"
+    private const val HEX = 16
+    private const val HEX_DIGITS = 4
     private val copyrightField = Regex("\"copyright\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")
 
     /** The Maps key to use, or null when the build carries none or only the placeholder, which hides the chip. */
@@ -48,7 +50,37 @@ object Photoreal {
         if (glb.size < GLB_HEADER + CHUNK_HEADER) return null
         val length = littleEndianInt(glb, GLB_HEADER).coerceIn(0, glb.size - GLB_HEADER - CHUNK_HEADER)
         val json = glb.decodeToString(GLB_HEADER + CHUNK_HEADER, GLB_HEADER + CHUNK_HEADER + length)
-        return copyrightField.find(json)?.groupValues?.get(1)?.replace("\\\"", "\"")
+        return copyrightField.find(json)?.groupValues?.get(1)?.let(::unescaped)
+    }
+
+    private fun unescaped(raw: String): String = buildString {
+        var i = 0
+        while (i < raw.length) {
+            val c = raw[i++]
+            if (c != '\\' || i == raw.length) {
+                append(c)
+                continue
+            }
+            when (val e = raw[i++]) {
+                'u' ->
+                    raw.substring(i, minOf(i + HEX_DIGITS, raw.length)).toIntOrNull(HEX)?.let {
+                        append(it.toChar())
+                        i += HEX_DIGITS
+                    } ?: append(e)
+
+                'n' -> append('\n')
+
+                't' -> append('\t')
+
+                'r' -> append('\r')
+
+                'b' -> append('\b')
+
+                'f' -> append('\u000C')
+
+                else -> append(e)
+            }
+        }
     }
 
     /**

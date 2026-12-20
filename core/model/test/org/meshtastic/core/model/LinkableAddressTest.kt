@@ -32,14 +32,26 @@ class LinkableAddressTest {
     }
 
     @Test
-    fun `a TCP address needs a host`() {
+    fun `a TCP address needs a host and any port in range`() {
         assertTrue(isLinkableAddress("t192.168.1.20:4403"))
         assertTrue(isLinkableAddress("tmeshtastic.local"))
         assertTrue(isLinkableAddress("t[fe80::1]:4403"))
         assertTrue(isLinkableAddress("t[fe80::1]"))
-        listOf("t", "t ", "t:4403", "t[]:4403", "tfe80::1", "t192.168.1.20:", "thost:port").forEach {
-            assertFalse(isLinkableAddress(it), "'$it' should be rejected")
-        }
+        assertTrue(isLinkableAddress("t192.168.1.20:65535"))
+        listOf(
+            "t",
+            "t ",
+            "t:4403",
+            "t[]:4403",
+            "tfe80::1",
+            "t192.168.1.20:",
+            "thost:port",
+            "t192.168.1.20:0",
+            "t192.168.1.20:65536",
+        )
+            .forEach {
+                assertFalse(isLinkableAddress(it), "'$it' should be rejected")
+            }
     }
 
     @Test

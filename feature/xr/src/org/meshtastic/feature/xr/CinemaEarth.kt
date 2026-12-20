@@ -127,7 +127,10 @@ private fun earthParts(dir: File, side: CinemaEarthSide): EarthParts? {
 private fun sphereMesh(radius: Float): TerrainMeshData {
     val globe = CinemaOrbit.sphere(radius)
     val white = FloatArray(globe.positions.size / XYZ * RGBA) { 1f }
-    return TerrainMeshData(globe.positions, globe.normals, white, globe.indices, globe.coordinates)
+    // glTF's v runs down from the image top; the shared helper's runs up from the south.
+    val flipped =
+        FloatArray(globe.coordinates.size) { if (it % 2 == 1) 1f - globe.coordinates[it] else globe.coordinates[it] }
+    return TerrainMeshData(globe.positions, globe.normals, white, globe.indices, flipped)
 }
 
 /** The gray cloud cover as near-white clouds whose opacity is the cover, for alpha blending. */

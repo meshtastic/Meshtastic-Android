@@ -84,7 +84,7 @@ fun MeshtasticMainScreen(
                 sharedNavGraph(
                     backStack,
                     uiViewModel,
-                    multiBackstack,
+                    multiBackstack::navigateTopLevel,
                     settingsRadioConfigViewModelProvider,
                     panelViewModel.opener,
                 )
@@ -110,7 +110,7 @@ fun MeshtasticMainScreen(
 fun EntryProviderScope<NavKey>.sharedNavGraph(
     backStack: NavBackStack<NavKey>,
     uiViewModel: UIViewModel,
-    multiBackstack: MultiBackstack,
+    navigateTopLevel: (NavKey) -> Unit,
     settingsRadioConfigViewModel: @Composable (SettingsRoute.Settings?) -> RadioConfigViewModel,
     panelOpener: PanelOpener? = null,
 ) {
@@ -118,7 +118,7 @@ fun EntryProviderScope<NavKey>.sharedNavGraph(
         backStack = backStack,
         scrollToTopEvents = uiViewModel.scrollToTopEventFlow,
         onHandleDeepLink = uiViewModel::handleDeepLink,
-        onNavigateToConnections = { multiBackstack.navigateTopLevel(TopLevelDestination.Connect.route) },
+        onNavigateToConnections = { navigateTopLevel(TopLevelDestination.Connect.route) },
         panelOpener = panelOpener,
     )
     contactsGraph(

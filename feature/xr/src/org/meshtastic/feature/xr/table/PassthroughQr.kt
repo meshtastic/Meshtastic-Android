@@ -67,6 +67,7 @@ object PassthroughQr {
     private fun connectable(link: String): Boolean {
         val address =
             link
+                .substringBefore('#')
                 .substringAfter('?')
                 .split('&')
                 .firstOrNull { it.startsWith(ADDRESS) }

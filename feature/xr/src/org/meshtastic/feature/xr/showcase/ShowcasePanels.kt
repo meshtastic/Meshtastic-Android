@@ -36,6 +36,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
@@ -139,13 +140,18 @@ internal fun ShowcaseRackFace(
                     .clickable { onPick(node.num) },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(node.shortName, color = Color.Black, style = MaterialTheme.typography.labelLarge)
+                Text(
+                    node.shortName,
+                    color = if (node.color.luminance() > HALF_LUMINANCE) Color.Black else Color.White,
+                    style = MaterialTheme.typography.labelLarge,
+                )
             }
         }
     }
 }
 
 private const val HALO_SHARE = 1.05f
+private const val HALF_LUMINANCE = 0.5f
 
 /** A lit or dimmed cell for node [num]. */
 internal data class RackCell(val num: Int, val shortName: String, val color: Color)

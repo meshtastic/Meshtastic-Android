@@ -38,6 +38,7 @@ import org.meshtastic.appshell.PanelNavDisplay
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.navigation.DeepLinkRouter
 import org.meshtastic.core.navigation.MeshtasticNavSavedStateConfig
+import org.meshtastic.core.ui.component.SharedDialogs
 import org.meshtastic.core.ui.di.MeshtasticDiRoot
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.core.ui.theme.MODE_DYNAMIC
@@ -77,7 +78,10 @@ class XrWindowActivity : AppCompatActivity() {
             MeshtasticDiRoot(graph.metroViewModelFactory) {
                 AppTheme(dynamicColor = theme == MODE_DYNAMIC, darkTheme = dark) {
                     Box(Modifier.fillMaxSize().recalculateWindowInsets().safeDrawingPadding()) {
-                        PanelNavDisplay(backStack = backStack, onBack = ::finish, uiViewModel = model)
+                        MapCompositionLocals {
+                            PanelNavDisplay(backStack = backStack, onBack = ::finish, uiViewModel = model)
+                        }
+                        SharedDialogs(uiViewModel = model)
                     }
                 }
             }

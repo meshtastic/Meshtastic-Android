@@ -53,6 +53,13 @@ class ShowcaseNodeOrderTest {
         assertEquals(listOf(6L, 7L), ShowcaseNodeOrder.order(nodes, limit = 2).map { it.id })
     }
 
+    @Test
+    fun `a node last heard before the online window goes offline on the rack without a new snapshot`() {
+        val rack =
+            ShowcaseNodeOrder.rackNodes(listOf(node(1, lastHeard = 100), node(2, lastHeard = 300)), onlineSince = 200)
+        assertEquals(listOf(false, true), rack.map { it.isOnline })
+    }
+
     // Online: 1.0 x 0.9. Offline: (1.0 x 0.3 + 0.5 x 0.7) x 0.3 = 0.195, and a zero channel (0.5 x 0.7) x 0.3 = 0.105.
     @Test
     fun `an online cell is lit and an offline one is dim and mostly gray`() {
@@ -61,6 +68,8 @@ class ShowcaseNodeOrderTest {
         assertNear(listOf(0.195f, 0.105f, 0.105f), ShowcaseRackColors.cell(red, isOnline = false).toList())
     }
 
-    private fun assertNear(expected: List<Float>, actual: List<Float>) =
+    private fun assertNear(expected: List<Float>, actual: List<Float>) {
+        assertEquals(expected.size, actual.size, "expected $expected, was $actual")
         expected.zip(actual).forEach { (e, a) -> assertTrue(abs(e - a) < 1e-4f, "expected $expected, was $actual") }
+    }
 }

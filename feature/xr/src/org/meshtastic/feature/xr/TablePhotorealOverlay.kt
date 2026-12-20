@@ -173,6 +173,10 @@ private fun PhotorealTiles(
                     },
                 )
             val tiles = loader.load(region, transform.diskRadius * 2.0)
+            if (tiles.isEmpty()) {
+                failed()
+                return@LaunchedEffect
+            }
             credits(Photoreal.attribution(tiles.mapNotNull { Photoreal.glbCopyright(it.second) }))
             for ((url, bytes) in tiles) {
                 val model = GltfModel.create(session, bytes, url.substringAfterLast('/').substringBefore('?'))

@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.math.Pose
 import androidx.xr.runtime.math.Vector3
+import co.touchlab.kermit.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
@@ -51,6 +52,7 @@ import org.meshtastic.feature.map.terrain.cinema.LookoutSiteKind
 import org.meshtastic.feature.map.terrain.spatial.ElevationTileSource
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import java.io.File
+import java.io.IOException
 
 /**
  * The fire lookout (on a summit) or the lighthouse (on a headland): the real ground out the windows, held until it is
@@ -108,12 +110,19 @@ internal fun LookoutSiteChooser() {
 
 private suspend fun findSites(kind: LookoutSiteKind, terrain: RoomTerrain, file: File): List<LookoutSite> {
     val bounds = terrain.bounds() ?: return emptyList()
-    val key = LookoutSiteCache.key(listOf(bounds))
-    val kept =
-        withContext(Dispatchers.IO) { file.takeIf { it.isFile }?.readText() }?.let { LookoutSiteCache.decode(it, key) }
+    val key = LookoutSiteCache.key(terrain.regionBounds())
+    val kept = withContext(Dispatchers.IO) { readOrNull(file) }?.let { LookoutSiteCache.decode(it, key) }
     return kept
         ?: search(kind, bounds, terrain.source()).also { found ->
-            if (found.isNotEmpty()) withContext(Dispatchers.IO) { file.writeText(LookoutSiteCache.encode(key, found)) }
+            if (found.isNotEmpty()) {
+                withContext(Dispatchers.IO) {
+                    try {
+                        file.writeText(LookoutSiteCache.encode(key, found))
+                    } catch (e: IOException) {
+                        Logger.w(e) { "Lookout site cache not written" }
+                    }
+                }
+            }
         }
 }
 

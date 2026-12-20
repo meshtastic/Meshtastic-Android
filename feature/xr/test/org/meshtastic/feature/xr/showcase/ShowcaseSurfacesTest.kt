@@ -92,7 +92,7 @@ class ShowcaseSurfacesTest {
             ShowcaseSurfaces.plan(
                 listOf(
                     wall(0f, -2.5f, width = 3f, height = 2.4f, yaw = PI.toFloat()),
-                    wall(0f, -2f, width = 0.8f, height = 2.4f),
+                    wall(0f, -2f, width = 2.5f, height = 2.4f),
                 ),
             )
         assertEquals(emptyMap(), plan.found)

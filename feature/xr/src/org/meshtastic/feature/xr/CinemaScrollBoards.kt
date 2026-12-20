@@ -27,18 +27,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.xr.runtime.Session
+import co.touchlab.kermit.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoard
 import java.io.File
+import java.io.IOException
 
 /** The anchors in [room]'s `<room>_anchors.json` beside its glb; null when the file is missing or unreadable. */
 internal suspend fun roomAnchors(room: CinemaRoom): CinemaAnchors? = withContext(Dispatchers.IO) {
-    File(room.geometry.parentFile, "${room.name}$ANCHORS_SUFFIX")
-        .takeIf { it.isFile }
-        ?.readText()
-        ?.let(CinemaAnchors::parse)
+    File(room.geometry.parentFile, "${room.name}$ANCHORS_SUFFIX").let(::readOrNull)?.let(CinemaAnchors::parse)
+}
+
+/** [file]'s text; null when it is missing or cannot be read. */
+internal fun readOrNull(file: File): String? = try {
+    file.takeIf { it.isFile }?.readText()
+} catch (e: IOException) {
+    Logger.w(e) { "Unreadable ${file.name}" }
+    null
 }
 
 /**

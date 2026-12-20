@@ -68,4 +68,10 @@ class PassthroughQrTest {
     fun `a label with the disconnect address offers nothing`() {
         assertNull(PassthroughQr.offerFor("meshtastic://meshtastic/connections?address=n"))
     }
+
+    @Test
+    fun `the address is read without the fragment and never from inside it`() {
+        assertEquals(QrOffer.Connect("$label#radio"), PassthroughQr.offerFor("$label#radio"))
+        assertNull(PassthroughQr.offerFor("meshtastic://meshtastic/connections?pin=1#&address=xAA:BB:CC:DD:EE:FF"))
+    }
 }

@@ -62,7 +62,7 @@ object ShowcaseSurfaces {
     const val WALL_REACH = 5f
     const val MIN_DESK_WIDTH = 0.4f
     const val MIN_DESK_DEPTH = 0.3f
-    const val MIN_WALL_WIDTH = 1f
+    const val MIN_WALL_WIDTH = ShowcaseRoomGeometry.RACK_WIDTH
     const val EDGE_MARGIN = 0.05f
     const val WALL_STANDOFF = 0.01f
     private const val RACK_TOP_HEIGHT = 2.2f

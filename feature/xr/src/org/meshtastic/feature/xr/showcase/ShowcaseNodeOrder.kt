@@ -34,8 +34,8 @@ object ShowcaseNodeOrder {
         .take(limit)
 
     /** What [ShowcaseLayout] needs from each node. */
-    fun rackNodes(ordered: List<SpatialNodeSnapshot>): List<ShowcaseRackNode> = ordered.map {
-        ShowcaseRackNode(it.id.toInt(), it.isOnline, it.isConnectedRadio)
+    fun rackNodes(ordered: List<SpatialNodeSnapshot>, onlineSince: Int): List<ShowcaseRackNode> = ordered.map {
+        ShowcaseRackNode(it.id.toInt(), it.isOnline && it.lastHeard > onlineSince, it.isConnectedRadio)
     }
 }
 

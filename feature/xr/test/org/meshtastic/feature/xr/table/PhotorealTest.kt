@@ -47,6 +47,13 @@ class PhotorealTest {
         assertEquals("Google; Airbus", Photoreal.glbCopyright(glb))
     }
 
+    @Test
+    fun `json escapes in the copyright are decoded`() {
+        val json = """{"asset":{"copyright":"\u00a9 \"G\" \\ x"}}""".encodeToByteArray()
+        val glb = ByteArray(GLB_HEADER) + littleEndian(json.size) + "JSON".encodeToByteArray() + json
+        assertEquals("\u00a9 \"G\" \\ x", Photoreal.glbCopyright(glb))
+    }
+
     // At 0°N 0°E east is ECEF +y, north +z, up +x. glTF (a+10, 0, -20) is ECEF (a+10, 20, 0): 20 m east, 10 m up.
     @Test
     fun `a tile point at the equator lands east and up on the table`() {

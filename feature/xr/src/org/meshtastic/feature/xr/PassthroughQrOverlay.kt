@@ -57,7 +57,6 @@ import org.meshtastic.feature.xr.table.QrOffer
  * scene understanding; until it is granted a chip asks for it, and asks again after a denial.
  */
 internal object PassthroughQrOverlay : TableOverlay {
-    @OptIn(ExperimentalCoroutinesApi::class)
     @Composable
     override fun parts(): TableOverlayParts {
         val context = LocalContext.current
@@ -77,17 +76,19 @@ internal object PassthroughQrOverlay : TableOverlay {
         }
         val scope = rememberCoroutineScope()
         LaunchedEffect(session, granted) {
-            if (session == null || !granted || !configureForQr(session)) return@LaunchedEffect
-            QrCode.subscribe(session)
-                .flatMapLatest { codes ->
-                    if (codes.isEmpty()) flowOf(emptyList()) else combine(codes.map { it.state }) { it.toList() }
-                }
-                .collect { states ->
+            if (session == null || !granted) return@LaunchedEffect
+            val prior = session.config.qrCodeTracking
+            if (!configureForQr(session, QrCodeTrackingMode.DYNAMIC)) return@LaunchedEffect
+            try {
+                collectCodes(session) { states ->
                     seen = states.filter { it.trackingState == TrackingState.TRACKING }.map { it.data }
                     val (next, still) = PassthroughQr.next(seen, taken)
                     offer = next
                     taken = still
                 }
+            } finally {
+                configureForQr(session, prior)
+            }
         }
         return TableOverlayParts(
             chip = {
@@ -135,8 +136,15 @@ private fun openLink(context: Context, link: String): Boolean {
     }
 }
 
-private fun configureForQr(session: Session): Boolean = try {
-    val config = Config.Builder(session.config).setQrCodeTracking(QrCodeTrackingMode.DYNAMIC).build()
+@OptIn(ExperimentalCoroutinesApi::class)
+private suspend fun collectCodes(session: Session, onStates: (List<QrCode.State>) -> Unit) = QrCode.subscribe(session)
+    .flatMapLatest { codes ->
+        if (codes.isEmpty()) flowOf(emptyList()) else combine(codes.map { it.state }) { it.toList() }
+    }
+    .collect { onStates(it) }
+
+private fun configureForQr(session: Session, mode: QrCodeTrackingMode): Boolean = try {
+    val config = Config.Builder(session.config).setQrCodeTracking(mode).build()
     session.configure(config) is SessionConfigureSuccess
 } catch (_: SecurityException) {
     false

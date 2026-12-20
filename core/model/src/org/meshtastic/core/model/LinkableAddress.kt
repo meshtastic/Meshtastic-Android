@@ -21,6 +21,7 @@ import org.meshtastic.core.model.util.normalizeWebSocketUrl
 private val BLE_ADDRESS = Regex("[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}")
 
 // The forms `parseTcpRadioAddress` splits: `host`, `host:port`, or a bracketed IPv6 literal with an optional port.
+private const val MAX_PORT = 65535
 private val TCP_ADDRESS = Regex("""(\[[0-9A-Za-z:.%_]+\]|[^\s:\[\]]+)(:\d{1,5})?""")
 
 /**
@@ -35,7 +36,10 @@ fun isLinkableAddress(address: String, virtualAllowed: Boolean = true): Boolean 
 
         InterfaceId.NOP -> rest.isEmpty()
 
-        InterfaceId.TCP -> TCP_ADDRESS.matches(rest)
+        InterfaceId.TCP ->
+            TCP_ADDRESS.matchEntire(rest)?.groupValues?.get(2)?.let {
+                it.isEmpty() || it.drop(1).toInt() in 1..MAX_PORT
+            } == true
 
         InterfaceId.WEBSOCKET -> normalizeWebSocketUrl(rest) != null
 

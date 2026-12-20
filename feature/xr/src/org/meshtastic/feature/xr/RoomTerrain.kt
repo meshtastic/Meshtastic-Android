@@ -35,6 +35,9 @@ internal class RoomTerrain(private val http: HttpClient, private val regions: su
     suspend fun source(): ElevationTileSource =
         MapterhornTileSource(MapterhornElevationTiles(http, mapterhornTileCache(), regions()))
 
+    /** Each downloaded region's box. */
+    suspend fun regionBounds(): List<GeoBounds> = regions().map { it.bounds }
+
     /** The box round every downloaded region; null with none. */
     suspend fun bounds(): GeoBounds? = regions()
         .map { it.bounds }

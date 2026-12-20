@@ -20,10 +20,12 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -50,6 +52,7 @@ import org.meshtastic.proto.PortNum
 import org.meshtastic.proto.Telemetry
 import org.meshtastic.sdk.ConnectionState
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.seconds
 
 /** Feeds the cinema's wall boards: the widgets' tracker and telemetry states, and the stored trace routes. */
 @SingleIn(AppScope::class)
@@ -74,7 +77,7 @@ class CinemaBoardsHost(
                 .map { cinemaBoardNodes(focusNodeNum, it.ourNode?.num, it.nodes.values).telemetry }
                 .distinctUntilChanged()
                 .flatMapLatest { num -> num?.let(::telemetryOf) ?: flowOf(emptyList()) }
-        return combine(inputs, history, traceRoutes()) { input, telemetry, (responses, requests) ->
+        return combine(inputs, history, traceRoutes(), ticks()) { input, telemetry, (responses, requests), _ ->
             val chosen = cinemaBoardNodes(focusNodeNum, input.ourNode?.num, input.nodes.values)
             CinemaBoardsSnapshot(
                 tracker =
@@ -109,6 +112,14 @@ class CinemaBoardsHost(
         ::BoardInputs,
     )
 
+    // The boards' staleness and AQI lapse are read from the clock, so they recompute as readings age.
+    private fun ticks(): Flow<Unit> = flow {
+        while (true) {
+            emit(Unit)
+            delay(BOARD_TICK)
+        }
+    }
+
     private fun telemetryOf(nodeNum: Int): Flow<List<Telemetry>> =
         meshLogRepository.getTelemetryFrom(nodeNum).onStart { emit(emptyList()) }
 
@@ -118,7 +129,10 @@ class CinemaBoardsHost(
             .getLogsOnPort(PortNum.TRACEROUTE_APP, nowMillis - REQUEST_WINDOW.inWholeMilliseconds)
             .onStart { emit(emptyList()) },
     ) { responses, requests ->
-        responses to requests
+        responses to
+            requests.filter {
+                it.fromNum == MeshLog.NODE_NUM_LOCAL && it.fromRadio.packet?.decoded?.want_response == true
+            }
     }
 
     private data class BoardInputs(
@@ -134,5 +148,6 @@ class CinemaBoardsHost(
 
         /** How far back a request is matched to its response for the round trip; older responses read as observed. */
         val REQUEST_WINDOW = 7.days
+        val BOARD_TICK = 30.seconds
     }
 }

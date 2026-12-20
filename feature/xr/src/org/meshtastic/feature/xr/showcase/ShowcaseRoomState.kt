@@ -27,6 +27,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.math.IntSize2d
 import androidx.xr.runtime.math.Pose
@@ -42,6 +43,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.meshtastic.core.model.util.onlineTimeThreshold
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import org.meshtastic.feature.node.showcase.ShowcaseAnchor
 import org.meshtastic.feature.node.showcase.ShowcaseAnchors
@@ -78,7 +80,13 @@ internal class ShowcaseRoom(
 @Composable
 internal fun rememberShowcaseRoom(session: Session, grant: SceneUnderstandingGrant, attempt: Int): ShowcaseRoom? {
     var room by remember { mutableStateOf<ShowcaseRoom?>(null) }
-    LaunchedEffect(session, attempt) {
+    var granted by remember { mutableStateOf(grant.granted) }
+    // A grant from the settings page arrives while the app is paused.
+    LifecycleResumeEffect(grant) {
+        granted = grant.granted
+        onPauseOrDispose {}
+    }
+    LaunchedEffect(session, attempt, granted) {
         val start = Pose(Vector3(0f, -ShowcaseRoomGeometry.SEATED_EYE.y, 0f))
         val root = Entity.create(session, "showcase", start, session.scene.activitySpace)
         var fallback: Fallback? = null
@@ -127,9 +135,9 @@ internal fun rememberShowcaseRack(room: ShowcaseRoom, nodes: List<SpatialNodeSna
     val layout = remember(pose) { ShowcaseLayout(ShowcaseRackGrid.forRoom(pose)) }
     var revision by remember { mutableIntStateOf(0) }
     LaunchedEffect(layout, nodes) {
-        val ordered = ShowcaseNodeOrder.rackNodes(ShowcaseNodeOrder.order(nodes))
+        val ordered = ShowcaseNodeOrder.order(nodes)
         while (true) {
-            layout.update(ordered, Clock.System.now())
+            layout.update(ShowcaseNodeOrder.rackNodes(ordered, onlineTimeThreshold()), Clock.System.now())
             revision++
             delay(RACK_TICK)
         }
