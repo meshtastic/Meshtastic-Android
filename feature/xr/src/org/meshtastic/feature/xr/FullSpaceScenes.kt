@@ -47,5 +47,6 @@ private fun TerrainMapScene(inputs: SpatialShellInputs, state: FullSpaceState) {
         onTable = { state.table = it },
         // Made-up nodes have no reports.
         meshLinks = if (made == null) inputs.meshLinks else emptyList(),
+        cards = if (made == null) inputs.cards else null,
     )
 }

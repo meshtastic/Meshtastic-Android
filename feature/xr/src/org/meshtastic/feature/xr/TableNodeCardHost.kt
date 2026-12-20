@@ -50,7 +50,7 @@ import org.meshtastic.feature.xr.table.pinchedZoom
  * What the app hands the table's node card and route picker: the card of a node by id, the [routes] to pick from, which
  * one is drawn, and where a pick or an open goes.
  */
-internal class TableCardSource(
+class TableCardSource(
     val cardFor: (Long) -> SpatialNodeCard?,
     val units: MeasurementSystem,
     val routes: List<SpatialRouteEntry>,

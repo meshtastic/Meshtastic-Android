@@ -18,10 +18,13 @@ package org.meshtastic.feature.xr.table
 
 import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.map.terrain.spatial.SpatialBearingMarkers
+import org.meshtastic.feature.map.terrain.spatial.SpatialModelTransform
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import org.meshtastic.feature.map.terrain.spatial.SpatialZoom
 import org.meshtastic.feature.xr.TablePointer
+import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.sin
 
 /** The node nearest a tap at [at], if one lies within [reachMeters] of it; a tap on open ground picks nothing. */
 internal fun nodeAtTap(nodes: List<SpatialNodeSnapshot>, at: LatLon, reachMeters: Double): SpatialNodeSnapshot? = nodes
@@ -82,4 +85,43 @@ internal class TablePinch {
         val (a, b) = held.values.toList()
         return hypot(a.first - b.first, a.second - b.second)
     }
+}
+
+/**
+ * The place under a point at [x], [z] on the plate, which does not turn, with the wheel the ground sits on turned [yaw]
+ * radians; null off the ground's round map.
+ */
+internal fun groundAt(transform: SpatialModelTransform, x: Float, z: Float, yaw: Float): LatLon? {
+    // The wheel's yaw about +y carries a ground point to the plate; turning back by -yaw undoes it.
+    val c = cos(yaw)
+    val s = sin(yaw)
+    val groundX = x * c - z * s
+    val groundZ = x * s + z * c
+    val radius = transform.diskRadius
+    if (groundX * groundX + groundZ * groundZ > radius * radius) return null
+    return transform.coordinate(groundX, groundZ)
+}
+
+/** Turns each hand's pointer on the plate into taps: a pinch let go within [slop] of where it went down. */
+internal class TableTaps(private val slop: Float) {
+    private val downs = mutableMapOf<Int, Pair<Float, Float>>()
+
+    /** Takes one hand's [pointer] and gives the plate point it tapped, if it ended a tap. */
+    fun on(pointer: TablePointer): Pair<Float, Float>? = when (pointer.action) {
+        TablePointer.Action.Down -> {
+            downs[pointer.hand] = pointer.x to pointer.z
+            null
+        }
+
+        TablePointer.Action.Move -> {
+            // A hand that strays past the slop is turning the wheel, so letting go there is no tap.
+            if (downs[pointer.hand]?.let { !within(it, pointer) } == true) downs.remove(pointer.hand)
+            null
+        }
+
+        TablePointer.Action.Up -> downs.remove(pointer.hand)?.takeIf { within(it, pointer) }
+    }
+
+    private fun within(down: Pair<Float, Float>, pointer: TablePointer) =
+        hypot(down.first - pointer.x, down.second - pointer.z) <= slop
 }

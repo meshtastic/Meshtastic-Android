@@ -19,11 +19,16 @@ package org.meshtastic.app.xr
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import dev.zacsweers.metrox.viewmodel.metroViewModel
+import org.meshtastic.core.common.util.CommonUri
+import org.meshtastic.core.navigation.DEEP_LINK_BASE_URI
+import org.meshtastic.core.ui.viewmodel.UIViewModel
 import org.meshtastic.feature.map.tiles.MapTileCatalogue
 import org.meshtastic.feature.map.tiles.attributionPlainText
 import org.meshtastic.feature.xr.SpatialShell
 import org.meshtastic.feature.xr.SpatialShellInputs
+import org.meshtastic.feature.xr.TableCardSource
 import org.meshtastic.feature.xr.TerrainImagery
 
 /** The 2D map's raster basemaps, satellite first: it reads best on a relief model. */
@@ -41,7 +46,11 @@ private val terrainImagery: List<TerrainImagery> =
         }
 
 @Composable
-fun AppSpatialShell(viewModel: SpatialShellViewModel = metroViewModel(), content: @Composable () -> Unit) {
+fun AppSpatialShell(
+    viewModel: SpatialShellViewModel = metroViewModel(),
+    uiViewModel: UIViewModel = metroViewModel(),
+    content: @Composable () -> Unit,
+) {
     val snapshots by viewModel.snapshots.collectAsState()
     val waypoints by viewModel.waypoints.collectAsState()
     val route by viewModel.route.collectAsState()
@@ -63,6 +72,28 @@ fun AppSpatialShell(viewModel: SpatialShellViewModel = metroViewModel(), content
             frequencyMHz = frequencyMHz,
             unreadMessages = unreadMessages,
             meshLinks = meshLinks,
+            cards = tableCards(viewModel, uiViewModel),
         )
     SpatialShell(inputs, content = content)
+}
+
+/** The table's node cards and trace route picker; opening a node goes to its detail screen in the panel. */
+@Composable
+private fun tableCards(viewModel: SpatialShellViewModel, uiViewModel: UIViewModel): TableCardSource {
+    val cards by viewModel.nodeCards.collectAsState()
+    val units by viewModel.units.collectAsState()
+    val routes by viewModel.routes.collectAsState()
+    val selectedRouteId by viewModel.selectedRouteId.collectAsState()
+    val route by viewModel.route.collectAsState()
+    return remember(cards, units, routes, selectedRouteId, route) {
+        TableCardSource(
+            cardFor = cards::get,
+            units = units,
+            routes = routes,
+            selectedRouteId = selectedRouteId,
+            routeShown = route != null,
+            onPickRoute = viewModel::pickRoute,
+            onOpenNode = { uiViewModel.handleDeepLink(CommonUri.parse("$DEEP_LINK_BASE_URI/nodes/$it")) },
+        )
+    }
 }
