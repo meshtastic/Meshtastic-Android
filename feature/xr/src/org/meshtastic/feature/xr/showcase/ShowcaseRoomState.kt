@@ -46,11 +46,11 @@ import kotlinx.coroutines.launch
 import org.meshtastic.core.model.util.onlineTimeThreshold
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.NANOS_PER_SECOND
-import org.meshtastic.feature.node.showcase.ShowcaseAnchor
-import org.meshtastic.feature.node.showcase.ShowcaseAnchors
-import org.meshtastic.feature.node.showcase.ShowcaseLayout
-import org.meshtastic.feature.node.showcase.ShowcaseRackGrid
-import org.meshtastic.feature.node.showcase.ShowcaseRoomGeometry
+import org.meshtastic.core.ui.showcase.ShowcaseAnchor
+import org.meshtastic.core.ui.showcase.ShowcaseAnchors
+import org.meshtastic.core.ui.showcase.ShowcaseLayout
+import org.meshtastic.core.ui.showcase.ShowcaseRackGrid
+import org.meshtastic.core.ui.showcase.ShowcaseRoomGeometry
 import org.meshtastic.feature.xr.SceneUnderstandingGrant
 import org.meshtastic.feature.xr.TableTrafficSource
 import org.meshtastic.feature.xr.createMesh

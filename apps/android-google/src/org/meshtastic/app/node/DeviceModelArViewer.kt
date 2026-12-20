@@ -132,12 +132,12 @@ import org.meshtastic.core.ui.icon.Info
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.PhotoCamera
 import org.meshtastic.core.ui.util.DeviceModelArViewer
-import org.meshtastic.feature.node.component.BananaToggle
+import org.meshtastic.core.ui.devicemodel.BananaToggle
 import org.meshtastic.feature.node.component.DeviceScreenNode
-import org.meshtastic.feature.node.model.BananaForScale
-import org.meshtastic.feature.node.model.GlbBounds
-import org.meshtastic.feature.node.model.RestPose
-import org.meshtastic.feature.node.model.facingYawDegrees
+import org.meshtastic.core.ui.devicemodel.BananaForScale
+import org.meshtastic.core.ui.devicemodel.GlbBounds
+import org.meshtastic.core.ui.devicemodel.RestPose
+import org.meshtastic.core.ui.devicemodel.facingYawDegrees
 import org.meshtastic.feature.xr.spatialDeviceModelViewer
 import org.meshtastic.sdk.DisplayImage
 import java.nio.ByteBuffer

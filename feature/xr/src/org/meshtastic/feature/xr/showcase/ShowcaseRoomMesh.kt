@@ -16,10 +16,10 @@
  */
 package org.meshtastic.feature.xr.showcase
 
-import org.meshtastic.feature.node.showcase.ShowcaseAnchor
-import org.meshtastic.feature.node.showcase.ShowcaseAnchors
-import org.meshtastic.feature.node.showcase.ShowcaseRoomGeometry
-import org.meshtastic.feature.node.showcase.ShowcaseVec3
+import org.meshtastic.core.ui.showcase.ShowcaseAnchor
+import org.meshtastic.core.ui.showcase.ShowcaseAnchors
+import org.meshtastic.core.ui.showcase.ShowcaseRoomGeometry
+import org.meshtastic.core.ui.showcase.ShowcaseVec3
 import org.meshtastic.feature.xr.MeshAccumulator
 import org.meshtastic.feature.xr.Rgb
 import org.meshtastic.feature.xr.TerrainMeshData

@@ -17,11 +17,11 @@
 package org.meshtastic.feature.xr.showcase
 
 import org.meshtastic.feature.map.terrain.spatial.Quat
-import org.meshtastic.feature.node.showcase.ShowcaseAnchor
-import org.meshtastic.feature.node.showcase.ShowcasePose
-import org.meshtastic.feature.node.showcase.ShowcaseRoomGeometry
-import org.meshtastic.feature.node.showcase.ShowcaseRotation
-import org.meshtastic.feature.node.showcase.ShowcaseVec3
+import org.meshtastic.core.ui.showcase.ShowcaseAnchor
+import org.meshtastic.core.ui.showcase.ShowcasePose
+import org.meshtastic.core.ui.showcase.ShowcaseRoomGeometry
+import org.meshtastic.core.ui.showcase.ShowcaseRotation
+import org.meshtastic.core.ui.showcase.ShowcaseVec3
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos

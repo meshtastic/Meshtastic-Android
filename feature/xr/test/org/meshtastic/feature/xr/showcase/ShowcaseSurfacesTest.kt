@@ -16,8 +16,8 @@
  */
 package org.meshtastic.feature.xr.showcase
 
-import org.meshtastic.feature.node.showcase.ShowcaseAnchor
-import org.meshtastic.feature.node.showcase.ShowcaseVec3
+import org.meshtastic.core.ui.showcase.ShowcaseAnchor
+import org.meshtastic.core.ui.showcase.ShowcaseVec3
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.test.Test

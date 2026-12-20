@@ -17,7 +17,7 @@
 package org.meshtastic.feature.xr.showcase
 
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
-import org.meshtastic.feature.node.showcase.ShowcaseRackNode
+import org.meshtastic.core.ui.showcase.ShowcaseRackNode
 
 /** The rack's order: the connected radio, then favorites, then the most recently heard, at most [LIMIT] nodes. */
 object ShowcaseNodeOrder {

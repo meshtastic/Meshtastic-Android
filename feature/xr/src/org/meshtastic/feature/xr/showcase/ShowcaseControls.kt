@@ -63,8 +63,8 @@ import org.meshtastic.core.resources.xr_showcase_title
 import org.meshtastic.core.ui.icon.KeyboardArrowLeft
 import org.meshtastic.core.ui.icon.KeyboardArrowRight
 import org.meshtastic.core.ui.icon.MeshtasticIcons
-import org.meshtastic.feature.node.showcase.ShowcaseModelCard
-import org.meshtastic.feature.node.showcase.ShowcaseModelCardState
+import org.meshtastic.core.ui.showcase.ShowcaseModelCard
+import org.meshtastic.core.ui.showcase.ShowcaseModelCardState
 
 /** The node picked on the rack, as its card shows it. */
 internal data class ShowcaseNodeCard(val id: Long, val name: String, val isOnline: Boolean)

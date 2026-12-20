@@ -86,11 +86,11 @@ import org.meshtastic.core.ui.input.toDevicePixel
 import org.meshtastic.core.ui.input.userPressIsButton
 import org.meshtastic.core.ui.util.DeviceModelArViewer
 import org.meshtastic.feature.map.terrain.cinema.CinemaModelStandLayout
-import org.meshtastic.feature.node.component.BananaToggle
-import org.meshtastic.feature.node.component.chirpyTaps
-import org.meshtastic.feature.node.component.toBitmap
-import org.meshtastic.feature.node.model.BananaForScale
-import org.meshtastic.feature.node.model.GlbBounds
+import org.meshtastic.core.ui.devicemodel.BananaToggle
+import org.meshtastic.core.ui.devicemodel.chirpyTaps
+import org.meshtastic.core.ui.devicemodel.toBitmap
+import org.meshtastic.core.ui.devicemodel.BananaForScale
+import org.meshtastic.core.ui.devicemodel.GlbBounds
 import org.meshtastic.feature.xr.scene.holdGltfUntilCancelled
 import org.meshtastic.feature.xr.scene.loadGltfOrNull
 import org.meshtastic.feature.xr.scene.releaseEntity
