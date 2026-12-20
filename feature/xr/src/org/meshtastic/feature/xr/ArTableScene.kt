@@ -268,8 +268,10 @@ private fun ARSceneScope.TableContent(
                     Chips(overlay, cameraNode)
                     Cards(overlay, models, cameraNode, state.tableMeters)
                     if (models.comets.size == overlay.flight.comets.size) {
-                        overlay.flight.comets.forEachIndexed { i, comet ->
-                            CometNode(models.comets[i]) { comet.node = it }
+                        key(overlay.flight, models.comets) {
+                            overlay.flight.comets.forEachIndexed { i, comet ->
+                                CometNode(models.comets[i]) { comet.node = it }
+                            }
                         }
                     }
                 }

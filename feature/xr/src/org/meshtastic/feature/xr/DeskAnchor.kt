@@ -220,6 +220,8 @@ class DeskAnchor(
                 record = uuid?.let { SpatialAnchorRecord(it.toString(), nowMillis()) }
                 prefs.setTableAnchor(record)
             }
+            // Lifted while it persisted: a later drop off any table forgets the anchor this one just stored.
+            if (anchor != null && space == null) liftedFrom = record
             anchor != null
         }
     }

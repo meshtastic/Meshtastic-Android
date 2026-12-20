@@ -141,6 +141,7 @@ private fun DeskBinding(stage: TableStage, desk: DeskState, grant: SceneUndersta
             anchor.dispose()
             desk.anchor = null
             desk.started = false
+            desk.pendingDrop = false
             desk.refresh()
         }
     }
