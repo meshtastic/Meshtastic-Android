@@ -47,7 +47,6 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialPulse
 import org.meshtastic.feature.map.terrain.spatial.SpatialTraffic
 import org.meshtastic.feature.map.terrain.spatial.SpatialTrafficScene
 import org.meshtastic.feature.map.terrain.spatial.Vec3
-import java.io.File
 import org.meshtastic.core.common.util.ioDispatcher
 
 /** A packet the radio heard live, with where its sender and the connected radio stand when they have positions. */
@@ -129,9 +128,9 @@ private fun TrafficEntities(feed: TableTrafficFeed, stage: TableStage?, ground: 
         val table = stage ?: return@LaunchedEffect
         val land = ground ?: return@LaunchedEffect
         val dots = TrafficDots.create(session, table)
-        val engine = SpatialAudioEngine(session)
+        var shared: SpatialAudioEngine? = null
         try {
-            engine.load(File(cacheDir, "xr-cues"), ioDispatcher)
+            val engine = SessionAudio.acquire(session, cacheDir, ioDispatcher).also { shared = it }
             val pins = TrafficPins {
                 if (land.circle.contains(it)) land.geometry.surfacePosition(it, PULSE_LIFT) else null
             }
@@ -162,7 +161,7 @@ private fun TrafficEntities(feed: TableTrafficFeed, stage: TableStage?, ground: 
                 }
             }
         } finally {
-            engine.close()
+            shared?.let(SessionAudio::release)
             dots.close()
         }
     }
