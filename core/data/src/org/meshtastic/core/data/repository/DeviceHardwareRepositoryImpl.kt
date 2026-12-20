@@ -130,7 +130,11 @@ class DeviceHardwareRepositoryImpl(
     private val resolved = ResolvedHardwareCache()
 
     private val refresher =
-        SingleFlightRefresher(dispatchers.io, "DeviceHardwareRepository") {
+        SingleFlightRefresher(
+            dispatchers.io,
+            "DeviceHardwareRepository",
+            isRefreshNeeded = { refreshGate.shouldRefresh(nowMillis, forceRefresh = false, cacheNeedsRefresh = true) },
+        ) {
             try {
                 refreshGate.recordAttempt(nowMillis)
                 Logger.d { "DeviceHardwareRepository: fetching from remote API" }
@@ -192,7 +196,7 @@ class DeviceHardwareRepositoryImpl(
             var entities = lookupEntities(hwModel, target)
             val cacheNeedsRefresh = entities.isEmpty() || entities.any { it.isStale() }
             if (refreshGate.shouldRefresh(nowMillis, forceRefresh, cacheNeedsRefresh)) {
-                refresher.refresh(maxWaitMs = NETWORK_REFRESH_TIMEOUT_MS)
+                refresher.refresh(maxWaitMs = NETWORK_REFRESH_TIMEOUT_MS, force = forceRefresh)
                 generation = resolved.generation
                 database = localDataSource.currentDatabase()
                 entities = lookupEntities(hwModel, target)

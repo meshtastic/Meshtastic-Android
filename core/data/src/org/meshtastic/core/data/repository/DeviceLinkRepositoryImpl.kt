@@ -72,8 +72,12 @@ class DeviceLinkRepositoryImpl(
 
     /** Single-flights stale-triggered refreshes; the TTL is re-checked inside so late joiners don't re-fetch. */
     private val staleRefresher =
-        SingleFlightRefresher(dispatchers.io, "DeviceLinkRepository") {
-            if (nowMillis - lastRefreshMillis > CACHE_EXPIRATION_TIME_MS) reconcile()
+        SingleFlightRefresher(
+            dispatchers.io,
+            "DeviceLinkRepository",
+            isRefreshNeeded = { nowMillis - lastRefreshMillis > CACHE_EXPIRATION_TIME_MS },
+        ) {
+            reconcile()
         }
 
     override suspend fun ensureImported() {
