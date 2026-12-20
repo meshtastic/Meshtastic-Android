@@ -24,7 +24,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.withFrameNanos
 import androidx.xr.compose.platform.LocalSession
 import androidx.xr.runtime.Session
@@ -73,13 +72,13 @@ internal fun ChirpyCompanion(unreadMessages: UnreadMessages?) {
             val motion = ValueAnimator.areAnimatorsEnabled()
             val cues = ChirpyDirector(placed, motion).also { director = it }
             val waved = chirpyClip(ChirpyEvent.FullSpaceOpened, cues.names)?.let(cues::play) == true
-            val startMs = withFrameMillis { it }
+            val startMs = chirpyNowMs()
             val keeper = ChirpyMoodKeeper(ChirpyMood(lastClipMs = startMs.takeIf { waved }))
             val repos = graphAccessor<FeatureXrAccessors>()
             val sources = ChirpyMoodSources.of(repos.serviceRepository, repos.nodeRepository, snapshotFlow { unread })
             launch {
                 chirpyMoodEvents(sources).collect { event ->
-                    keeper.react(event, withFrameMillis { it })?.clip?.let(cues::play)
+                    keeper.react(event, chirpyNowMs())?.clip?.let(cues::play)
                 }
             }
             guardFace { ChirpyFacePoser(placed).run(motion, keeper) }
@@ -91,7 +90,7 @@ internal fun ChirpyCompanion(unreadMessages: UnreadMessages?) {
     }
 }
 
-/** Holds Chirpy's mood; every time is the frame clock's, so holds and events agree. */
+/** Holds Chirpy's mood; every time comes from [chirpyNowMs], so holds and events agree. */
 private class ChirpyMoodKeeper(private var mood: ChirpyMood) {
     /** Bumped on every event, so a still face wakes for it. */
     val changes = MutableStateFlow(0)
@@ -136,14 +135,15 @@ private class ChirpyFacePoser(entity: GltfModelEntity) {
                 blinkAt = t
                 nextBlink = t + BLINK_MIN_GAP_S + Random.nextFloat() * BLINK_SPREAD_S
             }
-            val face = keeper.expressionAt(nanos / NANOS_PER_MILLI)
+            val face = keeper.expressionAt(chirpyNowMs())
             show(chirpyFace(face, chirpyBlink(t, blinkAt), chirpyLook(t), t, frame))
         }
     }
 
     private suspend fun still(keeper: ChirpyMoodKeeper): Nothing {
         while (true) {
-            val now = withFrameMillis { it }
+            withFrameNanos {}
+            val now = chirpyNowMs()
             val seen = keeper.changes.value
             show(chirpyFace(keeper.expressionAt(now), 0f, 0f, 0f, frame))
             val wait = keeper.holdEndsAt()?.let { (it - now).coerceAtLeast(1L) } ?: Long.MAX_VALUE
@@ -201,10 +201,14 @@ private class ChirpyDirector(entity: GltfModelEntity, private val animate: Boole
      * stopping it mid-clip would leave its nodes off rest; nothing plays with animations removed.
      */
     fun play(name: String): Boolean {
-        val clip = clips[name]?.takeIf { animate && it !== idle && oneShot == null } ?: return false
+        val busy = oneShot?.first?.animationState == GltfAnimation.AnimationState.PLAYING
+        val clip = clips[name]?.takeIf { animate && it !== idle && !busy } ?: return false
+        clearOneShot()
+        var played = false
         val listener =
             Consumer<GltfAnimation.AnimationState> {
-                if (it == GltfAnimation.AnimationState.STOPPED) {
+                if (it == GltfAnimation.AnimationState.PLAYING) played = true
+                if (it == GltfAnimation.AnimationState.STOPPED && played) {
                     clearOneShot()
                     playIdle()
                 }
@@ -232,6 +236,9 @@ private class ChirpyDirector(entity: GltfModelEntity, private val animate: Boole
         main.removeCallbacksAndMessages(null)
     }
 }
+
+/** Monotonic milliseconds read without suspending, so stamping a mesh event never waits for a frame. */
+private fun chirpyNowMs(): Long = System.nanoTime() / NANOS_PER_MILLI
 
 private suspend fun loadChirpy(session: Session): GltfModel? = runCatching {
     GltfModel.create(session, Res.readBytes(CHIRPY_MODEL), CHIRPY_MODEL)

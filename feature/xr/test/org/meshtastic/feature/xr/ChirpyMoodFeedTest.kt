@@ -74,7 +74,10 @@ class ChirpyMoodFeedTest {
         battery.value = 50
         battery.value = 15
         nodeCount.value = 6
-        assertEquals(listOf(ChirpyMoodEvent.LOW_BATTERY, ChirpyMoodEvent.NODE_JOINED), events)
+        assertEquals(
+            listOf(ChirpyMoodEvent.BATTERY_OK, ChirpyMoodEvent.LOW_BATTERY, ChirpyMoodEvent.NODE_JOINED),
+            events,
+        )
     }
 
     @Test
@@ -103,6 +106,15 @@ class ChirpyMoodFeedTest {
         connection.value = ConnectionState.Disconnected
         nodeCount.value = 41
         assertEquals(listOf(ChirpyMoodEvent.CONNECTION_LOST), events)
+    }
+
+    @Test
+    fun `the battery climbing out of the low range is OK`() = runTest(timeout = 10.seconds) {
+        battery.value = 50
+        val events = collected()
+        battery.value = 15
+        battery.value = 60
+        assertEquals(listOf(ChirpyMoodEvent.LOW_BATTERY, ChirpyMoodEvent.BATTERY_OK), events)
     }
 
     private companion object {

@@ -22,6 +22,7 @@ import org.meshtastic.feature.xr.ChirpyExpression.NEUTRAL
 import org.meshtastic.feature.xr.ChirpyExpression.SLEEPY
 import org.meshtastic.feature.xr.ChirpyExpression.SURPRISED
 import org.meshtastic.feature.xr.ChirpyMoodEvent.ALERT
+import org.meshtastic.feature.xr.ChirpyMoodEvent.BATTERY_OK
 import org.meshtastic.feature.xr.ChirpyMoodEvent.CONNECTION_LOST
 import org.meshtastic.feature.xr.ChirpyMoodEvent.CONNECTION_RESTORED
 import org.meshtastic.feature.xr.ChirpyMoodEvent.DIRECT_MESSAGE
@@ -101,5 +102,13 @@ class ChirpyMoodTest {
         assertEquals(SLEEPY, shownAt(5_000L))
         mood = mood.settle(5_000L)
         assertEquals(NEUTRAL, shownAt(10_000L))
+    }
+
+    @Test
+    fun `a battery that recovers during a hold no longer shows as low`() {
+        fire(DIRECT_MESSAGE, 0L)
+        assertNull(fire(LOW_BATTERY, 1_000L))
+        assertNull(fire(BATTERY_OK, 2_000L))
+        assertEquals(NEUTRAL, shownAt(5_000L))
     }
 }

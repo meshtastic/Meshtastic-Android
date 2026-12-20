@@ -32,6 +32,7 @@ internal fun reduceChirpyMood(
             when (event) {
                 ChirpyMoodEvent.CONNECTION_LOST -> it.copy(connectionLost = true)
                 ChirpyMoodEvent.CONNECTION_RESTORED -> it.copy(connectionLost = false)
+                ChirpyMoodEvent.BATTERY_OK -> it.copy(lowBatteryPending = false)
                 else -> it
             }
         }
@@ -39,7 +40,8 @@ internal fun reduceChirpyMood(
     val cooling = last != null && nowMs - last < event.cooldownMs
     val releases = event == ChirpyMoodEvent.CONNECTION_RESTORED && mood.holding == ChirpyMoodEvent.CONNECTION_LOST
     val outranked = mood.holding != null && mood.holding.ordinal <= event.ordinal && !releases
-    val pointless = event == ChirpyMoodEvent.CONNECTION_RESTORED && !state.connectionLost
+    val pointless =
+        (event == ChirpyMoodEvent.CONNECTION_RESTORED && !state.connectionLost) || event == ChirpyMoodEvent.BATTERY_OK
     val deferred = event == ChirpyMoodEvent.LOW_BATTERY && outranked && !cooling
     if (cooling || outranked || pointless) {
         return mood.copy(lowBatteryPending = mood.lowBatteryPending || deferred) to null
@@ -114,6 +116,9 @@ internal enum class ChirpyMoodEvent(
     TRACEROUTE_SUCCESS(ChirpyExpression.HAPPY, CHIRPY_WAVE, SHORT_HOLD_MS, SHORT_COOLDOWN_MS),
     CONNECTION_RESTORED(ChirpyExpression.HAPPY, null, SHORT_HOLD_MS, 0L),
     NODE_JOINED(ChirpyExpression.HAPPY, null, SHORT_HOLD_MS, NODE_JOIN_COOLDOWN_MS),
+
+    /** The battery left the low range: shows nothing, only cancels a low battery still waiting to show. */
+    BATTERY_OK(ChirpyExpression.NEUTRAL, null, 0L, 0L),
 }
 
 internal const val CHIRPY_CLIP_GAP_MS = 20_000L

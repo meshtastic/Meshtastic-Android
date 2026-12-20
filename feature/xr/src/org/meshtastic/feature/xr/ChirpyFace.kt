@@ -134,8 +134,9 @@ private fun eyes(
 }
 
 /**
- * The mouth line's curve depth follows the vtuber's curve over the resting one, capped at [MOUTH_DEPTH_MAX] so the
- * stroke does not thicken much; a smile also widens as the vtuber's does, and a frown is the line turned over.
+ * The mouth line's curve depth follows the vtuber's curve over the resting one, capped at the design's
+ * [MOUTH_DEPTH_MAX] so the stroke does not thicken much; a smile widens to the design's [SMILE_WIDTH], and a frown is
+ * the line turned over.
  */
 private fun mouth(expression: ChirpyExpression, gx: Float, into: MutableMap<String, FacePose>) {
     into[MOUTH_LINE] =
@@ -185,9 +186,9 @@ private const val HEART_RATE = 8f
 private const val REST_CURVE = 0.02f
 private const val SMILE_CURVE = 0.045f
 private const val FROWN_CURVE = -0.03f
-private const val MOUTH_DEPTH_MAX = 1.5f
 
-/** The vtuber's mouth width at full smile over its resting width: (0.08 + 0.03) / 0.08. */
+/** Design values: how deep the mouth curve may scale, and how wide a smile is against the resting mouth. */
+private const val MOUTH_DEPTH_MAX = 1.5f
 private const val SMILE_WIDTH = 1.375f
 private const val ZZZ_RATE = 0.6f
 private const val ZZZ_DRIFT_X = 20f * FACE_W / FACE_PIXELS_ACROSS

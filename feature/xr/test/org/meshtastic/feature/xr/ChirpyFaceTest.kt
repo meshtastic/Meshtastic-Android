@@ -53,7 +53,7 @@ class ChirpyFaceTest {
         val happy = face(ChirpyExpression.HAPPY)
         assertEquals(FACE_NODES.toSet(), happy.keys)
         assertEquals(setOf("EyeArcL", "EyeArcR", "BrowL", "BrowR", "MouthLine"), shown(happy))
-        // The smile's 0.045H curve capped at 1.5 deep, and the vtuber's full-smile width (0.08 + 0.03) / 0.08.
+        // Design values: the smile's depth capped at 1.5 and its width 1.375 of the resting mouth.
         assertEquals(1.5f, happy.getValue("MouthLine").sy, 1e-6f)
         assertEquals(1.375f, happy.getValue("MouthLine").sx, 1e-6f)
         assertEquals(

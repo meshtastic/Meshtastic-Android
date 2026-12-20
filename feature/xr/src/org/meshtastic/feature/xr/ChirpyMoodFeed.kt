@@ -16,8 +16,11 @@
  */
 package org.meshtastic.feature.xr
 
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.buffer
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.drop
@@ -41,14 +44,14 @@ import org.meshtastic.sdk.ConnectionState
 internal fun chirpyMoodEvents(sources: ChirpyMoodSources): Flow<ChirpyMoodEvent> {
     val unreadCues = UnreadCueTracker()
     return merge(
-        sources.packets.mapNotNull { textEvent(it, sources.myNodeNum()) },
-        sources.unread.mapNotNull { if (unreadCues.cue(it) != null) ChirpyMoodEvent.MESSAGE else null },
+        sources.packets.buffer(PACKET_BUFFER, BufferOverflow.DROP_OLDEST).mapNotNull {
+            textEvent(it, sources.myNodeNum())
+        },
+        sources.unread.conflate().mapNotNull { if (unreadCues.cue(it) != null) ChirpyMoodEvent.MESSAGE else null },
         sources.connection.mapNotNull(::linked).distinctUntilChanged().edges(::linkEvent).filterNotNull(),
-        sources.batteryLevel
-            .map { it in LOW_BATTERY_PERCENTS }
-            .edges { before, now -> if (before == false && now) ChirpyMoodEvent.LOW_BATTERY else null }
-            .filterNotNull(),
+        sources.batteryLevel.conflate().map { it in LOW_BATTERY_PERCENTS }.edges(::batteryEvent).filterNotNull(),
         sources.nodeCount
+            .conflate()
             .edges { before, now -> before != null && before > 0 && now > before }
             .mapNotNull {
                 val connected = sources.connection.value == ConnectionState.Connected
@@ -97,6 +100,13 @@ private fun textEvent(packet: MeshPacket, myNodeNum: Int?): ChirpyMoodEvent? {
     }
 }
 
+/** Low when the battery drops into the low range and OK when it climbs back out; nothing for the first value. */
+private fun batteryEvent(before: Boolean?, now: Boolean): ChirpyMoodEvent? = when {
+    before == false && now -> ChirpyMoodEvent.LOW_BATTERY
+    before == true && !now -> ChirpyMoodEvent.BATTERY_OK
+    else -> null
+}
+
 /** Lost when the link drops or is already down at the start; restored when it comes back after that. */
 private fun linkEvent(before: Boolean?, now: Boolean): ChirpyMoodEvent? = when {
     !now -> ChirpyMoodEvent.CONNECTION_LOST
@@ -123,4 +133,5 @@ private fun <T, R> Flow<T>.edges(edge: (T?, T) -> R): Flow<R> =
     runningFold<T, Pair<T?, T>?>(null) { last, now -> last?.second to now }.filterNotNull().map { (a, b) -> edge(a, b) }
 
 private const val BELL: Byte = 7
+private const val PACKET_BUFFER = 64
 private val LOW_BATTERY_PERCENTS = 1..20
