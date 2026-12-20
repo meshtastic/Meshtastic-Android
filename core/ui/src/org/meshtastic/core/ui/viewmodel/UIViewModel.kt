@@ -76,7 +76,6 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.client_notification
 import org.meshtastic.core.resources.compromised_keys
 import org.meshtastic.core.resources.getStringSuspend
-import org.meshtastic.core.resources.import_pending_channels_connect
 import org.meshtastic.core.resources.import_pending_contact_connect
 import org.meshtastic.core.ui.component.ScrollToTopEvent
 import org.meshtastic.core.ui.util.AlertManager
@@ -367,7 +366,6 @@ class UIViewModel(
 
     fun setRequestChannelSet(channelSet: ChannelSet?) {
         pendingRequests.setChannelSet(channelSet)
-        if (channelSet != null) notifyImportPendingIfNotConnected(Res.string.import_pending_channels_connect)
     }
 
     val latestStableFirmwareRelease = firmwareReleaseRepository.stableRelease.mapNotNull { it?.asDeviceVersion() }

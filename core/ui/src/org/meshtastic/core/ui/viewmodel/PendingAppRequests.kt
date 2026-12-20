@@ -29,8 +29,8 @@ import org.meshtastic.proto.SharedContact
 
 /**
  * The deep link and import requests waiting for the UI, held app-wide so every [UIViewModel] (one per desktop window,
- * for instance) sees the same pending request whichever instance received it. The channel and contact dialogs show only
- * while connected, so a request made while disconnected stays pending for the process lifetime.
+ * for instance) sees the same pending request whichever instance received it. The channel dialog shows at once and
+ * applies once a radio is connected; the contact dialog shows only while connected, so its request stays pending.
  */
 @SingleIn(AppScope::class)
 @Inject

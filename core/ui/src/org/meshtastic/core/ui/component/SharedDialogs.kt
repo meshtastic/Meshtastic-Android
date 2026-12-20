@@ -25,8 +25,8 @@ import org.meshtastic.core.ui.viewmodel.UIViewModel
 import org.meshtastic.sdk.ConnectionState
 
 /**
- * Shared composable that conditionally renders [SharedContactImportDialog] and [ScannedQrCodeDialog] when the device is
- * connected and requests are pending.
+ * Shared composable that renders [SharedContactImportDialog] while connected and [ScannedQrCodeDialog] whenever a
+ * request is pending; the channel dialog applies only once a radio is connected.
  *
  * This eliminates identical boilerplate from Android `MainScreen` and Desktop `DesktopMainScreen`.
  */
@@ -36,13 +36,18 @@ fun SharedDialogs(uiViewModel: UIViewModel) {
     val sharedContactRequested by uiViewModel.sharedContactRequested.collectAsStateWithLifecycle()
     val requestChannelSet by uiViewModel.requestChannelSet.collectAsStateWithLifecycle()
 
-    if (connectionState == ConnectionState.Connected) {
+    val connected = connectionState == ConnectionState.Connected
+    if (connected) {
         sharedContactRequested?.let {
             SharedContactImportDialog(sharedContact = it, onDismiss = { uiViewModel.clearSharedContactRequested() })
         }
+    }
 
-        requestChannelSet?.let { newChannelSet ->
-            ScannedQrCodeDialog(newChannelSet, onDismiss = { uiViewModel.clearRequestChannelUrl() })
-        }
+    requestChannelSet?.let { newChannelSet ->
+        ScannedQrCodeDialog(
+            newChannelSet,
+            onDismiss = { uiViewModel.clearRequestChannelUrl() },
+            connected = connected,
+        )
     }
 }
