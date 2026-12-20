@@ -35,7 +35,9 @@ import org.meshtastic.core.repository.TakCertificateStore
 import org.meshtastic.core.takserver.marti.MartiApi
 import org.meshtastic.core.testing.support.runRealTimeTest
 import java.io.IOException
+import java.net.BindException
 import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.security.KeyStore
@@ -243,14 +245,13 @@ class DesktopTAKServerTest {
         server.stop()
         server.stop()
         until { marti.address == null && cot.boundPort == null }
-        assertFailsWith<IOException> { Socket("127.0.0.1", first).close() }
+        assertMartiPortReleased(first)
         server.start(scope).getOrThrow()
         val last = port
         scope.cancel()
-        kotlinx.coroutines.withTimeout(5000) { while (marti.address != null) kotlinx.coroutines.delay(10) }
+        withTimeout(5000) { scope.coroutineContext.job.join() }
         assertNull(marti.address)
-        assertFailsWith<IOException> { Socket("127.0.0.1", last).close() }
-        Unit
+        assertMartiPortReleased(last)
     }
 
     @Test
@@ -279,6 +280,25 @@ class DesktopTAKServerTest {
 
     private suspend fun until(condition: () -> Boolean) = withTimeout(15000) {
         while (!condition()) delay(10)
+    }
+
+    // A blocked accept can keep the OS port bound briefly after ServerSocket.close() returns.
+    private suspend fun assertMartiPortReleased(port: Int) {
+        val address = InetSocketAddress("127.0.0.1", port)
+        withTimeout(5000) {
+            while (true) {
+                try {
+                    ServerSocket().use {
+                        it.reuseAddress = true
+                        it.bind(address)
+                    }
+                    break
+                } catch (_: BindException) {
+                    delay(10)
+                }
+            }
+        }
+        assertFailsWith<IOException> { Socket("127.0.0.1", port).close() }
     }
 
     private class Gate {
@@ -353,7 +373,7 @@ class DesktopTAKServerTest {
             server.start(scope).getOrThrow()
             assertNull(marti.address)
             assertEquals(original, cot.boundPort)
-            assertFailsWith<IOException> { Socket("127.0.0.1", oldPort).close() }
+            assertMartiPortReleased(oldPort)
             until { cot.connectionCount.value == 1 }
         }
         saving = {}
@@ -369,7 +389,7 @@ class DesktopTAKServerTest {
         scope.cancel()
         withTimeout(5000) { scope.coroutineContext.job.join() }
         assertFailsWith<IOException> { Socket("127.0.0.1", oldCot).close() }
-        assertFailsWith<IOException> { Socket("127.0.0.1", oldMarti).close() }
+        assertMartiPortReleased(oldMarti)
         val next = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         try {
             repeat(12) {
@@ -383,11 +403,10 @@ class DesktopTAKServerTest {
             server.stop()
             until { cot.boundPort == null && marti.address == null }
             assertFailsWith<IOException> { Socket("127.0.0.1", cotPort).close() }
-            assertFailsWith<IOException> { Socket("127.0.0.1", martiPort).close() }
+            assertMartiPortReleased(martiPort)
         } finally {
             next.cancel()
         }
-        Unit
     }
 
     @Test

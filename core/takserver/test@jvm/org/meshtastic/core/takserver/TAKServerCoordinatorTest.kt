@@ -48,7 +48,10 @@ class TAKServerCoordinatorTest {
     private val manager =
         TakCertificateManager(
             object : TakCertificateStore {
-                override fun load() = initial
+                // Prepare the stored identity before the startup timeout, as on a provisioned install.
+                private val saved = initial
+
+                override fun load() = saved
 
                 override fun save(material: TakCertificateMaterial) = onSave()
 
