@@ -50,14 +50,14 @@ import org.meshtastic.core.resources.xr_panel_back
 import org.meshtastic.core.resources.xr_panel_close
 
 /**
- * The docked panels in a curved row below and in front of the main panel, over the table. Each is movable and
- * resizable, with back and close above [content], which draws the panel's back stack.
+ * The docked panels in a curved row to the right of the main panel, at its height, so the main panel's orbiter below it
+ * stays clear. Each is movable and resizable, with back and close above [content], which draws the panel's back stack.
  */
 @Composable
 internal fun DockedPanelRow(panels: DockedPanels, content: @Composable (DockedPanel) -> Unit) {
     val open = panels.panels
     if (open.isEmpty()) return
-    Subspace(modifier = SubspaceModifier.offset(x = 0.dp, y = ROW_DROP, z = ROW_DEPTH)) {
+    Subspace(modifier = SubspaceModifier.offset(x = ROW_SIDE, y = 0.dp, z = 0.dp)) {
         SpatialCurvedRow(curveRadius = CURVE_RADIUS) {
             open.forEach { panel ->
                 key(panel.target) {
@@ -101,5 +101,6 @@ private val TargetSize = Modifier.sizeIn(minWidth = XrTargetSize, minHeight = Xr
 private val CURVE_RADIUS = 825.dp
 private val PANEL_WIDTH = 640.dp
 private val PANEL_HEIGHT = 720.dp
-private val ROW_DROP = (-160).dp
-private val ROW_DEPTH = 200.dp
+
+// Half the main panel's default width, a gap and half a docked panel, so the first panel clears the main one.
+private val ROW_SIDE = 900.dp
