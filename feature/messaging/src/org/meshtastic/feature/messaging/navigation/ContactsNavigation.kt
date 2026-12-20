@@ -31,9 +31,12 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.navigation.ContactsRoute
 import org.meshtastic.core.navigation.NodesRoute
+import org.meshtastic.core.navigation.PanelOpener
+import org.meshtastic.core.navigation.PanelTarget
 import org.meshtastic.core.navigation.SettingsRoute
 import org.meshtastic.core.navigation.replaceLast
 import org.meshtastic.core.ui.component.ScrollToTopEvent
+import org.meshtastic.core.ui.component.openAction
 import org.meshtastic.feature.messaging.QuickChatScreen
 import org.meshtastic.feature.messaging.QuickChatViewModel
 import org.meshtastic.feature.messaging.ui.contact.AdaptiveContactsScreen
@@ -52,6 +55,7 @@ fun EntryProviderScope<NavKey>.contactsGraph(
     // Mandatory: a no-op default can silently recreate the ownership regression by hiding a
     // missing wiring at a call site. Callers must wire the app-shell handler explicitly.
     onHandleDeepLink: (CommonUri, onInvalid: () -> Unit) -> Unit,
+    panelOpener: PanelOpener? = null,
 ) {
     entry<ContactsRoute.Contacts>(metadata = { ListDetailSceneStrategy.listPane() }) {
         ContactsEntryContent(
@@ -76,6 +80,7 @@ fun EntryProviderScope<NavKey>.contactsGraph(
             dropUnlessResumed { backStack.add(org.meshtastic.core.navigation.ContactsRoute.QuickChat) },
             navigateToFilterSettings = dropUnlessResumed { backStack.add(SettingsRoute.FilterSettings) },
             onNavigateBack = dropUnlessResumed { backStack.removeLastOrNull() },
+            onOpenInPanel = panelOpener.openAction(PanelTarget.Chat(contactKey)),
         )
     }
 

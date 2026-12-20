@@ -26,12 +26,14 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.meshtastic.core.navigation.MultiBackstack
+import org.meshtastic.core.navigation.PanelOpener
 import org.meshtastic.core.navigation.SettingsRoute
 import org.meshtastic.core.navigation.TopLevelDestination
 import org.meshtastic.core.repository.PlatformAnalytics
 import org.meshtastic.core.ui.component.MeshtasticAppShell
 import org.meshtastic.core.ui.component.MeshtasticNavDisplay
 import org.meshtastic.core.ui.component.MeshtasticNavigationSuite
+import org.meshtastic.core.ui.viewmodel.PanelViewModel
 import org.meshtastic.core.ui.viewmodel.UIViewModel
 import org.meshtastic.feature.connections.navigation.connectionsGraph
 import org.meshtastic.feature.discovery.navigation.discoveryGraph
@@ -63,6 +65,7 @@ fun MeshtasticMainScreen(
     visibleDestinations: List<TopLevelDestination> = TopLevelDestination.entries,
     analytics: PlatformAnalytics? = null,
     unknownDestination: ((key: NavKey, backStack: NavBackStack<NavKey>) -> NavEntry<NavKey>)? = null,
+    panelViewModel: PanelViewModel = metroViewModel(),
 ) {
     val backStack = multiBackstack.activeBackStack
     val settingsRadioConfigViewModelProvider = rememberSettingsRadioConfigViewModelProvider(backStack)
@@ -78,7 +81,13 @@ fun MeshtasticMainScreen(
             visibleDestinations = visibleDestinations,
         ) {
             val entries: EntryProviderScope<NavKey>.() -> Unit = {
-                sharedNavGraph(backStack, uiViewModel, multiBackstack, settingsRadioConfigViewModelProvider)
+                sharedNavGraph(
+                    backStack,
+                    uiViewModel,
+                    multiBackstack,
+                    settingsRadioConfigViewModelProvider,
+                    panelViewModel.opener,
+                )
             }
             val provider =
                 if (unknownDestination == null) {
@@ -103,17 +112,20 @@ fun EntryProviderScope<NavKey>.sharedNavGraph(
     uiViewModel: UIViewModel,
     multiBackstack: MultiBackstack,
     settingsRadioConfigViewModel: @Composable (SettingsRoute.Settings?) -> RadioConfigViewModel,
+    panelOpener: PanelOpener? = null,
 ) {
     nodesGraph(
         backStack = backStack,
         scrollToTopEvents = uiViewModel.scrollToTopEventFlow,
         onHandleDeepLink = uiViewModel::handleDeepLink,
         onNavigateToConnections = { multiBackstack.navigateTopLevel(TopLevelDestination.Connect.route) },
+        panelOpener = panelOpener,
     )
     contactsGraph(
         backStack = backStack,
         scrollToTopEvents = uiViewModel.scrollToTopEventFlow,
         onHandleDeepLink = uiViewModel::handleDeepLink,
+        panelOpener = panelOpener,
     )
     firmwareGraph(backStack)
     settingsGraph(backStack, settingsRadioConfigViewModel)
@@ -122,5 +134,5 @@ fun EntryProviderScope<NavKey>.sharedNavGraph(
     connectionsGraph(backStack)
     discoveryGraph(backStack)
     wifiProvisionGraph(backStack)
-    mapGraph(backStack)
+    mapGraph(backStack, panelOpener)
 }

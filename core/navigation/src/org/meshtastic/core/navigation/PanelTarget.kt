@@ -14,12 +14,11 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.feature.xr
+package org.meshtastic.core.navigation
 
 import androidx.compose.runtime.Immutable
-import org.meshtastic.core.navigation.NotificationDeepLinks
 
-/** A screen that opens beside the main panel in Full Space, or in a window of its own in Home Space. */
+/** A screen that can open beside the main window: an XR panel, an XR Home Space window or a desktop window. */
 @Immutable
 sealed interface PanelTarget {
     /** The path under the app's deep link base that opens this screen, and restores its window. */

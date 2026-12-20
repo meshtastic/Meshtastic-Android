@@ -141,6 +141,7 @@
             <meta-data android:name="autoStoreLocales" android:value="true" />
         </service>
 
+        <activity android:name="org.meshtastic.app.xr.XrWindowActivity" android:documentLaunchMode="always" android:resizeableActivity="true" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.AppCompat.DayNight.NoActionBar" android:exported="false" />
         <activity android:name="org.meshtastic.app.BubbleActivity" android:allowEmbedded="true" android:documentLaunchMode="always" android:resizeableActivity="true" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.AppCompat.DayNight.NoActionBar" android:exported="false" />
 
         

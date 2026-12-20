@@ -2790,6 +2790,10 @@
     <string name="xr_node_center">Center</string>
     <string name="xr_node_connected_radio">Connected radio</string>
     <string name="xr_node_details">Node Details</string>
+    <string name="xr_panel_back">Back</string>
+    <string name="xr_panel_close">Close</string>
+    <string name="xr_panel_open">Open in panel</string>
+    <string name="xr_panel_open_map">Map panel</string>
     <string name="xr_relay_details">%1$s mast · assumed %2$s MHz · long-press to move</string>
     <string name="xr_relay_title">Relay here sees %1$d of %2$d</string>
     <string name="xr_route_clear">Clear trace route</string>

@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.xr
 
+import org.meshtastic.core.navigation.PanelTarget
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

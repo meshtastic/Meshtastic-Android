@@ -43,6 +43,8 @@ import androidx.xr.compose.subspace.layout.offset
 import androidx.xr.compose.subspace.layout.resizable
 import androidx.xr.compose.subspace.layout.width
 import org.jetbrains.compose.resources.stringResource
+import org.meshtastic.core.navigation.DockedPanel
+import org.meshtastic.core.navigation.DockedPanels
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.xr_panel_back
 import org.meshtastic.core.resources.xr_panel_close

@@ -2682,6 +2682,10 @@ xr_node_approximate
 xr_node_center
 xr_node_connected_radio
 xr_node_details
+xr_panel_back
+xr_panel_close
+xr_panel_open
+xr_panel_open_map
 xr_relay_details
 xr_relay_title
 xr_route_clear

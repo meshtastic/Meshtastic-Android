@@ -69,6 +69,7 @@ fun SpatialShell(inputs: SpatialShellInputs, modifier: Modifier = Modifier, cont
     val focus = rememberNodeFocus(session) { mapShown.value = true }
     val fullSpace = remember(focus, rooms) { FullSpaceState(openAtLaunch, focus, rooms, mapShown, roomIndex) }
     val openDeskTable = if (tableAvailable) ({ tableShown = true }) else null
+    if (session != null) TrackXrSpace()
     Box(modifier.fillMaxSize()) {
         // Off XR, the map's toolbar opens the table on the camera through this.
         CompositionLocalProvider(

@@ -21,8 +21,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import dev.zacsweers.metrox.viewmodel.metroViewModel
+import org.meshtastic.appshell.PanelNavDisplay
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.navigation.DEEP_LINK_BASE_URI
+import org.meshtastic.core.navigation.PanelHost
 import org.meshtastic.core.ui.viewmodel.UIViewModel
 import org.meshtastic.feature.map.tiles.MapTileCatalogue
 import org.meshtastic.feature.map.tiles.attributionPlainText
@@ -73,6 +75,9 @@ fun AppSpatialShell(
             unreadMessages = unreadMessages,
             meshLinks = meshLinks,
             cards = tableCards(viewModel, uiViewModel),
+            panelContent = { panel ->
+                PanelNavDisplay(panel.backStack, onBack = { PanelHost.docked.close(panel.target) })
+            },
         )
     SpatialShell(inputs, content = content)
 }

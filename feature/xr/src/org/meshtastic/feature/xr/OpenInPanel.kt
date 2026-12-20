@@ -23,13 +23,17 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.xr.compose.platform.LocalSession
 import androidx.xr.compose.platform.LocalSpatialCapabilities
 import org.jetbrains.compose.resources.stringResource
+import org.meshtastic.core.navigation.DockedPanels
 import org.meshtastic.core.navigation.NotificationDeepLinks
+import org.meshtastic.core.navigation.PanelHost
+import org.meshtastic.core.navigation.PanelTarget
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.xr_panel_open_map
 
@@ -51,29 +55,28 @@ fun windowIntent(context: Context, target: PanelTarget, placement: PanelPlacemen
 }
 
 /**
- * Opens a screen beside the app: a docked panel in Full Space, a window in Home Space. Null without an XR session, so
- * callers hide the action on phones.
+ * Whether the app has an XR session and is in Full Space, kept by [TrackXrSpace] for the XR panel opener, which lives
+ * outside composition.
  */
+object XrSpace {
+    val session: MutableState<Boolean> = mutableStateOf(false)
+    val fullSpace: MutableState<Boolean> = mutableStateOf(false)
+}
+
+/** Keeps [XrSpace] current; the spatial shell calls it once. */
 @Composable
-fun rememberOpenInPanel(panels: DockedPanels = XrPanels.docked): ((PanelTarget) -> Unit)? {
-    val session = LocalSession.current ?: return null
+fun TrackXrSpace() {
+    val session = LocalSession.current != null
     val fullSpace = LocalSpatialCapabilities.current.isSpatialUiEnabled
-    val context = LocalContext.current
-    return remember(session, fullSpace, context, panels) {
-        { target: PanelTarget ->
-            val placement = placementFor(target, fullSpace)
-            if (placement == PanelPlacement.DOCKED_PANEL) {
-                panels.open(target)
-            } else {
-                context.startActivity(windowIntent(context, target, placement))
-            }
-        }
+    SideEffect {
+        XrSpace.session.value = session
+        XrSpace.fullSpace.value = session && fullSpace
     }
 }
 
 /** Docks the 2D map beside the table, for the Full Space orbiter. */
 @Composable
-fun OpenMapPanelButton(modifier: Modifier = Modifier, panels: DockedPanels = XrPanels.docked) {
+fun OpenMapPanelButton(modifier: Modifier = Modifier, panels: DockedPanels = PanelHost.docked) {
     FilledTonalButton(onClick = { panels.open(PanelTarget.Map) }, modifier = modifier.heightIn(min = XrTargetSize)) {
         Text(stringResource(Res.string.xr_panel_open_map))
     }

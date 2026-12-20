@@ -45,6 +45,7 @@ import org.meshtastic.core.repository.LiveUpdateMode
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.details
 import org.meshtastic.core.ui.component.MainAppBar
+import org.meshtastic.core.ui.component.OpenInPanelButton
 import org.meshtastic.core.ui.component.ShareContactDialog
 import org.meshtastic.core.ui.util.ActiveWhileStarted
 import org.meshtastic.core.ui.util.rememberLiveUpdateSupport
@@ -76,6 +77,7 @@ fun NodeDetailScreen(
     compassViewModel: CompassViewModel? = null,
     openCompass: Boolean = false,
     liveUpdateViewModel: NodeLiveUpdateViewModel? = null,
+    onOpenInPanel: (() -> Unit)? = null,
 ) {
     SideEffect(nodeId) { viewModel.start(nodeId) }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -100,6 +102,7 @@ fun NodeDetailScreen(
         openCompass = openCompass,
         trackedInLiveUpdate = trackedInLiveUpdate,
         onTrackInLiveUpdate = onTrackInLiveUpdate,
+        onOpenInPanel = onOpenInPanel,
     )
 }
 
@@ -131,6 +134,7 @@ private fun NodeDetailScaffold(
     openCompass: Boolean = false,
     trackedInLiveUpdate: Boolean? = null,
     onTrackInLiveUpdate: (nodeNum: Int, track: Boolean) -> Unit = { _, _ -> },
+    onOpenInPanel: (() -> Unit)? = null,
 ) {
     var activeOverlay by remember { mutableStateOf<NodeDetailOverlay?>(null) }
     // Saved, unlike the overlays: a rotation must not close the model, which the user may be turning the phone for.
@@ -153,7 +157,7 @@ private fun NodeDetailScaffold(
                 showNodeChip = false,
                 canNavigateUp = true,
                 onNavigateUp = onNavigateUp,
-                actions = {},
+                actions = { OpenInPanelButton(onOpenInPanel) },
                 onClickChip = {},
             )
         },

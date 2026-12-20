@@ -14,22 +14,20 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.feature.xr
+package org.meshtastic.core.navigation
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateListOf
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import org.meshtastic.core.common.util.CommonUri
-import org.meshtastic.core.navigation.DeepLinkRouter
-import org.meshtastic.core.navigation.NotificationDeepLinks
 
 /** One docked panel: what it was opened on and its own Navigation 3 back stack. */
 @Stable class DockedPanel internal constructor(val target: PanelTarget, val backStack: NavBackStack<NavKey>)
 
 /**
- * The panels docked around the table in Full Space, oldest first. Each holds its own back stack, hoisted here so the
- * panels' separate compositions and the actions that open them share one holder.
+ * The screens docked beside the main window (around the table in XR Full Space), oldest first. Each holds its own back
+ * stack, hoisted here so the panels' separate compositions and the actions that open them share one holder.
  */
 @Stable
 class DockedPanels(
@@ -67,12 +65,12 @@ class DockedPanels(
     }
 }
 
-/** The app's one holder, so an action anywhere in the main panel can dock a screen. */
-object XrPanels {
+/** The app's one holder, so an action anywhere in the main window can dock a screen. */
+object PanelHost {
     val docked: DockedPanels = DockedPanels()
 }
 
-/** Three panels fill the 825 dp curved row around the table at the default panel width. */
+/** Three panels fill XR's 825 dp curved row at the default panel width. */
 internal const val MAX_DOCKED_PANELS = 3
 
 private fun routeDeepLink(path: String): List<NavKey>? =

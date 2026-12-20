@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.feature.xr
+package org.meshtastic.core.navigation
 
 import androidx.navigation3.runtime.NavKey
 import kotlin.test.Test
@@ -22,7 +22,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** The docked panels the plan's item 15 asks for: one per screen, each with its own back stack, at most three. */
+/** The docked panels XR item 15 asks for: one per screen, each with its own back stack, at most three. */
 class DockedPanelsTest {
 
     private data class Key(val name: String) : NavKey
