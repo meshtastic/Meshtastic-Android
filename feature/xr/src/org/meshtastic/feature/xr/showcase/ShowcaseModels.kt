@@ -42,12 +42,12 @@ import org.meshtastic.feature.node.showcase.ShowcaseItem
 import org.meshtastic.feature.node.showcase.ShowcaseModelCardState
 import org.meshtastic.feature.node.showcase.ShowcaseRoomGeometry
 import org.meshtastic.feature.node.showcase.ShowcaseVec3
-import org.meshtastic.feature.xr.yawRotation
-import java.util.concurrent.Executor
+import org.meshtastic.feature.xr.scene.loadGltfOrNull
 import org.meshtastic.feature.xr.scene.mainExecutor
 import org.meshtastic.feature.xr.scene.releaseEntity
-import org.meshtastic.feature.xr.scene.loadGltfOrNull
 import org.meshtastic.feature.xr.scene.showGltfUntilCancelled
+import org.meshtastic.feature.xr.yawRotation
+import java.util.concurrent.Executor
 
 /**
  * The makers' models on the tables, real size, fetched one at a time front table first, never all at once. Each can be

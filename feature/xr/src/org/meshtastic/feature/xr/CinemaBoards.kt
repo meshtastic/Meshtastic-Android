@@ -22,9 +22,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.xr.compose.platform.LocalSession
 import androidx.xr.runtime.Session
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.emptyFlow
 import org.meshtastic.core.ui.board.NodeTrackerBoard
 import org.meshtastic.core.ui.board.TelemetryBoard
@@ -68,7 +68,8 @@ private class BoardsShown(val snapshot: CinemaBoardsSnapshot, val traceRoute: Tr
 @Composable
 private fun rememberBoardsShown(focusNodeNum: Int?): BoardsShown? {
     val feed by CinemaBoardsSource.feed.collectAsStateWithLifecycle()
-    val snapshot by remember(feed, focusNodeNum) { feed?.boards(focusNodeNum) ?: emptyFlow() }.collectAsStateWithLifecycle(null)
+    val snapshot by
+        remember(feed, focusNodeNum) { feed?.boards(focusNodeNum) ?: emptyFlow() }.collectAsStateWithLifecycle(null)
     val shown = snapshot ?: return null
     return remember(shown) {
         BoardsShown(shown, traceRouteBoardState(shown.traceRouteResponses, shown.traceRouteRequests, shown.nodes))

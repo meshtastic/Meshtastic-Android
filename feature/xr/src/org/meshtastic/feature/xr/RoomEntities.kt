@@ -31,10 +31,10 @@ import androidx.xr.scenecore.scene
 import kotlinx.coroutines.awaitCancellation
 import org.meshtastic.feature.map.terrain.cinema.CinemaQuat
 import org.meshtastic.feature.map.terrain.spatial.Vec3
-import kotlin.math.roundToInt
 import org.meshtastic.feature.xr.scene.releaseEntity
 import org.meshtastic.feature.xr.scene.rememberPanelViews
 import org.meshtastic.feature.xr.scene.showGltfUntilCancelled
+import kotlin.math.roundToInt
 
 /** [glb] shown in the activity space at [pose] while composed; [glb] null shows nothing. */
 @Composable

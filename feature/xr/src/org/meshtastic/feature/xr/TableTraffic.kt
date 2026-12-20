@@ -25,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.xr.compose.platform.LocalSession
 import androidx.xr.compose.platform.LocalSpatialCapabilities
 import androidx.xr.runtime.Session
@@ -33,12 +34,12 @@ import androidx.xr.runtime.math.Vector3
 import androidx.xr.scenecore.CustomMesh
 import androidx.xr.scenecore.Entity
 import androidx.xr.scenecore.MeshEntity
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.xr_table_traffic
 import org.meshtastic.feature.map.terrain.spatial.LatLon
@@ -47,7 +48,6 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialPulse
 import org.meshtastic.feature.map.terrain.spatial.SpatialTraffic
 import org.meshtastic.feature.map.terrain.spatial.SpatialTrafficScene
 import org.meshtastic.feature.map.terrain.spatial.Vec3
-import org.meshtastic.core.common.util.ioDispatcher
 
 /** A packet the radio heard live, with where its sender and the connected radio stand when they have positions. */
 class TableTrafficPacket(

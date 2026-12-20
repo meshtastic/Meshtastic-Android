@@ -31,6 +31,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.xr.compose.platform.LocalSession
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.math.Pose
@@ -39,11 +40,7 @@ import androidx.xr.runtime.math.Vector3
 import androidx.xr.scenecore.Entity
 import androidx.xr.scenecore.GltfModel
 import androidx.xr.scenecore.GltfModelEntity
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import co.touchlab.kermit.Logger
-import org.meshtastic.core.common.util.ioDispatcher
-import org.meshtastic.feature.xr.scene.loadGltfOrNull
-import org.meshtastic.feature.xr.scene.releaseEntity
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -57,6 +54,7 @@ import kotlinx.coroutines.withContext
 import meshtasticandroid.feature.xr.generated.resources.google_maps_logo_white
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.xr_int_google_logo
@@ -68,6 +66,8 @@ import org.meshtastic.feature.map.terrain.tiles3d.TilesetTraversal
 import org.meshtastic.feature.map.terrain.tiles3d.isTilesetUrl
 import org.meshtastic.feature.map.terrain.tiles3d.tableTargetError
 import org.meshtastic.feature.map.terrain.tiles3d.tileCachePolicy
+import org.meshtastic.feature.xr.scene.loadGltfOrNull
+import org.meshtastic.feature.xr.scene.releaseEntity
 import org.meshtastic.feature.xr.table.Photoreal
 import org.meshtastic.feature.xr.table.PhotorealCache
 import meshtasticandroid.feature.xr.generated.resources.Res as XrRes

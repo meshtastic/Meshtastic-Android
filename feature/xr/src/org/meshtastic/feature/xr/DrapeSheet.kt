@@ -27,9 +27,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.withContext
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
-import java.io.ByteArrayOutputStream
-import org.meshtastic.feature.xr.scene.releaseEntity
 import org.meshtastic.feature.xr.scene.loadGltfOrNull
+import org.meshtastic.feature.xr.scene.releaseEntity
+import java.io.ByteArrayOutputStream
 
 /** One see-through image laid over the ground at [lift] model units, its alpha scaled by [opacity]. */
 internal class DrapeSheet(val width: Int, val height: Int, val argb: IntArray, val lift: Float, val opacity: Float)

@@ -34,15 +34,15 @@ import androidx.xr.scenecore.scene
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
+import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.feature.map.terrain.cinema.CinemaEarthSide
 import org.meshtastic.feature.map.terrain.cinema.CinemaOrbit
 import org.meshtastic.feature.map.terrain.cinema.CinemaOrbitSettings
 import org.meshtastic.feature.map.terrain.cinema.CinemaQuat
+import org.meshtastic.feature.xr.scene.loadGltfOrNull
+import org.meshtastic.feature.xr.scene.releaseEntity
 import java.io.ByteArrayOutputStream
 import java.io.File
-import org.meshtastic.core.common.util.ioDispatcher
-import org.meshtastic.feature.xr.scene.releaseEntity
-import org.meshtastic.feature.xr.scene.loadGltfOrNull
 
 /**
  * Earth outside the space station's cupola, to scale: the ground lit by the room's light, city lights glowing on the

@@ -52,9 +52,9 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialWheelDrag
 import org.meshtastic.feature.map.terrain.spatial.SpatialWheelLayout
 import org.meshtastic.feature.map.terrain.spatial.SpatialWheelMotion
 import org.meshtastic.feature.map.terrain.spatial.Vec3
+import org.meshtastic.feature.xr.scene.mainExecutor
 import java.util.concurrent.Executor
 import kotlin.math.PI
-import org.meshtastic.feature.xr.scene.mainExecutor
 
 /**
  * The table itself, which stays where the user put it while the ground on it is rebuilt: the root with its grab bar,

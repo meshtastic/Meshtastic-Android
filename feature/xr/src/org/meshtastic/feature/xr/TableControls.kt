@@ -62,10 +62,10 @@ import org.meshtastic.core.resources.xr_terrain_zoom
 import org.meshtastic.core.ui.component.rememberHoistedSliderState
 import org.meshtastic.core.ui.di.MeshtasticDiRoot
 import org.meshtastic.feature.map.terrain.spatial.SpatialWheelLayout
+import org.meshtastic.feature.xr.scene.rememberPanelViews
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
-import org.meshtastic.feature.xr.scene.rememberPanelViews
 
 /** The chip for the direct links between nodes, [offered] only when there are some to show. */
 @Composable

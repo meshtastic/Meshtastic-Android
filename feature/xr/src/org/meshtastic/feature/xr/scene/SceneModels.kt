@@ -41,13 +41,14 @@ import kotlinx.coroutines.awaitCancellation
 import java.util.concurrent.Executor
 
 /** [glb] as a model, or null, logged, when SceneCore refuses it. A cancel still cancels. */
-internal suspend fun loadGltfOrNull(session: Session, glb: ByteArray, name: String): GltfModel? =
-    runCatching { GltfModel.create(session, glb, name) }
-        .onFailure { e ->
-            if (e is CancellationException) throw e
-            Logger.w(e) { "Model $name failed to load in space" }
-        }
-        .getOrNull()
+internal suspend fun loadGltfOrNull(session: Session, glb: ByteArray, name: String): GltfModel? = runCatching {
+    GltfModel.create(session, glb, name)
+}
+    .onFailure { e ->
+        if (e is CancellationException) throw e
+        Logger.w(e) { "Model $name failed to load in space" }
+    }
+    .getOrNull()
 
 /**
  * Loads [glb], shows it as the entity [place] makes and holds both until cancelled, releasing the entity before the

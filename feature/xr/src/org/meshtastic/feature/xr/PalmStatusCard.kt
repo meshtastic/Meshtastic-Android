@@ -81,9 +81,9 @@ import org.meshtastic.core.resources.not_connected
 import org.meshtastic.core.resources.xr_audit_hand_tracking_allow
 import org.meshtastic.core.resources.xr_audit_hand_tracking_refused
 import org.meshtastic.feature.map.terrain.spatial.Vec3
-import kotlin.math.roundToInt
 import org.meshtastic.feature.xr.scene.releaseEntity
 import org.meshtastic.feature.xr.scene.rememberPanelViews
+import kotlin.math.roundToInt
 
 private const val HAND_TRACKING_PERMISSION = "android.permission.HAND_TRACKING"
 private const val PREFS = "xr_palm_card"
