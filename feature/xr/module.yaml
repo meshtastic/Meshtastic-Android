@@ -20,7 +20,6 @@ dependencies:
   - //core/repository
   - //core/resources
   - //core/ui
-  - //feature/connections
   - //feature/map-terrain
   - //feature/node
   - $libs.androidx.activity.compose

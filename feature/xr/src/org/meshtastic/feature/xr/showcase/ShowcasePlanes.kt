@@ -34,15 +34,17 @@ import kotlin.math.atan2
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * The room's real desks and walls in [room]'s space, asking for the permission once if it is not held. Empty when it is
- * denied, plane tracking is unavailable, or nothing turns up within a few seconds; the fallback room then stands in.
+ * The room's real desks and walls in [room]'s space, asking for the permission when [ask] and it is not held. Empty
+ * when it is denied, plane tracking is unavailable, or nothing turns up within a few seconds; the fallback room then
+ * stands in.
  */
 internal suspend fun readShowcaseSurfaces(
     session: Session,
     grant: SceneUnderstandingGrant,
     room: Entity,
+    ask: Boolean,
 ): List<ShowcaseSurface> {
-    val allowed = grant.granted || grant.request()
+    val allowed = grant.granted || (ask && grant.request())
     if (!allowed || !trackPlanes(session)) return emptyList()
     val planes = Plane.subscribe(session)
     val ready = withTimeoutOrNull(PLANE_WAIT) { planes.first { found -> found.any { it.isShowcaseSurface() } } }

@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.xr.arcore.QrCode
 import androidx.xr.arcore.TrackingState
 import androidx.xr.compose.platform.LocalSession
@@ -68,6 +69,12 @@ internal object PassthroughQrOverlay : TableOverlay {
         var granted by remember { mutableStateOf(grant.granted) }
         var denied by remember { mutableStateOf(false) }
         var unopened by remember { mutableStateOf(false) }
+        // A grant from the settings page arrives while the app is paused.
+        LifecycleResumeEffect(grant) {
+            granted = grant.granted
+            if (granted) denied = false
+            onPauseOrDispose {}
+        }
         val scope = rememberCoroutineScope()
         LaunchedEffect(session, granted) {
             if (session == null || !granted || !configureForQr(session)) return@LaunchedEffect

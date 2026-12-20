@@ -83,7 +83,10 @@ internal fun rememberShowcaseRoom(session: Session, grant: SceneUnderstandingGra
         val root = Entity.create(session, "showcase", start, session.scene.activitySpace)
         var fallback: Fallback? = null
         try {
-            val plan = ShowcaseSurfaces.plan(readShowcaseSurfaces(session, grant, root))
+            // Opening the Showcase asks only the first time; after that only the user's own tap asks, or opens
+            // settings.
+            val ask = attempt > 0 || !grant.asked
+            val plan = ShowcaseSurfaces.plan(readShowcaseSurfaces(session, grant, root, ask))
             val anchors = ShowcaseRoomGeometry.resolve(plan.found)
             fallback = buildFallback(session, root, anchors)
             room = ShowcaseRoom(root, anchors, plan.rowLength, surfacesDenied = !grant.granted)

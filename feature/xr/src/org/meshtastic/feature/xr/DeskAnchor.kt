@@ -62,6 +62,10 @@ interface SceneUnderstandingGrant {
     /** Whether the permission is held now; reading it never prompts. */
     val granted: Boolean
 
+    /** Whether the app has asked before, so an automatic read need not ask again. */
+    val asked: Boolean
+        get() = false
+
     /** Shows the system prompt and returns its answer. */
     suspend fun request(): Boolean
 }
@@ -87,8 +91,11 @@ fun rememberSceneUnderstandingGrant(settingsFallback: Boolean = false): SceneUnd
                     ContextCompat.checkSelfPermission(context, SCENE_UNDERSTANDING_COARSE) ==
                         PackageManager.PERMISSION_GRANTED
 
+            override val asked: Boolean
+                get() = prefs.getBoolean(GRANT_ASKED, false)
+
             override suspend fun request(): Boolean {
-                val refused = prefs.getBoolean(GRANT_ASKED, false) && !granted
+                val refused = asked && !granted
                 val rationale =
                     activity?.let {
                         ActivityCompat.shouldShowRequestPermissionRationale(it, SCENE_UNDERSTANDING_COARSE)

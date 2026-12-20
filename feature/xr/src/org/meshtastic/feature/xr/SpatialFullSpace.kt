@@ -42,7 +42,7 @@ internal fun SpatialFullSpace(inputs: SpatialShellInputs, state: FullSpaceState)
         if (state.rooms.isNotEmpty()) CinemaButton(state.rooms.size, state.roomIndex) { state.roomIndex = it }
         CinemaRoomControls(state.rooms.getOrNull(state.roomIndex))
         if (inputs.showcase != null) ShowcaseButton { state.showcaseShown = !state.showcaseShown }
-        PassthroughButton()
+        PassthroughButton(showcaseOpen = state.showcaseShown)
         HandTrackingNotice(handTracking)
     }
     FullSpaceScenes(inputs, state, handTracking)

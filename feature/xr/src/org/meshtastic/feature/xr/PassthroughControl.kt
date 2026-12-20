@@ -43,14 +43,16 @@ import org.meshtastic.core.ui.icon.Visibility
 
 /**
  * Steps passthrough from the system's choice to dimmed to hidden and back, for the orbiter. Draws nothing where the
- * system does not let the app control passthrough, and hands control back to the system when it leaves.
+ * system does not let the app control passthrough, and hands control back to the system when it leaves. While
+ * [showcaseOpen] the Showcase owns passthrough and the button's step waits until it closes.
  */
 @Composable
-internal fun PassthroughButton() {
+internal fun PassthroughButton(showcaseOpen: Boolean) {
     val session = LocalSession.current ?: return
     if (!LocalSpatialCapabilities.current.isPassthroughControlEnabled) return
     val step by passthroughStep.collectAsState()
-    LaunchedEffect(session, step) {
+    LaunchedEffect(session, step, showcaseOpen) {
+        if (showcaseOpen) return@LaunchedEffect
         session.scene.spatialEnvironment.preferredPassthroughOpacity = passthroughOpacity(step)
     }
     DisposableEffect(session) {

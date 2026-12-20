@@ -17,7 +17,7 @@
 package org.meshtastic.feature.xr.table
 
 import org.meshtastic.core.model.InterfaceId
-import org.meshtastic.feature.connections.isLinkableAddress
+import org.meshtastic.core.model.isLinkableAddress
 
 /** What a QR code seen through passthrough offers: joining the channels in a channel link, or connecting to a radio. */
 sealed interface QrOffer {

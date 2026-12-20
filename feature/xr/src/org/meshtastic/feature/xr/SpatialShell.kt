@@ -64,7 +64,8 @@ fun SpatialShell(inputs: SpatialShellInputs, modifier: Modifier = Modifier, cont
     if (openAtLaunch && session != null) RequestFullSpace(session)
     val tableAvailable by rememberArTableAvailable(context, spatial)
     var tableShown by rememberSaveable { mutableStateOf(opensArTableAtLaunch(context)) }
-    val rooms = remember(context, session, spatial) { if (session == null) emptyList() else cinemaRooms(cinemaDir(context)) }
+    val rooms =
+        remember(context, session, spatial) { if (session == null) emptyList() else cinemaRooms(cinemaDir(context)) }
     val roomIndex = rememberSaveable { mutableIntStateOf(NO_ROOM) }
     val focus = rememberNodeFocus(session) { mapShown.value = true }
     val fullSpace = remember(focus, rooms) { FullSpaceState(openAtLaunch, focus, rooms, mapShown, roomIndex) }

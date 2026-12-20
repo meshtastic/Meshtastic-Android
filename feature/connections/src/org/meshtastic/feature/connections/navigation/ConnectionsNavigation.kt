@@ -33,6 +33,7 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.CommonUri
+import org.meshtastic.core.model.isLinkableAddress
 import org.meshtastic.core.navigation.ConnectionsRoute
 import org.meshtastic.core.navigation.DEEP_LINK_BASE_URI
 import org.meshtastic.core.navigation.DeepLinkRouter
@@ -53,7 +54,6 @@ import org.meshtastic.core.ui.util.rememberShowToastResource
 import org.meshtastic.feature.connections.NO_DEVICE_SELECTED
 import org.meshtastic.feature.connections.ScannerViewModel
 import org.meshtastic.feature.connections.blePairingPinFor
-import org.meshtastic.feature.connections.isLinkableAddress
 import org.meshtastic.feature.connections.ui.ConnectionsScreen
 
 /** Navigation graph for for the top level ConnectionsScreen - [ConnectionsRoute.Connections]. */
