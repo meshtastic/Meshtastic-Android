@@ -21,6 +21,7 @@ import dev.zacsweers.metro.ContributesTo
 import org.meshtastic.app.ai.appfunctions.AppFunctionStateSync
 import org.meshtastic.app.ai.appfunctions.MeshtasticAppFunctions
 import org.meshtastic.app.xr.TableDownloadHost
+import org.meshtastic.app.xr.TableWeatherHost
 import org.meshtastic.app.xr.TerrainKeeperHost
 import org.meshtastic.app.xr.TrafficHost
 
@@ -32,4 +33,5 @@ interface AndroidAppGoogleAccessors {
     val terrainKeeperHost: TerrainKeeperHost
     val trafficHost: TrafficHost
     val tableDownloadHost: TableDownloadHost
+    val tableWeatherHost: TableWeatherHost
 }
