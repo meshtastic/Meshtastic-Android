@@ -28,6 +28,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -97,8 +98,12 @@ internal object TablePhotorealOverlay : TableOverlay {
             },
             entities = { stage, ground ->
                 val session = LocalSession.current
-                val apiKey = key
-                if (on && apiKey != null && session != null && stage != null && ground != null) {
+                val apiKey = key?.takeIf { on }
+                if (apiKey != null && session != null && stage != null && ground != null) {
+                    DisposableEffect(ground) {
+                        ground.surface?.setEnabled(false)
+                        onDispose { ground.surface?.setEnabled(true) }
+                    }
                     PhotorealTiles(session, apiKey, stage.wheel, ground, { credits = it }) {
                         failed = true
                         on = false
@@ -134,8 +139,10 @@ private fun PhotorealTiles(
     parent: Entity,
     ground: Ground,
     onCredits: (String) -> Unit,
-    onFailed: () -> Unit,
+    onFail: () -> Unit,
 ) {
+    val credits by rememberUpdatedState(onCredits)
+    val failed by rememberUpdatedState(onFail)
     val loader = remember(apiKey) { PhotorealLoader(apiKey) }
     DisposableEffect(loader) { onDispose { loader.close() } }
     val shown = remember { ArrayList<Entity>() }
@@ -155,11 +162,11 @@ private fun PhotorealTiles(
                 Pose(
                     placement.translation.let { Vector3(it[0].toFloat(), it[1].toFloat(), it[2].toFloat()) },
                     placement.rotation.let {
-                        Quaternion(it[0].toFloat(), it[1].toFloat(), it[2].toFloat(), it[3].toFloat())
+                        Quaternion(it[0].toFloat(), it[1].toFloat(), it[2].toFloat(), it.last().toFloat())
                     },
                 )
             val tiles = loader.load(region, transform.diskRadius * 2.0)
-            onCredits(Photoreal.attribution(tiles.mapNotNull { Photoreal.glbCopyright(it.second) }))
+            credits(Photoreal.attribution(tiles.mapNotNull { Photoreal.glbCopyright(it.second) }))
             for ((url, bytes) in tiles) {
                 val model = GltfModel.create(session, bytes, url.substringAfterLast('/').substringBefore('?'))
                 shown +=
@@ -168,11 +175,11 @@ private fun PhotorealTiles(
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
-            fail(e, onFailed)
+            fail(e, failed)
         } catch (e: IllegalStateException) {
-            fail(e, onFailed)
+            fail(e, failed)
         } catch (e: IllegalArgumentException) {
-            fail(e, onFailed)
+            fail(e, failed)
         }
     }
 }

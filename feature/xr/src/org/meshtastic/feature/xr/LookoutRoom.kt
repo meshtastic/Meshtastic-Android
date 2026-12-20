@@ -52,12 +52,6 @@ import org.meshtastic.feature.map.terrain.spatial.ElevationTileSource
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import java.io.File
 
-/** The lookout rooms' sites and which one the room stands on; the orbiter's chooser steps through them. */
-internal object LookoutRooms {
-    val sites = MutableStateFlow<List<LookoutSite>>(emptyList())
-    val index = MutableStateFlow(0)
-}
-
 /**
  * The fire lookout (on a summit) or the lighthouse (on a headland): the real ground out the windows, held until it is
  * built, and markers over the mesh's nodes in view. Nothing shows without downloaded terrain.
@@ -130,3 +124,9 @@ private suspend fun search(kind: LookoutSiteKind, bounds: GeoBounds, source: Ele
             LookoutSiteKind.COAST -> LookoutSearch.headlands(bounds, source)
         }
     }
+
+/** The lookout rooms' sites and which one the room stands on; the orbiter's chooser steps through them. */
+internal object LookoutRooms {
+    val sites = MutableStateFlow<List<LookoutSite>>(emptyList())
+    val index = MutableStateFlow(0)
+}

@@ -45,9 +45,6 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.tan
 
-/** A node seen from the lookout: its place in the view and its distance. */
-internal data class LookoutSighting(val node: SpatialNodeSnapshot, val point: ViewPoint, val distance: Double)
-
 /**
  * The nodes in [ground]'s view, nearest first: each at its true bearing from the room's front and its angle above level
  * from the seated eye, Earth's curve taken off. Nodes past the ground's edge are left out.
@@ -59,7 +56,7 @@ internal suspend fun lookoutSightings(
 ): List<LookoutSighting> {
     val site = ground.site.coordinate
     val perLatitude = Geodesy.METERS_PER_DEGREE_LATITUDE
-    val perLongitude = perLatitude * cos(site.latitude * PI / 180)
+    val perLongitude = perLatitude * cos(site.latitude * DEG)
     val outer = ground.distances.last()
     val heading = lookoutHeading(ground.site)
     return nodes
@@ -129,3 +126,8 @@ private fun LookoutMarkerLabel(names: List<String>) {
 // Past the rooms' 1.5 m clear zone and in front of the walls: a panel behind room geometry is hidden.
 private const val MARKER_DISTANCE = 1.8f
 private const val DEGREES = 180 / PI
+
+private const val DEG = PI / 180
+
+/** A node seen from the lookout: its place in the view and its distance. */
+internal data class LookoutSighting(val node: SpatialNodeSnapshot, val point: ViewPoint, val distance: Double)

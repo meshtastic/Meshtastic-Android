@@ -100,12 +100,12 @@ fun EntryProviderScope<NavKey>.nodesGraph(
         )
     }
 
-    nodeDetailGraph(backStack)
+    nodeDetailGraph(backStack, panelOpener)
 }
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Suppress("LongMethod")
-fun EntryProviderScope<NavKey>.nodeDetailGraph(backStack: NavBackStack<NavKey>) {
+fun EntryProviderScope<NavKey>.nodeDetailGraph(backStack: NavBackStack<NavKey>, panelOpener: PanelOpener? = null) {
     entry<NodesRoute.NodeDetail>(metadata = { ListDetailSceneStrategy.detailPane() }) { args ->
         val nodeDetailViewModel: NodeDetailViewModel = assistedMetroViewModel()
         val compassViewModel: CompassViewModel = metroViewModel()

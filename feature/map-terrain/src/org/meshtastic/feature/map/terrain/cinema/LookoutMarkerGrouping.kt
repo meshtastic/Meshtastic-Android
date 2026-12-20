@@ -82,7 +82,9 @@ object LookoutMarkerGrouping {
 
     /** The angle between two bearings in degrees, at most 180. */
     fun azimuthGap(a: Double, b: Double): Double {
-        val gap = abs(a - b) % 360
-        return min(gap, 360 - gap)
+        val gap = abs(a - b) % FULL_TURN
+        return min(gap, FULL_TURN - gap)
     }
 }
+
+private const val FULL_TURN = 360.0

@@ -44,15 +44,14 @@ class DockedPanels(
      */
     fun open(target: PanelTarget): Boolean {
         val existing = open.indexOfFirst { it.target == target }
+        val keys = if (existing >= 0) emptyList() else route(target.deepLinkPath).orEmpty()
         if (existing >= 0) {
             open.add(open.removeAt(existing))
-            return true
+        } else if (keys.isNotEmpty()) {
+            if (open.size >= maxPanels) open.removeAt(0)
+            open.add(DockedPanel(target, NavBackStack(*keys.toTypedArray())))
         }
-        val keys = route(target.deepLinkPath).orEmpty()
-        if (keys.isEmpty()) return false
-        if (open.size >= maxPanels) open.removeAt(0)
-        open.add(DockedPanel(target, NavBackStack(*keys.toTypedArray())))
-        return true
+        return existing >= 0 || keys.isNotEmpty()
     }
 
     fun close(target: PanelTarget) {

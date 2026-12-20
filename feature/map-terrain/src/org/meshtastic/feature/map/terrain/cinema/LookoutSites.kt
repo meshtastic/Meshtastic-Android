@@ -27,7 +27,7 @@ import kotlin.math.sqrt
 
 /** What a lookout room stands on: a summit for the fire lookout, a headland for the lighthouse. */
 enum class LookoutSiteKind(val standHeight: Double) {
-    SUMMIT(34.0),
+    SUMMIT(SUMMIT_STAND_HEIGHT),
     COAST(LookoutCoast.STAND_HEIGHT_METERS),
 }
 
@@ -86,8 +86,7 @@ object LookoutPeaks {
             parent[cell] = cell
             top[cell] = cell
             var joined = false
-            for (neighbor in neighbors(cell, grid)) {
-                if (parent[neighbor] == -1) continue
+            for (neighbor in neighbors(cell, grid).filter { parent[it] != -1 }) {
                 joined = true
                 val mine = root(cell)
                 val theirs = root(neighbor)
@@ -150,7 +149,7 @@ object LookoutView {
     fun eyeElevation(site: LookoutSite): Double = site.elevation + site.kind.standHeight + EYE_HEIGHT
 
     /** How far out a point [distance] meters away is drawn: past the room sphere, short of the sky, in order. */
-    fun depth(distance: Double): Float = (55 + 845 * (1 - exp(-distance / 15_000))).toFloat()
+    fun depth(distance: Double): Float = (NEAREST_DEPTH + DEPTH_SPAN * (1 - exp(-distance / DEPTH_FALLOFF))).toFloat()
 
     /** Ring [ring]'s distance from the site, spaced geometrically out to [outer]. */
     fun ringDistance(ring: Int, outer: Double): Double =
@@ -158,10 +157,10 @@ object LookoutView {
 
     /** The tile zoom a ring [distance] meters out is read at: finer near, coarser far. */
     fun zoom(distance: Double): Int = when {
-        distance < 1_500 -> 14
-        distance < 6_000 -> 12
-        distance < 25_000 -> 11
-        else -> 10
+        distance < NEAR_METERS -> NEAR_ZOOM
+        distance < MIDDLE_METERS -> MIDDLE_ZOOM
+        distance < FAR_METERS -> FAR_ZOOM
+        else -> FARTHEST_ZOOM
     }
 
     /**
@@ -169,7 +168,7 @@ object LookoutView {
      * from the eye, [rise] meters above it before Earth's curve is taken off.
      */
     fun direction(bearing: Double, distance: Double, rise: Double, heading: Double = FRONT_HEADING): Vec3 {
-        val azimuth = (bearing - heading) * PI / 180
+        val azimuth = (bearing - heading) * DEG
         val drop = distance * distance / (2 * EARTH_RADIUS)
         val x = sin(azimuth) * distance
         val y = rise - drop
@@ -178,3 +177,18 @@ object LookoutView {
         return Vec3((x / length).toFloat(), (y / length).toFloat(), (z / length).toFloat())
     }
 }
+
+private const val DEG = PI / 180
+
+/** The fire lookout's floor above its summit, as apple's tower stands. */
+private const val SUMMIT_STAND_HEIGHT = 34.0
+private const val NEAREST_DEPTH = 55
+private const val DEPTH_SPAN = 845
+private const val DEPTH_FALLOFF = 15_000
+private const val NEAR_METERS = 1_500
+private const val NEAR_ZOOM = 14
+private const val MIDDLE_METERS = 6_000
+private const val MIDDLE_ZOOM = 12
+private const val FAR_METERS = 25_000
+private const val FAR_ZOOM = 11
+private const val FARTHEST_ZOOM = 10

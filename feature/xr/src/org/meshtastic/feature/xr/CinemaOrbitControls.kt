@@ -43,12 +43,6 @@ import org.meshtastic.feature.map.terrain.cinema.CinemaEarthSide
 import org.meshtastic.feature.map.terrain.cinema.CinemaOrbit
 import org.meshtastic.feature.map.terrain.cinema.CinemaOrbitSettings
 
-/** The space station panel's orbit choices: which side of Earth is under the cupola, and how fast it turns. */
-internal object CinemaOrbitChoice {
-    val side = MutableStateFlow(CinemaEarthSide.DAY)
-    val speed = MutableStateFlow(1)
-}
-
 /** The orbit settings for the space station: the panel's side and speed, still with the system's Reduce Motion. */
 @Composable
 internal fun rememberCinemaOrbitSettings(): CinemaOrbitSettings {
@@ -94,3 +88,9 @@ internal fun CinemaOrbitControls() {
 }
 
 private val SLIDER_WIDTH = 200.dp
+
+/** The space station panel's orbit choices: which side of Earth is under the cupola, and how fast it turns. */
+internal object CinemaOrbitChoice {
+    val side = MutableStateFlow(CinemaEarthSide.DAY)
+    val speed = MutableStateFlow(1)
+}

@@ -57,6 +57,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.xr_showcase_brought_to_you_by
 import org.meshtastic.core.resources.xr_showcase_rack_description
+import org.meshtastic.feature.map.terrain.spatial.NodeActivityGlow
 import org.meshtastic.feature.node.showcase.ShowcasePose
 import org.meshtastic.feature.node.showcase.ShowcaseRackGrid
 import org.meshtastic.feature.node.showcase.ShowcaseRoomGeometry
@@ -103,8 +104,8 @@ internal fun ShowcasePose.toPose(): Pose = Pose(
 )
 
 /**
- * One rack page: [cells] maps each cell on the page to its node's color, already lit or dimmed. Tapping a cell picks
- * the node in it.
+ * One rack page: [cells] maps each cell on the page to its node's color, already lit or dimmed, and [glow] haloes the
+ * nodes just heard. Tapping a cell picks the node in it.
  */
 @Composable
 internal fun ShowcaseRackFace(
@@ -112,6 +113,7 @@ internal fun ShowcaseRackFace(
     cells: Map<Int, RackCell>,
     page: Int,
     pageCount: Int,
+    glow: Map<Int, Float>,
     onPick: (Int) -> Unit,
 ) {
     val description = stringResource(Res.string.xr_showcase_rack_description, page + 1, pageCount, cells.size)
@@ -122,6 +124,14 @@ internal fun ShowcaseRackFace(
             val center = grid.centerOfCell(cell)
             val x = perMeter * (center.x + ShowcaseRoomGeometry.RACK_WIDTH / 2)
             val y = perMeter * (ShowcaseRoomGeometry.RACK_HEIGHT / 2 - center.y)
+            glow[node.num]?.let { boost ->
+                val halo = side * NodeActivityGlow.scale(boost) * HALO_SHARE
+                Box(
+                    Modifier.offset(x - halo / 2, y - halo / 2)
+                        .size(halo)
+                        .background(node.color.copy(alpha = boost), RoundedCornerShape(halo * CORNER_SHARE)),
+                )
+            }
             Box(
                 Modifier.offset(x - side / 2, y - side / 2)
                     .size(side)
@@ -134,6 +144,8 @@ internal fun ShowcaseRackFace(
         }
     }
 }
+
+private const val HALO_SHARE = 1.05f
 
 /** A lit or dimmed cell for node [num]. */
 internal data class RackCell(val num: Int, val shortName: String, val color: Color)

@@ -53,13 +53,15 @@ object LookoutSiteCache {
         val kind = LookoutSiteKind.entries.firstOrNull { it.name == fields[0] }
         val latitude = fields[1].toDoubleOrNull()
         val longitude = fields[2].toDoubleOrNull()
-        val elevation = fields[3].toFloatOrNull()
+        val elevation = fields[ELEVATION_FIELD].toFloatOrNull()
         return if (kind == null || latitude == null || longitude == null || elevation == null) {
             null
         } else {
-            LookoutSite(LatLon(latitude, longitude), elevation, kind, fields[4].toDoubleOrNull())
+            LookoutSite(LatLon(latitude, longitude), elevation, kind, fields[FACING_FIELD].toDoubleOrNull())
         }
     }
 
     private const val FIELDS = 5
+    private const val ELEVATION_FIELD = 3
+    private const val FACING_FIELD = 4
 }

@@ -173,6 +173,8 @@ class SpatialShellViewModel(
     mapPrefs: MapPrefs,
     dispatchers: CoroutineDispatchers,
     terrainKeeper: TerrainKeeperHost,
+    /** What the Showcase reads from the app. */
+    val showcaseHost: ShowcaseHost,
 ) : ViewModel() {
 
     // The node list rates signal against the connected radio's demodulation floor, so the table does too.

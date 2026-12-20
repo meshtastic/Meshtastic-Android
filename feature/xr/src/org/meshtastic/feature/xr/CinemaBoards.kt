@@ -45,38 +45,64 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.withContext
 import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors
+import org.meshtastic.feature.map.terrain.cinema.CinemaBoard
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoardPose
 import org.meshtastic.feature.xr.boards.NodeTrackerBoard
 import org.meshtastic.feature.xr.boards.TelemetryBoard
 import org.meshtastic.feature.xr.boards.TraceRouteBoard
+import org.meshtastic.feature.xr.boards.TraceRouteBoardState
 import org.meshtastic.feature.xr.boards.traceRouteBoardState
 import java.io.File
 import kotlin.math.roundToInt
 
 /**
  * The live boards on [room]'s walls while it is the environment, each a panel on its anchor from the room's
- * `<room>_anchors.json`. A trace route stop tapped calls [onNodeClick].
+ * `<room>_anchors.json`; rooms that hang scrolls take [CinemaBoardBody] on those instead. A trace route stop tapped
+ * calls [onNodeClick].
  */
 @Composable
 internal fun CinemaBoards(room: CinemaRoom?, focusNodeNum: Int?, onNodeClick: ((Int) -> Unit)?) {
-    val session = LocalSession.current ?: return
+    val session = LocalSession.current
+    if (session == null || room?.let { cinemaRoomKind(it.name) } in SCROLL_ROOMS) return
     val anchors by produceState<CinemaAnchors?>(null, room) { value = room?.let { loadAnchors(it) } }
-    val feed by CinemaBoardsSource.feed.collectAsState()
-    val snapshot by remember(feed, focusNodeNum) { feed?.boards(focusNodeNum) ?: emptyFlow() }.collectAsState(null)
-    val shown = snapshot ?: return
-    val traceRoute =
-        remember(shown) { traceRouteBoardState(shown.traceRouteResponses, shown.traceRouteRequests, shown.nodes) }
+    val shown = rememberBoardsShown(focusNodeNum) ?: return
     wallBoardPoses(anchors).forEach { (board, pose) ->
-        BoardPanel(session, board, pose) {
-            val modifier = Modifier.fillMaxSize()
-            when (board) {
-                WallBoard.Tracker -> NodeTrackerBoard(shown.tracker, shown.isConnected, modifier)
-                WallBoard.TraceRoute -> TraceRouteBoard(traceRoute, shown.isConnected, modifier, onNodeClick)
-                WallBoard.Telemetry -> TelemetryBoard(shown.telemetry, shown.isConnected, modifier)
-            }
-        }
+        BoardPanel(session, board, pose) { WallBoardBody(board, shown, onNodeClick) }
     }
 }
+
+/** The live body of the board on [anchor], for a room that hangs it its own way; nothing for an anchor with none. */
+@Composable
+internal fun CinemaBoardBody(anchor: CinemaBoard, focusNodeNum: Int?, onNodeClick: ((Int) -> Unit)?) {
+    val board = WallBoard.entries.firstOrNull { it.anchor == anchor } ?: return
+    val shown = rememberBoardsShown(focusNodeNum) ?: return
+    WallBoardBody(board, shown, onNodeClick)
+}
+
+private class BoardsShown(val snapshot: CinemaBoardsSnapshot, val traceRoute: TraceRouteBoardState)
+
+@Composable
+private fun rememberBoardsShown(focusNodeNum: Int?): BoardsShown? {
+    val feed by CinemaBoardsSource.feed.collectAsState()
+    val snapshot by remember(feed, focusNodeNum) { feed?.boards(focusNodeNum) ?: emptyFlow() }.collectAsState(null)
+    val shown = snapshot ?: return null
+    return remember(shown) {
+        BoardsShown(shown, traceRouteBoardState(shown.traceRouteResponses, shown.traceRouteRequests, shown.nodes))
+    }
+}
+
+@Composable
+private fun WallBoardBody(board: WallBoard, shown: BoardsShown, onNodeClick: ((Int) -> Unit)?) {
+    val modifier = Modifier.fillMaxSize()
+    val data = shown.snapshot
+    when (board) {
+        WallBoard.Tracker -> NodeTrackerBoard(data.tracker, data.isConnected, modifier)
+        WallBoard.TraceRoute -> TraceRouteBoard(shown.traceRoute, data.isConnected, modifier, onNodeClick)
+        WallBoard.Telemetry -> TelemetryBoard(data.telemetry, data.isConnected, modifier)
+    }
+}
+
+private val SCROLL_ROOMS = setOf(CinemaRoomKind.HAM_SHACK, CinemaRoomKind.CASTLE)
 
 private suspend fun loadAnchors(room: CinemaRoom): CinemaAnchors? = withContext(Dispatchers.IO) {
     File(room.geometry.parentFile, "${room.name}$ANCHORS_SUFFIX")

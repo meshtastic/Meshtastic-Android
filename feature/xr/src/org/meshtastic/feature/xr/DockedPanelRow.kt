@@ -54,7 +54,7 @@ import org.meshtastic.core.resources.xr_panel_close
  * resizable, with back and close above [content], which draws the panel's back stack.
  */
 @Composable
-fun DockedPanelRow(panels: DockedPanels, content: @Composable (DockedPanel) -> Unit) {
+internal fun DockedPanelRow(panels: DockedPanels, content: @Composable (DockedPanel) -> Unit) {
     val open = panels.panels
     if (open.isEmpty()) return
     Subspace(modifier = SubspaceModifier.offset(x = 0.dp, y = ROW_DROP, z = ROW_DEPTH)) {

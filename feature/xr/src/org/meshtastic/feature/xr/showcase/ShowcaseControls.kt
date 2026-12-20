@@ -150,6 +150,17 @@ private fun RackPager(page: Int, pageCount: Int, onPage: (Int) -> Unit) {
 
 @Composable
 private fun Settings(model: ShowcaseControlsModel, actions: ShowcaseControlsActions) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SettingsRow(model, actions)
+        model.dim?.let { dim ->
+            Text(stringResource(Res.string.xr_showcase_dim), style = MaterialTheme.typography.labelLarge)
+            Slider(value = dim, onValueChange = actions.onDim, modifier = Modifier.heightIn(min = TARGET))
+        }
+    }
+}
+
+@Composable
+private fun SettingsRow(model: ShowcaseControlsModel, actions: ShowcaseControlsActions) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         model.seated?.let { seated ->
             FilterChip(
@@ -170,17 +181,15 @@ private fun Settings(model: ShowcaseControlsModel, actions: ShowcaseControlsActi
             Text(stringResource(label))
         }
     }
-    model.dim?.let { dim ->
-        Text(stringResource(Res.string.xr_showcase_dim), style = MaterialTheme.typography.labelLarge)
-        Slider(value = dim, onValueChange = actions.onDim, modifier = Modifier.heightIn(min = TARGET))
-    }
 }
 
 @Composable
 private fun SurfacesDenied(onAsk: () -> Unit) {
-    Text(stringResource(Res.string.xr_showcase_surfaces_denied), style = MaterialTheme.typography.bodyMedium)
-    OutlinedButton(onClick = onAsk, modifier = Modifier.heightIn(min = TARGET)) {
-        Text(stringResource(Res.string.xr_showcase_allow_surfaces))
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(Res.string.xr_showcase_surfaces_denied), style = MaterialTheme.typography.bodyMedium)
+        OutlinedButton(onClick = onAsk, modifier = Modifier.heightIn(min = TARGET)) {
+            Text(stringResource(Res.string.xr_showcase_allow_surfaces))
+        }
     }
 }
 

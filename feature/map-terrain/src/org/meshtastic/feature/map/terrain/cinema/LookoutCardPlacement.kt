@@ -57,10 +57,12 @@ object LookoutCardPlacement {
 
     /** The unit direction [azimuth] degrees clockwise from straight ahead (-z) and [elevation] degrees above level. */
     fun direction(azimuth: Double, elevation: Double): Vec3 {
-        val around = azimuth * PI / 180
-        val up = elevation * PI / 180
+        val around = azimuth * DEG
+        val up = elevation * DEG
         return Vec3((sin(around) * cos(up)).toFloat(), sin(up).toFloat(), (-cos(around) * cos(up)).toFloat())
     }
 
-    private fun Double.degrees(): Double = this * 180 / PI
+    private fun Double.degrees(): Double = this / DEG
 }
+
+private const val DEG = PI / 180

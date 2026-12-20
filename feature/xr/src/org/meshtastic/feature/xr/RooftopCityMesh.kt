@@ -56,8 +56,8 @@ internal object RooftopCityMesh {
         val roof = TerrainBuildings.triangulate(corners)
         val turned =
             IntArray(roof.size) {
-                val corner = it % 3
-                roof[it - corner + if (corner == 0) 0 else 3 - corner]
+                val corner = it % TRIANGLE
+                roof[it - corner + if (corner == 0) 0 else TRIANGLE - corner]
             }
         face(corners.map { floatArrayOf(it.x, top, it.y) }, turned, 0f, 1f, 0f, WALLS.scaled(bakedLight(0f, 1f, 0f)))
     }
@@ -85,3 +85,5 @@ internal object RooftopCityMesh {
         }
     }
 }
+
+private const val TRIANGLE = 3

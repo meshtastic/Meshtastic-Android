@@ -16,23 +16,36 @@
  */
 package org.meshtastic.feature.xr
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.xr.scenecore.Entity
+import org.jetbrains.compose.resources.stringResource
+import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.xr_showcase_title
+import org.meshtastic.core.ui.icon.Memory
+import org.meshtastic.core.ui.icon.MeshtasticIcons
 
 /** Full Space: the orbiter below the main panel, then the scenes around it. */
 @Composable
 internal fun SpatialFullSpace(inputs: SpatialShellInputs, state: FullSpaceState) {
+    val handTracking = rememberHandTrackingPermission()
     FullSpaceOrbiter(onToggleMap = { state.mapShown = !state.mapShown }) {
         OpenMapPanelButton()
         if (state.rooms.isNotEmpty()) CinemaButton(state.rooms.size, state.roomIndex) { state.roomIndex = it }
+        CinemaRoomControls(state.rooms.getOrNull(state.roomIndex))
+        if (inputs.showcase != null) ShowcaseButton { state.showcaseShown = !state.showcaseShown }
         PassthroughButton()
+        HandTrackingNotice(handTracking)
     }
-    FullSpaceScenes(inputs, state)
+    FullSpaceScenes(inputs, state, handTracking)
 }
 
 /** The shell's Full Space state: whether the map is up, the cinema room, and the table the map put in the scene. */
@@ -47,4 +60,13 @@ internal class FullSpaceState(
     var mapShown by mapShown
     var roomIndex by roomIndex
     var table by mutableStateOf<Entity?>(null)
+    var showcaseShown by mutableStateOf(false)
+}
+
+/** Opens or closes the Showcase. */
+@Composable
+private fun ShowcaseButton(onClick: () -> Unit) {
+    FilledTonalIconButton(onClick = onClick, modifier = Modifier.size(XrTargetSize)) {
+        Icon(MeshtasticIcons.Memory, contentDescription = stringResource(Res.string.xr_showcase_title))
+    }
 }

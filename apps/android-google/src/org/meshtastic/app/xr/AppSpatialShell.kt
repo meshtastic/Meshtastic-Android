@@ -60,6 +60,11 @@ fun AppSpatialShell(
     val frequencyMHz by viewModel.frequencyMHz.collectAsState()
     val unreadMessages by viewModel.unreadMessages.collectAsState(initial = null)
     val meshLinks by viewModel.meshLinks.collectAsState()
+    val showcaseLinks by viewModel.showcaseHost.links.collectAsState(initial = emptyList())
+    val showcase =
+        remember(snapshots, showcaseLinks) {
+            viewModel.showcaseHost.source(snapshots, showcaseLinks) { uiViewModel.handleDeepLink(nodeLink(it)) }
+        }
     val inputs =
         SpatialShellInputs(
             nodes = snapshots,
@@ -78,6 +83,7 @@ fun AppSpatialShell(
             panelContent = { panel ->
                 PanelNavDisplay(panel.backStack, onBack = { PanelHost.docked.close(panel.target) })
             },
+            showcase = showcase,
         )
     SpatialShell(inputs, content = content)
 }
@@ -98,7 +104,9 @@ private fun tableCards(viewModel: SpatialShellViewModel, uiViewModel: UIViewMode
             selectedRouteId = selectedRouteId,
             routeShown = route != null,
             onPickRoute = viewModel::pickRoute,
-            onOpenNode = { uiViewModel.handleDeepLink(CommonUri.parse("$DEEP_LINK_BASE_URI/nodes/$it")) },
+            onOpenNode = { uiViewModel.handleDeepLink(nodeLink(it)) },
         )
     }
 }
+
+private fun nodeLink(num: Long) = CommonUri.parse("$DEEP_LINK_BASE_URI/nodes/$num")

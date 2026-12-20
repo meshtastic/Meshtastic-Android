@@ -93,6 +93,7 @@
     
     <uses-permission android:name="android.permission.SCENE_UNDERSTANDING_COARSE" />
 
+    
     <uses-permission android:name="android.permission.HAND_TRACKING" />
     <uses-feature android:name="android.hardware.xr.input.hand_tracking" android:required="false" />
 
@@ -141,7 +142,6 @@
             <meta-data android:name="autoStoreLocales" android:value="true" />
         </service>
 
-        <activity android:name="org.meshtastic.app.xr.XrWindowActivity" android:documentLaunchMode="always" android:resizeableActivity="true" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.AppCompat.DayNight.NoActionBar" android:exported="false" />
         <activity android:name="org.meshtastic.app.BubbleActivity" android:allowEmbedded="true" android:documentLaunchMode="always" android:resizeableActivity="true" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.AppCompat.DayNight.NoActionBar" android:exported="false" />
 
         
@@ -323,7 +323,10 @@
         </provider>
 
     <property android:name="android.window.PROPERTY_XR_ACTIVITY_START_MODE" android:value="XR_ACTIVITY_START_MODE_HOME_SPACE" />
-    <property android:name="android.window.PROPERTY_XR_BOUNDARY_TYPE_RECOMMENDED" android:value="XR_BOUNDARY_TYPE_LARGE" />
+        
+        <property android:name="android.window.PROPERTY_XR_BOUNDARY_TYPE_RECOMMENDED" android:value="XR_BOUNDARY_TYPE_LARGE" />
+        
+        <activity android:name="org.meshtastic.app.xr.XrWindowActivity" android:documentLaunchMode="always" android:exported="false" android:resizeableActivity="true" android:theme="@style/Theme.AppCompat.DayNight.NoActionBar" android:windowSoftInputMode="adjustResize" />
         <meta-data android:name="com.google.android.geo.API_KEY" android:value="DEFAULT_API_KEY" />
 
         

@@ -20,18 +20,27 @@ import androidx.compose.runtime.Composable
 import androidx.xr.compose.platform.LocalSession
 
 import org.meshtastic.core.navigation.PanelHost
+import org.meshtastic.feature.xr.showcase.ShowcaseScene
 
 /**
  * What stands around the panel in Full Space, one host call per scene. The cinema environment is hosted by
  * [SpatialShell] instead, so its rooms stay loaded in Home Space.
  */
 @Composable
-internal fun FullSpaceScenes(inputs: SpatialShellInputs, state: FullSpaceState) {
+internal fun FullSpaceScenes(inputs: SpatialShellInputs, state: FullSpaceState, handTracking: HandTrackingPermission) {
     LocalSession.current?.let { MainPanelOnScreen(it, state.rooms.getOrNull(state.roomIndex)) }
     TerrainMapScene(inputs, state)
-    CinemaBoards(state.rooms.getOrNull(state.roomIndex), state.focus.nodeId?.toInt(), state.focus.show)
+    if (state.showcaseShown) inputs.showcase?.let { ShowcaseScene(it) { state.showcaseShown = false } }
+    val room = state.rooms.getOrNull(state.roomIndex)
+    CinemaBoards(room, state.focus.nodeId?.toInt(), state.focus.show)
+    LocalSession.current?.let { session ->
+        CinemaRoomScene(session, room, inputs) { board ->
+            CinemaBoardBody(board, state.focus.nodeId?.toInt(), state.focus.show)
+        }
+    }
     inputs.panelContent?.let { DockedPanelRow(PanelHost.docked, it) }
     MessageCue(inputs.unreadMessages, inputs.ioDispatcher) { state.table }
+    FullSpacePalmCard(handTracking)
 }
 
 /** The terrain table in front of the panel while the map is shown, on made-up nodes when a debug switch asks. */

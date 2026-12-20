@@ -47,7 +47,7 @@ internal suspend fun lookoutGround(site: LookoutSite, bounds: GeoBounds, sampler
     val floor = site.elevation + site.kind.standHeight
     val outer = outerRadius(site.coordinate, bounds)
     val perLatitude = Geodesy.METERS_PER_DEGREE_LATITUDE
-    val perLongitude = perLatitude * cos(site.coordinate.latitude * PI / 180)
+    val perLongitude = perLatitude * cos(site.coordinate.latitude * DEG)
     val elevations = FloatArray(rings * columns)
     val known = BooleanArray(rings * columns)
     val distances = DoubleArray(rings) { LookoutView.ringDistance(it, outer) }
@@ -90,7 +90,7 @@ internal fun lookoutGroundMesh(ground: LookoutGround): TerrainMeshData {
         for (spoke in 0 until columns) {
             val index = ring * columns + spoke
             val bearing = (spoke % spokes).toDouble() / spokes * FULL_TURN
-            val radians = bearing * PI / 180
+            val radians = bearing * DEG
             val elevation = ground.elevations[index].toDouble()
             local[index * XYZ] = sin(radians) * distance
             local[index * XYZ + 1] = elevation
@@ -167,7 +167,7 @@ private fun heightColor(elevation: Float, lowest: Float, highest: Float): FloatA
 /** How far the terrain reaches from [site]: to the farthest corner of [bounds], 5 km to [LookoutView.MAX_RADIUS]. */
 private fun outerRadius(site: LatLon, bounds: GeoBounds): Double {
     val perLatitude = Geodesy.METERS_PER_DEGREE_LATITUDE
-    val perLongitude = perLatitude * cos(site.latitude * PI / 180)
+    val perLongitude = perLatitude * cos(site.latitude * DEG)
     val reach =
         listOf(
             bounds.south to bounds.west,
@@ -195,3 +195,5 @@ private val WATER = floatArrayOf(0.16f, 0.27f, 0.36f)
 private val LOW = floatArrayOf(0.24f, 0.33f, 0.18f)
 private val MID = floatArrayOf(0.42f, 0.36f, 0.25f)
 private val HIGH = floatArrayOf(0.62f, 0.61f, 0.58f)
+
+private const val DEG = PI / 180

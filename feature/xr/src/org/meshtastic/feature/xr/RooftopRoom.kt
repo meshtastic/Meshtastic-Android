@@ -46,11 +46,6 @@ import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.map.terrain.spatial.Vec3
 import kotlin.math.PI
 
-/** The site the city rooftop or sky deck stands on now, for Show Rooftop and Show Tower. */
-internal object RooftopRooms {
-    val site = MutableStateFlow<RooftopSite?>(null)
-}
-
 /**
  * The city rooftop ([skyDeck] false) or the sky deck: the city round the tallest building in the downloaded basemap,
  * extruded from its footprints on the ground the 3D map reads. Nothing shows without a basemap with buildings.
@@ -76,7 +71,7 @@ internal fun RooftopRoom(session: Session, skyDeck: Boolean, terrain: RoomTerrai
         }
     val (site, glb) = city ?: return
     // The room's front faces a sky deck's way out; turned about +y, a bearing f east of north lands on -z.
-    val turn = CinemaQuat.aroundY(((site.facing ?: 0.0) * PI / 180).toFloat())
+    val turn = CinemaQuat.aroundY(((site.facing ?: 0.0) * DEG).toFloat())
     RoomModel(session, glb, "city", roomPose(Vec3(0f, CinemaAnchors.SEATED_EYE_HEIGHT, 0f), turn))
 }
 
@@ -122,3 +117,10 @@ private suspend fun cityRound(
 
 private fun CityFootprint.middle(): LatLon =
     LatLon(outline.sumOf { it.latitude } / outline.size, outline.sumOf { it.longitude } / outline.size)
+
+private const val DEG = PI / 180
+
+/** The site the city rooftop or sky deck stands on now, for Show Rooftop and Show Tower. */
+internal object RooftopRooms {
+    val site = MutableStateFlow<RooftopSite?>(null)
+}

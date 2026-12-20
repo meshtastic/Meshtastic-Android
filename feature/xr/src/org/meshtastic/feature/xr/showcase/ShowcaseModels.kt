@@ -47,6 +47,7 @@ import org.meshtastic.feature.node.showcase.ShowcaseItem
 import org.meshtastic.feature.node.showcase.ShowcaseModelCardState
 import org.meshtastic.feature.node.showcase.ShowcaseRoomGeometry
 import org.meshtastic.feature.node.showcase.ShowcaseVec3
+import org.meshtastic.feature.xr.yawRotation
 import java.util.concurrent.Executor
 
 /**
@@ -104,7 +105,7 @@ internal fun ShowcaseChirpy(session: Session, room: ShowcaseRoom, source: Showca
         val eye = ShowcaseRoomGeometry.SEATED_EYE
         val yaw = ShowcaseSurfaces.yawToward(eye.x - CHIRPY_SPOT.x, eye.z - CHIRPY_SPOT.z)
         val at = Vector3(CHIRPY_SPOT.x, base - bounds.min[1] * scale, CHIRPY_SPOT.z)
-        val entity = GltfModelEntity.create(session, model, Pose(at, yawQuaternion(yaw)), room.root)
+        val entity = GltfModelEntity.create(session, model, Pose(at, yawRotation(yaw)), room.root)
         entity.setScale(scale)
         try {
             awaitCancellation()
@@ -130,8 +131,7 @@ private class Loaded(val item: ShowcaseItem, val model: GltfModel, val bounds: G
 
 private suspend fun fetch(session: Session, source: ShowcaseSource, item: ShowcaseItem): Loaded? {
     val glb = source.model(item.modelFile) ?: return null
-    val model = loadModel(session, glb, item.id) ?: return null
-    return Loaded(item, model, GlbBounds.parse(glb))
+    return loadModel(session, glb, item.id)?.let { Loaded(item, it, GlbBounds.parse(glb)) }
 }
 
 private fun stand(
@@ -177,9 +177,6 @@ internal fun mainExecutor(): Executor {
     val handler = Handler(Looper.getMainLooper())
     return Executor { handler.post(it) }
 }
-
-internal fun yawQuaternion(yaw: Float): Quaternion =
-    ShowcaseSurfaces.yawRotation(yaw).let { Quaternion(it.x, it.y, it.z, it.w) }
 
 internal suspend fun loadModel(session: Session, glb: ByteArray, name: String): GltfModel? = try {
     GltfModel.create(session, glb, name)

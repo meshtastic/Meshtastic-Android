@@ -18,11 +18,14 @@ package org.meshtastic.feature.xr.showcase
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.Color
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.math.IntSize2d
@@ -36,7 +39,9 @@ import androidx.xr.scenecore.KhronosUnlitMaterial
 import androidx.xr.scenecore.MeshEntity
 import androidx.xr.scenecore.scene
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import org.meshtastic.feature.node.showcase.ShowcaseAnchor
 import org.meshtastic.feature.node.showcase.ShowcaseAnchors
@@ -44,6 +49,7 @@ import org.meshtastic.feature.node.showcase.ShowcaseLayout
 import org.meshtastic.feature.node.showcase.ShowcaseRackGrid
 import org.meshtastic.feature.node.showcase.ShowcaseRoomGeometry
 import org.meshtastic.feature.xr.SceneUnderstandingGrant
+import org.meshtastic.feature.xr.TableTrafficSource
 import org.meshtastic.feature.xr.createMesh
 import org.meshtastic.feature.xr.destroy
 import kotlin.time.Clock
@@ -153,13 +159,37 @@ internal fun ShowcaseRackPanel(
                 .toMap()
         }
     val pose = room.anchors.poses.getValue(ShowcaseAnchor.WALL_RACK)
+    val glow = rememberRackGlow(nodes)
     ShowcasePanel(session, room.root, "showcase rack", pose, RACK_SIZE) {
-        ShowcaseRackFace(layout.grid, cells, page, layout.rackPageCount) { num ->
+        ShowcaseRackFace(layout.grid, cells, page, layout.rackPageCount, glow) { num ->
             choices.model = null
             choices.node = byNum[num]?.id
         }
     }
 }
+
+/** Each rack node's traffic glow, from the table's traffic feed; empty while there is none. */
+@Composable
+private fun rememberRackGlow(nodes: List<SpatialNodeSnapshot>): Map<Int, Float> {
+    val feed by TableTrafficSource.feed.collectAsState()
+    var glow by remember { mutableStateOf(emptyMap<Int, Float>()) }
+    val radio by rememberUpdatedState(nodes.firstOrNull { it.isConnectedRadio }?.id?.toInt())
+    LaunchedEffect(feed) {
+        val packets = feed?.packets() ?: return@LaunchedEffect
+        val pulse = ShowcaseRackPulse()
+        val heard = Channel<Int>(Channel.UNLIMITED)
+        launch { packets.collect { heard.trySend(it.event.from) } }
+        while (true) {
+            if (!pulse.active) pulse.heard(heard.receive(), radio, withFrameNanos { it } / NANOS)
+            val now = withFrameNanos { it } / NANOS
+            while (true) pulse.heard(heard.tryReceive().getOrNull() ?: break, radio, now)
+            glow = pulse.boosts(now)
+        }
+    }
+    return glow
+}
+
+private const val NANOS = 1e9
 
 private val RACK_TICK = 30.seconds
 private val RACK_SIZE = ShowcasePanelSize(IntSize2d(1400, 450), widthMeters = ShowcaseRoomGeometry.RACK_WIDTH)

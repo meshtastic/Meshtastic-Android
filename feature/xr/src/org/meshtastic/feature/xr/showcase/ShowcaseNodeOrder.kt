@@ -48,12 +48,14 @@ object ShowcaseRackColors {
     private const val GRAY = 0.5f
     private const val BYTE = 255f
     private const val BYTE_MASK = 0xFF
+    private const val RED_SHIFT = 16
+    private const val GREEN_SHIFT = 8
 
     /** Red, green and blue, each 0 to 1. */
     fun cell(color: Int, isOnline: Boolean): FloatArray {
         val mix = if (isOnline) 1f else OFFLINE_MIX
         val level = if (isOnline) ONLINE_LEVEL else OFFLINE_LEVEL
-        return intArrayOf(color shr 16, color shr 8, color)
+        return intArrayOf(color shr RED_SHIFT, color shr GREEN_SHIFT, color)
             .map { ((it and BYTE_MASK) / BYTE * mix + GRAY * (1 - mix)) * level }
             .toFloatArray()
     }

@@ -57,6 +57,14 @@
         <property
             android:name="android.window.PROPERTY_XR_BOUNDARY_TYPE_RECOMMENDED"
             android:value="XR_BOUNDARY_TYPE_LARGE" />
+        <!-- A screen opened in its own window from Home Space; restores from its deep link. -->
+        <activity
+            android:name="org.meshtastic.app.xr.XrWindowActivity"
+            android:documentLaunchMode="always"
+            android:exported="false"
+            android:resizeableActivity="true"
+            android:theme="@style/Theme.AppCompat.DayNight.NoActionBar"
+            android:windowSoftInputMode="adjustResize" />
         <meta-data
             android:name="com.google.android.geo.API_KEY"
             android:value="${MAPS_API_KEY}" />

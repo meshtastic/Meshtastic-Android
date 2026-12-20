@@ -92,13 +92,15 @@ object LookoutSearch {
                 val cellColumns =
                     IntArray(tile.width) { px ->
                         val longitude =
-                            TerrainTileMath.lonLatAt(zoom, tileX + (px + 0.5) / tile.width, tileY.toDouble()).longitude
+                            TerrainTileMath.lonLatAt(zoom, tileX + (px + CENTER) / tile.width, tileY.toDouble())
+                                .longitude
                         cell(longitude - bounds.west, bounds.east - bounds.west, columns)
                     }
                 val cellRows =
                     IntArray(tile.height) { py ->
                         val latitude =
-                            TerrainTileMath.lonLatAt(zoom, tileX.toDouble(), tileY + (py + 0.5) / tile.height).latitude
+                            TerrainTileMath.lonLatAt(zoom, tileX.toDouble(), tileY + (py + CENTER) / tile.height)
+                                .latitude
                         cell(bounds.north - latitude, bounds.north - bounds.south, rows)
                     }
                 tops.add(tile, cellColumns, cellRows)
@@ -151,8 +153,8 @@ object LookoutSearch {
 
     /** The middle of cell [index] of a [columns] by [rows] grid over [bounds]. */
     fun cellCenter(index: Int, bounds: GeoBounds, columns: Int, rows: Int): LatLon = LatLon(
-        bounds.north - (bounds.north - bounds.south) * (index / columns + 0.5) / rows,
-        bounds.west + (bounds.east - bounds.west) * (index % columns + 0.5) / columns,
+        bounds.north - (bounds.north - bounds.south) * (index / columns + CENTER) / rows,
+        bounds.west + (bounds.east - bounds.west) * (index % columns + CENTER) / columns,
     )
 
     /**
@@ -176,20 +178,15 @@ object LookoutSearch {
         val coarse = ArrayList<LatLon>()
         val distinct = ArrayList<LookoutSite>()
         for (peak in peaks.filter { it.prominence >= least }) {
-            if (distinct.size >= count) break
             val coordinate = cellCenter(peak.index, bounds, columns, rows)
-            if (coarse.any { apart(it, coordinate) < SPACING_METERS }) continue
-            coarse += coordinate
-            if (area != null && area.distanceMeters(coordinate) > area.radiusMeters + cell * 1.5) continue
+            val fresh = distinct.size < count && coarse.none { apart(it, coordinate) < SPACING_METERS }
+            if (fresh) coarse += coordinate
+            val inArea = area == null || area.distanceMeters(coordinate) <= area.radiusMeters + cell * CELL_MARGIN
+            if (!fresh || !inArea) continue
             val start = LookoutSite(coordinate, peak.elevation, LookoutSiteKind.SUMMIT)
-            val site = refine(start, listOf(cell * 1.5 to 100.0, 120.0 to 20.0, 25.0 to 5.0), zoom, sampler)
-            if (area?.contains(site.coordinate) == false) continue
-            val near = distinct.indexOfFirst { apart(it.coordinate, site.coordinate) < SPACING_METERS }
-            if (near < 0) {
-                distinct += site
-            } else if (site.elevation > distinct[near].elevation) {
-                distinct[near] = site
-            }
+            val steps = listOf(cell * CELL_MARGIN to SUMMIT_STEP) + SUMMIT_FINE_STEPS
+            val site = refine(start, steps, zoom, sampler)
+            if (area?.contains(site.coordinate) != false) keepHighest(distinct, site)
         }
         return distinct.sortedByDescending { it.elevation }
     }
@@ -222,7 +219,9 @@ object LookoutSearch {
         )
             .mapNotNull { headland ->
                 val start = LookoutSite(headland.coordinate, headland.elevation, LookoutSiteKind.COAST, headland.facing)
-                refine(start, listOf(half to 25.0, 30.0 to 5.0), zoom, sampler).takeIf { it.elevation > 0 }
+                refine(start, listOf(half to COAST_STEP, COAST_FINE_REACH to FINE_STEP), zoom, sampler).takeIf {
+                    it.elevation > 0
+                }
             }
     }
 
@@ -237,7 +236,7 @@ object LookoutSearch {
         for ((reach, step) in steps) {
             val center = (best ?: site).coordinate
             val perLatitude = Geodesy.METERS_PER_DEGREE_LATITUDE
-            val perLongitude = perLatitude * cos(center.latitude * PI / 180)
+            val perLongitude = perLatitude * cos(center.latitude * DEG)
             val offsets = generateSequence(-reach) { it + step }.takeWhile { it <= reach }.toList()
             for (north in offsets) {
                 for (east in offsets) {
@@ -252,5 +251,31 @@ object LookoutSearch {
         return best ?: site
     }
 
+    /** Adds [site] to [distinct], or puts it in place of a lower one within [SPACING_METERS]. */
+    private fun keepHighest(distinct: MutableList<LookoutSite>, site: LookoutSite) {
+        val near = distinct.indexOfFirst { apart(it.coordinate, site.coordinate) < SPACING_METERS }
+        if (near < 0) {
+            distinct += site
+        } else if (site.elevation > distinct[near].elevation) {
+            distinct[near] = site
+        }
+    }
+
     private fun apart(a: LatLon, b: LatLon): Double = LocalMeters(a).of(b).length
 }
+
+private const val DEG = PI / 180
+
+/** A pixel's or cell's middle, in its own units. */
+private const val CENTER = 0.5
+
+/** How far past a coarse cell's middle its summit may lie, in cells. */
+private const val CELL_MARGIN = 1.5
+private const val SUMMIT_STEP = 100.0
+private const val MIDDLE_REACH = 120.0
+private const val MIDDLE_STEP = 20.0
+private const val FINE_REACH = 25.0
+private const val FINE_STEP = 5.0
+private const val COAST_STEP = 25.0
+private const val COAST_FINE_REACH = 30.0
+private val SUMMIT_FINE_STEPS = listOf(MIDDLE_REACH to MIDDLE_STEP, FINE_REACH to FINE_STEP)

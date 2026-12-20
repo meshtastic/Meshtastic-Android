@@ -169,20 +169,6 @@ fun rememberHandTrackingPermission(): HandTrackingPermission {
     return permission
 }
 
-/** What asking for hand tracking does now: after a refusal the system stops prompting, so settings is the way back. */
-internal fun handTrackingAsk(granted: Boolean, refused: Boolean, showRationale: Boolean): HandTrackingAsk = when {
-    granted -> HandTrackingAsk.NONE
-    refused && !showRationale -> HandTrackingAsk.SETTINGS
-    else -> HandTrackingAsk.PROMPT
-}
-
-/** The three answers of [handTrackingAsk]. */
-internal enum class HandTrackingAsk {
-    NONE,
-    PROMPT,
-    SETTINGS,
-}
-
 /** Why the palm card is missing and a button to allow hand tracking; nothing while it is held or not yet refused. */
 @Composable
 fun HandTrackingNotice(permission: HandTrackingPermission, modifier: Modifier = Modifier) {
