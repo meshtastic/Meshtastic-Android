@@ -59,6 +59,9 @@ private val trayExecutor: ExecutorService = Executors.newSingleThreadExecutor { 
  * may be absent at startup and appear later, or restart and lose its registry. It decides whether the close button may
  * hide the window rather than quit — see [canHideToTray].
  *
+ * [tooltip] is read live on each host property fetch and is deliberately not a key: re-registering reports the tray as
+ * lost, which un-hides a window hidden to tray.
+ *
  * Keying on [isDarkTheme] re-registers the item with a freshly rasterized icon when the system theme flips. That is
  * coarser than emitting SNI's `NewIcon` signal, but it keeps the icon correct without hand-rolling signal plumbing, and
  * the item is cheap to republish.
@@ -76,6 +79,7 @@ internal fun SniTrayEffect(
     onRegistrationChange: (Boolean) -> Unit,
 ) {
     val currentMenu by rememberUpdatedState(menuItems)
+    val currentTooltip by rememberUpdatedState(tooltip)
     val currentActivate by rememberUpdatedState(onActivate)
     val currentRegistrationChange by rememberUpdatedState(onRegistrationChange)
     val uiScope = rememberCoroutineScope()
@@ -87,7 +91,7 @@ internal fun SniTrayEffect(
     val iconRasters =
         remember(isDarkTheme) { loadTrayIconRasters(if (isDarkTheme) TRAY_ICON_LIGHT else TRAY_ICON_DARK) }
 
-    DisposableEffect(isDarkTheme, title, tooltip, iconRasters) {
+    DisposableEffect(isDarkTheme, title, iconRasters) {
         // Gates this effect's registration reports. uiScope outlives a keyed re-run, so without it an
         // install still in flight could land `registered = true` after onDispose had reported false,
         // leaving the close button trusting a tray already queued for teardown while its replacement was
@@ -102,7 +106,7 @@ internal fun SniTrayEffect(
                 SniTray.install(
                     appId = SNI_TRAY_APP_ID,
                     title = title,
-                    tooltip = tooltip,
+                    tooltipProvider = { currentTooltip },
                     iconRasters = iconRasters,
                     menuProvider = { currentMenu },
                     onActivate = { uiScope.launch { currentActivate() } },

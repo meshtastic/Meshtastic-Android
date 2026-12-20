@@ -44,6 +44,7 @@ import androidx.compose.ui.window.FrameWindowScope
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.close
@@ -59,6 +60,7 @@ import org.meshtastic.core.ui.icon.Close
 import org.meshtastic.core.ui.icon.Keep
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * A small undecorated window per pinned board in [open], dragged by its top row. Each board keeps its position, opacity
@@ -99,7 +101,10 @@ internal fun BoardWindows(
                         }
                     }
             }
-            LaunchedEffect(placement) { store.setBoardPlacement(kind, placement) }
+            LaunchedEffect(placement) {
+                delay(PLACEMENT_SAVE_DEBOUNCE)
+                store.setBoardPlacement(kind, placement)
+            }
             Window(
                 onCloseRequest = { open.remove(kind) },
                 state = state,
@@ -189,3 +194,4 @@ internal fun boardTitle(kind: BoardKind): String = when (kind) {
 
 private const val PERCENT = 100
 private val BOARD_SIZE = DpSize(420.dp, 520.dp)
+private val PLACEMENT_SAVE_DEBOUNCE = 500.milliseconds

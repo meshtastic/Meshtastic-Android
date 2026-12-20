@@ -48,12 +48,6 @@ import org.meshtastic.feature.messaging.ui.sharing.ShareScreen
 fun EntryProviderScope<NavKey>.contactsGraph(
     backStack: NavBackStack<NavKey>,
     scrollToTopEvents: Flow<ScrollToTopEvent> = MutableSharedFlow(),
-    // Routed through the app-shell UIViewModel so pending imports land on the same instance
-    // observed by SharedDialogs. The entry must NOT resolve its own UIViewModel via metroViewModel()
-    // because rememberViewModelStoreNavEntryDecorator gives each NavKey its own ViewModelStore,
-    // which would split the producer and consumer of requestChannelSet / sharedContactRequested.
-    // Mandatory: a no-op default can silently recreate the ownership regression by hiding a
-    // missing wiring at a call site. Callers must wire the app-shell handler explicitly.
     onHandleDeepLink: (CommonUri, onInvalid: () -> Unit) -> Unit,
     panelOpener: PanelOpener? = null,
 ) {

@@ -108,7 +108,7 @@ internal class SideWindowsState {
     fun restore(saved: SavedWindows) {
         PanelHost.docked.maxPanels = Int.MAX_VALUE
         saved.panels.forEach { PanelHost.docked.open(it) }
-        boards.addAll(saved.boards.distinct())
+        saved.boards.forEach { pin(it) }
         placements.putAll(saved.boardPlacements)
         panelBounds.putAll(saved.panelBounds)
         isRestored = true
