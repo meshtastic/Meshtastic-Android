@@ -31,8 +31,6 @@ import androidx.xr.runtime.math.Vector3
 import androidx.xr.scenecore.GltfModel
 import androidx.xr.scenecore.GltfModelEntity
 import androidx.xr.scenecore.scene
-import co.touchlab.kermit.Logger
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
@@ -43,6 +41,8 @@ import org.meshtastic.feature.map.terrain.cinema.CinemaQuat
 import java.io.ByteArrayOutputStream
 import java.io.File
 import org.meshtastic.core.common.util.ioDispatcher
+import org.meshtastic.feature.xr.scene.releaseEntity
+import org.meshtastic.feature.xr.scene.loadGltfOrNull
 
 /**
  * Earth outside the space station's cupola, to scale: the ground lit by the room's light, city lights glowing on the
@@ -73,7 +73,7 @@ internal fun CinemaEarth(session: Session, dir: File, settings: CinemaOrbitSetti
             }
         } finally {
             loaded.forEach { (entity, model) ->
-                entity.dispose()
+                releaseEntity(entity)
                 model.close()
             }
         }
@@ -87,15 +87,7 @@ private suspend fun place(
     center: Vector3,
     loaded: MutableList<Pair<GltfModelEntity, GltfModel>>,
 ): GltfModelEntity? {
-    val model =
-        try {
-            GltfModel.create(session, glb, name)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            Logger.w(e) { "Cinema $name failed to load" }
-            return null
-        }
+    val model = loadGltfOrNull(session, glb, name) ?: return null
     val start = if (name == "air") Quaternion.Identity else CinemaOrbit.groundOrientation(0.0).toQuaternion()
     val entity = GltfModelEntity.create(session, model, Pose(center, start), session.scene.activitySpace)
     loaded += entity to model

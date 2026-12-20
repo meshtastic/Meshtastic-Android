@@ -50,6 +50,7 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialFrame
 import org.meshtastic.feature.map.terrain.spatial.SpatialHeightGrid
 import org.meshtastic.feature.map.terrain.spatial.SpatialModelTransform
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
+import org.meshtastic.feature.xr.scene.loadGltfOrNull
 
 /** What the map stands on once built, and what to say about it. */
 @Suppress("LongParameterList")
@@ -109,16 +110,16 @@ internal fun TerrainEntities(
         try {
             built.image?.let { image ->
                 val glb = withContext(buildDispatcher) { terrainGlb(built.terrain, image, "image/jpeg") }
-                models += GltfModel.create(session, glb, "terrain")
+                loadGltfOrNull(session, glb, "terrain")?.let(models::add)
             }
             built.places?.let { places ->
                 val glb =
                     withContext(buildDispatcher) { terrainGlb(places.mesh, places.image, "image/png", cutout = true) }
-                models += GltfModel.create(session, glb, "places")
+                loadGltfOrNull(session, glb, "places")?.let(models::add)
             }
             built.labels?.let { sheet ->
                 val glb = withContext(buildDispatcher) { contourLabelGlb(sheet) }
-                models += GltfModel.create(session, glb, "contour-labels")
+                loadGltfOrNull(session, glb, "contour-labels")?.let(models::add)
             }
             made = true
         } finally {

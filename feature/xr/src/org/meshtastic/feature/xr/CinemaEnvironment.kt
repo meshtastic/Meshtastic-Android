@@ -26,7 +26,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.xr.runtime.Session
-import androidx.xr.scenecore.GltfModel
 import androidx.xr.scenecore.ImageBasedLightingAsset
 import androidx.xr.scenecore.SpatialEnvironment.SpatialEnvironmentPreference
 import androidx.xr.scenecore.scene
@@ -40,6 +39,7 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Weekend
 import java.io.File
 import org.meshtastic.core.common.util.ioDispatcher
+import org.meshtastic.feature.xr.scene.loadGltfOrNull
 
 /** Where the app keeps its cinema rooms. */
 internal fun cinemaDir(context: Context): File = File(context.filesDir, CINEMA_DIR)
@@ -80,8 +80,7 @@ internal fun CinemaEnvironment(session: Session, room: CinemaRoom?, fullSpace: B
 }
 
 private suspend fun loadRoom(session: Session, room: CinemaRoom): SpatialEnvironmentPreference? {
-    val geometry =
-        load(room.name) { GltfModel.create(session, room.geometry.bytes(), room.geometry.name) } ?: return null
+    val geometry = loadGltfOrNull(session, room.geometry.bytes(), room.geometry.name) ?: return null
     val lighting =
         try {
             load(room.name) {

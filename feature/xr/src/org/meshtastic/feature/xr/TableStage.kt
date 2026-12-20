@@ -18,8 +18,6 @@
 
 package org.meshtastic.feature.xr
 
-import android.os.Handler
-import android.os.Looper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,6 +54,7 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialWheelMotion
 import org.meshtastic.feature.map.terrain.spatial.Vec3
 import java.util.concurrent.Executor
 import kotlin.math.PI
+import org.meshtastic.feature.xr.scene.mainExecutor
 
 /**
  * The table itself, which stays where the user put it while the ground on it is rebuilt: the root with its grab bar,
@@ -170,10 +169,6 @@ internal fun rememberTableStage(
     var stage by remember { mutableStateOf<TableStage?>(null) }
     val report by rememberUpdatedState(onTable)
     // The wheel's input callbacks and its per-frame steps share one state, so both run on the main thread.
-    val mainExecutor = remember {
-        val handler = Handler(Looper.getMainLooper())
-        Executor { handler.post(it) }
-    }
     LaunchedEffect(session, tipped) {
         // Before any entity: a cancel while this suspends would leave them in the scene with nothing to dispose them.
         val material = KhronosUnlitMaterial.create(session, AlphaMode.OPAQUE)

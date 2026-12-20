@@ -41,22 +41,16 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCompositionContext
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.setViewTreeLifecycleOwner
-import androidx.savedstate.compose.LocalSavedStateRegistryOwner
-import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import androidx.xr.arcore.ArDevice
 import androidx.xr.arcore.Hand
 import androidx.xr.arcore.HandJointType
@@ -88,6 +82,8 @@ import org.meshtastic.core.resources.xr_audit_hand_tracking_allow
 import org.meshtastic.core.resources.xr_audit_hand_tracking_refused
 import org.meshtastic.feature.map.terrain.spatial.Vec3
 import kotlin.math.roundToInt
+import org.meshtastic.feature.xr.scene.releaseEntity
+import org.meshtastic.feature.xr.scene.rememberPanelViews
 
 private const val HAND_TRACKING_PERMISSION = "android.permission.HAND_TRACKING"
 private const val PREFS = "xr_palm_card"
@@ -197,20 +193,13 @@ private fun Context.holds(permission: String) =
 @Composable
 private fun PalmCardPanel(session: Session, status: PalmStatus) {
     val context = LocalContext.current
-    val composition = rememberCompositionContext()
-    // A view outside the activity's own tree finds neither of these by itself, and Compose will not start without.
-    val lifecycle = LocalLifecycleOwner.current
-    val savedState = LocalSavedStateRegistryOwner.current
+    val views = rememberPanelViews()
     val shown by rememberUpdatedState(status)
     LaunchedEffect(session) {
         val hands = trackedHands(session, context) ?: return@LaunchedEffect
-        val density = context.resources.displayMetrics.density
+        val density = views.density
         val pixels = IntSize2d((CARD_WIDTH_DP * density).roundToInt(), (CARD_HEIGHT_DP * density).roundToInt())
-        val view = ComposeView(context)
-        view.setViewTreeLifecycleOwner(lifecycle)
-        view.setViewTreeSavedStateRegistryOwner(savedState)
-        view.setParentCompositionContext(composition)
-        view.setContent { PalmStatusCardContent(shown, Modifier.fillMaxSize()) }
+        val view = views.create { PalmStatusCardContent(shown, Modifier.fillMaxSize()) }
         val panel = PanelEntity.create(session, view, pixels, CARD_NAME, Pose.Identity, session.scene.activitySpace)
         panel.setScale(CARD_WIDTH_METERS / panel.size.width)
         panel.setEnabled(false)
@@ -223,7 +212,7 @@ private fun PalmCardPanel(session: Session, status: PalmStatus) {
                     if (panel.isEnabled() != (pose != null)) panel.setEnabled(pose != null)
                 }
         } finally {
-            if (!panel.isDisposed) panel.parent = null
+            releaseEntity(panel)
         }
     }
 }

@@ -28,6 +28,8 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.withContext
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
 import java.io.ByteArrayOutputStream
+import org.meshtastic.feature.xr.scene.releaseEntity
+import org.meshtastic.feature.xr.scene.loadGltfOrNull
 
 /** One see-through image laid over the ground at [lift] model units, its alpha scaled by [opacity]. */
 internal class DrapeSheet(val width: Int, val height: Int, val argb: IntArray, val lift: Float, val opacity: Float)
@@ -44,13 +46,13 @@ internal fun DrapeSheets(stage: TableStage?, ground: Ground?, sheets: List<Drape
         try {
             for ((index, sheet) in sheets.withIndex()) {
                 val glb = withContext(Dispatchers.Default) { sheetGlb(land.geometry, sheet) }
-                models += GltfModel.create(session, glb, "table-drape-$index")
+                loadGltfOrNull(session, glb, "table-drape-$index")?.let(models::add)
             }
             val entities = models.map { GltfModelEntity.create(session, it, Pose.Identity, table.wheel) }
             try {
                 awaitCancellation()
             } finally {
-                entities.forEach { it.dispose() }
+                entities.forEach(::releaseEntity)
             }
         } finally {
             models.forEach { it.close() }
