@@ -27,6 +27,7 @@ import androidx.xr.compose.platform.LocalSession
 internal fun FullSpaceScenes(inputs: SpatialShellInputs, state: FullSpaceState) {
     LocalSession.current?.let { MainPanelOnScreen(it, state.rooms.getOrNull(state.roomIndex)) }
     TerrainMapScene(inputs, state)
+    CinemaBoards(state.rooms.getOrNull(state.roomIndex), state.focus.nodeId?.toInt(), state.focus.show)
     MessageCue(inputs.unreadMessages, inputs.ioDispatcher) { state.table }
 }
 
