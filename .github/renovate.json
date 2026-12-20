@@ -108,8 +108,7 @@
         "androidx.compose.ui:ui-test-manifest",
         "androidx.compose.material:material",
         "androidx.compose.ui:ui-text-google-fonts"
-      ],
-      "matchManagers": null
+      ]
     },
     {
       "description": "Restrict sensitive infrastructure to manual minor updates",
