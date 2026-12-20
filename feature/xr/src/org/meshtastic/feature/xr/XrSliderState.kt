@@ -20,23 +20,18 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 
-/** A [SliderState] that shows [value] and hands each drag to [onValueChange], as the value-taking `Slider` did. */
+/** A [SliderState] that shows [value]; the `Slider` it drives hands each drag to its `onValueChange`. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun rememberFollowingSliderState(
     value: Float,
-    onValueChange: (Float) -> Unit,
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
     steps: Int = 0,
 ): SliderState {
-    val latest by rememberUpdatedState(onValueChange)
-    val state = remember(valueRange, steps) { SliderState(value = value, steps = steps, valueRange = valueRange) }
+    val state = remember(valueRange, steps) { SliderState(value, steps, valueRange) }
     SideEffect {
-        state.onValueChange = { latest(it) }
         if (state.value != value) state.value = value
     }
     return state

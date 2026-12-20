@@ -36,8 +36,11 @@ internal fun CinemaModelStandSize(zoom: Float, onZoomChange: (Float) -> Unit, mo
     val state =
         rememberFollowingSliderState(
             value = CinemaModelStandLayout.clampZoom(zoom),
-            onValueChange = { onZoomChange(CinemaModelStandLayout.clampZoom(it)) },
             valueRange = 1f..CinemaModelStandLayout.MAXIMUM_ZOOM,
         )
-    Slider(state = state, modifier = modifier.semantics { contentDescription = label })
+    Slider(
+        state = state,
+        onValueChange = { onZoomChange(CinemaModelStandLayout.clampZoom(it)) },
+        modifier = modifier.semantics { contentDescription = label },
+    )
 }

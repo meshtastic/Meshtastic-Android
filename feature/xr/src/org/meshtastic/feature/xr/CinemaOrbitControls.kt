@@ -110,11 +110,14 @@ internal fun CinemaOrbitControls() {
         val state =
             rememberFollowingSliderState(
                 value = speed.toFloat(),
-                onValueChange = { choice.speed.value = CinemaOrbit.speed(it.toInt()) },
                 valueRange = 1f..CinemaOrbit.MAXIMUM_SPEED.toFloat(),
                 steps = CinemaOrbit.MAXIMUM_SPEED - 2,
             )
-        Slider(state = state, modifier = Modifier.width(SLIDER_WIDTH).semantics { contentDescription = speedLabel })
+        Slider(
+            state = state,
+            onValueChange = { choice.speed.value = CinemaOrbit.speed(it.toInt()) },
+            modifier = Modifier.width(SLIDER_WIDTH).semantics { contentDescription = speedLabel },
+        )
     }
 }
 

@@ -155,8 +155,8 @@ private fun Settings(model: ShowcaseControlsModel, actions: ShowcaseControlsActi
         SettingsRow(model, actions)
         model.dim?.let { dim ->
             Text(stringResource(Res.string.xr_showcase_dim), style = MaterialTheme.typography.labelLarge)
-            val state = rememberFollowingSliderState(value = dim, onValueChange = actions.onDim)
-            Slider(state = state, modifier = Modifier.heightIn(min = TARGET))
+            val state = rememberFollowingSliderState(value = dim)
+            Slider(state = state, onValueChange = actions.onDim, modifier = Modifier.heightIn(min = TARGET))
         }
     }
 }
