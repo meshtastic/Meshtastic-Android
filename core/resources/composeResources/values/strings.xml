@@ -2009,6 +2009,8 @@
     <string name="public_key_on_file">Public Key on File</string>
     <string name="qr_code">QR code</string>
     <string name="qr_code_not_found">No QR code found in that image.</string>
+    <string name="qr_code_save_failed">Could not save the QR code</string>
+    <string name="qr_code_saved">QR code saved</string>
     <!-- QUICK -->
     <string name="quick_chat">Quick chat options</string>
     <string name="quick_chat_append">Append to message</string>
@@ -2222,9 +2224,11 @@
     <string name="salinity">Salinity</string>
     <string name="sample_message" translatable="false">hey I found the cache, it is over here next to the big tiger. I'm kinda scared.</string>
     <string name="sats">Sats</string>
+    <!-- SAVE -->
     <string name="save">Save</string>
     <string name="save_and_restart">Save &amp; restart</string>
     <string name="save_changes">Save</string>
+    <string name="save_qr_image">Save QR code</string>
     <string name="save_rangetest">Export rangetest packets</string>
     <!-- SCAN -->
     <string name="scan">Scan</string>

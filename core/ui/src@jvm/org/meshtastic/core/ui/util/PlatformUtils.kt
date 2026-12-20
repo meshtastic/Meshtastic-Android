@@ -20,7 +20,6 @@ package org.meshtastic.core.ui.util
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.ImageBitmap
 import co.touchlab.kermit.Logger
 import org.jetbrains.compose.resources.StringResource
 import org.meshtastic.core.common.util.CommonUri
@@ -38,11 +37,7 @@ actual fun rememberShareText(): (text: String, subject: String) -> Unit {
     return remember(copy) { { text, _ -> copy(text) } }
 }
 
-@Composable
-actual fun rememberShareTextWithImage(): (text: String, subject: String, image: ImageBitmap) -> Unit {
-    val share = rememberShareText()
-    return remember(share) { { text, subject, _ -> share(text, subject) } }
-}
+actual fun shareSavesImage(): Boolean = true
 
 /** JVM stub — NFC settings are not available on Desktop. */
 @Composable

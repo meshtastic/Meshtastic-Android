@@ -24,7 +24,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.graphics.ImageBitmap
 import co.touchlab.kermit.Logger
 import kotlinx.browser.window
 import kotlinx.coroutines.CancellationException
@@ -32,6 +31,8 @@ import kotlinx.coroutines.await
 import org.jetbrains.compose.resources.StringResource
 import org.meshtastic.core.common.util.CommonUri
 import kotlin.js.Promise
+
+private const val QR_PROBE_TEXT = "meshtastic"
 
 // Android system-settings concepts have no browser equivalent, so these mirror the iOS no-ops.
 
@@ -44,26 +45,25 @@ actual fun rememberShareText(): (text: String, subject: String) -> Unit {
     return remember(copy) { { text, subject -> shareOrElse(text, subject) { copy(text) } } }
 }
 
-@Composable
-actual fun rememberShareTextWithImage(): (text: String, subject: String, image: ImageBitmap) -> Unit {
-    val share = rememberShareText()
-    return remember(share) { { text, subject, _ -> share(text, subject) } }
+actual fun shareSavesImage(): Boolean = !webCanShareText(QR_PROBE_TEXT, QR_PROBE_TEXT)
+
+private fun webCanShareText(text: String, subject: String): Boolean = js(
+    """typeof navigator.share === 'function' &&
+        (typeof navigator.canShare !== 'function' || navigator.canShare({ title: subject, text: text }))""",
+)
+
+private fun webShare(text: String, subject: String, fallback: () -> Unit) {
+    js(
+        """{
+        navigator.share({ title: subject, text: text }).catch((e) => { if (!e || e.name !== 'AbortError') fallback(); });
+    }""",
+    )
 }
 
 // navigator.share must run inside the click's user activation, so nothing suspends before it. Closing the share sheet
 // rejects with AbortError and ends there; any other refusal, or no Web Share for text, falls back to the clipboard.
-@Suppress("UnusedParameter") // read by name inside the js() body
 internal fun shareOrElse(text: String, subject: String, fallback: () -> Unit) {
-    js(
-        """{
-        const data = { title: subject, text: text };
-        if (typeof navigator.share === 'function' && (typeof navigator.canShare !== 'function' || navigator.canShare(data))) {
-            navigator.share(data).catch((e) => { if (!e || e.name !== 'AbortError') fallback(); });
-        } else {
-            fallback();
-        }
-    }""",
-    )
+    if (webCanShareText(text, subject)) webShare(text, subject, fallback) else fallback()
 }
 
 @Composable actual fun rememberShowToast(): suspend (String) -> Unit = rememberSnackbarToast()

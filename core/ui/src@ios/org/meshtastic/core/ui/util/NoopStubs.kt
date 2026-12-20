@@ -44,6 +44,8 @@ actual suspend fun Clipboard.readPlainText(): String? = null
 @Composable
 actual fun rememberShareTextWithImage(): (text: String, subject: String, image: ImageBitmap) -> Unit = { _, _, _ -> }
 
+actual fun shareSavesImage(): Boolean = false
+
 @Composable
 actual fun rememberSaveFileLauncher(
     onUriReceived: (CommonUri) -> Unit,

@@ -19,13 +19,21 @@ package org.meshtastic.core.ui.component
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
+import okio.BufferedSink
+import okio.BufferedSource
+import org.meshtastic.core.common.di.AppGraphHolder
+import org.meshtastic.core.common.util.CommonUri
+import org.meshtastic.core.repository.FileService
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.getString
 import org.meshtastic.core.resources.label_print_action
-import org.meshtastic.core.resources.share_action
+import org.meshtastic.core.resources.save_qr_image
+import org.meshtastic.core.ui.di.CoreUiCommonAccessors
 import org.meshtastic.core.ui.label.ChannelLabelContent
 import org.meshtastic.core.ui.label.LabelSpec
 import org.meshtastic.core.ui.theme.AppTheme
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 
 /**
@@ -41,13 +49,31 @@ class QrDialogPrintTest {
             band = "JOIN MY MESH",
         )
 
+    @BeforeTest
+    fun installGraph() {
+        AppGraphHolder.graph =
+            object : CoreUiCommonAccessors {
+                override val fileService =
+                    object : FileService {
+                        override suspend fun write(uri: CommonUri, block: suspend (BufferedSink) -> Unit) = false
+
+                        override suspend fun read(uri: CommonUri, block: suspend (BufferedSource) -> Unit) = false
+                    }
+            }
+    }
+
+    @AfterTest
+    fun clearGraph() {
+        AppGraphHolder.graph = null
+    }
+
     @Test
     fun `a share dialog given a label offers no Print where the platform cannot print`() = runComposeUiTest {
         setContent {
             AppTheme { QrDialog(title = "Hiking", uriString = label.url, onDismiss = {}, label = label) }
         }
 
-        onNodeWithText(getString(Res.string.share_action)).assertExists()
+        onNodeWithText(getString(Res.string.save_qr_image)).assertExists()
         onNodeWithText(getString(Res.string.label_print_action)).assertDoesNotExist()
     }
 
@@ -68,7 +94,7 @@ class QrDialogPrintTest {
             AppTheme { QrDialog(title = "Hiking", uriString = label.url, onDismiss = {}, printSupported = true) }
         }
 
-        onNodeWithText(getString(Res.string.share_action)).assertExists()
+        onNodeWithText(getString(Res.string.save_qr_image)).assertExists()
         onNodeWithText(getString(Res.string.label_print_action)).assertDoesNotExist()
     }
 }

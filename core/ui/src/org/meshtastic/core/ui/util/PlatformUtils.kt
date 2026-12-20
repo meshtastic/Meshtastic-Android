@@ -46,9 +46,12 @@ import org.meshtastic.core.common.util.CommonUri
 
 /**
  * Like [rememberShareText], and attaches [image] where the platform's share carries one. [text] stays in the share so a
- * target that drops images still receives it.
+ * target that drops images still receives it. Where [shareSavesImage] is true it saves [image] as a PNG instead.
  */
 @Composable expect fun rememberShareTextWithImage(): (text: String, subject: String, image: ImageBitmap) -> Unit
+
+/** Whether [rememberShareTextWithImage] saves the image to a file, because the platform has no share sheet for it. */
+expect fun shareSavesImage(): Boolean
 
 /** Returns a function to open the platform's browser with the given URL. */
 @Composable expect fun rememberOpenUrl(): (url: String) -> Unit
