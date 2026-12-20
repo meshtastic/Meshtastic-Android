@@ -19,6 +19,7 @@ package org.meshtastic.app.map
 import com.google.maps.android.data.parser.geojson.GeoJsonParser
 import com.google.maps.android.data.renderer.mapper.toLayer
 import com.google.maps.android.data.renderer.model.PointStyle
+import org.meshtastic.feature.map.kml.importKml
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -66,14 +67,7 @@ class KmlToGoogleLayerTest {
         """
             .trimIndent()
 
-    private class FakeIcon(val bytes: ByteArray)
-
     private val packedIconBytes = "icon:tower".toByteArray()
-
-    /** Stands in for the platform decoder: only bytes carrying the `icon:` marker count as an image. */
-    private val decoder = IconDecoder { bytes ->
-        if (bytes.decodeToString().startsWith("icon:")) FakeIcon(bytes) else null
-    }
 
     /** A KMZ holding [kml] as `doc.kml` plus an image entry at [imageEntry]. */
     private fun kmz(kml: String, imageEntry: String): ByteArray {
@@ -89,12 +83,15 @@ class KmlToGoogleLayerTest {
         return bytes.toByteArray()
     }
 
-    private fun layerFrom(archive: ByteArray) =
-        convertKmlSource(archive.inputStream().buffered(), decoder)?.let { imported ->
-            GeoJsonParser().parse(imported.geoJson.byteInputStream())?.toLayer()?.applySimpleStyleSpec()?.let { layer ->
+    private fun layerFrom(archive: ByteArray) = importKml(archive)?.let { imported ->
+        GeoJsonParser()
+            .parse(imported.featureCollection.byteInputStream())
+            ?.toLayer()
+            ?.applySimpleStyleSpec()
+            ?.let { layer ->
                 layer.copy(properties = layer.properties + ("images" to imported.images))
             }
-        }
+    }
 
     @Test
     fun `a placemark's icon reaches the style maps-utils renders`() {
@@ -130,6 +127,6 @@ class KmlToGoogleLayerTest {
         val images = layer.properties["images"] as? Map<String, *>
         assertNotNull(images)
         assertTrue("files/tower.png" in images, "packed image missing: ${images.keys}")
-        assertContentEquals(packedIconBytes, (images["files/tower.png"] as FakeIcon).bytes)
+        assertContentEquals(packedIconBytes, images["files/tower.png"] as ByteArray)
     }
 }

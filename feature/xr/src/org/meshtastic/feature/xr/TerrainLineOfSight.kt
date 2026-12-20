@@ -18,6 +18,7 @@
 
 package org.meshtastic.feature.xr
 
+import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
 import org.meshtastic.feature.map.terrain.spatial.Vec3
@@ -127,7 +128,7 @@ internal fun linkProfile(
             if (!geometry.covers(here)) hasTerrain = false
             val d1 = distance * t
             val d2 = distance - d1
-            val bulge = d1 * d2 / (2 * EFFECTIVE_EARTH_RADIUS)
+            val bulge = d1 * d2 / (2 * Geodesy.EFFECTIVE_EARTH_RADIUS_M)
             val radius = if (distance > 0) sqrt(wavelength * d1 * d2 / distance) else 0.0
             ProfileSample(t, groundAt(t) + bulge, start + (end - start) * t, radius)
         }
@@ -233,8 +234,6 @@ private fun SpatialTerrainGeometry.covers(at: LatLon): Boolean {
 private const val CLEAR_FRACTION = 0.6
 private const val SPEED_OF_LIGHT = 299_792_458.0
 
-/** The Earth's radius with radio bending allowed for: 4/3 of 6,371 km. */
-private const val EFFECTIVE_EARTH_RADIUS = 6_371_000.0 * 4 / 3
 private const val PROFILE_SAMPLES = 96
 private const val LINK_HALF = 0.0022f
 private const val RELAY_HALF = 0.003f

@@ -22,4 +22,5 @@ import org.meshtastic.feature.map.layers.isKmzArchive
 actual fun readKmlDocument(bytes: ByteArray): String? = if (bytes.isKmzArchive()) null else bytes.decodeToString()
 
 /** Nothing: the KMZ case needs `java.util.zip`. */
-actual fun readKmlArchiveImages(bytes: ByteArray, hrefs: Set<String>): Map<String, ByteArray> = emptyMap()
+actual fun readKmlArchiveImages(bytes: ByteArray, hrefs: Set<String>, budgetBytes: Long): Map<String, ByteArray> =
+    emptyMap()

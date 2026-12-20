@@ -14,11 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.app.map.offline.terrain
-
-import org.meshtastic.feature.map.terrain.GeoBounds
-import org.meshtastic.feature.map.terrain.MapterhornEndpoints
-import org.meshtastic.feature.map.terrain.terrainTileCount
+package org.meshtastic.feature.map.terrain
 
 /**
  * Picks how deep a terrain download should go before starting one.
@@ -30,19 +26,19 @@ import org.meshtastic.feature.map.terrain.terrainTileCount
  * this walks zoom back from 18 until the enumeration — computed the same way the extractor's own `download` counts
  * tiles — actually fits.
  */
-internal object TerrainDownloadPlanner {
+object TerrainDownloadPlanner {
 
     /**
-     * The deepest zoom in `[MapterhornEndpoints.GLOBAL_MAX_ZOOM, MapterhornEndpoints.REGIONAL_MAX_ZOOM]` whose tile
-     * count fits within [maxTiles]. Falls back to [MapterhornEndpoints.GLOBAL_MAX_ZOOM] when even the always-downloaded
-     * global tier alone already exceeds [maxTiles] — the extractor will still fail with `TILE_LIMIT_EXCEEDED` in that
-     * case, same as it always would; this function's only job is to not make that worse by also asking for regional
-     * detail on top.
+     * The deepest zoom at or below [ceiling] whose tile count fits within [maxTiles], never below the global tier
+     * ([MapterhornEndpoints.GLOBAL_MAX_ZOOM]). When even that exceeds [maxTiles] it returns the global tier, and the
+     * extractor still fails with `TILE_LIMIT_EXCEEDED`: this function only declines to ask for regional detail on top.
+     * Both map flavors plan through it, so a region too big for full depth is shallower rather than refused.
      */
-    fun maxZoomFitting(bounds: GeoBounds, maxTiles: Int): Int {
-        for (zoom in MapterhornEndpoints.REGIONAL_MAX_ZOOM downTo MapterhornEndpoints.GLOBAL_MAX_ZOOM) {
+    fun maxZoomFitting(bounds: GeoBounds, maxTiles: Int, ceiling: Int = MapterhornEndpoints.REGIONAL_MAX_ZOOM): Int {
+        val floor = minOf(ceiling, MapterhornEndpoints.GLOBAL_MAX_ZOOM)
+        for (zoom in ceiling downTo floor) {
             if (terrainTileCount(bounds, zoom) <= maxTiles) return zoom
         }
-        return MapterhornEndpoints.GLOBAL_MAX_ZOOM
+        return floor
     }
 }

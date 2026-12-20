@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.map.terrain.spatial
 
+import org.meshtastic.core.common.util.Geodesy
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -54,11 +55,11 @@ object SpatialCoverageTexture {
 
     /** A closed ring [radiusMeters] around [center], flat-earth in the same frame the model uses. */
     fun rangeRing(center: LatLon, radiusMeters: Double, segments: Int = RING_SEGMENTS): List<LatLon> {
-        val metersPerDegreeLongitude = SpatialFrame.METERS_PER_DEGREE_LATITUDE * cos(center.latitude * PI / HALF_TURN)
+        val metersPerDegreeLongitude = Geodesy.METERS_PER_DEGREE_LATITUDE * cos(center.latitude * PI / HALF_TURN)
         return (0..segments).map { index ->
             val angle = (index % segments).toDouble() / segments * 2 * PI
             LatLon(
-                latitude = center.latitude + radiusMeters * sin(angle) / SpatialFrame.METERS_PER_DEGREE_LATITUDE,
+                latitude = center.latitude + radiusMeters * sin(angle) / Geodesy.METERS_PER_DEGREE_LATITUDE,
                 longitude = center.longitude + radiusMeters * cos(angle) / metersPerDegreeLongitude,
             )
         }

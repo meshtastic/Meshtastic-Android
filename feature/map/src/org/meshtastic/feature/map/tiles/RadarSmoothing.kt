@@ -18,6 +18,7 @@
 
 package org.meshtastic.feature.map.tiles
 
+import org.meshtastic.core.common.util.Geodesy
 import kotlin.math.atan
 import kotlin.math.cos
 import kotlin.math.exp
@@ -26,9 +27,6 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sinh
-
-/** Web Mercator earth radius in metres. */
-private const val MERCATOR_RADIUS_METERS = 6_378_137.0
 
 /** NEXRAD cells are 0.01 degrees of longitude, so 36,000 of them span the world. */
 private const val CELLS_AROUND_THE_WORLD = 36_000
@@ -90,7 +88,7 @@ private constructor(
             val height = maxY - minY
             if (width <= 0.0 || height <= 0.0 || outputPixels <= 0) return null
             // Cells are square in degrees, so in Mercator they are taller by 1 / cos(latitude).
-            val latitude = atan(sinh((minY + maxY) / 2 / MERCATOR_RADIUS_METERS))
+            val latitude = atan(sinh((minY + maxY) / 2 / Geodesy.WEB_MERCATOR_RADIUS_M))
             val cellHeight = RADAR_CELL_METERS / max(cos(latitude), MIN_COS_LATITUDE)
             val columns = max(1, (width / RADAR_CELL_METERS).roundToInt())
             val rows = max(1, (height / cellHeight).roundToInt())

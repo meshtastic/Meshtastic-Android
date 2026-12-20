@@ -24,10 +24,8 @@ import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
-import kotlin.math.sinh
 import kotlin.math.sqrt
 
 /**
@@ -101,11 +99,8 @@ object Hillshade {
     }
 
     /** Ground distance between adjacent samples of a [tileSize]-pixel Web Mercator tile at [zoom], row [tileY]. */
-    fun metersPerSample(zoom: Int, tileY: Int, tileSize: Int): Float {
-        val n = 2.0.pow(zoom)
-        val latitude = atan(sinh(PI * (1 - 2 * (tileY + HALF) / n)))
-        return (EQUATOR_METERS * cos(latitude) / (tileSize * n)).toFloat()
-    }
+    fun metersPerSample(zoom: Int, tileY: Int, tileSize: Int): Float =
+        TerrainTileMath.metersPerPixel(zoom, tileY, tileSize).toFloat()
 
     /** Margin, in parent pixels, [overzoom] needs to fill [margin] output pixels at [levels] zooms past the parent. */
     fun overzoomMargin(margin: Int, levels: Int): Int {
@@ -264,7 +259,6 @@ object Hillshade {
     private const val HALF = 0.5f
     private const val OVERZOOM_FULL_LEVELS = 1
     private const val FADE_LEVELS = 1
-    private const val EQUATOR_METERS = 40_075_016.686
 
     private const val VALLEY_STRENGTH = 0.6f
 

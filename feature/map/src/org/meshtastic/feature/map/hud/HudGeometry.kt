@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.map.hud
 
+import org.meshtastic.core.common.util.Geodesy
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.asin
@@ -26,9 +27,6 @@ import kotlin.math.max
 import kotlin.math.sin
 
 private const val DEGREES_PER_RADIAN = 180.0 / PI
-
-/** Earth radius scaled by 4/3, the standard allowance for atmospheric refraction near the horizon. */
-internal const val EFFECTIVE_EARTH_RADIUS_M = 6_371_000.0 * 4.0 / 3.0
 
 /** Points nearer than this to the camera plane are treated as behind it, so a projection never divides by ~0. */
 private const val MIN_FORWARD_COMPONENT = 0.05
@@ -92,7 +90,7 @@ fun directionEnu(bearingDeg: Double, elevationDeg: Double): Vec3 {
  */
 fun elevationDeg(distanceM: Double, riseM: Double?): Double {
     if (distanceM <= 0.0) return 0.0
-    val drop = distanceM * distanceM / (2 * EFFECTIVE_EARTH_RADIUS_M)
+    val drop = distanceM * distanceM / (2 * Geodesy.EFFECTIVE_EARTH_RADIUS_M)
     return atan2((riseM ?: 0.0) - drop, distanceM) * DEGREES_PER_RADIAN
 }
 

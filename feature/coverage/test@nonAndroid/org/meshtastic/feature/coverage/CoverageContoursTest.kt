@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.coverage
 
+import org.meshtastic.core.common.util.Geodesy
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -122,7 +123,7 @@ class CoverageContoursTest {
 
     private fun assertAllAtKm(ring: CoverageRing, km: Double, tolerance: Double) {
         for ((lon, lat) in ring) {
-            val distance = haversineKm(DISC_SITE.latitude, DISC_SITE.longitude, lat, lon)
+            val distance = Geodesy.distanceKm(DISC_SITE.latitude, DISC_SITE.longitude, lat, lon)
             assertTrue(abs(distance - km) < tolerance, "point at $distance km, expected $km")
         }
     }

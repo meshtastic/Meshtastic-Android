@@ -25,28 +25,30 @@ import java.util.zip.ZipInputStream
 
 actual fun readKmlDocument(bytes: ByteArray): String? = if (bytes.isKmzArchive()) {
     ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
-        generateSequence { zip.nextEntry }
-            .firstOrNull { !it.isDirectory && it.name.endsWith(".kml", ignoreCase = true) }
-            ?.let { zip.readEntryWithin(MAX_KMZ_INFLATED_BYTES)?.decodeToString() }
+        val budget = InflateBudget(MAX_KMZ_INFLATED_BYTES)
+        var document: String? = null
+        var entry = zip.nextEntry
+        while (entry != null && document == null) {
+            val isKml = !entry.isDirectory && entry.name.endsWith(".kml", ignoreCase = true)
+            val data = budget.read(zip, keep = isKml) ?: break
+            if (isKml) document = data.decodeToString() else entry = zip.nextEntry
+        }
+        document
     }
 } else {
     bytes.decodeToString()
 }
 
-actual fun readKmlArchiveImages(bytes: ByteArray, hrefs: Set<String>): Map<String, ByteArray> {
+actual fun readKmlArchiveImages(bytes: ByteArray, hrefs: Set<String>, budgetBytes: Long): Map<String, ByteArray> {
     if (hrefs.isEmpty() || !bytes.isKmzArchive()) return emptyMap()
     val images = mutableMapOf<String, ByteArray>()
-    var budget = MAX_KMZ_INFLATED_BYTES
+    val budget = InflateBudget(budgetBytes)
     ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
         var entry = zip.nextEntry
         while (entry != null) {
-            if (!entry.isDirectory && entry.name in hrefs) {
-                // Budget blown mid-archive: stop reading but keep the images already extracted — each draws on its
-                // own — and let the overlays whose files went unread be skipped by the caller as "not packed".
-                val data = zip.readEntryWithin(budget) ?: break
-                budget -= data.size
-                images[entry.name] = data
-            }
+            val wanted = !entry.isDirectory && entry.name in hrefs
+            val data = budget.read(zip, keep = wanted) ?: break
+            if (wanted) images[entry.name] = data
             entry = zip.nextEntry
         }
     }
@@ -54,21 +56,28 @@ actual fun readKmlArchiveImages(bytes: ByteArray, hrefs: Set<String>): Map<Strin
 }
 
 /**
- * This entry inflated, or null once it would take the archive past [remaining] bytes.
+ * Every byte a pass over an archive inflates, wanted entries and skipped ones alike, counted against one cap.
  *
- * The inflated size cannot be trusted from the entry header (a hostile zip lies there), so the cap is enforced on the
- * bytes actually produced. `InputStream.readNBytes` would do this but is API 33+ on Android; minSdk is 26.
+ * `ZipInputStream.nextEntry` inflates whatever is left of the current entry, so each entry is read to its end here
+ * instead, and a refused entry ends the pass: moving on would inflate the rest of it outside the cap. The header's size
+ * is never trusted; a hostile zip lies there. `InputStream.readNBytes` is API 33+ on Android; minSdk is 26.
  */
-private fun ZipInputStream.readEntryWithin(remaining: Long): ByteArray? {
-    val out = ByteArrayOutputStream()
-    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-    while (true) {
-        val read = read(buffer)
-        if (read == -1) return out.toByteArray()
-        if (out.size() + read > remaining) {
-            Logger.withTag("KmlDocument").w { "Refusing a KMZ entry past the ${MAX_KMZ_INFLATED_BYTES}B inflate cap" }
-            return null
+private class InflateBudget(private var left: Long) {
+    private val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+
+    /** The current entry inflated ([keep]) or drained, or null once it would pass the cap. */
+    fun read(zip: ZipInputStream, keep: Boolean): ByteArray? {
+        val out = ByteArrayOutputStream()
+        var read = zip.read(buffer)
+        while (read != -1) {
+            left -= read
+            if (left < 0) {
+                Logger.withTag("KmlDocument").w { "Refusing a KMZ past its inflate cap" }
+                return null
+            }
+            if (keep) out.write(buffer, 0, read)
+            read = zip.read(buffer)
         }
-        out.write(buffer, 0, read)
+        return out.toByteArray()
     }
 }

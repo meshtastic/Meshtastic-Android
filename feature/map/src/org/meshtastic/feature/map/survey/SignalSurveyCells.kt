@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.map.survey
 
+import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.core.model.SignalSample
 import org.meshtastic.core.model.snrLimit
 import org.meshtastic.core.ui.component.Quality
@@ -33,15 +34,16 @@ import kotlin.math.pow
 
 internal const val SURVEY_CELL_METERS = 50.0
 private const val MAX_CELL_DOUBLINGS = 8
-private const val METERS_PER_DEGREE = 111_320.0
 private const val DEGREES_PER_HALF_TURN = 180.0
 private const val CELL_CENTER = 0.5
 
 // Near a pole a degree of longitude shrinks toward nothing; the floor keeps a cell from spanning the whole map.
 private const val MIN_LONGITUDE_SCALE = 0.01
 
+private const val TILE_PIXELS = 256
+
 // Web Mercator ground resolution at the equator for zoom 0 with 256 px tiles.
-private const val METERS_PER_PIXEL_AT_ZOOM_0 = 156_543.03392
+private const val METERS_PER_PIXEL_AT_ZOOM_0 = Geodesy.WEB_MERCATOR_EQUATOR_M / TILE_PIXELS
 
 // A square narrower than this is too small to see or tap.
 private const val MIN_CELL_PIXELS = 14.0
@@ -74,7 +76,7 @@ private val ClearestFirst = compareBy<SignalSample, Float?>(nullsFirst()) { it.s
  * the spot is reachable, and a weak one beside it is usually a different sender.
  */
 internal fun List<SignalSample>.toSurveyCells(cellMeters: Double = SURVEY_CELL_METERS): List<SurveyCell> {
-    val latStep = cellMeters / METERS_PER_DEGREE
+    val latStep = cellMeters / Geodesy.METERS_PER_DEGREE_LATITUDE
     return groupBy { sample ->
         val row = floor(sample.latitude / latStep).toLong()
         row to floor(sample.longitude / lonStep(row, latStep)).toLong()

@@ -16,16 +16,11 @@
  */
 package org.meshtastic.feature.coverage
 
+import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.kp1812.Atmosphere
 import org.meshtastic.kp1812.P1812
 import org.meshtastic.kp1812.Polarization
 import org.meshtastic.kp1812.TerrainPath
-import kotlin.math.PI
-import kotlin.math.asin
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.max
-import kotlin.math.sin
 
 /**
  * RF coverage computed on the device from `org.meshtastic:kp1812` (ITU-R P.1812) and an [ElevationSource]. It works
@@ -78,7 +73,7 @@ class LocalCoverage(private val elevation: ElevationSource, private val atmosphe
             val lons = DoubleArray(profilePoints)
             val heights = DoubleArray(profilePoints)
             for (s in 0 until profilePoints) {
-                val (lat, lon) = destination(site.latitude, site.longitude, bearing, stepKm * s)
+                val (lat, lon) = Geodesy.destination(site.latitude, site.longitude, bearing, stepKm * s * METERS_PER_KM)
                 lats[s] = lat
                 lons[s] = lon
                 heights[s] = elevation.elevationMeters(lat, lon)
@@ -109,11 +104,11 @@ class LocalCoverage(private val elevation: ElevationSource, private val atmosphe
     ): Double {
         val n = maxOf((distanceKm / profileStepKm).toInt() + 1, MIN_PROFILE_POINTS)
         val step = distanceKm / (n - 1)
-        val bearing = bearingDeg(site.latitude, site.longitude, rxLat, rxLon)
+        val bearing = Geodesy.bearingDegrees(site.latitude, site.longitude, rxLat, rxLon)
         val d = DoubleArray(n) { step * it }
         val h =
             DoubleArray(n) { i ->
-                val (lat, lon) = destination(site.latitude, site.longitude, bearing, step * i)
+                val (lat, lon) = Geodesy.destination(site.latitude, site.longitude, bearing, step * i * METERS_PER_KM)
                 elevation.elevationMeters(lat, lon)
             }
         val prediction =
@@ -226,46 +221,15 @@ data class Coverage(val site: Site, val points: List<CoveragePoint>) {
 
     /** Greatest distance at which any sampled point is reachable, km. */
     val maxRangeKm: Double
-        get() = reachable.maxOfOrNull { haversineKm(site.latitude, site.longitude, it.latitude, it.longitude) } ?: 0.0
+        get() =
+            reachable.maxOfOrNull { Geodesy.distanceKm(site.latitude, site.longitude, it.latitude, it.longitude) }
+                ?: 0.0
 }
 
-private const val EARTH_RADIUS_KM = 6371.0
+/** Meters in a kilometer, for the [Geodesy] calls that take meters. */
+internal const val METERS_PER_KM = 1000.0
 
-/** Great-circle destination from a start point along [bearingDeg] for [distanceKm]. */
-fun destination(latDeg: Double, lonDeg: Double, bearingDeg: Double, distanceKm: Double): Pair<Double, Double> {
-    val ang = distanceKm / EARTH_RADIUS_KM
-    val lat1 = latDeg.toRadians()
-    val lon1 = lonDeg.toRadians()
-    val brg = bearingDeg.toRadians()
-    val lat2 = asin(sin(lat1) * cos(ang) + cos(lat1) * sin(ang) * cos(brg))
-    val lon2 = lon1 + atan2(sin(brg) * sin(ang) * cos(lat1), cos(ang) - sin(lat1) * sin(lat2))
-    return lat2.toDegrees() to lon2.toDegrees()
-}
-
-/** Initial great-circle bearing from one point to another, degrees. */
-fun bearingDeg(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
-    val p1 = lat1.toRadians()
-    val p2 = lat2.toRadians()
-    val dl = (lon2 - lon1).toRadians()
-    val y = sin(dl) * cos(p2)
-    val x = cos(p1) * sin(p2) - sin(p1) * cos(p2) * cos(dl)
-    return (atan2(y, x).toDegrees() + FULL_CIRCLE_DEG) % FULL_CIRCLE_DEG
-}
-
-/** Great-circle distance between two points, km. Public: a consumer plotting a [Coverage] needs it. */
-fun haversineKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
-    val dLat = (lat2 - lat1).toRadians()
-    val dLon = (lon2 - lon1).toRadians()
-    val a =
-        sin(dLat / HALF) * sin(dLat / HALF) +
-            cos(lat1.toRadians()) * cos(lat2.toRadians()) * sin(dLon / HALF) * sin(dLon / HALF)
-    return HALF * EARTH_RADIUS_KM * asin(max(-1.0, kotlin.math.min(1.0, kotlin.math.sqrt(a))))
-}
-
-private fun Double.toRadians(): Double = this * PI / STRAIGHT_ANGLE_DEG
-
-private fun Double.toDegrees(): Double = this * STRAIGHT_ANGLE_DEG / PI
+internal const val KM_PER_DEG_LAT = Geodesy.METERS_PER_DEGREE_LATITUDE / METERS_PER_KM
+internal const val DEG_TO_RAD = 0.017453292519943295
 
 private const val FULL_CIRCLE_DEG = 360.0
-private const val STRAIGHT_ANGLE_DEG = 180.0
-private const val HALF = 2.0

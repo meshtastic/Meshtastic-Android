@@ -18,9 +18,9 @@
 
 package org.meshtastic.feature.map.terrain.cinema
 
+import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.feature.map.terrain.GeoBounds
 import org.meshtastic.feature.map.terrain.spatial.LatLon
-import org.meshtastic.feature.map.terrain.spatial.SpatialFrame
 import org.meshtastic.feature.map.terrain.spatial.contains
 import org.meshtastic.feature.map.terrain.spatial.intersects
 import kotlin.math.PI
@@ -184,7 +184,7 @@ object RooftopSites {
     fun searchBox(box: GeoBounds, center: LatLon? = null): GeoBounds {
         val latitude = center?.latitude ?: ((box.south + box.north) / 2)
         val longitude = center?.longitude ?: ((box.west + box.east) / 2)
-        val dLat = SEARCH_RADIUS_METERS / SpatialFrame.METERS_PER_DEGREE_LATITUDE
+        val dLat = SEARCH_RADIUS_METERS / Geodesy.METERS_PER_DEGREE_LATITUDE
         val dLon = dLat / max(0.01, cos(latitude * PI / 180))
         return GeoBounds(
             south = max(box.south, latitude - dLat),
@@ -217,7 +217,7 @@ object RooftopSites {
      * past the box, and its box cut to [box] would be inside out.
      */
     fun refineBoxes(rooftops: List<Rooftop>, box: GeoBounds, radius: Double = REFINE_RADIUS_METERS): List<GeoBounds> {
-        val dLat = radius / SpatialFrame.METERS_PER_DEGREE_LATITUDE
+        val dLat = radius / Geodesy.METERS_PER_DEGREE_LATITUDE
         val boxes =
             rooftops
                 .map { it.coordinate }

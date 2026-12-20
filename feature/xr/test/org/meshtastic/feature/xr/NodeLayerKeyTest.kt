@@ -17,6 +17,7 @@
 package org.meshtastic.feature.xr
 
 import kotlinx.coroutines.test.runTest
+import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.map.terrain.spatial.SpatialCircle
 import org.meshtastic.feature.map.terrain.spatial.SpatialFrame
@@ -37,7 +38,7 @@ class NodeLayerKeyTest {
     private val node = SpatialNodeSnapshot(1, here, shortName = "A", lastHeard = 100)
 
     private fun northBy(meters: Double, from: LatLon = here) =
-        LatLon(from.latitude + meters / SpatialFrame.METERS_PER_DEGREE_LATITUDE, from.longitude)
+        LatLon(from.latitude + meters / Geodesy.METERS_PER_DEGREE_LATITUDE, from.longitude)
 
     @Test
     fun `a node heard again leaves the key as it was`() {

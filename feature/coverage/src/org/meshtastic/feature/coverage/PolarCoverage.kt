@@ -20,6 +20,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import org.meshtastic.core.common.util.Geodesy
 import kotlin.math.cos
 import kotlin.math.floor
 
@@ -94,7 +95,8 @@ suspend fun LocalCoverage.sweepPolar(
                     val lats = DoubleArray(profilePoints)
                     val heights = DoubleArray(profilePoints)
                     for (s in 0 until profilePoints) {
-                        val (lat, lon) = destination(site.latitude, site.longitude, bearing, stepKm * s)
+                        val (lat, lon) =
+                            Geodesy.destination(site.latitude, site.longitude, bearing, stepKm * s * METERS_PER_KM)
                         lats[s] = lat
                         heights[s] = elevationAt(lat, lon)
                     }
@@ -138,7 +140,7 @@ fun PolarCoverage.toGrid(resolution: Int = DEFAULT_GRID): CoverageGrid {
         val lat = north - (north - south) * y / (resolution - 1)
         for (x in 0 until resolution) {
             val lon = west + (east - west) * x / (resolution - 1)
-            val km = haversineKm(site.latitude, site.longitude, lat, lon)
+            val km = Geodesy.distanceKm(site.latitude, site.longitude, lat, lon)
             if (km > site.radiusKm) continue
 
             // Inside the innermost ring and outside the outermost one both clamp: the lattice covers
@@ -149,7 +151,7 @@ fun PolarCoverage.toGrid(resolution: Int = DEFAULT_GRID): CoverageGrid {
             val rf = rPos - r0
 
             // Bearings wrap, so no clamping here - PolarCoverage.at takes the index modulo.
-            val bPos = bearingDeg(site.latitude, site.longitude, lat, lon) / FULL_CIRCLE * radials
+            val bPos = Geodesy.bearingDegrees(site.latitude, site.longitude, lat, lon) / FULL_CIRCLE * radials
             val b0 = floor(bPos).toInt()
             val bf = bPos - b0
 
@@ -180,5 +182,3 @@ private const val MIN_RINGS = 4
 private const val MIN_PROFILE_POINTS = 3
 private const val MIN_GRID = 8
 private const val FULL_CIRCLE = 360.0
-private const val KM_PER_DEG_LAT = 111.32
-private const val DEG_TO_RAD = 0.017453292519943295

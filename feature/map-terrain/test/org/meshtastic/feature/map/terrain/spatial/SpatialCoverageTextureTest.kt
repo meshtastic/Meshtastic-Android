@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.map.terrain.spatial
 
+import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.feature.map.terrain.GeoBounds
 import kotlin.math.PI
 import kotlin.math.abs
@@ -71,7 +72,7 @@ class SpatialCoverageTextureTest {
 
     private fun east(meters: Double) = LatLon(
         center.latitude,
-        center.longitude + meters / (SpatialFrame.METERS_PER_DEGREE_LATITUDE * cos(center.latitude * PI / 180)),
+        center.longitude + meters / (Geodesy.METERS_PER_DEGREE_LATITUDE * cos(center.latitude * PI / 180)),
     )
 
     private fun north(degrees: Double) = LatLon(center.latitude + degrees, center.longitude)

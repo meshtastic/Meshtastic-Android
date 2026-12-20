@@ -20,6 +20,7 @@ package org.meshtastic.app.map
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Paint
 import android.location.Location
 import androidx.appcompat.app.AppCompatDelegate
@@ -145,6 +146,7 @@ import org.meshtastic.app.map.offline.pmtiles.component.OfflineRegionManagerSect
 import org.meshtastic.app.map.offline.terrain.ContourOverlay
 import org.meshtastic.app.map.offline.terrain.HillshadeTileProvider
 import org.meshtastic.app.map.tiles.RasterBasemap
+import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.common.util.NumberFormatter
 import org.meshtastic.core.common.util.ioDispatcher
@@ -225,6 +227,7 @@ import org.meshtastic.feature.map.component.mapFilterActions
 import org.meshtastic.feature.map.component.toSitePlannerParams
 import org.meshtastic.feature.map.includes
 import org.meshtastic.feature.map.kml.KmlGroundOverlay
+import org.meshtastic.feature.map.kml.importKml
 import org.meshtastic.feature.map.layers.LayerType
 import org.meshtastic.feature.map.layers.MapLayerItem
 import org.meshtastic.feature.map.layers.MapLayerRefusal
@@ -249,9 +252,6 @@ import org.meshtastic.feature.xr.LocalOpenDeskTable
 import org.meshtastic.proto.BoundingBox
 import org.meshtastic.proto.Position
 import org.meshtastic.proto.Waypoint
-import java.io.BufferedInputStream
-import java.io.ByteArrayInputStream
-import java.io.InputStream
 import kotlin.coroutines.resume
 import kotlin.math.abs
 import kotlin.math.cos
@@ -343,11 +343,10 @@ private const val OVERLAY_Z_INDEX = -0.5f
 // A tapped cluster opens to at least this span, about street level, matching the Apple map's floor.
 private const val CLUSTER_FIT_MIN_SPAN_METERS = 140.0
 private val CLUSTER_FIT_PADDING = 64.dp
-private const val METERS_PER_DEGREE = 111_320.0
 
 /** These bounds grown, about their center, to at least [meters] across. */
 private fun LatLngBounds.atLeastSpan(meters: Double): LatLngBounds {
-    val halfLatitude = meters / 2 / METERS_PER_DEGREE
+    val halfLatitude = meters / 2 / Geodesy.METERS_PER_DEGREE_LATITUDE
     val halfLongitude = halfLatitude / cos(Math.toRadians(center.latitude)).coerceAtLeast(MIN_COS_LATITUDE)
     return including(LatLng(center.latitude + halfLatitude, center.longitude + halfLongitude))
         .including(LatLng(center.latitude - halfLatitude, center.longitude - halfLongitude))
@@ -1794,13 +1793,7 @@ private class MapLayerSlot {
         val rendered =
             try {
                 val bytes = mapViewModel.readLayerBytes(layerItem) ?: return
-                val dataLayer =
-                    withContext(ioDispatcher) {
-                        // Buffered because the KMZ sniff marks and resets the stream before the parser reads it.
-                        BufferedInputStream(ByteArrayInputStream(bytes)).use { stream ->
-                            parseMapLayer(layerItem.layerType, stream)
-                        }
-                    }
+                val dataLayer = withContext(ioDispatcher) { parseMapLayer(layerItem.layerType, bytes) }
                 val count = dataLayer?.vertexCount() ?: 0
                 when {
                     dataLayer == null -> {
@@ -1864,14 +1857,14 @@ private val mapLayerBudget: MapLayerVertexBudget by lazy {
 /**
  * Parse a custom overlay into the maps-utils platform-agnostic [DataLayer] model; null if the format is unrecognized.
  */
-private fun parseMapLayer(layerType: LayerType, stream: InputStream): DataLayer? = when (layerType) {
+private fun parseMapLayer(layerType: LayerType, bytes: ByteArray): DataLayer? = when (layerType) {
     // Converted with the app's own reader rather than maps-utils': keeping both parsers meant keeping the
     // maps-utils/xmlutil pairing that made every KML import die with NoSuchMethodError in 2.8.0–2.8.1, held off
     // only by a version floor and a canary test.
     LayerType.KML ->
-        convertKmlSource(BufferedInputStream(stream))?.let { imported ->
+        importKml(bytes)?.let { imported ->
             GeoJsonParser()
-                .parse(imported.geoJson.byteInputStream())
+                .parse(imported.featureCollection.byteInputStream())
                 ?.toLayer()
                 ?.applySimpleStyleSpec()
                 // A KMZ carries its icons inside the archive, and a placemark names them by their path in it. The
@@ -1881,7 +1874,7 @@ private fun parseMapLayer(layerType: LayerType, stream: InputStream): DataLayer?
                     layer.copy(
                         properties =
                         layer.properties +
-                            ("images" to imported.images) +
+                            ("images" to imported.images.decodeBitmaps()) +
                             ("groundOverlays" to imported.groundOverlays),
                     )
                 }
@@ -1889,8 +1882,14 @@ private fun parseMapLayer(layerType: LayerType, stream: InputStream): DataLayer?
 
     LayerType.GEOJSON,
     LayerType.COVERAGE,
-    -> GeoJsonParser().parse(stream)?.toLayer()?.applySimpleStyleSpec()
+    -> GeoJsonParser().parse(bytes.inputStream())?.toLayer()?.applySimpleStyleSpec()
 }
+
+/** The packed images that decode; anything else an archive carries is skipped without complaint. */
+private fun Map<String, ByteArray>.decodeBitmaps(): Map<String, Bitmap> = mapNotNull { (path, bytes) ->
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let { path to it }
+}
+    .toMap()
 
 /**
  * A parsed custom overlay (KML/KMZ/GeoJSON) plus the machinery to draw it on the map.

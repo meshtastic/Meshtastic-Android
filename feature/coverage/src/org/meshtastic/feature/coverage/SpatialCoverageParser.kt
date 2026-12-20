@@ -134,6 +134,5 @@ private fun JsonObject?.number(key: String): Double? =
     (this?.get(key) as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull
 
 private const val MIN_RING = 3
-private const val METERS_PER_KM = 1000.0
 private const val HEX_COLOR_LENGTH = 7
 private const val HEX_RADIX = 16

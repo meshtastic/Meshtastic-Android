@@ -53,6 +53,7 @@ import org.meshtastic.core.resources.map_tile_download_estimate_detail
 import org.meshtastic.core.resources.map_tile_limit_reached
 import org.meshtastic.core.resources.map_zoom_levels
 import org.meshtastic.core.resources.offline_terrain_cache_detail
+import org.meshtastic.core.resources.offline_terrain_depth_reduced
 import org.meshtastic.core.resources.offline_terrain_empty
 import org.meshtastic.core.resources.offline_terrain_manager
 import org.meshtastic.core.resources.offline_terrain_regional_detail
@@ -65,6 +66,7 @@ import org.meshtastic.feature.map.maplibre.terrain.toBoundingBox
 import org.meshtastic.feature.map.maplibre.terrain.toGeoBounds
 import org.meshtastic.feature.map.terrain.GeoBounds
 import org.meshtastic.feature.map.terrain.MapterhornEndpoints
+import org.meshtastic.feature.map.terrain.TerrainDownloadPlanner
 import org.meshtastic.feature.map.terrain.TerrainDownloadState
 import org.meshtastic.feature.map.terrain.TerrainRegionExtractor
 import org.meshtastic.feature.map.terrain.terrainTileCount
@@ -91,7 +93,15 @@ internal fun OfflineTerrainSection(target: OfflineMapTarget, onShowRegion: (Boun
     LaunchedEffect(repository) { repository.refresh() }
 
     val bounds = target.bounds()
-    val maxZoom = target.terrainMaxZoom()
+    val maxZoom =
+        bounds?.let {
+            TerrainDownloadPlanner.maxZoomFitting(
+                it.toGeoBounds(),
+                TerrainRegionExtractor.MAX_TILES,
+                ceiling = target.terrainMaxZoom(),
+            )
+        } ?: target.terrainMaxZoom()
+    val depthReduced = maxZoom < target.terrainMaxZoom()
     val estimate = bounds?.let { terrainTileCount(it.toGeoBounds(), maxZoom) } ?: 0L
     val overLimit = estimate > TerrainRegionExtractor.MAX_TILES
     val isDownloading = downloadState is TerrainDownloadState.InProgress
@@ -119,6 +129,7 @@ internal fun OfflineTerrainSection(target: OfflineMapTarget, onShowRegion: (Boun
             maxZoom = maxZoom,
             estimate = estimate,
             overLimit = overLimit,
+            depthReduced = depthReduced,
             isDownloading = isDownloading,
             downloadState = downloadState,
             onStartDownload = { b -> repository.startDownload(b, maxZoom) },
@@ -135,6 +146,7 @@ private fun TerrainDownloadControls(
     maxZoom: Int,
     estimate: Long,
     overLimit: Boolean,
+    depthReduced: Boolean,
     isDownloading: Boolean,
     downloadState: TerrainDownloadState?,
     onStartDownload: (GeoBounds) -> Unit,
@@ -158,6 +170,13 @@ private fun TerrainDownloadControls(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (depthReduced) {
+                Text(
+                    text = stringResource(Res.string.offline_terrain_depth_reduced),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (overLimit) {
                 Text(
                     text = stringResource(Res.string.map_tile_limit_reached, TerrainRegionExtractor.MAX_TILES),
@@ -226,8 +245,8 @@ private fun DownloadedTerrainRow(region: OfflineTerrainRegion, onShow: () -> Uni
 }
 
 /**
- * The zoom levels a terrain download covers: the current level plus a couple deeper, mirroring [OfflineMapTarget]'s own
- * private `zoomRange` convention for the base map's offline packs.
+ * The deepest zoom a terrain download asks for: the current level plus a couple deeper, mirroring [OfflineMapTarget]'s
+ * own private `zoomRange` convention for the base map's offline packs.
  *
  * Bounded by [MapterhornEndpoints.REGIONAL_MAX_ZOOM] rather than MapLibre's own 0..20, since [terrainTileCount] and
  * [TerrainRegionExtractor] never count or fetch anything deeper than that regardless of what is asked for.

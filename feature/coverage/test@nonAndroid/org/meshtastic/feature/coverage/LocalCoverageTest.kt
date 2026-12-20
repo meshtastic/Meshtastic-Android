@@ -17,6 +17,7 @@
 package org.meshtastic.feature.coverage
 
 import kotlinx.coroutines.test.runTest
+import org.meshtastic.core.common.util.Geodesy
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -48,7 +49,7 @@ class LocalCoverageTest {
         val coverage = LocalCoverage(flat).sweep(site(), radials = 4, receiversPerRadial = 20)
         // Take one radial's worth of points and check monotone decay over flat ground.
         val radial = coverage.points.take(18)
-        val distances = radial.map { haversineKm(47.6, -122.2, it.latitude, it.longitude) }
+        val distances = radial.map { Geodesy.distanceKm(47.6, -122.2, it.latitude, it.longitude) }
         assertTrue(distances.zipWithNext().all { (a, b) -> b > a }, "samples should step outward")
         val strengths = radial.map { it.rxDbm }
         assertTrue(
@@ -72,7 +73,7 @@ class LocalCoverageTest {
             return coverage.points
                 .drop(bearingIndex * perRadial)
                 .take(perRadial)
-                .minByOrNull { abs(haversineKm(47.6, -122.2, it.latitude, it.longitude) - far) }!!
+                .minByOrNull { abs(Geodesy.distanceKm(47.6, -122.2, it.latitude, it.longitude) - far) }!!
                 .rxDbm
         }
         val north = strengthTowards(0) // bearing 0 = north, over the ridge
@@ -110,8 +111,8 @@ class LocalCoverageTest {
 
     @Test
     fun destinationAndHaversineAgree() {
-        val (lat, lon) = destination(47.6, -122.2, bearingDeg = 45.0, distanceKm = 25.0)
-        val back = haversineKm(47.6, -122.2, lat, lon)
+        val (lat, lon) = Geodesy.destination(47.6, -122.2, bearingDegrees = 45.0, distanceMeters = 25.0 * METERS_PER_KM)
+        val back = Geodesy.distanceKm(47.6, -122.2, lat, lon)
         assertTrue(abs(back - 25.0) < 0.01, "round trip was $back km, expected 25")
     }
 }

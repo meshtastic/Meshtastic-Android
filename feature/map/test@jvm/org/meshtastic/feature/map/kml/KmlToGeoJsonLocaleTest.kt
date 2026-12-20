@@ -14,59 +14,15 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.app.map
+package org.meshtastic.feature.map.kml
 
-import java.io.BufferedInputStream
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
 import java.util.Locale
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-/**
- * What the Android side of KML import still owns: recognising a KMZ and pulling the KML out of it.
- *
- * The converter itself is common code and tested in `feature/map`. These stay here because a zip archive and the JVM
- * default locale are both platform concerns — the locale case in particular guards the formatting that once emitted
- * `0,498` into the JSON and made every import silently draw nothing.
- */
-class KmlImportTest {
-
-    private fun convert(kml: String): String? =
-        convertKmlSource(BufferedInputStream(ByteArrayInputStream(kml.toByteArray())))?.geoJson
-
-    private fun kmz(kml: String, entryName: String = "doc.kml"): ByteArray {
-        val bytes = ByteArrayOutputStream()
-        ZipOutputStream(bytes).use { zip ->
-            zip.putNextEntry(ZipEntry(entryName))
-            zip.write(kml.toByteArray())
-            zip.closeEntry()
-        }
-        return bytes.toByteArray()
-    }
-
-    @Test
-    fun `a kmz is unzipped and read`() {
-        val archive = kmz("<kml><Placemark><Point><coordinates>-107.6,34.1</coordinates></Point></Placemark></kml>")
-        val result = assertNotNull(convertKmlSource(BufferedInputStream(ByteArrayInputStream(archive)))?.geoJson)
-
-        assertContains(result, """"coordinates":[-107.6,34.1]""")
-    }
-
-    @Test
-    fun `a kmz whose kml is not named doc is still found`() {
-        val archive =
-            kmz(
-                "<kml><Placemark><Point><coordinates>1,2</coordinates></Point></Placemark></kml>",
-                entryName = "files/export.kml",
-            )
-
-        assertNotNull(convertKmlSource(BufferedInputStream(ByteArrayInputStream(archive)))?.geoJson)
-    }
+class KmlToGeoJsonLocaleTest {
 
     @Test
     fun `a comma-decimal locale still emits valid json`() {
@@ -77,7 +33,7 @@ class KmlImportTest {
             Locale.setDefault(Locale.GERMANY)
             val result =
                 assertNotNull(
-                    convert(
+                    KmlToGeoJson.convert(
                         """
                         <kml><Document>
                           <Style id="zone"><PolyStyle><color>7f00ff00</color></PolyStyle></Style>
@@ -89,7 +45,6 @@ class KmlImportTest {
                     ),
                 )
 
-            // The whole point: a dot, not a comma, in the property this locale would have written as 0,498.
             assertContains(result, """"fill-opacity":0.498""")
             assertTrue(""""fill-opacity":0,""" !in result, result)
         } finally {

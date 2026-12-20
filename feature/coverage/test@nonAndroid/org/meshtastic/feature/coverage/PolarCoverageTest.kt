@@ -20,6 +20,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
+import org.meshtastic.core.common.util.Geodesy
 import kotlin.coroutines.CoroutineContext
 import kotlin.math.abs
 import kotlin.test.Test
@@ -104,7 +105,12 @@ class PolarCoverageTest {
         for (y in 0 until grid.height) {
             for (x in 0 until grid.width) {
                 val km =
-                    haversineKm(site().latitude, site().longitude, grid.latAt(y.toDouble()), grid.lonAt(x.toDouble()))
+                    Geodesy.distanceKm(
+                        site().latitude,
+                        site().longitude,
+                        grid.latAt(y.toDouble()),
+                        grid.lonAt(x.toDouble()),
+                    )
                 val computed = !grid.at(x, y).isNaN()
                 // The corners of a square box are outside a disc inscribed in it; nothing else is.
                 assertEquals(km <= site().radiusKm, computed, "cell ($x,$y) at ${km}km computed=$computed")

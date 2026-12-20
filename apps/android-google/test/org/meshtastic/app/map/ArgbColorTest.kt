@@ -20,7 +20,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
-/** Expected values come from AOSP `Color.parseColor` and `Color` (frameworks/base graphics/java/android/graphics). */
+/** Names and packed-int math follow AOSP `Color`; hex follows CSS Color 4 (`#RRGGBBAA`), as MapLibre parses it. */
 class ArgbColorTest {
 
     @Test
@@ -30,10 +30,16 @@ class ArgbColorTest {
     }
 
     @Test
-    fun `an eight digit hex keeps the alpha it names`() {
-        assertEquals(0x80FF0000.toInt(), ArgbColor.parse("#80ff0000"))
-        assertEquals(0x00123456, ArgbColor.parse("#00123456"))
-        assertEquals(0xFFABCDEF.toInt(), ArgbColor.parse("#FFABCDEF"))
+    fun `an eight digit hex carries its alpha last`() {
+        assertEquals(0x80FF0000.toInt(), ArgbColor.parse("#ff000080"))
+        assertEquals(0x00123456, ArgbColor.parse("#12345600"))
+        assertEquals(0xFFABCDEF.toInt(), ArgbColor.parse("#ABCDEFFF"))
+    }
+
+    @Test
+    fun `shorthand hex doubles each digit and puts alpha last`() {
+        assertEquals(0xFFFF0000.toInt(), ArgbColor.parse("#f00"))
+        assertEquals(0x88FF0000.toInt(), ArgbColor.parse("#f008"))
     }
 
     @Test
@@ -47,7 +53,7 @@ class ArgbColorTest {
 
     @Test
     fun `a hex of any other length is rejected`() {
-        listOf("#", "#fff", "#12345", "#1234567", "#123456789").forEach {
+        listOf("#", "#12", "#12345", "#1234567", "#123456789").forEach {
             assertFailsWith<IllegalArgumentException>(it) { ArgbColor.parse(it) }
         }
     }

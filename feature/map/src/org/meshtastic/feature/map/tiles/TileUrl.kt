@@ -16,12 +16,13 @@
  */
 package org.meshtastic.feature.map.tiles
 
+import org.meshtastic.core.common.util.Geodesy
 import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.round
 
 /** Half the circumference of the Web Mercator world in metres — the projection's origin shift. */
-internal const val ORIGIN_SHIFT_METERS = 20_037_508.342789244
+internal const val ORIGIN_SHIFT_METERS = Geodesy.WEB_MERCATOR_EQUATOR_M / 2
 
 /** Millimetre precision is far finer than any tile boundary; it just keeps the bbox free of exponent notation. */
 private const val BBOX_DECIMALS = 3

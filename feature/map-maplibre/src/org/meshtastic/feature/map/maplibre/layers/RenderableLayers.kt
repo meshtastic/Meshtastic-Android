@@ -30,11 +30,9 @@ import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.feature.map.geojson.geoJsonIconUrls
 import org.meshtastic.feature.map.geojson.rewriteGeoJsonIconUrls
 import org.meshtastic.feature.map.geojson.trustedGeoJsonIconUrls
-import org.meshtastic.feature.map.kml.KmlGroundOverlay
-import org.meshtastic.feature.map.kml.KmlToGeoJson
+import org.meshtastic.feature.map.kml.ImportedKml
 import org.meshtastic.feature.map.kml.corners
-import org.meshtastic.feature.map.kml.readKmlArchiveImages
-import org.meshtastic.feature.map.kml.readKmlDocument
+import org.meshtastic.feature.map.kml.importKml
 import org.meshtastic.feature.map.layers.LayerType
 import org.meshtastic.feature.map.layers.MapLayerItem
 import org.meshtastic.feature.map.layers.MapLayersViewModel
@@ -186,17 +184,16 @@ private suspend fun convertKmlLayer(
         }
 
         val bytes = readLayerBytes(layer) ?: return@safeCatching null
-        val document = readKmlDocument(bytes) ?: return@safeCatching null
-        val conversion = KmlToGeoJson.convertDocument(document)
-        val overlays = resolveGroundOverlays(layer, bytes, conversion.groundOverlays, dir)
+        val imported = importKml(bytes) ?: return@safeCatching null
+        val overlays = resolveGroundOverlays(layer, imported, dir)
         val geoJsonWithLocalIcons =
             rewritePackedIconUrls(
                 layer = layer,
-                bytes = bytes,
-                geoJson = conversion.geoJson ?: EMPTY_FEATURE_COLLECTION,
+                images = imported.images,
+                geoJson = imported.featureCollection,
                 dir = dir,
             )
-        if (conversion.geoJson == null && overlays.isEmpty()) {
+        if (imported.geoJson == null && overlays.isEmpty()) {
             Logger.withTag(TAG).w { "Nothing mappable in an imported KML layer" }
             return@safeCatching null
         }
@@ -219,9 +216,14 @@ private suspend fun convertKmlLayer(
         .getOrNull()
 }
 
-private fun rewritePackedIconUrls(layer: MapLayerItem, bytes: ByteArray, geoJson: String, dir: Path): String {
+private fun rewritePackedIconUrls(
+    layer: MapLayerItem,
+    images: Map<String, ByteArray>,
+    geoJson: String,
+    dir: Path,
+): String {
     val iconPaths = geoJsonIconUrls(geoJson)
-    val packed = readKmlArchiveImages(bytes, iconPaths)
+    val packed = images
     return if (iconPaths.isEmpty() || packed.isEmpty()) {
         geoJson
     } else {
@@ -248,16 +250,11 @@ private fun rewritePackedIconUrls(layer: MapLayerItem, bytes: ByteArray, geoJson
  * Site Planner's KML export, whose href names a sibling file that was never in an archive — is logged and skipped
  * rather than draped as a broken image.
  */
-private fun resolveGroundOverlays(
-    layer: MapLayerItem,
-    bytes: ByteArray,
-    overlays: List<KmlGroundOverlay>,
-    dir: Path,
-): List<LayerGroundOverlay> {
-    if (overlays.isEmpty()) return emptyList()
+private fun resolveGroundOverlays(layer: MapLayerItem, imported: ImportedKml, dir: Path): List<LayerGroundOverlay> {
+    if (imported.groundOverlays.isEmpty()) return emptyList()
     val fs = mapLayerFileSystem()
-    val packed = readKmlArchiveImages(bytes, overlays.map { it.href }.toSet())
-    return overlays.mapIndexedNotNull { index, overlay ->
+    val packed = imported.images
+    return imported.groundOverlays.mapIndexedNotNull { index, overlay ->
         val image = packed[overlay.href]
         if (image == null) {
             // Count, not href: an overlay's image name is user content and does not belong in the log.
@@ -320,9 +317,6 @@ private fun writeOverlaySidecar(sidecar: Path, overlays: List<LayerGroundOverlay
 }
 
 private const val TAG = "KmlLayers"
-
-/** What an overlay-only conversion writes where its vector features would go. */
-private const val EMPTY_FEATURE_COLLECTION = """{"type":"FeatureCollection","features":[]}"""
 
 /** The scheme a layer URI carries when its document is a file this process can read. */
 private const val FILE_URI_PREFIX = "file://"

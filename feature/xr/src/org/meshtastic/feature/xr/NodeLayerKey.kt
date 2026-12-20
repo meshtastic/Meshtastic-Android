@@ -16,9 +16,9 @@
  */
 package org.meshtastic.feature.xr
 
+import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.map.terrain.spatial.SpatialCircle
-import org.meshtastic.feature.map.terrain.spatial.SpatialFrame
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
 import org.meshtastic.feature.map.terrain.spatial.SpatialWaypointSnapshot
@@ -61,10 +61,8 @@ internal fun cellMeters(geometry: SpatialTerrainGeometry): Double =
 /** Whether [now] is more than [cellMeters] from [drawn], the position a node was last drawn at. */
 internal fun movedBeyond(drawn: LatLon, now: LatLon, cellMeters: Double): Boolean {
     val east =
-        (now.longitude - drawn.longitude) *
-            SpatialFrame.METERS_PER_DEGREE_LATITUDE *
-            cos(Math.toRadians(drawn.latitude))
-    val north = (now.latitude - drawn.latitude) * SpatialFrame.METERS_PER_DEGREE_LATITUDE
+        (now.longitude - drawn.longitude) * Geodesy.METERS_PER_DEGREE_LATITUDE * cos(Math.toRadians(drawn.latitude))
+    val north = (now.latitude - drawn.latitude) * Geodesy.METERS_PER_DEGREE_LATITUDE
     return sqrt(east * east + north * north) > cellMeters
 }
 

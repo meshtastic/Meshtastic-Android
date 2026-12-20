@@ -58,7 +58,6 @@ import org.meshtastic.app.map.offline.pmtiles.OfflineRegion
 import org.meshtastic.app.map.offline.pmtiles.OfflineRegionExtractor
 import org.meshtastic.app.map.offline.pmtiles.OfflineRegionStore
 import org.meshtastic.app.map.offline.pmtiles.OfflineRegionTileSet
-import org.meshtastic.app.map.offline.terrain.TerrainDownloadPlanner
 import org.meshtastic.app.map.prefs.map.GoogleCameraPosition
 import org.meshtastic.app.map.prefs.map.GoogleMapSelectionPrefs
 import org.meshtastic.app.map.prefs.map.GoogleMapsPrefs
@@ -97,6 +96,7 @@ import org.meshtastic.feature.map.layers.MapLayersManager
 import org.meshtastic.feature.map.layers.maxSourceMegabytes
 import org.meshtastic.feature.map.shouldAutoUseOfflineBasemap
 import org.meshtastic.feature.map.terrain.GeoBounds
+import org.meshtastic.feature.map.terrain.TerrainDownloadPlanner
 import org.meshtastic.feature.map.terrain.TerrainDownloadState
 import org.meshtastic.feature.map.terrain.TerrainRegionExtractor
 import org.meshtastic.feature.map.terrain.TerrainTileStore

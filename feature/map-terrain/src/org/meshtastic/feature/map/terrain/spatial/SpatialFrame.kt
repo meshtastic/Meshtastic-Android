@@ -18,16 +18,14 @@
 
 package org.meshtastic.feature.map.terrain.spatial
 
+import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.feature.map.terrain.GeoBounds
+import org.meshtastic.feature.map.terrain.TerrainTileMath
 import kotlin.math.PI
-import kotlin.math.atan
 import kotlin.math.cos
-import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.sinh
 import kotlin.math.sqrt
-import kotlin.math.tan
 
 /** A latitude and longitude in degrees. */
 data class LatLon(val latitude: Double, val longitude: Double)
@@ -48,7 +46,7 @@ data class SpatialFrame(val bounds: GeoBounds) {
     val centerLongitude: Double = (bounds.west + bounds.east) / 2
 
     /** Meters per degree of longitude at the center latitude. */
-    val metersPerDegreeLongitude: Double = METERS_PER_DEGREE_LATITUDE * cos(centerLatitude * PI / 180)
+    val metersPerDegreeLongitude: Double = Geodesy.METERS_PER_DEGREE_LATITUDE * cos(centerLatitude * PI / 180)
 
     /** Width (east-west) of the box in meters. */
     val widthMeters: Double
@@ -56,13 +54,13 @@ data class SpatialFrame(val bounds: GeoBounds) {
 
     /** Depth (north-south) of the box in meters. */
     val depthMeters: Double
-        get() = (bounds.north - bounds.south) * METERS_PER_DEGREE_LATITUDE
+        get() = (bounds.north - bounds.south) * Geodesy.METERS_PER_DEGREE_LATITUDE
 
     /** Local position of a coordinate at a height in meters above sea level. */
     fun localPosition(latitude: Double, longitude: Double, altitude: Double): Vec3 = Vec3(
         ((longitude - centerLongitude) * metersPerDegreeLongitude).toFloat(),
         altitude.toFloat(),
-        (-(latitude - centerLatitude) * METERS_PER_DEGREE_LATITUDE).toFloat(),
+        (-(latitude - centerLatitude) * Geodesy.METERS_PER_DEGREE_LATITUDE).toFloat(),
     )
 
     fun localPosition(coordinate: LatLon, altitude: Double): Vec3 =
@@ -70,7 +68,7 @@ data class SpatialFrame(val bounds: GeoBounds) {
 
     /** The coordinate at a local x/z position. */
     fun coordinate(x: Float, z: Float): LatLon = LatLon(
-        latitude = centerLatitude - z.toDouble() / METERS_PER_DEGREE_LATITUDE,
+        latitude = centerLatitude - z.toDouble() / Geodesy.METERS_PER_DEGREE_LATITUDE,
         longitude = centerLongitude + x.toDouble() / metersPerDegreeLongitude,
     )
 
@@ -96,16 +94,10 @@ data class SpatialFrame(val bounds: GeoBounds) {
     fun longitudeAtFraction(u: Double): Double = bounds.west + u * (bounds.east - bounds.west)
 
     companion object {
-        const val METERS_PER_DEGREE_LATITUDE = 111_320.0
-
         /** Web Mercator y in 0...1 (0 at the north pole limit). */
-        fun mercatorY(latitude: Double): Double {
-            val clamped = latitude.coerceIn(-85.05, 85.05)
-            val rad = clamped * PI / 180
-            return (1 - ln(tan(rad) + 1 / cos(rad)) / PI) / 2
-        }
+        fun mercatorY(latitude: Double): Double = TerrainTileMath.worldFraction(latitude, 0.0).second
 
-        fun latitudeOfMercatorY(y: Double): Double = atan(sinh(PI * (1 - 2 * y))) * 180 / PI
+        fun latitudeOfMercatorY(y: Double): Double = TerrainTileMath.lonLatAt(0, 0.0, y).latitude
     }
 }
 
@@ -116,12 +108,12 @@ data class SpatialFrame(val bounds: GeoBounds) {
 data class SpatialCircle(val latitude: Double, val longitude: Double, val radiusMeters: Double) {
 
     val metersPerDegreeLongitude: Double
-        get() = SpatialFrame.METERS_PER_DEGREE_LATITUDE * cos(latitude * PI / 180)
+        get() = Geodesy.METERS_PER_DEGREE_LATITUDE * cos(latitude * PI / 180)
 
     /** Ground distance from the center, flat-earth in the same frame the model is built in. */
     fun distanceMeters(coordinate: LatLon): Double {
         val x = (coordinate.longitude - longitude) * metersPerDegreeLongitude
-        val z = (coordinate.latitude - latitude) * SpatialFrame.METERS_PER_DEGREE_LATITUDE
+        val z = (coordinate.latitude - latitude) * Geodesy.METERS_PER_DEGREE_LATITUDE
         return sqrt(x * x + z * z)
     }
 
@@ -130,7 +122,7 @@ data class SpatialCircle(val latitude: Double, val longitude: Double, val radius
     /** The square around the circle. */
     val bounds: GeoBounds
         get() {
-            val latSpan = radiusMeters / SpatialFrame.METERS_PER_DEGREE_LATITUDE
+            val latSpan = radiusMeters / Geodesy.METERS_PER_DEGREE_LATITUDE
             val lonSpan = radiusMeters / metersPerDegreeLongitude
             return GeoBounds(
                 south = max(latitude - latSpan, -85.0),

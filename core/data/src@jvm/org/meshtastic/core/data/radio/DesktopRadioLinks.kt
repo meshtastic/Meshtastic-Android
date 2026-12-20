@@ -24,13 +24,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
 import org.meshtastic.core.ble.BluetoothRepository
 import org.meshtastic.core.common.BuildConfigProvider
 import org.meshtastic.core.model.DeviceType
 import org.meshtastic.core.network.repository.NetworkRepository
 import org.meshtastic.core.network.repository.SerialDevicePresence
-import org.meshtastic.core.network.transport.parseTcpRadioAddress
 import org.meshtastic.core.repository.RadioLink
 import org.meshtastic.core.repository.RadioLinks
 import org.meshtastic.core.repository.TransportDisconnectReason
@@ -38,7 +36,6 @@ import org.meshtastic.sdk.TransportIdentity
 import org.meshtastic.sdk.TransportSpec
 import org.meshtastic.sdk.transport.ble.BleTransport
 import org.meshtastic.sdk.transport.serial.JvmSerialPorts
-import org.meshtastic.sdk.transport.tcp.TcpTransport
 import java.io.File
 import kotlin.time.Duration.Companion.seconds
 
@@ -76,19 +73,8 @@ class DesktopRadioLinks(
         )
     }
 
-    override fun openTcp(rest: String, scope: CoroutineScope): RadioLink {
-        val (host, port) = parseTcpRadioAddress(rest)
-        val transport = TcpTransport(host, port)
-        return pipeline.link(
-            identity = transport.identity,
-            ble = false,
-            scope = scope,
-            provider = { attempt, _ ->
-                if (attempt > 0) networkRepository.networkAvailable.first { it }
-                transport
-            },
-        )
-    }
+    override fun openTcp(rest: String, scope: CoroutineScope): RadioLink =
+        pipeline.tcpLink(rest, scope, networkRepository)
 
     /** A rebooting radio's port disappears and comes back, so every attempt waits for it and opens it afresh. */
     override fun openSerial(rest: String, scope: CoroutineScope): RadioLink = pipeline.link(
