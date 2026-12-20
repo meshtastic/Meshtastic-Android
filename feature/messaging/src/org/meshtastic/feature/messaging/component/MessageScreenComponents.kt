@@ -111,6 +111,7 @@ import org.meshtastic.core.resources.unknown
 import org.meshtastic.core.ui.component.MeshtasticDialog
 import org.meshtastic.core.ui.component.MeshtasticTextDialog
 import org.meshtastic.core.ui.component.NodeKeyStatusIcon
+import org.meshtastic.core.ui.component.OpenInPanelButton
 import org.meshtastic.core.ui.component.SecurityIcon
 import org.meshtastic.core.ui.icon.ArrowBack
 import org.meshtastic.core.ui.icon.ArrowDownward
@@ -407,6 +408,7 @@ fun MessageTopBar(
     onToggleShowFiltered: () -> Unit = {},
     onNavigateToFilterSettings: () -> Unit = {},
     onSearchClick: () -> Unit = {},
+    onOpenInPanel: (() -> Unit)? = null,
 ) = TopAppBar(
     modifier = modifier,
     title = {
@@ -428,6 +430,7 @@ fun MessageTopBar(
         }
     },
     actions = {
+        OpenInPanelButton(onOpenInPanel)
         IconButton(onClick = onSearchClick) {
             Icon(
                 imageVector = MeshtasticIcons.Search,

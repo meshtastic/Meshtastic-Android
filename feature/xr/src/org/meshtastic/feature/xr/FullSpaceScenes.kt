@@ -17,22 +17,39 @@
 package org.meshtastic.feature.xr
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.xr.compose.platform.LocalSession
+import org.meshtastic.core.navigation.PanelHost
+import org.meshtastic.feature.xr.showcase.ShowcaseScene
 
 /**
  * What stands around the panel in Full Space, one host call per scene. The cinema environment is hosted by
  * [SpatialShell] instead, so its rooms stay loaded in Home Space.
  */
 @Composable
-internal fun FullSpaceScenes(inputs: SpatialShellInputs, state: FullSpaceState) {
+internal fun FullSpaceScenes(inputs: SpatialShellInputs, state: FullSpaceState, handTracking: HandTrackingPermission) {
     LocalSession.current?.let { MainPanelOnScreen(it, state.rooms.getOrNull(state.roomIndex)) }
     TerrainMapScene(inputs, state)
+    if (state.showcaseShown) inputs.showcase?.let { ShowcaseScene(it) { state.showcaseShown = false } }
+    val room = state.rooms.getOrNull(state.roomIndex)
+    CinemaBoards(room, state.focus.nodeId?.toInt(), state.focus.show)
+    LocalSession.current?.let { session ->
+        CinemaRoomScene(session, room, inputs) { board ->
+            CinemaBoardBody(board, state.focus.nodeId?.toInt(), state.focus.show)
+        }
+    }
+    inputs.panelContent?.let { DockedPanelRow(PanelHost.docked, it) }
     MessageCue(inputs.unreadMessages, inputs.ioDispatcher) { state.table }
+    FullSpacePalmCard(handTracking)
 }
 
-/** The terrain table beside the panel while the map is shown, on made-up nodes when a debug switch asks. */
+/** The terrain table in front of the panel while the map is shown, on made-up nodes when a debug switch asks. */
 @Composable
 private fun TerrainMapScene(inputs: SpatialShellInputs, state: FullSpaceState) {
+    val rooftop by RooftopFeed.focus.collectAsState()
+    LaunchedEffect(rooftop) { if (rooftop != null) state.mapShown = true }
     if (!state.mapShown) return
     val made = if (state.openAtLaunch) debugNodes() else null
     SpatialTerrainMap(
@@ -50,5 +67,7 @@ private fun TerrainMapScene(inputs: SpatialShellInputs, state: FullSpaceState) {
         // Made-up nodes have no reports.
         meshLinks = if (made == null) inputs.meshLinks else emptyList(),
         cards = if (made == null) inputs.cards else null,
+        focusPoint = rooftop,
+        onFocusPoint = { RooftopFeed.focus.value = null },
     )
 }

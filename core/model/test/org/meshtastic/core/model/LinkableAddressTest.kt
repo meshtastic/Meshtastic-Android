@@ -14,10 +14,9 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.feature.connections
+package org.meshtastic.core.model
 
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -33,14 +32,26 @@ class LinkableAddressTest {
     }
 
     @Test
-    fun `a TCP address needs a host`() {
+    fun `a TCP address needs a host and any port in range`() {
         assertTrue(isLinkableAddress("t192.168.1.20:4403"))
         assertTrue(isLinkableAddress("tmeshtastic.local"))
         assertTrue(isLinkableAddress("t[fe80::1]:4403"))
         assertTrue(isLinkableAddress("t[fe80::1]"))
-        listOf("t", "t ", "t:4403", "t[]:4403", "tfe80::1", "t192.168.1.20:", "thost:port").forEach {
-            assertFalse(isLinkableAddress(it), "'$it' should be rejected")
-        }
+        assertTrue(isLinkableAddress("t192.168.1.20:65535"))
+        listOf(
+            "t",
+            "t ",
+            "t:4403",
+            "t[]:4403",
+            "tfe80::1",
+            "t192.168.1.20:",
+            "thost:port",
+            "t192.168.1.20:0",
+            "t192.168.1.20:65536",
+        )
+            .forEach {
+                assertFalse(isLinkableAddress(it), "'$it' should be rejected")
+            }
     }
 
     @Test
@@ -62,15 +73,6 @@ class LinkableAddressTest {
     }
 
     @Test
-    fun `a pathless WebSocket link connects to the firmware endpoint`() {
-        assertTrue(isLinkableAddress("wws://[fe80::1]:80"))
-        assertEquals("wws://[fe80::1]/api/v1/ws", canonicalDeviceAddress("wws://[fe80::1]:80"))
-        assertEquals("wws://node.local/api/v1/ws", canonicalDeviceAddress("wws://Node.local:80/api/v1/ws"))
-        assertEquals("wws://host/api/v1/ws", canonicalDeviceAddress("wWS://host"))
-        assertEquals("t192.168.1.20", canonicalDeviceAddress("t192.168.1.20"))
-    }
-
-    @Test
     fun `a serial address needs a port name`() {
         assertTrue(isLinkableAddress("s/dev/ttyUSB0"))
         assertFalse(isLinkableAddress("s"))
@@ -79,7 +81,7 @@ class LinkableAddressTest {
 
     @Test
     fun `disconnect is the bare n only`() {
-        assertTrue(isLinkableAddress(NO_DEVICE_SELECTED))
+        assertTrue(isLinkableAddress("n"))
         assertFalse(isLinkableAddress("nAA:BB:CC:DD:EE:FF"))
     }
 

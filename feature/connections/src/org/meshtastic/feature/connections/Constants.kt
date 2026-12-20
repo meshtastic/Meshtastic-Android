@@ -17,6 +17,7 @@
 package org.meshtastic.feature.connections
 
 import org.meshtastic.core.model.InterfaceId
+import org.meshtastic.core.model.isLinkableAddress
 import org.meshtastic.core.model.util.normalizeWebSocketUrl
 import org.meshtastic.core.navigation.DEEP_LINK_BASE_URI
 import org.meshtastic.proto.Config
@@ -39,11 +40,6 @@ const val BLE_DEVICE_PREFIX: String = "x"
 
 private const val BLE_PAIRING_PIN_LENGTH = 6
 
-private val BLE_ADDRESS = Regex("[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}")
-
-// The forms `parseTcpRadioAddress` splits: `host`, `host:port`, or a bracketed IPv6 literal with an optional port.
-private val TCP_ADDRESS = Regex("""(\[[0-9A-Za-z:.%_]+\]|[^\s:\[\]]+)(:\d{1,5})?""")
-
 /**
  * [address] in the form the app connects to: a WebSocket address gets its URL normalized by [normalizeWebSocketUrl],
  * which fills in firmware's `/api/v1/ws` for a bare host; every other address comes back unchanged.
@@ -51,32 +47,6 @@ private val TCP_ADDRESS = Regex("""(\[[0-9A-Za-z:.%_]+\]|[^\s:\[\]]+)(:\d{1,5})?
 fun canonicalDeviceAddress(address: String): String {
     if (!address.startsWith(WEBSOCKET_DEVICE_PREFIX)) return address
     return normalizeWebSocketUrl(address.drop(1))?.let { WEBSOCKET_DEVICE_PREFIX + it } ?: address
-}
-
-/**
- * Whether a deep link's [address] names a transport this app knows, in a form it can connect to. A link that fails this
- * opens the Connections screen without asking to connect. Demo addresses link only while [virtualAllowed], so a link
- * cannot drop a real radio for a demo transport that would then refuse to start.
- */
-fun isLinkableAddress(address: String, virtualAllowed: Boolean = true): Boolean {
-    val rest = address.drop(1)
-    return when (address.firstOrNull()?.let(InterfaceId::forIdChar)) {
-        InterfaceId.BLUETOOTH -> BLE_ADDRESS.matches(rest)
-
-        InterfaceId.NOP -> rest.isEmpty()
-
-        InterfaceId.TCP -> TCP_ADDRESS.matches(rest)
-
-        InterfaceId.WEBSOCKET -> normalizeWebSocketUrl(rest) != null
-
-        InterfaceId.MOCK,
-        InterfaceId.REPLAY,
-        -> virtualAllowed
-
-        InterfaceId.SERIAL -> rest.isNotBlank()
-
-        null -> false
-    }
 }
 
 /**
@@ -112,13 +82,8 @@ fun fixedPairingPin(bluetooth: Config.BluetoothConfig?): String? = bluetooth
  * something local to one machine, nor a demo transport. [pin] is added only where [blePairingPinFor] would accept it.
  */
 fun connectLink(address: String, pin: String? = null): String? {
-    val rest = address.drop(1)
-    val shareable =
-        when (address.firstOrNull()?.let(InterfaceId::forIdChar)) {
-            InterfaceId.BLUETOOTH -> BLE_ADDRESS.matches(rest)
-            InterfaceId.TCP -> TCP_ADDRESS.matches(rest)
-            else -> false
-        }
+    val kind = address.firstOrNull()?.let(InterfaceId::forIdChar)
+    val shareable = (kind == InterfaceId.BLUETOOTH || kind == InterfaceId.TCP) && isLinkableAddress(address)
     return if (shareable) {
         val pinPart = blePairingPinFor(address, pin)?.let { "&pin=$it" }.orEmpty()
         "$DEEP_LINK_BASE_URI/connections?address=${address.queryEncoded()}$pinPart"

@@ -268,4 +268,21 @@ class RooftopSitesTest {
         assertEquals(seat.latitude, face.latitude, 1e-9)
         assertTrue(inside.longitude < face.longitude)
     }
+
+    @Test
+    fun `two far apart basemap regions are each searched and the gap between them is not`() =
+        runTest(timeout = 10.seconds) {
+            val west = GeoBounds(south = 40.0, west = -120.0, north = 40.2, east = -119.8)
+            val east = GeoBounds(south = 40.0, west = -80.0, north = 40.2, east = -79.8)
+            val boxes = mutableListOf<GeoBounds>()
+            DownloadedRegions.rooftops(listOf(west, east), center = null) { box, _ ->
+                boxes += box
+                emptyList()
+            }
+            // The old midpoint box sat at -99.9, inside neither download.
+            assertEquals(2, boxes.size)
+            assertTrue(boxes.none { -99.9 in it.west..it.east })
+            assertTrue(boxes.any { it.west >= west.west && it.east <= west.east })
+            assertTrue(boxes.any { it.west >= east.west && it.east <= east.east })
+        }
 }

@@ -149,6 +149,8 @@ internal class Ground(
     val meshes: List<CustomMesh>,
     val geometry: SpatialTerrainGeometry,
     val circle: SpatialCircle,
+    /** The ground's surface, draped or in its elevation colors, which the photoreal tiles stand in for. */
+    val surface: Entity? = null,
 ) {
     /** One cell of the ground grid in meters: a node moves the table only by more than this. */
     val cellMeters: Double = cellMeters(geometry)
@@ -172,8 +174,9 @@ private fun createGround(
         )
     val meshes = plain.map { createMesh(session, it) }
     val drawn = meshes.map { MeshEntity.create(session, it, listOf(material), 0, Pose.Identity, table.wheel) }
-    val entities = drawn + models.map { GltfModelEntity.create(session, it, Pose.Identity, table.wheel) }
-    return Ground(entities, meshes, built.geometry, circle)
+    val modeled = models.map { GltfModelEntity.create(session, it, Pose.Identity, table.wheel) }
+    val surface = if (built.image != null) modeled.firstOrNull() else drawn.firstOrNull()
+    return Ground(drawn + modeled, meshes, built.geometry, circle, surface)
 }
 
 /** What to draw on the ground: the image over it, the buildings, the contour lines and the place names. */

@@ -40,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,6 +87,7 @@ import org.meshtastic.core.ui.input.swipeInputEvent
 import org.meshtastic.core.ui.input.toDevicePixel
 import org.meshtastic.core.ui.input.userPressIsButton
 import org.meshtastic.core.ui.util.DeviceModelArViewer
+import org.meshtastic.feature.map.terrain.cinema.CinemaModelStandLayout
 import org.meshtastic.feature.node.component.BananaToggle
 import org.meshtastic.feature.node.component.chirpyTaps
 import org.meshtastic.feature.node.component.toBitmap
@@ -177,8 +179,10 @@ private fun DeviceModelInSpace(
     }
     var failed by remember { mutableStateOf(false) }
     var device by remember { mutableStateOf<GltfModelEntity?>(null) }
+    val onStand by CinemaModelStand.open.collectAsState()
+    val zoom by CinemaModelStand.zoom.collectAsState()
     if (LocalSpatialCapabilities.current.isContent3dEnabled) {
-        LaunchedEffect(session, glb) {
+        LaunchedEffect(session, glb, onStand) {
             failed = false
             val model =
                 loadModel(session, glb, MODEL_NAME)
@@ -186,14 +190,7 @@ private fun DeviceModelInSpace(
                         failed = true
                         return@LaunchedEffect
                     }
-            val panel = session.scene.mainPanelEntity
-            val size = panel.size
-            // The system scales the main panel with its distance; undo that so the model is its real size.
-            val scale = panel.getScale(Space.ACTIVITY)
-            // In the panel's plane past its right edge, with room between for the banana on the device's left.
-            val beside = Vector3(size.width / 2f + CLEARANCE_METERS / scale, -size.height * DROP_FRACTION, 0f)
-            val entity = GltfModelEntity.create(session, model, Pose(beside), panel)
-            entity.setScale(1f / scale)
+            val entity = if (onStand) standEntity(session, model) else besidePanel(session, model)
             entity.contentDescription = title
             entity.addComponent(MovableComponent.createSystemMovable(session))
             device = entity
@@ -203,6 +200,9 @@ private fun DeviceModelInSpace(
                 device = null
                 release(entity, model)
             }
+        }
+        LaunchedEffect(device, onStand, zoom) {
+            if (onStand) device?.setScale(CinemaModelStandLayout.clampZoom(zoom))
         }
         DeviceScreenPanel(session, device, screen, screenFrame, onScreenInput)
         DeviceBanana(session, device, glb, banana?.takeIf { bananaShown })
@@ -217,6 +217,7 @@ private fun DeviceModelInSpace(
         onToggleChirpy = onToggleChirpy,
         userButton = userPressIsButton(screenFrame?.format),
         onScreenInput = onScreenInput,
+        onStand = onStand,
     )
 }
 
@@ -353,6 +354,7 @@ private fun InSpaceChrome(
     onToggleChirpy: () -> Unit,
     userButton: Boolean,
     onScreenInput: ((eventCode: Int, touchX: Int, touchY: Int) -> Unit)?,
+    onStand: Boolean = false,
 ) {
     val toggleChirpy by rememberUpdatedState(onToggleChirpy)
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
@@ -383,6 +385,10 @@ private fun InSpaceChrome(
                     }
                 }
                 onScreenInput?.let { ScreenButtons(userButton, onEvent = { eventCode -> it(eventCode, 0, 0) }) }
+                if (onStand) {
+                    val zoom by CinemaModelStand.zoom.collectAsState()
+                    CinemaModelStandSize(zoom, onZoomChange = { CinemaModelStand.zoom.value = it })
+                }
                 notice?.let {
                     Text(
                         it,
@@ -432,6 +438,20 @@ private fun ScreenButtons(userButton: Boolean, onEvent: (eventCode: Int) -> Unit
         )
     }
 }
+
+/** The model at real size in the main panel's plane past its right edge, room between for the banana on its left. */
+private fun besidePanel(session: Session, model: GltfModel): GltfModelEntity {
+    val panel = session.scene.mainPanelEntity
+    val size = panel.size
+    // The system scales the main panel with its distance; undo that so the model is its real size.
+    val scale = panel.getScale(Space.ACTIVITY)
+    val beside = Vector3(size.width / 2f + CLEARANCE_METERS / scale, -size.height * DROP_FRACTION, 0f)
+    return GltfModelEntity.create(session, model, Pose(beside), panel).apply { setScale(1f / scale) }
+}
+
+/** The model on the cinema's stand, in the floor-origin activity space, which is in meters as the model is. */
+private fun standEntity(session: Session, model: GltfModel): GltfModelEntity =
+    GltfModelEntity.create(session, model, CinemaModelStand.pose(), session.scene.activitySpace)
 
 /** The entity goes before the model it borrows: the native side aborts if the model is released while it is held. */
 @Suppress("DEPRECATION")

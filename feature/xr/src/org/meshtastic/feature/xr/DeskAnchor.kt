@@ -16,12 +16,15 @@
  */
 package org.meshtastic.feature.xr
 
+import android.content.Context
 import android.content.pm.PackageManager
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.xr.arcore.Anchor
 import androidx.xr.arcore.AnchorCreateSuccess
@@ -59,33 +62,60 @@ interface SceneUnderstandingGrant {
     /** Whether the permission is held now; reading it never prompts. */
     val granted: Boolean
 
+    /** Whether the app has asked before, so an automatic read need not ask again. */
+    val asked: Boolean
+        get() = false
+
     /** Shows the system prompt and returns its answer. */
     suspend fun request(): Boolean
 }
 
-/** A [SceneUnderstandingGrant] that prompts only when [SceneUnderstandingGrant.request] is called. */
+/**
+ * A [SceneUnderstandingGrant] that prompts only when [SceneUnderstandingGrant.request] is called. With
+ * [settingsFallback], a request after the system has stopped prompting opens the app's settings instead, as
+ * [handTrackingAsk] does.
+ */
 @Composable
-fun rememberSceneUnderstandingGrant(): SceneUnderstandingGrant {
+fun rememberSceneUnderstandingGrant(settingsFallback: Boolean = false): SceneUnderstandingGrant {
     val context = LocalContext.current
+    val activity = LocalActivity.current
     val pending = remember { arrayOfNulls<CompletableDeferred<Boolean>>(1) }
     val launcher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { pending[0]?.complete(it) }
-    return remember(context, launcher) {
+    return remember(context, activity, launcher, settingsFallback) {
         object : SceneUnderstandingGrant {
+            private val prefs = context.getSharedPreferences(GRANT_PREFS, Context.MODE_PRIVATE)
+
             override val granted: Boolean
                 get() =
                     ContextCompat.checkSelfPermission(context, SCENE_UNDERSTANDING_COARSE) ==
                         PackageManager.PERMISSION_GRANTED
 
+            override val asked: Boolean
+                get() = prefs.getBoolean(GRANT_ASKED, false)
+
             override suspend fun request(): Boolean {
+                val refused = asked && !granted
+                val rationale =
+                    activity?.let {
+                        ActivityCompat.shouldShowRequestPermissionRationale(it, SCENE_UNDERSTANDING_COARSE)
+                    } == true
+                if (settingsFallback && handTrackingAsk(granted, refused, rationale) == HandTrackingAsk.SETTINGS) {
+                    context.startActivity(appDetails(context))
+                    return false
+                }
                 val answer = CompletableDeferred<Boolean>()
                 pending[0] = answer
                 launcher.launch(SCENE_UNDERSTANDING_COARSE)
+                prefs.edit().putBoolean(GRANT_ASKED, true).apply()
                 return answer.await()
             }
         }
     }
 }
+
+private const val GRANT_PREFS = "xr_scene_understanding"
+private const val GRANT_ASKED = "asked"
 
 /**
  * Puts the terrain table on a real table and brings it back there each session.

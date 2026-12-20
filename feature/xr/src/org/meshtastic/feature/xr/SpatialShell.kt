@@ -64,11 +64,13 @@ fun SpatialShell(inputs: SpatialShellInputs, modifier: Modifier = Modifier, cont
     if (openAtLaunch && session != null) RequestFullSpace(session)
     val tableAvailable by rememberArTableAvailable(context, spatial)
     var tableShown by rememberSaveable { mutableStateOf(opensArTableAtLaunch(context)) }
-    val rooms = remember(context, session) { if (session == null) emptyList() else cinemaRooms(cinemaDir(context)) }
+    val rooms =
+        remember(context, session, spatial) { if (session == null) emptyList() else cinemaRooms(cinemaDir(context)) }
     val roomIndex = rememberSaveable { mutableIntStateOf(NO_ROOM) }
     val focus = rememberNodeFocus(session) { mapShown.value = true }
     val fullSpace = remember(focus, rooms) { FullSpaceState(openAtLaunch, focus, rooms, mapShown, roomIndex) }
     val openDeskTable = if (tableAvailable) ({ tableShown = true }) else null
+    if (session != null) TrackXrSpace()
     Box(modifier.fillMaxSize()) {
         // Off XR, the map's toolbar opens the table on the camera through this.
         CompositionLocalProvider(
@@ -78,8 +80,8 @@ fun SpatialShell(inputs: SpatialShellInputs, modifier: Modifier = Modifier, cont
         ) {
             content()
         }
-        // Outside the Full Space branch: its rooms stay loaded while the app is in Home Space.
-        if (session != null) CinemaEnvironment(session, rooms.getOrNull(roomIndex.intValue))
+        // Outside the Full Space branch, so its loaded rooms are kept for the return from Home Space.
+        if (session != null) CinemaEnvironment(session, rooms.getOrNull(roomIndex.intValue), fullSpace = spatial)
         if (spatial) {
             if (session != null) CinemaRoomProps(session, rooms.getOrNull(roomIndex.intValue))
             SpatialFullSpace(inputs, fullSpace)
@@ -123,7 +125,7 @@ internal const val NO_ROOM = -1
 
 /**
  * Opens the terrain table on the camera, for a phone's map toolbar: null on Android XR, where the orbiter's map button
- * opens it beside the panel, on unsupported ARCore devices, and outside [SpatialShell].
+ * opens it in front of the panel, on unsupported ARCore devices, and outside [SpatialShell].
  */
 @Suppress("CompositionLocalAllowlist") // Platform capability, matching core:ui map providers.
 val LocalOpenDeskTable = staticCompositionLocalOf<(() -> Unit)?> { null }

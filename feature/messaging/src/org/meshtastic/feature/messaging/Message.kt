@@ -154,6 +154,7 @@ private val SEND_BUTTON_TOP_PADDING = 8.dp
  * @param navigateToQuickChatOptions Callback to navigate to the quick chat options screen.
  * @param navigateToFilterSettings Callback to navigate to the message filter settings screen.
  * @param onNavigateBack Callback to navigate back from this screen.
+ * @param onOpenInPanel Opens this conversation beside the main window; null hides the action.
  */
 @Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
@@ -166,6 +167,7 @@ fun MessageScreen(
     navigateToFilterSettings: () -> Unit,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenInPanel: (() -> Unit)? = null,
 ) {
     val coroutineScope = rememberCoroutineScope()
     val clipboardManager = LocalClipboard.current
@@ -470,6 +472,7 @@ fun MessageScreen(
                     channelIndex = channelIndex,
                     mismatchKey = isMismatchKey,
                     onNavigateBack = { onEvent(MessageScreenEvent.NavigateBack) },
+                    onOpenInPanel = onOpenInPanel,
                     channels = channels,
                     channelIndexParam = channelIndex,
                     showQuickChat = showQuickChat,

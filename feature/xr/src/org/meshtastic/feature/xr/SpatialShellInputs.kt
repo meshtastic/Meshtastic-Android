@@ -16,11 +16,14 @@
  */
 package org.meshtastic.feature.xr
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import kotlinx.coroutines.CoroutineDispatcher
+import org.meshtastic.core.navigation.DockedPanel
 import org.meshtastic.feature.map.terrain.RegionTerrain
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import org.meshtastic.feature.map.terrain.spatial.SpatialWaypointSnapshot
+import org.meshtastic.feature.xr.showcase.ShowcaseSource
 
 /** What [SpatialShell] draws from: the mesh, the map's sources and settings, and the dispatchers its work runs on. */
 @Immutable
@@ -39,4 +42,8 @@ data class SpatialShellInputs(
     val meshLinks: List<TerrainLink>,
     /** What the table's node card and route picker show; null leaves them off. */
     val cards: TableCardSource? = null,
+    /** Draws a docked panel's back stack; null docks nothing. */
+    val panelContent: (@Composable (DockedPanel) -> Unit)? = null,
+    /** What the Showcase shows; null leaves its button off. */
+    val showcase: ShowcaseSource? = null,
 )

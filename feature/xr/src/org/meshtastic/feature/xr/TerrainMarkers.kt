@@ -362,7 +362,9 @@ internal object ChipImage {
     private const val CORNER = 32f
     private const val PADDING = 32f
     private const val MIN_HALF_WIDTH = 128f
-    private const val TEXT_SHARE = 0.55f
+
+    /** The name's text size, as a share of the chip's height. */
+    const val TEXT_SHARE = 0.55f
 }
 
 private const val PIN_HEIGHT = 0.03f

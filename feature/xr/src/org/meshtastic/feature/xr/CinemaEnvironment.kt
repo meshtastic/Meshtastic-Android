@@ -62,14 +62,18 @@ internal fun CinemaButton(count: Int, index: Int, onIndexChange: (Int) -> Unit) 
     }
 }
 
-/** Shows [room] as the Full Space environment, lit by its own IBL; null restores the system's. */
+/**
+ * Shows [room] as the environment while [fullSpace], lit by its own IBL; null, or Home Space, where app environments do
+ * not apply, restores the system's.
+ */
 @Composable
-internal fun CinemaEnvironment(session: Session, room: CinemaRoom?) {
+internal fun CinemaEnvironment(session: Session, room: CinemaRoom?, fullSpace: Boolean) {
     // The environment holds its geometry natively and a model closed under it can abort the process, so a room
     // stays loaded for the session once shown.
     val loaded = remember(session) { mutableMapOf<CinemaRoom, SpatialEnvironmentPreference>() }
-    LaunchedEffect(session, room) {
-        val preference = room?.let { loaded[it] ?: loadRoom(session, it)?.also { made -> loaded[it] = made } }
+    LaunchedEffect(session, room, fullSpace) {
+        val shown = room?.takeIf { fullSpace }
+        val preference = shown?.let { loaded[it] ?: loadRoom(session, it)?.also { made -> loaded[it] = made } }
         session.scene.spatialEnvironment.preferredSpatialEnvironment = preference
     }
     DisposableEffect(session) { onDispose { session.scene.spatialEnvironment.preferredSpatialEnvironment = null } }

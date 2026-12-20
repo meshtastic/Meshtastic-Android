@@ -33,6 +33,8 @@ import org.meshtastic.core.navigation.ContactsRoute
 import org.meshtastic.core.navigation.MapRoute
 import org.meshtastic.core.navigation.NodeDetailRoute
 import org.meshtastic.core.navigation.NodesRoute
+import org.meshtastic.core.navigation.PanelOpener
+import org.meshtastic.core.navigation.PanelTarget
 import org.meshtastic.core.navigation.Route
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.air_quality
@@ -58,6 +60,7 @@ import org.meshtastic.core.resources.remote_shell
 import org.meshtastic.core.resources.signal
 import org.meshtastic.core.resources.traceroute
 import org.meshtastic.core.ui.component.ScrollToTopEvent
+import org.meshtastic.core.ui.component.openAction
 import org.meshtastic.core.ui.util.rememberMeshHudSupported
 import org.meshtastic.feature.node.compass.CompassViewModel
 import org.meshtastic.feature.node.detail.NodeDetailScreen
@@ -86,6 +89,7 @@ fun EntryProviderScope<NavKey>.nodesGraph(
     scrollToTopEvents: Flow<ScrollToTopEvent> = MutableSharedFlow(),
     onHandleDeepLink: (org.meshtastic.core.common.util.CommonUri, onInvalid: () -> Unit) -> Unit = { _, _ -> },
     onNavigateToConnections: () -> Unit = {},
+    panelOpener: PanelOpener? = null,
 ) {
     entry<NodesRoute.Nodes>(metadata = { ListDetailSceneStrategy.listPane() }) {
         AdaptiveNodeListScreen(
@@ -96,12 +100,12 @@ fun EntryProviderScope<NavKey>.nodesGraph(
         )
     }
 
-    nodeDetailGraph(backStack)
+    nodeDetailGraph(backStack, panelOpener)
 }
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Suppress("LongMethod")
-fun EntryProviderScope<NavKey>.nodeDetailGraph(backStack: NavBackStack<NavKey>) {
+fun EntryProviderScope<NavKey>.nodeDetailGraph(backStack: NavBackStack<NavKey>, panelOpener: PanelOpener? = null) {
     entry<NodesRoute.NodeDetail>(metadata = { ListDetailSceneStrategy.detailPane() }) { args ->
         val nodeDetailViewModel: NodeDetailViewModel = assistedMetroViewModel()
         val compassViewModel: CompassViewModel = metroViewModel()
@@ -115,6 +119,7 @@ fun EntryProviderScope<NavKey>.nodeDetailGraph(backStack: NavBackStack<NavKey>) 
             navigateToMessages = { key -> backStack.add(ContactsRoute.Messages(key)) },
             onNavigate = { route -> backStack.navigateFromNodeDetail(route) },
             onNavigateUp = dropUnlessResumed { backStack.removeLastOrNull() },
+            onOpenInPanel = panelOpener.openAction(PanelTarget.Node(destNum)),
         )
     }
 

@@ -16,6 +16,8 @@
  */
 package org.meshtastic.feature.xr
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
@@ -30,6 +32,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.xr_audit_desk_refused
 import org.meshtastic.core.resources.xr_table_anchor_desk
 import org.meshtastic.feature.xr.di.FeatureXrAccessors
 
@@ -46,6 +49,11 @@ internal object TableAnchorOverlay : TableOverlay {
                     ToggleChip(stringResource(Res.string.xr_table_anchor_desk), desk.anchored) {
                         desk.press(scope)
                     }
+                } else if (desk.started && desk.tried && !grant.granted) {
+                    Text(
+                        stringResource(Res.string.xr_audit_desk_refused),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
             },
             entities = { stage, _ -> if (stage != null) DeskBinding(stage, desk, grant, scope) },
