@@ -24,17 +24,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.meshtastic.appshell.MeshtasticMainScreen
 import org.meshtastic.core.navigation.MultiBackstack
-import org.meshtastic.core.ui.viewmodel.UIViewModel
+import org.meshtastic.feature.intro.AppIntroGate
 
-/** The shared [MeshtasticMainScreen] on a surface, with room under it for the desktop window's bottom edge. */
-@Suppress("ViewModelForwarding")
+/**
+ * The onboarding flow until [appIntroCompleted], then the shared [MeshtasticMainScreen] on a surface with room under it
+ * for the desktop window's bottom edge.
+ */
 @Composable
-fun DesktopMainScreen(uiViewModel: UIViewModel, multiBackstack: MultiBackstack, modifier: Modifier = Modifier) {
-    Surface(modifier = modifier.fillMaxSize()) {
-        MeshtasticMainScreen(
-            uiViewModel = uiViewModel,
-            multiBackstack = multiBackstack,
-            hostModifier = Modifier.padding(bottom = 24.dp),
-        )
+fun DesktopMainScreen(
+    multiBackstack: MultiBackstack,
+    appIntroCompleted: Boolean,
+    onAppIntroComplete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    AppIntroGate(appIntroCompleted, onAppIntroComplete) {
+        Surface(modifier = modifier.fillMaxSize()) {
+            MeshtasticMainScreen(multiBackstack = multiBackstack, hostModifier = Modifier.padding(bottom = 24.dp))
+        }
     }
 }

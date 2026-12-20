@@ -93,6 +93,7 @@ import org.meshtastic.core.resources.default_
 import org.meshtastic.core.resources.disabled
 import org.meshtastic.core.resources.enabled
 import org.meshtastic.core.resources.frequency_value_mhz
+import org.meshtastic.core.resources.import_pending_channels_connect
 import org.meshtastic.core.resources.lora_change_spoken
 import org.meshtastic.core.resources.lora_change_values
 import org.meshtastic.core.resources.lora_changes_alert_description
@@ -119,6 +120,7 @@ import org.meshtastic.proto.ChannelSet
 fun ScannedQrCodeDialog(
     incoming: ChannelSet,
     onDismiss: () -> Unit,
+    connected: Boolean = true,
     viewModel: ScannedQrCodeViewModel = metroViewModel(),
 ) {
     val channels by viewModel.channels.collectAsStateWithLifecycle()
@@ -127,13 +129,15 @@ fun ScannedQrCodeDialog(
         channels = channels,
         incoming = incoming,
         onDismiss = onDismiss,
+        connected = connected,
         onConfirm = viewModel::setChannels,
     )
 }
 
 /**
  * Lets the user choose between adding the incoming channels to the radio and replacing the radio's channels and LoRa
- * settings, review what will change, and confirm. Choosing a mode changes nothing; only the confirm button imports.
+ * settings, review what will change, and confirm. Choosing a mode changes nothing; only the confirm button imports, and
+ * it stays disabled until [connected].
  */
 @Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
@@ -142,6 +146,7 @@ fun ScannedQrCodeDialog(
     incoming: ChannelSet,
     onDismiss: () -> Unit,
     maxChannels: Int = DEFAULT_MAX_CHANNELS,
+    connected: Boolean = true,
     onConfirm: (ChannelSet) -> Unit,
 ) {
     var shouldReplace by rememberSaveable { mutableStateOf(incoming.lora_config != null) }
@@ -286,7 +291,13 @@ fun ScannedQrCodeDialog(
                         )
                     }
 
-                    if (!radioChannelsLoaded) {
+                    if (!connected) {
+                        Text(
+                            text = stringResource(Res.string.import_pending_channels_connect),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else if (!radioChannelsLoaded) {
                         Text(
                             text = stringResource(Res.string.channel_import_waiting_for_radio),
                             style = MaterialTheme.typography.bodyLarge,
@@ -335,7 +346,7 @@ fun ScannedQrCodeDialog(
                     onDismiss()
                     onConfirm(selectedChannelSet)
                 },
-                enabled = radioChannelsLoaded && selectedChannelSet.settings.size in 1..maxChannels,
+                enabled = connected && radioChannelsLoaded && selectedChannelSet.settings.size in 1..maxChannels,
                 colors =
                 ButtonDefaults.textButtonColors(
                     contentColor =

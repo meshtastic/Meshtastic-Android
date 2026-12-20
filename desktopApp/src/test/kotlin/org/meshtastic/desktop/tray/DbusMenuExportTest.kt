@@ -71,6 +71,19 @@ class DbusMenuExportTest {
     }
 
     @Test
+    fun `a click from a layout cached before a row disappeared still reaches the row it showed`() {
+        menu =
+            listOf(
+                TrayMenuItem("Show", id = ROOT_ID + 3) { clicked += "Show" },
+                TrayMenuItem("Quit", id = ROOT_ID + 4) { clicked += "Quit" },
+            )
+
+        export().Event(ROOT_ID + 3, "clicked", Variant(""), UInt32(0L))
+
+        assertEquals(listOf("Show"), clicked)
+    }
+
+    @Test
     fun `a non-click event does not activate anything`() {
         menu = listOf(item("Quit"))
 

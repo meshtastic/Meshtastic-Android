@@ -17,19 +17,14 @@
 package org.meshtastic.feature.intro
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.zacsweers.metrox.viewmodel.metroViewModel
-import org.meshtastic.core.ui.viewmodel.UIViewModel
 
-/** Shows the onboarding flow until it has been completed once, then [content]; the Android activity gates its own. */
-@Suppress("ViewModelForwarding")
+/** Shows the onboarding flow until [appIntroCompleted], then [content]; the Android activity gates its own. */
 @Composable
-fun AppIntroGate(uiViewModel: UIViewModel, content: @Composable () -> Unit) {
-    val appIntroCompleted by uiViewModel.appIntroCompleted.collectAsStateWithLifecycle()
+fun AppIntroGate(appIntroCompleted: Boolean, onAppIntroComplete: () -> Unit, content: @Composable () -> Unit) {
     if (appIntroCompleted) {
         content()
     } else {
-        AppIntroductionScreen(onDone = uiViewModel::onAppIntroCompleted, viewModel = metroViewModel<IntroViewModel>())
+        AppIntroductionScreen(onDone = onAppIntroComplete, viewModel = metroViewModel<IntroViewModel>())
     }
 }

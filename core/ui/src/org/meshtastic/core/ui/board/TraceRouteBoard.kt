@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.feature.xr.boards
+package org.meshtastic.core.ui.board
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.DateFormatter
@@ -56,16 +57,19 @@ import org.meshtastic.core.ui.component.determineSignalQuality
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Route
 import org.meshtastic.core.ui.util.LocalSnrLimit
-import org.meshtastic.feature.xr.XrTargetSize
 
 private const val MILLIS_PER_SECOND = 1000f
 
-/** The Trace Route wall board: the newest route's hop counts, round trip and both hop chains with each hop's SNR. */
+/**
+ * The Trace Route wall board: the newest route's hop counts, round trip and both hop chains with each hop's SNR; each
+ * hop row is at least [hopMinHeight] tall.
+ */
 @Composable
-internal fun TraceRouteBoard(
+fun TraceRouteBoard(
     state: TraceRouteBoardState,
     isConnected: Boolean,
     modifier: Modifier = Modifier,
+    hopMinHeight: Dp = 48.dp,
     onNodeClick: ((nodeNum: Int) -> Unit)? = null,
 ) {
     val showing = state as? TraceRouteBoardState.Showing
@@ -84,13 +88,13 @@ internal fun TraceRouteBoard(
                 hint = stringResource(Res.string.xr_board_no_routes_hint),
             )
         } else {
-            TraceRouteContent(showing, onNodeClick)
+            TraceRouteContent(showing, hopMinHeight, onNodeClick)
         }
     }
 }
 
 @Composable
-private fun TraceRouteContent(state: TraceRouteBoardState.Showing, onNodeClick: ((Int) -> Unit)?) {
+private fun TraceRouteContent(state: TraceRouteBoardState.Showing, hopMinHeight: Dp, onNodeClick: ((Int) -> Unit)?) {
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(24.dp)) {
         Text(
             listOfNotNull(
@@ -112,9 +116,9 @@ private fun TraceRouteContent(state: TraceRouteBoardState.Showing, onNodeClick: 
                 )
             }
         }
-        HopChain(stringResource(Res.string.traceroute_outgoing_route), state.forward, onNodeClick)
+        HopChain(stringResource(Res.string.traceroute_outgoing_route), state.forward, hopMinHeight, onNodeClick)
         if (state.back != null) {
-            HopChain(stringResource(Res.string.traceroute_return_route), state.back, onNodeClick)
+            HopChain(stringResource(Res.string.traceroute_return_route), state.back, hopMinHeight, onNodeClick)
         } else {
             Text(
                 stringResource(Res.string.xr_board_no_return_route),
@@ -126,7 +130,7 @@ private fun TraceRouteContent(state: TraceRouteBoardState.Showing, onNodeClick: 
 }
 
 @Composable
-private fun HopChain(title: String, stops: List<TraceRouteStop>, onNodeClick: ((Int) -> Unit)?) {
+private fun HopChain(title: String, stops: List<TraceRouteStop>, hopMinHeight: Dp, onNodeClick: ((Int) -> Unit)?) {
     Column {
         Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         stops.forEachIndexed { index, stop ->
@@ -135,7 +139,7 @@ private fun HopChain(title: String, stops: List<TraceRouteStop>, onNodeClick: ((
             Row(
                 Modifier.fillMaxWidth()
                     .then(if (click != null) Modifier.clickable { click(stop.nodeNum) } else Modifier)
-                    .heightIn(min = XrTargetSize),
+                    .heightIn(min = hopMinHeight),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {

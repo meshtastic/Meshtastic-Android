@@ -36,6 +36,7 @@ import androidx.xr.runtime.Config
 import androidx.xr.runtime.QrCodeTrackingMode
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.SessionConfigureSuccess
+import co.touchlab.kermit.Logger
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
@@ -131,7 +132,8 @@ private fun openLink(context: Context, link: String): Boolean {
     return try {
         context.startActivity(intent)
         true
-    } catch (_: ActivityNotFoundException) {
+    } catch (e: ActivityNotFoundException) {
+        Logger.w(e) { "No activity takes a scanned Meshtastic link" }
         false
     }
 }
@@ -146,10 +148,15 @@ private suspend fun collectCodes(session: Session, onStates: (List<QrCode.State>
 private fun configureForQr(session: Session, mode: QrCodeTrackingMode): Boolean = try {
     val config = Config.Builder(session.config).setQrCodeTracking(mode).build()
     session.configure(config) is SessionConfigureSuccess
-} catch (_: SecurityException) {
-    false
-} catch (_: IllegalStateException) {
-    false
-} catch (_: UnsupportedOperationException) {
-    false
+} catch (e: SecurityException) {
+    qrConfigFailed(e)
+} catch (e: IllegalStateException) {
+    qrConfigFailed(e)
+} catch (e: UnsupportedOperationException) {
+    qrConfigFailed(e)
+}
+
+private fun qrConfigFailed(error: Exception): Boolean {
+    Logger.w(error) { "QR code tracking could not be configured" }
+    return false
 }

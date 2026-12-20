@@ -49,7 +49,7 @@ private const val OBJECT_PATH_SIGNATURE = "o"
 internal class SniTrayItem(
     private val appId: String,
     private val title: String,
-    private val tooltip: String,
+    private val tooltipProvider: () -> String,
     private val iconRasters: List<TrayIconRaster>,
     private val onActivate: () -> Unit,
 ) : StatusNotifierItem,
@@ -95,7 +95,7 @@ internal class SniTrayItem(
             "Status" to Variant("Active"),
             "IconName" to Variant(""),
             "IconPixmap" to Variant(pixmaps, PIXMAP_ARRAY_SIGNATURE),
-            "ToolTip" to Variant(SniToolTip("", pixmaps, title, tooltip), TOOLTIP_SIGNATURE),
+            "ToolTip" to Variant(SniToolTip("", pixmaps, title, tooltipProvider()), TOOLTIP_SIGNATURE),
             // ItemIsMenu=false plus a real Menu path is what makes a host open our dbusmenu on right-click
             // while still delivering left-click to Activate.
             "ItemIsMenu" to Variant(false),
@@ -128,6 +128,12 @@ private constructor(
     private val reregisterExecutor: ExecutorService,
 ) : AutoCloseable {
 
+    /** Asks hosts to re-read the tooltip after the status line changed. */
+    fun refreshToolTip() {
+        runCatching { connection.sendMessage(StatusNotifierItem.NewToolTip(ITEM_PATH)) }
+            .onFailure { Logger.w(it) { "Failed to signal a tray tooltip change" } }
+    }
+
     override fun close() {
         // Each step gets its own guard. Sharing one runCatching meant a failing releaseBusName — a lost
         // connection, say — skipped close(), leaking the connection and its reader threads, and the leak
@@ -159,7 +165,7 @@ private constructor(
         fun install(
             appId: String,
             title: String,
-            tooltip: String,
+            tooltipProvider: () -> String,
             iconRasters: List<TrayIconRaster>,
             menuProvider: () -> List<TrayMenuItem>,
             onActivate: () -> Unit,
@@ -176,7 +182,7 @@ private constructor(
                 connection = opened
                 val ownedBusName = requestItemBusName(opened)
                 val busName = ownedBusName ?: opened.uniqueName
-                opened.exportObject(ITEM_PATH, SniTrayItem(appId, title, tooltip, iconRasters, onActivate))
+                opened.exportObject(ITEM_PATH, SniTrayItem(appId, title, tooltipProvider, iconRasters, onActivate))
                 opened.exportObject(MENU_PATH, DbusMenuExport(MENU_PATH, menuProvider, onItemClicked))
 
                 val executor = Executors.newSingleThreadExecutor { runnable ->

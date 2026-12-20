@@ -16,16 +16,15 @@
  */
 package org.meshtastic.desktop
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -45,7 +44,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ApplicationScope
-import androidx.compose.ui.window.Tray
+import androidx.compose.ui.window.FrameWindowScope
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
@@ -55,7 +54,6 @@ import androidx.compose.ui.window.rememberTrayState
 import androidx.compose.ui.window.rememberWindowState
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import co.touchlab.kermit.Logger
 import coil3.ImageLoader
@@ -84,26 +82,19 @@ import org.meshtastic.core.common.state.LaunchOptions
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.common.util.createOwnerOnlyDirectories
 import org.meshtastic.core.common.util.desktopDataDir
+import org.meshtastic.core.model.EventFirmwareEdition
 import org.meshtastic.core.navigation.MultiBackstack
 import org.meshtastic.core.navigation.SettingsRoute
 import org.meshtastic.core.navigation.TopLevelDestination
 import org.meshtastic.core.navigation.rememberMultiBackstack
-import org.meshtastic.core.repository.Notification
 import org.meshtastic.core.resources.Res
-import org.meshtastic.core.resources.desktop_tray_quit
-import org.meshtastic.core.resources.desktop_tray_show
 import org.meshtastic.core.resources.desktop_tray_tooltip
-import org.meshtastic.core.resources.desktop_update_available_message
-import org.meshtastic.core.resources.desktop_update_available_title
-import org.meshtastic.core.resources.desktop_update_download
-import org.meshtastic.core.resources.getStringSuspend
 import org.meshtastic.core.ui.di.MeshtasticDiRoot
 import org.meshtastic.core.ui.navigation.startDestination
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.core.ui.theme.ProvideEventTheme
 import org.meshtastic.core.ui.theme.isDarkTheme
 import org.meshtastic.core.ui.util.LocalScreenWakeLock
-import org.meshtastic.core.ui.util.rememberOpenUrl
 import org.meshtastic.core.ui.viewmodel.UIViewModel
 import org.meshtastic.desktop.data.DesktopPreferencesDataSource
 import org.meshtastic.desktop.di.DesktopAppAccessors
@@ -112,13 +103,14 @@ import org.meshtastic.desktop.map.desktopMapViewProvider
 import org.meshtastic.desktop.mcp.DesktopMcpLifecycle
 import org.meshtastic.desktop.notification.DesktopOS
 import org.meshtastic.desktop.power.DesktopScreenWakeLock
-import org.meshtastic.desktop.tray.SniTrayEffect
 import org.meshtastic.desktop.tray.TRAY_ICON_DARK
-import org.meshtastic.desktop.tray.TRAY_ICON_LIGHT
-import org.meshtastic.desktop.tray.TrayMenuItem
 import org.meshtastic.desktop.tray.canHideToTray
+import org.meshtastic.desktop.tray.rememberTrayStatusLine
 import org.meshtastic.desktop.ui.DesktopMainScreen
-import org.meshtastic.feature.intro.AppIntroGate
+import org.meshtastic.desktop.windows.BoardKind
+import org.meshtastic.desktop.windows.SideWindows
+import org.meshtastic.desktop.windows.WindowMenu
+import org.meshtastic.desktop.windows.rememberSideWindowsState
 import org.meshtastic.feature.map.maplibre.ProvideMapRendererCheck
 import org.meshtastic.feature.map.maplibre.mapLibreProviders
 import java.awt.Desktop
@@ -135,7 +127,7 @@ private const val DISK_CACHE_MAX_BYTES = 32L * 1024L * 1024L // 32 MiB
 private const val SKIP_CONNECT_CONFIRM_ARG = "--skip-connect-confirm"
 
 /** The window title, and the title the Linux tray item reports to its host. */
-private const val APP_WINDOW_TITLE = "Meshtastic Desktop"
+internal const val APP_WINDOW_TITLE = "Meshtastic Desktop"
 
 /**
  * Loads an SVG from JVM classpath resources and returns a [Painter].
@@ -145,7 +137,7 @@ private const val APP_WINDOW_TITLE = "Meshtastic Desktop"
  * raster images — not raw SVGs. Since the desktop module is a JVM-only host shell, classpath resource access is safe.
  */
 @Composable
-private fun svgPainterResource(path: String, density: Density): Painter = remember(path, density) {
+internal fun svgPainterResource(path: String, density: Density): Painter = remember(path, density) {
     val classLoader =
         requireNotNull(Thread.currentThread().contextClassLoader) {
             "Missing context class loader while loading resource: $path"
@@ -215,7 +207,19 @@ private class AppViewModelStoreOwner : ViewModelStoreOwner {
     fun clear() = viewModelStore.clear()
 }
 
-@Suppress("ViewModelForwarding")
+/** The theme every window draws with, read from the [UIViewModel] once in [DesktopShell]. */
+@Immutable
+private data class WindowTheme(
+    val isDark: Boolean,
+    val eventEdition: EventFirmwareEdition?,
+    val eventThemeEnabled: Boolean,
+    val onEventThemeEnabledChange: (Boolean) -> Unit,
+)
+
+/** Whether onboarding is done, and how to mark it done, read from the [UIViewModel] once in [DesktopShell]. */
+@Immutable private data class IntroState(val completed: Boolean, val onCompleted: () -> Unit)
+
+/** Owns the app's one [UIViewModel]: its state is collected here and passed down as values and callbacks. */
 @Composable
 private fun ApplicationScope.DesktopShell(
     args: Array<String>,
@@ -223,11 +227,24 @@ private fun ApplicationScope.DesktopShell(
     accessors: DesktopAppAccessors,
     uiViewModel: UIViewModel = metroViewModel(),
 ) {
-    DeepLinkHandler(args, uiViewModel, accessors.launchOptions)
+    val themePref by uiViewModel.theme.collectAsState()
+    val localePref by uiViewModel.locale.collectAsState()
+    val eventEdition by uiViewModel.eventEdition.collectAsState()
+    val eventThemeEnabled by uiViewModel.eventThemeEnabled.collectAsState()
+    val appIntroCompleted by uiViewModel.appIntroCompleted.collectAsState()
+    DeepLinkHandler(args, accessors.launchOptions, onDeepLink = uiViewModel::handleDeepLink)
     MeshServiceLifecycle()
     DesktopMcpLifecycle()
     LaunchedEffect(accessors) { accessors.unreadBadgeSync.run() }
-    ThemeAndLocaleProvider(uiViewModel, forcedWindowSize, accessors)
+    val theme = WindowTheme(isDarkTheme(themePref), eventEdition, eventThemeEnabled, uiViewModel::setEventThemeEnabled)
+    ThemeAndLocaleProvider(
+        localePref = localePref,
+        theme = theme,
+        intro = IntroState(appIntroCompleted, uiViewModel::onAppIntroCompleted),
+        startAddress = { uiViewModel.currentDeviceAddressFlow.value },
+        forcedWindowSize = forcedWindowSize,
+        accessors = accessors,
+    )
 }
 
 // ----- Deep link handling -----
@@ -236,9 +253,10 @@ private fun ApplicationScope.DesktopShell(
 @Composable
 private fun ApplicationScope.DeepLinkHandler(
     args: Array<String>,
-    uiViewModel: UIViewModel,
     launchOptions: LaunchOptions,
+    onDeepLink: (uri: CommonUri, onInvalid: () -> Unit) -> Unit,
 ) {
+    val onDeepLink by rememberUpdatedState(onDeepLink)
     LaunchedEffect(args) {
         args.forEach { arg ->
             if (
@@ -246,7 +264,7 @@ private fun ApplicationScope.DeepLinkHandler(
                 arg.startsWith("http://meshtastic.org") ||
                 arg.startsWith("https://meshtastic.org")
             ) {
-                uiViewModel.handleDeepLink(CommonUri.parse(arg)) {
+                onDeepLink(CommonUri.parse(arg)) {
                     Logger.e { "Invalid Meshtastic URI passed via args: $arg" }
                 }
             }
@@ -259,7 +277,7 @@ private fun ApplicationScope.DeepLinkHandler(
                 // The launch switch covers the links this process was started with, never one the OS hands over later.
                 launchOptions.skipDeepLinkConfirmation = false
                 val uriStr = event.uri.toString()
-                uiViewModel.handleDeepLink(CommonUri.parse(uriStr)) { Logger.e { "Invalid URI from OS: $uriStr" } }
+                onDeepLink(CommonUri.parse(uriStr)) { Logger.e { "Invalid URI from OS: $uriStr" } }
             }
         }
     }
@@ -270,31 +288,31 @@ private fun ApplicationScope.DeepLinkHandler(
 // ----- Theme, locale, and application shell -----
 
 /** Resolves the user's theme/locale preferences and renders the full application UI. */
-@Suppress("ViewModelForwarding")
 @Composable
 @OptIn(ExperimentalCoilApi::class)
 private fun ApplicationScope.ThemeAndLocaleProvider(
-    uiViewModel: UIViewModel,
+    localePref: String,
+    theme: WindowTheme,
+    intro: IntroState,
+    startAddress: () -> String?,
     forcedWindowSize: DpSize?,
     accessors: DesktopAppAccessors,
 ) {
     val systemLocale = remember { Locale.getDefault() }
-    val themePref by uiViewModel.theme.collectAsState()
-    val localePref by uiViewModel.locale.collectAsState()
     Locale.setDefault(resolveLocale(localePref, systemLocale))
 
-    MeshtasticDesktopApp(uiViewModel, isDarkTheme(themePref), forcedWindowSize, accessors)
+    MeshtasticDesktopApp(theme, intro, startAddress, forcedWindowSize, accessors)
 }
 
 // ----- Application chrome (tray, window, navigation) -----
 
 /** Composes the system tray, window, and Coil image loader. */
-@Suppress("ViewModelForwarding")
 @Composable
 @OptIn(ExperimentalCoilApi::class)
 private fun ApplicationScope.MeshtasticDesktopApp(
-    uiViewModel: UIViewModel,
-    isDarkTheme: Boolean,
+    theme: WindowTheme,
+    intro: IntroState,
+    startAddress: () -> String?,
     forcedWindowSize: DpSize?,
     accessors: DesktopAppAccessors,
 ) {
@@ -303,9 +321,6 @@ private fun ApplicationScope.MeshtasticDesktopApp(
     val trayState = rememberTrayState()
     val density = LocalDensity.current
     val appIcon = svgPainterResource(TRAY_ICON_DARK, density)
-
-    val trayIcon = svgPainterResource(if (isSystemInDarkTheme()) TRAY_ICON_LIGHT else TRAY_ICON_DARK, density)
-
     val notificationManager = accessors.desktopNotificationManager
     val desktopPrefs = accessors.desktopPreferencesDataSource
     val windowState = rememberWindowState()
@@ -314,62 +329,40 @@ private fun ApplicationScope.MeshtasticDesktopApp(
         notificationManager.fallbackNotifications.collect { notification -> trayState.sendNotification(notification) }
     }
 
-    val openUrl = rememberOpenUrl()
     val updateInfo = rememberAvailableUpdate(notificationManager, accessors)
 
     WindowBoundsManager(desktopPrefs, windowState, forcedWindowSize) { isWindowReady = true }
 
-    // One menu model for both tray backends, so the rows cannot drift apart between platforms.
-    val trayTooltip = stringResource(Res.string.desktop_tray_tooltip)
-    val updateLabel = updateInfo?.let { stringResource(Res.string.desktop_update_download, it.versionName) }
-    val showLabel = stringResource(Res.string.desktop_tray_show)
-    val quitLabel = stringResource(Res.string.desktop_tray_quit)
-    val trayMenuItems = buildList {
-        if (updateInfo != null && updateLabel != null) {
-            add(TrayMenuItem(updateLabel) { openUrl(updateInfo.releaseUrl) })
-        }
-        add(TrayMenuItem(showLabel) { isAppVisible = true })
-        add(TrayMenuItem(quitLabel) { exitApplication() })
-    }
-
+    val sideWindows = rememberSideWindowsState(accessors.desktopWindowStore)
+    val statusLine = rememberTrayStatusLine(accessors)
+    val trayMenuItems =
+        rememberTrayMenuItems(statusLine, updateInfo, onShow = { isAppVisible = true }, onQuit = ::exitApplication)
     var isSniTrayRegistered by remember { mutableStateOf(false) }
-
-    if (DesktopOS.current() == DesktopOS.Linux) {
-        // AWT's tray is XEmbed, which GNOME and Plasma only proxy — and the proxy drops clicks. Speak
-        // StatusNotifierItem directly instead; Compose's Tray would just plant an inert icon here.
-        SniTrayEffect(
-            isDarkTheme = isSystemInDarkTheme(),
-            title = APP_WINDOW_TITLE,
-            tooltip = trayTooltip,
-            menuItems = trayMenuItems,
-            onActivate = { isAppVisible = true },
-            onRegistrationChange = { registered ->
-                isSniTrayRegistered = registered
-                // Losing the tray while hidden strands the window just as hiding into no tray would — a panel
-                // crash or a disabled extension gets there after the fact. Bring the window back so close quits.
-                if (!registered) isAppVisible = true
-            },
-        )
-    } else {
-        Tray(
-            state = trayState,
-            icon = trayIcon,
-            tooltip = trayTooltip,
-            onAction = { isAppVisible = true },
-            menu = { trayMenuItems.forEach { item -> Item(item.label, onClick = item.onClick) } },
-        )
-    }
+    DesktopTray(
+        trayState = trayState,
+        tooltip = statusLine ?: stringResource(Res.string.desktop_tray_tooltip),
+        menuItems = trayMenuItems,
+        onShow = { isAppVisible = true },
+        onSniRegistrationChange = { registered ->
+            isSniTrayRegistered = registered
+            // Losing the tray while hidden strands the window just as hiding into no tray would — a panel
+            // crash or a disabled extension gets there after the fact. Bring the window back so close quits.
+            if (!registered) isAppVisible = true
+        },
+    )
 
     if (isWindowReady) {
         // Hide via `visible` rather than dropping the Window from composition so the UI tree
         // (navigation backstack, scroll positions) survives a hide-to-tray round trip.
         MeshtasticWindow(
-            uiViewModel,
-            isDarkTheme,
+            theme,
+            intro,
+            startAddress,
             appIcon,
             windowState,
             visible = isAppVisible,
             accessors = accessors,
+            onPinBoard = sideWindows::pin,
         ) {
             // Minimize to the tray on close — but only where the tray icon can actually be clicked
             // back. Where it cannot, there is nowhere to minimize to, so quit instead; otherwise the
@@ -380,43 +373,18 @@ private fun ApplicationScope.MeshtasticDesktopApp(
                 exitApplication()
             }
         }
-    }
-}
-
-// ----- Update discovery -----
-
-/**
- * Checks once per launch whether a newer release is published on GitHub and surfaces it via a native notification.
- * Release builds only — dev builds carry the bare base version and would match or trail every published release.
- * Flatpak installs (FLATPAK_ID is set inside the sandbox) update through Flathub instead, so don't point them at
- * GitHub.
- */
-@Composable
-private fun rememberAvailableUpdate(
-    notificationManager: DesktopNotificationManager,
-    accessors: DesktopAppAccessors,
-): UpdateChecker.UpdateInfo? {
-    val buildConfig = accessors.buildConfigProvider
-    val httpClient = accessors.httpClient
-    val updateInfo by
-        produceState<UpdateChecker.UpdateInfo?>(initialValue = null) {
-            if (!buildConfig.isDebug && System.getenv("FLATPAK_ID") == null) {
-                value = UpdateChecker(httpClient).check(buildConfig.versionName)
-            }
-        }
-
-    LaunchedEffect(updateInfo) {
-        updateInfo?.let { update ->
-            notificationManager.dispatch(
-                Notification(
-                    title = getStringSuspend(Res.string.desktop_update_available_title),
-                    message = getStringSuspend(Res.string.desktop_update_available_message, update.versionName),
-                    category = Notification.Category.Service,
-                ),
-            )
+        SideWindows(
+            state = sideWindows,
+            store = accessors.desktopWindowStore,
+            feed = accessors.desktopBoardsFeed,
+            icon = appIcon,
+            appTitle = APP_WINDOW_TITLE,
+            visible = isAppVisible,
+            isDarkTheme = theme.isDark,
+        ) { content ->
+            MeshtasticWindowContent(theme, accessors, content)
         }
     }
-    return updateInfo
 }
 
 // ----- Window bounds persistence -----
@@ -463,19 +431,20 @@ private fun WindowBoundsManager(
 // ----- Main window with keyboard shortcuts and Coil -----
 
 /** Renders the main application window with keyboard shortcuts, Coil image loading, and the Compose UI tree. */
-@Suppress("ViewModelForwarding")
 @Composable
 @OptIn(ExperimentalCoilApi::class)
 private fun ApplicationScope.MeshtasticWindow(
-    uiViewModel: UIViewModel,
-    isDarkTheme: Boolean,
+    theme: WindowTheme,
+    intro: IntroState,
+    startAddress: () -> String?,
     appIcon: Painter,
     windowState: WindowState,
     visible: Boolean,
     accessors: DesktopAppAccessors,
+    onPinBoard: (BoardKind) -> Unit,
     onCloseRequest: () -> Unit,
 ) {
-    val multiBackstack = rememberMultiBackstack(startDestination(uiViewModel.currentDeviceAddressFlow.value))
+    val multiBackstack = rememberMultiBackstack(startDestination(startAddress()))
 
     Window(
         onCloseRequest = onCloseRequest,
@@ -485,25 +454,35 @@ private fun ApplicationScope.MeshtasticWindow(
         visible = visible,
         onPreviewKeyEvent = { event -> handleKeyboardShortcut(event, multiBackstack, ::exitApplication) },
     ) {
-        val eventEdition by uiViewModel.eventEdition.collectAsStateWithLifecycle()
-        val eventThemeEnabled by uiViewModel.eventThemeEnabled.collectAsStateWithLifecycle()
-        val screenWakeLock = remember { DesktopScreenWakeLock() }
+        WindowMenu(onPin = onPinBoard)
+        MeshtasticWindowContent(theme, accessors) {
+            DesktopMainScreen(multiBackstack, intro.completed, intro.onCompleted)
+        }
+    }
+}
 
-        CoilImageLoaderSetup(accessors)
-        // Provided ahead of any map, so no map attaches to a renderer its host can't use.
-        ProvideMapRendererCheck(window) {
-            // Each window hands MapLibre its own GPU context; the map composites into Compose from there.
-            ProvideMapPresentationHost(host = rememberAwtComposeMapPresentationHost(window)) {
-                CompositionLocalProvider(
-                    // Compose's keepScreenOn does nothing on desktop, so screens that keep awake hold the OS here.
-                    LocalScreenWakeLock provides screenWakeLock,
-                    *mapLibreProviders(desktopMapViewProvider()),
-                ) {
-                    ProvideEventTheme(eventEdition, eventThemeEnabled, uiViewModel::setEventThemeEnabled) {
-                        AppTheme(darkTheme = isDarkTheme) {
-                            AppIntroGate(uiViewModel) { DesktopMainScreen(uiViewModel, multiBackstack) }
-                        }
-                    }
+/** What every Meshtastic window wraps its content in: theme, wake lock, Coil and its own map presentation host. */
+@Composable
+@OptIn(ExperimentalCoilApi::class)
+private fun FrameWindowScope.MeshtasticWindowContent(
+    theme: WindowTheme,
+    accessors: DesktopAppAccessors,
+    content: @Composable () -> Unit,
+) {
+    val screenWakeLock = remember { DesktopScreenWakeLock() }
+
+    CoilImageLoaderSetup(accessors)
+    // Provided ahead of any map, so no map attaches to a renderer its host can't use.
+    ProvideMapRendererCheck(window) {
+        // Each window hands MapLibre its own GPU context; the map composites into Compose from there.
+        ProvideMapPresentationHost(host = rememberAwtComposeMapPresentationHost(window)) {
+            CompositionLocalProvider(
+                // Compose's keepScreenOn does nothing on desktop, so screens that keep awake hold the OS here.
+                LocalScreenWakeLock provides screenWakeLock,
+                *mapLibreProviders(desktopMapViewProvider()),
+            ) {
+                ProvideEventTheme(theme.eventEdition, theme.eventThemeEnabled, theme.onEventThemeEnabledChange) {
+                    AppTheme(darkTheme = theme.isDark) { content() }
                 }
             }
         }

@@ -23,6 +23,7 @@ import org.freedesktop.dbus.Tuple
 import org.freedesktop.dbus.annotations.DBusInterfaceName
 import org.freedesktop.dbus.annotations.Position
 import org.freedesktop.dbus.interfaces.DBusInterface
+import org.freedesktop.dbus.messages.DBusSignal
 import org.freedesktop.dbus.types.UInt32
 import org.freedesktop.dbus.types.Variant
 
@@ -101,6 +102,9 @@ internal interface StatusNotifierItem : DBusInterface {
     fun ContextMenu(x: Int, y: Int)
 
     fun Scroll(delta: Int, orientation: String)
+
+    /** Tells hosts to re-read the `ToolTip` property; they cache it until this arrives. */
+    class NewToolTip(path: String) : DBusSignal(path)
 }
 
 /**

@@ -434,9 +434,16 @@ demo_mode_replay
 desc_node_filter_clear
 description
 ### DESKTOP ###
+desktop_board_always_on_top
+desktop_board_opacity
+desktop_menu_open_map
+desktop_menu_pin_board
+desktop_menu_window
 desktop_notification_title
 desktop_tray_quit
 desktop_tray_show
+desktop_tray_status_battery
+desktop_tray_status_unread
 desktop_tray_tooltip
 desktop_update_available_message
 desktop_update_available_title

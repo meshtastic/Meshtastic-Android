@@ -68,7 +68,6 @@ class CoroutineScopeConstructionTest {
             "core/service/src/MeshServiceOrchestrator.kt",
             "core/service/src/SharedRadioInterfaceService.kt",
             "core/takserver/src@jvmAndroid/TAKClientConnection.kt",
-            "desktopApp/main/DesktopPreferencesDataSource.kt",
             "feature/coverage/src/MapterhornElevation.kt",
             "feature/discovery/src/DiscoveryScanEngine.kt",
             "feature/docs/src/ChirpySessionHolder.kt",

@@ -197,6 +197,7 @@ private fun ThemeAndContent(uiViewModel: UIViewModel) {
     val languagePref by uiViewModel.locale.collectAsState()
     val eventEdition by uiViewModel.eventEdition.collectAsState()
     val eventThemeEnabled by uiViewModel.eventThemeEnabled.collectAsState()
+    val appIntroCompleted by uiViewModel.appIntroCompleted.collectAsState()
     chooseLanguage(languagePref)
 
     val multiBackstack = rememberMultiBackstack(startDestination(uiViewModel.currentDeviceAddressFlow.value))
@@ -209,7 +210,9 @@ private fun ThemeAndContent(uiViewModel: UIViewModel) {
         CompositionLocalProvider(*webMapProviders()) {
             ProvideEventTheme(eventEdition, eventThemeEnabled, uiViewModel::setEventThemeEnabled) {
                 AppTheme(darkTheme = isDarkTheme(themePref)) {
-                    AppIntroGate(uiViewModel) { WebMainScreen(uiViewModel, multiBackstack) }
+                    AppIntroGate(appIntroCompleted, uiViewModel::onAppIntroCompleted) {
+                        WebMainScreen(uiViewModel, multiBackstack)
+                    }
                 }
             }
         }

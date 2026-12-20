@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.feature.xr.boards
+package org.meshtastic.core.ui.board
 
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.model.MeshLog

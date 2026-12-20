@@ -63,7 +63,7 @@ internal class DbusMenuExport(
         val items = currentItems()
         val root =
             if (parentId == ROOT_ID) {
-                val children = items.mapIndexed { index, item -> dbusMenuChildVariant(item, dbusMenuIdForIndex(index)) }
+                val children = items.zip(items.dbusMenuIds()) { item, id -> dbusMenuChildVariant(item, id) }
                 DbusMenuNode(ROOT_ID, dbusMenuRootProperties(), children)
             } else {
                 // A host asking for a single row: answer with that leaf and no children.
@@ -75,7 +75,7 @@ internal class DbusMenuExport(
 
     override fun GetGroupProperties(ids: List<Int>, propertyNames: List<String>): List<DbusMenuNodeProperties> {
         val items = currentItems()
-        val requested = ids.ifEmpty { items.indices.map(::dbusMenuIdForIndex) }
+        val requested = ids.ifEmpty { items.dbusMenuIds() }
         return requested.mapNotNull { id ->
             items.itemForDbusMenuId(id)?.let { item -> DbusMenuNodeProperties(id, dbusMenuItemProperties(item)) }
         }

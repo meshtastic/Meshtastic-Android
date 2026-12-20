@@ -18,6 +18,9 @@ package org.meshtastic.core.ui.component
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.meshtastic.core.ui.qr.ScannedQrCodeDialog
 import org.meshtastic.core.ui.share.SharedContactImportDialog
@@ -25,8 +28,9 @@ import org.meshtastic.core.ui.viewmodel.UIViewModel
 import org.meshtastic.sdk.ConnectionState
 
 /**
- * Shared composable that conditionally renders [SharedContactImportDialog] and [ScannedQrCodeDialog] when the device is
- * connected and requests are pending.
+ * Shared composable that renders [SharedContactImportDialog] while connected and [ScannedQrCodeDialog] whenever a
+ * request is pending; the channel dialog applies only once a radio is connected, and dismissing it while disconnected
+ * sets it aside until the radio connects rather than discarding the import.
  *
  * This eliminates identical boilerplate from Android `MainScreen` and Desktop `DesktopMainScreen`.
  */
@@ -35,14 +39,23 @@ fun SharedDialogs(uiViewModel: UIViewModel) {
     val connectionState by uiViewModel.connectionState.collectAsStateWithLifecycle()
     val sharedContactRequested by uiViewModel.sharedContactRequested.collectAsStateWithLifecycle()
     val requestChannelSet by uiViewModel.requestChannelSet.collectAsStateWithLifecycle()
+    val requestChannelId by uiViewModel.requestChannelId.collectAsStateWithLifecycle()
 
-    if (connectionState == ConnectionState.Connected) {
+    val connected = connectionState == ConnectionState.Connected
+    if (connected) {
         sharedContactRequested?.let {
             SharedContactImportDialog(sharedContact = it, onDismiss = { uiViewModel.clearSharedContactRequested() })
         }
+    }
 
-        requestChannelSet?.let { newChannelSet ->
-            ScannedQrCodeDialog(newChannelSet, onDismiss = { uiViewModel.clearRequestChannelUrl() })
+    requestChannelSet?.let { newChannelSet ->
+        var setAside by rememberSaveable(requestChannelId) { mutableStateOf(false) }
+        if (connected || !setAside) {
+            ScannedQrCodeDialog(
+                newChannelSet,
+                onDismiss = { if (connected) uiViewModel.clearRequestChannelUrl() else setAside = true },
+                connected = connected,
+            )
         }
     }
 }

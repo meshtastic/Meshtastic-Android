@@ -61,6 +61,17 @@ class DockedPanelsTest {
     }
 
     @Test
+    fun `a lifted cap keeps every panel open`() {
+        val panels = panels()
+        panels.maxPanels = Int.MAX_VALUE
+        listOf(PanelTarget.Map, PanelTarget.Chat("abc"), PanelTarget.Node(7), PanelTarget.Node(8)).forEach {
+            panels.open(it)
+        }
+
+        assertEquals(4, panels.panels.size)
+    }
+
+    @Test
     fun `back pops only its own panel and closes it from the first screen`() {
         val panels = panels()
         panels.open(PanelTarget.Chat("abc"))
