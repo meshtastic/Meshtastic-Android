@@ -58,6 +58,9 @@ import org.meshtastic.feature.node.component.FirmwareReleaseSheetContent
 import org.meshtastic.feature.node.component.NodeMenuAction
 import org.meshtastic.feature.node.model.NodeDetailAction
 
+/** Starts the compass on a node in the given units and returns what stops it. */
+private typealias CompassStarter = (node: Node, units: MeasurementSystem) -> () -> Unit
+
 private sealed interface NodeDetailOverlay {
     data object SharedContact : NodeDetailOverlay
 
@@ -91,14 +94,30 @@ fun NodeDetailScreen(
     val onTrackInLiveUpdate: (Int, Boolean) -> Unit = { nodeNum, track ->
         liveUpdateViewModel?.setTracking(nodeNum, track)
     }
+    val compassUiState by
+        compassViewModel?.uiState?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(CompassUiState()) }
+    val startCompass: CompassStarter? =
+        remember(compassViewModel) {
+            compassViewModel?.let { compass ->
+                { target, units ->
+                    compass.start(target, units)
+                    compass::stop
+                }
+            }
+        }
     NodeDetailScaffold(
         modifier = modifier,
         uiState = uiState,
-        viewModel = viewModel,
-        navigateToMessages = navigateToMessages,
+        onNodeAction = { action ->
+            handleNodeAction(action, uiState, navigateToMessages, onNavigateUp, onNavigate, viewModel)
+        },
+        onSaveNotes = { num, notes -> viewModel.setNodeNotes(num, notes) },
+        onSaveDisplayName = { num, name -> viewModel.setNodeDisplayName(num, name) },
+        onRequestPosition = { viewModel.handleNodeMenuAction(NodeMenuAction.RequestPosition(it)) },
         onNavigate = onNavigate,
         onNavigateUp = onNavigateUp,
-        compassViewModel = compassViewModel,
+        compassUiState = compassUiState,
+        startCompass = startCompass,
         openCompass = openCompass,
         trackedInLiveUpdate = trackedInLiveUpdate,
         onTrackInLiveUpdate = onTrackInLiveUpdate,
@@ -126,11 +145,14 @@ private fun OpenCompassOnArrival(uiState: NodeDetailUiState, open: (NodeDetailOv
 private fun NodeDetailScaffold(
     modifier: Modifier,
     uiState: NodeDetailUiState,
-    viewModel: NodeDetailViewModel,
-    navigateToMessages: (String) -> Unit,
+    onNodeAction: (NodeDetailAction) -> Unit,
+    onSaveNotes: (nodeNum: Int, notes: String) -> Unit,
+    onSaveDisplayName: (nodeNum: Int, name: String) -> Unit,
+    onRequestPosition: (Node) -> Unit,
     onNavigate: (Route) -> Unit,
     onNavigateUp: () -> Unit,
-    compassViewModel: CompassViewModel? = null,
+    compassUiState: CompassUiState,
+    startCompass: CompassStarter? = null,
     openCompass: Boolean = false,
     trackedInLiveUpdate: Boolean? = null,
     onTrackInLiveUpdate: (nodeNum: Int, track: Boolean) -> Unit = { _, _ -> },
@@ -140,9 +162,6 @@ private fun NodeDetailScaffold(
     // Saved, unlike the overlays: a rotation must not close the model, which the user may be turning the phone for.
     var deviceModelOpen by rememberSaveable { mutableStateOf(false) }
     if (openCompass) OpenCompassOnArrival(uiState) { activeOverlay = it }
-    val actualCompassViewModel = compassViewModel
-    val compassUiState by
-        actualCompassViewModel?.uiState?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(CompassUiState()) }
 
     val node = uiState.node
     val listState = rememberLazyListState()
@@ -177,20 +196,12 @@ private fun NodeDetailScaffold(
 
                     is NodeDetailAction.OpenDeviceModel -> deviceModelOpen = true
 
-                    else ->
-                        handleNodeAction(
-                            action = action,
-                            uiState = uiState,
-                            navigateToMessages = navigateToMessages,
-                            onNavigateUp = onNavigateUp,
-                            onNavigate = onNavigate,
-                            viewModel = viewModel,
-                        )
+                    else -> onNodeAction(action)
                 }
             },
             onFirmwareSelect = { activeOverlay = NodeDetailOverlay.FirmwareReleaseInfo(it) },
-            onSaveNotes = { num, notes -> viewModel.setNodeNotes(num, notes) },
-            onSaveDisplayName = { num, name -> viewModel.setNodeDisplayName(num, name) },
+            onSaveNotes = onSaveNotes,
+            onSaveDisplayName = onSaveDisplayName,
             modifier = Modifier.padding(paddingValues),
         )
     }
@@ -201,7 +212,7 @@ private fun NodeDetailScaffold(
         node,
         isLocalNode,
         compassUiState,
-        actualCompassViewModel,
+        startCompass,
         { activeOverlay = null },
         onOpenMeshHud =
         if (rememberMeshHudSupported()) {
@@ -212,9 +223,8 @@ private fun NodeDetailScaffold(
         } else {
             null
         },
-    ) {
-        viewModel.handleNodeMenuAction(NodeMenuAction.RequestPosition(it))
-    }
+        onRequestPosition = onRequestPosition,
+    )
     uiState.metricsState.deviceHardware
         ?.takeIf { deviceModelOpen }
         ?.let { DeviceModelDialog(it, onDismiss = { deviceModelOpen = false }, mirrorScreen = isLocalNode) }
@@ -226,7 +236,7 @@ private fun NodeDetailOverlays(
     node: Node?,
     isLocal: Boolean,
     compassUiState: CompassUiState,
-    compassViewModel: CompassViewModel?,
+    startCompass: CompassStarter?,
     onDismiss: () -> Unit,
     onOpenMeshHud: ((Int) -> Unit)?,
     onRequestPosition: (Node) -> Unit,
@@ -261,10 +271,9 @@ private fun NodeDetailOverlays(
         is NodeDetailOverlay.Compass -> {
             val targetNode = node?.takeIf { it.num == overlay.nodeNum }
             if (targetNode != null) {
-                compassViewModel?.let { viewModel ->
-                    ActiveWhileStarted(targetNode, overlay.displayUnits, viewModel) {
-                        viewModel.start(targetNode, overlay.displayUnits)
-                        viewModel::stop
+                startCompass?.let { start ->
+                    ActiveWhileStarted(targetNode, overlay.displayUnits, start) {
+                        start(targetNode, overlay.displayUnits)
                     }
                 }
             }

@@ -58,4 +58,9 @@ class LookoutMarkerGroupingTest {
         val markers = grouping.markers(listOf(ViewPoint(359.5, 0.0), ViewPoint(0.5, 0.0)))
         assertTrue(markers[1].center > markers[0].center)
     }
+
+    @Test
+    fun `bearings a whole turn apart are the same bearing`() {
+        assertEquals(5.0, grouping.azimuthGap(725.0, 0.0), 1e-9)
+    }
 }

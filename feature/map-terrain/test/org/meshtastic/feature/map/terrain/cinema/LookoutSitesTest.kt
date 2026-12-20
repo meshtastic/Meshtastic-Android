@@ -27,6 +27,8 @@ class LookoutSitesTest {
     @Test
     fun `mountain country keeps the 300 m bar`() {
         assertEquals(300f, LookoutSummitBar.bar(List(12) { 600f }))
+        // Apple's rule counts a summit exactly on the bar as clearing it.
+        assertEquals(300f, LookoutSummitBar.bar(List(10) { 300f }))
     }
 
     @Test

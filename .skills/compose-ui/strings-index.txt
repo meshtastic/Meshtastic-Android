@@ -2679,6 +2679,7 @@ xr_int_qr_connect
 xr_int_qr_denied
 xr_int_qr_join
 xr_int_qr_scan
+xr_int_qr_unopened
 xr_link_blocked
 xr_link_clear
 xr_link_details

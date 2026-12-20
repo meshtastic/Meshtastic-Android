@@ -46,6 +46,7 @@ import org.meshtastic.core.resources.xr_int_qr_connect
 import org.meshtastic.core.resources.xr_int_qr_denied
 import org.meshtastic.core.resources.xr_int_qr_join
 import org.meshtastic.core.resources.xr_int_qr_scan
+import org.meshtastic.core.resources.xr_int_qr_unopened
 import org.meshtastic.feature.xr.table.PassthroughQr
 import org.meshtastic.feature.xr.table.QrOffer
 
@@ -63,9 +64,10 @@ internal object PassthroughQrOverlay : TableOverlay {
         var offer by remember { mutableStateOf<QrOffer?>(null) }
         var taken by remember { mutableStateOf(emptySet<String>()) }
         var seen by remember { mutableStateOf(emptyList<String>()) }
-        val grant = rememberSceneUnderstandingGrant()
+        val grant = rememberSceneUnderstandingGrant(settingsFallback = true)
         var granted by remember { mutableStateOf(grant.granted) }
         var denied by remember { mutableStateOf(false) }
+        var unopened by remember { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
         LaunchedEffect(session, granted) {
             if (session == null || !granted || !configureForQr(session)) return@LaunchedEffect
@@ -100,8 +102,11 @@ internal object PassthroughQrOverlay : TableOverlay {
                     ToggleChip(label, false) {
                         taken = taken + shown.link
                         offer = PassthroughQr.next(seen, taken).first
-                        openLink(context, shown.link)
+                        unopened = !openLink(context, shown.link)
                     }
+                }
+                if (unopened) {
+                    ToggleChip(stringResource(Res.string.xr_int_qr_unopened), false) { unopened = false }
                 }
             },
             entities = { _, _ -> },
@@ -109,12 +114,17 @@ internal object PassthroughQrOverlay : TableOverlay {
     }
 }
 
-private fun openLink(context: Context, link: String) {
-    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link)).setPackage(context.packageName)
-    try {
-        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+/** Hands [link] to the app's own deep-link activity; false when none of its activities takes it. */
+private fun openLink(context: Context, link: String): Boolean {
+    val intent =
+        Intent(Intent.ACTION_VIEW, Uri.parse(link))
+            .setPackage(context.packageName)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    return try {
+        context.startActivity(intent)
+        true
     } catch (_: ActivityNotFoundException) {
-        Unit
+        false
     }
 }
 

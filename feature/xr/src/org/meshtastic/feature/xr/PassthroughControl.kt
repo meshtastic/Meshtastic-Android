@@ -22,10 +22,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -33,6 +31,7 @@ import androidx.xr.compose.platform.LocalSession
 import androidx.xr.compose.platform.LocalSpatialCapabilities
 import androidx.xr.scenecore.SpatialEnvironment
 import androidx.xr.scenecore.scene
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.xr_audit_passthrough
@@ -50,7 +49,7 @@ import org.meshtastic.core.ui.icon.Visibility
 internal fun PassthroughButton() {
     val session = LocalSession.current ?: return
     if (!LocalSpatialCapabilities.current.isPassthroughControlEnabled) return
-    var step by rememberSaveable { mutableIntStateOf(0) }
+    val step by passthroughStep.collectAsState()
     LaunchedEffect(session, step) {
         session.scene.spatialEnvironment.preferredPassthroughOpacity = passthroughOpacity(step)
     }
@@ -69,12 +68,15 @@ internal fun PassthroughButton() {
             },
         )
     FilledTonalIconButton(
-        onClick = { step = nextPassthroughStep(step) },
+        onClick = { passthroughStep.value = nextPassthroughStep(step) },
         modifier = Modifier.size(XrTargetSize).semantics { stateDescription = state },
     ) {
         Icon(MeshtasticIcons.Visibility, contentDescription = stringResource(Res.string.xr_audit_passthrough))
     }
 }
+
+/** The orbiter button's passthrough step, the one owner: the Showcase dims over it and hands it back on closing. */
+internal val passthroughStep = MutableStateFlow(0)
 
 /** The step after [step], wrapping from hidden back to the system's own choice. */
 internal fun nextPassthroughStep(step: Int): Int = (step + 1) % PASSTHROUGH_STEPS

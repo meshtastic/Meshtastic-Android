@@ -2787,6 +2787,7 @@
     <string name="xr_int_qr_denied">Allow room access to scan QR codes</string>
     <string name="xr_int_qr_join">Join the channel in view</string>
     <string name="xr_int_qr_scan">Scan QR codes in view</string>
+    <string name="xr_int_qr_unopened">Meshtastic can't open this code</string>
     <string name="xr_link_blocked">No line of sight</string>
     <string name="xr_link_clear">Clear</string>
     <string name="xr_link_details">%1$s · assumed %2$s MHz · estimated antenna heights</string>

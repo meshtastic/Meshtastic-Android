@@ -43,7 +43,9 @@ import androidx.xr.scenecore.GltfModelEntity
 import co.touchlab.kermit.Logger
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsBytes
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -73,6 +75,9 @@ import meshtasticandroid.feature.xr.generated.resources.Res as XrRes
  */
 object PhotorealFeed {
     val key = MutableStateFlow<String?>(null)
+
+    /** `X-Android-Package` and `X-Android-Cert`, which an Android-restricted key needs on a REST request. */
+    val appHeaders = MutableStateFlow<Map<String, String>>(emptyMap())
 }
 
 /** Photorealistic 3D Tiles over the table, online only, with Google's credit line on the control panel. */
@@ -91,9 +96,7 @@ internal object TablePhotorealOverlay : TableOverlay {
                         on = !on
                         failed = false
                     }
-                    if (on && credits.isNotEmpty()) {
-                        PhotorealCredits(credits)
-                    }
+                    if (on) PhotorealCredits(credits)
                 }
             },
             entities = { stage, ground ->
@@ -120,7 +123,7 @@ private fun PhotorealCredits(credits: String) {
     FilterChip(
         selected = false,
         onClick = {},
-        label = { Text(credits) },
+        label = { if (credits.isNotEmpty()) Text(credits) },
         modifier = Modifier.heightIn(min = XrTargetSize),
         leadingIcon = {
             Image(
@@ -143,13 +146,17 @@ private fun PhotorealTiles(
 ) {
     val credits by rememberUpdatedState(onCredits)
     val failed by rememberUpdatedState(onFail)
-    val loader = remember(apiKey) { PhotorealLoader(apiKey) }
+    val headers by PhotorealFeed.appHeaders.collectAsState()
+    val loader = remember(apiKey, headers) { PhotorealLoader(apiKey, headers) }
     DisposableEffect(loader) { onDispose { loader.close() } }
     val shown = remember { ArrayList<Entity>() }
+    val models = remember { ArrayList<GltfModel>() }
     DisposableEffect(ground) {
         onDispose {
             shown.forEach { it.dispose() }
             shown.clear()
+            models.forEach { it.close() }
+            models.clear()
         }
     }
     LaunchedEffect(ground) {
@@ -169,6 +176,7 @@ private fun PhotorealTiles(
             credits(Photoreal.attribution(tiles.mapNotNull { Photoreal.glbCopyright(it.second) }))
             for ((url, bytes) in tiles) {
                 val model = GltfModel.create(session, bytes, url.substringAfterLast('/').substringBefore('?'))
+                models += model
                 shown +=
                     GltfModelEntity.create(session, model, pose, parent).apply { setScale(placement.scale.toFloat()) }
             }
@@ -185,31 +193,55 @@ private fun PhotorealTiles(
 }
 
 private fun fail(error: Throwable, onFailed: () -> Unit) {
-    Logger.w(error) { "Photorealistic 3D Tiles failed" }
+    // The exception's text can carry a request URL; the class alone says what failed.
+    Logger.w { "Photorealistic 3D Tiles failed: ${error::class.simpleName}" }
     onFailed()
 }
 
-/** Fetches the root tileset once per key and the tiles the table needs, adding the key to each request only. */
-private class PhotorealLoader(private val apiKey: String) {
+/**
+ * Fetches the root tileset once per key and the tiles the table needs, the key in a header so no URL carries it. A 400
+ * or 403 on a later request means the root's session ended: the traversal starts over once with a new root.
+ */
+private class PhotorealLoader(private val apiKey: String, private val appHeaders: Map<String, String>) {
     private val client: HttpClient = terrainHttpClient()
     private val cache = PhotorealCache()
-    private val traversal = TilesetTraversal(GOOGLE_3D_TILES_ROOT) { url -> fetch(url).decodeToString() }
+    private var traversal = newTraversal()
+
+    private fun newTraversal() = TilesetTraversal(GOOGLE_3D_TILES_ROOT) { url -> fetch(url).decodeToString() }
 
     suspend fun load(region: TableRegion, tableDiameter: Double): List<Pair<String, ByteArray>> =
         withContext(Dispatchers.IO) {
-            val target = tableTargetError(region.radiusMeters, tableDiameter, PIXELS_PER_RADIAN)
-            traversal.select(region, target).render.mapNotNull { tile ->
-                tile.contentUrl?.takeUnless(::isTilesetUrl)?.let { it to fetch(it) }
+            try {
+                select(region, tableDiameter)
+            } catch (_: SessionEnded) {
+                traversal = newTraversal()
+                select(region, tableDiameter)
             }
         }
+
+    private suspend fun select(region: TableRegion, tableDiameter: Double): List<Pair<String, ByteArray>> {
+        val target = tableTargetError(region.radiusMeters, tableDiameter, PIXELS_PER_RADIAN)
+        return traversal.select(region, target).render.mapNotNull { tile ->
+            tile.contentUrl?.takeUnless(::isTilesetUrl)?.let { it to fetch(it) }
+        }
+    }
 
     private suspend fun fetch(url: String): ByteArray {
         val now = nowSeconds
         cache.get(url, now)?.let {
             return it
         }
-        val response = client.get(url + (if ('?' in url) "&" else "?") + "key=" + apiKey)
-        check(response.status.isSuccess()) { "3D Tiles request failed: ${response.status.value}" }
+        val response =
+            client.get(url) {
+                header(API_KEY_HEADER, apiKey)
+                appHeaders.forEach { (name, value) -> header(name, value) }
+            }
+        val status = response.status
+        val ended = status.value == HttpStatusCode.BadRequest.value || status.value == HttpStatusCode.Forbidden.value
+        if (url != GOOGLE_3D_TILES_ROOT && ended) {
+            throw SessionEnded()
+        }
+        check(status.isSuccess()) { "3D Tiles request failed: ${status.value}" }
         val bytes = response.bodyAsBytes()
         val headers = response.headers
         cache.put(
@@ -222,6 +254,10 @@ private class PhotorealLoader(private val apiKey: String) {
 
     fun close() = client.close()
 }
+
+private class SessionEnded : IllegalStateException("3D Tiles session ended")
+
+private const val API_KEY_HEADER = "X-Goog-Api-Key"
 
 // The logo assets' 1x height; the policies allow 16 to 19 dp.
 private val GOOGLE_LOGO_HEIGHT = 18.dp

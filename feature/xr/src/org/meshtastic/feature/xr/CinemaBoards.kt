@@ -63,8 +63,12 @@ import kotlin.math.roundToInt
 @Composable
 internal fun CinemaBoards(room: CinemaRoom?, focusNodeNum: Int?, onNodeClick: ((Int) -> Unit)?) {
     val session = LocalSession.current
-    if (session == null || room?.let { cinemaRoomKind(it.name) } in SCROLL_ROOMS) return
-    val anchors by produceState<CinemaAnchors?>(null, room) { value = room?.let { loadAnchors(it) } }
+    if (session == null || room == null || cinemaRoomKind(room.name) in SCROLL_ROOMS) return
+    val anchors by
+        produceState<CinemaAnchors?>(null, room) {
+            value = null
+            value = loadAnchors(room)
+        }
     val shown = rememberBoardsShown(focusNodeNum) ?: return
     wallBoardPoses(anchors).forEach { (board, pose) ->
         BoardPanel(session, board, pose) { WallBoardBody(board, shown, onNodeClick) }

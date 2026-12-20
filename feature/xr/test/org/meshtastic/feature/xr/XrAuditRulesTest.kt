@@ -46,9 +46,11 @@ class XrAuditRulesTest {
 
     @Test
     fun `the passthrough button comes back round to the system choice`() {
-        val steps = generateSequence(0, ::nextPassthroughStep).take(4).map(::passthroughOpacity).toList()
+        val steps = generateSequence(0, ::nextPassthroughStep).take(5).map(::passthroughOpacity).toList()
         val system = SpatialEnvironment.NO_PASSTHROUGH_OPACITY_PREFERENCE
         assertEquals(listOf(system, 0f, system), listOf(steps[0], steps[2], steps[3]))
         assertTrue(steps[1] > 0f && steps[1] < 1f)
+        // Three presses lead back to the system choice, so the fourth dims again.
+        assertEquals(steps[1], steps[4])
     }
 }

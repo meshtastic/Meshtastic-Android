@@ -28,7 +28,6 @@ object ShowcaseNodeOrder {
         .sortedWith(
             compareByDescending<SpatialNodeSnapshot> { it.isConnectedRadio }
                 .thenByDescending { it.isFavorite }
-                .thenByDescending { it.lastHeard > 0 }
                 .thenByDescending { it.lastHeard }
                 .thenBy { it.id },
         )

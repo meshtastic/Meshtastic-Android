@@ -19,9 +19,13 @@ package org.meshtastic.app.xr
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.meshtastic.core.common.di.ApplicationCoroutineScope
 import org.meshtastic.core.model.effectiveLongName
@@ -31,7 +35,10 @@ import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.feature.xr.PalmStatusSource
 import org.meshtastic.feature.xr.palmStatus
 
-/** Keeps the XR palm card's contents current: the connected radio, its link and battery, and the unread total. */
+/**
+ * Keeps the XR palm card's contents current: the connected radio, its link and battery, and the unread total. Reads the
+ * repositories only while a spatial session's card collects the status, so a phone never does.
+ */
 @SingleIn(AppScope::class)
 @Inject
 class PalmStatusHost(
@@ -43,18 +50,25 @@ class PalmStatusHost(
     private var job: Job? = null
 
     /** Starts feeding the palm card; a second call does nothing. */
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun start() {
         if (job != null) return
+        val status = PalmStatusSource.status
         job = scope.launch {
-            combine(
-                nodeRepository.ourNodeInfo,
-                serviceRepository.connectionState,
-                packetRepository.getUnreadCountTotal(),
-            ) { ours, connection, unread ->
-                palmStatus(ours?.effectiveLongName, ours?.batteryLevel, connection, unread)
-            }
+            status.subscriptionCount
+                .map { it > 0 }
                 .distinctUntilChanged()
-                .collect { PalmStatusSource.status.value = it }
+                .flatMapLatest { watched -> if (watched) statuses() else emptyFlow() }
+                .collect { status.value = it }
         }
     }
+
+    private fun statuses() = combine(
+        nodeRepository.ourNodeInfo,
+        serviceRepository.connectionState,
+        packetRepository.getUnreadCountTotal(),
+    ) { ours, connection, unread ->
+        palmStatus(ours?.effectiveLongName, ours?.batteryLevel, connection, unread)
+    }
+        .distinctUntilChanged()
 }

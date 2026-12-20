@@ -185,7 +185,8 @@ fun HandTrackingNotice(permission: HandTrackingPermission, modifier: Modifier = 
     }
 }
 
-private fun appDetails(context: Context) =
+/** The app's system settings page, where a permission the system stopped prompting for is granted. */
+internal fun appDetails(context: Context) =
     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 

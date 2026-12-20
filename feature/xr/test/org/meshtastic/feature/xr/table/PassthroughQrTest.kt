@@ -54,4 +54,18 @@ class PassthroughQrTest {
         val (offer, _) = PassthroughQr.next(listOf(channel, label), setOf(channel))
         assertEquals(QrOffer.Connect(label), offer)
     }
+
+    @Test
+    fun `a www or capitalized link offers the form the app's link filter takes`() {
+        assertEquals(QrOffer.Join(channel), PassthroughQr.offerFor("HTTPS://WWW.Meshtastic.org/e/#CgMSAQESBggBQANIAQ"))
+        assertEquals(
+            QrOffer.Connect(label),
+            PassthroughQr.offerFor("https://www.meshtastic.org/connections?address=xAA:BB:CC:DD:EE:FF"),
+        )
+    }
+
+    @Test
+    fun `a label with the disconnect address offers nothing`() {
+        assertNull(PassthroughQr.offerFor("meshtastic://meshtastic/connections?address=n"))
+    }
 }

@@ -52,18 +52,24 @@ class RooftopCityMeshTest {
     }
 
     @Test
-    fun `the south wall faces south and the north wall north`() {
-        val mesh = assertNotNull(RooftopCityMesh.meshData(listOf(square), eyeMeters = 10.0))
-        val walls =
-            (0 until mesh.vertexCount)
-                .filter { mesh.normals[it * 3 + 1] == 0f }
-                .map { v ->
-                    Triple(mesh.positions[v * 3 + 2] + 0f, mesh.normals[v * 3] + 0f, mesh.normals[v * 3 + 2] + 0f)
-                }
-        // z is south: the wall at north 0 is z 0, the wall at north 10 is z -10.
-        assertTrue(walls.filter { it.first == 0f && it.second == 0f }.all { it.third == 1f })
-        assertTrue(walls.filter { it.first == -10f && it.second == 0f }.all { it.third == -1f })
-        assertTrue(walls.any { it.first == -10f && it.third == -1f })
+    fun `every wall faces away from the middle of its building`() {
+        // A diamond 100 m east: its four walls face northeast, northwest, southwest and southeast, so every normal has
+        // both an x and a z part.
+        val diamond =
+            square.copy(
+                outline = listOf(Meters(100.0, -5.0), Meters(105.0, 0.0), Meters(100.0, 5.0), Meters(95.0, 0.0)),
+                walls = List(4) { WallGrid(1, 1) },
+            )
+        for ((building, middleX, middleZ) in listOf(Triple(square, 105f, -5f), Triple(diamond, 100f, 0f))) {
+            val mesh = assertNotNull(RooftopCityMesh.meshData(listOf(building), eyeMeters = 10.0))
+            val walls = (0 until mesh.vertexCount).filter { mesh.normals[it * 3 + 1] == 0f }
+            assertTrue(walls.isNotEmpty())
+            for (v in walls) {
+                val outX = mesh.positions[v * 3] - middleX
+                val outZ = mesh.positions[v * 3 + 2] - middleZ
+                assertTrue(mesh.normals[v * 3] * outX + mesh.normals[v * 3 + 2] * outZ > 0f, "vertex $v")
+            }
+        }
     }
 
     @Test

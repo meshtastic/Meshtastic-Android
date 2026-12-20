@@ -33,7 +33,6 @@ import androidx.xr.runtime.math.IntSize2d
 import androidx.xr.runtime.math.Pose
 import androidx.xr.runtime.math.Vector3
 import androidx.xr.scenecore.SpatialCapability
-import androidx.xr.scenecore.SpatialEnvironment
 import androidx.xr.scenecore.scene
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.model.DeviceLink
@@ -42,6 +41,8 @@ import org.meshtastic.feature.node.showcase.ShowcaseModelCardState
 import org.meshtastic.feature.node.showcase.ShowcasePose
 import org.meshtastic.feature.node.showcase.ShowcaseRoomGeometry
 import org.meshtastic.feature.node.showcase.ShowcaseVec3
+import org.meshtastic.feature.xr.passthroughOpacity
+import org.meshtastic.feature.xr.passthroughStep
 import org.meshtastic.feature.xr.rememberSceneUnderstandingGrant
 import kotlin.math.PI
 
@@ -88,7 +89,7 @@ internal class ShowcaseChoices {
 @Composable
 fun ShowcaseScene(source: ShowcaseSource, onClose: () -> Unit) {
     val session = LocalSession.current ?: return
-    val grant = rememberSceneUnderstandingGrant()
+    val grant = rememberSceneUnderstandingGrant(settingsFallback = true)
     val choices = remember { ShowcaseChoices() }
     val room = rememberShowcaseRoom(session, grant, choices.attempt) ?: return
     LaunchedEffect(room, choices.seated) {
@@ -125,7 +126,7 @@ fun ShowcaseScene(source: ShowcaseSource, onClose: () -> Unit) {
     }
 }
 
-/** Hides or shows the app's main panel, and dims passthrough; both go back to the system's on leaving. */
+/** Hides or shows the app's main panel and dims passthrough; leaving restores the panel and the orbiter's step. */
 @Composable
 private fun ShowcaseWindowAndLight(session: Session, room: ShowcaseRoom, choices: ShowcaseChoices) {
     LaunchedEffect(room.onRealSurfaces) { choices.dim = if (room.onRealSurfaces) 0f else 1f }
@@ -138,7 +139,7 @@ private fun ShowcaseWindowAndLight(session: Session, room: ShowcaseRoom, choices
         if (SpatialCapability.PASSTHROUGH_CONTROL in session.scene.spatialCapabilities) {
             environment.preferredPassthroughOpacity = 1f - choices.dim
         }
-        onDispose { environment.preferredPassthroughOpacity = SpatialEnvironment.NO_PASSTHROUGH_OPACITY_PREFERENCE }
+        onDispose { environment.preferredPassthroughOpacity = passthroughOpacity(passthroughStep.value) }
     }
 }
 

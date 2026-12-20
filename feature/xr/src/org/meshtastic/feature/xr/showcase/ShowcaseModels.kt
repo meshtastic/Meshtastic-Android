@@ -62,6 +62,7 @@ internal fun ShowcaseModels(
     onPick: (ShowcaseModelCardState) -> Unit,
 ) {
     val pick by rememberUpdatedState(onPick)
+    val latest by rememberUpdatedState(source)
     val executor = remember { mainExecutor() }
     LaunchedEffect(session, room) {
         val placed = mutableListOf<Loaded>()
@@ -77,7 +78,7 @@ internal fun ShowcaseModels(
                 val pose = room.anchors.poses.getValue(table)
                 val spots = row.place(pose, loaded.map { it.width })
                 loaded.zip(spots) { model, spot ->
-                    val card = { cardFor(model.item, hardware, source) }
+                    val card = { cardFor(model.item, hardware, latest) }
                     model.entity =
                         stand(session, room.root, model, spot, pose.toPose().rotation, executor) {
                             pick(card())
