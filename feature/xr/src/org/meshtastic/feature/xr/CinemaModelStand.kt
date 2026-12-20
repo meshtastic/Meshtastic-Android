@@ -20,8 +20,8 @@ import androidx.xr.runtime.math.Pose
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.meshtastic.feature.map.terrain.cinema.CinemaModelStandLayout
 import org.meshtastic.feature.map.terrain.spatial.Vec3
-import kotlin.math.hypot
 import org.meshtastic.feature.xr.scene.scenePose
+import kotlin.math.hypot
 
 /** Whether a cinema room is open, so "View in your space" stands the radio on the stand, and how large it stands. */
 internal object CinemaModelStand {

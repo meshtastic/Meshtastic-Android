@@ -51,11 +51,11 @@ import org.meshtastic.feature.node.showcase.ShowcaseAnchors
 import org.meshtastic.feature.node.showcase.ShowcaseLayout
 import org.meshtastic.feature.node.showcase.ShowcaseRackGrid
 import org.meshtastic.feature.node.showcase.ShowcaseRoomGeometry
-import org.meshtastic.feature.xr.scene.releaseEntity
 import org.meshtastic.feature.xr.SceneUnderstandingGrant
 import org.meshtastic.feature.xr.TableTrafficSource
 import org.meshtastic.feature.xr.createMesh
 import org.meshtastic.feature.xr.destroy
+import org.meshtastic.feature.xr.scene.releaseEntity
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 

@@ -42,9 +42,9 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.NANOS_PER_SECOND
 import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.XYZ
 import org.meshtastic.feature.xr.scene.loadGltfOrNull
 import org.meshtastic.feature.xr.scene.releaseEntity
+import org.meshtastic.feature.xr.scene.toQuaternion
 import java.io.ByteArrayOutputStream
 import java.io.File
-import org.meshtastic.feature.xr.scene.toQuaternion
 
 /**
  * Earth outside the space station's cupola, to scale: the ground lit by the room's light, city lights glowing on the

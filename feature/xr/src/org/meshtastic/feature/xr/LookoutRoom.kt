@@ -62,9 +62,9 @@ import org.meshtastic.feature.map.terrain.cinema.LookoutSiteCache
 import org.meshtastic.feature.map.terrain.cinema.LookoutSiteKind
 import org.meshtastic.feature.map.terrain.spatial.ElevationTileSource
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
+import org.meshtastic.feature.xr.di.rememberXrDispatchers
 import java.io.File
 import java.io.IOException
-import org.meshtastic.feature.xr.di.rememberXrDispatchers
 
 /**
  * The fire lookout (on a summit) or the lighthouse (on a headland): the real ground out the windows, held until it is

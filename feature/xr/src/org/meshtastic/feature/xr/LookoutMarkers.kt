@@ -40,10 +40,10 @@ import org.meshtastic.feature.map.terrain.spatial.Quat
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.DEGREES
 import org.meshtastic.feature.map.terrain.spatial.Vec3
+import org.meshtastic.feature.xr.scene.scenePose
 import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.tan
-import org.meshtastic.feature.xr.scene.scenePose
 
 /**
  * The nodes in [ground]'s view, nearest first: each at its true bearing from the room's front and its angle above level

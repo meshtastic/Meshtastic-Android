@@ -107,7 +107,8 @@ internal object ChipImage {
             }
         val middle = WIDTH / 2f
         val half = (text.measureText(name) / 2 + PADDING).coerceIn(MIN_HALF_WIDTH, WIDTH / 2f)
-        plate.color = Color.rgb((color.r * CHANNEL_MAX).toInt(), (color.g * CHANNEL_MAX).toInt(), (color.b * CHANNEL_MAX).toInt())
+        plate.color =
+            Color.rgb((color.r * CHANNEL_MAX).toInt(), (color.g * CHANNEL_MAX).toInt(), (color.b * CHANNEL_MAX).toInt())
         canvas.drawRoundRect(middle - half, 0f, middle + half, HEIGHT.toFloat(), CORNER, CORNER, plate)
         text.color = if (isLight(color)) Color.BLACK else Color.WHITE
         val baseline = HEIGHT / 2f - (text.descent() + text.ascent()) / 2f
@@ -119,8 +120,7 @@ internal object ChipImage {
     }
 
     /** The rule the app's node colors use to pick black text over white. */
-    fun isLight(color: Rgb): Boolean =
-        LUMA_RED * color.r + LUMA_GREEN * color.g + LUMA_BLUE * color.b > LIGHT_LUMA
+    fun isLight(color: Rgb): Boolean = LUMA_RED * color.r + LUMA_GREEN * color.g + LUMA_BLUE * color.b > LIGHT_LUMA
 
     // The 2D chip is 28 dp high, with 8 dp corners and padding, and at least 64 dp wide: four pixels to the dp here.
     private const val CORNER = 32f

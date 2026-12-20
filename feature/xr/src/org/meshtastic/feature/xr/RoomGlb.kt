@@ -16,11 +16,11 @@
  */
 package org.meshtastic.feature.xr
 
+import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.XYZ
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.roundToInt
-import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.XYZ
 
 /** An image carried inside a glb, with its MIME type. */
 internal class GlbImage(val bytes: ByteArray, val mimeType: String)

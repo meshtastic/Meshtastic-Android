@@ -298,11 +298,10 @@ internal object LinkPanel {
     }
 }
 
-private fun Rgb.toArgb(): Int =
-    (CardLayout.OPAQUE shl CardLayout.ALPHA_SHIFT) or
-        ((r * CardLayout.CHANNEL_MAX).toInt() shl CardLayout.RED_SHIFT) or
-        ((g * CardLayout.CHANNEL_MAX).toInt() shl CardLayout.GREEN_SHIFT) or
-        (b * CardLayout.CHANNEL_MAX).toInt()
+private fun Rgb.toArgb(): Int = (CardLayout.OPAQUE shl CardLayout.ALPHA_SHIFT) or
+    ((r * CardLayout.CHANNEL_MAX).toInt() shl CardLayout.RED_SHIFT) or
+    ((g * CardLayout.CHANNEL_MAX).toInt() shl CardLayout.GREEN_SHIFT) or
+    (b * CardLayout.CHANNEL_MAX).toInt()
 
 /** Keep translations and user-assigned names inside their card rather than clipping adjacent labels. */
 private fun Canvas.drawFittedText(text: String, x: Float, y: Float, width: Float, paint: Paint) {

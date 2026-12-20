@@ -173,6 +173,5 @@ class SpatialTerrainGeometry(
 
         /** How far the rain clouds' lowest sheet floats over the ground: clear of the shadow and the coverage. */
         const val CLOUD_LIFT = 0.01f
-
     }
 }

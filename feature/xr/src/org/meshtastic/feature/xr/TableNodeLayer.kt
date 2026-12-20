@@ -313,4 +313,3 @@ private fun createComets(
     val links = CometSchedule.cappedLinks(nodes.links).mapValues { comet(it.value) }
     return CometEntities(TerrainComets(links, nodes.routes.map(::comet)), entities, meshes.values.toList())
 }
-

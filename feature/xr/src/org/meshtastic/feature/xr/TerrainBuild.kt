@@ -266,12 +266,12 @@ internal suspend fun buildTerrain(
         skirt = if (image != null) skirtMeshData(geometry) else null,
         bezel = bezelMeshData(transform.diskRadius),
         overlays =
-            TerrainOverlays(
-                buildings = raised,
-                contours = lines,
-                labels = labels?.let { ContourLabelSheet.of(it, geometry, TerrainContours.indexColor(image != null)) },
-                places = names?.await()?.let { TerrainPlaces.layer(it, geometry) },
-            ),
+        TerrainOverlays(
+            buildings = raised,
+            contours = lines,
+            labels = labels?.let { ContourLabelSheet.of(it, geometry, TerrainContours.indexColor(image != null)) },
+            places = names?.await()?.let { TerrainPlaces.layer(it, geometry) },
+        ),
         image = image,
         flat = !grid.hasAnyTerrain,
     )

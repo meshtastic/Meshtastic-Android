@@ -33,4 +33,6 @@ interface FeatureXrAccessors {
 
 /** The app's injected dispatchers, for the XR composables' background work. */
 @Composable
-internal fun rememberXrDispatchers(): CoroutineDispatchers = remember { graphAccessor<FeatureXrAccessors>().dispatchers }
+internal fun rememberXrDispatchers(): CoroutineDispatchers = remember {
+    graphAccessor<FeatureXrAccessors>().dispatchers
+}

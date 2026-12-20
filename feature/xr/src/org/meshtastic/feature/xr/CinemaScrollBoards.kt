@@ -32,9 +32,9 @@ import kotlinx.coroutines.withContext
 import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoard
+import org.meshtastic.feature.xr.scene.scenePose
 import java.io.File
 import java.io.IOException
-import org.meshtastic.feature.xr.scene.scenePose
 
 /** The anchors in [room]'s `<room>_anchors.json` beside its glb; null when the file is missing or unreadable. */
 internal suspend fun roomAnchors(room: CinemaRoom): CinemaAnchors? = withContext(ioDispatcher) {

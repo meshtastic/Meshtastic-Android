@@ -321,7 +321,12 @@ private fun NodeScope.Chips(overlay: ArTableOverlay, cameraNode: ARCameraNode) {
 
 /** The relay's mast and card and the link's rod and side view, each card sized to read at the user's font scale. */
 @Composable
-private fun NodeScope.Cards(overlay: ArTableOverlay, models: TableModels, cameraNode: ARCameraNode, tableMeters: Float) {
+private fun NodeScope.Cards(
+    overlay: ArTableOverlay,
+    models: TableModels,
+    cameraNode: ARCameraNode,
+    tableMeters: Float,
+) {
     val fontScale = LocalDensity.current.fontScale
     val relay = overlay.relay
     if (relay != null && models.relay.isNotEmpty()) {

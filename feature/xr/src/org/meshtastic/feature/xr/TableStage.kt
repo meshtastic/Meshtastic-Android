@@ -52,8 +52,8 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialWheelDrag
 import org.meshtastic.feature.map.terrain.spatial.SpatialWheelLayout
 import org.meshtastic.feature.map.terrain.spatial.SpatialWheelMotion
 import org.meshtastic.feature.map.terrain.spatial.Vec3
-import org.meshtastic.feature.xr.scene.releaseEntity
 import org.meshtastic.feature.xr.scene.mainExecutor
+import org.meshtastic.feature.xr.scene.releaseEntity
 import java.util.concurrent.Executor
 import kotlin.math.PI
 

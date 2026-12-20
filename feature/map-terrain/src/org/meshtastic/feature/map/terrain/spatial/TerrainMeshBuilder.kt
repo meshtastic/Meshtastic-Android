@@ -49,6 +49,7 @@ internal class TerrainMeshBuilder(private val grid: SpatialHeightGrid, private v
     private val latSpan = bounds.north - bounds.south
     private val dx = transform.footprint.x / (columns - 1)
     private val dz = transform.footprint.y / (rows - 1)
+
     /** Row-major ground heights in model units. */
     val heights = FloatArray(count) { transform.height(grid.heights[it].toDouble()) }
     private val gridNormals = gridNormals()

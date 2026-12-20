@@ -204,7 +204,12 @@ internal object ContourLabels {
         val start = at(along - half)
         val end = at(along + half)
         val chord = hypot(end.x - start.x, end.y - start.y)
-        if (chord < STRAIGHT_SHARE * 2 * half || stray(along - half, along + half) > metrics.height / LabelLayout.MAX_STRAY_SHARE) return null
+        if (
+            chord < STRAIGHT_SHARE * 2 * half ||
+            stray(along - half, along + half) > metrics.height / LabelLayout.MAX_STRAY_SHARE
+        ) {
+            return null
+        }
         // Read from the table's south edge before it turns: west to east, or south to north on a line close to
         // north and south, so neighboring lines there read the same way.
         val dx = end.x - start.x
