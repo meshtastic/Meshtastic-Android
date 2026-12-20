@@ -1,9 +1,9 @@
 ---
-title: Desktop App
-parent: User Guide
+title: Настільний додаток
+parent: Посібник користувача
 nav_order: 14
 last_updated: 2026-11-15
-description: Install and use the Meshtastic Desktop app on Linux, macOS, and Windows — connections, feature parity, and keyboard shortcuts.
+description: Встановлення та використання настільного додатка Meshtastic на Linux, macOS і Windows — підключення, відповідність функцій і клавіатурні скорочення.
 aliases:
   - desktop
   - linux
@@ -12,119 +12,119 @@ aliases:
   - jvm
 ---
 
-# Desktop App
+# Настільний додаток
 
-This page covers installing the Meshtastic desktop app, connecting a node, and how it differs from Android. The desktop app shares its core codebase with Android via Kotlin Multiplatform, so most features work identically across Linux, macOS, and Windows.
+Ця сторінка описує встановлення настільного додатка Meshtastic, підключення вузла та його відмінності від версії для Android. Настільний додаток має спільну кодову базу з Android завдяки Kotlin Multiplatform, тому більшість функцій працюють однаково на Linux, macOS і Windows.
 
-## Installation
+## Встановлення
 
 ### Linux
 
-- Download the `.deb`, `.rpm`, or `.AppImage` package from the [releases page](https://github.com/meshtastic/Meshtastic-Android/releases). Each comes in an x86_64 and an arm64 (aarch64) build.
-- The `.deb` recommends the `fonts-noto-color-emoji` package. Emoji are drawn from the system's fonts, so on a minimal desktop without a color emoji font, such as Raspberry Pi OS, install it or emoji show as boxes. The `.rpm` and `.AppImage` carry no such recommendation.
-- The AppImage carries its own update information, so AppImageUpdate and other zsync-based updaters can update it in place to the latest production release.
-- Or install from Flathub: `flatpak install flathub org.meshtastic.MeshtasticDesktop`
-- Or build from source using `./kotlin run -m desktopApp`
+- Завантажте пакет `.deb`, `.rpm` або `.AppImage` зі [сторінки релізів](https://github.com/meshtastic/Meshtastic-Android/releases). Кожен доступний у збірках для x86_64 та arm64 (aarch64).
+- Пакет `.deb` рекомендує встановити пакет `fonts-noto-color-emoji`. Емодзі малюються системними шрифтами, тому на мінімальному робочому столі без кольорового шрифту емодзі, як-от Raspberry Pi OS, встановіть його — інакше емодзі відображатимуться квадратиками. Пакети `.rpm` та `.AppImage` не містять такої рекомендації.
+- AppImage містить власні метадані оновлення, тому AppImageUpdate та інші утиліти на базі zsync можуть оновлювати його на місці до останнього стабільного релізу.
+- Або встановіть із Flathub: `flatpak install flathub org.meshtastic.MeshtasticDesktop`
+- Або зберіть із вихідного коду командою `./kotlin run -m desktopApp`
 
 ### macOS
 
-- Download the `.dmg` package from the [releases page](https://github.com/meshtastic/Meshtastic-Android/releases). It is built for Apple silicon only.
-- Or build from source
+- Завантажте пакет `.dmg` зі [сторінки релізів](https://github.com/meshtastic/Meshtastic-Android/releases). Він зібраний лише для Apple silicon.
+- Або зберіть із вихідного коду
 
 ### Windows
 
-- Download the `.msi` or `.exe` installer from the [releases page](https://github.com/meshtastic/Meshtastic-Android/releases). Both are x64 builds.
-- Or build from source
+- Завантажте інсталятор `.msi` або `.exe` зі [сторінки релізів](https://github.com/meshtastic/Meshtastic-Android/releases). Обидва є збірками x64.
+- Або зберіть із вихідного коду
 
-## Connecting your node
+## Підключення вузла
 
-All three transports live on the **Connect** tab, the same as on Android. Pick one with the transport selector. See [Connections](connections) for the full walkthrough.
+Усі три транспорти розташовані на вкладці **Підключити**, так само як на Android. Оберіть потрібний у перемикачі транспорту. Докладний опис див. у розділі [Підключення](connections).
 
-### USB Serial (Primary)
+### Послідовний порт USB (основний)
 
-The most reliable connection method on desktop:
+Найнадійніший спосіб підключення на комп'ютері:
 
-Connect your node by USB, select **USB** in the transport selector, and click the node's serial port in the list. The list refreshes on its own as ports appear and disappear.
+Підключіть вузол через USB, оберіть **USB** у перемикачі транспорту та клацніть послідовний порт вузла у списку. Список оновлюється автоматично в міру появи та зникнення портів.
 
 ### TCP/IP
 
-For network-connected nodes, select **Network** in the transport selector, then either:
+Для мережевих вузлів оберіть **Мережа** у перемикачі транспорту, а потім:
 
-1. Turn on **Scan for network devices** and click a node the scan finds, or
-2. Click **Add device manually…** and enter the node's IP address or hostname and port (default: `4403`).
+1. Увімкніть **Пошук мережевих пристроїв** і клацніть знайдений вузол, або
+2. Клацніть **Додати пристрій вручну…** і введіть IP-адресу або ім'я хоста та порт вузла (типово: `4403`).
 
 ### Bluetooth (BLE)
 
-Bluetooth Low Energy is supported on desktop via the [Kable](https://github.com/JuulLabs/kable) library:
+Bluetooth Low Energy підтримується на комп'ютері через бібліотеку [Kable](https://github.com/JuulLabs/kable):
 
-1. Ensure your system has a Bluetooth adapter, and select **Bluetooth** in the transport selector.
-2. Click **Scan for Bluetooth devices**, then select your node from the list.
+1. Переконайтеся, що система має адаптер Bluetooth, і оберіть **Bluetooth** у перемикачі транспорту.
+2. Клацніть **Пошук пристроїв Bluetooth**, а потім оберіть свій вузол зі списку.
 
-## Feature Parity
+## Відповідність функцій
 
-| Feature                                               | Android | Desktop | Нотатки                                                                                                                                                                                                                                         |
-| ----------------------------------------------------- | ------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Messaging                                             | ✓       | ✓       | Full parity                                                                                                                                                                                                                                     |
-| Node List                                             | ✓       | ✓       | Full parity                                                                                                                                                                                                                                     |
-| Мапа                                                  | ✓       | ✓       | Interactive MapLibre map, with base map and overlay pickers and custom tile sources. Offline terrain (hillshade and contours) can be downloaded; offline base-map packs and local `.mbtiles` archives cannot |
-| Map layers (`.kml`/`.kmz`/GeoJSON) | ✓       | ✓       | Same layer store and sheet as Android; imported files draw on the desktop map                                                                                                                                                                   |
-| Site Planner                                          | ✓       | ✓       | Computes the coverage estimate in the app and adds it to the map as a layer, as on Android                                                                                                                                                      |
-| Налаштування                                          | ✓       | ✓       | Full parity                                                                                                                                                                                                                                     |
-| Bluetooth (BLE)                    | ✓       | ✓       | Via Kable on desktop                                                                                                                                                                                                                            |
-| Оновити прошивку                                      | ✓       | ✓       | In-app USB, BLE, and Wi-Fi (ESP32) update work the same as Android. The USB maintenance flow — nRF52/RP2040 factory erase and bootloader upgrade — is Android-only                                           |
-| Notifications                                         | ✓       | ✓       | Native OS notifications                                                                                                                                                                                                                         |
-| Widgets                                               | ✓       | ✗       | Android-only                                                                                                                                                                                                                                    |
-| AI Assistant (Chirpy)              | ✓\*     | ✗       | Google flavor Android only                                                                                                                                                                                                                      |
-| App Functions (system AI)          | ✓†      | ✗       | Google flavor Android only                                                                                                                                                                                                                      |
+| Функція                                              | Android | Настільний | Нотатки                                                                                                                                                                                                                                                 |
+| ---------------------------------------------------- | ------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Обмін повідомленнями                                 | ✓       | ✓          | Повна відповідність                                                                                                                                                                                                                                     |
+| Список вузлів                                        | ✓       | ✓          | Повна відповідність                                                                                                                                                                                                                                     |
+| Мапа                                                 | ✓       | ✓          | Інтерактивна мапа MapLibre із вибором базової мапи, накладень і власних джерел тайлів. Офлайн-рельєф (відмивка та ізолінії) можна завантажувати; офлайн-пакети базової мапи та локальні архіви `.mbtiles` недоступні |
+| Шари мапи (`.kml`/`.kmz`/GeoJSON) | ✓       | ✓          | Те саме сховище шарів і панель, що й на Android; імпортовані файли відображаються на настільній мапі                                                                                                                                                    |
+| Планувальник покриття                                | ✓       | ✓          | Обчислює оцінку покриття в додатку та додає її на мапу як шар, так само як на Android                                                                                                                                                                   |
+| Налаштування                                         | ✓       | ✓          | Повна відповідність                                                                                                                                                                                                                                     |
+| Bluetooth (BLE)                   | ✓       | ✓          | Через Kable на комп'ютері                                                                                                                                                                                                                               |
+| Оновити прошивку                                     | ✓       | ✓          | Вбудоване оновлення через USB, BLE та Wi-Fi (ESP32) працює так само, як на Android. Процес обслуговування через USB — заводське очищення nRF52/RP2040 і оновлення завантажувача — доступний лише на Android          |
+| Сповіщення                                           | ✓       | ✓          | Системні сповіщення ОС                                                                                                                                                                                                                                  |
+| Віджети                                              | ✓       | ✗          | Лише на Android                                                                                                                                                                                                                                         |
+| ШІ-асистент (Chirpy)              | ✓\*     | ✗          | Лише збірка Android для Google Play                                                                                                                                                                                                                     |
+| Функції додатка (системний ШІ)    | ✓†      | ✗          | Лише збірка Android для Google Play                                                                                                                                                                                                                     |
 
-\*Chirpy AI requires Android 14+ on Google flavor builds with supported hardware.
+\*Chirpy AI потребує Android 14+ у збірках Google Play на підтримуваному обладнанні.
 
-†App Functions exposes app actions to the Android system AI on Google flavor builds. See [App Functions](app-functions).
+†Функції додатка відкривають дії додатка для системного ШІ Android у збірках Google Play. Див. [Функції додатка](app-functions).
 
-## UI Differences
+## Відмінності інтерфейсу
 
-The desktop app uses the same Compose Multiplatform UI with adaptations for larger screens and desktop interaction.
+Настільний додаток використовує той самий інтерфейс Compose Multiplatform з адаптацією для більших екранів і керування на комп'ютері.
 
-### Keyboard Shortcuts
+### Клавіатурні скорочення
 
-Shortcuts use **⌘** (Command) on macOS and **Ctrl** on Windows and Linux. (The Super / Windows key is not bound.)
+Скорочення використовують **⌘** (Command) на macOS і **Ctrl** на Windows та Linux. (Клавіша Super / Windows не прив'язана.)
 
-| Shortcut     | Action                 |
-| ------------ | ---------------------- |
-| **⌘/Ctrl+Q** | Quit the app           |
-| **⌘/Ctrl+,** | Open Settings          |
-| **⌘/Ctrl+1** | Switch to Messages tab |
-| **⌘/Ctrl+2** | Switch to Nodes tab    |
-| **⌘/Ctrl+3** | Switch to Map tab      |
-| **⌘/Ctrl+4** | Switch to Connect tab  |
-| **⌘/Ctrl+/** | Open About             |
+| Скорочення   | Дія                               |
+| ------------ | --------------------------------- |
+| **⌘/Ctrl+Q** | Вийти з додатка                   |
+| **⌘/Ctrl+,** | Відкрити Налаштування             |
+| **⌘/Ctrl+1** | Перейти на вкладку «Повідомлення» |
+| **⌘/Ctrl+2** | Перейти на вкладку «Вузли»        |
+| **⌘/Ctrl+3** | Перейти на вкладку «Мапа»         |
+| **⌘/Ctrl+4** | Перейти на вкладку «Підключити»   |
+| **⌘/Ctrl+/** | Відкрити «Про додаток»            |
 
-### Window & System Tray
+### Вікно та системний трей
 
-- **Window resizing** — responsive layout adapts to window dimensions
-- **System tray** — closing the window minimizes to the system tray for background mesh operation, provided the tray icon can be clicked to bring the window back. On Linux that needs a desktop environment with a StatusNotifierItem tray. Where there is no such tray, closing quits the app instead
-- **Tray menu** — right-click the tray icon for **Show Meshtastic** or **Quit**
-- **Mouse interaction** — hover states and standard desktop navigation
+- **Зміна розміру вікна** — адаптивний інтерфейс підлаштовується під розмір вікна
+- **Системний трей** — закриття вікна згортає додаток у системний трей для фонової роботи mesh-мережі, за умови що значок у треї можна натиснути, щоб повернути вікно. У Linux для цього потрібне стільничне середовище з треєм StatusNotifierItem. Там, де такого трею немає, закриття вікна завершує роботу додатка
+- **Меню трею** — клацніть правою кнопкою по значку в треї для **Показати Meshtastic** або **Вийти**
+- **Взаємодія мишею** — стани наведення та стандартна навігація на комп'ютері
 
-### Notification Preferences
+### Налаштування сповіщень
 
-The desktop app provides in-app toggles for controlling which notifications are shown. Find them in the **App Notifications** section of the Settings screen: **Direct message notifications**, **New node notifications**, **Low battery notifications**, **Reaction notifications**, and **Waypoint notifications**.
+Настільний додаток містить внутрішні перемикачі для вибору того, які сповіщення показувати. Знайдіть їх у розділі **Сповіщення додатка** на екрані «Налаштування»: **Сповіщення про особисті повідомлення**, **Сповіщення про нові вузли**, **Сповіщення про низький заряд**, **Сповіщення про реакції** та **Сповіщення про дорожні точки**.
 
-## Built-in Documentation Browser
+## Вбудований браузер документації
 
-The desktop app includes a built-in documentation browser for quick access to help content without leaving the app.
+Настільний додаток містить вбудований браузер документації для швидкого доступу до довідки без виходу з додатка.
 
-![Docs browser with table of contents](../../assets/screenshots/docs-browser_toc.png)
+![Браузер документації зі змістом](../../assets/screenshots/docs-browser_toc.png)
 
-The browser searches page titles and keywords across all documentation:
+Браузер шукає за заголовками сторінок і ключовими словами по всій документації:
 
-![Searching the docs browser](../../assets/screenshots/docs-browser_search.png)
+![Пошук у браузері документації](../../assets/screenshots/docs-browser_search.png)
 
-Individual doc pages render with full formatting:
+Окремі сторінки документації відображаються з повним форматуванням:
 
-![A documentation page](../../assets/screenshots/docs-browser_page.png)
+![Сторінка документації](../../assets/screenshots/docs-browser_page.png)
 
-## Building from Source
+## Збірка з вихідного коду
 
 ```shell
 git clone https://github.com/meshtastic/Meshtastic-Android.git
@@ -132,25 +132,22 @@ cd Meshtastic-Android
 ./kotlin run -m desktopApp
 ```
 
-Requirements:
+Вимоги:
 
-- Nothing to install for the JDK: the `./kotlin` wrapper downloads the Kotlin Toolchain and provisions its own JDK
-- No Android SDK required for desktop-only builds
+- Встановлювати JDK не потрібно: обгортка `./kotlin` сама завантажує Kotlin Toolchain і налаштовує власний JDK
+- Для збірки лише настільної версії Android SDK не потрібен
 
-## Known Limitations
+## Відомі обмеження
 
-- Offline base-map downloads and local `.mbtiles` archives are not available on desktop. Offline terrain is — see [Map & Waypoints](map-and-waypoints).
-- `.kml`/`.kmz`/GeoJSON layer import works — see
-  [Map & Waypoints](map-and-waypoints#map-layers). Custom network tile sources work
-  too — see [Map & Waypoints](map-and-waypoints#adding-your-own-tile-source)
-- The USB maintenance flow — nRF52/RP2040 factory erase and bootloader upgrade — is Android-only, and the
-  desktop app does not offer it. Use the [Web Flasher](https://flasher.meshtastic.org) instead
-- Some Android-specific features (widgets, specific notification channels) are unavailable
-- Performance may vary on low-spec hardware running Compose Desktop. The JVM sizes the heap itself, at most a quarter of the machine's RAM, so a small board gets a small heap and a large mesh slows it down
-- BLE bonding is not supported on desktop (pairing works without bonding)
+- Завантаження офлайн-базових мап і локальних архівів `.mbtiles` недоступне на комп'ютері. Офлайн-рельєф доступний — див. [Мапа та дорожні точки](map-and-waypoints).
+- Імпорт шарів `.kml`/`.kmz`/GeoJSON працює — див. [Мапа та дорожні точки](map-and-waypoints#map-layers). Власні мережеві джерела тайлів також працюють — див. [Мапа та дорожні точки](map-and-waypoints#adding-your-own-tile-source)
+- Процес обслуговування через USB — заводське очищення nRF52/RP2040 і оновлення завантажувача — доступний лише на Android, і настільний додаток його не пропонує. Натомість скористайтеся [Вебпрошивальником](https://flasher.meshtastic.org)
+- Деякі специфічні для Android функції (віджети, окремі канали сповіщень) недоступні
+- Продуктивність може відрізнятися на слабкому обладнанні під керуванням Compose Desktop. JVM сама визначає розмір купи — щонайбільше чверть оперативної пам'яті машини, тому на слабкій платі купа буде невеликою, а велика mesh-мережа працюватиме повільніше
+- Прив'язка BLE не підтримується на комп'ютері (сполучення працює без прив'язки)
 
-## Related Topics
+## Пов'язані теми
 
-- [Connections](connections) — connection methods overview
-- [Firmware Updates](firmware) — in-app USB, BLE, and Wi-Fi update all work the same as on Android
-- [Map & Waypoints](map-and-waypoints) — base maps, layers, custom tile sources, and what the desktop map does not do
+- [Підключення](connections) — огляд способів підключення
+- [Оновлення прошивки](firmware) — вбудоване оновлення через USB, BLE та Wi-Fi працює так само, як на Android
+- [Мапа та дорожні точки](map-and-waypoints) — базові мапи, шари, власні джерела тайлів і чого не підтримує настільна мапа

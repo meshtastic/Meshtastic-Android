@@ -3,7 +3,7 @@ title: Телеметрія і сенсори
 parent: Посібник користувача
 nav_order: 9
 last_updated: 2026-11-15
-description: Sensor data on the mesh — supported environment, air quality, and power sensors, plus configuration and viewing guides.
+description: Дані датчиків у mesh-мережі — підтримувані датчики довкілля, якості повітря та живлення, а також посібники з налаштування й перегляду.
 aliases:
   - sensors
   - environment
@@ -13,145 +13,141 @@ aliases:
 
 # Телеметрія і сенсори
 
-Meshtastic nodes can collect and share sensor data across the mesh network. Telemetry allows nodes equipped with sensors to broadcast environmental, power, and device health information, visible on the node detail screen and logged over time.
+Вузли Meshtastic можуть збирати й передавати дані датчиків по всій mesh-мережі. Телеметрія дозволяє вузлам із датчиками транслювати відомості про довкілля, живлення та стан пристрою, які відображаються на екрані деталей вузла й записуються з часом.
 
-## Device Telemetry
+## Телеметрія пристрою
 
-All Meshtastic nodes report basic device telemetry:
+Усі вузли Meshtastic повідомляють базову телеметрію пристрою:
 
-| Metric                | Опис                                            | Typical Range                                                      |
-| --------------------- | ----------------------------------------------- | ------------------------------------------------------------------ |
-| Battery Level         | Charge percentage                               | 0–100%                                                             |
-| Напруга               | Battery voltage                                 | 3.0–4.2V (LiPo) |
-| Завантаженість каналу | % of local airtime in use                       | 0–100%                                                             |
-| Завантаженість ефіру  | % of the last hour this node spent transmitting | 0–100%                                                             |
-| Час роботи            | Seconds since last boot                         | Varies                                                             |
+| Показник              | Опис                                                  | Типовий діапазон                                                   |
+| --------------------- | ----------------------------------------------------- | ------------------------------------------------------------------ |
+| Рівень батареї        | Відсоток заряду                                       | 0–100%                                                             |
+| Напруга               | Напруга батареї                                       | 3.0–4.2В (LiPo) |
+| Завантаженість каналу | % зайнятості локального ефірного часу                 | 0–100%                                                             |
+| Завантаженість ефіру  | % останньої години, витрачений цим вузлом на передачу | 0–100%                                                             |
+| Час роботи            | Секунд із моменту останнього завантаження             | Залежить від роботи                                                |
 
-## Environment Sensors
+## Датчики довкілля
 
-Supported environmental sensors:
+Підтримувані датчики довкілля:
 
-### Temperature & Humidity
+### Температура та вологість
 
-| Датчик  | Температура | Вологість | Атмосферний тиск | Нотатки                 |
-| ------- | ----------- | --------- | ---------------- | ----------------------- |
-| BME280  | ✓           | ✓         | ✓                | Recommended all-in-one  |
-| BME680  | ✓           | ✓         | ✓                | Adds gas resistance/IAQ |
-| SHT31   | ✓           | ✓         | —                | High accuracy           |
-| MCP9808 | ✓           | —         | —                | Precision temperature   |
-| LPS22   | —           | —         | ✓                | Pressure only           |
+| Датчик  | Температура | Вологість | Атмосферний тиск | Нотатки                       |
+| ------- | ----------- | --------- | ---------------- | ----------------------------- |
+| BME280  | ✓           | ✓         | ✓                | Рекомендований універсальний  |
+| BME680  | ✓           | ✓         | ✓                | Додає опір газу/IAQ           |
+| SHT31   | ✓           | ✓         | —                | Висока точність               |
+| MCP9808 | ✓           | —         | —                | Точне вимірювання температури |
+| LPS22   | —           | —         | ✓                | Лише тиск                     |
 
-### Air Quality
+### Якість повітря
 
-| Датчик   | Metric                                             | Нотатки                                                                                                                                                                                                                    |
-| -------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| BME680   | Gas Resistance / IAQ                               | Volatile organic compounds                                                                                                                                                                                                 |
-| PMSA003I | PM1.0, PM2.5, PM10 | See [Air Quality Metrics](#air-quality-metrics)                                                                                                                                                                            |
-| SEN55    | PM, VOC, NOx, Temp, Humidity                       | Multi-sensor. Its VOC and NOx indexes show as cards and chart series                                                                                                                                       |
-| SEN6x    | PM, CO₂, Temp, Humidity                            | Its status register is always exported; when it reports a fault (fan, RH&T, gas, CO₂, HCHO or PM), the fault names appear as a Sensor Status card and on each Air Quality log entry |
+| Датчик   | Показник                                           | Нотатки                                                                                                                                                                                                                                                                |
+| -------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| BME680   | Опір газу / IAQ                                    | Леткі органічні сполуки                                                                                                                                                                                                                                                |
+| PMSA003I | PM1.0, PM2.5, PM10 | Див. [Показники якості повітря](#air-quality-metrics)                                                                                                                                                                                                  |
+| SEN55    | PM, VOC, NOx, Темп., Вологість     | Мультидатчик. Його індекси VOC та NOx відображаються як картки й ряди на графіках                                                                                                                                                                      |
+| SEN6x    | PM, CO₂, Темп., Вологість          | Його регістр стану завжди експортується; коли він повідомляє про несправність (вентилятор, RH&T, газ, CO₂, HCHO або PM), назви несправностей відображаються як картка «Стан датчика» та в кожному записі журналу якості повітря |
 
-### Soil
+### Ґрунт
 
-| Metric             | Unit    | Нотатки                                         |
-| ------------------ | ------- | ----------------------------------------------- |
-| Температура ґрунту | °C / °F | Reported alongside soil moisture by soil probes |
-| Вологість ґрунту   | %       | Volumetric water content                        |
+| Показник           | Одиниця | Нотатки                                                  |
+| ------------------ | ------- | -------------------------------------------------------- |
+| Температура ґрунту | °C / °F | Передається разом із вологістю ґрунту ґрунтовими зондами |
+| Вологість ґрунту   | %       | Об'ємний вміст вологи                                    |
 
-Both appear as info cards on the node detail screen, next to the other environment readings.
+Обидва відображаються як інформаційні картки на екрані деталей вузла поруч з іншими показниками довкілля.
 
-Soil probe and water-quality sonde chemistry (pH, conductivity, salinity, NPK, dissolved oxygen, ORP, turbidity, nitrate, ammonium, oxygen demand, solar irradiance) appears as a **Soil & Water** row of info cards on the node detail screen once a node reports any of it, and is included in the node database export. It has no chart or log screen, and the row has no request button.
+Хімічні показники ґрунтового зонда та зонда якості води (pH, електропровідність, солоність, NPK, розчинений кисень, ORP, каламутність, нітрати, амоній, споживання кисню, сонячне випромінювання) відображаються як рядок інформаційних карток **Ґрунт і вода** на екрані деталей вузла, щойно вузол передає будь-який із них, і включаються до експорту бази даних вузлів. Він не має графіка або екрана журналу, а рядок не містить кнопки запиту.
 
-### Light & UV
+### Освітленість та УФ
 
-| Датчик   | Metric                                 |
-| -------- | -------------------------------------- |
-| OPT3001  | Ambient light (lux) |
-| VEML7700 | Ambient light (lux) |
-| LTR390   | UV index                               |
+| Датчик   | Показник                                        |
+| -------- | ----------------------------------------------- |
+| OPT3001  | Навколишнє освітлення (люкс) |
+| VEML7700 | Навколишнє освітлення (люкс) |
+| LTR390   | Індекс УФ                                       |
 
-### Weather and Other Readings
+### Погода та інші показники
 
-| Metric                                                 | Unit                 | Where it appears                                                                                                                                                                                                              |
-| ------------------------------------------------------ | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Wind speed                                             | km/h or mph          | Card and chart. Sensors report meters per second; the app converts to match your unit setting, and the chart uses the same unit as the card                                                                   |
-| Wind direction, gust, and lull                         | degrees, km/h or mph | Listed with each reading on the Environment Metrics screen; not charted                                                                                                                                                       |
-| Rainfall, last hour and last 24 hours                  | mm or in             | Listed with each reading on the Environment Metrics screen; not charted                                                                                                                                                       |
-| Lightning, strikes in the last hour and storm distance | count, km or mi      | Card and listed with each reading on the Environment Metrics screen; not charted. From an AS3935 detector. Storm distance is always in km or mi, since the detector resolves whole kilometers |
-| Радіація                                               | µR/h                 | Card and chart                                                                                                                                                                                                                |
-| Вага                                                   | kg or lb             | Card only — load cells, such as a beehive scale                                                                                                                                                                               |
-| Відстань                                               | mm or in             | Card only — water level, from a distance sensor                                                                                                                                                                               |
-| Dew point                                              | °C or °F             | Card only — computed from temperature and humidity                                                                                                                                                                            |
-| 1-Wire temperature                                     | °C or °F             | Card and chart, up to eight DS18B20-style probes                                                                                                                                                                              |
-| ADC voltage                                            | В                    | Card and chart, up to eight raw analog channels                                                                                                                                                                               |
+| Показник                                                                | Одиниця                      | Де відображається                                                                                                                                                                                                                      |
+| ----------------------------------------------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Швидкість вітру                                                         | км/год або миль/год          | Картка та графік. Датчики передають метри за секунду; додаток конвертує їх відповідно до ваших налаштувань одиниць, і графік використовує ті самі одиниці, що й картка                                                 |
+| Напрямок вітру, порив і затишшя                                         | градуси, км/год або миль/год | Відображається з кожним показником на екрані «Показники довкілля»; не будується на графіку                                                                                                                                             |
+| Опади за останню годину та останні 24 години                            | мм або дюйм                  | Відображається з кожним показником на екрані «Показники довкілля»; не будується на графіку                                                                                                                                             |
+| Блискавки: удари за останню годину та відстань до грози | кількість, км або милі       | Картка та перелік із кожним показником на екрані «Показники довкілля»; не будується на графіку. З детектора AS3935. Відстань до грози завжди в км або милях, оскільки детектор визначає цілі кілометри |
+| Радіація                                                                | мкР/год                      | Картка та графік                                                                                                                                                                                                                       |
+| Вага                                                                    | кг або фунти                 | Лише картка — тензодатчики, наприклад ваги для вулика                                                                                                                                                                                  |
+| Відстань                                                                | мм або дюйм                  | Лише картка — рівень води з датчика відстані                                                                                                                                                                                           |
+| Точка роси                                                              | °C або °F                    | Лише картка — обчислюється за температурою та вологістю                                                                                                                                                                                |
+| Температура 1-Wire                                                      | °C або °F                    | Картка та графік, до восьми датчиків типу DS18B20                                                                                                                                                                                      |
+| Напруга АЦП                                                             | В                            | Картка та графік, до восьми сирих аналогових каналів                                                                                                                                                                                   |
 
 ## Показники живлення
 
-Nodes with INA-series power sensors can report:
+Вузли з датчиками живлення серії INA можуть передавати:
 
-| Metric   | Опис                            |
-| -------- | ------------------------------- |
-| Напруга  | Per-channel voltage reading     |
-| Поточний | Per-channel current draw, in mA |
+| Показник | Опис                              |
+| -------- | --------------------------------- |
+| Напруга  | Напруга по каналах                |
+| Поточний | Споживаний струм по каналах, у мА |
 
-The node detail screen shows read-only cards for every channel that reported data, up to eight. Use the chart button on the **Power Metrics** row to open the chart screen, which lists a chip for every channel that reported data — up to eight — and charts the one you select. Rename a channel there, in the label field under the chips, to something like Solar or Battery. There is no separate wattage reading; the app charts voltage and current, and does not compute power from them.
+Екран деталей вузла показує картки лише для читання для кожного каналу, що передав дані, до восьми. Скористайтеся кнопкою графіка в рядку **Показники живлення**, щоб відкрити екран графіків, який містить мітку для кожного каналу з даними — до восьми — і будує графік обраного. Перейменуйте канал там, у полі підпису під мітками, наприклад на «Сонячна» або «Батарея». Окремого показника потужності у ватах немає; додаток будує графіки напруги та струму і не обчислює потужність із них.
 
-Useful for monitoring solar charging or battery health on remote nodes.
+Корисно для моніторингу сонячної зарядки або стану батареї на віддалених вузлах.
 
-## Configuring Telemetry
+## Налаштування телеметрії
 
-1. Navigate to **Settings → Module configuration → Telemetry**.
-2. Each metric group has its own enable toggle and its own interval:
+1. Перейдіть до **Налаштування → Конфігурація модулів → Телеметрія**.
+2. Кожна група показників має власний перемикач увімкнення та власний інтервал:
 
-   - **Device Metrics** — battery, voltage, uptime, ChUtil, and AirUtil. Its toggle, **Broadcast Device Metrics**, appears only on firmware 2.7.13 and later. Turned off, the node stops broadcasting these metrics to the mesh but still sends them to the connected app; on older firmware you can change the interval but not stop the broadcast
-   - **Environment Metrics** — temperature, humidity, pressure and the other sensor readings
-   - **Air Quality Metrics** — particulate and CO₂ readings
-   - **Power Metrics** — the per-channel voltage and current readings
+   - **Показники пристрою** — батарея, напруга, час роботи, ChUtil і AirUtil. Його перемикач **Транслювати показники пристрою** з'являється лише на прошивці 2.7.13 і новіших. У вимкненому стані вузол припиняє транслювати ці показники в mesh-мережу, але все одно надсилає їх підключеному додатку; на старіших прошивках можна змінити інтервал, але не зупинити трансляцію
+   - **Показники довкілля** — температура, вологість, тиск та інші дані датчиків
+   - **Показники якості повітря** — дані про тверді частинки та CO₂
+   - **Показники живлення** — напруга та струм по каналах
 
-   Environment has an extra toggle, **Show on device screen**, to show its readings on the node's own
-   screen, and **Display Fahrenheit** to show its temperatures there in Fahrenheit. Power has
-   **Power Screen** for the same purpose.
+   Для довкілля є додаткові перемикачі **Показувати на екрані пристрою**, щоб відображати дані на власному екрані вузла, та **Відображати у Фаренгейтах**, щоб показувати там температури у градусах Фаренгейта. Для живлення ту саму роль виконує **Екран живлення**.
 
-### Choosing an Interval
+### Вибір інтервалу
 
-These are nominal values, not hard schedules. On a congested mesh the firmware automatically
-backs off to longer intervals based on how many nodes are online, so you do not need to
-hand-tune them for mesh size. Lengthen them deliberately only to save battery.
+Це номінальні значення, а не жорсткий розклад. У завантаженій mesh-мережі прошивка автоматично збільшує інтервали залежно від кількості вузлів онлайн, тому вам не потрібно налаштовувати їх вручну під розмір мережі. Збільшуйте їх навмисно лише для економії батареї.
 
-## Air Quality Metrics
+## Показники якості повітря
 
-Nodes with particulate matter or CO₂ sensors report air quality data:
+Вузли з датчиками твердих частинок або CO₂ передають дані про якість повітря:
 
-| Metric                | Unit  | Опис                                                               |
-| --------------------- | ----- | ------------------------------------------------------------------ |
-| PM1.0 | µg/m³ | Ultrafine particulate matter                                       |
-| PM2.5 | µg/m³ | Fine particulate matter                                            |
-| PM10                  | µg/m³ | Coarse particulate matter                                          |
-| VOC Index             | 1–500 | Volatile organic compounds, from a Sensirion SGP40, SGP41 or SEN5x |
-| NOx Index             | 1–500 | Nitrogen oxides, from a Sensirion SGP41 or SEN5x                   |
-| CO₂                   | ppm   | Carbon dioxide concentration                                       |
+| Показник              | Одиниця | Опис                                                               |
+| --------------------- | ------- | ------------------------------------------------------------------ |
+| PM1.0 | мкг/м³  | Ультрадисперсні тверді частинки                                    |
+| PM2.5 | мкг/м³  | Дрібнодисперсні тверді частинки                                    |
+| PM10                  | мкг/м³  | Крупнодисперсні тверді частинки                                    |
+| Індекс VOC            | 1–500   | Леткі органічні сполуки з датчика Sensirion SGP40, SGP41 або SEN5x |
+| Індекс NOx            | 1–500   | Оксиди азоту з датчика Sensirion SGP41 або SEN5x                   |
+| CO₂                   | ppm     | Концентрація вуглекислого газу                                     |
 
-CO₂ sensors such as the SCD4x also report their own temperature and humidity, which appear alongside the readings above. From PM2.5 history the app additionally derives an **EPA NowCast AQI** value.
+Датчики CO₂, як-от SCD4x, також передають власні температуру та вологість, які відображаються поруч із наведеними вище показниками. На основі історії PM2.5 додаток додатково обчислює значення **EPA NowCast AQI**.
 
-The CO₂ reading is color-coded by severity (Good → Stuffy → Poor → Unsafe → Evacuate). See [Node Metrics — Air Quality](node-metrics#air-quality-metrics) for the exact ppm bands, colors, and AQI detail.
+Показник CO₂ має кольорове кодування за рівнем (Добре → Душно → Погано → Небезпечно → Евакуація). Див. [Показники вузлів — Якість повітря](node-metrics#air-quality-metrics), щоб дізнатися точні діапазони ppm, кольори та деталі AQI.
 
-Air quality data can be viewed as info cards on the node detail screen, charted over time, and exported to CSV.
+Дані про якість повітря можна переглядати як інформаційні картки на екрані деталей вузла, на графіках у часі та експортувати в CSV.
 
-## Viewing Telemetry
+## Перегляд телеметрії
 
-1. Navigate to **Nodes** and select a node.
-2. The **Telemetry** section lists a row for each metric type — Device, Environment, Air Quality, Power, Host, PAX, and the rest — whether or not this node has reported it. A row fills in with readings, and grows a chart button, once that node has sent that kind of telemetry. An empty row means nothing has arrived, not that the sensor is missing. **Soil & Water** is the exception: its row appears only after the node reports soil or water readings.
-3. Use the chart button on a row to open that metric's history, where you can pick a time frame. The Device, Environment, Air Quality, Power, Signal Quality, and Position screens also export their readings as CSV.
+1. Перейдіть до **Вузли** та оберіть вузол.
+2. Розділ **Телеметрія** містить рядок для кожного типу показників — Пристрій, Довкілля, Якість повітря, Живлення, Хост, PAX та інші — незалежно від того, чи передавав їх цей вузол. Рядок заповнюється показниками й отримує кнопку графіка, щойно вузол надішле телеметрію цього типу. Порожній рядок означає, що дані ще не надійшли, а не відсутність датчика. Виняток — **Ґрунт і вода**: цей рядок з'являється лише після того, як вузол передасть показники ґрунту або води.
+3. Скористайтеся кнопкою графіка в рядку, щоб відкрити історію цього показника, де можна обрати часовий проміжок. Екрани «Пристрій», «Довкілля», «Якість повітря», «Живлення», «Якість сигналу» та «Позиція» також дозволяють експортувати показники у CSV.
 
-![Node detail screen with the telemetry chart action menu open](../../assets/screenshots/node-metrics_telemetric_actions.png)
+![Екран деталей вузла з відкритим меню дій графіка телеметрії](../../assets/screenshots/node-metrics_telemetric_actions.png)
 
-## Troubleshooting
+## Усунення несправностей
 
-- **No environment data showing?** The remote node needs a physical sensor connected (e.g., BME280 on I2C). Device telemetry (battery, uptime) is always available, but environment metrics require hardware.
-- **Stale readings?** Check the reporting interval — very long intervals (7200s+) mean data updates infrequently. Also verify the remote node is still online.
-- **Sensor conflict on I2C bus?** Some sensors share I2C addresses. If you have multiple sensors on the same bus, check for address collisions in the node's serial debug output.
+- **Не відображаються дані довкілля?** До віддаленого вузла має бути фізично підключений датчик (наприклад, BME280 по I2C). Телеметрія пристрою (батарея, час роботи) доступна завжди, але показники довкілля потребують обладнання.
+- **Застарілі показники?** Перевірте інтервал передачі — дуже великі інтервали (7200с+) означають рідке оновлення даних. Також переконайтеся, що віддалений вузол усе ще онлайн.
+- **Конфлікт датчиків на шині I2C?** Деякі датчики використовують однакові адреси I2C. Якщо на одній шині підключено кілька датчиків, перевірте наявність конфліктів адрес у послідовному журналі налагодження вузла.
 
-## Related Topics
+## Пов'язані теми
 
-- [Node Metrics](node-metrics) — view telemetry data on the node detail screen
-- [Settings — Modules & Admin](settings-module-admin) — telemetry module configuration
-- [Units & Locale](units-and-locale) — temperature and pressure display units
+- [Показники вузлів](node-metrics) — перегляд даних телеметрії на екрані деталей вузла
+- [Налаштування — Модулі та адміністрування](settings-module-admin) — конфігурація модуля телеметрії
+- [Одиниці вимірювання та локаль](units-and-locale) — одиниці відображення температури та тиску

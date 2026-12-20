@@ -664,6 +664,7 @@ Estos datos de ubicación pueden ser utilizados para fines como aparecer en un m
     <string name="show_password">Mostrar contraseña</string>
     <string name="show_precision_circle">Mostrar circuitos de precisión</string>
     <string name="show_waypoints">Mostrar marcas de posición</string>
+    <!-- SHOWCASE -->
     <string name="shutdown">Apagar</string>
     <string name="shutdown_node_name">Nodo: %1$s</string>
     <string name="shutdown_warning">⚠️ Esto APAGARÁ el nodo. Se necesitará interacción física para volver a encenderlo.</string>

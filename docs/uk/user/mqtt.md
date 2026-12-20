@@ -1,9 +1,9 @@
 ---
 title: MQTT
-parent: User Guide
+parent: Посібник користувача
 nav_order: 11
 last_updated: 2026-12-18
-description: Bridge your mesh to the internet — MQTT broker setup, encryption layers, and map reporting.
+description: Підключіть вашу mesh-мережу до інтернету — налаштування брокера MQTT, рівні шифрування та звіти для мапи.
 aliases:
   - mqtt
   - internet-bridge
@@ -12,178 +12,153 @@ aliases:
 
 # MQTT
 
-MQTT bridges your Meshtastic mesh network to the internet, enabling long-range communication beyond radio range.
+MQTT поєднує вашу mesh-мережу Meshtastic з інтернетом, забезпечуючи зв'язок на великі відстані за межами радіопокриття.
 
-## Overview
+## Огляд
 
-The MQTT module connects your node to an MQTT broker, allowing:
+Модуль MQTT підключає ваш вузол до брокера MQTT, що дозволяє:
 
-- Messages to reach nodes on different physical meshes via the internet
-- Integration with home automation and monitoring systems
-- Publishing node positions to the public Meshtastic map
-- Custom data pipelines for logging and alerting
+- Повідомленням досягати вузлів в інших фізичних mesh-мережах через інтернет
+- Інтеграцію із системами розумного дому та моніторингу
+- Публікацію позицій вузлів на публічній мапі Meshtastic
+- Власні конвеєри даних для журналювання та сповіщень
 
-## How It Works
+## Як це працює
 
 ```text
-[Your Node] → Radio → [Gateway Node with Wi-Fi] → MQTT Broker → [Remote Gateway] → Radio → [Remote Node]
+[Ваш вузол] → Радіо → [Вузол-шлюз із Wi-Fi] → Брокер MQTT → [Віддалений шлюз] → Радіо → [Віддалений вузол]
 ```
 
-A gateway node with internet access (Wi-Fi or Ethernet) publishes mesh messages to an MQTT topic. Remote gateways subscribed to the same topic inject those messages into their local mesh.
+Вузол-шлюз із доступом до інтернету (Wi-Fi або Ethernet) публікує повідомлення mesh-мережі в тему MQTT. Віддалені шлюзи, підписані на ту саму тему, передають ці повідомлення у свою локальну mesh-мережу.
 
 ## Налаштування
 
-### Enabling MQTT
+### Увімкнення MQTT
 
-1. Navigate to **Settings → Module configuration → MQTT**.
-2. Turn on **MQTT Enabled**.
-3. Configure the broker connection:
+1. Перейдіть до **Налаштування → Конфігурація модулів → MQTT**.
+2. Увімкніть **MQTT увімкнено**.
+3. Налаштуйте підключення до брокера:
 
-| Setting                 | Опис                                                                                                                                                        | За замовчуванням                                                                                       |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| **Address**             | MQTT broker hostname. Empty means the public broker                                                                                         | mqtt.meshtastic.org                                                    |
-| **Username**            | Broker authentication                                                                                                                                       | meshdev                                                                                                |
-| **Password**            | Broker authentication                                                                                                                                       | large4cats                                                                                             |
-| **Encryption Enabled**  | Publish packets still encrypted with the channel key                                                                                                        | Увімкнено                                                                                              |
-| **JSON Output Enabled** | Shown only for a node on firmware older than 2.8, or while the setting is still on. See [Message Formats](#message-formats) | Disabled                                                                                               |
-| **TLS Enabled**         | Secure connection to broker                                                                                                                                 | Disabled                                                                                               |
-| **Root Topic**          | Base topic for messages. Letters in any script are accepted. An empty field uses the firmware default                       | `msh`, which the node rewrites to `msh/<REGION>` when you set a region while it uses the public broker |
-| **MQTT Client Proxy**   | Relay MQTT through the connected app                                                                                                                        | Disabled                                                                                               |
-| **Map Reporting**       | Report position to public map                                                                                                                               | Disabled                                                                                               |
+| Параметр                    | Опис                                                                                                                                                                                     | За замовчуванням                                                                                                    |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| **Адреса**                  | Ім'я хоста брокера MQTT. Порожнє поле означає публічний брокер                                                                                                           | mqtt.meshtastic.org                                                                 |
+| **Ім'я користувача**        | Автентифікація на брокері                                                                                                                                                                | meshdev                                                                                                             |
+| **Пароль**                  | Автентифікація на брокері                                                                                                                                                                | large4cats                                                                                                          |
+| **Шифрування увімкнено**    | Публікувати пакети зашифрованими ключем каналу                                                                                                                                           | Увімкнено                                                                                                           |
+| **Вивід JSON увімкнено**    | Показується лише для вузла на прошивці старішій за 2.8 або поки параметр усе ще увімкнений. Див. [Формати повідомлень](#message-formats) | Вимкнено                                                                                                            |
+| **TLS увімкнено**           | Захищене з'єднання з брокером                                                                                                                                                            | Вимкнено                                                                                                            |
+| **Коренева тема**           | Базова тема для повідомлень. Приймаються літери будь-якої писемності. Порожнє поле використовує типове значення прошивки                                 | `msh`, яке вузол перезаписує на `msh/<REGION>`, коли ви встановлюєте регіон під час використання публічного брокера |
+| **Клієнтський проксі MQTT** | Ретранслювати MQTT через підключений додаток                                                                                                                                             | Вимкнено                                                                                                            |
+| **Звіти для мапи**          | Передавати позицію на публічну мапу                                                                                                                                                      | Вимкнено                                                                                                            |
 
-A root the node would reject turns the field red and blocks **Save**: spaces or control characters, `+` or `#`, a trailing slash, two slashes in a row, or a last segment of `2`. The field takes at most 31 bytes (æ, ø and å count as two) and ignores typing past that.
+Коренева тема, яку вузол відхилить, підсвічує поле червоним і блокує **Зберегти**: пробіли або керівні символи, `+` або `#`, кінцева похила риска, дві похилі риски поспіль або останній сегмент `2`. Поле приймає щонайбільше 31 байт (символи на кшталт æ, ø і å займають два байти) та ігнорує подальше введення.
 
-### Connection Status and Test Connection
+### Стан підключення та перевірка з'єднання
 
-The top of the MQTT settings screen shows the status of the relay this app runs:
-**Connected**, **Connecting…**, **Reconnecting…**, **Disconnected**, or **Inactive**. It reads
-**Inactive** whenever the app is not relaying, which includes the normal case of a node
-reaching the broker over its own Wi-Fi or Ethernet. The node's own connection to the broker is
-not reported here.
+У верхній частині екрана налаштувань MQTT показано стан ретранслятора, який запускає цей додаток: **Підключено**, **Підключення…**, **Перепідключення…**, **Відключено** або **Неактивно**. Він показує **Неактивно**, коли додаток не виконує ретрансляцію, включно зі звичайним випадком, коли вузол підключається до брокера через власний Wi-Fi або Ethernet. Власне підключення вузла до брокера тут не відображається.
 
-When the broker accepts the connection but refuses a subscription, the status names the refused
-topics and the broker's reason: _Connected, but the broker refused every topic_ when nothing was
-granted, or _Connected, but the broker refused_ followed by the topics when only some were. A
-broker's access-control list is the usual cause.
+Коли брокер приймає з'єднання, але відхиляє підписку, статус вказує відхилені теми та причину від брокера: _Підключено, але брокер відхилив усі теми_, якщо жодну не дозволено, або _Підключено, але брокер відхилив_ із переліком тем, якщо відхилено лише деякі. Зазвичай причиною є список контролю доступу брокера.
 
-**Test connection** probes the broker before you commit the settings to the node, and
-distinguishes the failure modes: the hostname not resolving, the TCP connection being refused,
-TLS failing, the attempt timing out, or the broker rejecting your credentials with a reason.
+**Перевірити з'єднання** тестує брокер перед записом налаштувань на вузол і розрізняє причини збою: не вдається розпізнати ім'я хоста, TCP-з'єднання відхилено, збій TLS, перевищено час очікування або брокер відхилив облікові дані з поясненням.
 
-In the web app, the browser reaches a broker only over WebSocket. With a bare broker address,
-the default `mqtt.meshtastic.org` included, **Test connection** and **Find topics near you** stop
-with "A browser reaches MQTT only over WebSocket. Set the broker address to its wss:// URL.", and
-so does the status once **MQTT Client Proxy** has the app relay; without it the status stays
-**Inactive**. This covers only what the app itself connects to; a node reaching the broker over
-its own Wi-Fi is unaffected.
+У вебдодатку браузер підключається до брокера лише через WebSocket. Зі звичайною адресою брокера, включно зі стандартною `mqtt.meshtastic.org`, функції **Перевірити з'єднання** та **Знайти теми поблизу** зупиняються з повідомленням "Браузер підключається до MQTT лише через WebSocket. Вкажіть адресу брокера як URL wss://.", і те саме показує статус, коли **Клієнтський проксі MQTT** запускає ретрансляцію в додатку; без нього статус залишається **Неактивно**. Це стосується лише підключень самого додатка; на вузол, який виходить на брокер через власний Wi-Fi, це не впливає.
 
-### Find Topics Near You
+### Пошук тем поблизу
 
-The region topic (`msh/US`) carries every gateway in the region. **Find topics near you**, under
-the root topic field, listens to the broker for one minute and lists the narrower roots in use
-around you, with the number of nodes heard on each.
+Регіональна тема (`msh/US`) містить трафік усіх шлюзів регіону. **Знайти теми поблизу** під полем кореневої теми прослуховує брокер протягом однієї хвилини та перелічує вужчі кореневі теми, що використовуються навколо вас, із кількістю почутих вузлів у кожній.
 
-- **Near you** lists the region, then the country when the broker shows it in use (`msh/EU_868/DE`),
-  then your state or province and city, named from the node's position or, failing that, the
-  location of the phone or computer you use. Place names come from that device's geocoder where it has
-  one (Android), which may look them up online; the location itself never reaches the broker. Community roots whose names don't say where they are (`msh/US/DMV`)
-  follow when they serve your area, from a directory the app refreshes from the Meshtastic API.
-- **Active topics** lists every other root heard. Roots under your state or city come first, then
-  roots in neighboring states, then the rest.
-- **Custom topic** takes any root the node accepts: up to 31 bytes (letters like æ, ø and å take
-  two), no trailing slash, no `+` or `#`. Suggestions keep your place's own letters, so
-  a root like `msh/EU_868/NO/Østlandet` is offered and saved as written.
+- **Поблизу вас** показує регіон, потім країну, якщо вона використовується на брокері (`msh/EU_868/DE`), а далі вашу область чи штат і місто за позицією вузла або, за її відсутності, за розташуванням телефону чи комп'ютера. Назви місць надходять від геокодера пристрою там, де він є (Android), який може шукати їх онлайн; саме розташування ніколи не передається брокеру. Далі йдуть теми спільнот, назви яких не вказують місцевість (`msh/US/DMV`), якщо вони обслуговують вашу зону, із каталогу, який додаток оновлює через Meshtastic API.
+- **Активні теми** показує всі інші почуті кореневі теми. Спочатку йдуть теми вашої області чи міста, потім сусідніх областей, а далі решта.
+- **Власна тема** приймає будь-яку кореневу тему, яку підтримує вузол: до 31 байта (літери на кшталт æ, ø і å займають два байти), без кінцевої похилої риски, без `+` або `#`. Підказки зберігають власні літери вашої місцевості, тому тема на кшталт `msh/EU_868/NO/Østlandet` пропонується та зберігається саме в такому вигляді.
 
-The finder only subscribes and publishes nothing. Picking a topic fills in the root topic field,
-and nothing reaches the node until you save. It needs the LoRa region to be set. Without a
-location, or on desktop, it still lists the region and every root it hears.
+Пошук лише підписується й нічого не публікує. Вибір теми заповнює поле кореневої теми, і нічого не надсилається на вузол, доки ви не збережете. Для цього потрібно встановити регіон LoRa. Без координат або на комп'ютері він усе одно показує регіон і всі почуті кореневі теми.
 
-### MQTT Proxy in This App
+### MQTT-проксі в цьому додатку
 
-If your node has no internet access of its own, it can use the app as its MQTT gateway. Turn on **MQTT Enabled** and **MQTT Client Proxy** in the module config. The app then relays MQTT traffic between the node and the broker over your phone's or computer's internet connection.
+Якщо ваш вузол не має власного доступу до інтернету, він може використовувати додаток як свій MQTT-шлюз. Увімкніть **MQTT увімкнено** та **Клієнтський проксі MQTT** у конфігурації модуля. Тоді додаток ретранслюватиме трафік MQTT між вузлом і брокером через інтернет-з'єднання вашого телефону чи комп'ютера.
 
-The **MQTT proxy in this app** toggle at the top of the MQTT settings screen shows whether this relay is running and lets you cut it off (or restart it) immediately, without editing and re-saving the node's MQTT configuration. A root topic containing `+` or `#` stops the relay with **MQTT stopped: the root topic contains + or #. Remove it in MQTT settings.** Remove the character, save the MQTT settings, and turn the relay back on once the node reconnects.
+Перемикач **MQTT-проксі в цьому додатку** у верхній частині екрана налаштувань MQTT показує, чи працює ця ретрансляція, і дозволяє миттєво вимкнути (або перезапустити) її без редагування та повторного збереження конфігурації MQTT вузла. Коренева тема з `+` або `#` зупиняє ретрансляцію з повідомленням **MQTT зупинено: коренева тема містить + або #. Видаліть їх у налаштуваннях MQTT.** Приберіть символ, збережіть налаштування MQTT і знову увімкніть ретрансляцію після перепідключення вузла.
 
-### Default Meshtastic Broker
+### Стандартний брокер Meshtastic
 
-The community maintains a public broker at `mqtt.meshtastic.org`. This is intended for general use and testing.
+Спільнота підтримує публічний брокер за адресою `mqtt.meshtastic.org`. Він призначений для загального використання та тестування.
 
-When this app relays MQTT for the node, connections to that broker always use TLS on port 8883 even if **TLS Enabled** is off. That upgrade is the app's own, and the switch says so. A node that reaches the broker over its own Wi-Fi or Ethernet forces nothing: it uses **TLS Enabled** as stored, so turn it on yourself or the node connects in the clear on port 1883. For any other broker the toggle decides in both cases. A port written in the address, as in `broker.example.com:8884`, is kept; without one, TLS uses port 8883 and plain connections use 1883.
+Коли цей додаток ретранслює MQTT для вузла, підключення до цього брокера завжди використовують TLS на порту 8883, навіть якщо **TLS увімкнено** вимкнено. Це підвищення безпеки виконує сам додаток, і перемикач повідомляє про це. Вузол, який підключається до брокера через власний Wi-Fi або Ethernet, нічого не примушує: він використовує збережене значення **TLS увімкнено**, тому увімкніть його самостійно, інакше вузол підключатиметься без шифрування на порту 1883. Для будь-якого іншого брокера в обох випадках вирішальним є положення перемикача. Порт, зазначений в адресі, як-от `broker.example.com:8884`, зберігається; без нього TLS використовує порт 8883, а звичайні підключення — 1883.
 
-> 🔒 **Privacy:** Messages on the public broker are readable by anyone subscribed. Always use channel encryption for private communications.
+> 🔒 **Приватність:** Повідомлення на публічному брокері може прочитати будь-хто, хто підписався. Завжди використовуйте шифрування каналу для приватного спілкування.
 
-### Private Broker
+### Приватний брокер
 
-For better privacy and control, you can run your own MQTT broker:
+Для кращої приватності й контролю ви можете запустити власний MQTT-брокер:
 
-- Mosquitto (lightweight, open-source)
+- Mosquitto (легковаговий, із відкритим кодом)
 - HiveMQ
 - EMQX
 
-Configure your node to point to your private broker with appropriate credentials.
+Налаштуйте ваш вузол на підключення до приватного брокера з відповідними обліковими даними.
 
-## Map Reporting
+## Звіти для мапи
 
-When **Map Reporting** is on, your node periodically publishes a map report to the broker. The report goes out unencrypted, whatever keys your channels use, and carries your node id, long and short name, approximate location, hardware model, role, firmware version, LoRa region, modem preset, and primary channel name.
+Коли **Звіти для мапи** увімкнено, ваш вузол періодично публікує звіт для мапи на брокер. Звіт надсилається незашифрованим незалежно від ключів ваших каналів і містить ідентифікатор вузла, повну й коротку назви, приблизне розташування, модель обладнання, роль, версію прошивки, регіон LoRa, пресет модему та назву основного каналу.
 
-Turning it on opens a consent card. Turn on **I agree.** and choose a **Map Publish Interval** of one hour or more — the screen will not save until you do. A slider, with no label of its own, sets the position precision from 12 to 15, and the app shows the resulting accuracy as a ± distance, so you can publish an approximate location rather than an exact one.
+Його увімкнення відкриває картку згоди. Увімкніть **Я погоджуюся.** та оберіть **Інтервал публікації на мапі** від однієї години — екран не дозволить зберегти, доки ви цього не зробите. Повзунок без окремого підпису задає точність позиції від 12 до 15, а додаток показує отриману точність як відстань ±, щоб ви могли публікувати приблизне розташування замість точного.
 
-Reports appear at [meshmap.net](https://meshmap.net) and similar community map services.
+Звіти з'являються на [meshmap.net](https://meshmap.net) та подібних сервісах мап спільноти.
 
-> 🔒 **Privacy:** A map report is readable by anyone subscribed to the broker. Leave **Map Reporting** off if you do not want your approximate location published.
+> 🔒 **Приватність:** Звіт для мапи може прочитати кожен, хто підписався на брокер. Залиште **Звіти для мапи** вимкненим, якщо не хочете публікувати своє приблизне розташування.
 
-## Uplink vs Downlink
+## Uplink та Downlink
 
-| Direction    | Опис                             |
-| ------------ | -------------------------------- |
-| **Uplink**   | Messages from mesh → MQTT broker |
-| **Downlink** | Messages from MQTT broker → mesh |
+| Напрямок     | Опис                                        |
+| ------------ | ------------------------------------------- |
+| **Uplink**   | Повідомлення з mesh-мережі → на MQTT-брокер |
+| **Downlink** | Повідомлення з MQTT-брокера → у mesh-мережу |
 
-Uplink and downlink are per-channel settings, not MQTT module settings. Open **Settings → Channels**, tap the channel, and use **MQTT Uplink Enabled** and **MQTT Downlink Enabled**. Every channel you want bridged out needs uplink on, and every channel you want MQTT traffic injected into needs downlink on.
+Uplink і downlink налаштовуються для кожного каналу окремо, а не в модулі MQTT. Відкрийте **Налаштування → Канали**, торкніться каналу та скористайтеся **MQTT Uplink увімкнено** і **MQTT Downlink увімкнено**. Для кожного каналу, який потрібно передавати назовні, увімкніть uplink, а для кожного каналу, куди має потрапляти трафік з MQTT, увімкніть downlink.
 
-## Message Formats
+## Формати повідомлень
 
-Gateways publish packets as binary Meshtastic protobufs on the `/2/e/` topic, which is what node-to-node mesh bridging uses.
+Шлюзи публікують пакети як бінарні protobuf Meshtastic у темі `/2/e/`, яку використовує міжвузловий міст mesh-мережі.
 
-Firmware 2.7 and older can also publish human-readable JSON on the `/2/json/` topic for consumers outside the mesh, such as dashboards and home automation, when `json_enabled` is on. Firmware 2.8 removed JSON support and ignores the field. The app shows **JSON Output Enabled** only for a node on older firmware, or while the setting is still on, and while it is on the app's own MQTT proxy also subscribes to the `/2/json/` topic and decodes those payloads.
+Прошивка 2.7 і старіша також може публікувати зручний для читання JSON у темі `/2/json/` для споживачів поза mesh-мережею, таких як панелі моніторингу та розумний дім, коли увімкнено `json_enabled`. У прошивці 2.8 підтримку JSON видалено, і це поле ігнорується. Додаток показує **Вивід JSON увімкнено** лише для вузла на старішій прошивці або поки параметр усе ще увімкнений; доки він увімкнений, власний MQTT-проксі додатка також підписується на тему `/2/json/` і декодує ці корисні навантаження.
 
-## Encryption & Privacy
+## Шифрування та приватність
 
-Understanding the layered encryption model:
+Як працює багаторівнева модель шифрування:
 
-1. **Channel encryption** happens on the mesh _before_ MQTT. If your channel has a PSK, the MQTT payload is already encrypted — the broker and any subscribers see only the ciphertext.
-2. **Encryption Enabled** (the module setting) decides which copy of the packet the gateway publishes — it is not an extra layer. Leave it on and the broker receives the packet still encrypted with your channel key. Turn it off and the gateway publishes the decrypted packet, so anyone subscribed to the topic reads your messages in the clear. Turn it off only when you own the broker and want plain payloads for a dashboard.
-3. **TLS** encrypts the TCP connection to the broker itself, preventing network-level eavesdropping.
+1. **Шифрування каналу** відбувається в mesh-мережі _до_ MQTT. Якщо ваш канал має PSK, корисне навантаження MQTT уже зашифроване — брокер і всі підписники бачать лише шифротекст.
+2. **Шифрування увімкнено** (налаштування модуля) визначає, яку копію пакета публікує шлюз — це не додатковий шар. Залиште його увімкненим, і брокер отримуватиме пакет зашифрованим ключем вашого каналу. Вимкніть його, і шлюз публікуватиме розшифрований пакет, тож будь-хто, хто підписався на тему, читатиме ваші повідомлення відкритим текстом. Вимикайте це лише тоді, коли ви володієте брокером і потребуєте відкритих даних для панелі моніторингу.
+3. **TLS** шифрує саме TCP-з'єднання з брокером, запобігаючи прослуховуванню на рівні мережі.
 
-> 🔒 **Security:** The default public channel has a well-known key. Messages on the default channel sent via MQTT are effectively **unencrypted** — anyone can decode them. Always use a custom PSK for private communications.
+> 🔒 **Безпека:** Стандартний публічний канал має загальновідомий ключ. Повідомлення на стандартному каналі, надіслані через MQTT, фактично є **незашифрованими** — їх може декодувати кожен. Завжди використовуйте власний PSK для приватного спілкування.
 
-## Best Practices
+## Найкращі практики
 
-- Use channel-level encryption (PSK) on channels that bridge to MQTT
-- Don't enable MQTT on a node with no internet access of its own unless **MQTT Client Proxy** is on (the node queues messages it can't send and wastes memory)
-- Use a private broker for sensitive deployments
-- Be mindful of airtime when downlinking messages from busy MQTT topics — every downlinked message consumes radio airtime on your local mesh
-- Consider enabling uplink-only if you only need to monitor your mesh remotely without injecting messages back
+- Використовуйте шифрування на рівні каналу (PSK) для каналів, які підключено до MQTT
+- Не вмикайте MQTT на вузлі без власного доступу до інтернету, якщо не увімкнено **Клієнтський проксі MQTT** (вузол ставить у чергу повідомлення, які не може надіслати, і марнує пам'ять)
+- Використовуйте приватний брокер для чутливих розгортань
+- Зважайте на ефірний час під час downlink-передачі повідомлень із завантажених тем MQTT — кожне таке повідомлення споживає радіоефір вашої локальної mesh-мережі
+- Розгляньте увімкнення лише uplink, якщо вам потрібно лише віддалено моніторити mesh-мережу без передачі повідомлень назад
 
-## Troubleshooting
+## Усунення несправностей
 
-### MQTT Not Connecting
+### MQTT не підключається
 
-- **Check Wi-Fi** — the gateway node must have an active internet connection (Wi-Fi or Ethernet). MQTT does not work over the LoRa radio link itself.
-- **Verify credentials** — with incorrect credentials, most brokers fail silently — double-check for trailing spaces.
-- **Firewall** — port 1883 (MQTT) or 8883 (MQTT over TLS) must be reachable. Some networks allow only web traffic (ports 80 and 443).
-- **DNS resolution** — if using a custom broker hostname, verify the node can resolve it. Try the broker's IP address directly.
+- **Перевірте Wi-Fi** — вузол-шлюз має мати активне інтернет-з'єднання (Wi-Fi або Ethernet). MQTT не працює безпосередньо через радіоканал LoRa.
+- **Перевірте облікові дані** — із неправильними обліковими даними більшість брокерів тихо завершують з'єднання — перевірте відсутність зайвих пробілів наприкінці.
+- **Брандмауер** — порт 1883 (MQTT) або 8883 (MQTT через TLS) має бути доступним. Деякі мережі дозволяють лише вебтрафік (порти 80 і 443).
+- **Розпізнавання DNS** — якщо використовується власне ім'я хоста брокера, переконайтеся, що вузол може його розпізнати. Спробуйте вказати IP-адресу брокера напряму.
 
-### Messages Not Bridging
+### Повідомлення не передаються через міст
 
-- **Check uplink/downlink settings** — if only uplink is enabled, messages flow from mesh to MQTT but not back. Enable downlink on the receiving gateway.
-- **Channel mismatch** — both gateways must share the same channel with the same PSK. A mismatch means messages are encrypted with different keys and appear as garbage.
-- **Topic mismatch** — both gateways must use exactly the same root topic. On the public broker, setting a region rewrites a default root to `msh/<REGION>` (for example `msh/US`), so gateways in different regions do not meet until you give both the same explicit root. Firmware 2.8.0 and older also rewrite a root starting with `msh` on a private broker.
-- **Ignore MQTT is on** — in a region with a duty-cycle limit, the node turns on **Ignore MQTT** (LoRa config, **Advanced**) when you set the region, and then drops every packet that reached it via MQTT. Turn it off on the receiving nodes, not only on the gateway.
-- **OK to MQTT is off** — on a public broker a gateway uplinks other nodes' packets only when the sending node has **OK to MQTT** (LoRa config, **Advanced**) on. Your own traffic bridges either way; your neighbors' does not until they opt in.
+- **Перевірте налаштування uplink/downlink** — якщо увімкнено лише uplink, повідомлення йдуть із mesh-мережі в MQTT, але не назад. Увімкніть downlink на приймальному шлюзі.
+- **Невідповідність каналу** — обидва шлюзи мають використовувати той самий канал з однаковим PSK. Невідповідність означає, що повідомлення шифруються різними ключами й виглядають як сміття.
+- **Невідповідність теми** — обидва шлюзи повинні використовувати однакову кореневу тему. На публічному брокері встановлення регіону перезаписує стандартну кореневу тему на `msh/<REGION>` (наприклад, `msh/US`), тому шлюзи в різних регіонах не бачитимуть один одного, доки ви не задасте обом однакову явну кореневу тему. Прошивка 2.8.0 і старіша також перезаписує кореневу тему, що починається з `msh`, на приватному брокері.
+- **Увімкнено «Ігнорувати MQTT»** — у регіоні з обмеженням робочого циклу вузол вмикає **Ігнорувати MQTT** (Конфігурація LoRa, **Розширені**) під час вибору регіону й після цього відкидає кожен пакет, що надійшов через MQTT. Вимкніть це на приймальних вузлах, а не лише на шлюзі.
+- **Вимкнено «Дозволити MQTT»** — на публічному брокері шлюз передає в uplink пакети інших вузлів лише тоді, коли на вузлі-відправнику увімкнено **Дозволити MQTT** (Конфігурація LoRa, **Розширені**). Ваш власний трафік передається в будь-якому разі; трафік сусідів — ні, доки вони самі це не дозволять.
 
-## Related Topics
+## Пов'язані теми
 
-- [Settings — Modules & Admin](settings-module-admin) — MQTT module configuration reference
-- [Messages & Channels](messages-and-channels) — channel encryption and PSK setup
-- [MQTT integration guide](https://meshtastic.org/docs/software/integrations/mqtt) — detailed MQTT documentation on meshtastic.org
+- [Налаштування — Модулі та адміністрування](settings-module-admin) — довідник конфігурації модуля MQTT
+- [Повідомлення та канали](messages-and-channels) — шифрування каналів і налаштування PSK
+- [Посібник з інтеграції MQTT](https://meshtastic.org/docs/software/integrations/mqtt) — докладна документація MQTT на meshtastic.org

@@ -1543,6 +1543,7 @@
     <string name="show_precision_circle">Näytä tarkkuuspiirit</string>
     <string name="show_translation">Näytä käännös</string>
     <string name="show_waypoints">Näytä reittipisteet</string>
+    <!-- SHOWCASE -->
     <string name="shutdown">Sammuta</string>
     <string name="shutdown_node_name">Laite: %1$s</string>
     <string name="shutdown_warning">⚠️ Tämä SAMMUTTAA laitteen. Saat laitteen takaisin toimintaan kytkemällä virran päälle.</string>
@@ -1828,6 +1829,7 @@
     <string name="xr_link_clear">Tyhjennä</string>
     <string name="xr_node_details">Radion tiedot</string>
     <string name="xr_terrain_layer_elevation">Korkeus</string>
+    <string name="xr_terrain_links">Linkit</string>
     <string name="you">Sinä</string>
     <string name="zoom_in">Suurenna</string>
     <string name="zoom_out">Pienennä</string>

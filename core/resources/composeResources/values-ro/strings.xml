@@ -835,6 +835,7 @@
     <string name="show_password">Afișați parola</string>
     <string name="show_precision_circle">Arată cercuri de precizie</string>
     <string name="show_waypoints">Arată repere</string>
+    <!-- SHOWCASE -->
     <string name="shutdown">Oprire</string>
     <string name="shutdown_node_name">Nod: %1$s</string>
     <string name="shutdown_warning">⚠️ Aceasta va OPRI nodul. Pentru a-l repune în funcțiune, va fi necesară o intervenție fizică.</string>

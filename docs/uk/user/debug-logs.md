@@ -1,78 +1,78 @@
 ---
-title: Debug Logs
+title: Журнали налагодження
 parent: Посібник користувача
 nav_order: 22
 last_updated: 2026-11-15
-description: View and export the app's own debug logs from inside the app, and attach a capture to a GitHub issue to help diagnose bugs — no adb required.
+description: Переглядайте та експортуйте власні журнали налагодження безпосередньо з додатка й прикріплюйте їх до звіту на GitHub для діагностики помилок — без потреби в adb.
 aliases:
-  - debug-logs
+  - журнали налагодження
   - logcat
   - app-logs
-  - bug-report
+  - звіт про помилку
 ---
 
-# Debug Logs
+# Журнали налагодження
 
-When something misbehaves, the app's debug logs are the single most useful thing you can attach to a bug report. Meshtastic can capture them **for you, from inside the app** — you don't need `adb` or any desktop tooling to collect them.
+Коли щось працює неправильно, журнали налагодження додатка — найкорисніше, що ви можете прикріпити до звіту про помилку. Meshtastic може зібрати їх **за вас просто всередині додатка** — вам не потрібен `adb` або будь-які настільні інструменти.
 
-Open the **Debug Panel** from **Settings → Advanced → Debug Panel**.
+Відкрийте **Панель налагодження** через **Налаштування → Розширені → Панель налагодження**.
 
-If you're filing an issue, export your logs (see [Exporting](#exporting)) and attach the `.txt` file to your report on the [Meshtastic-Android issue tracker](https://github.com/meshtastic/Meshtastic-Android/issues). A log capture that covers the moment the problem happened turns "it doesn't work" into something a developer can actually track down.
+Якщо ви створюєте звіт про проблему, експортуйте журнали (див. [Експорт](#exporting)) і прикріпіть файл `.txt` до вашого звіту в [трекері проблем Meshtastic-Android](https://github.com/meshtastic/Meshtastic-Android/issues). Запис журналу, що охоплює момент виникнення проблеми, перетворює "воно не працює" на дані, які розробник справді може дослідити.
 
-## The two tabs
+## Дві вкладки
 
-The Debug Panel has three tabs:
+Панель налагодження має три вкладки:
 
-- **Packets** — the decoded mesh traffic your node has sent and received (protocol-level messages). Useful for diagnosing mesh and routing behavior.
-- **App logs** — the app's own diagnostic log (Android _logcat_), including warnings, errors, and stack traces from the app itself. This is usually what a bug report needs.
-- **Mirror** — a live view of the connected node's screen with remote controls; see [Mirror](#mirror).
+- **Пакети** — декодований трафік mesh-мережі, надісланий і отриманий вашим вузлом (повідомлення рівня протоколу). Корисно для діагностики роботи mesh-мережі та маршрутизації.
+- **Журнали додатка** — власний діагностичний журнал додатка (Android _logcat_), включно з попередженнями, помилками та трасами стеку самого додатка. Зазвичай саме це потрібно для звіту про помилку.
+- **Дзеркало** — перегляд екрана підключеного вузла в реальному часі з віддаленим керуванням; див. [Дзеркало](#mirror).
 
-The **Packets** and **App logs** tabs each have their own **export** button and produce their own file, so you can grab whichever is relevant — or both.
+Вкладки **Пакети** та **Журнали додатка** мають окремі кнопки **експорту** й створюють окремі файли, тож ви можете зберегти потрібний — або обидва.
 
-## Viewing packets
+## Перегляд пакетів
 
-The **Packets** tab lists each logged packet; tap one to expand it, including its decoded payload where there is one.
+Вкладка **Пакети** показує кожен записаний пакет; торкніться будь-якого, щоб розгорнути його, включно з декодованим вмістом за наявності.
 
-- **Search** — type in **Search in logs…** to highlight matches, and step between them with the arrows.
-- **Filters** — add your own text filters, or pick from **Preset Filters**: your own node ID, the broadcast address `!ffffffff`, `decoded`, today's date, and each port name. The match toggle switches between matching any filter and matching all of them.
-- **Settings** — the gear icon shows **Store mesh logs**, which turns writing packets to the log on or off, and **MeshLog retention period**, from one hour to a year, or **Never delete logs**.
-- **Clear Logs** — the delete icon removes every stored packet, after you confirm.
+- **Пошук** — введіть запит у полі **Пошук у журналах…**, щоб підсвітити збіги, і переходьте між ними стрілками.
+- **Фільтри** — додайте власні текстові фільтри або оберіть із **Готових фільтрів**: ваш власний ID вузла, широкомовну адресу `!ffffffff`, `decoded`, сьогоднішню дату та кожну назву порту. Перемикач відповідності перемикає між збігом із будь-яким фільтром і збігом з усіма ними.
+- **Налаштування** — піктограма шестірні відкриває **Зберігати журнали mesh-мережі**, що вмикає чи вимикає запис пакетів у журнал, і **Термін зберігання MeshLog** — від однієї години до року або **Ніколи не видаляти журнали**.
+- **Очистити журнали** — піктограма видалення прибирає всі збережені пакети після вашого підтвердження.
 
-## Viewing app logs
+## Перегляд журналів додатка
 
-The **App logs** tab shows the most recent log lines from **this app only** — never other apps on your phone.
+Вкладка **Журнали додатка** показує останні рядки журналу **лише цього додатка** — ніколи інших додатків на вашому телефоні.
 
-- **Search** — type in the search box to filter to matching lines.
-- **Level filter** — the **V / D / I / W / E** chips toggle Verbose, Debug, Info, Warn, and Error lines. Tap a level to hide it; tap again to bring it back. Fatal lines are always shown.
-- **Refresh** — the refresh icon re-reads the latest logs.
+- **Пошук** — введіть запит у полі пошуку, щоб відфільтрувати відповідні рядки.
+- **Фільтр рівнів** — мітки **V / D / I / W / E** перемикають рядки Verbose, Debug, Info, Warn і Error. Торкніться рівня, щоб приховати його; торкніться знову, щоб повернути. Рядки Fatal відображаються завжди.
+- **Оновити** — піктограма оновлення повторно зчитує найновіші журнали.
 
-Error and warning lines are tinted so problems stand out.
+Рядки помилок і попереджень підсвічуються кольором, щоб проблеми одразу впадали в око.
 
-## Mirror
+## Дзеркало
 
-The **Mirror** tab shows the screen of the connected node. It reads **Not connected to a device.** with no connection, and **Screen mirroring needs newer firmware** when the node does not report a display; the D-pad still sends keys in that case.
+Вкладка **Дзеркало** показує екран підключеного вузла. Вона відображає **Не підключено до пристрою.** за відсутності з'єднання та **Для дзеркалювання екрана потрібна новіша прошивка**, коли вузол не повідомляє про дисплей; хрестовина в такому разі все одно надсилає натискання клавіш.
 
-- **Mirror off / Mirroring** — the switch streams the screen continuously, and **Refresh** fetches one frame. On an e-ink display prefer **Refresh**, since the screen updates slowly.
-- **D-pad** — arrow keys, **OK**, and **Back** press the node's buttons.
-- **Keyboard** — the **Keyboard** chip captures keys: arrows navigate, Enter is OK, Esc is back, and typed text reaches the node. On a node without a touch panel, tapping the mirrored screen toggles it too. On a touch-capable node, a tap or touch & hold on the image sends a touch, and a swipe sends one direction.
+- **Дзеркало вимкнено / Дзеркалювання** — перемикач безперервно транслює екран, а **Оновити** отримує один кадр. На дисплеї e-ink краще використовувати **Оновити**, оскільки екран оновлюється повільно.
+- **Хрестовина** — клавіші зі стрілками, **OK** і **Назад** натискають кнопки вузла.
+- **Клавіатура** — мітка **Клавіатура** перехоплює клавіші: стрілки здійснюють навігацію, Enter — це OK, Esc — назад, а введений текст передається на вузол. На вузлі без сенсорної панелі торкання віддзеркаленого екрана також перемикає цей режим. На вузлі із сенсорним екраном торкання або утримання зображення надсилає дотик, а проведення — один напрямок.
 
-Mirroring stops when you leave the tab, and the controls are off on a managed node.
+Дзеркалювання зупиняється, коли ви залишаєте вкладку, а елементи керування вимкнені на керованому вузлі.
 
-Mirroring needs firmware newer than 2.8.2 on a node running BaseUI. InkHUD nodes can't be mirrored, and Meshtastic UI (MUI) nodes only on firmware built with MUI mirroring, which no release enables, and only on boards that can also run BaseUI. An MUI node streams to one connection at a time, so a second app gets no picture until the first stops.
+Для дзеркалювання потрібна прошивка новіша за 2.8.2 на вузлі з BaseUI. Вузли з InkHUD не можна дзеркалювати, а вузли з Meshtastic UI (MUI) — лише на прошивці, зібраній із підтримкою дзеркалювання MUI, якої немає в жодному релізі, і лише на платах, які також підтримують BaseUI. Вузол із MUI транслює зображення лише для одного підключення за раз, тому другий додаток не отримає картинку, доки перший не зупиниться.
 
-## Exporting
+## Експорт
 
-Tap the **download** icon to save the current logs to a file. The app first shows a warning about what the file contains — confirm it, then choose where the file goes through the system file picker. The file is named with a timestamp (for example `meshtastic_logcat_20260701_143312.txt`) so repeated exports never overwrite each other. The same warning guards the **Packets** tab export.
+Торкніться піктограми **завантаження**, щоб зберегти поточні журнали у файл. Додаток спочатку покаже попередження про вміст файлу — підтвердьте його, а потім оберіть місце збереження через системний вибір файлів. Файл отримує назву з міткою часу (наприклад, `meshtastic_logcat_20260701_143312.txt`), щоб повторні експорти ніколи не перезаписували один одного. Те саме попередження захищає експорт на вкладці **Пакети**.
 
-Attach that file to your GitHub issue.
+Прикріпіть цей файл до вашого звіту на GitHub.
 
-> 🔒 **Privacy:** Exports automatically **redact** private keys, admin keys, session passkeys, and channel PSKs, and suppress raw packet bytes. Everything else stays — the file can contain your message text, precise locations, and node details. Read it before sharing it publicly, and share privately if you have any doubt.
+> 🔒 **Приватність:** Під час експорту автоматично **вилучаються** закриті ключі, ключі адміністратора, парольні ключі сесій та PSK каналів, а також приховуються сирі байти пакетів. Усе інше залишається — файл може містити текст ваших повідомлень, точні координати та деталі вузлів. Перегляньте його перед публічним поширенням і надішліть приватно, якщо маєте будь-які сумніви.
 
-## Desktop
+## Настільний додаток
 
-The desktop app has no system logcat, so the **App logs** tab shows the app's own captured log output instead. Search, filtering, and export work the same way. Release builds capture Info, Warn, and Error lines; Verbose and Debug lines appear only in development builds.
+Настільний додаток не має системного logcat, тому вкладка **Журнали додатка** натомість показує власний перехоплений вивід журналу додатка. Пошук, фільтрація та експорт працюють так само. Релізні збірки записують рядки Info, Warn і Error; рядки Verbose і Debug з'являються лише у збірках для розробки.
 
-## Related Topics
+## Пов'язані теми
 
-- [Help & In-App Docs](help-and-docs) — reading this documentation offline inside the app
-- [Connections](connections) — if the problem is getting connected to your node in the first place
+- [Довідка та документація в додатку](help-and-docs) — читання цієї документації офлайн усередині додатка
+- [Підключення](connections) — якщо проблема полягає в самому підключенні до вашого вузла

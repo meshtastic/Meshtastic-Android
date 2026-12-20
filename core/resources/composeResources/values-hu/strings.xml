@@ -656,6 +656,7 @@
     <string name="show_password">Jelszó megjelenítése</string>
     <string name="show_precision_circle">Pontossági körök megjelenítése</string>
     <string name="show_waypoints">Útvonalpontok megjelenítése</string>
+    <!-- SHOWCASE -->
     <string name="shutdown">Leállítás</string>
     <string name="shutdown_node_name">Csomópont: %1$s</string>
     <string name="shutdown_warning">⚠️ Ez LEÁLLÍTJA a csomópontot. Újraindításhoz fizikai beavatkozás szükséges.</string>

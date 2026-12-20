@@ -1017,6 +1017,7 @@
     <string name="show_precision_circle">Visa precisionscirklar</string>
     <string name="show_translation">Visa översättning</string>
     <string name="show_waypoints">Visa brytpunkter</string>
+    <!-- SHOWCASE -->
     <string name="shutdown">Stäng av</string>
     <string name="shutdown_node_name">Nod: %1$s</string>
     <string name="shutdown_warning">⚠️ Detta kommer STÄNGA AV noden. Fysisk interaktion kommer att krävas för att slå på den.</string>

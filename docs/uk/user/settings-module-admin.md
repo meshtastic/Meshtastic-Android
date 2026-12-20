@@ -1,411 +1,411 @@
 ---
-title: Settings — Modules & Admin
-parent: User Guide
+title: Налаштування — Модулі й адміністрування
+parent: Посібник користувача
 nav_order: 8
 last_updated: 2026-12-18
-description: Configure optional feature modules (MQTT, telemetry, canned messages, TAK, and more) and perform device administration.
+description: Налаштовуйте додаткові модулі функцій (MQTT, телеметрію, шаблонні повідомлення, TAK тощо) та виконуйте адміністрування пристрою.
 aliases:
   - modules
   - module-config
   - administration
 ---
 
-# Settings — Modules & Admin
+# Налаштування — Модулі й адміністрування
 
-Configure optional feature modules and perform device administration. Modules extend Meshtastic with specialized capabilities — each can be independently enabled or disabled.
+Налаштовуйте додаткові модулі функцій і виконуйте адміністрування пристрою. Модулі розширюють Meshtastic спеціалізованими можливостями — кожен із них можна вмикати або вимикати незалежно.
 
-Enable only the modules you use. Disabling unused modules reduces airtime, saves battery, and simplifies your configuration. A module you expect can be missing for three reasons: your node's role doesn't enable it, your firmware is older than the release that added it, or the firmware build excludes it for this hardware.
+Умикайте лише ті модулі, якими користуєтеся. Вимкнення невикористовуваних модулів зменшує навантаження на ефір, економить заряд акумулятора та спрощує налаштування. Очікуваний модуль може бути відсутнім із трьох причин: роль вашого вузла не активує його, ваша прошивка старіша за випуск, у якому його додали, або збірка прошивки виключає його для цього обладнання.
 
-Module settings use a card-based layout with toggle switches, dropdowns, text fields, and sliders:
+Налаштування модулів використовують макет із картками, перемикачами, розкривними списками, текстовими полями та повзунками:
 
-![A toggle setting in the on position](../../assets/screenshots/settings_switch.png)
+![Перемикач налаштування в увімкненому положенні](../../assets/screenshots/settings_switch.png)
 
-![A dropdown setting, expanded to show its list of options](../../assets/screenshots/settings_dropdown.png)
+![Розкривний список налаштування у розгорнутому вигляді з переліком параметрів](../../assets/screenshots/settings_dropdown.png)
 
-![A text field setting with a value entered](../../assets/screenshots/settings_text_field.png)
+![Текстове поле налаштування із введеним значенням](../../assets/screenshots/settings_text_field.png)
 
-![A module settings card with its title and grouped controls](../../assets/screenshots/settings_titled_card.png)
+![Картка налаштувань модуля із заголовком і згрупованими елементами керування](../../assets/screenshots/settings_titled_card.png)
 
 ## Налаштування модуля
 
-Every module lives under **Settings → Module configuration**.
+Усі модулі розміщено в розділі **Налаштування → Налаштування модулів**.
 
-Saving a module screen restarts the node: the button reads **Save & restart**, and the node is unreachable for a few seconds afterwards. External Notification and Mesh Beacon are the exceptions: their button reads **Save**. External Notification may still restart the node for some changes, while a Mesh Beacon change applies without a restart.
+Збереження екрана модуля перезавантажує вузол: кнопка має підпис **Зберегти й перезавантажити**, і вузол буде недоступний протягом кількох секунд після цього. Винятками є модулі «Зовнішні сповіщення» та «Маяк mesh-мережі»: їхня кнопка має підпис **Зберегти**. «Зовнішні сповіщення» все ж можуть перезавантажити вузол після деяких змін, тоді як зміни модуля «Маяк mesh-мережі» застосовуються без перезавантаження.
 
-### MQTT module
+### Модуль MQTT
 
-Bridges mesh messages to and from an MQTT broker for internet connectivity. This is how you extend your mesh beyond LoRa range or integrate with home automation systems.
+Забезпечує міст повідомлень mesh-мережі до брокера MQTT та від нього для підключення до інтернету. Це дає змогу розширити mesh-мережу за межі дальності LoRa або інтегруватися із системами розумного дому.
 
-| Setting                      | Опис                                                                                                                                                                                                                                                                             | За замовчуванням      |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| Адреса                       | MQTT broker address                                                                                                                                                                                                                                                              | `mqtt.meshtastic.org` |
-| Шифрування увімкнено         | Publish packets still encrypted with the channel key                                                                                                                                                                                                                             | On                    |
-| JSON Output Enabled          | Publish and consume MQTT messages as JSON. Shown only for a node on firmware older than 2.8, which removed JSON support, or while the setting is still on                                                                                        | Off                   |
-| Map Reporting                | Publish position to the public map — see the map reporting card that follows                                                                                                                                                                                                     | Off                   |
-| Проксі для клієнта увімкнуто | Let the connected app carry the node's MQTT traffic, instead of the node reaching the broker itself                                                                                                                                                                              | Off                   |
-| MQTT увімкнений              | Turn the MQTT bridge on                                                                                                                                                                                                                                                          | Off                   |
-| MQTT proxy in this app       | The app-side half of **MQTT Client Proxy**: whether this app acts as that relay. It shows whether the relay is running, and can be turned on only while **MQTT Enabled** and **MQTT Client Proxy** are both on. See [MQTT](mqtt) | —                     |
-| Пароль                       | Authentication password                                                                                                                                                                                                                                                          | The public broker's   |
-| Кореневий чат                | Base MQTT topic path                                                                                                                                                                                                                                                             | `msh`                 |
-| TLS Enabled                  | Use a secure connection                                                                                                                                                                                                                                                          | Off                   |
-| Ім'я користувача             | Authentication username                                                                                                                                                                                                                                                          | The public broker's   |
+| Параметр                     | Опис                                                                                                                                                                                                                                                                                                                                   | За замовчуванням        |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| Адреса                       | Адреса брокера MQTT                                                                                                                                                                                                                                                                                                                    | `mqtt.meshtastic.org`   |
+| Шифрування увімкнено         | Публікувати пакети зашифрованими ключем каналу                                                                                                                                                                                                                                                                                         | Увімкнено               |
+| Вивід JSON увімкнено         | Публікувати й приймати повідомлення MQTT у форматі JSON. Відображається лише для вузла з прошивкою старішою за 2.8, у якій підтримку JSON видалено, або поки параметр усе ще ввімкнено                                                                                                                 | Вимкнено                |
+| Звіти для мапи               | Публікувати позицію на публічній карті — див. картку звітування на карту нижче                                                                                                                                                                                                                                         | Вимкнено                |
+| Проксі для клієнта увімкнуто | Дозволити підключеному додатку передавати MQTT-трафік вузла замість прямого звернення вузла до брокера                                                                                                                                                                                                                                 | Вимкнено                |
+| MQTT увімкнений              | Увімкнути міст MQTT                                                                                                                                                                                                                                                                                                                    | Вимкнено                |
+| MQTT-проксі в цьому додатку  | Частина функції **Клієнтський проксі MQTT** на боці додатка: чи виступає цей додаток ретранслятором. Показує, чи запущено ретранслятор, і може бути ввімкнена лише тоді, коли одночасно ввімкнено **MQTT увімкнено** та **Клієнтський проксі MQTT**. Див. [MQTT](mqtt) | —                       |
+| Пароль                       | Пароль автентифікації                                                                                                                                                                                                                                                                                                                  | Дані публічного брокера |
+| Кореневий чат                | Базовий шлях теми MQTT                                                                                                                                                                                                                                                                                                                 | `msh`                   |
+| TLS увімкнено                | Використовувати захищене з'єднання                                                                                                                                                                                                                                                                                                     | Вимкнено                |
+| Ім'я користувача             | Ім'я користувача для автентифікації                                                                                                                                                                                                                                                                                                    | Дані публічного брокера |
 
-Turning **Map Reporting** on reveals a consent card headed _Consent to Share Unencrypted Node Data
-via MQTT_, with an **I agree.** switch under it. The rest of the card doesn't exist on screen
-until you agree:
+Увімкнення параметра **Звітування на карту** відкриває картку згоди із заголовком _Згода на передавання незашифрованих даних вузла
+через MQTT_ та перемикачем **Я погоджуюся.** під ним. Решта картки не з'являється на екрані,
+доки ви не погодитеся:
 
-| Setting                     | Опис                                                                                                                                                                                     |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Погоджуюся. | Explicit consent to transmit your node data, including an approximate position, unencrypted. Map reporting doesn't start without it                                      |
-| Map Publish Interval        | How often to report. A dropdown of fixed intervals from 1 hour to 72 hours — nothing shorter is offered                                                                  |
-| Precision slider            | The slider has no label of its own. It sets how coarsely your position is published, from 12 to 15; the line beneath reads _±_ the resulting distance, in your own units |
+| Параметр                    | Опис                                                                                                                                                                                            |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Погоджуюся. | Явна згода на передавання даних вашого вузла, включно з приблизною позицією, без шифрування. Без неї звітування на карту не запускається                                        |
+| Інтервал публікації на мапі | Як часто надсилати звіти. Розкривний список фіксованих інтервалів від 1 години до 72 годин — коротших інтервалів не пропонується                                                |
+| Повзунок точності           | Повзунок не має власного підпису. Він задає, наскільки грубо публікується ваша позиція, від 12 до 15; рядок під ним показує _±_ отриманої відстані у ваших одиницях вимірювання |
 
-See [MQTT](mqtt) for a detailed usage guide including encryption, privacy, and broker setup.
+Див. [MQTT](mqtt) для детального посібника з використання, включно з шифруванням, приватністю та налаштуванням брокера.
 
-### Serial module
+### Модуль послідовного порту
 
-Enables serial port communication for external device integrations (GPS modules, sensors, or custom hardware). When enabled, the node's serial port can send and receive protobuf or text data, allowing external microcontrollers or computers to interact with the mesh.
+Умикає зв'язок через послідовний порт для інтеграції із зовнішніми пристроями (GPS-модулями, датчиками або власним обладнанням). Коли модуль увімкнено, послідовний порт вузла може надсилати й отримувати дані protobuf або текст, дозволяючи зовнішнім мікроконтролерам чи комп'ютерам взаємодіяти з mesh-мережею.
 
-| Setting                                                                                          | Опис                                                                                                                                                                                                                                | За замовчуванням |
-| ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Швидкість послідовного порту                                                                     | Port speed, from **110 Baud** to **921600 Baud**                                                                                                                                                                                    | За замовчуванням |
-| Відлуння активоване                                                                              | Echo packets you send back over the serial port                                                                                                                                                                                     | Off              |
-| Послідовний режим                                                                                | Which protocol the port speaks: **Default**, **Simple**, **Protobufs**, **Text Message**, **NMEA Positions**, or **CalTopo**, plus `WS85`, `VE_DIRECT`, `MS_CONFIG`, `LOG` and `LOGTEXT` under their firmware names | За замовчуванням |
-| Override Console Serial Port                                                                     | Take over the port the debug console normally uses                                                                                                                                                                                  | Off              |
-| Receive data (rxd) GPIO pin / Transmit data (txd) GPIO pin | GPIO pins for the serial connection                                                                                                                                                                                                 | 0                |
-| Послідовний порт увімкнено                                                                       | Turn serial communication on                                                                                                                                                                                                        | Off              |
-| Таймаут                                                                                          | How long to wait before treating received data as a complete packet. 0 uses 250 ms                                                                                                                                  | 0                |
+| Параметр                                                                                                        | Опис                                                                                                                                                                                                                                         | За замовчуванням |
+| --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Швидкість послідовного порту                                                                                    | Швидкість порту, від **110 бод** до **921600 бод**                                                                                                                                                                                           | За замовчуванням |
+| Відлуння активоване                                                                                             | Повторювати надіслані вами пакети назад через послідовний порт                                                                                                                                                                               | Вимкнено         |
+| Послідовний режим                                                                                               | Яким протоколом працює порт: **Типовий**, **Простий**, **Protobufs**, **Текстове повідомлення**, **Позиції NMEA** або **CalTopo**, а також `WS85`, `VE_DIRECT`, `MS_CONFIG`, `LOG` і `LOGTEXT` під їхніми назвами з прошивки | За замовчуванням |
+| Перевизначити консольний послідовний порт                                                                       | Перехопити порт, який зазвичай використовує консоль налагодження                                                                                                                                                                             | Вимкнено         |
+| Контакт GPIO отримання даних (rxd) / Контакт GPIO передавання даних (txd) | Контакти GPIO для послідовного з'єднання                                                                                                                                                                                                     | 0                |
+| Послідовний порт увімкнено                                                                                      | Увімкнути послідовний зв'язок                                                                                                                                                                                                                | Вимкнено         |
+| Таймаут                                                                                                         | Скільки чекати, перш ніж вважати отримані дані завершеним пакетом. 0 використовує 250 мс                                                                                                                                     | 0                |
 
-### External Notification module
+### Модуль зовнішніх сповіщень
 
-Controls buzzer, LED, or vibration alerts on your node hardware. Useful for devices that need to physically signal when a message arrives — particularly helpful for unattended or outdoor installations.
+Керує звуковим сигналом, світлодіодом або вібросповіщеннями на обладнанні вашого вузла. Корисно для пристроїв, яким потрібно фізично сигналізувати про надходження повідомлення — особливо зручно для автономних або зовнішніх установок.
 
-There are two independent triggers — an incoming **message**, and a received **bell** character —
-and each can drive the LED, the buzzer and the vibration motor separately, giving six toggles. The
-firmware turns the module on, and picks the outputs, on hardware that has a buzzer, vibration motor
-or notification LED; elsewhere everything starts off.
+Існує два незалежні тригери — вхідне **повідомлення** та отриманий символ **дзвіночка** —
+і кожен може окремо керувати світлодіодом, зумером і вібромотором, що дає шість перемикачів. Прошивка
+вмикає модуль і вибирає виходи на обладнанні, яке має зумер, вібромотор
+або світлодіод сповіщень; на інших пристроях усе спочатку вимкнено.
 
-| Setting                                                                                                              | Опис                                                                                                                                   |
-| -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Активний високий рівень світлодіода                                                                                  | Whether the LED pin is active high or low. Shown once **Output pin GPIO** is set                                       |
-| Alert when receiving a bell / Alert GPIO buzzer when receiving a bell / Alert GPIO vibra motor when receiving a bell | Which outputs fire on a received bell character                                                                                        |
-| Alert when receiving a message / Alert GPIO buzzer when receiving a message / Vibra Motor Alert                      | Which outputs fire on an incoming message                                                                                              |
-| Зовнішні сповіщення увімкнено                                                                                        | Master toggle for the module                                                                                                           |
-| GPIO Output Duration                                                                                                 | How long a single alert lasts                                                                                                          |
-| Nag Timeout                                                                                                          | Keep repeating the alert for this long until it is acknowledged. **Unset** disables nagging                            |
-| Вихідний LED (GPIO)                                                                               | Pin the LED is wired to                                                                                                                |
-| Вихідний гудок (GPIO)                                                                             | Pin the buzzer is wired to                                                                                                             |
-| Вихід вібросигналу (GPIO)                                                                         | Pin the vibration motor is wired to                                                                                                    |
-| Мелодія                                                                                                              | The tone played on a PWM buzzer, in RTTTL. Can be imported from a file                                                 |
-| Використовувати I2S як гудок                                                                                         | Send the alert through an I2S audio output instead                                                                                     |
-| Використовувати зумер із ШІМ-керуванням                                                                              | Drive the buzzer with PWM, which allows tones rather than a single pitch. Shown once **Output pin buzzer GPIO** is set |
+| Параметр                                                                                                                                 | Опис                                                                                                                                                                    |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Активний високий рівень світлодіода                                                                                                      | Чи є контакт світлодіода активним за високим або низьким рівнем. Відображається після задання **Вихідний контакт GPIO**                                 |
+| Сповіщати при отриманні дзвіночка / Сповіщати зумером GPIO при отриманні дзвіночка / Сповіщати вібромотором GPIO при отриманні дзвіночка | Які виходи спрацьовують при отриманні символу дзвіночка                                                                                                                 |
+| Сповіщати при отриманні повідомлення / Сповіщати зумером GPIO при отриманні повідомлення / Сповіщення вібромотором                       | Які виходи спрацьовують при вхідному повідомленні                                                                                                                       |
+| Зовнішні сповіщення увімкнено                                                                                                            | Головний перемикач модуля                                                                                                                                               |
+| Тривалість виходу GPIO                                                                                                                   | Скільки триває одне сповіщення                                                                                                                                          |
+| Таймаут повтору сповіщення                                                                                                               | Повторювати сповіщення протягом цього часу, доки його не буде підтверджено. **Не задано** вимикає повторення                                            |
+| Вихідний LED (GPIO)                                                                                                   | Контакт, до якого підключено світлодіод                                                                                                                                 |
+| Вихідний гудок (GPIO)                                                                                                 | Контакт, до якого підключено зумер                                                                                                                                      |
+| Вихід вібросигналу (GPIO)                                                                                             | Контакт, до якого підключено вібромотор                                                                                                                                 |
+| Мелодія                                                                                                                                  | Мелодія, що відтворюється на PWM-зумері у форматі RTTTL. Можна імпортувати з файлу                                                                      |
+| Використовувати I2S як гудок                                                                                                             | Натомість надсилати сповіщення через аудіовихід I2S                                                                                                                     |
+| Використовувати зумер із ШІМ-керуванням                                                                                                  | Керувати зумером за допомогою PWM, що дає змогу відтворювати мелодії замість одного тону. Відображається після задання **Вихідний контакт зумера GPIO** |
 
-### Store & Forward module
+### Модуль «Збереження та пересилання»
 
-Buffers messages for nodes that were temporarily offline, then replays them when those nodes reconnect. Essential for meshes where nodes go in and out of range regularly — ensures messages aren't lost during brief disconnections. A server needs an ESP32 with PSRAM or a Linux `meshtasticd` node. A node in the Router or Router Late role acts as a server even with the server setting off.
+Буферизує повідомлення для вузлів, які тимчасово були не в мережі, а потім повторно передає їх після повернення цих вузлів у мережу. Незамінний для mesh-мереж, де вузли регулярно виходять із зони досяжності та повертаються — гарантує, що повідомлення не загубляться під час коротких розривів зв'язку. Для сервера потрібен ESP32 із PSRAM або Linux-вузол із `meshtasticd`. Вузол у ролі Router або Router Late діє як сервер, навіть якщо параметр сервера вимкнено.
 
-| Setting                    | Опис                                                                               | За замовчуванням |
-| -------------------------- | ---------------------------------------------------------------------------------- | ---------------- |
-| Максимальний обсяг історії | Most stored messages returned per request. 0 uses 25               | 0                |
-| Максимальне вікно історії  | How far back, in minutes, stored messages are returned. 0 uses 240 | 0                |
-| Кількість записів          | Most messages to store. 0 uses three quarters of the free PSRAM    | 0                |
-| Пульсація                  | Periodically announce that this node is a store-and-forward server                 | Off              |
-| Сервер                     | Act as a store-and-forward server for the mesh                                     | Off              |
-| Store and Forward Enabled  | Turn store and forward on                                                          | Off              |
+| Параметр                            | Опис                                                                                                          | За замовчуванням |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Максимальний обсяг історії          | Найбільша кількість збережених повідомлень, що повертаються за один запит. 0 використовує 25  | 0                |
+| Максимальне вікно історії           | За який проміжок часу назад, у хвилинах, повертати збережені повідомлення. 0 використовує 240 | 0                |
+| Кількість записів                   | Найбільша кількість повідомлень для зберігання. 0 використовує три чверті вільної PSRAM       | 0                |
+| Пульсація                           | Періодично оголошувати, що цей вузол є сервером збереження та пересилання                                     | Вимкнено         |
+| Сервер                              | Працювати як сервер збереження та пересилання для mesh-мережі                                                 | Вимкнено         |
+| Збереження та пересилання увімкнено | Увімкнути збереження та пересилання                                                                           | Вимкнено         |
 
-### Range Test module
+### Модуль «Тест дальності»
 
-Automated range testing tool for evaluating link quality between nodes. When enabled, the node periodically transmits test messages with incrementing counters. A receiver node logs these messages, allowing you to walk or drive away and later analyze at what distance messages stopped arriving.
+Інструмент автоматизованого тестування дальності для оцінювання якості зв'язку між вузлами. Коли увімкнено, вузол періодично надсилає тестові повідомлення зі зростаючими лічильниками. Вузол-приймач записує ці повідомлення, що дає змогу відійти або від'їхати, а згодом проаналізувати, на якій відстані повідомлення перестали надходити.
 
-Range Test only works on a secured primary channel. As long as your primary channel still uses the
-default channel key, the interval and CSV controls stay disabled — you can still switch an
-already-enabled module off — and saving force-disables the module if the channel has reverted to
-public.
+Тест дальності працює лише на захищеному основному каналі. Поки ваш основний канал усе ще використовує
+типовий ключ каналу, параметри інтервалу та CSV залишаються неактивними — ви все одно можете вимкнути
+вже увімкнений модуль — а збереження примусово вимкне модуль, якщо канал знову став
+публічним.
 
-| Setting                                                                 | Опис                                                                                                                | За замовчуванням |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Тест на відстань увімкнений                                             | Turn range testing on                                                                                               | Off              |
-| Зберегти .CSV у сховищі (лише ESP32) | Log received test data as a CSV on the node's own filesystem. ESP32 nodes only                      | Off              |
-| Sender Interval                                                         | Time between test transmissions, chosen from a dropdown of fixed intervals. **Unset** stops sending | Скинути          |
+| Параметр                                                                | Опис                                                                                                                                 | За замовчуванням |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
+| Тест на відстань увімкнений                                             | Увімкнути тест дальності                                                                                                             | Вимкнено         |
+| Зберегти .CSV у сховищі (лише ESP32) | Записувати отримані тестові дані у форматі CSV у власну файлову систему вузла. Лише для вузлів ESP32                 | Вимкнено         |
+| Інтервал відправника                                                    | Час між тестовими передачами, вибраний із розкривного списку фіксованих інтервалів. **Не задано** зупиняє надсилання | Скинути          |
 
-### Telemetry module
+### Модуль «Телеметрія»
 
-Controls what telemetry data your node shares with the mesh. Telemetry includes device health (battery, uptime) and environmental sensor data (temperature, humidity, pressure).
+Керує тим, якими даними телеметрії ваш вузол ділиться з mesh-мережею. Телеметрія містить дані про стан пристрою (акумулятор, час роботи) та дані датчиків середовища (температура, вологість, тиск).
 
-Each of the four metric groups has its own enable toggle and its own interval, so you can report
-battery health often and sensors rarely. The intervals run from 30 minutes to 72 hours.
+Кожна з чотирьох груп метрик має власний перемикач увімкнення та власний інтервал, тож ви можете передавати
+стан акумулятора часто, а дані датчиків рідко. Інтервали становлять від 30 хвилин до 72 годин.
 
-| Setting                                              | Опис                                                                                                                                                                                        | За замовчуванням |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Модуль показників якості повітря увімкнено           | Report particulate and CO₂ sensor data                                                                                                                                                      | Off              |
-| Інтервал оновлення показників якості повітря         | How often to report them                                                                                                                                                                    | —                |
-| Надсилати телеметрію пристрою                        | Send device metrics to the mesh. When it is off, they go only to connected clients. Only shown on firmware 2.7.13 and newer | Off              |
-| Інтервал оновлення показників пристрою               | How often to report battery, uptime and channel utilization                                                                                                                                 | —                |
-| Екологічні показники використовують шкалу Фаренгейта | Use °F on the device's display. This is the node's screen only — the app follows your phone's locale, see [Units & Locale](units-and-locale)            | Off              |
-| Модуль екологічних показників увімкнено              | Report the attached environment sensors                                                                                                                                                     | Off              |
-| Інтервал оновлення екологічних показників            | How often to report them                                                                                                                                                                    | —                |
-| Модуль показників потужності ввімкнено               | Report the per-channel voltage and current readings                                                                                                                                         | Off              |
-| Інтервал оновлення показників потужності             | How often to report them                                                                                                                                                                    | —                |
-| Показники потужності на екрані ввімкнено             | Also show power readings on the device's display                                                                                                                                            | Off              |
-| Show air quality on device screen                    | Also show air quality readings on the device's display. Shown for firmware 2.7.18 and later                                                 | Off              |
-| Show environment on device screen                    | Also show environment readings on the device's display                                                                                                                                      | Off              |
+| Параметр                                             | Опис                                                                                                                                                                                                                           | За замовчуванням |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
+| Модуль показників якості повітря увімкнено           | Передавати дані датчиків твердих частинок і CO₂                                                                                                                                                                                | Вимкнено         |
+| Інтервал оновлення показників якості повітря         | Як часто їх передавати                                                                                                                                                                                                         | —                |
+| Надсилати телеметрію пристрою                        | Надсилати метрики пристрою в mesh-мережу. Коли вимкнено, вони надсилаються лише підключеним клієнтам. Відображається лише на прошивці 2.7.13 і новіших версіях | Вимкнено         |
+| Інтервал оновлення показників пристрою               | Як часто передавати дані про акумулятор, час роботи та завантаженість каналу                                                                                                                                                   | —                |
+| Екологічні показники використовують шкалу Фаренгейта | Використовувати °F на дисплеї пристрою. Це стосується лише екрана вузла — додаток дотримується регіональних налаштувань вашого телефона, див. [Одиниці та локаль](units-and-locale)            | Вимкнено         |
+| Модуль екологічних показників увімкнено              | Передавати дані підключених датчиків середовища                                                                                                                                                                                | Вимкнено         |
+| Інтервал оновлення екологічних показників            | Як часто їх передавати                                                                                                                                                                                                         | —                |
+| Модуль показників потужності ввімкнено               | Передавати покази напруги та струму по каналах                                                                                                                                                                                 | Вимкнено         |
+| Інтервал оновлення показників потужності             | Як часто їх передавати                                                                                                                                                                                                         | —                |
+| Показники потужності на екрані ввімкнено             | Також показувати покази живлення на дисплеї пристрою                                                                                                                                                                           | Вимкнено         |
+| Показувати якість повітря на екрані пристрою         | Також показувати покази якості повітря на дисплеї пристрою. Відображається для прошивки 2.7.18 і новіших версій                                                                | Вимкнено         |
+| Показувати дані довкілля на екрані пристрою          | Також показувати покази середовища на дисплеї пристрою                                                                                                                                                                         | Вимкнено         |
 
-See [Telemetry & Sensors](telemetry-and-sensors) for supported sensors and configuration recommendations.
+Див. [Телеметрія та датчики](telemetry-and-sensors) для переліку підтримуваних датчиків і рекомендацій щодо налаштування.
 
-### Canned Message module
+### Модуль «Шаблонні повідомлення»
 
-Pre-configured messages accessible from the node's physical buttons (for nodes with rotary encoders, keypads, or similar input hardware). Define a list of quick-send messages that can be transmitted without a phone connected — ideal for field use.
+Попередньо налаштовані повідомлення, доступні з фізичних кнопок вузла (для вузлів із поворотними енкодерами, клавіатурами або подібними органами введення). Задайте список повідомлень для швидкого надсилання, які можна передавати без підключеного телефона — ідеально для польових умов.
 
-| Setting                                                                      | Опис                                                                                                                                               | За замовчуванням |
-| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Clockwise Rotary Event / Counterclockwise Rotary Event / Encoder Press Event | Which key event each encoder action produces: **None**, **Up**, **Down**, **Left**, **Right**, **Select**, **Back**, or **Cancel** | Жоден            |
-| Повідомлення                                                                 | Newline-separated list of messages                                                                                                                 | Empty            |
-| Pin A / Pin B / Press Pin                                                    | The three pins the rotary encoder is wired to                                                                                                      | 0                |
-| Rotary Encoder                                                               | Use a rotary encoder as the input device                                                                                                           | Off              |
-| Надіслати дзвіночок                                                          | Send a bell character alongside the message, so a receiving node's External Notification module can sound                                          | Off              |
-| Up/Down/Select Input                                                         | A separate, simpler input scheme using up/down/select buttons rather than an encoder                                                               | Off              |
+| Параметр                                                                                                          | Опис                                                                                                                                                              | За замовчуванням |
+| ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Подія обертання за годинниковою стрілкою / Подія обертання проти годинникової стрілки / Подія натискання енкодера | Яку подію клавіші генерує кожна дія енкодера: **Немає**, **Угору**, **Униз**, **Ліворуч**, **Праворуч**, **Вибрати**, **Назад** або **Скасувати** | Жоден            |
+| Повідомлення                                                                                                      | Список повідомлень, розділених новим рядком                                                                                                                       | Порожньо         |
+| Контакт A / Контакт B / Контакт натискання                                                                        | Три контакти, до яких підключено поворотний енкодер                                                                                                               | 0                |
+| Поворотний енкодер                                                                                                | Використовувати поворотний енкодер як пристрій введення                                                                                                           | Вимкнено         |
+| Надіслати дзвіночок                                                                                               | Надсилати символ дзвіночка разом із повідомленням, щоб модуль «Зовнішні сповіщення» на вузлі отримувача міг подати сигнал                                         | Вимкнено         |
+| Ввід «Вгору/Вниз/Вибір»                                                                                           | Окрема простіша схема введення за допомогою кнопок угору/униз/вибору замість енкодера                                                                             | Вимкнено         |
 
-Some boards with built-in encoders or keys come with the input settings filled in. Two older
-fields, **Canned message enabled** and **Allow input source**, appear only for a node on firmware
-older than 2.7, or while they still hold a value.
+Деякі плати з вбудованими енкодерами або кнопками постачаються з уже заповненими налаштуваннями введення. Два старіших
+поля, **Шаблонні повідомлення увімкнено** та **Дозволити джерело введення**, відображаються лише для вузла з прошивкою,
+старішою за 2.7, або поки в них усе ще збережено значення.
 
-### Audio module
+### Модуль «Аудіо»
 
-Codec2 audio support for low-bandwidth voice communication over the mesh. This is an **experimental** feature that encodes voice into very small data packets using the Codec2 codec. It needs specific hardware, an I2S microphone and speaker, and the voice quality is low.
+Підтримка аудіо Codec2 для голосового зв'язку з низькою пропускною здатністю через mesh-мережу. Це **експериментальна** функція, яка кодує голос у дуже малі пакети даних за допомогою кодека Codec2. Потрібне спеціальне обладнання — мікрофон і динамік I2S, а якість голосу є низькою.
 
-| Setting                      | Опис                                                                                                                   | За замовчуванням |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Частота дискретизації CODEC2 | Codec2 bitrate, from **450 bps** to **3200 bps**. Lower rates use less bandwidth and give poorer audio | За замовчуванням |
-| CODEC 2 увімкнено            | Turn the audio module on                                                                                               | Off              |
-| I2S Clock Pin                | GPIO pin for the I2S bit clock                                                                                         | 0                |
-| I2S Data In Pin              | GPIO pin for I2S data in                                                                                               | 0                |
-| I2S Data Out Pin             | GPIO pin for I2S data out                                                                                              | 0                |
-| I2S Word Select Pin          | GPIO pin for I2S word select                                                                                           | 0                |
-| PTT контакт                  | GPIO pin for the push-to-talk button. 0 uses GPIO 39                                                   | 0                |
+| Параметр                     | Опис                                                                                                                                                      | За замовчуванням |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Частота дискретизації CODEC2 | Бітрейт Codec2 — від **450 біт/с** до **3200 біт/с**. Нижчі швидкості споживають менше пропускної здатності, але дають гіршу якість звуку | За замовчуванням |
+| CODEC 2 увімкнено            | Увімкнути аудіомодуль                                                                                                                                     | Вимкнено         |
+| Тактовий контакт I2S         | Контакт GPIO для тактового сигналу бітів I2S                                                                                                              | 0                |
+| Контакт входу даних I2S      | Контакт GPIO для вхідних даних I2S                                                                                                                        | 0                |
+| Контакт виходу даних I2S     | Контакт GPIO для вихідних даних I2S                                                                                                                       | 0                |
+| Контакт вибору слова I2S     | Контакт GPIO для вибору слова I2S                                                                                                                         | 0                |
+| PTT контакт                  | Контакт GPIO для кнопки передавання натисканням. 0 використовує GPIO 39                                                                   | 0                |
 
-### Remote Hardware module
+### Модуль «Віддалене обладнання»
 
-GPIO control over the mesh network. Allows a remote node to read or write GPIO pins on another node — useful for activating relays, reading switches, or controlling external hardware from a distance.
+Керування контактами GPIO через mesh-мережу. Дає змогу віддаленому вузлу зчитувати або записувати стан контактів GPIO на іншому вузлі — корисно для ввімкнення реле, зчитування перемикачів або керування зовнішнім обладнанням на відстані.
 
-> ⚠️ **Warning:** Turning on **Allow undefined pin access** gives remote nodes access to all GPIO pins, which could interfere with the node's own hardware. Turn it on only on dedicated GPIO nodes.
+> ⚠️ **Попередження:** Увімкнення параметра **Дозволити доступ до невизначених контактів** надає віддаленим вузлам доступ до всіх контактів GPIO, що може завадити роботі власного обладнання вузла. Умикайте цей параметр лише на спеціалізованих вузлах GPIO.
 
-| Setting                                      | Опис                                                            | За замовчуванням |
-| -------------------------------------------- | --------------------------------------------------------------- | ---------------- |
-| Дозволити доступ до невизначених пінів       | Allow access to any GPIO pin (security risk) | Off              |
-| Доступні піни                                | Up to 4 GPIO pins this node exposes for remote read/write       | Жоден            |
-| Конфігурація віддаленого пристрою активована | Turn remote GPIO access on                                      | Off              |
+| Параметр                                     | Опис                                                                                | За замовчуванням |
+| -------------------------------------------- | ----------------------------------------------------------------------------------- | ---------------- |
+| Дозволити доступ до невизначених пінів       | Дозволити доступ до будь-якого контакту GPIO (ризик для безпеки) | Вимкнено         |
+| Доступні піни                                | До 4 контактів GPIO, які цей вузол відкриває для віддаленого читання та запису      | Жоден            |
+| Конфігурація віддаленого пристрою активована | Увімкнути віддалений доступ до GPIO                                                 | Вимкнено         |
 
-### Neighbor Info module
+### Модуль «Інформація про сусідів»
 
-Broadcasts information about directly heard neighbors, enabling mesh topology mapping. Each enabled node periodically shares a list of the other nodes it can hear and their signal quality.
+Транслює інформацію про безпосередньо почутих сусідів, забезпечуючи побудову карти топології mesh-мережі. Кожен увімкнений вузол періодично ділиться списком інших вузлів, які він може почути, разом із якістю їхнього сигналу.
 
-| Setting                          | Опис                                                                                                                                                 | За замовчуванням                        |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| Інформацію про сусідів увімкнено | Turn neighbor broadcasting on                                                                                                                        | Off                                     |
-| Передавати через LoRa            | Also broadcast neighbor info over LoRa, not just MQTT and the connected app. Unavailable on a channel using the default key and name | Off                                     |
-| Інтервал опитування GPS          | How often to broadcast the neighbor list, in seconds. Minimum 4 hours                                                                | 0 (firmware default) |
+| Параметр                         | Опис                                                                                                                                                             | За замовчуванням                                 |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Інформацію про сусідів увімкнено | Увімкнути трансляцію інформації про сусідів                                                                                                                      | Вимкнено                                         |
+| Передавати через LoRa            | Також транслювати інформацію про сусідів через LoRa, а не лише через MQTT та підключений додаток. Недоступно на каналі з типовим ключем і назвою | Вимкнено                                         |
+| Інтервал опитування GPS          | Як часто транслювати список сусідів, у секундах. Мінімум 4 години                                                                                | 0 (за замовчуванням прошивки) |
 
-See [Local Mesh Discovery](discovery) for how to use neighbor data for mesh topology exploration.
+Див. [Виявлення локальної mesh-мережі](discovery), щоб дізнатися, як використовувати дані про сусідів для дослідження топології mesh-мережі.
 
-### Ambient Lighting module
+### Модуль «Фонова підсвітка»
 
-Controls onboard NeoPixel or other addressable RGB LEDs on supported hardware. Can be used for visual status indicators, notification lights, or decorative effects.
+Керує вбудованими світлодіодами NeoPixel або іншими адресними RGB-світлодіодами на підтримуваному обладнанні. Може використовуватися для візуальних індикаторів стану, індикаторів сповіщень або декоративних ефектів.
 
-Pick the color with the swatch's **Preset colors** row or the **Red**, **Green** and **Blue** sliders.
-**Advanced** opens number fields for the same three values.
+Виберіть колір у рядку палітри **Попередньо задані кольори** або за допомогою повзунків **Червоний**, **Зелений** і **Синій**.
+**Додатково** відкриває числові поля для тих самих трьох значень.
 
-| Setting            | Опис                                      | За замовчуванням             |
-| ------------------ | ----------------------------------------- | ---------------------------- |
-| Поточний           | LED drive current, 0 to 31                | 10                           |
-| Стан світлодіоду   | Turn the LED on or off                    | Off                          |
-| Red / Green / Blue | Individual color channel values, 0 to 255 | Derived from the node number |
+| Параметр                   | Опис                                            | За замовчуванням            |
+| -------------------------- | ----------------------------------------------- | --------------------------- |
+| Поточний                   | Струм живлення світлодіода, від 0 до 31         | 10                          |
+| Стан світлодіоду           | Увімкнути або вимкнути світлодіод               | Вимкнено                    |
+| Червоний / Зелений / Синій | Значення окремих колірних каналів, від 0 до 255 | Обчислюється з номера вузла |
 
-### Detection Sensor module
+### Модуль «Датчик виявлення»
 
-Turns your node into a motion or door sensor alert system. When a GPIO pin detects a state change (motion detected, door opened), the node broadcasts an alert message over the mesh.
+Перетворює ваш вузол на систему оповіщення для датчика руху або відкриття дверей. Коли контакт GPIO фіксує зміну стану (виявлено рух, відчинено двері), вузол транслює повідомлення тривоги через mesh-мережу.
 
-| Setting                                   | Опис                                                                                                                                                              | За замовчуванням                                                                     |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Датчик виявлення увімкнено                | Turn the detection sensor on. It also has to be on for nodes that receive its alerts or chart its log                                             | Off                                                                                  |
-| GPIO контакт для моніторингу              | GPIO pin connected to the sensor. 0 disables the module                                                                                           | 0                                                                                    |
-| Minimum time between detection broadcasts | Minimum time between alert broadcasts                                                                                                                             | 0, which the firmware treats as 1 hour (12 hours on Router roles) |
-| Дружня назва                              | Custom name for this sensor, used in its messages                                                                                                                 | Empty                                                                                |
-| Надіслати дзвіночок                       | Include a bell character in alerts                                                                                                                                | Off                                                                                  |
-| State Broadcast Interval                  | How often to send the sensor's state whether or not anything was detected. **Unset** sends only on detection                                      | Скинути                                                                              |
-| Trigger Type                              | How the pin's state maps to a detection event: **High**, **Low**, **Rising Edge**, **Falling Edge**, **Either Edge High**, or **Either Edge Low** | Високий                                                                              |
-| Use Internal Pull-up                      | Enable the pin's internal pull-up resistor                                                                                                                        | Off                                                                                  |
+| Параметр                                   | Опис                                                                                                                                                                                     | За замовчуванням                                                                      |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Датчик виявлення увімкнено                 | Увімкнути датчик виявлення. Він також має бути увімкнений на вузлах, які отримують його сповіщення або будують графік його журналу                                       | Вимкнено                                                                              |
+| GPIO контакт для моніторингу               | Контакт GPIO, підключений до датчика. 0 вимикає модуль                                                                                                                   | 0                                                                                     |
+| Мінімальний час між трансляціями виявлення | Мінімальний час між трансляціями сповіщень                                                                                                                                               | 0, що прошивка інтерпретує як 1 годину (12 годин для ролей Router) |
+| Дружня назва                               | Власна назва цього датчика, що використовується в його повідомленнях                                                                                                                     | Порожньо                                                                              |
+| Надіслати дзвіночок                        | Додавати символ дзвіночка до сповіщень                                                                                                                                                   | Вимкнено                                                                              |
+| Інтервал трансляції стану                  | Як часто надсилати стан датчика незалежно від того, чи було щось виявлено. **Не задано** надсилає лише при виявленні                                                     | Скинути                                                                               |
+| Тип тригера                                | Як стан контакту відповідає події виявлення: **Високий**, **Низький**, **Передній фронт**, **Задній фронт**, **Будь-який фронт високий** або **Будь-який фронт низький** | Високий                                                                               |
+| Використовувати внутрішню підтяжку         | Увімкнути внутрішній підтягувальний резистор контакту                                                                                                                                    | Вимкнено                                                                              |
 
-### Paxcounter module
+### Модуль Paxcounter
 
-People counter using Wi-Fi and BLE probe requests. Counts nearby devices by passively listening for probe requests that phones and laptops emit when scanning for networks. Available only on ESP32 devices. Counts are approximate, since one person may carry several devices, so the module suits estimating foot traffic at trailheads or event venues.
+Лічильник людей за допомогою запитів зондування Wi-Fi та BLE. Підраховує пристрої поблизу, пасивно прослуховуючи запити зондування, які телефони й ноутбуки надсилають під час пошуку мереж. Доступно лише на пристроях ESP32. Підрахунок є приблизним, оскільки одна людина може мати кілька пристроїв, тож модуль добре підходить для оцінювання потоку людей на початку стежок або на майданчиках подій.
 
-| Setting                                 | Опис                                                                                                     | За замовчуванням                        |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| BLE Threshold (dBm)  | The same cut-off for BLE advertisements                                                                  | 0, which the firmware treats as −80 dBm |
-| Лічильник пристроїв активований         | Turn people counting on. Wi-Fi and Bluetooth must both be off on the node for it to work | Off                                     |
-| Інтервал опитування GPS                 | How often to report counts                                                                               | —                                       |
-| WiFi Threshold (dBm) | Ignore Wi-Fi probes weaker than this, so distant devices aren't counted                                  | 0, which the firmware treats as −80 dBm |
+| Параметр                             | Опис                                                                                                               | За замовчуванням                      |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
+| Поріг BLE (дБм)   | Таке саме відсікання для оголошень BLE                                                                             | 0, що прошивка інтерпретує як −80 дБм |
+| Лічильник пристроїв активований      | Увімкнути підрахунок людей. Для роботи цієї функції Wi-Fi і Bluetooth на вузлі мають бути вимкнені | Вимкнено                              |
+| Інтервал опитування GPS              | Як часто надсилати звіти про підрахунок                                                                            | —                                     |
+| Поріг Wi-Fi (дБм) | Ігнорувати запити зондування Wi-Fi, слабші за це значення, щоб не рахувати віддалені пристрої                      | 0, що прошивка інтерпретує як −80 дБм |
 
-### Status Message module
+### Модуль повідомлень про статус
 
-The status message has no module screen. It is edited with the rest of the node's identity, on
-[Settings — Radio & User](settings-radio-user#user-profile).
+Повідомлення про статус не має окремого екрана модуля. Воно редагується разом із рештою даних вузла на сторінці
+[Налаштування — Радіо та користувач](settings-radio-user#user-profile).
 
-### Mesh Beacon module
+### Модуль «Маяк mesh-мережі»
 
-Broadcasts an invitation to your mesh, and receives invitations from others. The entry appears only
-on nodes running firmware 2.8.0 or newer. See [Local Mesh Discovery](discovery) for the full
-walkthrough.
+Транслює запрошення до вашої mesh-мережі та приймає запрошення від інших. Цей пункт відображається лише
+на вузлах із прошивкою 2.8.0 або новішою. Див. [Виявлення локальної mesh-мережі](discovery) для повного
+посібника.
 
-### TAK module
+### Модуль TAK
 
-Team Awareness Kit integration for interoperability with ATAK and WinTAK. The entry is labeled
-**TAK (ATAK)**. Two things have to be true before it appears in the module list: the node runs
-firmware 2.8.0 or newer, and its **Device Role** on **Settings → Device configuration → Device** is
-set to **TAK** or **TAK Tracker**. See [TAK Integration](tak) for detailed setup and usage.
+Інтеграція з Team Awareness Kit для взаємодії з ATAK і WinTAK. Цей пункт має назву
+**TAK (ATAK)**. Щоб він з'явився у списку модулів, мають виконуватися дві умови: на вузлі має бути встановлена
+прошивка 2.8.0 або новіша, а параметр **Роль пристрою** у **Налаштування → Налаштування пристрою → Пристрій** має бути
+встановлений у **TAK** або **TAK Tracker**. Див. [Інтеграція з TAK](tak) для детального налаштування та використання.
 
 ## Адміністрування
 
 ### Віддалене керування
 
-Remote administration changes another node's settings over the mesh. The target node must list your node's public key as one of its **Admin Key** entries, set on its **Settings → Security** screen.
+Віддалене адміністрування змінює налаштування іншого вузла через mesh-мережу. Цільовий вузол повинен містити відкритий ключ вашого вузла серед записів **Ключ адміністратора**, заданих на його екрані **Налаштування → Безпека**.
 
-1. Tap the target node in the node list to open its detail screen.
-2. In the **Administration** card, tap **Remote Administration**. The app first establishes a session with the node, showing _Establishing remote session…_, then opens its **Settings**.
-3. Modify configuration.
-4. Tap **Save** or **Save & restart**. The changes are sent over the mesh.
+1. Натисніть цільовий вузол у списку вузлів, щоб відкрити екран його відомостей.
+2. На картці **Адміністрування** натисніть **Віддалене адміністрування**. Спочатку додаток встановлює сеанс із вузлом, показуючи _Встановлення віддаленого сеансу…_, а потім відкриває його **Налаштування**.
+3. Змініть налаштування.
+4. Натисніть **Зберегти** або **Зберегти й перезавантажити**. Зміни надсилаються через mesh-мережу.
 
-#### Contacts and favorites on a remote node
+#### Контакти й обрані на віддаленому вузлі
 
-A remote node's **Settings** has a **Contacts and favorites** row that edits that node's own node database, not your radio's. It lists the nodes your radio knows, with your own node first, then your favorites, then the most recently heard. Each has buttons for **Send contact & favorite**, **Unfavorite**, **Ignore**, **Unignore** and **Remove**. **Ignore** and **Remove** ask before sending. To send a node your radio doesn't know, paste its contact URL and use the same button there.
+У **Налаштуваннях** віддаленого вузла є рядок **Контакти й обрані**, який редагує власну базу даних вузлів цього вузла, а не вашого радіопристрою. У ньому наведено список вузлів, відомих вашому радіопристрою: спочатку ваш власний вузол, потім обрані, а далі ті, які було чутно найнещодавніше. Для кожного вузла є кнопки **Надіслати контакт і додати до обраних**, **Видалити з обраних**, **Ігнорувати**, **Припинити ігнорування** та **Видалити**. **Ігнорувати** та **Видалити** запитують підтвердження перед надсиланням. Щоб надіслати вузол, невідомий вашому радіопристрою, вставте URL його контакту та скористайтеся тією самою кнопкою там.
 
-- **Send contact & favorite** gives the remote node that node's public key, so the two can exchange direct messages, and favorites it there. It is the only way to favorite a node on the remote node, because a favorite sent on its own does nothing for a node the remote node doesn't know.
-- On a **Client Base** remote node, **Send contact & favorite** sends the contact, waits for the remote node to confirm it, then sends the favorite. If the contact isn't confirmed, the favorite isn't sent. Favorites change what a Client Base rebroadcasts.
-- A node your radio has no trusted public key for stays in the list, but its **Send contact & favorite** button is disabled. It can still be unfavorited, ignored, unignored and removed.
-- **Ignore** makes the remote node drop that node's packets and delete what it stored from it. **Unignore** lifts the block.
-- **Remove** deletes the node from the remote node's database until it hears from it again.
-- The remote node can't report which favorites or contacts it already holds, so the list shows your radio's nodes, not its.
+- **Надіслати контакт і додати до обраних** передає віддаленому вузлу відкритий ключ цього вузла, щоб вони могли обмінюватися прямими повідомленнями, і додає його до обраних там. Це єдиний спосіб додати вузол до обраних на віддаленому вузлі, оскільки сама команда додавання до обраних нічого не робить для вузла, якого віддалений вузол не знає.
+- На віддаленому вузлі в ролі **Client Base** кнопка **Надіслати контакт і додати до обраних** надсилає контакт, чекає підтвердження від віддаленого вузла, а потім надсилає додавання до обраних. Якщо контакт не підтверджено, додавання до обраних не надсилається. Обрані визначають, який трафік ретранслює вузол Client Base.
+- Вузол, для якого ваш радіопристрій не має довіреного відкритого ключа, залишається у списку, але його кнопка **Надіслати контакт і додати до обраних** вимкнена. Його все одно можна видалити з обраних, ігнорувати, припинити ігнорувати або видалити.
+- **Ігнорувати** змушує віддалений вузол відкидати пакети цього вузла й видаляти збережені від нього дані. **Припинити ігнорування** знімає блокування.
+- **Видалити** видаляє вузол із бази даних віддаленого вузла, доки він знову не почує його.
+- Віддалений вузол не може повідомити, які обрані чи контакти він уже зберігає, тому список показує вузли вашого радіопристрою, а не його.
 
-Each button shows the result under the node: acknowledged, or no confirmation.
+Кожна кнопка показує результат під вузлом: підтверджено або без підтвердження.
 
-### Device Actions
+### Дії з пристроєм
 
-**Settings → Administration** holds one-shot actions, each behind a confirmation dialog:
+**Налаштування → Адміністрування** містить одноразові дії, кожна з яких захищена діалоговим вікном підтвердження:
 
-| Action                            | What it does                                                                                                                                                                                                                                                                                                            |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Встановити час                    | Sends your phone's clock to the node                                                                                                                                                                                                                                                                                    |
-| Перевантажити                     | Restarts the node                                                                                                                                                                                                                                                                                                       |
-| Reboot into DFU mode              | Restarts an nRF52 node into its bootloader, where it stays off the mesh until new firmware is flashed or it is reset. On bootloader 2.6.0 and later it boots the installed firmware after 6 minutes with no update activity. Shown only for nRF52 nodes |
-| Вимкнути                          | Powers the node down                                                                                                                                                                                                                                                                                                    |
-| Скинути до заводських налаштувань | Returns every setting to its factory default                                                                                                                                                                                                                                                                            |
-| Очищення бази вузлів              | Clears the node database. This dialog carries a **Preserve Favorites?** switch                                                                                                                                                                                                                          |
+| Дія                               | Що вона робить                                                                                                                                                                                                                                                                                                                                                            |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Встановити час                    | Надсилає час із вашого телефона на вузол                                                                                                                                                                                                                                                                                                                                  |
+| Перевантажити                     | Перезавантажує вузол                                                                                                                                                                                                                                                                                                                                                      |
+| Перезавантажити в режим DFU       | Перезавантажує вузол nRF52 у його завантажувач, де він залишається поза mesh-мережею, доки не буде прошито нову прошивку або виконано скидання. У завантажувачі 2.6.0 і новіших версіях він завантажує встановлену прошивку після 6 хвилин без активності оновлення. Відображається лише для вузлів nRF52 |
+| Вимкнути                          | Вимикає живлення вузла                                                                                                                                                                                                                                                                                                                                                    |
+| Скинути до заводських налаштувань | Повертає кожне налаштування до заводських значень за замовчуванням                                                                                                                                                                                                                                                                                                        |
+| Очищення бази вузлів              | Очищає базу даних вузлів. Це діалогове вікно містить перемикач **Зберегти обрані?**                                                                                                                                                                                                                                                                       |
 
-> ⚠️ **Warning:** Factory reset erases all settings, channels, and keys, and cannot be undone. Before you reset, use **Export configuration** to save the node's settings and **Backup Keys** on the Security screen to save its keys, so you can put both back afterwards.
+> ⚠️ **Попередження:** Скидання до заводських налаштувань стирає всі налаштування, канали та ключі й не може бути скасоване. Перед скиданням скористайтеся **Експорт налаштувань**, щоб зберегти конфігурацію вузла, та **Резервне копіювання ключів** на екрані «Безпека», щоб зберегти ключі й згодом відновити обидва.
 
 ### Резервна копія & Відновлення
 
-**Settings → Backup & Restore** writes the connected node's whole configuration to a file with
-**Export configuration**, and reads a saved file back in with **Import configuration**.
-Traffic Management settings are exported but not applied on import. Export before a factory
-reset, or to copy one node's setup onto another. The section is shown for your
-own node only, not over remote admin.
+**Налаштування → Резервне копіювання та відновлення** записує всю конфігурацію підключеного вузла у файл за допомогою
+**Експорт налаштувань** і завантажує збережений файл назад за допомогою **Імпорт налаштувань**.
+Налаштування керування трафіком експортуються, але не застосовуються під час імпорту. Експортуйте перед скиданням до заводських налаштувань
+або щоб скопіювати налаштування одного вузла на інший. Цей розділ відображається лише для
+вашого власного вузла, а не під час віддаленого адміністрування.
 
-The same section backs up the app's own data for a node: its messages and nodes as stored in the
-app, not the node's settings.
+У цьому самому розділі створюється резервна копія власних даних додатка для вузла: його повідомлень і вузлів, збережених у
+додатку, а не налаштувань самого вузла.
 
-- **Back up app data** saves that data to a file named after the node and the date.
-- **Restore app data** replaces the app's messages and nodes for that node with a backup, after a
-  confirmation. It accepts only an undamaged backup made by an app with the same database version.
-  The restore takes effect after you restart the app and reconnect to that node.
+- **Створити резервну копію даних додатка** зберігає ці дані у файл, названий за іменем вузла й датою.
+- **Відновити дані додатка** замінює повідомлення та вузли додатка для цього вузла даними з резервної копії після
+  підтвердження. Приймається лише непошкоджена резервна копія, створена додатком із тією самою версією бази даних.
+  Відновлення набирає чинності після перезапуску додатка та повторного підключення до цього вузла.
 
-Both disconnect the node first, after asking, and act on the data of the node that was connected.
-With no node connected they act on the most recently connected node. They stay disabled, with
-the line _Connect to a radio first. There is no app data to back up or restore yet._, until the
-app has stored data for some node.
+Обидві дії спочатку відключають вузол після підтвердження та працюють із даними того вузла, який був підключений.
+Якщо жоден вузол не підключено, вони працюють із вузлом, підключеним востаннє. Вони залишаються неактивними з
+рядком _Спочатку підключіться до радіопристрою. Ще немає даних додатка для резервного копіювання чи відновлення._, доки
+додаток не збереже дані для якогось вузла.
 
 ### Розширені
 
-**Settings → Advanced** collects the tools that read or rewrite local state, and is likewise shown
-for your own node only: **Firmware Update** on OTA-capable hardware, **Clean Node Database**,
-**TAK Server**, **Local Mesh Discovery**, and the **Debug Panel**.
+**Налаштування → Додатково** об'єднує інструменти для читання або перезапису локального стану і так само відображається
+лише для власного вузла: **Оновлення прошивки** на обладнанні з підтримкою OTA, **Очистити базу даних вузлів**,
+**Сервер TAK**, **Виявлення локальної mesh-мережі** та **Панель налагодження**.
 
 #### Очистити базу даних вузлів
 
-Prunes nodes from your node database — from the app's copy _and_ from the node's own, so this is
-not a display-only cleanup. The two filters combine rather than acting separately; the screen puts
-it as _Selections are additive_.
+Видаляє вузли з вашої бази даних вузлів — як із копії додатка, _так і_ з власної бази вузла, тому це
+не лише очищення відображення. Обидва фільтри поєднуються, а не діють окремо; на екрані це
+позначено як _Вибрані фільтри сумуються_.
 
-- **Clean up nodes last seen older than N days** — always applied. The slider runs from 7 days to
-  365 and starts at 30; with **Clean up only unknown nodes** turned on, its floor drops to 0.
-- **Clean up only unknown nodes** — narrows the same purge to nodes that never sent their user
-  info. The age limit still applies on top of it.
+- **Очистити вузли, яких не було чутно понад N днів** — застосовується завжди. Повзунок має діапазон від 7 до
+  365 днів і починається з 30; коли ввімкнено **Очистити лише невідомі вузли**, мінімум знижується до 0.
+- **Очистити лише невідомі вузли** — звужує це очищення до вузлів, які ніколи не надсилали свою
+  інформацію про користувача. Обмеження за віком усе одно застосовується поверх нього.
 
-The screen lists the nodes queued for deletion as you move the filters. **Clean Now** carries the
-purge out, after one more confirmation, and it can't be undone. Favorited nodes, ignored nodes,
-and nodes with a public key heard in the last seven days are never removed, whatever the filters
-say — that is why the queued list can be shorter than you expect.
+На екрані відображається список вузлів, запланованих до видалення, у міру змінення фільтрів. **Очистити зараз** виконує
+очищення після ще одного підтвердження, і цю дію не можна скасувати. Обрані вузли, ігноровані вузли
+та вузли з відкритим ключем, які було чутно протягом останніх семи днів, ніколи не видаляються незалежно від налаштувань
+фільтрів — саме тому список до видалення може бути коротшим, ніж ви очікуєте.
 
 #### Панель налагодження
 
-Opens the **Packets** and **App logs** tabs for viewing, filtering, and exporting diagnostic output. See [Debug Logs](debug-logs) for the full walkthrough.
+Відкриває вкладки **Пакети** та **Журнали додатка** для перегляду, фільтрації й експорту діагностичних даних. Див. [Журнали налагодження](debug-logs) для повного посібника.
 
-### App Settings
+### Налаштування додатка
 
-The **App** section of the **Settings** screen configures the app rather than the node, and
-appears only when your own node is selected. It holds, in order:
+Розділ **Додаток** на екрані **Налаштування** налаштовує сам додаток, а не вузол, і
+відображається лише тоді, коли вибрано ваш власний вузол. Він містить по порядку:
 
-- **Allow analytics and crash reporting.** — opt in or out of diagnostics. Google Play build only.
-- **Provide this device's location to mesh** — share this device's position when the node has no GPS fix. Android and the web app.
-  It needs precise location: with approximate location allowed, turning it on asks for precise.
-  While the phone lies still its GPS rests: after three fixes in a row in the same area, at the precision your node shares its position at, the app stops asking for location until the phone moves, and the node keeps broadcasting the last position. The GPS stays on when no channel shares a position, at full precision, on the Lost and Found role, or on a phone with no motion sensor.
-- **Compact encoding for Cyrillic** — how look-alike characters in names are handled.
-- **Language**, **Theme**, and **Units**. **Units** is metric, imperial, or follow the system, and
-  is the entry [Units & Locale](units-and-locale) sends you to.
-- **Show full message timestamps**.
-- **Device DB cache limit**, which sets how much history is kept.
-- **Export rangetest packets**, **Export all packets** and **Export node database**.
-- **Node Layout** — how much detail each row of the node list shows.
-- **Wi-Fi Provisioning for mPWRD-OS** — see [Connections](connections).
-- **Message Filter** — hides incoming messages that contain words you list. With no words
-  configured it does nothing.
-- **System AI** — appears only where app functions are available; see
-  [App Functions](app-functions).
+- **Дозволити аналітику та звіти про збої.** — увімкнення або вимкнення діагностики. Лише для збірки Google Play.
+- **Надавати геопозицію цього пристрою в mesh-мережу** — передавати позицію цього пристрою, коли вузол не має GPS-сигналу. Android і вебдодаток.
+  Потрібна точна геолокація: якщо надано приблизну геолокацію, увімкнення цього параметра запитає точну.
+  Поки телефон лежить нерухомо, його GPS відпочиває: після трьох послідовних фіксацій у тій самій області з точністю, з якою ваш вузол ділиться позицією, додаток припиняє запитувати координати, доки телефон не зрушиться, а вузол продовжує транслювати останню позицію. GPS залишається увімкненим, коли жоден канал не передає позицію, за повної точності, у ролі Lost and Found або на телефоні без датчика руху.
+- **Компактне кодування для кирилиці** — як обробляються візуально схожі символи в назвах.
+- **Мова**, **Тема** та **Одиниці вимірювання**. **Одиниці вимірювання** можуть бути метричними, імперськими або системними; саме
+  сюди спрямовує розділ [Одиниці та локаль](units-and-locale).
+- **Показувати повні позначки часу повідомлень**.
+- **Ліміт кешу бази даних пристрою**, який визначає, скільки історії зберігається.
+- **Експорт пакетів тесту дальності**, **Експорт усіх пакетів** та **Експорт бази даних вузлів**.
+- **Макет вузлів** — скільки відомостей показує кожен рядок списку вузлів.
+- **Налаштування Wi-Fi для mPWRD-OS** — див. [Підключення](connections).
+- **Фільтр повідомлень** — приховує вхідні повідомлення зі словами з вашого списку. Якщо жодного слова не
+  налаштовано, він нічого не робить.
+- **Системний ШІ** — відображається лише там, де доступні функції додатка; див.
+  [Функції додатка](app-functions).
 
-A **Permissions** section sits above **App**, so a user who skipped a permission during
-onboarding can get back to it. **Information** sits below it, with **Show Introduction** (also on desktop and web),
-**App Notifications**, **System Settings**, **About**, the app version, and **Chirpy Hop**,
-the runner game. **Help & Documentation** closes the screen.
+Розділ **Дозволи** розташовано над **Додаток**, щоб користувач, який пропустив дозвіл під час
+початкового налаштування, міг повернутися до нього. **Інформація** розташована нижче й містить пункти **Показати вступ** (також у настільному та вебдодатку),
+**Сповіщення додатка**, **Системні налаштування**, **Про додаток**, версію додатка та **Chirpy Hop** —
+гру-ранер. Екран завершується пунктом **Довідка та документація**.
 
 ### Про
 
-**Settings → About** carries the app's own identity rather than the node's, in three sections:
+**Налаштування → Про додаток** містить відомості про сам додаток, а не про вузол, у трьох розділах:
 
-- **What is Meshtastic?** — a short description of the project.
-- **Apps** — opens with **Need Hardware?**, a rotating carousel of popular devices that links out
-  to where to buy one. It also lists the GitHub repository, the running app version, and
-  **Acknowledgements** (see the next section).
-- **Project information** — links to the website, to this documentation, and to the GNU GPL v3
-  license the app is released under.
+- **Що таке Meshtastic?** — короткий опис проєкту.
+- **Додатки** — починається з розділу **Потрібне обладнання?**, каруселі популярних пристроїв із посиланнями
+  на місця, де їх можна придбати. Тут також наведено репозиторій GitHub, поточну версію додатка та
+  **Подяки** (див. наступний розділ).
+- **Інформація про проєкт** — посилання на вебсайт, цю документацію та ліцензію GNU GPL v3,
+  за якою випущено додаток.
 
-The footer states the copyright and that the app is free software with no warranty, which you
-may redistribute under the same license.
+У нижньому колонтитулі вказано авторські права та зазначено, що додаток є вільним програмним забезпеченням без гарантій, яке ви
+можете поширювати на умовах тієї самої ліцензії.
 
 ### Подяки
 
-Reached from **About**, this lists every open-source library the app ships, with its license,
-generated at build time by AboutLibraries.
+Відкривається з розділу **Про додаток** і містить перелік усіх бібліотек із відкритим кодом, які постачаються з додатком, разом із їхніми ліцензіями,
+сформований під час збірки інструментом AboutLibraries.
 
-### Troubleshooting remote admin
+### Усунення несправностей віддаленого адміністрування
 
-- **"Could not reach node — try again or move closer."** The target may be out of range or offline, or it doesn't list your node's public key as an admin key. Check the **Admin Key** entries on the target node.
-- **"Connect to a radio to administer remote nodes."** Your own node isn't connected. Reconnect it from the [Connections](connections) screen.
-- **Changes not applying** — some settings require a reboot to take effect. Try the Reboot action after saving.
-- **"No confirmation from …"** on **Contacts and favorites.** The acknowledgement can be lost on a busy mesh even when the change applied. These changes are safe to send again.
-- **A node removed from a remote node still shows in an app connected to it.** The remote node's firmware doesn't tell its connected clients about the removal, so they keep showing the removed node.
+- **"Не вдалося зв'язатися з вузлом — спробуйте ще раз або підійдіть ближче."** Цільовий вузол може бути поза зоною досяжності чи не в мережі або не містить відкритий ключ вашого вузла серед ключів адміністратора. Перевірте записи **Ключ адміністратора** на цільовому вузлі.
+- **"Підключіться до радіопристрою, щоб адмініструвати віддалені вузли."** Ваш власний вузол не підключено. Підключіть його знову на екрані [Підключення](connections).
+- **Зміни не застосовуються** — деякі налаштування потребують перезавантаження, щоб набути чинності. Спробуйте виконати дію «Перезавантажити» після збереження.
+- **"Немає підтвердження від …"** у розділі **Контакти й обрані.** Підтвердження може загубитися в завантаженій mesh-мережі, навіть якщо зміна застосувалася. Ці зміни безпечно надсилати повторно.
+- **Вузол, видалений із віддаленого вузла, усе ще відображається в підключеному до нього додатку.** Прошивка віддаленого вузла не повідомляє підключених клієнтів про видалення, тому вони продовжують показувати видалений вузол.
 
-## Related Topics
+## Пов'язані теми
 
-- [Settings — Radio & User](settings-radio-user) — core node and user profile settings
-- [Module configuration reference](https://meshtastic.org/docs/configuration/module) — detailed module docs on meshtastic.org
-- [FAQ](https://meshtastic.org/docs/faq/) — common questions on meshtastic.org
+- [Налаштування — Радіо та користувач](settings-radio-user) — основні налаштування вузла та профілю користувача
+- [Довідник із налаштування модулів](https://meshtastic.org/docs/configuration/module) — детальна документація модулів на meshtastic.org
+- [Часті запитання](https://meshtastic.org/docs/faq/) — поширені запитання на meshtastic.org

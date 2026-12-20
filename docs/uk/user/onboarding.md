@@ -1,113 +1,113 @@
 ---
-title: Getting Started
-parent: User Guide
+title: Початок роботи
+parent: Посібник користувача
 nav_order: 1
 last_updated: 2026-11-15
-description: First-launch setup — permissions, onboarding flow, and next steps after connecting your node.
+description: Налаштування при першому запуску — дозволи, початкові кроки та подальші дії після підключення вузла.
 aliases:
   - first-launch
   - setup
   - intro
 ---
 
-# Getting Started
+# Початок роботи
 
-This page covers the first-launch flow of the Meshtastic Android app, what each permission is for, and how to revisit them later.
+Ця сторінка описує перший запуск додатка Meshtastic для Android, призначення кожного дозволу та як повернутися до них пізніше.
 
-## First Launch
+## Перший запуск
 
-When you open the app for the first time, the app guides you through an introductory flow that configures essential permissions and settings. Complete each step in order or skip it — nothing here is a one-time offer. Every permission can be reviewed and granted later from the **Permissions** section of **Settings** inside the app.
+Коли ви відкриваєте додаток уперше, він проведе вас через вступний процес, який налаштовує основні дозволи та параметри. Пройдіть кожен крок по черзі або пропустіть його — тут немає одноразових пропозицій. Кожен дозвіл можна переглянути й надати пізніше в розділі **Дозволи** меню **Налаштування** всередині додатка.
 
-### Welcome Screen
+### Екран привітання
 
-The welcome screen introduces Meshtastic with three feature rows:
+Екран привітання знайомить із Meshtastic за допомогою трьох пунктів можливостей:
 
-|                               |                                                                                                                         |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| **Stay Connected Anywhere**   | Спілкуйтеся з друзями та спільнотою поза мережею, навіть без мобільного зв'язку.                        |
-| **Create Your Own Networks**  | Легко налаштовуйте приватні mesh-мережі для безпечного та надійного зв'язку у віддалених районах.       |
-| **Track and Share Locations** | Діліться своїм місцезнаходженням у реальному часі та координуйте групу завдяки вбудованим функціям GPS. |
+|                                           |                                                                                                                         |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| **Залишайтеся на зв'язку будь-де**        | Спілкуйтеся з друзями та спільнотою поза мережею, навіть без мобільного зв'язку.                        |
+| **Створюйте власні мережі**               | Легко налаштовуйте приватні mesh-мережі для безпечного та надійного зв'язку у віддалених районах.       |
+| **Відстежуйте та діліться розташуванням** | Діліться своїм місцезнаходженням у реальному часі та координуйте групу завдяки вбудованим функціям GPS. |
 
-Tap **Get started** to proceed through the setup flow.
+Торкніться **Почати**, щоб перейти до налаштування.
 
-![Welcome screen](../../assets/screenshots/onboarding_welcome.png)
+![Екран привітання](../../assets/screenshots/onboarding_welcome.png)
 
-## Permissions
+## Дозволи
 
-The app requests several permissions during setup. Each one serves a specific purpose, and some are required for core functionality.
+Під час налаштування додаток запитує кілька дозволів. Кожен із них має конкретне призначення, а деякі необхідні для базової роботи.
 
-### Bluetooth Permission
+### Дозвіл Bluetooth
 
-Bluetooth is the primary connection method between your phone and a Meshtastic node. The **Bluetooth** screen shows what the permission buys you:
+Bluetooth — це основний спосіб підключення між вашим телефоном і вузлом Meshtastic. Екран **Bluetooth** пояснює, що дає цей дозвіл:
 
-- **Discovery** — find and identify Meshtastic devices near you.
-- **Configuration** — wirelessly manage your device settings and channels.
+- **Виявлення** — знаходити й розпізнавати пристрої Meshtastic поблизу.
+- **Налаштування** — бездротово керувати налаштуваннями пристрою та каналами.
 
-On Android 12 and newer, Android asks once, for **Nearby devices**, and that one grant covers both scanning and connecting. Without it, you'll need to use USB or TCP connections instead. On hardware with no Bluetooth LE, setup skips this screen.
+На Android 12 і новіших система запитує один раз — для **Пристроїв поблизу**, і цей єдиний дозвіл охоплює і сканування, і підключення. Без нього вам доведеться використовувати підключення через USB або TCP. На пристроях без Bluetooth LE налаштування пропускає цей екран.
 
-### Location Permission
+### Дозвіл на геолокацію
 
-> ℹ️ **Note:** Location is not required for Bluetooth on Android 12 and newer. **Android 11 and older** show one location step, on the Bluetooth screen, rather than two — those releases treat a Bluetooth scan as a location capability, so the app asks for Location instead of "Nearby devices". Asking twice would push you toward the point where Android stops offering the dialog at all (a second denial on Android 11; the "Don't ask again" checkbox on Android 10 and older). On **Android 12 and newer** the two are separate: "Nearby devices" is declared `neverForLocation`, and declining Location does not stop you finding or connecting to a node.
+> ℹ️ **Примітка:** На Android 12 і новіших геолокація не потрібна для Bluetooth. **Android 11 і старіші** показують один крок геолокації на екрані Bluetooth замість двох — ці версії розглядають сканування Bluetooth як функцію визначення розташування, тому додаток запитує геолокацію замість "Пристроїв поблизу". Подвійний запит швидше довів би до стану, коли Android узагалі перестає показувати діалог (друга відмова на Android 11; прапорець "Більше не питати" на Android 10 і старіших). На **Android 12 і новіших** ці два дозволи розділені: "Пристрої поблизу" оголошено з `neverForLocation`, тому відмова від геолокації не заважає знаходити вузол чи підключатися до нього.
 
-Meshtastic also uses your location for:
+Meshtastic також використовує ваше розташування для:
 
-- Showing your position on the mesh map
-- Calculating distances to other nodes
-- Sharing your GPS coordinates with other mesh members (if enabled)
+- Відображення вашої позиції на мапі mesh-мережі
+- Обчислення відстаней до інших вузлів
+- Передачі ваших GPS-координат іншим учасникам mesh-мережі (якщо увімкнено)
 
-On Android 12 and newer, choose **Precise** to share your position with the mesh: an approximate grant still shows you on the map, but position sharing needs precise location.
+На Android 12 і новіших оберіть **Точне**, щоб ділитися своєю позицією в mesh-мережі: приблизний доступ усе одно показує вас на мапі, але для передачі позиції потрібне точне розташування.
 
-Grant **"While using the app"**. The app does not request background location — `ACCESS_BACKGROUND_LOCATION` is not in its manifest — so Android will not offer an "Always" option, and position updates happen while the app is in the foreground or running its foreground service.
+Надайте **"Під час використання додатка"**. Додаток не запитує фонову геолокацію — `ACCESS_BACKGROUND_LOCATION` відсутній у його маніфесті — тому Android не пропонуватиме варіант "Завжди", а оновлення позиції відбуваються, поки додаток відкритий або працює його пріоритетна служба.
 
-Declining leaves the rest of the app working: on Android 12 and newer, Bluetooth is unaffected and only the map position and position sharing are disabled. On Android 11 and older, Bluetooth scanning also stops, because that is the permission Android gates it behind — and system **Location Services** must also be switched on for a scan to return anything.
+Відмова не заважає решті додатка працювати: на Android 12 і новіших Bluetooth працює без змін, вимикаються лише ваша позиція на мапі та передача позиції. На Android 11 і старіших сканування Bluetooth також зупиняється, бо Android обмежує його саме цим дозволом — крім того, системні **Служби геолокації** мають бути увімкнені, щоб сканування щось знаходило.
 
-### Notifications Permission
+### Дозвіл на сповіщення
 
-Notifications alert you to:
+Сповіщення інформують вас про:
 
-- Incoming messages from channels and direct messages
-- New nodes joining the mesh
-- Low battery on a remote node
+- Вхідні повідомлення з каналів та особисті повідомлення
+- Нові вузли, що приєдналися до mesh-мережі
+- Низький заряд батареї на віддаленому вузлі
 
-Notification preferences can be fine-tuned later in Android system settings — the app creates a separate notification channel per category (plus a few internal ones, like the background service), so you can enable or silence them individually.
+Налаштування сповіщень можна тонко налаштувати пізніше в системних налаштуваннях Android — додаток створює окремий канал сповіщень для кожної категорії (плюс кілька внутрішніх, як-от фонова служба), щоб ви могли вмикати або вимикати їх окремо.
 
-### Critical Alerts Permission
+### Дозвіл на критичні сповіщення
 
-Critical alerts are high-priority notifications that break through Do Not Disturb — for emergency mesh alerts and urgent messages.
+Критичні сповіщення — це сповіщення високого пріоритету, які проходять крізь режим «Не турбувати» для екстрених тривог mesh-мережі та термінових повідомлень.
 
-This step is not a runtime permission prompt. There is no grant/deny dialog: the button opens the Android system settings page for the app's **Alert notifications** channel, where you turn the breakthrough behavior on yourself. Tap **Configure Critical Alerts** to open that page, or **Skip** to move on — you can reach the same page later from Android's notification settings for Meshtastic. This step appears only if you granted notifications on the previous screen — skip or decline them and setup ends there.
+Цей крок не є системним діалогом запиту дозволу. Тут немає діалогу дозволити/відхилити: кнопка відкриває сторінку системних налаштувань Android для каналу **Сповіщення тривоги** додатка, де ви самі вмикаєте обхід режиму «Не турбувати». Торкніться **Налаштувати критичні сповіщення**, щоб відкрити цю сторінку, або **Пропустити**, щоб рухатися далі — ви зможете відкрити ту саму сторінку пізніше з налаштувань сповіщень Android для Meshtastic. Цей крок з'являється, лише якщо ви дозволили сповіщення на попередньому екрані — якщо пропустити або відхилити їх, налаштування на цьому завершується.
 
-### Reviewing permissions later
+### Перегляд дозволів пізніше
 
-The **Permissions** section of **Settings** summarizes where every runtime permission stands. On Android 12 and newer it lists five: **Nearby devices permission** (Bluetooth), **Location permission**, **App Notifications**, **Camera permission** (scanning channel, contact and connect-code QR codes) and **Local network permission** (finding and reaching nodes on your Wi-Fi network). On hardware with no Bluetooth LE the **Nearby devices permission** row is left out. On Android 11 and older a single **Location permission** row covers both Bluetooth and location, so there are four. The last two are never asked for during setup, only when a feature first needs them.
+Розділ **Дозволи** в **Налаштуваннях** підсумовує стан кожного дозволу часу виконання. На Android 12 і новіших у списку п'ять пунктів: **Дозвіл на пристрої поблизу** (Bluetooth), **Дозвіл на геолокацію**, **Сповіщення додатка**, **Дозвіл на камеру** (сканування QR-кодів каналів, контактів і кодів підключення) та **Дозвіл на локальну мережу** (пошук і підключення до вузлів у вашій мережі Wi-Fi). На пристроях без Bluetooth LE рядок **Дозвіл на пристрої поблизу** відсутній. На Android 11 і старіших один рядок **Дозвіл на геолокацію** охоплює і Bluetooth, і геолокацію, тому рядків чотири. Останні два ніколи не запитуються під час початкового налаштування — лише коли функція вперше їх потребує.
 
-The section reads _All allowed_ when every permission is granted, _Nothing needs your attention_ when some have never been asked for, and names a count when one is denied — in which case it expands itself. Tap the row to expand or collapse it at any time:
+Розділ показує _Усі дозволено_, коли надано кожен дозвіл, _Нічого не потребує вашої уваги_, коли деякі ще не запитувалися, і вказує кількість, коли хоча б один відхилено — у такому разі розділ розгортається сам. Торкніться рядка, щоб будь-коли розгорнути або згорнути його:
 
-| State                                        | What tapping the row does                                                                                                                           |
-| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Allowed**                                  | Opens the system page, so you can review or revoke it                                                                                               |
-| **Not asked yet**                            | Requests it                                                                                                                                         |
-| **Denied — select to allow**                 | Explains what the permission is for, then asks again if you agree                                                                                   |
-| **Blocked — select to open system settings** | Android will no longer show its dialog, so this opens the page where you can turn it back on                                                        |
-| **Not required on this version of Android**  | Nothing — the permission does not exist on your device                                                                                              |
-| **Approximate only**                         | Shown on the location row while position sharing is on and Android grants only approximate location. Sharing needs precise location |
+| Стан                                                          | Що робить натискання рядка                                                                                                                                                     |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Дозволено**                                                 | Відкриває системну сторінку, де можна переглянути або відкликати дозвіл                                                                                                        |
+| **Ще не запитувалося**                                        | Запитує дозвіл                                                                                                                                                                 |
+| **Відхилено — оберіть, щоб дозволити**                        | Пояснює, для чого потрібен дозвіл, а потім знову запитує вашу згоду                                                                                                            |
+| **Заблоковано — оберіть, щоб відкрити системні налаштування** | Android більше не показуватиме свій діалог, тому відкривається сторінка, де дозвіл можна увімкнути знову                                                                       |
+| **Не потрібно в цій версії Android**                          | Нічого — цього дозволу не існує на вашому пристрої                                                                                                                             |
+| **Лише приблизне**                                            | Показується в рядку геолокації, коли передачу позиції увімкнено, а Android надає лише приблизне розташування. Для передачі позиції потрібне точне розташування |
 
-This matters most for notifications. If you decline them during setup, this row is the way back: Android stops showing the dialog once you have declined firmly (a second denial), at which point this row switches to **Blocked** and sends you to the system settings page instead. The notification prompt exists only on Android 13 and newer — on older versions notifications are on by default and managed from Android's own settings.
+Найбільше це стосується сповіщень. Якщо ви відхилите їх під час налаштування, цей рядок є способом повернутися: Android перестає показувати діалог після твердої відмови (другої відмови), і тоді цей рядок переходить у стан **Заблоковано** та натомість веде на сторінку системних налаштувань. Запит дозволу на сповіщення існує лише на Android 13 і новіших — на старіших версіях сповіщення увімкнено типово й керуються з власних налаштувань Android.
 
-## After Setup
+## Після налаштування
 
-After you grant permissions, the app opens the main interface. Your first action should be connecting to a Meshtastic node — see [Connections](connections) for detailed instructions. A node that has no LoRa region yet opens a guided setup the first time you connect it — see [After your first connection](connections#after-your-first-connection).
+Після надання дозволів додаток відкриває головний інтерфейс. Першою дією має бути підключення до вузла Meshtastic — докладні інструкції див. у розділі [Підключення](connections). Вузол, у якого ще не встановлено регіон LoRa, відкриває покрокове налаштування під час першого підключення — див. [Після першого підключення](connections#after-your-first-connection).
 
-> 💡 **Tip:** If you skipped any permissions during setup, open the **Permissions** section of **Settings** in the app. Every runtime permission is listed there with its current state and a way back to it — including notifications, which the system will not prompt for a second time on its own.
+> 💡 **Порада:** Якщо ви пропустили якісь дозволи під час налаштування, відкрийте розділ **Дозволи** в **Налаштуваннях** додатка. Усі дозволи часу виконання перелічені там із поточним станом і способом повернутися до них — включно зі сповіщеннями, які система сама вдруге не запитуватиме.
 
-Features also ask in context. On the **Connect** tab, a card above the device list explains what the Bluetooth permission is for and offers **Grant permission**; once Android stops prompting, that button becomes **Open settings**.
+Функції також запитують дозволи в контексті. На вкладці **Підключити** картка над списком пристроїв пояснює призначення дозволу Bluetooth і пропонує **Надати дозвіл**; щойно Android перестане показувати запит, ця кнопка зміниться на **Відкрити налаштування**.
 
-New to Meshtastic? The [getting started guide](https://meshtastic.org/docs/getting-started) on meshtastic.org covers hardware selection, initial node configuration, and your first mesh setup.
+Новачок у Meshtastic? [Посібник для початку роботи](https://meshtastic.org/docs/getting-started) на meshtastic.org охоплює вибір обладнання, початкову конфігурацію вузла та налаштування першої mesh-мережі.
 
-## Related Topics
+## Пов'язані теми
 
-- [Connections](connections) — pair your first node
-- [Messages & Channels](messages-and-channels) — send your first message
-- [Nodes](nodes) — see who else is on your mesh
-- [Map & Waypoints](map-and-waypoints) — view node positions
-- [Settings — Radio & User](settings-radio-user) — configure your node and user profile
+- [Підключення](connections) — сполучення першого вузла
+- [Повідомлення та канали](messages-and-channels) — надсилання першого повідомлення
+- [Вузли](nodes) — перегляд інших учасників вашої mesh-мережі
+- [Мапа та дорожні точки](map-and-waypoints) — перегляд позицій вузлів
+- [Налаштування — Радіо та користувач](settings-radio-user) — налаштування вашого вузла та профілю користувача

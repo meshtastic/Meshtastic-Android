@@ -633,6 +633,7 @@
     <string name="show_all_key_title">Znaczenie klucza szyfrowania</string>
     <string name="show_layer">Pokaż warstwę</string>
     <string name="show_password">Pokaż hasło</string>
+    <!-- SHOWCASE -->
     <string name="shutdown">Wyłącz</string>
     <string name="shutdown_node_name">Węzeł: %1$s</string>
     <string name="shutdown_warning">⚠️ Spowoduje to WYŁĄCZENIE węzła. Do ponownego włączenia węzła, konieczna będzie fizyczna interakcja.</string>

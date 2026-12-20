@@ -1,9 +1,9 @@
 ---
-title: Notifications
+title: Сповіщення
 parent: Посібник користувача
 nav_order: 18
 last_updated: 2026-11-04
-description: What each Meshtastic notification is for, how to silence one kind without the others, and what you can do from a message notification or a watch.
+description: Для чого призначене кожне сповіщення Meshtastic, як вимкнути звук одного типу без інших і що можна робити зі сповіщення про повідомлення або годинника.
 aliases:
   - notifications
   - notification-channels
@@ -11,64 +11,64 @@ aliases:
   - smartwatch
 ---
 
-# Notifications
+# Сповіщення
 
-Meshtastic posts a notification when something on the mesh needs you while the app is out of sight: a message, a new node, a low battery, or a notice from your node. Each kind is its own Android notification category, so you can silence one and keep the rest.
+Meshtastic надсилає сповіщення, коли в mesh-мережі щось потребує вашої уваги, поки додаток згорнутий: повідомлення, новий вузол, низький заряд батареї або повідомлення від вашого вузла. Кожен тип є окремою категорією сповіщень Android, тому ви можете вимкнути звук одного типу й залишити решту.
 
-## Notification categories
+## Категорії сповіщень
 
-To see the categories, tap **App Notifications** in the **Information** section of **Settings**. It opens Android's notification settings for Meshtastic, where the categories sit in three groups.
+Щоб переглянути категорії, торкніться **Сповіщення додатка** у розділі **Інформація** меню **Налаштування**. Це відкриє налаштування сповіщень Android для Meshtastic, де категорії розподілені на три групи.
 
-| Group        | Category                                                                             | Posted for                                                                      | Tapping it opens                |
-| ------------ | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- | ------------------------------- |
-| Повідомлення | Сповіщення особистих повідомлень                                                     | A message sent directly to you                                                  | The conversation                |
-| Повідомлення | Сповіщення загального каналу                                                         | A message on one of your channels                                               | The channel                     |
-| Повідомлення | Reaction notifications                                                               | An emoji reaction to a message in one of your conversations                     | The conversation                |
-| Повідомлення | Сповіщення про точки маршруту                                                        | A waypoint shared on the mesh, or a geofence crossing                           | The waypoint on the map         |
-| Повідомлення | Сповіщення про тривоги                                                               | A critical alert from a node                                                    | The conversation                |
-| Mesh         | Сповіщення про нові вузли                                                            | A node heard for the first time                                                 | The node's details              |
-| Mesh         | Mesh invitation notifications                                                        | An invitation to join a nearby mesh                                             | Local Mesh Discovery            |
-| Mesh         | Сповіщення про низький рівень заряду акумулятора (улюблені вузли) | A favorite node's battery running low                                           | The node's details              |
-| Пристрій     | Сервісні сповіщення                                                                  | The connection to your node while the app runs in the background                | The app                         |
-| Пристрій     | Сповіщення про низький рівень заряду                                                 | Your node's battery running low                                                 | The node's details              |
-| Пристрій     | Radio notifications                                                                  | Notices from your node, such as key verification requests and security warnings | The app                         |
-| Пристрій     | Update and connection notifications                                                  | A firmware update for your node, or a problem reconnecting to it                | Firmware update, or Connections |
+| Група        | Категорія                                                                            | Надходить для                                                                      | Натискання відкриває               |
+| ------------ | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- | ---------------------------------- |
+| Повідомлення | Сповіщення особистих повідомлень                                                     | Повідомлення, надісланого безпосередньо вам                                        | Розмову                            |
+| Повідомлення | Сповіщення загального каналу                                                         | Повідомлення на одному з ваших каналів                                             | Канал                              |
+| Повідомлення | Сповіщення про реакції                                                               | Реакції емодзі на повідомлення в одній із ваших розмов                             | Розмову                            |
+| Повідомлення | Сповіщення про точки маршруту                                                        | Дорожньої точки, поширеної в mesh-мережі, або перетину геозони                     | Дорожню точку на мапі              |
+| Повідомлення | Сповіщення про тривоги                                                               | Критичного сповіщення від вузла                                                    | Розмову                            |
+| Mesh         | Сповіщення про нові вузли                                                            | Вузла, почутого вперше                                                             | Деталі вузла                       |
+| Mesh         | Сповіщення про запрошення до mesh-мережі                                             | Запрошення приєднатися до сусідньої mesh-мережі                                    | Локальне виявлення mesh-мережі     |
+| Mesh         | Сповіщення про низький рівень заряду акумулятора (улюблені вузли) | Низького заряду батареї обраного вузла                                             | Деталі вузла                       |
+| Пристрій     | Сервісні сповіщення                                                                  | Підключення до вашого вузла, поки додаток працює у фоновому режимі                 | Додаток                            |
+| Пристрій     | Сповіщення про низький рівень заряду                                                 | Низького заряду батареї вашого вузла                                               | Деталі вузла                       |
+| Пристрій     | Сповіщення радіопристрою                                                             | Повідомлень від вашого вузла, як-от запитів перевірки ключів і попереджень безпеки | Додаток                            |
+| Пристрій     | Сповіщення про оновлення та підключення                                              | Оновлення прошивки для вашого вузла або проблеми з перепідключенням до нього       | Оновлення прошивки або Підключення |
 
-By default, direct messages, alerts and notices from your node pop up on screen, mesh invitations and the service notification arrive without a sound, and the rest make a sound. Android keeps whatever you change on a category, and the app cannot change it back.
+Типово особисті повідомлення, тривоги та сповіщення від вашого вузла з'являються поверх екрана, запрошення до mesh-мережі та службове сповіщення надходять без звуку, а решта супроводжуються звуком. Android зберігає всі зміни, внесені вами до категорії, і додаток не може повернути їх назад.
 
-Alert notifications play an alarm sound. To let them through Do Not Disturb as well, open the category and allow it to override Do Not Disturb, which is the step [Getting Started](onboarding#critical-alerts-permission) offers during setup.
+Сповіщення про тривоги відтворюють сигнал тривоги. Щоб пропускати їх також у режимі «Не турбувати», відкрийте категорію та дозвольте їй обходити режим «Не турбувати» — саме цей крок пропонує [Початок роботи](onboarding#critical-alerts-permission) під час налаштування.
 
-The service notification stays in the shade while Meshtastic is connected in the background. It shows the connection state, and also shows progress while a firmware update or a preset scan runs. On Android 16 and newer you can turn it into a [Live Update](connections#live-update) that shows your mesh or one node in the status bar and in this notification, with a **Stop Live Update** action to end it.
+Службове сповіщення залишається у шторці, доки Meshtastic підключено у фоновому режимі. Воно показує стан підключення, а також перебіг оновлення прошивки або сканування пресетів. На Android 16 і новіших ви можете перетворити його на [Оновлення наживо](connections#live-update), яке показує вашу mesh-мережу або один вузол у рядку стану та в цьому сповіщенні з дією **Зупинити оновлення наживо**.
 
-> ℹ️ **Note:** The Desktop app has no notification categories. It switches notifications from its own settings instead, described in [Notification Preferences](desktop#notification-preferences).
+> ℹ️ **Примітка:** Настільний додаток не має категорій сповіщень. Натомість він перемикає сповіщення у власних налаштуваннях, описаних у розділі [Налаштування сповіщень](desktop#notification-preferences).
 
-## When a message notifies you
+## Коли повідомлення надсилає сповіщення
 
-One notification collects each conversation's recent messages. Whether a new message adds to it depends on where you are:
+Одне сповіщення збирає останні повідомлення кожної розмови. Чи додасться до нього нове повідомлення, залежить від того, де ви перебуваєте:
 
-- **Reading that conversation:** nothing is posted, since the message is already on screen.
-- **In the app, on another screen:** the notification updates without a sound.
-- **Anywhere else:** the notification updates and alerts you as its category is set to.
+- **Читаєте цю розмову:** нічого не надсилається, оскільки повідомлення вже на екрані.
+- **У додатку, на іншому екрані:** сповіщення оновлюється без звуку.
+- **Будь-де інде:** сповіщення оновлюється та сповіщає вас відповідно до налаштувань його категорії.
 
-Muting a conversation or a channel stops its notifications, except for a message that mentions you. Muting a node stops its notifications even when it mentions you. How to mute is in [Messages & Channels](messages-and-channels). A critical alert still alerts you while you are reading its conversation, and only muting silences it.
+Вимкнення звуку розмови або каналу зупиняє його сповіщення, окрім повідомлень, які згадують вас. Вимкнення звуку вузла зупиняє його сповіщення, навіть коли він згадує вас. Як вимкнути звук, описано в розділі [Повідомлення та канали](messages-and-channels). Критичне сповіщення все одно спрацьовує, поки ви читаєте цю розмову, і заглушити його можна лише вимкненням звуку.
 
-## Acting from a notification
+## Дії зі сповіщення
 
-A message notification has three actions:
+Сповіщення про повідомлення має три дії:
 
-- **Reply** sends a message to that conversation without opening the app. The notification then updates to show your reply.
-- **Mark as read** clears the conversation's unread count and dismisses the notification.
-- **👍** reacts to the newest message with a thumbs-up.
+- **Відповісти** надсилає повідомлення в цю розмову без відкриття додатка. Після цього сповіщення оновлюється, показуючи вашу відповідь.
+- **Позначити як прочитане** очищає лічильник непрочитаних у розмові та закриває сповіщення.
+- **👍** додає реакцію «палець угору» на найновіше повідомлення.
 
-On Android 11 and newer, a message notification can also open as a floating bubble, described in [Conversation Bubbles](messages-and-channels#conversation-bubbles).
+На Android 11 і новіших сповіщення про повідомлення також може відкриватися як плаваюча бульбашка, описана в розділі [Бульбашки розмов](messages-and-channels#conversation-bubbles).
 
-## On a watch
+## На годиннику
 
-A Wear OS watch paired with your phone shows every Meshtastic notification except the service notification, which Android keeps on the phone because it never goes away. A message notification keeps its actions on the watch, and **Reply** there can offer suggested replies. The watch's own notification settings decide whether Meshtastic appears on it at all.
+Годинник Wear OS, сполучений із вашим телефоном, показує кожне сповіщення Meshtastic, окрім службового, яке Android залишає на телефоні, оскільки воно ніколи не зникає. Сповіщення про повідомлення зберігає свої дії на годиннику, а **Відповісти** там може пропонувати швидкі варіанти відповіді. Власні налаштування сповіщень годинника визначають, чи відображається на ньому Meshtastic узагалі.
 
-## Related Topics
+## Пов'язані теми
 
-- [Messages & Channels](messages-and-channels) — muting conversations and nodes, bubbles, and message states
-- [Getting Started](onboarding) — the notification and critical alert steps of setup
-- [Firmware Updates](firmware) — the screen an update notification opens
-- [Local Mesh Discovery](discovery) — what a mesh invitation offers
+- [Повідомлення та канали](messages-and-channels) — вимкнення звуку розмов і вузлів, бульбашки та стани повідомлень
+- [Початок роботи](onboarding) — кроки налаштування сповіщень і критичних тривог
+- [Оновлення прошивки](firmware) — екран, який відкриває сповіщення про оновлення
+- [Локальне виявлення mesh-мережі](discovery) — що пропонує запрошення до mesh-мережі

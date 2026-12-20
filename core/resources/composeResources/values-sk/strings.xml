@@ -406,6 +406,7 @@
     <string name="short_name">Krátke Meno</string>
     <!-- SHOW -->
     <string name="show_password">Zobraziť heslo</string>
+    <!-- SHOWCASE -->
     <string name="shutdown">Vypnúť</string>
     <!-- SIGNAL -->
     <string name="signal">Signál</string>

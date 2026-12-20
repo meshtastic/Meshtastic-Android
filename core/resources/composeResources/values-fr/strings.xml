@@ -1201,6 +1201,7 @@
     <string name="show_password">Afficher le mot de passe</string>
     <string name="show_precision_circle">Afficher les cercles de précision</string>
     <string name="show_waypoints">Afficher les points de repère</string>
+    <!-- SHOWCASE -->
     <string name="shutdown">Éteindre</string>
     <string name="shutdown_node_name">Nœud : %1$s</string>
     <string name="shutdown_warning">⚠️ Vous allez ETEINDRE le nœud. Une interaction physique sera requise pour le rallumer.</string>
