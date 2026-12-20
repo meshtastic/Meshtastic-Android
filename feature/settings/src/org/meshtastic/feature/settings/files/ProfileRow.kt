@@ -19,8 +19,11 @@ package org.meshtastic.feature.settings.files
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,9 +33,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import kotlinx.serialization.descriptors.PrimitiveKind
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -87,6 +87,7 @@ internal fun ProfileRow(
 ) {
     var edit by remember { mutableStateOf(false) }
     var remove by remember { mutableStateOf(false) }
+    var rejected by remember { mutableStateOf(false) }
     val title = field.label(parentType)
     val removeText = stringResource(Res.string.config_files_remove, title)
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
@@ -110,6 +111,7 @@ internal fun ProfileRow(
             field = field,
             title = title,
             onDismiss = { edit = false },
+            onRejected = { rejected = true },
             onApply = { input -> onEdit(field, input) },
         )
     }
@@ -119,62 +121,71 @@ internal fun ProfileRow(
             confirmTextRes = Res.string.remove,
             onConfirm = {
                 remove = false
-                onEdit(field, null)
+                rejected = !onEdit(field, null)
             },
             onDismiss = { remove = false },
+        )
+    }
+    if (rejected) {
+        MeshtasticDialog(
+            title = title,
+            messageRes = Res.string.config_files_bad_value,
+            onDismiss = { rejected = false },
         )
     }
 }
 
 @Composable
-private fun FieldDialog(field: ProfileField, title: String, onDismiss: () -> Unit, onApply: (String) -> Boolean) {
+private fun FieldDialog(
+    field: ProfileField,
+    title: String,
+    onDismiss: () -> Unit,
+    onRejected: () -> Unit,
+    onApply: (String) -> Boolean,
+) {
     val choices = field.choices()
     if (choices.isNotEmpty()) {
         MeshtasticDialog(
             title = title,
-            choices =
-            choices.mapValues { (_, value) ->
-                {
-                    onApply(value)
-                    Unit
-                }
-            },
+            choices = choices.mapValues { (_, value) -> { if (!onApply(value)) onRejected() } },
             onDismiss = onDismiss,
         )
     } else {
-        var input by remember { mutableStateOf(field.text) }
-        var invalid by remember { mutableStateOf(false) }
+        // Keep secrets out of saved instance state, including during activity recreation.
+        val input = remember { TextFieldState(field.text) }
+        var invalid by remember(input.text) { mutableStateOf(false) }
         val hint = field.hint()
+        val supporting: @Composable () -> Unit = {
+            if (invalid) {
+                Text(stringResource(Res.string.config_files_bad_value))
+            } else if (hint != null) {
+                Text(hint)
+            }
+        }
         MeshtasticDialog(
             title = title,
             text = {
-                OutlinedTextField(
-                    value = input,
-                    onValueChange = {
-                        input = it
-                        invalid = false
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    isError = invalid,
-                    supportingText = {
-                        if (invalid) {
-                            Text(stringResource(Res.string.config_files_bad_value))
-                        } else if (hint != null) {
-                            Text(hint)
-                        }
-                    },
-                    visualTransformation =
-                    if (field.privateValue) PasswordVisualTransformation() else VisualTransformation.None,
-                    keyboardOptions =
-                    KeyboardOptions(
-                        autoCorrectEnabled = false,
-                        keyboardType = if (field.privateValue) KeyboardType.Password else KeyboardType.Text,
-                    ),
-                )
+                if (field.privateValue) {
+                    OutlinedSecureTextField(
+                        state = input,
+                        modifier = Modifier.fillMaxWidth(),
+                        textObfuscationMode = TextObfuscationMode.Hidden,
+                        isError = invalid,
+                        supportingText = supporting,
+                    )
+                } else {
+                    OutlinedTextField(
+                        state = input,
+                        modifier = Modifier.fillMaxWidth(),
+                        isError = invalid,
+                        supportingText = supporting,
+                        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
+                    )
+                }
             },
             confirmTextRes = Res.string.apply,
             onConfirm = {
-                invalid = !onApply(input)
+                invalid = !onApply(input.text.toString())
                 if (!invalid) onDismiss()
             },
             onDismiss = onDismiss,

@@ -29,7 +29,6 @@ import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.model.util.getChannelUrl
 import org.meshtastic.core.model.util.toChannelReplacementPlan
 import org.meshtastic.core.model.util.toChannelSet
-import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.ChannelSetSerializer
 import org.meshtastic.proto.DeviceProfile
 import org.meshtastic.proto.DeviceProfileSerializer
@@ -54,6 +53,7 @@ internal class ProfileDocument private constructor(private val source: DevicePro
             check(Json.decodeFromJsonElement(DeviceProfileSerializer, fields) == profile)
             val url = profile.channel_url ?: return ProfileDocument(profile, fields)
             val channels = CommonUri.parse(url).toChannelSet()
+            require(channels.settings.size in 1..MAX_CHANNELS)
             val expanded = Json.encodeToJsonElement(ChannelSetSerializer, channels)
             check(Json.decodeFromJsonElement(ChannelSetSerializer, expanded) == channels)
             return ProfileDocument(profile, JsonObject(fields + (CHANNELS to expanded)))
@@ -65,26 +65,8 @@ internal class ProfileDocument private constructor(private val source: DevicePro
         val edited = Json.decodeFromJsonElement(DeviceProfileSerializer, fields)
         val channelFields = draft[CHANNELS] ?: return edited
         val channels = Json.decodeFromJsonElement(ChannelSetSerializer, channelFields)
-        // The installer gives the URL's LoRa section priority. Keep its copy in sync when the
-        // radio section changes, unless the user specifically edited the URL's LoRa settings.
-        val synced = channels.withRadioSettings(edited, initial[CHANNELS])
-        val url =
-            if (channelFields == initial[CHANNELS] && synced == channels) {
-                source.channel_url
-            } else {
-                synced.getChannelUrl().toString()
-            }
+        val url = if (channelFields == initial[CHANNELS]) source.channel_url else channels.getChannelUrl().toString()
         return edited.newBuilder().also { it.channel_url = url }.build()
-    }
-
-    private fun ChannelSet.withRadioSettings(edited: DeviceProfile, original: JsonElement?): ChannelSet {
-        val lora = edited.config?.lora
-        val old = original?.let { Json.decodeFromJsonElement(ChannelSetSerializer, it) }
-        return if (lora != source.config?.lora && lora_config != null && lora_config == old?.lora_config) {
-            newBuilder().also { it.lora_config = lora }.build()
-        } else {
-            this
-        }
     }
 
     fun encode(draft: JsonObject): ByteArray {
@@ -115,7 +97,10 @@ internal class ProfileField(
         get() = type.kind == StructureKind.CLASS || isList
 
     val text: String
-        get() = (value as? JsonPrimitive)?.content.orEmpty()
+        get() {
+            val content = (value as? JsonPrimitive)?.content ?: return ""
+            return if (name == "fixedPin") content.padStart(PIN_DIGITS, '0') else content
+        }
 
     fun children(): List<ProfileField> = if (isList) {
         val array = value as? JsonArray
@@ -143,8 +128,27 @@ internal class ProfileField(
     }
 }
 
-/** Rebuild only the edited branch. Clearing the last value removes its empty section. */
+// A profile can carry LoRa settings twice. The installer uses the URL's settings first, so
+// keep both views in sync as the user edits them. Never add a section to a partial profile.
 internal fun JsonObject.changed(path: List<String>, replacement: JsonElement?): JsonObject {
+    val updated = replaceAt(path, replacement)
+    val radio = listOf("config", "lora")
+    val channels = listOf(CHANNELS, "loraConfig")
+    val other =
+        when (path.take(radio.size)) {
+            radio -> channels
+            channels -> radio
+            else -> null
+        }
+    return if (other != null && this[other.first()]?.jsonObject?.containsKey(other.last()) == true) {
+        updated.replaceAt(other + path.drop(radio.size), replacement)
+    } else {
+        updated
+    }
+}
+
+/** Rebuild only the edited branch. Clearing the last value removes its empty section. */
+private fun JsonObject.replaceAt(path: List<String>, replacement: JsonElement?): JsonObject {
     fun update(node: JsonElement?, depth: Int): JsonElement? {
         if (depth == path.size) return replacement
         val key = path[depth]

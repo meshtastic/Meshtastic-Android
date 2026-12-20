@@ -20,7 +20,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import okio.ByteString.Companion.decodeBase64
 
 private const val KEY_BYTES = 32
-private const val PIN_DIGITS = 6
+internal const val PIN_DIGITS = 6
 
 // Firmware string limits are UTF-8 bytes, excluding the terminating NUL.
 @Suppress("MagicNumber")

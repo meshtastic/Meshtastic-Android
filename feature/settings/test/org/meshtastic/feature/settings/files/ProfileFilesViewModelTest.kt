@@ -95,6 +95,7 @@ class ProfileFilesViewModelTest {
         editor.importFile(source)
         assertFalse(editor.draft().dirty)
         assertTrue(editor.edit(editor.field("config", "lora", "hopLimit"), "4"))
+        assertEquals("4", editor.field("channelUrl", "loraConfig", "hopLimit").text)
         assertTrue(editor.edit(editor.field("moduleConfig", "mqtt", "enabled"), "false"))
         assertTrue(editor.edit(editor.field("channelUrl", "settings", "0", "name"), "Updated"))
         assertTrue(editor.draft().dirty)
@@ -132,6 +133,28 @@ class ProfileFilesViewModelTest {
         assertEquals("CD", editor.field("shortName").text)
         editor.close()
         assertEquals(0, files.writes)
+    }
+
+    @Test
+    fun editingTheChannelLoraViewAlsoUpdatesTheRadioSection() = runTest(dispatcher) {
+        editor.fromDevice()
+        assertTrue(editor.edit(editor.field("channelUrl", "loraConfig", "hopLimit"), "3"))
+        assertEquals("3", editor.field("config", "lora", "hopLimit").text)
+        assertTrue(editor.edit(editor.field("channelUrl", "loraConfig", "hopLimit"), "2"))
+        assertFalse(editor.draft().dirty)
+    }
+
+    @Test
+    fun invalidChannelUrlsAndIncompleteChannelsCannotBeExported() = runTest(dispatcher) {
+        val invalid = profile.newBuilder().apply { channel_url = "invalid" }.build()
+        files.write(source) { it.write(invalid.encode()) }
+        editor.importFile(source)
+        assertEquals(null, editor.state.value.draft)
+        editor.newFile()
+        assertTrue(editor.edit(editor.field("channelUrl", "loraConfig", "hopLimit"), "2"))
+        assertFalse(editor.prepareSave())
+        assertTrue(editor.draft().dirty)
+        assertEquals(1, files.writes)
     }
 
     @Test

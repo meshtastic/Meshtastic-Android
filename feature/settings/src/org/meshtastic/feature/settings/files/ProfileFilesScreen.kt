@@ -249,8 +249,15 @@ private fun ExportDialog(onDismiss: () -> Unit, onSave: () -> Unit) {
 
 @Composable
 private fun ProfileStatus(state: ProfileState) {
-    if (state.busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-    val notice = state.notice ?: return
+    if (state.busy) {
+        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+    } else {
+        state.notice?.let { ProfileMessage(it) }
+    }
+}
+
+@Composable
+private fun ProfileMessage(notice: ProfileNotice) {
     val resource =
         when (notice) {
             ProfileNotice.READ_FAILED -> Res.string.config_files_read
