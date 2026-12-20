@@ -524,9 +524,6 @@ private fun ApplicationScope.MeshtasticWindow(
     onCloseRequest: () -> Unit,
 ) {
     val multiBackstack = rememberMultiBackstack(startDestination(startAddress()))
-    // The Window installs a store of its own. MeshtasticMainScreen's UIViewModel must be the shell's, which takes the
-    // deep links and import requests it shows, so the main screen resolves ViewModels from the app store.
-    val appViewModelStoreOwner = checkNotNull(LocalViewModelStoreOwner.current)
 
     Window(
         onCloseRequest = onCloseRequest,
@@ -538,9 +535,7 @@ private fun ApplicationScope.MeshtasticWindow(
     ) {
         WindowMenu(onPin = onPinBoard)
         MeshtasticWindowContent(theme, accessors) {
-            CompositionLocalProvider(LocalViewModelStoreOwner provides appViewModelStoreOwner) {
-                DesktopMainScreen(multiBackstack, intro.completed, intro.onCompleted)
-            }
+            DesktopMainScreen(multiBackstack, intro.completed, intro.onCompleted)
         }
     }
 }
