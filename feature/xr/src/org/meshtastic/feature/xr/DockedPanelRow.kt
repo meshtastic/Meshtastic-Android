@@ -1,0 +1,103 @@
+/*
+ * Copyright (c) 2026 Meshtastic LLC
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+package org.meshtastic.feature.xr
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.xr.compose.spatial.Subspace
+import androidx.xr.compose.subspace.SpatialCurvedRow
+import androidx.xr.compose.subspace.SpatialPanel
+import androidx.xr.compose.subspace.layout.SubspaceModifier
+import androidx.xr.compose.subspace.layout.height
+import androidx.xr.compose.subspace.layout.movable
+import androidx.xr.compose.subspace.layout.offset
+import androidx.xr.compose.subspace.layout.resizable
+import androidx.xr.compose.subspace.layout.width
+import org.jetbrains.compose.resources.stringResource
+import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.xr_panel_back
+import org.meshtastic.core.resources.xr_panel_close
+
+/**
+ * The docked panels in a curved row below and in front of the main panel, over the table. Each is movable and
+ * resizable, with back and close above [content], which draws the panel's back stack.
+ */
+@Composable
+fun DockedPanelRow(panels: DockedPanels, content: @Composable (DockedPanel) -> Unit) {
+    val open = panels.panels
+    if (open.isEmpty()) return
+    Subspace(modifier = SubspaceModifier.offset(x = 0.dp, y = ROW_DROP, z = ROW_DEPTH)) {
+        SpatialCurvedRow(curveRadius = CURVE_RADIUS) {
+            open.forEach { panel ->
+                key(panel.target) {
+                    SpatialPanel(
+                        modifier = SubspaceModifier.width(PANEL_WIDTH).height(PANEL_HEIGHT).movable().resizable(),
+                    ) {
+                        DockedPanelFrame(onBack = { panels.back(panel) }, onClose = { panels.close(panel.target) }) {
+                            content(panel)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DockedPanelFrame(onBack: () -> Unit, onClose: () -> Unit, content: @Composable () -> Unit) {
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = XrTargetSize).padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = onBack, modifier = TargetSize) {
+                    Text(stringResource(Res.string.xr_panel_back))
+                }
+                TextButton(onClick = onClose, modifier = TargetSize) {
+                    Text(stringResource(Res.string.xr_panel_close))
+                }
+            }
+            content()
+        }
+    }
+}
+
+private val TargetSize = Modifier.sizeIn(minWidth = XrTargetSize, minHeight = XrTargetSize)
+
+/** The curve radius Android XR recommends for a row of panels. */
+private val CURVE_RADIUS = 825.dp
+private val PANEL_WIDTH = 640.dp
+private val PANEL_HEIGHT = 720.dp
+private val ROW_DROP = (-160).dp
+private val ROW_DEPTH = 200.dp
