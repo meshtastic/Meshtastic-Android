@@ -202,6 +202,49 @@ class TAKServerCoordinatorTest {
     }
 
     @Test
+    fun stopDuringCleanupRegistrationCanRetireBeforeLaunchCompletes() = runRealTimeTest(2.minutes) {
+        val parent = SupervisorJob()
+        var reads = 0
+        val cancellingScope =
+            object : CoroutineScope {
+                override val coroutineContext: kotlin.coroutines.CoroutineContext
+                    get() {
+                        // Cancel between the initial activity check and the undispatched launch.
+                        if (++reads == 2) {
+                            parent.cancel()
+                            val stopped = java.util.concurrent.CountDownLatch(1)
+                            kotlin.concurrent.thread {
+                                server.stop()
+                                stopped.countDown()
+                            }
+                            assertTrue(stopped.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                        }
+                        return parent + Dispatchers.IO
+                    }
+            }
+        assertTrue(server.start(cancellingScope).isFailure)
+        parent.join()
+        awaitStartup()
+        assertTrue(app.isRunning.value)
+        assertEquals(1, marti.starts)
+    }
+
+    @Test
+    fun restartAfterFailedPersistenceReusesCachedIdentityForMarti() = runRealTimeTest(2.minutes) {
+        awaitStartup()
+        val original = manager.getOrCreate()
+        onSave = { throw java.io.IOException("store unavailable") }
+        assertTrue(server.certificates.regenerate().isFailure)
+        assertTrue(app.martiDegraded.value)
+        app.stop()
+        awaitStartup()
+        assertTrue(app.isRunning.value)
+        assertFalse(app.martiDegraded.value)
+        assertTrue(marti.identity === original)
+        assertEquals(2, marti.starts)
+    }
+
+    @Test
     fun failedPersistenceRetainsCotAndReportsDegradedUntilSuccessfulRotation() = runRealTimeTest(2.minutes) {
         awaitStartup()
         val first = cot.boundPort

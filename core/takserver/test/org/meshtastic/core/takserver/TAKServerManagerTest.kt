@@ -25,6 +25,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
@@ -73,6 +74,41 @@ class TAKServerManagerTest {
             latitude = 45.0,
             longitude = -90.0,
         )
+    }
+
+    @Test
+    fun `failed rebind retains legacy messages for one ordered replay`() = runTest {
+        val fake = FakeTAKServer()
+        val transport =
+            object : TAKServer by fake, TransportStatus {
+                override val cotRunning = MutableStateFlow(false)
+                override val hasTransportError = MutableStateFlow(false)
+                override val martiDegraded = MutableStateFlow(false)
+
+                override suspend fun start(scope: CoroutineScope): Result<Unit> {
+                    cotRunning.value = true
+                    return Result.success(Unit)
+                }
+            }
+        val manager = TAKServerManagerImpl(transport)
+        manager.start(this)
+        advanceUntilIdle()
+        transport.cotRunning.value = false
+        transport.hasTransportError.value = true
+        assertFalse(manager.isRunning.value)
+        repeat(55) { manager.broadcast(createPli("uid-$it")) }
+        advanceUntilIdle()
+        assertTrue(fake.broadcasts.isEmpty())
+        manager.stop()
+        manager.start(this)
+        advanceUntilIdle()
+        fake.stubHasConnections = true
+        repeat(2) {
+            fake.onClientConnected!!.invoke()
+            advanceUntilIdle()
+        }
+        assertEquals((5 until 55).map { "uid-$it" }, fake.broadcasts.map { it.uid })
+        manager.stop()
     }
 
     @Test

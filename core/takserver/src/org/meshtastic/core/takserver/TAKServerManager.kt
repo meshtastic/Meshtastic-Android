@@ -194,7 +194,8 @@ internal class TAKServerManagerImpl(private val takServer: TAKServer) : TAKServe
     }
 
     override fun broadcast(cotMessage: CoTMessage) {
-        if (!isRunning.value) return
+        // A successful manager start keeps legacy buffering enabled across a failed CoT rebind.
+        if (!_isRunning.value && !isRunning.value) return
         scope?.launch {
             // Serialize the connection check with enqueue and drain. A reconnect cannot drain
             // an empty queue between observing no clients and enqueuing the message.

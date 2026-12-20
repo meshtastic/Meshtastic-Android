@@ -110,7 +110,8 @@ internal class TAKServerCoordinator(
             running = token
             val result = cot.start(token.scope, identity) { owner.current(token) }
             owner.report(token, result.isSuccess, result.isFailure)
-            if (result.isSuccess && owner.current(token) && !rotationPending && marti != null) {
+            val identityReady = !rotationPending && !token.rotationFailed
+            if (result.isSuccess && owner.current(token) && identityReady && marti != null) {
                 if (synchronized(owner) { binding == null }) {
                     closeMarti()
                     startMarti(token, identity, marti)
@@ -213,9 +214,13 @@ internal class TAKServerCoordinator(
 
     private suspend fun rotate(token: Generation?): Result<Unit> {
         rotationPending = true
+        token?.rotationFailed = false
         sockets.withLock { closeMarti() }
         val identity =
             loadIdentity(true).getOrElse {
+                // Keep HTTPS closed for this generation. A fresh start may reuse the unchanged cached identity.
+                token?.rotationFailed = true
+                rotationPending = false
                 if (token != null && marti != null) owner.reportMarti(token, cotRunning.value)
                 return Result.failure(it)
             }
@@ -239,7 +244,8 @@ private fun superseded() = Result.failure<Unit>(IllegalStateException("TAK opera
 
 // Each enable interval owns a distinct token, even when a caller reuses its scope.
 private class Generation(val scope: CoroutineScope) {
-    lateinit var cleanup: Job
+    var cleanup: Job? = null
+    var rotationFailed = false
 }
 
 /** Invalidates ownership synchronously. Binding, PKI and teardown never hold this monitor. */
@@ -276,23 +282,32 @@ private class TransportOwner(
 
     fun current(token: Generation) = requested === token && token.scope.isActive
 
-    fun enable(scope: CoroutineScope): Generation = synchronized(this@TransportOwner) {
+    fun enable(scope: CoroutineScope): Generation {
         scope.coroutineContext.ensureActive()
-        requested?.takeIf { it.scope.isActive }
-            ?: Generation(scope).also { token ->
-                requested = token
-                token.cleanup =
-                    scope.launch(dispatchers.io, start = CoroutineStart.UNDISPATCHED) {
-                        try {
-                            awaitCancellation()
-                        } finally {
-                            synchronized(this@TransportOwner) { if (requested === token) clearOwner() }
-                            withContext(NonCancellable + dispatchers.io) {
-                                retire(token)
-                            }
-                        }
-                    }
+        val token =
+            synchronized(this) {
+                val existing = requested
+                if (existing != null && existing.scope.isActive) return existing
+                Generation(scope).also { requested = it }
             }
+        // A cancelled scope can retire inline and acquire sockets. Never launch under the owner monitor.
+        val cleanup =
+            scope.launch(dispatchers.io, start = CoroutineStart.UNDISPATCHED) {
+                try {
+                    awaitCancellation()
+                } finally {
+                    synchronized(this@TransportOwner) { if (requested === token) clearOwner() }
+                    withContext(NonCancellable + dispatchers.io) { retire(token) }
+                }
+            }
+        // Stop or replacement may have won the race before cleanup was registered.
+        val superseded =
+            synchronized(this) {
+                token.cleanup = cleanup
+                requested !== token
+            }
+        if (superseded) cleanup.cancel()
+        return token
     }
 
     fun stop() {
