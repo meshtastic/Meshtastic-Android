@@ -92,6 +92,13 @@
     <!-- Camera permission for QR Code scanning -->
     <uses-permission android:name="android.permission.CAMERA" />
 
+    <!-- Microphone for on-device message dictation; audio never leaves the device -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <uses-feature
+        android:name="android.hardware.microphone"
+        android:required="false" />
+
     <!-- NFC permission for sharing channels and contacts -->
     <uses-permission android:name="android.permission.NFC" />
 

@@ -527,6 +527,8 @@
     <string name="device_storage_ui_title">Device Storage &amp; UI (Read-Only)</string>
     <string name="device_theme_language">Theme: %1$s, Language: %2$s</string>
     <string name="dew_point">Dew Point</string>
+    <string name="dictate_message">Dictate message</string>
+    <string name="dictation_permission_rationale">Allow microphone access to dictate messages. Speech is recognized on this device and audio never leaves it.</string>
     <string name="direct_message">Direct Message</string>
     <string name="direct_message_key">Direct Message Key</string>
     <string name="direct_messages">Direct Messages</string>
@@ -1583,6 +1585,7 @@
     <string name="messages">Messages</string>
     <string name="metric_channel_label">%1$s %2$d</string>
     <string name="micrograms_per_cubic_meter">µg/m³</string>
+    <string name="microphone_permission">Microphone</string>
     <string name="min">Min</string>
     <!-- MIRROR -->
     <string name="mirror_active">Mirroring</string>
@@ -2418,6 +2421,7 @@
     <string name="status_message_summary">A public status message that is broadcast to the mesh on change and every 12 hours.</string>
     <string name="stay_connected_anywhere">Stay Connected Anywhere</string>
     <string name="stop_connecting">Stop Connecting</string>
+    <string name="stop_dictation">Stop dictation</string>
     <string name="store_forward">Store &amp; Forward</string>
     <string name="store_forward_config">Store &amp; Forward Config</string>
     <string name="success">Success</string>

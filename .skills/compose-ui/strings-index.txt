@@ -479,6 +479,8 @@ device_sleeping
 device_storage_ui_title
 device_theme_language
 dew_point
+dictate_message
+dictation_permission_rationale
 direct_message
 direct_message_key
 direct_messages
@@ -1514,6 +1516,7 @@ message_translated_label
 messages
 metric_channel_label
 micrograms_per_cubic_meter
+microphone_permission
 min
 ### MIRROR ###
 mirror_active
@@ -2316,6 +2319,7 @@ status_message
 status_message_summary
 stay_connected_anywhere
 stop_connecting
+stop_dictation
 store_forward
 store_forward_config
 success

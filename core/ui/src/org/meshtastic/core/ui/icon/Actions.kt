@@ -39,6 +39,7 @@ import org.meshtastic.core.resources.ic_keep
 import org.meshtastic.core.resources.ic_list
 import org.meshtastic.core.resources.ic_mark_chat_read
 import org.meshtastic.core.resources.ic_mark_chat_unread
+import org.meshtastic.core.resources.ic_mic
 import org.meshtastic.core.resources.ic_more_vert
 import org.meshtastic.core.resources.ic_offline_share
 import org.meshtastic.core.resources.ic_output
@@ -77,6 +78,8 @@ val MeshtasticIcons.Edit: ImageVector
     @Composable get() = vectorResource(Res.drawable.ic_edit)
 val MeshtasticIcons.More: ImageVector
     @Composable get() = vectorResource(Res.drawable.ic_more_vert)
+val MeshtasticIcons.Mic: ImageVector
+    @Composable get() = vectorResource(Res.drawable.ic_mic)
 val MeshtasticIcons.Refresh: ImageVector
     @Composable get() = vectorResource(Res.drawable.ic_refresh)
 val MeshtasticIcons.Remove: ImageVector

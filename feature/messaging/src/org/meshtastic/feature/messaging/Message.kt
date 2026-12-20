@@ -102,7 +102,9 @@ import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.util.getChannel
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.archived_channel_read_only
+import org.meshtastic.core.resources.dictate_message
 import org.meshtastic.core.resources.send
+import org.meshtastic.core.resources.stop_dictation
 import org.meshtastic.core.resources.transparent_mode_send_blocked
 import org.meshtastic.core.resources.type_a_message
 import org.meshtastic.core.resources.unknown_channel
@@ -111,6 +113,7 @@ import org.meshtastic.core.ui.component.ShareContactDialog
 import org.meshtastic.core.ui.component.smartScrollToIndex
 import org.meshtastic.core.ui.icon.History
 import org.meshtastic.core.ui.icon.MeshtasticIcons
+import org.meshtastic.core.ui.icon.Mic
 import org.meshtastic.core.ui.icon.Send
 import org.meshtastic.core.ui.icon.Warning
 import org.meshtastic.core.ui.theme.AppTheme
@@ -934,6 +937,11 @@ internal fun MessageInput(
 
     var isFocused by remember { mutableStateOf(false) }
 
+    var dictationPrefix by remember { mutableStateOf("") }
+    val dictation = rememberMessageDictation { transcript ->
+        textFieldState.setTextAndPlaceCursorAtEnd(dictatedText(dictationPrefix, transcript))
+    }
+
     val sendButton: @Composable () -> Unit = {
         // Colour, not just enablement, carries "this will send" — a greyed-out icon reads as broken rather
         // than as waiting for input.
@@ -949,6 +957,14 @@ internal fun MessageInput(
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
             )
+        }
+    }
+    val trailingActions: @Composable () -> Unit = {
+        Row {
+            if (dictation != null && isEnabled) {
+                DictationButton(dictation) { dictationPrefix = textFieldState.text.toString() }
+            }
+            sendButton()
         }
     }
     // D-pad focus search looks beyond the focused field's edge, so a trailing icon inside the field is unreachable.
@@ -1012,17 +1028,35 @@ internal fun MessageInput(
                 // The current approach (show error, disable send) is generally preferred for UX.
                 // If strict real-time byte trimming is required, it needs careful handling of
                 // cursor position and multi-byte characters, likely outside simple inputTransformation.
-                trailingIcon = sendButton.takeUnless { tvMode },
+                trailingIcon = trailingActions.takeUnless { tvMode },
             )
             if (tvMode) {
                 // Level with the field's single line, not the field plus its byte counter.
-                Box(modifier = Modifier.padding(top = SEND_BUTTON_TOP_PADDING, end = 8.dp)) { sendButton() }
+                Box(modifier = Modifier.padding(top = SEND_BUTTON_TOP_PADDING, end = 8.dp)) { trailingActions() }
             }
         }
         // Markdown formatting toolbar — shown once the field is focused and holds enough text to format (iOS parity).
         if (isEnabled && isFocused && currentText.length >= FORMATTING_TOOLBAR_MIN_CHARS) {
             FormattingToolbar(state = textFieldState, modifier = Modifier.padding(horizontal = 8.dp))
         }
+    }
+}
+
+@Composable
+private fun DictationButton(dictation: MessageDictation, onStart: () -> Unit) {
+    val listening = dictation.isListening
+    IconButton(
+        onClick = {
+            if (!listening) onStart()
+            dictation.toggle()
+        },
+    ) {
+        Icon(
+            imageVector = MeshtasticIcons.Mic,
+            contentDescription =
+            stringResource(if (listening) Res.string.stop_dictation else Res.string.dictate_message),
+            tint = if (listening) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
