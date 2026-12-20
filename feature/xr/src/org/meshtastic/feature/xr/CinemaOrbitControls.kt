@@ -30,7 +30,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
@@ -53,8 +53,8 @@ import org.meshtastic.feature.map.terrain.cinema.CinemaOrbitSettings
 /** The orbit settings for the space station: the panel's side and speed, still with the system's Reduce Motion. */
 @Composable
 internal fun rememberCinemaOrbitSettings(): CinemaOrbitSettings {
-    val side by CinemaOrbitChoice.side.collectAsState()
-    val speed by CinemaOrbitChoice.speed.collectAsState()
+    val side by CinemaOrbitChoice.side.collectAsStateWithLifecycle()
+    val speed by CinemaOrbitChoice.speed.collectAsStateWithLifecycle()
     val reduceMotion = rememberReduceMotion()
     return remember(side, speed, reduceMotion) {
         CinemaOrbitSettings(side, CinemaOrbit.speed(speed), reduceMotion)
@@ -89,8 +89,8 @@ private fun animationsOff(resolver: ContentResolver): Boolean =
 /** Night side on or off and the orbit's speed, for the orbiter while the space station is shown. */
 @Composable
 internal fun CinemaOrbitControls() {
-    val side by CinemaOrbitChoice.side.collectAsState()
-    val speed by CinemaOrbitChoice.speed.collectAsState()
+    val side by CinemaOrbitChoice.side.collectAsStateWithLifecycle()
+    val speed by CinemaOrbitChoice.speed.collectAsStateWithLifecycle()
     val speedLabel = stringResource(Res.string.xr_room_orbit_speed)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(

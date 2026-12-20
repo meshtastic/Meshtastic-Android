@@ -17,9 +17,9 @@
 package org.meshtastic.app.xr
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.meshtastic.appshell.PanelNavDisplay
 import org.meshtastic.core.common.util.CommonUri
@@ -53,14 +53,14 @@ fun AppSpatialShell(
     uiViewModel: UIViewModel = metroViewModel(),
     content: @Composable () -> Unit,
 ) {
-    val snapshots by viewModel.snapshots.collectAsState()
-    val waypoints by viewModel.waypoints.collectAsState()
-    val route by viewModel.route.collectAsState()
-    val contourUnits by viewModel.contourUnits.collectAsState()
-    val frequencyMHz by viewModel.frequencyMHz.collectAsState()
-    val unreadMessages by viewModel.unreadMessages.collectAsState(initial = null)
-    val meshLinks by viewModel.meshLinks.collectAsState()
-    val showcaseLinks by viewModel.showcaseHost.links.collectAsState(initial = emptyList())
+    val snapshots by viewModel.snapshots.collectAsStateWithLifecycle()
+    val waypoints by viewModel.waypoints.collectAsStateWithLifecycle()
+    val route by viewModel.route.collectAsStateWithLifecycle()
+    val contourUnits by viewModel.contourUnits.collectAsStateWithLifecycle()
+    val frequencyMHz by viewModel.frequencyMHz.collectAsStateWithLifecycle()
+    val unreadMessages by viewModel.unreadMessages.collectAsStateWithLifecycle(initialValue = null)
+    val meshLinks by viewModel.meshLinks.collectAsStateWithLifecycle()
+    val showcaseLinks by viewModel.showcaseHost.links.collectAsStateWithLifecycle(initialValue = emptyList())
     val showcase =
         remember(snapshots, showcaseLinks) {
             viewModel.showcaseHost.source(snapshots, showcaseLinks) { uiViewModel.handleDeepLink(nodeLink(it)) }
@@ -91,11 +91,11 @@ fun AppSpatialShell(
 /** The table's node cards and trace route picker; opening a node goes to its detail screen in the panel. */
 @Composable
 private fun tableCards(viewModel: SpatialShellViewModel, uiViewModel: UIViewModel): TableCardSource {
-    val cards by viewModel.nodeCards.collectAsState()
-    val units by viewModel.units.collectAsState()
-    val routes by viewModel.routes.collectAsState()
-    val selectedRouteId by viewModel.selectedRouteId.collectAsState()
-    val route by viewModel.route.collectAsState()
+    val cards by viewModel.nodeCards.collectAsStateWithLifecycle()
+    val units by viewModel.units.collectAsStateWithLifecycle()
+    val routes by viewModel.routes.collectAsStateWithLifecycle()
+    val selectedRouteId by viewModel.selectedRouteId.collectAsStateWithLifecycle()
+    val route by viewModel.route.collectAsStateWithLifecycle()
     return remember(cards, units, routes, selectedRouteId, route) {
         TableCardSource(
             cardFor = cards::get,

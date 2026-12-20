@@ -17,12 +17,12 @@
 package org.meshtastic.feature.xr
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
@@ -42,7 +42,7 @@ internal object TableCoverageOverlay : TableOverlay {
 
     @Composable
     override fun parts(input: TableInput?): TableOverlayParts {
-        val source by TableWeatherFeed.source.collectAsState()
+        val source by TableWeatherFeed.source.collectAsStateWithLifecycle()
         var on by remember { mutableStateOf(false) }
         val node = input?.let { TableWeatherRules.coverageNode(it.nodes) }
         return TableOverlayParts(

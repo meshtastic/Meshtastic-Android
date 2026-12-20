@@ -18,7 +18,6 @@ package org.meshtastic.feature.xr.showcase
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +38,7 @@ import androidx.xr.scenecore.Entity
 import androidx.xr.scenecore.KhronosUnlitMaterial
 import androidx.xr.scenecore.MeshEntity
 import androidx.xr.scenecore.scene
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -182,7 +182,7 @@ internal fun ShowcaseRackPanel(
 /** Each rack node's traffic glow, from the table's traffic feed; empty while there is none. */
 @Composable
 private fun rememberRackGlow(nodes: List<SpatialNodeSnapshot>): Map<Int, Float> {
-    val feed by TableTrafficSource.feed.collectAsState()
+    val feed by TableTrafficSource.feed.collectAsStateWithLifecycle()
     var glow by remember { mutableStateOf(emptyMap<Int, Float>()) }
     val radio by rememberUpdatedState(nodes.firstOrNull { it.isConnectedRadio }?.id?.toInt())
     LaunchedEffect(feed) {

@@ -19,7 +19,6 @@ package org.meshtastic.feature.xr
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -40,6 +39,7 @@ import androidx.xr.runtime.math.Quaternion
 import androidx.xr.runtime.math.Vector3
 import androidx.xr.scenecore.PanelEntity
 import androidx.xr.scenecore.scene
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.emptyFlow
 import org.meshtastic.core.ui.board.NodeTrackerBoard
@@ -84,8 +84,8 @@ private class BoardsShown(val snapshot: CinemaBoardsSnapshot, val traceRoute: Tr
 
 @Composable
 private fun rememberBoardsShown(focusNodeNum: Int?): BoardsShown? {
-    val feed by CinemaBoardsSource.feed.collectAsState()
-    val snapshot by remember(feed, focusNodeNum) { feed?.boards(focusNodeNum) ?: emptyFlow() }.collectAsState(null)
+    val feed by CinemaBoardsSource.feed.collectAsStateWithLifecycle()
+    val snapshot by remember(feed, focusNodeNum) { feed?.boards(focusNodeNum) ?: emptyFlow() }.collectAsStateWithLifecycle(null)
     val shown = snapshot ?: return null
     return remember(shown) {
         BoardsShown(shown, traceRouteBoardState(shown.traceRouteResponses, shown.traceRouteRequests, shown.nodes))

@@ -26,7 +26,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -40,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.math.Pose
 import androidx.xr.runtime.math.Vector3
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -97,8 +97,8 @@ internal fun LookoutRoom(
 
 @Composable
 private fun LookoutStage(session: Session, terrain: RoomTerrain, nodes: List<SpatialNodeSnapshot>) {
-    val sites by LookoutRooms.sites.collectAsState()
-    val index by LookoutRooms.index.collectAsState()
+    val sites by LookoutRooms.sites.collectAsStateWithLifecycle()
+    val index by LookoutRooms.index.collectAsStateWithLifecycle()
     val site = sites.getOrNull(index) ?: return
     var failed by remember(terrain) { mutableStateOf<LookoutSite?>(null) }
     if (failed == site) {
@@ -145,8 +145,8 @@ private fun LookoutSiteGround(
 /** Steps the lookout room to its next site, with which one it is on. */
 @Composable
 internal fun LookoutSiteChooser() {
-    val sites by LookoutRooms.sites.collectAsState()
-    val index by LookoutRooms.index.collectAsState()
+    val sites by LookoutRooms.sites.collectAsStateWithLifecycle()
+    val index by LookoutRooms.index.collectAsStateWithLifecycle()
     if (sites.size < 2) return
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(Res.string.xr_room_site_of, index + 1, sites.size))

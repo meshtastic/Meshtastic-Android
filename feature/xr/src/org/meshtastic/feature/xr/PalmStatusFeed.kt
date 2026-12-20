@@ -17,13 +17,13 @@
 package org.meshtastic.feature.xr
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** The palm-up status card in the Full Space scene, fed by [PalmStatusSource]; draws nothing without hand tracking. */
 @Composable
 internal fun FullSpacePalmCard(permission: HandTrackingPermission) {
-    val status = PalmStatusSource.status.collectAsState().value ?: return
+    val status = PalmStatusSource.status.collectAsStateWithLifecycle().value ?: return
     PalmStatusCard(status, permission)
 }
 

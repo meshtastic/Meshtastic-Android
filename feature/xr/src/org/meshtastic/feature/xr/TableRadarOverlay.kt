@@ -17,12 +17,12 @@
 package org.meshtastic.feature.xr
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,7 +62,7 @@ object TableWeatherFeed {
 internal object TableRadarOverlay : TableOverlay {
     @Composable
     override fun parts(): TableOverlayParts {
-        val source by TableWeatherFeed.source.collectAsState()
+        val source by TableWeatherFeed.source.collectAsStateWithLifecycle()
         var on by remember { mutableStateOf(false) }
         return TableOverlayParts(
             chip = {
@@ -77,7 +77,7 @@ internal object TableRadarOverlay : TableOverlay {
 
 @Composable
 private fun RainClouds(source: TableWeatherSource?, on: Boolean, stage: TableStage?, ground: Ground?) {
-    val online by (source?.online ?: MutableStateFlow(false)).collectAsState()
+    val online by (source?.online ?: MutableStateFlow(false)).collectAsStateWithLifecycle()
     val frame =
         TableWeatherRules.radarFrame(on, source?.radarOffered == true, online, ground?.geometry?.transform?.frame)
     val sheets by

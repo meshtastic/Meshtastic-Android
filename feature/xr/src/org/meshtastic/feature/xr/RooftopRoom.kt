@@ -20,11 +20,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.xr.runtime.Session
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -52,7 +52,7 @@ import kotlin.math.PI
  */
 @Composable
 internal fun RooftopRoom(session: Session, skyDeck: Boolean, terrain: RoomTerrain) {
-    val source by RooftopFeed.source.collectAsState()
+    val source by RooftopFeed.source.collectAsStateWithLifecycle()
     val city by
         produceState<Pair<RooftopSite, ByteArray>?>(null, source, skyDeck, terrain) {
             value = null
@@ -78,7 +78,7 @@ internal fun RooftopRoom(session: Session, skyDeck: Boolean, terrain: RoomTerrai
 /** Show Rooftop on the rooftop, Show Tower on the sky deck: opens the 3D map on the building. */
 @Composable
 internal fun RooftopShowButton() {
-    val site by RooftopRooms.site.collectAsState()
+    val site by RooftopRooms.site.collectAsStateWithLifecycle()
     val shown = site ?: return
     FilledTonalButton(onClick = { RooftopFeed.show(shown) }, modifier = Modifier.heightIn(min = XrTargetSize)) {
         Text(stringResource(if (shown.isSkyDeck) Res.string.xr_room_show_tower else Res.string.xr_room_show_rooftop))

@@ -18,7 +18,6 @@ package org.meshtastic.feature.xr
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
@@ -34,6 +33,7 @@ import androidx.xr.runtime.math.Vector3
 import androidx.xr.scenecore.CustomMesh
 import androidx.xr.scenecore.Entity
 import androidx.xr.scenecore.MeshEntity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -107,7 +107,7 @@ internal class PulseCues(private val gapSeconds: Double = TRAFFIC_CUE_GAP_SECOND
 internal object TableTraffic : TableOverlay {
     @Composable
     override fun parts(): TableOverlayParts {
-        val feed = TableTrafficSource.feed.collectAsState().value
+        val feed = TableTrafficSource.feed.collectAsStateWithLifecycle().value
         var shown by rememberSaveable { mutableStateOf(true) }
         return TableOverlayParts(
             chip = {
