@@ -130,6 +130,7 @@ enum class CameraInitialization {
 @AssistedInject
 class MapViewModel(
     private val fileStorage: MapFileStorage,
+    private val offlineRegionExtractor: OfflineRegionExtractor,
     private val dispatchers: CoroutineDispatchers,
     private val mapLayersManager: MapLayersManager,
     private val layerOpacityStore: LayerOpacityStore,
@@ -533,11 +534,7 @@ class MapViewModel(
     // --- Offline vector regions (PMTiles-extracted) ---
 
     // Offline properties exposed as internal StateFlow for composable consumption
-    internal val offlineRegionStore = OfflineRegionStore(File(fileStorage.filesDir, OfflineRegionStore.DIRECTORY))
-
-    // A single shared instance, not one per download call: OfflineRegionExtractor's mutex only serializes concurrent
-    // downloads against each other if they all go through the same instance.
-    private val offlineRegionExtractor = OfflineRegionExtractor(offlineRegionStore)
+    internal val offlineRegionStore = offlineRegionExtractor.store
 
     private val _offlineRegions = MutableStateFlow(offlineRegionStore.list())
     val offlineRegions: StateFlow<List<OfflineRegion>> = _offlineRegions.asStateFlow()

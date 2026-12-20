@@ -16,7 +16,6 @@
  */
 package org.meshtastic.app.xr
 
-import android.app.Application
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.LatLngBounds
 import dev.zacsweers.metro.AppScope
@@ -30,7 +29,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.meshtastic.app.map.offline.pmtiles.OfflineDownloadState
 import org.meshtastic.app.map.offline.pmtiles.OfflineRegionExtractor
-import org.meshtastic.app.map.offline.pmtiles.OfflineRegionStore
 import org.meshtastic.core.common.di.ApplicationCoroutineScope
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.di.CoroutineDispatchers
@@ -39,19 +37,16 @@ import org.meshtastic.feature.xr.TableDownloadFeed
 import org.meshtastic.feature.xr.TableDownloadSource
 import org.meshtastic.feature.xr.table.TableDownloadProgress
 import org.meshtastic.feature.xr.table.TableRegion
-import java.io.File
 
 /** Downloads the 3D map table's area into the user's offline regions, the same way the map's region download does. */
 @SingleIn(AppScope::class)
 @Inject
 class TableDownloadHost(
-    private val application: Application,
+    private val extractor: OfflineRegionExtractor,
     private val dispatchers: CoroutineDispatchers,
     private val scope: ApplicationCoroutineScope,
 ) : TableDownloadSource {
 
-    private val store by lazy { OfflineRegionStore(File(application.filesDir, OfflineRegionStore.DIRECTORY)) }
-    private val extractor by lazy { OfflineRegionExtractor(store) }
     private val progressState = MutableStateFlow<TableDownloadProgress?>(null)
     private var job: Job? = null
 
@@ -64,7 +59,7 @@ class TableDownloadHost(
     }
 
     override suspend fun regions(): List<TableRegion> = withContext(dispatchers.io) {
-        safeCatching { store.list() }
+        safeCatching { extractor.store.list() }
             .getOrDefault(emptyList())
             .filter { it.includesBasemap }
             .map { TableRegion(GeoBounds(it.southLat, it.westLon, it.northLat, it.eastLon), it.maxZoom) }
