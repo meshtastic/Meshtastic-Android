@@ -17,6 +17,7 @@
 package org.meshtastic.feature.xr
 
 import androidx.compose.runtime.Composable
+import androidx.xr.compose.platform.LocalSession
 
 /**
  * What stands around the panel in Full Space, one host call per scene. The cinema environment is hosted by
@@ -24,6 +25,7 @@ import androidx.compose.runtime.Composable
  */
 @Composable
 internal fun FullSpaceScenes(inputs: SpatialShellInputs, state: FullSpaceState) {
+    LocalSession.current?.let { MainPanelOnScreen(it, state.rooms.getOrNull(state.roomIndex)) }
     TerrainMapScene(inputs, state)
     MessageCue(inputs.unreadMessages, inputs.ioDispatcher) { state.table }
 }

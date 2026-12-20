@@ -1,0 +1,69 @@
+/*
+ * Copyright (c) 2026 Meshtastic LLC
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+package org.meshtastic.feature.xr
+
+import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+
+/** The main panel must stand inside the room, in front of the screen's wall, or it draws behind the wall. */
+class MainPanelOnScreenTest {
+
+    private fun room(center: String, normal: String, right: String) = assertNotNull(
+        CinemaAnchors.parse(
+            """{"eyeHeight": 1.15, "boards": {"screen": {"center": $center, "normal": $normal, "right": $right,
+               "size": [2.0, 1.2533]}}}""",
+        ),
+    )
+
+    @Test
+    fun `the fire lookout panel stands 0_3 m out from its front wall at eye height`() {
+        // fire_lookout_anchors.json as the reseated build writes it.
+        val pose = assertNotNull(screenPanelPose(room("[0, 0.34, -1.35]", "[0, 0, 1]", "[1, 0, 0]")))
+
+        assertEquals(0f, pose.position.x, TOLERANCE)
+        assertEquals(1.49f, pose.position.y, TOLERANCE)
+        assertEquals(-1.05f, pose.position.z, TOLERANCE)
+    }
+
+    @Test
+    fun `a screen on a side wall pushes the panel out along that wall's front`() {
+        val pose = assertNotNull(screenPanelPose(room("[-2, 0, 0]", "[1, 0, 0]", "[0, 0, -1]")))
+
+        assertEquals(-1.7f, pose.position.x, TOLERANCE)
+        assertEquals(0f, pose.position.z, TOLERANCE)
+    }
+
+    @Test
+    fun `a room without a screen anchor leaves the panel alone`() {
+        val anchors =
+            assertNotNull(
+                CinemaAnchors.parse(
+                    """{"eyeHeight": 1.15, "boards": {"traceRoute": {"center": [2, 0, 0], "normal": [-1, 0, 0],
+                   "right": [0, 0, 1], "size": [0.9, 0.74]}}}""",
+                ),
+            )
+
+        assertNull(screenPanelPose(anchors))
+    }
+
+    private companion object {
+        const val TOLERANCE = 1e-4f
+    }
+}
