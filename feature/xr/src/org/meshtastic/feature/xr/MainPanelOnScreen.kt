@@ -24,16 +24,16 @@ import androidx.xr.runtime.math.Quaternion
 import androidx.xr.runtime.math.Vector3
 import androidx.xr.scenecore.Space
 import androidx.xr.scenecore.scene
+import co.touchlab.kermit.Logger
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoard
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoardPose
 import org.meshtastic.feature.map.terrain.spatial.Vec3
 import kotlin.math.sqrt
-import org.meshtastic.core.common.util.ioDispatcher
-import org.json.JSONObject
-import kotlinx.coroutines.withContext
-import co.touchlab.kermit.Logger
 
 /**
  * Puts the main panel on the shown [room]'s screen anchor, as visionOS's cinema puts its window, and gives back the

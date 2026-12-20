@@ -43,7 +43,8 @@ internal object CinemaRoomFiles {
     /** The lookout sites found for [kind], cached in [cacheDir]. */
     fun lookoutSites(cacheDir: File, kind: String): File = File(cacheDir, "${DIR}_$kind.txt")
 
-    private fun sidecar(geometry: File, suffix: String) = File(geometry.parentFile, "${geometry.nameWithoutExtension}$suffix")
+    private fun sidecar(geometry: File, suffix: String) =
+        File(geometry.parentFile, "${geometry.nameWithoutExtension}$suffix")
 
     private const val DIR = "cinema"
     private const val GLB = "glb"

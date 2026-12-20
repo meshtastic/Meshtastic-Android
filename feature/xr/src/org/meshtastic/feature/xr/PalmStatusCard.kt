@@ -80,11 +80,11 @@ import org.meshtastic.core.resources.live_update_unread
 import org.meshtastic.core.resources.not_connected
 import org.meshtastic.core.resources.xr_audit_hand_tracking_allow
 import org.meshtastic.core.resources.xr_audit_hand_tracking_refused
+import org.meshtastic.core.resources.xr_cinema_leave
 import org.meshtastic.feature.map.terrain.spatial.Vec3
 import org.meshtastic.feature.xr.scene.releaseEntity
 import org.meshtastic.feature.xr.scene.rememberPanelViews
 import kotlin.math.roundToInt
-import org.meshtastic.core.resources.xr_cinema_leave
 
 private const val HAND_TRACKING_PERMISSION = "android.permission.HAND_TRACKING"
 private const val PREFS = "xr_palm_card"
@@ -283,7 +283,11 @@ private fun Vector3.toVec3() = Vec3(x, y, z)
 
 /** The card's face: the radio's name, its link and battery, and the unread messages, in type sized for a palm. */
 @Composable
-internal fun PalmStatusCardContent(status: PalmStatus, modifier: Modifier = Modifier, onLeaveRoom: (() -> Unit)? = null) {
+internal fun PalmStatusCardContent(
+    status: PalmStatus,
+    modifier: Modifier = Modifier,
+    onLeaveRoom: (() -> Unit)? = null,
+) {
     val link =
         stringResource(
             when (status.link) {

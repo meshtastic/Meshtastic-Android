@@ -37,10 +37,20 @@ import androidx.xr.runtime.QrCodeTrackingMode
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.SessionConfigureSuccess
 import co.touchlab.kermit.Logger
+
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
@@ -49,18 +59,9 @@ import org.meshtastic.core.resources.xr_int_qr_denied
 import org.meshtastic.core.resources.xr_int_qr_join
 import org.meshtastic.core.resources.xr_int_qr_scan
 import org.meshtastic.core.resources.xr_int_qr_unopened
+import org.meshtastic.feature.xr.scene.mainExecutor
 import org.meshtastic.feature.xr.table.PassthroughQr
 import org.meshtastic.feature.xr.table.QrOffer
-import org.meshtastic.feature.xr.scene.mainExecutor
-import kotlinx.coroutines.flow.shareIn
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.CoroutineScope
 
 /**
  * Watches passthrough for Meshtastic QR codes: a channel link offers to join, a radio label offers to connect. Taking
@@ -153,9 +154,11 @@ private object SessionQrCodes {
 
     /** The data of the QR codes the session is tracking now. Main thread only. */
     fun tracked(session: Session): SharedFlow<List<String>> {
-        codes?.takeIf { this.session === session }?.let {
-            return it
-        }
+        codes
+            ?.takeIf { this.session === session }
+            ?.let {
+                return it
+            }
         scope?.cancel()
         val made = CoroutineScope(SupervisorJob() + mainExecutor.asCoroutineDispatcher())
         val shared = scan(session).shareIn(made, SharingStarted.WhileSubscribed(), replay = 1)
@@ -180,11 +183,12 @@ private object SessionQrCodes {
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
-private suspend fun collectCodes(session: Session, onStates: suspend (List<QrCode.State>) -> Unit) = QrCode.subscribe(session)
-    .flatMapLatest { codes ->
-        if (codes.isEmpty()) flowOf(emptyList()) else combine(codes.map { it.state }) { it.toList() }
-    }
-    .collect { onStates(it) }
+private suspend fun collectCodes(session: Session, onStates: suspend (List<QrCode.State>) -> Unit) =
+    QrCode.subscribe(session)
+        .flatMapLatest { codes ->
+            if (codes.isEmpty()) flowOf(emptyList()) else combine(codes.map { it.state }) { it.toList() }
+        }
+        .collect { onStates(it) }
 
 private fun configureForQr(session: Session, mode: QrCodeTrackingMode): Boolean = try {
     val config = Config.Builder(session.config).setQrCodeTracking(mode).build()

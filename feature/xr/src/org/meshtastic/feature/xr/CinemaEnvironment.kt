@@ -23,7 +23,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.xr.runtime.Session
 import androidx.xr.scenecore.ImageBasedLightingAsset
@@ -40,8 +42,6 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Weekend
 import org.meshtastic.feature.xr.scene.loadGltfOrNull
 import java.io.File
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.getValue
 
 /** Where the app keeps its cinema rooms. */
 internal fun cinemaDir(context: Context): File = CinemaRoomFiles.dir(context)
@@ -110,7 +110,6 @@ private suspend fun <T> load(name: String, create: suspend () -> T): T? = try {
     Logger.w(e) { "Cinema room $name failed to load" }
     null
 }
-
 
 /** A cinema room: its near-field glb and the cmgen IBL zip made from its seat. */
 internal data class CinemaRoom(val name: String, val geometry: File, val lighting: File)
