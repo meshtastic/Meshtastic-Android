@@ -20,6 +20,7 @@ import android.animation.ValueAnimator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.math.Pose
@@ -41,23 +42,25 @@ internal fun roomProps(room: CinemaRoom): File? =
 @OptIn(ExperimentalGltfAnimationApi::class)
 @Composable
 internal fun CinemaRoomProps(session: Session, room: CinemaRoom?) {
-    val model by
-        produceState<GltfModel?>(null, session, room) {
-            val file = room?.let(::roomProps)
-            value = if (room == null || file == null) null else loadProps(session, room.name, file)
-        }
-    DisposableEffect(session, model) {
-        val loaded = model
-        val entity = loaded?.let { GltfModelEntity.create(session, it, Pose.Identity, session.scene.activitySpace) }
-        if (entity != null && ValueAnimator.areAnimatorsEnabled()) {
-            entity.getAnimations().forEach {
-                it.loop = true
-                it.start()
+    key(session, room) {
+        val model by
+            produceState<GltfModel?>(null) {
+                val file = room?.let(::roomProps)
+                value = if (room == null || file == null) null else loadProps(session, room.name, file)
             }
-        }
-        onDispose {
-            entity?.dispose()
-            loaded?.close()
+        DisposableEffect(model) {
+            val loaded = model
+            val entity = loaded?.let { GltfModelEntity.create(session, it, Pose.Identity, session.scene.activitySpace) }
+            if (entity != null && ValueAnimator.areAnimatorsEnabled()) {
+                entity.getAnimations().forEach {
+                    it.loop = true
+                    it.start()
+                }
+            }
+            onDispose {
+                entity?.dispose()
+                loaded?.close()
+            }
         }
     }
 }
