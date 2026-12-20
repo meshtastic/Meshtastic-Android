@@ -139,13 +139,16 @@ data class SpatialCircle(val latitude: Double, val longitude: Double, val radius
             var maxLat = first.latitude
             var minLon = first.longitude
             var maxLon = first.longitude
+            // Longitudes are taken relative to the first, so a mesh across the antimeridian is fitted where it is.
             for (c in coordinates) {
+                val lon = first.longitude + LocalFrame.wrappedDegrees(c.longitude - first.longitude)
                 minLat = min(minLat, c.latitude)
                 maxLat = max(maxLat, c.latitude)
-                minLon = min(minLon, c.longitude)
-                maxLon = max(maxLon, c.longitude)
+                minLon = min(minLon, lon)
+                maxLon = max(maxLon, lon)
             }
-            val unpadded = SpatialCircle((minLat + maxLat) / 2, (minLon + maxLon) / 2, 0.0)
+            val centerLon = LocalFrame.wrappedDegrees((minLon + maxLon) / 2)
+            val unpadded = SpatialCircle((minLat + maxLat) / 2, centerLon, 0.0)
             val farthest = coordinates.maxOf { unpadded.distanceMeters(it) }
             return SpatialCircle(
                 unpadded.latitude,

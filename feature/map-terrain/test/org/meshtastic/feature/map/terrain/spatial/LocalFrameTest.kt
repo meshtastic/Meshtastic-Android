@@ -17,8 +17,10 @@
 package org.meshtastic.feature.map.terrain.spatial
 
 import org.meshtastic.feature.map.terrain.GeoBounds
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class LocalFrameTest {
@@ -43,5 +45,14 @@ class LocalFrameTest {
     fun `the spatial frame places a node over 180 degrees on the near side`() {
         val frame = SpatialFrame(GeoBounds(-0.01, 179.99, 0.01, 180.0))
         assertEquals(1_669.8f, frame.localPosition(0.0, -179.99, 0.0).x, absoluteTolerance = 1f)
+    }
+
+    // The two nodes are 0.02 degrees apart across 180: the center is on 180 and each is 0.01 x 111,320 m from it,
+    // padded by 15 percent.
+    @Test
+    fun `the mesh circle around nodes either side of 180 degrees stays local`() {
+        val circle = assertNotNull(SpatialCircle.around(listOf(LatLon(0.0, 179.99), LatLon(0.0, -179.99))))
+        assertEquals(1_280.2, circle.radiusMeters, absoluteTolerance = 1.0)
+        assertEquals(180.0, abs(circle.longitude), absoluteTolerance = 1e-9)
     }
 }

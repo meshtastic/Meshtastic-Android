@@ -65,7 +65,7 @@ internal class ContourLabelMetrics(
          * user's [fontScale] and never read below 14 dp: the factor [forTable] takes.
          */
         fun grow(tableMeters: Float, viewingMeters: Float, fontScale: Float): Float {
-            val glyph = forTable(1f).height / 2 * tableMeters
+            val glyph = forTable(1f).height / 2 * tableMeters * ContourLabelImage.TEXT_SHARE
             return labelScale(glyph, viewingMeters, fontScale)
         }
     }
@@ -368,7 +368,9 @@ internal object ContourLabelImage {
     // A cell is as much wider than high as the longest number's quad.
     private const val CELL_HEIGHT = 60
     private const val CELL_WIDTH = 160
-    private const val TEXT_SHARE = 0.7f
+
+    /** The share of a label's height its digits fill. */
+    const val TEXT_SHARE = 0.7f
     private const val HALO_SHARE = 0.16f
     private const val FIT = 0.92f
 

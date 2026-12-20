@@ -207,7 +207,8 @@ class DeskAnchor(
         // anchor a newer one persisted.
         val mine = ++drops
         return dropping.withLock {
-            if (mine != drops) return@withLock false
+            // Grabbed again while it waited: the next release drops it.
+            if (mine != drops || held) return@withLock false
             if (!canSnap) askOnDrop()
             val anchor = if (canSnap && space == null) anchorUnderTable(nearest) else null
             if (anchor != null) attach(anchor)

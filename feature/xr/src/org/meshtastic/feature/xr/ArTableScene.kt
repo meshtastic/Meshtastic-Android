@@ -267,7 +267,7 @@ private fun ARSceneScope.TableContent(
                     (models.ground + models.layer).forEach { ModelNode(modelInstance = it) }
                     Chips(overlay, cameraNode)
                     Cards(overlay, models, cameraNode, state.tableMeters)
-                    if (models.comets.size == overlay.flight.comets.size) {
+                    if (models.cometsFor === overlay.flight) {
                         key(overlay.flight, models.comets) {
                             overlay.flight.comets.forEachIndexed { i, comet ->
                                 CometNode(models.comets[i]) { comet.node = it }

@@ -97,6 +97,10 @@ internal class ArModels(private val loader: ModelLoader) {
     val current: List<ModelInstance>
         get() = shown?.second.orEmpty()
 
+    /** The key [current] was made for; null before the first. */
+    val currentKey: Any?
+        get() = shown?.first
+
     fun show(key: Any, glbs: List<ByteArray>) {
         shown?.let { retired += it.second }
         shown = key to glbs.map { loader.createModelInstance(ByteBuffer.wrap(it)) }
@@ -116,7 +120,12 @@ internal class ArModels(private val loader: ModelLoader) {
 
 /** The instances of [glbs] for [key], remade when [key] changes; see [ArModels]. */
 @Composable
-internal fun rememberModels(loader: ModelLoader, key: Any, glbs: () -> List<ByteArray>): List<ModelInstance> {
+internal fun rememberModels(loader: ModelLoader, key: Any, glbs: () -> List<ByteArray>): List<ModelInstance> =
+    rememberArModels(loader, key, glbs).current
+
+/** The [ArModels] holding the instances of [glbs] for [key], remade when [key] changes. */
+@Composable
+internal fun rememberArModels(loader: ModelLoader, key: Any, glbs: () -> List<ByteArray>): ArModels {
     val models = remember(loader) { ArModels(loader) }
     val make by rememberUpdatedState(glbs)
     LaunchedEffect(models, key) {
@@ -127,7 +136,7 @@ internal fun rememberModels(loader: ModelLoader, key: Any, glbs: () -> List<Byte
         models.destroyRetired()
     }
     DisposableEffect(models) { onDispose { models.destroyAll() } }
-    return models.current
+    return models
 }
 
 /** Every model the table draws, each set made and destroyed with what it is drawn from. */
@@ -135,6 +144,7 @@ internal class TableModels(
     val ground: List<ModelInstance>,
     val layer: List<ModelInstance>,
     val comets: List<ModelInstance>,
+    val cometsFor: Any?,
     val link: List<ModelInstance>,
     val relay: List<ModelInstance>,
 )
@@ -147,11 +157,15 @@ internal fun rememberTableModels(
     flight: CometFlight,
     link: TableLink?,
     relay: TableRelay?,
-): TableModels = TableModels(
-    ground = rememberModels(loader, ground) { ground.models },
-    layer = rememberModels(loader, parts) { listOfNotNull(parts.marker, parts.waypointModel, parts.fenceModel) },
+): TableModels {
     // One instance per comet: an instance is one set of entities, so two comets cannot share it.
-    comets = rememberModels(loader, flight) { flight.comets.map { parts.comets.models.getValue(it.colorKey) } },
-    link = rememberModels(loader, link ?: Unit) { listOfNotNull(link?.glb) },
-    relay = rememberModels(loader, relay ?: Unit) { listOfNotNull(relay?.glb) },
-)
+    val comets = rememberArModels(loader, flight) { flight.comets.map { parts.comets.models.getValue(it.colorKey) } }
+    return TableModels(
+        ground = rememberModels(loader, ground) { ground.models },
+        layer = rememberModels(loader, parts) { listOfNotNull(parts.marker, parts.waypointModel, parts.fenceModel) },
+        comets = comets.current,
+        cometsFor = comets.currentKey,
+        link = rememberModels(loader, link ?: Unit) { listOfNotNull(link?.glb) },
+        relay = rememberModels(loader, relay ?: Unit) { listOfNotNull(relay?.glb) },
+    )
+}
