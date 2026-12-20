@@ -42,14 +42,14 @@ import androidx.xr.scenecore.PanelEntity
 import androidx.xr.scenecore.scene
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.emptyFlow
-import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors
-import org.meshtastic.feature.map.terrain.cinema.CinemaBoard
-import org.meshtastic.feature.map.terrain.cinema.CinemaBoardPose
 import org.meshtastic.core.ui.board.NodeTrackerBoard
 import org.meshtastic.core.ui.board.TelemetryBoard
 import org.meshtastic.core.ui.board.TraceRouteBoard
 import org.meshtastic.core.ui.board.TraceRouteBoardState
 import org.meshtastic.core.ui.board.traceRouteBoardState
+import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors
+import org.meshtastic.feature.map.terrain.cinema.CinemaBoard
+import org.meshtastic.feature.map.terrain.cinema.CinemaBoardPose
 import kotlin.math.roundToInt
 
 /**
