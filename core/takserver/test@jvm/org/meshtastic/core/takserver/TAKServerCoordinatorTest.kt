@@ -61,7 +61,7 @@ class TAKServerCoordinatorTest {
         )
     private val cot = TAKServerJvm(dispatchers, manager, 0)
     private val marti = FakeMarti()
-    private val server = TAKServerCoordinator(cot, dispatchers, marti)
+    private val server = TAKServerCoordinator(cot, dispatchers, manager, marti)
     private val app = TAKServerManagerImpl(server)
 
     private class FakeMarti : MartiTransport {
@@ -145,7 +145,7 @@ class TAKServerCoordinatorTest {
 
     @Test
     fun cotOnlyOwnerCanRotateWithoutAnHttpsAdapter() = runRealTimeTest(2.minutes) {
-        val owner = TAKServerCoordinator(cot, dispatchers)
+        val owner = TAKServerCoordinator(cot, dispatchers, manager)
         val state = TAKServerManagerImpl(owner)
         owner.start(scope).getOrThrow()
         owner.certificates.regenerate().getOrThrow()
@@ -161,7 +161,7 @@ class TAKServerCoordinatorTest {
         val loopback = InetAddress.getByName("127.0.0.1")
         val port = ServerSocket(0, 1, loopback).use { it.localPort }
         val fixed = TAKServerJvm(dispatchers, manager, port)
-        val owner = TAKServerCoordinator(fixed, dispatchers, marti)
+        val owner = TAKServerCoordinator(fixed, dispatchers, manager, marti)
         val state = TAKServerManagerImpl(owner)
         val conflict = ServerSocket()
         try {

@@ -35,7 +35,6 @@ import org.meshtastic.core.repository.TakCertificateStore
 import org.meshtastic.core.takserver.marti.MartiApi
 import org.meshtastic.core.testing.support.runRealTimeTest
 import java.io.IOException
-import java.net.BindException
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
@@ -92,7 +91,7 @@ class DesktopTAKServerTest {
         )
     private val cot = TAKServerJvm(dispatchers, manager, 0)
     private var marti = JvmMartiTransport(manager, 0)
-    private var server = TAKServerCoordinator(cot, dispatchers, marti)
+    private var server = TAKServerCoordinator(cot, dispatchers, manager, marti)
     private val port
         get() = checkNotNull(marti.address).port
 
@@ -142,7 +141,8 @@ class DesktopTAKServerTest {
             client.connect(checkNotNull(cot.boundPort)).use { it.startHandshake() }
             assertTrue(client.exchange("GET $path HTTP/1.1").startsWith("HTTP/1.1 200"))
             server.stop()
-            until { marti.address == null && cot.boundPort == null }
+            assertNull(marti.address)
+            assertNull(cot.boundPort)
         }
     }
 
@@ -186,6 +186,7 @@ class DesktopTAKServerTest {
         fields in
         listOf(
             "",
+            "Host: localhost:\r\n",
             "Host: localhost\r\nHost: localhost\r\n",
             "Host: localhost\r\nContent-Length: 1\r\n",
             "Host: localhost\r\nTransfer-Encoding: chunked\r\n",
@@ -244,7 +245,8 @@ class DesktopTAKServerTest {
         assertEquals(first, port)
         server.stop()
         server.stop()
-        until { marti.address == null && cot.boundPort == null }
+        assertNull(marti.address)
+        assertNull(cot.boundPort)
         assertMartiPortReleased(first)
         server.start(scope).getOrThrow()
         val last = port
@@ -258,7 +260,7 @@ class DesktopTAKServerTest {
     fun conflictLeavesCotPingAndScheduledHeartbeatOperational() = runRealTimeTest(2.minutes) {
         ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { busy ->
             marti = JvmMartiTransport(manager, busy.localPort)
-            server = TAKServerCoordinator(cot, dispatchers, marti)
+            server = TAKServerCoordinator(cot, dispatchers, manager, marti)
             server.start(scope).getOrThrow()
             assertNull(marti.address)
             context().connect(checkNotNull(cot.boundPort)).use {
@@ -282,21 +284,10 @@ class DesktopTAKServerTest {
         while (!condition()) delay(10)
     }
 
-    // A blocked accept can keep the OS port bound briefly after ServerSocket.close() returns.
-    private suspend fun assertMartiPortReleased(port: Int) {
-        val address = InetSocketAddress("127.0.0.1", port)
-        withTimeout(5000) {
-            while (true) {
-                try {
-                    ServerSocket().use {
-                        it.reuseAddress = true
-                        it.bind(address)
-                    }
-                    break
-                } catch (_: BindException) {
-                    delay(10)
-                }
-            }
+    private fun assertMartiPortReleased(port: Int) {
+        ServerSocket().use {
+            it.reuseAddress = true
+            it.bind(InetSocketAddress("127.0.0.1", port))
         }
         assertFailsWith<IOException> { Socket("127.0.0.1", port).close() }
     }
@@ -357,6 +348,9 @@ class DesktopTAKServerTest {
         assertNull(marti.address)
         assertTrue(material === replacement)
         saved = {}
+        server.stop()
+        server.start(scope).getOrThrow()
+        assertTrue(context().exchange("GET $path HTTP/1.1").startsWith("HTTP/1.1 200"))
         server.certificates.regenerate().getOrThrow()
         assertTrue(context().exchange("GET $path HTTP/1.1").startsWith("HTTP/1.1 200"))
     }
@@ -401,7 +395,8 @@ class DesktopTAKServerTest {
             val cotPort = checkNotNull(cot.boundPort)
             val martiPort = port
             server.stop()
-            until { cot.boundPort == null && marti.address == null }
+            assertNull(cot.boundPort)
+            assertNull(marti.address)
             assertFailsWith<IOException> { Socket("127.0.0.1", cotPort).close() }
             assertMartiPortReleased(martiPort)
         } finally {
@@ -525,7 +520,7 @@ class DesktopTAKServerTest {
     fun initialBindFailureThenRotationRestoresBothCallbacks() = runRealTimeTest(2.minutes) {
         val busy = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
         val fixed = TAKServerJvm(dispatchers, manager, busy.localPort)
-        server = TAKServerCoordinator(fixed, dispatchers, marti)
+        server = TAKServerCoordinator(fixed, dispatchers, manager, marti)
         val app = TAKServerManagerImpl(server)
         try {
             busy.use {
@@ -561,7 +556,7 @@ class DesktopTAKServerTest {
             if (starts.incrementAndGet() == 2) gate.pause()
             AutoCloseable {}
         }
-        server = TAKServerCoordinator(cot, dispatchers, paused)
+        server = TAKServerCoordinator(cot, dispatchers, manager, paused)
         val delivered = java.util.concurrent.CopyOnWriteArrayList<String>()
         // Observe handoff order before the connection's asynchronous socket writes.
         val observed =
@@ -572,12 +567,13 @@ class DesktopTAKServerTest {
                 }
             }
         val app = TAKServerManagerImpl(observed)
-        val immediate = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val serialScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
         try {
-            app.start(immediate)
+            app.start(serialScope)
             until { !app.isStarting.value }
             val queued = listOf("one", "two", "three")
             queued.forEach { app.broadcast(CoTMessage.pli(it, "test", 0.0, 0.0)) }
+            serialScope.async { Unit }.await()
             assertTrue(delivered.isEmpty())
             val rotating = async(Dispatchers.IO) { server.certificates.regenerate() }
             gate.during {
@@ -587,13 +583,14 @@ class DesktopTAKServerTest {
                     until { delivered.size >= queued.size }
                     assertEquals(queued, delivered.toList())
                     app.drainOfflineQueue()
+                    serialScope.async { Unit }.await()
                 }
             }
             rotating.await().getOrThrow()
             assertEquals(queued, delivered.toList())
         } finally {
             app.stop()
-            immediate.cancel()
+            serialScope.cancel()
         }
     }
 
@@ -608,7 +605,7 @@ class DesktopTAKServerTest {
             listener.start(0)
             AutoCloseable { listener.close() }
         }
-        server = TAKServerCoordinator(cot, dispatchers, transport)
+        server = TAKServerCoordinator(cot, dispatchers, manager, transport)
         val app = TAKServerManagerImpl(server)
         try {
             app.start(scope)

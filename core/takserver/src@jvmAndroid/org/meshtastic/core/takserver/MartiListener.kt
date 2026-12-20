@@ -24,8 +24,11 @@ import java.net.Socket
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.locks.ReentrantReadWriteLock
 import javax.net.ssl.SSLSocket
+import kotlin.concurrent.read
 import kotlin.concurrent.thread
+import kotlin.concurrent.write
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
@@ -56,6 +59,7 @@ internal class MartiListener(
         get() = deadlines.queue.size
 
     private val stopped = java.util.concurrent.CountDownLatch(1)
+    private val accepts = ReentrantReadWriteLock()
     private val active = mutableSetOf<Socket>()
     private val deadlines =
         ScheduledThreadPoolExecutor(1) { task -> Thread(task, "Marti timeout").apply { isDaemon = true } }
@@ -95,7 +99,7 @@ internal class MartiListener(
         while (!server.isClosed) {
             val socket =
                 try {
-                    server.accept()
+                    accepts.read { server.accept() }
                 } catch (_: IOException) {
                     if (server.isClosed || acceptLimitReached()) return
                     Logger.w { "Marti accept failed, retrying in $backoff ms" }
@@ -169,6 +173,9 @@ internal class MartiListener(
                 runCatching { socket.close() }.onFailure { Logger.w { "Marti client close failed" } }
             }
         }
+        // close() wakes acceptors, but the OS may retain the port until the last accept returns.
+        // Wait only for accept calls, outside active and before a replacement can bind.
+        accepts.write { Unit }
         stopped.countDown()
         deadlines.shutdownNow()
         try {

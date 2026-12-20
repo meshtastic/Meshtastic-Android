@@ -66,7 +66,7 @@ class TAKServerJvmTlsTest {
         store = InMemoryTakCertificateStore()
         manager = TakCertificateManager(store)
         cot = TAKServerJvm(dispatchers, manager, port = 0)
-        server = TAKServerCoordinator(cot, dispatchers)
+        server = TAKServerCoordinator(cot, dispatchers, manager)
         server.start(scope).getOrThrow()
     }
 
@@ -146,8 +146,9 @@ class TAKServerJvmTlsTest {
 
                 override fun clear() = Unit
             }
+        val brokenManager = TakCertificateManager(broken)
         val result =
-            TAKServerCoordinator(TAKServerJvm(dispatchers, TakCertificateManager(broken), port = 0), dispatchers)
+            TAKServerCoordinator(TAKServerJvm(dispatchers, brokenManager, port = 0), dispatchers, brokenManager)
                 .start(scope)
         assertTrue(result.isFailure, "server must refuse to start when the identity cannot be persisted")
     }

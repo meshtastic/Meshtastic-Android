@@ -32,14 +32,16 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.meshtastic.core.di.CoroutineDispatchers
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 internal class TAKServerCoordinator(
     private val cot: TAKServerJvm,
     private val dispatchers: CoroutineDispatchers,
+    private val manager: TakCertificateManager,
     private val marti: MartiTransport? = null,
 ) : TAKServer,
     TransportStatus {
-    private val manager = cot.certificateManager
     override val connectionCount
         get() = cot.connectionCount
 
@@ -68,11 +70,15 @@ internal class TAKServerCoordinator(
     override val martiDegraded
         get() = owner.martiDegraded
 
-    override fun stop() = owner.stop()
+    override fun stop() {
+        owner.stop()
+        // A concurrent start may already have bound a newer generation.
+        sockets.withLock { running?.let { if (!owner.current(it)) closeBoth() } }
+    }
 
     // Serialize PKI changes with starts. Shutdown can still close sockets during slow storage operations.
     private val operations = Mutex()
-    private val sockets = Mutex()
+    private val sockets = ReentrantLock()
     private var running: Generation? = null
     private var rotationPending = false
 
@@ -90,33 +96,35 @@ internal class TAKServerCoordinator(
                         owner.report(token, false, true)
                         return@withLock Result.failure(it)
                     }
-                sockets.withLock { resume(token, identity) }
+                resume(token, identity)
             }
         }
     }
 
-    // Only called under sockets on the IO dispatcher. The identity is already loaded before binding.
     private suspend fun resume(token: Generation, identity: TakCertificateManager.Loaded): Result<Unit> {
-        currentCoroutineContext().ensureActive()
-        if (!owner.current(token)) return superseded()
-        if (running !== token && running != null) closeBoth()
-        running = token
-        val result = cot.start(token.scope, identity) { owner.current(token) }
-        owner.report(token, result.isSuccess, result.isFailure)
-        if (result.isSuccess && owner.current(token) && !rotationPending && marti != null) {
-            if (synchronized(owner) { binding == null }) {
-                closeMarti()
-                startMarti(token, identity, marti)
+        val context = currentCoroutineContext()
+        return sockets.withLock {
+            context.ensureActive()
+            if (!owner.current(token)) return@withLock superseded()
+            if (running !== token && running != null) closeBoth()
+            running = token
+            val result = cot.start(token.scope, identity) { owner.current(token) }
+            owner.report(token, result.isSuccess, result.isFailure)
+            if (result.isSuccess && owner.current(token) && !rotationPending && marti != null) {
+                if (synchronized(owner) { binding == null }) {
+                    closeMarti()
+                    startMarti(token, identity, marti)
+                }
             }
-        }
-        synchronized(owner) {
-            owner.reportMarti(token, result.isSuccess && marti != null && binding == null)
-        }
-        return if (owner.current(token)) {
-            result
-        } else {
-            closeBoth()
-            superseded()
+            synchronized(owner) {
+                owner.reportMarti(token, result.isSuccess && marti != null && binding == null)
+            }
+            if (owner.current(token)) {
+                result
+            } else {
+                closeBoth()
+                superseded()
+            }
         }
     }
 
@@ -213,22 +221,16 @@ internal class TAKServerCoordinator(
             }
         val currentOperation = currentCoroutineContext()
         // Once persisted, retire every old connection even if the requesting coroutine was cancelled.
-        withContext(NonCancellable) {
-            sockets.withLock {
-                closeBoth()
-                if (token != null) owner.report(token, false, !currentOperation.isActive)
-            }
+        sockets.withLock {
+            closeBoth()
+            rotationPending = false
+            if (token != null) owner.report(token, false, !currentOperation.isActive)
         }
-        currentCoroutineContext().ensureActive()
-        rotationPending = false
+        currentOperation.ensureActive()
         return if (token == null || !owner.current(token)) {
             Result.success(Unit)
         } else {
-            sockets
-                .withLock { resume(token, identity) }
-                .onFailure {
-                    Logger.e { "TAK certificates replaced but CoT did not resume" }
-                }
+            resume(token, identity).onFailure { Logger.e { "TAK certificates replaced but CoT did not resume" } }
         }
     }
 }

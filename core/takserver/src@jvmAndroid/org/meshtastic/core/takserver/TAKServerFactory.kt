@@ -32,6 +32,7 @@ actual fun createTAKServer(
     return TAKServerCoordinator(
         TAKServerJvm(dispatchers, manager, port),
         dispatchers,
+        manager,
         JvmMartiTransport(manager),
     )
 }

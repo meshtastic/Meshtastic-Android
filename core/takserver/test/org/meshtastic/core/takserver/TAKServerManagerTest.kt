@@ -103,6 +103,29 @@ class TAKServerManagerTest {
     }
 
     @Test
+    fun `disconnected drain retains the entire queue for one ordered delivery`() = runTest {
+        val fake = FakeTAKServer()
+        val manager = TAKServerManagerImpl(fake)
+        manager.start(this)
+        advanceUntilIdle()
+        val queued = listOf("one", "two", "three")
+        queued.forEach { manager.broadcast(createPli(it)) }
+        advanceUntilIdle()
+        manager.drainOfflineQueue()
+        advanceUntilIdle()
+        assertTrue(fake.broadcasts.isEmpty())
+
+        fake.stubHasConnections = true
+        manager.drainOfflineQueue()
+        advanceUntilIdle()
+        assertEquals(queued, fake.broadcasts.map { it.uid })
+        manager.drainOfflineQueue()
+        advanceUntilIdle()
+        assertEquals(queued, fake.broadcasts.map { it.uid })
+        manager.stop()
+    }
+
+    @Test
     fun `offline queue expires messages after 5 minute TTL`() = runTest {
         val fakeTakServer = FakeTAKServer()
         fakeTakServer.stubHasConnections = false

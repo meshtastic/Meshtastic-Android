@@ -62,7 +62,7 @@ private const val TLS_HANDSHAKE_TIMEOUT_MS = 10_000
  */
 internal class TAKServerJvm(
     private val dispatchers: CoroutineDispatchers,
-    val certificateManager: TakCertificateManager,
+    private val certificateManager: TakCertificateManager,
     private val port: Int = DEFAULT_TAK_PORT,
 ) {
 
@@ -71,6 +71,7 @@ internal class TAKServerJvm(
     @Volatile private var running = false
     private var serverScope: CoroutineScope? = null
     private var acceptJob: Job? = null
+    private val acceptLock = ReentrantLock()
     private val connectionsLock = ReentrantLock()
     private val connections = mutableMapOf<String, TAKClientConnection>()
 
@@ -144,7 +145,7 @@ internal class TAKServerJvm(
     private suspend fun acceptLoop(bound: ServerSocket, scope: CoroutineScope, enabled: () -> Boolean) {
         while (serverSocket === bound && scope.coroutineIsActive && enabled()) {
             try {
-                val clientSocket = bound.accept()
+                val clientSocket = acceptLock.withLock { bound.accept() }
                 if (enabled() && serverSocket === bound) {
                     handleConnection(clientSocket, scope, bound)
                 } else {
@@ -307,6 +308,8 @@ internal class TAKServerJvm(
         try {
             serverSocket?.close()
         } catch (_: Exception) {}
+        // Wait for the blocked accept to release the listener before rebinding.
+        acceptLock.withLock { Unit }
         serverSocket = null
         serverScope = null
         Logger.i { "TAK Server stopped" }

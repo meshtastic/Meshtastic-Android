@@ -19,6 +19,7 @@ package org.meshtastic.core.takserver
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.cio.parseRequest
 import io.ktor.utils.io.ByteReadChannel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.meshtastic.core.takserver.marti.MartiApi
 import org.meshtastic.core.takserver.marti.MartiResponse
@@ -51,9 +52,19 @@ private fun validLines(bytes: ByteArray): Boolean {
     return lines.size <= MAX_FIELDS + 1 && requestLine.matches(lines.first()) && lines.drop(1).all(field::matches)
 }
 
+@Suppress("TooGenericExceptionCaught")
+private fun parseMartiRequest(bytes: ByteArray) = try {
+    runBlocking { parseRequest(ByteReadChannel(bytes)) }
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Exception) {
+    // CIO can reject malformed authorities and overlong lines before returning a request.
+    null
+}
+
 internal fun dispatchMarti(bytes: ByteArray?, permitted: () -> Boolean): MartiResponse? {
     val bad = MartiResponse(HttpStatusCode.BadRequest)
-    val request = if (bytes != null && validLines(bytes)) runBlocking { parseRequest(ByteReadChannel(bytes)) } else null
+    val request = if (bytes != null && validLines(bytes)) parseMartiRequest(bytes) else null
     if (request == null) return bad
     return request.use {
         val headers = it.headers
