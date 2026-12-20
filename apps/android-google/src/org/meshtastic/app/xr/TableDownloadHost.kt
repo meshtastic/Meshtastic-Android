@@ -45,6 +45,7 @@ import org.meshtastic.feature.xr.table.TableRegion
 class TableDownloadHost(
     private val extractor: OfflineRegionExtractor,
     private val dispatchers: CoroutineDispatchers,
+    private val downloadFeed: TableDownloadFeed,
     private val scope: ApplicationCoroutineScope,
 ) : TableDownloadSource {
 
@@ -56,7 +57,7 @@ class TableDownloadHost(
 
     /** Hands the table this source. */
     fun start() {
-        TableDownloadFeed.source.value = this
+        downloadFeed.source.value = this
     }
 
     override suspend fun regions(): List<TableRegion> = withContext(dispatchers.io) {

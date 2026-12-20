@@ -16,6 +16,9 @@
  */
 package org.meshtastic.feature.xr
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.meshtastic.core.ui.board.BoardsSnapshot
@@ -27,6 +30,8 @@ fun interface CinemaBoardsFeed {
 }
 
 /** The feed the wall boards read, set by the app; with none the cinema shows no boards. */
-object CinemaBoardsSource {
+@SingleIn(AppScope::class)
+@Inject
+class CinemaBoardsSource {
     val feed = MutableStateFlow<CinemaBoardsFeed?>(null)
 }

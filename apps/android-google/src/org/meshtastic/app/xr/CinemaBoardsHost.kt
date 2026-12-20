@@ -40,13 +40,14 @@ class CinemaBoardsHost(
     meshLogRepository: MeshLogRepository,
     connectionStateProvider: ConnectionStateProvider,
     localeUnitsProvider: LocaleUnitsProvider,
+    private val boardsSource: CinemaBoardsSource,
     private val dispatchers: CoroutineDispatchers,
 ) : CinemaBoardsFeed {
     private val sources = BoardsSources(nodeRepository, meshLogRepository, connectionStateProvider, localeUnitsProvider)
 
     /** Hands this to the cinema. */
     fun start() {
-        CinemaBoardsSource.feed.value = this
+        boardsSource.feed.value = this
     }
 
     override fun boards(focusNodeNum: Int?): Flow<BoardsSnapshot> =

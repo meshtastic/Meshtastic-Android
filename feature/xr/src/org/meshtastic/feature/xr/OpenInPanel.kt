@@ -16,6 +16,10 @@
  */
 package org.meshtastic.feature.xr
 
+import org.meshtastic.feature.xr.di.rememberXrAccessors
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -58,7 +62,9 @@ fun windowIntent(context: Context, target: PanelTarget, placement: PanelPlacemen
  * Whether the app has an XR session and is in Full Space, kept by [TrackXrSpace] for the XR panel opener, which lives
  * outside composition.
  */
-object XrSpace {
+@SingleIn(AppScope::class)
+@Inject
+class XrSpace {
     val session: MutableState<Boolean> = mutableStateOf(false)
     val fullSpace: MutableState<Boolean> = mutableStateOf(false)
 }
@@ -68,9 +74,10 @@ object XrSpace {
 fun TrackXrSpace() {
     val session = LocalSession.current != null
     val fullSpace = LocalSpatialCapabilities.current.isSpatialUiEnabled
+    val space = rememberXrAccessors().xrSpace
     SideEffect {
-        XrSpace.session.value = session
-        XrSpace.fullSpace.value = session && fullSpace
+        space.session.value = session
+        space.fullSpace.value = session && fullSpace
     }
 }
 

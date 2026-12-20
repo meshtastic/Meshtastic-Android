@@ -16,6 +16,10 @@
  */
 package org.meshtastic.feature.xr
 
+import org.meshtastic.feature.xr.di.rememberXrAccessors
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -50,7 +54,8 @@ import org.meshtastic.core.ui.icon.Visibility
 internal fun PassthroughButton(showcaseOpen: Boolean) {
     val session = LocalSession.current ?: return
     if (!LocalSpatialCapabilities.current.isPassthroughControlEnabled) return
-    val step by passthroughStep.collectAsStateWithLifecycle()
+    val passthrough = rememberXrAccessors().passthroughStep.step
+    val step by passthrough.collectAsStateWithLifecycle()
     LaunchedEffect(session, step, showcaseOpen) {
         if (showcaseOpen) return@LaunchedEffect
         session.scene.spatialEnvironment.preferredPassthroughOpacity = passthroughOpacity(step)
@@ -70,7 +75,7 @@ internal fun PassthroughButton(showcaseOpen: Boolean) {
             },
         )
     FilledTonalIconButton(
-        onClick = { passthroughStep.value = nextPassthroughStep(step) },
+        onClick = { passthrough.value = nextPassthroughStep(step) },
         modifier = Modifier.size(XrTargetSize).semantics { stateDescription = state },
     ) {
         Icon(MeshtasticIcons.Visibility, contentDescription = stringResource(Res.string.xr_audit_passthrough))
@@ -78,7 +83,11 @@ internal fun PassthroughButton(showcaseOpen: Boolean) {
 }
 
 /** The orbiter button's passthrough step, the one owner: the Showcase dims over it and hands it back on closing. */
-internal val passthroughStep = MutableStateFlow(0)
+@SingleIn(AppScope::class)
+@Inject
+class PassthroughStep {
+    val step = MutableStateFlow(0)
+}
 
 /** The step after [step], wrapping from hidden back to the system's own choice. */
 internal fun nextPassthroughStep(step: Int): Int = (step + 1) % PASSTHROUGH_STEPS

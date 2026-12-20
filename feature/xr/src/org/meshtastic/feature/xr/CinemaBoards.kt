@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.xr
 
+import org.meshtastic.feature.xr.di.rememberXrAccessors
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -65,7 +66,7 @@ internal fun CinemaBoardBody(anchor: CinemaBoard, focusNodeNum: Int?, onNodeClic
 
 @Composable
 private fun rememberBoardsShown(focusNodeNum: Int?): BoardsSnapshot? {
-    val feed by CinemaBoardsSource.feed.collectAsStateWithLifecycle()
+    val feed by rememberXrAccessors().cinemaBoardsSource.feed.collectAsStateWithLifecycle()
     val snapshot by
         remember(feed, focusNodeNum) { feed?.boards(focusNodeNum) ?: emptyFlow() }.collectAsStateWithLifecycle(null)
     return snapshot

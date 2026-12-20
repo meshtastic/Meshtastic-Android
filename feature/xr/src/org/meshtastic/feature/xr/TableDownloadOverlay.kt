@@ -16,6 +16,10 @@
  */
 package org.meshtastic.feature.xr
 
+import org.meshtastic.feature.xr.di.rememberXrAccessors
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,7 +59,9 @@ interface TableDownloadSource {
 }
 
 /** Where the app hands the table its [TableDownloadSource]; empty in a build with no offline maps. */
-object TableDownloadFeed {
+@SingleIn(AppScope::class)
+@Inject
+class TableDownloadFeed {
     val source = MutableStateFlow<TableDownloadSource?>(null)
 }
 
@@ -63,7 +69,7 @@ object TableDownloadFeed {
 internal object TableDownloadOverlay : TableOverlay {
     @Composable
     override fun parts(): TableOverlayParts {
-        val source by TableDownloadFeed.source.collectAsStateWithLifecycle()
+        val source by rememberXrAccessors().tableDownloadFeed.source.collectAsStateWithLifecycle()
         var circle by remember { mutableStateOf<SpatialCircle?>(null) }
         var startedFor by remember { mutableStateOf<GeoBounds?>(null) }
         val progress by produceState<TableDownloadProgress?>(null, source) { source?.progress?.collect { value = it } }

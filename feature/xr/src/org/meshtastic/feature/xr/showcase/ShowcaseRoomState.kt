@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.xr.showcase
 
+import org.meshtastic.feature.xr.di.rememberXrAccessors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -184,7 +185,7 @@ internal fun ShowcaseRackPanel(
 /** Each rack node's traffic glow, from the table's traffic feed; empty while there is none. */
 @Composable
 private fun rememberRackGlow(nodes: List<SpatialNodeSnapshot>): Map<Int, Float> {
-    val feed by TableTrafficSource.feed.collectAsStateWithLifecycle()
+    val feed by rememberXrAccessors().tableTrafficSource.feed.collectAsStateWithLifecycle()
     var glow by remember { mutableStateOf(emptyMap<Int, Float>()) }
     val radio by rememberUpdatedState(nodes.firstOrNull { it.isConnectedRadio }?.id?.toInt())
     LaunchedEffect(feed) {

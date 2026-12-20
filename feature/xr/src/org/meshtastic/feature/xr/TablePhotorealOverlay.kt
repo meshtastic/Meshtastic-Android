@@ -16,6 +16,10 @@
  */
 package org.meshtastic.feature.xr
 
+import org.meshtastic.feature.xr.di.rememberXrAccessors
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -75,7 +79,9 @@ import meshtasticandroid.feature.xr.generated.resources.Res as XrRes
 /**
  * Where the google app hands the table its Maps API key; null, the chip hidden, in foss or with the placeholder key.
  */
-object PhotorealFeed {
+@SingleIn(AppScope::class)
+@Inject
+class PhotorealFeed {
     val key = MutableStateFlow<String?>(null)
 
     /** `X-Android-Package` and `X-Android-Cert`, which an Android-restricted key needs on a REST request. */
@@ -86,7 +92,7 @@ object PhotorealFeed {
 internal object TablePhotorealOverlay : TableOverlay {
     @Composable
     override fun parts(): TableOverlayParts {
-        val key by PhotorealFeed.key.collectAsStateWithLifecycle()
+        val key by rememberXrAccessors().photorealFeed.key.collectAsStateWithLifecycle()
         var on by remember { mutableStateOf(false) }
         var credits by remember { mutableStateOf("") }
         var failed by remember { mutableStateOf(false) }
@@ -148,7 +154,7 @@ private fun PhotorealTiles(
 ) {
     val credits by rememberUpdatedState(onCredits)
     val failed by rememberUpdatedState(onFail)
-    val headers by PhotorealFeed.appHeaders.collectAsStateWithLifecycle()
+    val headers by rememberXrAccessors().photorealFeed.appHeaders.collectAsStateWithLifecycle()
     val loader = remember(apiKey, headers) { PhotorealLoader(apiKey, headers) }
     DisposableEffect(loader) { onDispose { loader.close() } }
     LaunchedEffect(ground, loader) {

@@ -38,6 +38,6 @@ class GoogleMeshUtilApplication : MeshUtilApplication() {
         graphAccessor<AndroidAppGoogleAccessors>().tableWeatherHost.start()
         graphAccessor<AndroidAppGoogleAccessors>().palmStatusHost.start()
         applicationScope.launch { graphAccessor<AndroidAppGoogleAccessors>().rooftopHost.start() }
-        PhotorealKeyHost.start(this)
+        PhotorealKeyHost.start(this, graphAccessor<AndroidAppGoogleAccessors>().photorealFeed)
     }
 }

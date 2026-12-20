@@ -45,6 +45,7 @@ class PalmStatusHost(
     private val serviceRepository: ServiceRepository,
     private val nodeRepository: NodeRepository,
     private val packetRepository: PacketRepository,
+    private val palmStatusSource: PalmStatusSource,
     private val scope: ApplicationCoroutineScope,
 ) {
     private var job: Job? = null
@@ -53,7 +54,7 @@ class PalmStatusHost(
     @OptIn(ExperimentalCoroutinesApi::class)
     fun start() {
         if (job != null) return
-        val status = PalmStatusSource.status
+        val status = palmStatusSource.status
         job = scope.launch {
             status.subscriptionCount
                 .map { it > 0 }

@@ -33,11 +33,14 @@ import org.meshtastic.feature.xr.TableTrafficSource
 /** Feeds the 3D table's traffic overlay the packets the radio hears live, with where the sender and radio stand. */
 @SingleIn(AppScope::class)
 @Inject
-class TrafficHost(private val serviceRepository: ServiceRepository, private val nodeRepository: NodeRepository) :
-    TableTrafficFeed {
+class TrafficHost(
+    private val serviceRepository: ServiceRepository,
+    private val nodeRepository: NodeRepository,
+    private val trafficSource: TableTrafficSource,
+) : TableTrafficFeed {
     /** Hands this to the 3D table. */
     fun start() {
-        TableTrafficSource.feed.value = this
+        trafficSource.feed.value = this
     }
 
     override fun packets(): Flow<TableTrafficPacket> = serviceRepository.meshPacketFlow.mapNotNull { packet ->

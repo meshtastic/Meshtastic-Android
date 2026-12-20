@@ -41,13 +41,17 @@ import java.io.File
 /** Reads the city rooms' rooftops and the buildings round them from the downloaded basemap regions. */
 @SingleIn(AppScope::class)
 @Inject
-class RooftopHost(private val application: Application, private val dispatchers: CoroutineDispatchers) : RooftopSource {
+class RooftopHost(
+    private val application: Application,
+    private val dispatchers: CoroutineDispatchers,
+    private val rooftopFeed: RooftopFeed,
+) : RooftopSource {
 
     private val store by lazy { OfflineRegionStore(File(application.filesDir, OfflineRegionStore.DIRECTORY)) }
 
     /** Hands the scenes this source. */
     fun start() {
-        RooftopFeed.source.value = this
+        rooftopFeed.source.value = this
     }
 
     override suspend fun rooftops(center: LatLon?): RooftopSearch? = withContext(dispatchers.io) {

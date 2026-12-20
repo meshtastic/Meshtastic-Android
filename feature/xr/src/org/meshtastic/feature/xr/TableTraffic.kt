@@ -16,6 +16,10 @@
  */
 package org.meshtastic.feature.xr
 
+import org.meshtastic.feature.xr.di.rememberXrAccessors
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,7 +69,9 @@ fun interface TableTrafficFeed {
 }
 
 /** The feed the traffic overlay reads, set by the app; with none it offers no chip and draws nothing. */
-object TableTrafficSource {
+@SingleIn(AppScope::class)
+@Inject
+class TableTrafficSource {
     val feed = MutableStateFlow<TableTrafficFeed?>(null)
 }
 
@@ -107,7 +113,7 @@ internal class PulseCues(private val gapSeconds: Double = TRAFFIC_CUE_GAP_SECOND
 internal object TableTraffic : TableOverlay {
     @Composable
     override fun parts(): TableOverlayParts {
-        val feed = TableTrafficSource.feed.collectAsStateWithLifecycle().value
+        val feed = rememberXrAccessors().tableTrafficSource.feed.collectAsStateWithLifecycle().value
         var shown by rememberSaveable { mutableStateOf(true) }
         return TableOverlayParts(
             chip = {

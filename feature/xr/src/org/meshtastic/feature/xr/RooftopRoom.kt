@@ -16,6 +16,10 @@
  */
 package org.meshtastic.feature.xr
 
+import org.meshtastic.feature.xr.di.rememberXrAccessors
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
@@ -54,12 +58,14 @@ import org.meshtastic.feature.xr.scene.scenePose
  */
 @Composable
 internal fun RooftopRoom(session: Session, skyDeck: Boolean, terrain: RoomTerrain) {
-    val source by RooftopFeed.source.collectAsStateWithLifecycle()
+    val xr = rememberXrAccessors()
+    val rooms = xr.rooftopRooms
+    val source by xr.rooftopFeed.source.collectAsStateWithLifecycle()
     val compute = rememberXrDispatchers().default
     val city by
         produceState<Pair<RooftopSite, ByteArray>?>(null, source, skyDeck, terrain) {
             value = null
-            RooftopRooms.site.value = null
+            rooms.site.value = null
             val rooftops = source ?: return@produceState
             value =
                 try {
@@ -70,7 +76,7 @@ internal fun RooftopRoom(session: Session, skyDeck: Boolean, terrain: RoomTerrai
                     Logger.w(e) { "Cinema city failed to build" }
                     null
                 }
-            RooftopRooms.site.value = value?.first
+            rooms.site.value = value?.first
         }
     val (site, glb) = city ?: return
     // The room's front faces a sky deck's way out; turned about +y, a bearing f east of north lands on -z.
@@ -81,9 +87,10 @@ internal fun RooftopRoom(session: Session, skyDeck: Boolean, terrain: RoomTerrai
 /** Show Rooftop on the rooftop, Show Tower on the sky deck: opens the 3D map on the building. */
 @Composable
 internal fun RooftopShowButton() {
-    val site by RooftopRooms.site.collectAsStateWithLifecycle()
+    val xr = rememberXrAccessors()
+    val site by xr.rooftopRooms.site.collectAsStateWithLifecycle()
     val shown = site ?: return
-    FilledTonalButton(onClick = { RooftopFeed.show(shown) }, modifier = Modifier.heightIn(min = XrTargetSize)) {
+    FilledTonalButton(onClick = { xr.rooftopFeed.show(shown) }, modifier = Modifier.heightIn(min = XrTargetSize)) {
         Text(stringResource(if (shown.isSkyDeck) Res.string.xr_room_show_tower else Res.string.xr_room_show_rooftop))
     }
 }
@@ -124,6 +131,8 @@ private fun CityFootprint.middle(): LatLon =
     LatLon(outline.sumOf { it.latitude } / outline.size, outline.sumOf { it.longitude } / outline.size)
 
 /** The site the city rooftop or sky deck stands on now, for Show Rooftop and Show Tower. */
-internal object RooftopRooms {
+@SingleIn(AppScope::class)
+@Inject
+class RooftopRooms {
     val site = MutableStateFlow<RooftopSite?>(null)
 }

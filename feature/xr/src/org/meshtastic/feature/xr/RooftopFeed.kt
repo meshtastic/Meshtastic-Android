@@ -16,6 +16,9 @@
  */
 package org.meshtastic.feature.xr
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.meshtastic.feature.map.terrain.cinema.CityFootprint
 import org.meshtastic.feature.map.terrain.cinema.RooftopCity
@@ -41,7 +44,9 @@ data class RooftopFocus(val center: LatLon, val zoom: Double = ZOOM) {
 }
 
 /** The rooftop source the app hands the scenes, and the scenes' pending Show Rooftop request. */
-object RooftopFeed {
+@SingleIn(AppScope::class)
+@Inject
+class RooftopFeed {
     val source = MutableStateFlow<RooftopSource?>(null)
 
     /** Set by Show Rooftop / Show Tower; the shell opens the table on it and sets it back to null. */

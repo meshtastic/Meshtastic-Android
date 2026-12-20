@@ -16,6 +16,7 @@
  */
 package org.meshtastic.app.di
 
+import org.meshtastic.feature.xr.PhotorealFeed
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesTo
 import org.meshtastic.app.ai.appfunctions.AppFunctionStateSync
@@ -40,4 +41,5 @@ interface AndroidAppGoogleAccessors {
     val tableWeatherHost: TableWeatherHost
     val palmStatusHost: PalmStatusHost
     val rooftopHost: RooftopHost
+    val photorealFeed: PhotorealFeed
 }
