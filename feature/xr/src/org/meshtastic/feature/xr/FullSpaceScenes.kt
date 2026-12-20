@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 @Composable
 internal fun FullSpaceScenes(inputs: SpatialShellInputs, state: FullSpaceState) {
     TerrainMapScene(inputs, state)
+    CinemaBoards(state.rooms.getOrNull(state.roomIndex), state.focus.nodeId?.toInt(), state.focus.show)
     MessageCue(inputs.unreadMessages, inputs.ioDispatcher) { state.table }
 }
 
