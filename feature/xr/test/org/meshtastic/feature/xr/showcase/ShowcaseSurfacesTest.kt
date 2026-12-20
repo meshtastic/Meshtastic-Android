@@ -30,8 +30,8 @@ class ShowcaseSurfacesTest {
     private fun desk(x: Float, z: Float, width: Float, depth: Float, yaw: Float = 0f) =
         ShowcaseSurface(ShowcaseSurfaceKind.TABLE, ShowcaseVec3(x, 0.75f, z), width, depth, yaw)
 
-    private fun wall(x: Float, z: Float, width: Float, height: Float, yaw: Float = 0f) =
-        ShowcaseSurface(ShowcaseSurfaceKind.WALL, ShowcaseVec3(x, 1.5f, z), width, height, yaw)
+    private fun wall(x: Float, z: Float, width: Float, height: Float, yaw: Float = 0f, y: Float = 1.5f) =
+        ShowcaseSurface(ShowcaseSurfaceKind.WALL, ShowcaseVec3(x, y, z), width, height, yaw)
 
     private fun assertNear(expected: Float, actual: Float) =
         assertTrue(abs(expected - actual) < 1e-4f, "expected $expected, was $actual")
@@ -84,6 +84,13 @@ class ShowcaseSurfacesTest {
         assertNear(0.5f, rack.position.x)
         assertNear(2.2f, rack.position.y)
         assertNear(-2.49f, rack.position.z)
+    }
+
+    // The wall spans 2.35 to 3.25 m; capped at 2.2 m the rack spans 1.75 to 2.65 m, hanging below it.
+    @Test
+    fun `a high wall the rack height cap would hang the rack below takes no rack`() {
+        val plan = ShowcaseSurfaces.plan(listOf(wall(0f, -2.5f, width = 3f, height = 0.9f, y = 2.8f)))
+        assertNull(plan.found[ShowcaseAnchor.WALL_RACK])
     }
 
     @Test

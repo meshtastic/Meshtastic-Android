@@ -142,7 +142,7 @@ internal fun ShowcaseRackFace(
             ) {
                 Text(
                     node.shortName,
-                    color = if (node.color.luminance() > HALF_LUMINANCE) Color.Black else Color.White,
+                    color = rackLabelColor(node.color),
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
@@ -151,7 +151,14 @@ internal fun ShowcaseRackFace(
 }
 
 private const val HALO_SHARE = 1.05f
-private const val HALF_LUMINANCE = 0.5f
+
+/** Black or white, whichever contrasts more with [background] by the WCAG ratio. */
+internal fun rackLabelColor(background: Color): Color {
+    val light = background.luminance() + WCAG_FLARE
+    return if (light * light > (1 + WCAG_FLARE) * WCAG_FLARE) Color.Black else Color.White
+}
+
+private const val WCAG_FLARE = 0.05f
 
 /** A lit or dimmed cell for node [num]. */
 internal data class RackCell(val num: Int, val shortName: String, val color: Color)

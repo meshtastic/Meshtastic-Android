@@ -32,8 +32,15 @@ import org.meshtastic.feature.map.terrain.spatial.MapterhornTileSource
 /** The terrain the cinema rooms read, from the same Mapterhorn tiles and downloaded regions as the 3D map. */
 internal class RoomTerrain(private val http: HttpClient, private val regions: suspend () -> List<RegionTerrain>) {
     /** A fresh source over the regions downloaded now: the tiles' network-failed latch never resets. */
-    suspend fun source(): ElevationTileSource =
-        MapterhornTileSource(MapterhornElevationTiles(http, mapterhornTileCache(), regions()))
+    suspend fun source(): ElevationTileSource = source(regions())
+
+    /** The regions downloaded now, with their boxes and a source over exactly those. */
+    suspend fun snapshot(): Pair<List<GeoBounds>, ElevationTileSource> = regions().let { now ->
+        now.map { it.bounds } to source(now)
+    }
+
+    private fun source(now: List<RegionTerrain>): ElevationTileSource =
+        MapterhornTileSource(MapterhornElevationTiles(http, mapterhornTileCache(), now))
 
     /** Each downloaded region's box. */
     suspend fun regionBounds(): List<GeoBounds> = regions().map { it.bounds }

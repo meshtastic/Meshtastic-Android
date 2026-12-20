@@ -183,12 +183,12 @@ private const val UNAVAILABLE_WIDTH = 0.8f
 private const val UNAVAILABLE_HEIGHT = 0.2f
 
 private suspend fun findSites(kind: LookoutSiteKind, terrain: RoomTerrain, file: File): List<LookoutSite> {
-    val regions = terrain.regionBounds()
+    val (regions, source) = terrain.snapshot()
     if (regions.isEmpty()) return emptyList()
     val key = LookoutSiteCache.key(regions)
     val kept = withContext(Dispatchers.IO) { readOrNull(file) }?.let { LookoutSiteCache.decode(it, key) }
     return kept
-        ?: search(kind, regions, terrain.source()).also { found ->
+        ?: search(kind, regions, source).also { found ->
             if (found.isNotEmpty()) {
                 withContext(Dispatchers.IO) {
                     try {

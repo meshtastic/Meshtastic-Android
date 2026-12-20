@@ -126,7 +126,8 @@ object ShowcaseSurfaces {
     private fun fitsRack(wall: ShowcaseSurface): Boolean = wall.width >= MIN_WALL_WIDTH &&
         wall.depth >= ShowcaseRoomGeometry.RACK_HEIGHT &&
         reach(wall.center) <= WALL_REACH &&
-        facing(wall) > 0f
+        facing(wall) > 0f &&
+        rackHeight(wall) - ShowcaseRoomGeometry.RACK_HEIGHT / 2 >= wall.center.y - wall.depth / 2
 
     // How squarely the wall's normal points back at the viewer, 1 when straight at them.
     private fun facing(wall: ShowcaseSurface): Float {
@@ -136,11 +137,14 @@ object ShowcaseSurfaces {
 
     private fun rack(wall: ShowcaseSurface): ShowcasePose {
         val orientation = yawRotation(wall.yaw)
-        val top = wall.center.y + wall.depth / 2 - ShowcaseRoomGeometry.RACK_HEIGHT / 2
         val out = orientation.rotate(ShowcaseVec3(0f, 0f, WALL_STANDOFF))
-        val position = ShowcaseVec3(wall.center.x + out.x, min(RACK_TOP_HEIGHT, top), wall.center.z + out.z)
+        val position = ShowcaseVec3(wall.center.x + out.x, rackHeight(wall), wall.center.z + out.z)
         return ShowcasePose(position, orientation)
     }
+
+    // The rack's middle: hung from the wall's top, no higher than the rack height cap.
+    private fun rackHeight(wall: ShowcaseSurface): Float =
+        min(RACK_TOP_HEIGHT, wall.center.y + wall.depth / 2 - ShowcaseRoomGeometry.RACK_HEIGHT / 2)
 
     /** The yaw that turns +Z toward ([x], [z]). */
     fun yawToward(x: Float, z: Float): Float = atan2(x, z)
