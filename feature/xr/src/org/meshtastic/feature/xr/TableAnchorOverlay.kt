@@ -74,7 +74,6 @@ private class DeskState {
             desk.letGo()
             refresh()
         } else {
-            tried = true
             launchDrop(scope) { desk.drop(nearest = true) }
         }
     }
@@ -86,6 +85,7 @@ private class DeskState {
 
     private fun launchDrop(scope: CoroutineScope, drop: suspend () -> Boolean) {
         busy = true
+        tried = true
         scope.launch {
             try {
                 drop()
@@ -110,10 +110,14 @@ private fun DeskBinding(stage: TableStage, desk: DeskState, grant: SceneUndersta
             desk.refresh()
         }
         stage.grab.onDown = {
+            anchor.held = true
             anchor.lift()
             desk.refresh()
         }
-        stage.grab.onUp = { if (desk.started) desk.drop(scope) }
+        stage.grab.onUp = {
+            anchor.held = false
+            if (desk.started) desk.drop(scope)
+        }
         onDispose {
             start.cancel()
             stage.grab.onDown = null

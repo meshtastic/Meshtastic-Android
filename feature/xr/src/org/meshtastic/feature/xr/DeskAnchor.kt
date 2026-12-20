@@ -45,6 +45,7 @@ import androidx.xr.scenecore.AnchorSpace
 import androidx.xr.scenecore.Entity
 import androidx.xr.scenecore.Space
 import androidx.xr.scenecore.scene
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -122,6 +123,9 @@ class DeskAnchor(
     private var home: Entity? = null
     private var liftedFrom: SpatialAnchorRecord? = null
     private var asked = false
+
+    /** Whether the bar is being dragged; a restore that lands meanwhile leaves the table in the hand. */
+    var held: Boolean = false
 
     /** Brings the table back to its stored anchor, or readies it to be placed or left floating; never prompts. */
     suspend fun start(): DeskAnchorAction {
@@ -204,7 +208,8 @@ class DeskAnchor(
         val loaded = awaitTracking(loadAnchor(session, stored.uuid))
         val step = DeskAnchorPolicy.loaded(stored, loaded.result, nowMillis())
         val anchor = loaded.anchor
-        if (anchor != null && step.action == DeskAnchorAction.RESTORE) attach(anchor) else anchor?.detach()
+        // A restore landing mid-drag would pull the table out of the hand.
+        if (anchor != null && step.action == DeskAnchorAction.RESTORE && !held) attach(anchor) else anchor?.detach()
         return step
     }
 
@@ -273,7 +278,12 @@ private fun loadAnchor(session: Session, uuid: String): Loaded = try {
 private suspend fun awaitTracking(loaded: Loaded): Loaded {
     val anchor = loaded.anchor ?: return loaded
     val found =
-        withTimeoutOrNull(TRACKING_TIMEOUT) { anchor.state.first { it.trackingState == TrackingState.TRACKING } }
+        try {
+            withTimeoutOrNull(TRACKING_TIMEOUT) { anchor.state.first { it.trackingState == TrackingState.TRACKING } }
+        } catch (e: CancellationException) {
+            anchor.detach()
+            throw e
+        }
     if (found == null) anchor.detach()
     return if (found != null) loaded else Loaded(DeskAnchorLoad.NOT_TRACKING)
 }
