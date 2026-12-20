@@ -45,6 +45,9 @@ internal val tableOverlays: List<TableOverlay> =
         TableAnchorOverlay,
         TableRadarOverlay,
         TableCoverageOverlay,
+        TablePhotorealOverlay,
+        PassthroughQrOverlay,
+        TableBearingMarkers,
     )
 
 /**

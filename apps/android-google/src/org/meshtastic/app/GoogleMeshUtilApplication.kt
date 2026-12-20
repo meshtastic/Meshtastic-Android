@@ -35,5 +35,6 @@ class GoogleMeshUtilApplication : MeshUtilApplication() {
         graphAccessor<AndroidAppGoogleAccessors>().tableDownloadHost.start()
         graphAccessor<AndroidAppGoogleAccessors>().cinemaBoardsHost.start()
         graphAccessor<AndroidAppGoogleAccessors>().tableWeatherHost.start()
+        org.meshtastic.app.xr.PhotorealKeyHost.start(this)
     }
 }

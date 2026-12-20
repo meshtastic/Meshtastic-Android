@@ -2672,6 +2672,13 @@ xr_board_tracker_empty
 xr_cinema_next
 xr_full_space
 xr_home_space
+xr_int_google_logo
+xr_int_photoreal
+xr_int_photoreal_failed
+xr_int_qr_connect
+xr_int_qr_denied
+xr_int_qr_join
+xr_int_qr_scan
 xr_link_blocked
 xr_link_clear
 xr_link_details
