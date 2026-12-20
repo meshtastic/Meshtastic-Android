@@ -387,6 +387,7 @@ meshtastic-sdk-transport-websocket = { module = "org.meshtastic:sdk-transport-we
 
 # Meshtastic Protobufs SDK (Wire-generated KMP models from meshtastic/protobufs)
 meshtastic-protobufs = { module = "org.meshtastic:protobufs", version.ref = "meshtastic-protobufs" }
+meshtastic-protobufs-serialization = { module = "org.meshtastic:protobufs-serialization", version.ref = "meshtastic-protobufs" }
 
 
 kp1812 = { module = "org.meshtastic:kp1812", version = "0.2.2" }

@@ -19,6 +19,7 @@ repositories:
 
 dependencies:
   - $libs.kotlinx.serialization.core
+  - $libs.kotlinx.serialization.json
   - //core/common
   - //core/database
   - //core/domain
@@ -26,6 +27,7 @@ dependencies:
   - //core/navigation
   - //core/network
   - $libs.meshtastic.protobufs
+  - $libs.meshtastic.protobufs.serialization
   - //core/repository
   - //core/resources
   - //core/ui
