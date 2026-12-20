@@ -45,6 +45,7 @@ import androidx.xr.scenecore.AnchorSpace
 import androidx.xr.scenecore.Entity
 import androidx.xr.scenecore.Space
 import androidx.xr.scenecore.scene
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -89,7 +90,7 @@ fun rememberSceneUnderstandingGrant(): SceneUnderstandingGrant {
 /**
  * Puts the terrain table on a real table and brings it back there each session.
  *
- * SpatialTerrainMap makes one in `rememberTableStage` for the table's root once the root is in the scene, with
+ * [TableAnchorOverlay] makes one for the table's root once the root is in the scene, with
  * [rememberSceneUnderstandingGrant], and calls [start], which never prompts: on [DeskAnchorAction.RESTORE] the root is
  * already on its anchor. Only the first [drop] of a session without the permission asks for it. The root's bar drag
  * calls [lift] on DOWN, before it reads the root's pose, and [drop] on UP; while the table is anchored the root's
@@ -123,6 +124,9 @@ class DeskAnchor(
     private var liftedFrom: SpatialAnchorRecord? = null
     private var asked = false
 
+    /** Whether the bar is being dragged; a restore that lands meanwhile leaves the table in the hand. */
+    var held: Boolean = false
+
     /** Brings the table back to its stored anchor, or readies it to be placed or left floating; never prompts. */
     suspend fun start(): DeskAnchorAction {
         val stored = prefs.awaitTableAnchor()
@@ -149,10 +153,23 @@ class DeskAnchor(
         release(made)
     }
 
-    /** Puts the table on the real table it was dropped on and persists it there; true when it landed on one. */
-    suspend fun drop(): Boolean {
+    /** Takes the table off its real table and forgets the anchor, so it floats here and next session opens floating. */
+    fun letGo() {
+        lift()
+        val gone = liftedFrom ?: record
+        liftedFrom = null
+        gone?.let { unpersistAnchor(session, it.uuid) }
+        record = null
+        prefs.setTableAnchor(null)
+    }
+
+    /**
+     * Puts the table on the real table it was dropped on and persists it there; true when it landed on one. With
+     * [nearest] it goes to the nearest real table within [DESK_REACH_METERS] instead of only one under it.
+     */
+    suspend fun drop(nearest: Boolean = false): Boolean {
         if (!canSnap) askOnDrop()
-        val anchor = if (canSnap && space == null) anchorUnderTable() else null
+        val anchor = if (canSnap && space == null) anchorUnderTable(nearest) else null
         if (anchor != null) attach(anchor)
         val uuid = anchor?.let { persistAnchor(it) }
         // A drop off any table forgets only the anchor the table was lifted from, never one still waiting to load.
@@ -191,13 +208,18 @@ class DeskAnchor(
         val loaded = awaitTracking(loadAnchor(session, stored.uuid))
         val step = DeskAnchorPolicy.loaded(stored, loaded.result, nowMillis())
         val anchor = loaded.anchor
-        if (anchor != null && step.action == DeskAnchorAction.RESTORE) attach(anchor) else anchor?.detach()
+        // A restore landing mid-drag would pull the table out of the hand.
+        if (anchor != null && step.action == DeskAnchorAction.RESTORE && !held) attach(anchor) else anchor?.detach()
         return step
     }
 
-    private fun anchorUnderTable(): Anchor? {
+    private fun anchorUnderTable(nearest: Boolean): Anchor? {
         val tablePose = table.transformPoseTo(Pose.Identity, session.scene.perceptionSpace)
-        return Plane.subscribe(session).value.firstNotNullOfOrNull { anchorOn(it, tablePose) }
+        val planes = Plane.subscribe(session).value.toList()
+        if (!nearest) return planes.firstNotNullOfOrNull { anchorOn(it, tablePose) }
+        val radius = table.getScale(Space.REAL_WORLD) * TABLE_DISK_RADIUS
+        val reaches = planes.map { reachOf(it, tablePose, radius) }
+        return nearestDesk(reaches)?.let { i -> reaches[i]?.let { anchorAt(planes[i], tablePose, it.spot) } }
     }
 
     private fun attach(anchor: Anchor) {
@@ -256,7 +278,12 @@ private fun loadAnchor(session: Session, uuid: String): Loaded = try {
 private suspend fun awaitTracking(loaded: Loaded): Loaded {
     val anchor = loaded.anchor ?: return loaded
     val found =
-        withTimeoutOrNull(TRACKING_TIMEOUT) { anchor.state.first { it.trackingState == TrackingState.TRACKING } }
+        try {
+            withTimeoutOrNull(TRACKING_TIMEOUT) { anchor.state.first { it.trackingState == TrackingState.TRACKING } }
+        } catch (e: CancellationException) {
+            anchor.detach()
+            throw e
+        }
     if (found == null) anchor.detach()
     return if (found != null) loaded else Loaded(DeskAnchorLoad.NOT_TRACKING)
 }
@@ -264,17 +291,33 @@ private suspend fun awaitTracking(loaded: Loaded): Loaded {
 /** A level anchor on [plane] where the table at [tablePose] settles, or null when it is not a table under it. */
 private fun anchorOn(plane: Plane, tablePose: Pose): Anchor? {
     val state = plane.state.value
-    val isTable =
-        plane.type == PlaneType.HORIZONTAL_UPWARD_FACING &&
-            state.label == PlaneLabel.TABLE &&
-            state.trackingState == TrackingState.TRACKING &&
-            state.subsumedBy == null
-    val local = state.centerPose.inverse.compose(tablePose)
-    val at = local.translation
-    val spot = if (isTable) deskSpot(at.x, at.y, at.z, state.extents.width, state.extents.height) else null
-    val forward = local.rotation * Vector3.Forward
+    val at = state.centerPose.inverse.compose(tablePose).translation
+    val spot = if (isDesk(plane)) deskSpot(at.x, at.y, at.z, state.extents.width, state.extents.height) else null
+    return spot?.let { anchorAt(plane, tablePose, it) }
+}
+
+private fun isDesk(plane: Plane): Boolean {
+    val state = plane.state.value
+    return plane.type == PlaneType.HORIZONTAL_UPWARD_FACING &&
+        state.label == PlaneLabel.TABLE &&
+        state.trackingState == TrackingState.TRACKING &&
+        state.subsumedBy == null
+}
+
+/** Where on [plane] the table at [tablePose] would land when sent to it, or null when it is not a desk in reach. */
+private fun reachOf(plane: Plane, tablePose: Pose, radius: Float): DeskReach? {
+    if (!isDesk(plane)) return null
+    val state = plane.state.value
+    val at = state.centerPose.inverse.compose(tablePose).translation
+    val extents = DeskExtents(state.extents.width, state.extents.height)
+    return deskReach(at.x, at.y, at.z, extents, radius, DESK_REACH_METERS)
+}
+
+/** A level anchor at [spot] on [plane], keeping the heading of the table at [tablePose]. */
+private fun anchorAt(plane: Plane, tablePose: Pose, spot: DeskSpot): Anchor? {
+    val forward = plane.state.value.centerPose.inverse.compose(tablePose).rotation * Vector3.Forward
     val level = Quaternion.fromAxisAngle(Vector3.Up, levelYawDegrees(forward.x, forward.z))
-    return spot?.let { (plane.createAnchor(Pose(Vector3(it.x, 0f, it.z), level)) as? AnchorCreateSuccess)?.anchor }
+    return (plane.createAnchor(Pose(Vector3(spot.x, 0f, spot.z), level)) as? AnchorCreateSuccess)?.anchor
 }
 
 private suspend fun persistAnchor(anchor: Anchor): UUID? = try {

@@ -70,6 +70,7 @@ internal class TableStage(
     val rootScale: Float,
     private val plate: Plate,
     private val handle: CustomMesh,
+    val grab: TableGrab = TableGrab(),
 ) {
     /** Each hand's ray on the plate, with the wheel's yaw as it fell. */
     val plateHits: SharedFlow<PlateHit> = plate.hits
@@ -77,14 +78,15 @@ internal class TableStage(
     /** Puts the controls where the root is now; set while they are up. */
     var placeControls: (() -> Unit)? = null
     private var rootPose: Pose? = null
+    private val home = root.parent
 
     /** The root's pose in the main panel's frame, as of now. */
-    fun currentRootPose(): Pose = root.getPose().also { rootPose = it }
+    fun currentRootPose(): Pose = root.poseIn(home).also { rootPose = it }
 
     /** The system moves the root without telling the app, so each frame asks where it is and moves the controls. */
     fun followRoot() {
         if (isGone) return
-        if (root.getPose() != rootPose) placeControls?.invoke()
+        if (root.poseIn(home) != rootPose) placeControls?.invoke()
     }
 
     private var ground: (() -> Unit)? = null
@@ -177,11 +179,12 @@ internal fun rememberTableStage(
         val material = KhronosUnlitMaterial.create(session, AlphaMode.OPAQUE)
         material.setBaseColorFactor(Vector4(1f, 1f, 1f, 1f))
         val handle = createMesh(session, handleMeshData(TABLE_DISK_RADIUS))
-        val root = createRoot(session, tipped, handle, material, mainExecutor)
+        val grab = TableGrab()
+        val root = createRoot(session, tipped, handle, material, mainExecutor, grab)
         root.entity.contentDescription = description
         val wheel = Entity.create(session, "wheel", Pose(Vector3.Zero, yawRotation(motion.shown)), root.entity)
         val plate = createPlate(session, root.entity, PlateSpec(TABLE_DISK_RADIUS, material, motion), mainExecutor)
-        val made = TableStage(root.entity, wheel, material, root.scale, plate, handle)
+        val made = TableStage(root.entity, wheel, material, root.scale, plate, handle, grab)
         made.hang(root.bar)
         stage = made
         report(made.root)
@@ -217,6 +220,7 @@ private fun createRoot(
     handle: CustomMesh,
     material: KhronosUnlitMaterial,
     executor: Executor,
+    grab: TableGrab,
 ): Root {
     val panel = session.scene.mainPanelEntity
     val size = panel.size
@@ -245,6 +249,7 @@ private fun createRoot(
             val direction = Vec3(event.direction.x, event.direction.y, event.direction.z)
             when (event.action) {
                 InputEvent.Action.DOWN -> {
+                    grab.onDown?.invoke()
                     val grip = bar.getPose(Space.ACTIVITY).translation
                     val away = Vector3(grip.x - origin.x, grip.y - origin.y, grip.z - origin.z)
                     drag = RayDrag(origin, direction, away.length)
@@ -264,7 +269,10 @@ private fun createRoot(
 
                 InputEvent.Action.UP,
                 InputEvent.Action.CANCEL,
-                -> drag = null
+                -> {
+                    drag = null
+                    grab.onUp?.invoke()
+                }
 
                 else -> Unit
             }

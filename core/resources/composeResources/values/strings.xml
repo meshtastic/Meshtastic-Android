@@ -2792,6 +2792,7 @@
     <string name="xr_route_row">%1$s · %2$s</string>
     <string name="xr_routes">Trace routes</string>
     <string name="xr_show_in_3d">Show in 3D</string>
+    <string name="xr_table_anchor_desk">On desk</string>
     <string name="xr_table_download_done">Area downloaded</string>
     <string name="xr_table_download_failed">Download failed, retry</string>
     <string name="xr_table_download_offer">Download this area</string>
