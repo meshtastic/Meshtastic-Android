@@ -313,17 +313,25 @@ own node only, not over remote admin.
 
 #### Edit a configuration file
 
-Open **Config files** next to **Settings**. Choose **Import configuration** to open a Meshtastic
-`.cfg` file, **Use current device** to start with the radio's configuration, or **New configuration**
-to create a profile from scratch. You can edit files without a connected radio.
+Open **Config files** next to **Settings**. Choose **Import configuration** to open a previously
+saved `.json` profile or a binary Meshtastic `.cfg` backup. Choose **Use current device** to start
+with the radio's configuration or **New configuration** to start from scratch. You can edit files
+without a connected radio.
 
 Open a section and select a field to change it. **Apply** updates the draft. The trash icon removes
 a field or section from the draft. To abandon your changes, go back to the top of the profile,
 go back again and choose **Discard**.
 
-**Save** exports the draft to a `.cfg` file. Choose a new filename to keep the original. Profiles
-can contain passwords, channel keys and location data, so keep them private. Saving a file leaves
-the radio unchanged. To install a saved profile, use **Settings → Backup & Restore → Import configuration**.
+Changes stay in memory until you choose **Save** and select a destination for the UTF-8 `.json`
+file. Choose a new filename to preserve the original. The JSON lists every
+profile field, including zeroes, false values, empty strings and empty lists. A value of `null`
+means the setting was absent. For example, a profile without a fixed position shows `null`
+coordinates so that reopening it will not set a location. The `channels` section lists individual
+channel settings. You can edit the file in a text editor and reopen it in **Config files**.
+
+The JSON is unencrypted and may contain passwords, private keys and location data. Keep it private.
+Saving a file leaves the radio unchanged. **Settings → Backup & Restore** continues to import and
+export binary `.cfg` files. Use **Config files** for JSON.
 
 #### Back up app data
 
