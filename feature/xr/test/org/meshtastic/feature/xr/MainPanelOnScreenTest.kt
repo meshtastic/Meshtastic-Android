@@ -33,13 +33,34 @@ class MainPanelOnScreenTest {
     )
 
     @Test
-    fun `the fire lookout panel stands 0_3 m out from its front wall at eye height`() {
-        // fire_lookout_anchors.json as the reseated build writes it.
+    fun `the fire lookout panel stands 0_3 m out from its shutters and covers them from the seat`() {
+        // fire_lookout_anchors.json: the 2.0 m screen 1.35 m ahead over the shutter bays, which the glb puts at
+        // x -0.995 to 0.995, y 0.9 to 2.1, z -1.44. At 1.05 m the panel is 1.05 / 1.35 of the anchor on its eye ray.
         val pose = assertNotNull(screenPanelPose(room("[0, 0.34, -1.35]", "[0, 0, 1]", "[1, 0, 0]")))
 
         assertEquals(0f, pose.position.x, TOLERANCE)
-        assertEquals(1.49f, pose.position.y, TOLERANCE)
+        assertEquals(1.4144f, pose.position.y, TOLERANCE)
         assertEquals(-1.05f, pose.position.z, TOLERANCE)
+        assertEquals(1.5556f, pose.width, TOLERANCE)
+        assertEquals(0.9748f, pose.height, TOLERANCE)
+    }
+
+    @Test
+    fun `the ham shack panel covers the front wall's 2_6 m screen from the seat`() {
+        // ham_shack_anchors.json: 2.6 by 1.6293 m at 2.6 m, 0.2 m over the eye; at 2.3 m that is 2.3 / 2.6 of it.
+        val anchors =
+            assertNotNull(
+                CinemaAnchors.parse(
+                    """{"eyeHeight": 1.15, "boards": {"screen": {"center": [0, 0.2, -2.6], "normal": [0, 0, 1],
+                   "right": [1, 0, 0], "size": [2.6, 1.6293]}}}""",
+                ),
+            )
+        val pose = assertNotNull(screenPanelPose(anchors))
+
+        assertEquals(1.3269f, pose.position.y, TOLERANCE)
+        assertEquals(-2.3f, pose.position.z, TOLERANCE)
+        assertEquals(2.3f, pose.width, TOLERANCE)
+        assertEquals(1.4413f, pose.height, TOLERANCE)
     }
 
     @Test

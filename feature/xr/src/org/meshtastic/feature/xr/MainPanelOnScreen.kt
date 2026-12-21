@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.xr.runtime.Session
+import androidx.xr.runtime.math.FloatSize2d
 import androidx.xr.runtime.math.Pose
 import androidx.xr.scenecore.Space
 import androidx.xr.scenecore.scene
@@ -32,6 +33,10 @@ import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoard
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoardPose
 import org.meshtastic.feature.map.terrain.spatial.Vec3
+import org.meshtastic.feature.map.terrain.spatial.dot
+import org.meshtastic.feature.map.terrain.spatial.minus
+import org.meshtastic.feature.map.terrain.spatial.plus
+import org.meshtastic.feature.map.terrain.spatial.times
 import org.meshtastic.feature.xr.scene.scenePose
 import org.meshtastic.feature.xr.scene.toVec3
 import org.meshtastic.feature.xr.scene.toVector3
@@ -40,8 +45,8 @@ import kotlin.math.sqrt
 /**
  * Puts the main panel on the shown [room]'s screen anchor, as visionOS's cinema puts its window, and gives back the
  * panel's own pose when the room goes. In a room without a screen anchor, or one whose seat is not clear, the panel is
- * brought within [PANEL_NEAREST] to [PANEL_FARTHEST] of the seat so the room never hides it. The table, its controls
- * and the orbiter are the panel's children and move with it, so the panel keeps its size.
+ * brought within [PANEL_NEAREST] to [PANEL_FARTHEST] of the seat so the room never hides it. On a screen the panel
+ * takes the anchor's size in meters, not an entity scale, so its children (table, controls, orbiter) keep theirs.
  */
 @Composable
 internal fun MainPanelOnScreen(session: Session, room: CinemaRoom?) {
@@ -59,27 +64,32 @@ internal fun MainPanelOnScreen(session: Session, room: CinemaRoom?) {
             } else {
                 Pose(clampedInRoom(env, before.translation.toVec3()).toVector3(), before.rotation)
             }
+        val size = panel.size
         panel.setPose(placed, Space.ACTIVITY)
-        roomLog.i { "Main panel in cinema room ${shown.name} at $placed in the activity space" }
+        screen?.let { panel.size = FloatSize2d(it.width, it.height) }
+        roomLog.i { "Main panel in cinema room ${shown.name} at $placed in the activity space, ${panel.size} m" }
         try {
             awaitCancellation()
         } finally {
-            if (!panel.isDisposed) panel.setPose(before, Space.ACTIVITY)
+            if (!panel.isDisposed) {
+                panel.setPose(before, Space.ACTIVITY)
+                panel.size = size
+            }
         }
     }
 }
 
-/** The screen anchor's pose brought [SCREEN_WALL_GAP] out from the wall toward the seat, or null without a screen. */
+/**
+ * The screen anchor's panel [SCREEN_WALL_GAP] out from the wall toward the seat, slid along the ray from the seated eye
+ * and shrunk with it so it covers the anchor from the seat as apple's screen does on the wall; null without a screen.
+ */
 internal fun screenPanelPose(anchors: CinemaAnchors): CinemaBoardPose? {
-    val pose = anchors.pose(CinemaBoard.Screen)
-    val front = anchors.board(CinemaBoard.Screen)?.normal
-    val out = SCREEN_WALL_GAP - CinemaAnchors.BOARD_CLEARANCE
-    return if (pose == null || front == null) {
-        null
-    } else {
-        val p = pose.position
-        pose.copy(position = Vec3(p.x + front.x * out, p.y + front.y * out, p.z + front.z * out))
-    }
+    val anchor = anchors.board(CinemaBoard.Screen) ?: return null
+    val eye = Vec3(0f, anchors.eyeHeight, 0f)
+    val wall = anchor.center + eye
+    val depth = (eye - wall).dot(anchor.normal)
+    val k = if (depth > SCREEN_WALL_GAP) (depth - SCREEN_WALL_GAP) / depth else 1f
+    return CinemaBoardPose(eye + (wall - eye) * k, anchor.orientation, anchor.width * k, anchor.height * k)
 }
 
 /**
