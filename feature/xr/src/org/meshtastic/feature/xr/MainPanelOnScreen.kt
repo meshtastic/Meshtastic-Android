@@ -25,10 +25,6 @@ import androidx.xr.runtime.math.Pose
 import androidx.xr.scenecore.PanelEntity
 import androidx.xr.scenecore.Space
 import androidx.xr.scenecore.scene
-import co.touchlab.kermit.Logger
-import kotlinx.coroutines.withContext
-import org.json.JSONObject
-import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoard
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoardPose
@@ -39,9 +35,9 @@ import kotlin.math.sqrt
 
 /**
  * Puts the shown room's [screen] up as apple's cinema does: [ScreenPanel] on the screen anchor carries [app] and
- * [controls] while the main panel is off. In a room without a screen anchor, or one whose seat is not clear, the main
- * panel stays and is brought within [PANEL_NEAREST] to [PANEL_FARTHEST] of the seat so the room never hides it. While a
- * room is shown the system's recenter re-seats the room frame under the head.
+ * [controls] while the main panel is off. In a room without a screen anchor the main panel stays and is brought within
+ * [PANEL_NEAREST] to [PANEL_FARTHEST] of the seat so the room never hides it. While a room is shown the system's
+ * recenter re-seats the room frame under the head.
  */
 @Composable
 internal fun MainPanelOnScreen(
@@ -60,7 +56,7 @@ internal fun MainPanelOnScreen(
     }
 }
 
-/** [room]'s screen anchor, or null for a room without one or whose seat is not clear. */
+/** [room]'s screen anchor, or null for a room without one. */
 internal data class RoomScreen(val room: CinemaRoom, val pose: CinemaBoardPose?)
 
 /** The [RoomScreen] of [room] once its anchors are read; null with no room and while they are being read. */
@@ -68,9 +64,7 @@ internal data class RoomScreen(val room: CinemaRoom, val pose: CinemaBoardPose?)
 internal fun rememberRoomScreen(room: CinemaRoom?): RoomScreen? {
     val read by
         produceState<RoomScreen?>(null, room) {
-            value = room?.let { shown ->
-                RoomScreen(shown, roomAnchors(shown)?.let(::screenPanelPose)?.takeUnless { seatBlocked(shown) })
-            }
+            value = room?.let { shown -> RoomScreen(shown, roomAnchors(shown)?.let(::screenPanelPose)) }
         }
     return read?.takeIf { it.room == room }
 }
@@ -114,20 +108,7 @@ internal fun clampedInFront(x: Float, z: Float): Pair<Float, Float> {
     return x * kept / distance to z * kept / distance
 }
 
-/**
- * Whether [room]'s `clearance` in its anchors file says something stands within the seat's clearance (above 0.9 m
- * within 1.5 m, or anything within 1 m). Such a room still opens, with the panel pulled in front of the seat.
- */
-private suspend fun seatBlocked(room: CinemaRoom): Boolean {
-    val text = withContext(ioDispatcher) { readOrNull(CinemaRoomFiles.anchors(room)) } ?: return false
-    val clear = runCatching { JSONObject(text).optJSONObject(CLEARANCE)?.optBoolean(CLEAR, true) }.getOrNull()
-    if (clear == false) Logger.w { "Cinema room ${room.name} has something within the seat's clearance" }
-    return clear == false
-}
-
 /** The nearest and farthest the panel stands from the seat in a room that does not place it. */
 internal const val PANEL_NEAREST = 1.2f
 internal const val PANEL_FARTHEST = 1.5f
 private const val MIN_BEARING = 0.01f
-private const val CLEARANCE = "clearance"
-private const val CLEAR = "clear"
