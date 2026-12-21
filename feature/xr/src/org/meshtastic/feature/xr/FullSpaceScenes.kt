@@ -20,7 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.xr.compose.platform.LocalSession
 import org.meshtastic.core.navigation.PanelHost
 import org.meshtastic.feature.xr.di.rememberXrAccessors
 import org.meshtastic.feature.xr.showcase.ShowcaseScene
@@ -38,7 +37,8 @@ internal fun FullSpaceScenes(
     app: @Composable () -> Unit,
     controls: @Composable () -> Unit,
 ) {
-    frame?.let { MainPanelOnScreen(it, state.appliedRoom, { panel -> state.screenPanel = panel }, app, controls) }
+    val screen = rememberRoomScreen(state.appliedRoom)
+    frame?.let { MainPanelOnScreen(it, screen, { panel -> state.screenPanel = panel }, app, controls) }
     TerrainMapScene(inputs, state)
     if (state.showcaseShown) inputs.showcase?.let { ShowcaseScene(it) { state.showcaseShown = false } }
     val room = state.rooms.getOrNull(state.roomIndex)
@@ -48,7 +48,14 @@ internal fun FullSpaceScenes(
             CinemaBoardBody(board, state.focus.selectedNodeId?.toInt(), state.focus.show)
         }
     }
-    inputs.panelContent?.let { DockedPanelRow(PanelHost.docked, it) }
+    inputs.panelContent?.let { panel ->
+        val inRoom = frame?.takeIf { screen != null }
+        if (inRoom != null) {
+            RoomDockedPanels(PanelHost.docked, inRoom, screen?.pose, panel)
+        } else {
+            DockedPanelRow(PanelHost.docked, panel)
+        }
+    }
     MessageCue(inputs.unreadMessages, inputs.ioDispatcher) { state.table }
     FullSpacePalmCard(handTracking, onLeaveRoom = room?.let { { state.roomIndex = NO_ROOM } })
 }

@@ -80,7 +80,7 @@ internal fun DockedPanelRow(panels: DockedPanels, content: @Composable (DockedPa
 }
 
 @Composable
-private fun DockedPanelFrame(onBack: () -> Unit, onClose: () -> Unit, content: @Composable () -> Unit) {
+internal fun DockedPanelFrame(onBack: () -> Unit, onClose: () -> Unit, content: @Composable () -> Unit) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxSize()) {
             Row(

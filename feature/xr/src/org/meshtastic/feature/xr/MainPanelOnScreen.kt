@@ -18,15 +18,9 @@ package org.meshtastic.feature.xr
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
-import androidx.xr.runtime.Session
+import androidx.compose.runtime.snapshotFlow
 import androidx.xr.runtime.math.Pose
 import androidx.xr.scenecore.PanelEntity
 import androidx.xr.scenecore.Space
@@ -38,14 +32,13 @@ import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoard
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoardPose
-import org.meshtastic.feature.xr.scene.mainExecutor
 import org.meshtastic.feature.xr.scene.toVec3
 import org.meshtastic.feature.xr.scene.toVector3
 import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
- * Puts the shown [room]'s screen up as apple's cinema does: [ScreenPanel] on the screen anchor carries [content] and
+ * Puts the shown room's [screen] up as apple's cinema does: [ScreenPanel] on the screen anchor carries [app] and
  * [controls] while the main panel is off. In a room without a screen anchor, or one whose seat is not clear, the main
  * panel stays and is brought within [PANEL_NEAREST] to [PANEL_FARTHEST] of the seat so the room never hides it. While a
  * room is shown the system's recenter re-seats the room frame under the head.
@@ -53,32 +46,43 @@ import kotlin.math.sqrt
 @Composable
 internal fun MainPanelOnScreen(
     frame: RoomFrame,
-    room: CinemaRoom?,
+    screen: RoomScreen?,
     onPanel: (PanelEntity?) -> Unit,
-    content: @Composable () -> Unit,
+    app: @Composable () -> Unit,
     controls: @Composable () -> Unit,
 ) {
-    val screen by
-        produceState<CinemaBoardPose?>(null, room) {
-            value = null
-            value = room?.let { shown -> roomAnchors(shown)?.let(::screenPanelPose)?.takeUnless { seatBlocked(shown) } }
-        }
-    val onWall = screen
-    when {
-        room == null -> Unit
-        onWall != null -> ScreenPanel(frame, onWall, onPanel, content, controls)
-        else -> MainPanelInFront(frame.session, room, frame.pose)
+    val room = screen?.room ?: return
+    val onWall = screen.pose
+    if (onWall != null) {
+        ScreenPanel(frame, onWall, onPanel, app, controls)
+    } else {
+        MainPanelInFront(frame, room)
     }
+}
+
+/** [room]'s screen anchor, or null for a room without one or whose seat is not clear. */
+internal data class RoomScreen(val room: CinemaRoom, val pose: CinemaBoardPose?)
+
+/** The [RoomScreen] of [room] once its anchors are read; null with no room and while they are being read. */
+@Composable
+internal fun rememberRoomScreen(room: CinemaRoom?): RoomScreen? {
+    val read by
+        produceState<RoomScreen?>(null, room) {
+            value = room?.let { shown ->
+                RoomScreen(shown, roomAnchors(shown)?.let(::screenPanelPose)?.takeUnless { seatBlocked(shown) })
+            }
+        }
+    return read?.takeIf { it.room == room }
 }
 
 /** The main panel kept between [PANEL_NEAREST] and [PANEL_FARTHEST] of the seat while [room] is up, then put back. */
 @Composable
-private fun MainPanelInFront(session: Session, room: CinemaRoom, env: State<RigidPose>) {
-    LaunchedEffect(session, room) {
-        val panel = session.scene.mainPanelEntity
+private fun MainPanelInFront(frame: RoomFrame, room: CinemaRoom) {
+    LaunchedEffect(frame, room) {
+        val panel = frame.session.scene.mainPanelEntity
         val saved = panel.getPose(Space.ACTIVITY)
         try {
-            snapshotFlow { env.value }
+            snapshotFlow { frame.pose.value }
                 .collect { frame ->
                     val near = clampedInRoom(frame, saved.translation.toVec3()).toVector3()
                     panel.setPose(Pose(near, saved.rotation), Space.ACTIVITY)

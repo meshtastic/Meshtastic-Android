@@ -19,7 +19,10 @@ package org.meshtastic.feature.xr
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.xr.runtime.math.IntSize2d
 import androidx.xr.runtime.math.Pose
 import androidx.xr.scenecore.GltfModelEntity
@@ -54,7 +57,11 @@ internal fun RoomPanel(
 ) {
     val views = rememberPanelViews()
     val shown by rememberUpdatedState(content)
-    LaunchedEffect(frame, name, pose, widthMeters, heightMeters) {
+    val at by rememberUpdatedState(pose)
+    var made by remember { mutableStateOf<PanelEntity?>(null) }
+    // A new pose moves the panel; only a new size or name makes another.
+    LaunchedEffect(made, pose) { made?.setPose(pose) }
+    LaunchedEffect(frame, name, widthMeters, heightMeters) {
         val density = views.density
         val pixels =
             IntSize2d(
@@ -62,11 +69,13 @@ internal fun RoomPanel(
                 (heightMeters * dpPerMeter * density).roundToInt(),
             )
         val view = views.create { shown() }
-        val panel = PanelEntity.create(frame.session, view, pixels, name, pose, frame.entity)
+        val panel = PanelEntity.create(frame.session, view, pixels, name, at, frame.entity)
         panel.setScale(widthMeters / panel.size.width)
+        made = panel
         try {
             awaitCancellation()
         } finally {
+            made = null
             releaseEntity(panel)
         }
     }
