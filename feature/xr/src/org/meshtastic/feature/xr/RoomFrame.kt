@@ -28,7 +28,6 @@ import androidx.xr.arcore.TrackingState
 import androidx.xr.runtime.DeviceTrackingMode
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.math.Pose
-import androidx.xr.runtime.math.Vector3
 import androidx.xr.scenecore.Entity
 import androidx.xr.scenecore.scene
 import co.touchlab.kermit.Logger
@@ -43,39 +42,38 @@ import java.util.WeakHashMap
 private val frames = WeakHashMap<Session, Entity>()
 
 /**
- * The entity the cinema room's content hangs from in room coordinates: seat on the floor at its origin, +Y up, -Z
- * toward the screen. It stands where the room's seated eye meets the user's head, not at the activity space's origin.
+ * The entity the cinema room and its content hang from in room coordinates: seat on the floor at its origin, +Y up, -Z
+ * toward the screen. [rememberRoomFrame] stands it under the user's head when a room is applied.
  */
 internal fun roomFrame(session: Session): Entity = frames[session]?.takeUnless { it.isDisposed }
-    ?: Entity.create(session, ROOM_FRAME, envPose(session, SEATED_EYE_HEIGHT), session.scene.activitySpace).also {
-        frames[session] = it
-    }
+    ?: Entity.create(
+        session,
+        ROOM_FRAME,
+        envInActivity(session, SEATED_EYE_HEIGHT).toPose(),
+        activitySpace(session),
+    )
+        .also { frames[session] = it }
 
-/** The room frame's pose in the activity space for a room rendered from [eyeHeight] above its floor. */
+/** The room frame's pose in the activity space now, for a room rendered from [eyeHeight] above its floor. */
 internal fun envInActivity(session: Session, eyeHeight: Float): RigidPose {
     val activity = session.scene.activitySpace
-    val perception = session.scene.perceptionSpace
-    val origin = perception.transformPoseTo(Pose.Identity, activity)
     // The perception space's origin is the head where the session started; a tracked head is better.
-    val head = headInPerception(session)?.let { perception.transformPoseTo(Pose(it), activity) } ?: origin
-    return envFromPerception(
-        RigidPose(origin.translation.toVec3(), origin.rotation.toQuat()),
-        head.translation.y,
-        eyeHeight,
-    )
+    val head = session.scene.perceptionSpace.transformPoseTo(headInPerception(session) ?: Pose.Identity, activity)
+    return envFromHead(RigidPose(head.translation.toVec3(), head.rotation.toQuat()), eyeHeight)
 }
 
-private fun headInPerception(session: Session): Vector3? {
+private fun headInPerception(session: Session): Pose? {
     if (session.config.deviceTracking == DeviceTrackingMode.DISABLED) return null
     val device = ArDevice.getInstance(session).state.value
-    return device.devicePose.translation.takeIf { device.trackingState == TrackingState.TRACKING }
+    return device.devicePose.takeIf { device.trackingState == TrackingState.TRACKING }
 }
 
-private fun envPose(session: Session, eyeHeight: Float): Pose =
-    envInActivity(session, eyeHeight).let { scenePose(it.position, it.rotation) }
+private fun activitySpace(session: Session) = session.scene.activitySpace
+
+private fun RigidPose.toPose(): Pose = scenePose(position, rotation)
 
 /**
- * Keeps the room frame on the environment while composed, re-placing it when [appliedRoom] changes and whenever the
+ * Stands the room frame under the user's head each time [appliedRoom] changes, and keeps it fixed in the world when the
  * activity space's origin moves; gives back its pose in the activity space for content placed there directly.
  */
 @Composable
@@ -86,16 +84,22 @@ internal fun rememberRoomFrame(session: Session, appliedRoom: CinemaRoom?): Stat
             value = appliedRoom?.let { roomAnchors(it) }?.eyeHeight ?: SEATED_EYE_HEIGHT
         }
     DisposableEffect(session, appliedRoom, eyeHeight) {
-        fun place(cause: String) {
-            val pose = envInActivity(session, eyeHeight)
+        val activity = session.scene.activitySpace
+        val perception = session.scene.perceptionSpace
+        fun place(pose: RigidPose, cause: String) {
             env.value = pose
-            roomFrame(session).setPose(scenePose(pose.position, pose.rotation))
-            roomLog.i { "Room frame on $cause: room ${appliedRoom?.name}, eye $eyeHeight, in activity space $pose" }
+            roomFrame(session).setPose(pose.toPose())
+            roomLog.i { "Room frame on $cause: room ${appliedRoom?.name}, eye $eyeHeight" }
         }
-        val moved = Runnable { place("origin change") }
-        place("room apply")
-        session.scene.activitySpace.addOriginChangedListener(mainExecutor, moved)
-        onDispose { session.scene.activitySpace.removeOriginChangedListener(moved) }
+        val applied = envInActivity(session, eyeHeight)
+        val inWorld = activity.transformPoseTo(applied.toPose(), perception)
+        val moved = Runnable {
+            val pose = perception.transformPoseTo(inWorld, activity)
+            place(RigidPose(pose.translation.toVec3(), pose.rotation.toQuat()), "origin change")
+        }
+        place(applied, "room apply")
+        activity.addOriginChangedListener(mainExecutor, moved)
+        onDispose { activity.removeOriginChangedListener(moved) }
     }
     DisposableEffect(session) { onDispose { frames.remove(session)?.let(::releaseEntity) } }
     return env

@@ -33,13 +33,14 @@ internal fun activityToRoom(envInActivity: RigidPose, point: Vec3): Vec3 =
     envInActivity.rotation.inverse().rotate(point - envInActivity.position)
 
 /**
- * The room frame in the activity space: upright under the perception space's origin with its yaw, and low enough that
- * the room's seated eye, [eyeHeight] above its floor, is at the user's [headHeight] in the activity space.
+ * The room frame for a user whose head is at [head], as apple's stage: on the floor under the head, low enough that the
+ * room's seated eye, [eyeHeight] above its floor, is at the head, and turned to the head's facing with pitch and roll
+ * dropped.
  */
-internal fun envFromPerception(perceptionInActivity: RigidPose, headHeight: Float, eyeHeight: Float): RigidPose {
-    val ahead = perceptionInActivity.rotation.rotate(Vec3(0f, 0f, -1f))
-    val at = perceptionInActivity.position
-    return RigidPose(Vec3(at.x, headHeight - eyeHeight, at.z), Quat.aroundY(atan2(-ahead.x, -ahead.z)))
+internal fun envFromHead(head: RigidPose, eyeHeight: Float): RigidPose {
+    val ahead = head.rotation.rotate(Vec3(0f, 0f, -1f))
+    val at = head.position
+    return RigidPose(Vec3(at.x, at.y - eyeHeight, at.z), Quat.aroundY(atan2(-ahead.x, -ahead.z)))
 }
 
 /**

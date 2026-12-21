@@ -65,15 +65,16 @@ internal fun MainPanelOnScreen(session: Session, room: CinemaRoom?) {
                 Pose(clampedInRoom(env, before.translation.toVec3()).toVector3(), before.rotation)
             }
         val size = panel.size
-        panel.setPose(placed, Space.ACTIVITY)
+        // b/489427007: a resize can snap the main panel to the activity space's origin, so the pose goes on after it.
         screen?.let { panel.size = FloatSize2d(it.width, it.height) }
+        panel.setPose(placed, Space.ACTIVITY)
         roomLog.i { "Main panel in cinema room ${shown.name} at $placed in the activity space, ${panel.size} m" }
         try {
             awaitCancellation()
         } finally {
             if (!panel.isDisposed) {
-                panel.setPose(before, Space.ACTIVITY)
                 panel.size = size
+                panel.setPose(before, Space.ACTIVITY)
             }
         }
     }

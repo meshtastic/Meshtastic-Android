@@ -22,7 +22,7 @@ import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Room anchors are in the environment's frame, which the system does not put at the activity space's origin. */
+/** Room anchors are in the room frame, which stands under the user's head, not at the activity space's origin. */
 class RoomFrameTest {
 
     // The environment 1.3 m ahead, 1.2 m up and turned 20 degrees left; sin 20 = 0.342020, cos 20 = 0.939693.
@@ -59,14 +59,28 @@ class RoomFrameTest {
         assertNear(Vec3(-0.410424f, 1.7f, -2.427632f), moved)
     }
 
-    @Test
-    fun `the room floor sits one seated eye height below the head not at the perception origin`() {
-        // Perception origin 1.5 m up, head at 1.6 m, the room rendered from 1.15 m: floor at 1.6 - 1.15 = 0.45 m.
-        val perception = RigidPose(Vec3(0.4f, 1.5f, -1f), Quat.aroundY((20 * PI / 180).toFloat()))
+    // A head 1.6 m up at (0.4, -1), turned 20 degrees left and looking 30 degrees down.
+    private val head =
+        RigidPose(
+            Vec3(0.4f, 1.6f, -1f),
+            Quat.aroundY((20 * PI / 180).toFloat()) * Quat.axisAngle(Vec3(1f, 0f, 0f), (-30 * PI / 180).toFloat()),
+        )
 
-        val room = envFromPerception(perception, headHeight = 1.6f, eyeHeight = 1.15f)
+    @Test
+    fun `the room floor sits one seated eye height below the head`() {
+        // The room rendered from 1.15 m: floor at 1.6 - 1.15 = 0.45 m, under the head.
+        val room = envFromHead(head, eyeHeight = 1.15f)
 
         assertNear(Vec3(0.4f, 0.45f, -1f), room.position)
+    }
+
+    @Test
+    fun `the room faces where the head faces and stays upright when the head looks down`() {
+        val room = envFromHead(head, eyeHeight = 1.15f)
+
+        // -Z turned 20 degrees left: (-sin 20, 0, -cos 20).
+        assertNear(Vec3(-0.342020f, 0f, -0.939693f), room.rotation.rotate(Vec3(0f, 0f, -1f)))
+        assertNear(Vec3(0f, 1f, 0f), room.rotation.rotate(Vec3(0f, 1f, 0f)))
     }
 
     private fun assertNear(expected: Vec3, actual: Vec3) {

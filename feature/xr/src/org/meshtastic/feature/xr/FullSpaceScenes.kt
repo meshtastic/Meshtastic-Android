@@ -33,7 +33,6 @@ import org.meshtastic.feature.xr.showcase.ShowcaseScene
 internal fun FullSpaceScenes(inputs: SpatialShellInputs, state: FullSpaceState, handTracking: HandTrackingPermission) {
     LocalSession.current?.let {
         MainPanelOnScreen(it, state.appliedRoom)
-        RoomFrameMarkers(it, state.appliedRoom)
     }
     TerrainMapScene(inputs, state)
     if (state.showcaseShown) inputs.showcase?.let { ShowcaseScene(it) { state.showcaseShown = false } }
