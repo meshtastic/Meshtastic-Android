@@ -16,14 +16,11 @@
  */
 package org.meshtastic.feature.xr
 
-import android.animation.ValueAnimator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.math.Pose
-import androidx.xr.scenecore.ExperimentalGltfAnimationApi
 import androidx.xr.scenecore.GltfModelEntity
-import androidx.xr.scenecore.scene
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.withContext
 import org.meshtastic.core.common.util.ioDispatcher
@@ -34,8 +31,7 @@ import java.io.IOException
 /** The `<room>_props.glb` beside [room]'s geometry, or null when the room has none. */
 internal fun roomProps(room: CinemaRoom): File? = CinemaRoomFiles.props(room).takeIf { it.isFile }
 
-/** Shows [room]'s animated props at the environment origin, looping unless the system removes animations. */
-@OptIn(ExperimentalGltfAnimationApi::class)
+/** Shows [room]'s animated props in the room frame, looping unless the system removes animations. */
 @Composable
 internal fun CinemaRoomProps(session: Session, room: CinemaRoom?) {
     LaunchedEffect(session, room) {
@@ -48,14 +44,7 @@ internal fun CinemaRoomProps(session: Session, room: CinemaRoom?) {
                 return@LaunchedEffect
             }
         showGltfUntilCancelled(session, bytes, file.name) { model ->
-            GltfModelEntity.create(session, model, Pose.Identity, session.scene.activitySpace).also { entity ->
-                if (ValueAnimator.areAnimatorsEnabled()) {
-                    entity.getAnimations().forEach {
-                        it.loop = true
-                        it.start()
-                    }
-                }
-            }
+            GltfModelEntity.create(session, model, Pose.Identity, roomFrame(session)).also(::loopAnimations)
         }
     }
 }

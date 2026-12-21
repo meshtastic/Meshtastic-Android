@@ -64,3 +64,16 @@ The map's **View on your desk** button opens the terrain table over the camera o
 Tap two node labels to show a terrain profile, line of sight and first Fresnel zone. Long-press the rendered terrain to consider a 10 m relay and check visibility to the displayed nodes. The cards use the app's Units setting. Calculations use the connected radio's frequency (`terrainFrequencyMHz`, 915 MHz until the radio reports one), estimated antenna heights (2 m for clients, 10 m for infrastructure), and a 4/3 effective Earth radius. They exclude buildings, vegetation and RF interference; a clear terrain path does not guarantee radio reception. Missing elevation is shown as a flat-terrain warning.
 
 `TerrainLineOfSightTest` checks the physical profile, Fresnel radius, Earth curvature, verdict boundaries, ridge obstruction, relay visibility and terrain surface hit testing without Android or AR hardware. Placement and link display were checked by replaying a recorded ARCore session on an emulator; gestures, live tracking and Filament lifecycle still need device validation.
+
+## Debug launch hooks
+
+Debuggable builds take `am start` extras that drive the cinema with nobody wearing the headset; release builds ignore them. Each works on a cold start and on a running app, and logs under the `XrRoomFrame` tag.
+
+```bash
+A=com.geeksville.mesh.google.debug/org.meshtastic.app.MainActivity
+adb shell am start -n $A --es xr_room fire_lookout   # Full Space and that room; a name prefix works (space)
+adb shell am start -n $A --ez xr_full_space true     # Full Space only
+adb shell am start -n $A --ez xr_leave_room true     # back to the system environment
+adb shell am start -n $A --ez xr_recenter true       # re-seat the room frame under the head
+adb logcat -s XrRoomFrame
+```

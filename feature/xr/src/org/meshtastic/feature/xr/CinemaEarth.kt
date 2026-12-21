@@ -30,11 +30,11 @@ import androidx.xr.runtime.math.Quaternion
 import androidx.xr.runtime.math.Vector3
 import androidx.xr.scenecore.GltfModel
 import androidx.xr.scenecore.GltfModelEntity
-import androidx.xr.scenecore.scene
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import org.meshtastic.core.common.util.ioDispatcher
+import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors.Companion.SEATED_EYE_HEIGHT
 import org.meshtastic.feature.map.terrain.cinema.CinemaEarthSide
 import org.meshtastic.feature.map.terrain.cinema.CinemaGlobe
 import org.meshtastic.feature.map.terrain.cinema.CinemaOrbit
@@ -46,6 +46,7 @@ import org.meshtastic.feature.xr.scene.releaseEntity
 import org.meshtastic.feature.xr.scene.toQuaternion
 import java.io.ByteArrayOutputStream
 import java.io.File
+import kotlin.math.sqrt
 
 /**
  * Earth outside the space station's cupola, to scale: the ground lit by the room's light, city lights glowing on the
@@ -58,8 +59,15 @@ internal fun CinemaEarth(session: Session, dir: File, settings: CinemaOrbitSetti
     val current by rememberUpdatedState(settings)
     LaunchedEffect(session, dir, settings.side) {
         val side = settings.side
-        val parts = withContext(ioDispatcher) { earthParts(dir, side) } ?: return@LaunchedEffect
-        val center = CinemaOrbit.earthDirection.let { Vector3(it.x, it.y, it.z) } * CinemaOrbit.GLOBE_DISTANCE
+        val parts = withContext(ioDispatcher) { earthParts(dir, side) }
+        if (parts == null) {
+            roomLog.w { "No space_earth_$GROUND.png in the cinema rooms, so no Earth turns outside the cupola" }
+            return@LaunchedEffect
+        }
+        roomLog.i { "Earth outside the cupola: $side side, scale $EARTH_SCALE" }
+        val center =
+            CinemaOrbit.earthDirection.let { Vector3(it.x, it.y, it.z) } * (CinemaOrbit.GLOBE_DISTANCE * EARTH_SCALE) +
+                Vector3(0f, SEATED_EYE_HEIGHT, 0f)
         val loaded = ArrayList<Pair<GltfModelEntity, GltfModel>>()
         try {
             val ground = place(session, parts.ground, "earth", center, loaded) ?: return@LaunchedEffect
@@ -92,9 +100,20 @@ private suspend fun place(
 ): GltfModelEntity? {
     val model = loadGltfOrNull(session, glb, name) ?: return null
     val start = if (name == "air") Quaternion.Identity else CinemaOrbit.groundOrientation(0.0).toQuaternion()
-    val entity = GltfModelEntity.create(session, model, Pose(center, start), session.scene.activitySpace)
+    val entity = GltfModelEntity.create(session, model, Pose(center, start), roomFrame(session))
+    entity.setScale(EARTH_SCALE)
     loaded += entity to model
     return entity
+}
+
+/**
+ * How much smaller than to scale Earth is drawn so all of its visible side, out to the air's edge, stays inside
+ * [domeRadius]: the room's sky dome is opaque and would hide anything past it. Shrunk about the seat, it covers the
+ * same part of the view.
+ */
+internal fun earthScale(domeRadius: Float): Float {
+    val air = CinemaOrbit.airRadius / CinemaOrbit.GLOBE_DISTANCE
+    return DOME_FILL * domeRadius / (CinemaOrbit.GLOBE_DISTANCE * sqrt(1f - air * air))
 }
 
 private class EarthParts(val ground: ByteArray, val clouds: ByteArray?, val air: ByteArray?)
@@ -158,6 +177,10 @@ private fun Bitmap.png(): ByteArray {
     return out.toByteArray()
 }
 
+/** The sky dome's radius around the eye that scripts/xr-cinema-bake.py bakes into every room. */
+internal const val ROOM_DOME_RADIUS = 150f
+private const val DOME_FILL = 0.9f
+private val EARTH_SCALE = earthScale(ROOM_DOME_RADIUS)
 private const val GROUND = "ground"
 private const val LIGHTS = "lights"
 private const val CLOUDS = "clouds"

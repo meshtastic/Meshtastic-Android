@@ -43,7 +43,7 @@ import java.util.concurrent.Executor
 import java.util.function.Consumer
 
 /**
- * Chirpy stands past the main panel's left edge in Full Space, idles, waves when Full Space opens and hops when
+ * Chirpy stands past the main panel's lower left corner in Full Space, idles, waves when Full Space opens and hops when
  * [unreadMessages] rises. With animations removed he stands still.
  */
 @Composable
@@ -56,7 +56,7 @@ internal fun ChirpyCompanion(unreadMessages: UnreadMessages?) {
         var director: ChirpyDirector? = null
         try {
             val panel = session.scene.mainPanelEntity
-            val perch = chirpyPerch(panel.size.width)
+            val perch = chirpyPerch(panel.size.width, panel.size.height)
             val pose = Pose(Vector3(perch.x, perch.y, perch.z), Quaternion.fromEulerAngles(0f, CHIRPY_TURN_DEGREES, 0f))
             val placed = GltfModelEntity.create(session, model, pose, panel).also { entity = it }
             val cues = ChirpyDirector(placed, ValueAnimator.areAnimatorsEnabled()).also { director = it }

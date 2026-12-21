@@ -31,7 +31,9 @@ import org.meshtastic.feature.xr.showcase.ShowcaseScene
  */
 @Composable
 internal fun FullSpaceScenes(inputs: SpatialShellInputs, state: FullSpaceState, handTracking: HandTrackingPermission) {
-    LocalSession.current?.let { MainPanelOnScreen(it, state.appliedRoom) }
+    LocalSession.current?.let {
+        MainPanelOnScreen(it, state.appliedRoom)
+    }
     TerrainMapScene(inputs, state)
     if (state.showcaseShown) inputs.showcase?.let { ShowcaseScene(it) { state.showcaseShown = false } }
     val room = state.rooms.getOrNull(state.roomIndex)

@@ -434,9 +434,9 @@ private fun besidePanel(session: Session, model: GltfModel): GltfModelEntity {
     return GltfModelEntity.create(session, model, Pose(beside), panel).apply { setScale(1f / scale) }
 }
 
-/** The model on the cinema's stand, in the floor-origin activity space, which is in meters as the model is. */
+/** The model on the cinema's stand, in the cinema room frame, which is in meters as the model is. */
 private fun standEntity(session: Session, model: GltfModel): GltfModelEntity =
-    GltfModelEntity.create(session, model, cinemaStandPose(), session.scene.activitySpace)
+    GltfModelEntity.create(session, model, cinemaStandPose(), roomFrame(session))
 
 private const val MODEL_NAME = "device"
 private const val BANANA_NAME = "banana"

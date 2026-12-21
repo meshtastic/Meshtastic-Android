@@ -35,8 +35,8 @@ class CinemaModelStand {
 }
 
 /**
- * The stand's pose in the floor-origin activity space: the layout's place, pushed out along its bearing from the seat
- * to the rooms' clear zone, since nothing above 0.9 m may stand within [CLEAR_METERS] of the viewer.
+ * The stand's pose in the cinema room frame: the layout's place, pushed out along its bearing from the seat to the
+ * rooms' clear zone, since nothing above 0.9 m may stand within [CLEAR_METERS] of the viewer.
  */
 internal fun cinemaStandPose(): Pose {
     val place = CinemaModelStandLayout.place()

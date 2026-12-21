@@ -53,6 +53,7 @@ import org.meshtastic.feature.map.terrain.cinema.CinemaEarthSide
 import org.meshtastic.feature.map.terrain.cinema.CinemaOrbit
 import org.meshtastic.feature.map.terrain.cinema.CinemaOrbitSettings
 import org.meshtastic.feature.xr.di.rememberXrAccessors
+import kotlin.math.roundToInt
 
 /** The orbit settings for the space station: the panel's side and speed, still with the system's Reduce Motion. */
 @Composable
@@ -115,7 +116,7 @@ internal fun CinemaOrbitControls() {
             )
         Slider(
             state = state,
-            onValueChange = { choice.speed.value = CinemaOrbit.speed(it.toInt()) },
+            onValueChange = { choice.speed.value = CinemaOrbit.speed(it.roundToInt()) },
             modifier = Modifier.width(SLIDER_WIDTH).semantics { contentDescription = speedLabel },
         )
     }
