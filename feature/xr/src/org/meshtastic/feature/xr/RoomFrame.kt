@@ -18,11 +18,14 @@ package org.meshtastic.feature.xr
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.xr.arcore.ArDevice
 import androidx.xr.arcore.TrackingState
 import androidx.xr.runtime.DeviceTrackingMode
@@ -32,7 +35,10 @@ import androidx.xr.runtime.math.Pose
 import androidx.xr.scenecore.Entity
 import androidx.xr.scenecore.scene
 import co.touchlab.kermit.Logger
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.takeWhile
 import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors.Companion.SEATED_EYE_HEIGHT
 import org.meshtastic.feature.xr.scene.mainExecutor
 import org.meshtastic.feature.xr.scene.releaseEntity
@@ -110,15 +116,9 @@ internal fun rememberRoomFrame(session: Session, appliedRoom: CinemaRoom?, recen
         produceState(SEATED_EYE_HEIGHT, appliedRoom) {
             value = appliedRoom?.let { roomAnchors(it) }?.eyeHeight ?: SEATED_EYE_HEIGHT
         }
-    val headTracked by
-        produceState(false, session, appliedRoom) {
-            if (appliedRoom == null) return@produceState
-            trackHead(session)
-            if (session.config.deviceTracking == DeviceTrackingMode.DISABLED) return@produceState
-            ArDevice.getInstance(session).state.first { it.trackingState == TrackingState.TRACKING }
-            value = true
-        }
-    DisposableEffect(session, appliedRoom, eyeHeight, recenter, headTracked) {
+    val placedTracked = remember(session, appliedRoom) { mutableStateOf(false) }
+    val trackedSamples = rememberTrackedSamples(session, appliedRoom) { placedTracked.value }
+    DisposableEffect(session, appliedRoom, eyeHeight, recenter, trackedSamples) {
         val activity = session.scene.activitySpace
         val perception = session.scene.perceptionSpace
         fun place(pose: RigidPose, cause: String) {
@@ -127,6 +127,7 @@ internal fun rememberRoomFrame(session: Session, appliedRoom: CinemaRoom?, recen
             roomLog.i { "Room frame on $cause: room ${appliedRoom?.name}, eye $eyeHeight" }
         }
         if (appliedRoom != null) trackHead(session)
+        if (appliedRoom != null && headInPerception(session) != null) placedTracked.value = true
         val applied = envInActivity(session, eyeHeight)
         val inWorld = activity.transformPoseTo(applied.toPose(), perception)
         val moved = Runnable {
@@ -138,6 +139,29 @@ internal fun rememberRoomFrame(session: Session, appliedRoom: CinemaRoom?, recen
         onDispose { activity.removeOriginChangedListener(moved) }
     }
     return env
+}
+
+/**
+ * Counts each time head tracking resumes for [appliedRoom] on [session] until [placedTracked] says a tracked pose was
+ * placed; stays 0 when tracking is refused or unsupported.
+ */
+@Composable
+private fun rememberTrackedSamples(session: Session, appliedRoom: CinemaRoom?, placedTracked: () -> Boolean): Int {
+    val placed by rememberUpdatedState(placedTracked)
+    val samples = remember(session, appliedRoom) { mutableIntStateOf(0) }
+    LaunchedEffect(session, appliedRoom) {
+        if (appliedRoom == null) return@LaunchedEffect
+        trackHead(session)
+        if (session.config.deviceTracking == DeviceTrackingMode.DISABLED) return@LaunchedEffect
+        ArDevice.getInstance(session)
+            .state
+            .map { it.trackingState == TrackingState.TRACKING }
+            .distinctUntilChanged()
+            .filter { it }
+            .takeWhile { !placed() }
+            .collect { samples.intValue++ }
+    }
+    return samples.intValue
 }
 
 /** Kermit's default tag is empty, which logcat tag filters drop; the room placement logs carry their own. */

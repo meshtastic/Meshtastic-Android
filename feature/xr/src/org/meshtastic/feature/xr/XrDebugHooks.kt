@@ -96,6 +96,9 @@ internal fun XrDebugHomeSpace(session: Session) {
     LaunchedEffect(session) {
         XrDebugHooks.room.collect { if (it != null) session.scene.requestFullSpace() }
     }
+    LaunchedEffect(session) {
+        XrDebugHooks.leaveRoom.collect { if (it) XrDebugHooks.leaveRoom.value = false }
+    }
 }
 
 /** In Full Space: shows or leaves the room a hook asked for. */
