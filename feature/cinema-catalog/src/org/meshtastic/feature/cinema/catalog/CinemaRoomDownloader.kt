@@ -17,9 +17,13 @@
 package org.meshtastic.feature.cinema.catalog
 
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeoutConfig
+import io.ktor.client.plugins.timeout
+import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
+import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.NonCancellable
@@ -75,8 +79,18 @@ class CinemaRoomDownloader(private val http: HttpClient, private val disk: Cinem
         }
     }
 
+    private suspend fun request(file: CinemaFile) = http.prepareGet(file.url) {
+        // A 20 MB room on a slow link outlasts the app client's whole-request deadline; its socket timeout still
+        // holds.
+        timeout { requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS }
+        // One room would push everything else out of the app's HTTP cache.
+        header(HttpHeaders.CacheControl, "no-store")
+        // Keeps Content-Length, without which the app's telemetry interceptor buffers the body to measure it.
+        header(HttpHeaders.AcceptEncoding, "identity")
+    }
+
     private suspend fun fetch(file: CinemaFile, part: Path, onBytes: (Int) -> Unit) =
-        http.prepareGet(file.url).execute { response ->
+        request(file).execute { response ->
             if (!response.status.isSuccess()) throw CinemaDownloadException(CinemaDownloadFailure.HTTP)
             val hashing = HashingSink.sha256(disk.fileSystem.sink(part))
             val written =

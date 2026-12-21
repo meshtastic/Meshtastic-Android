@@ -21,6 +21,7 @@ dependencies:
   - //core/repository
   - //core/resources
   - //core/ui
+  - //feature/cinema-catalog: exported
   - //feature/map-terrain
   - $libs.androidx.activity.compose
   - $libs.kermit

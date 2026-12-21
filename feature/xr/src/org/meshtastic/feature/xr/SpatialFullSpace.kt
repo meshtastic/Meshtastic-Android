@@ -44,7 +44,7 @@ internal fun SpatialFullSpace(inputs: SpatialShellInputs, state: FullSpaceState)
     XrDebugFullSpace(state)
     FullSpaceOrbiter(onToggleMap = { state.mapShown = !state.mapShown }) {
         OpenMapPanelButton()
-        if (state.rooms.isNotEmpty()) CinemaButton(state.rooms.size, state.roomIndex) { state.roomIndex = it }
+        CinemaButton { state.pickerShown = true }
         CinemaRoomControls(state.rooms.getOrNull(state.roomIndex))
         if (state.rooms.getOrNull(state.roomIndex) != null) LeaveRoomButton { state.roomIndex = NO_ROOM }
         if (inputs.showcase != null) ShowcaseButton { state.showcaseShown = !state.showcaseShown }
@@ -52,6 +52,7 @@ internal fun SpatialFullSpace(inputs: SpatialShellInputs, state: FullSpaceState)
         HandTrackingNotice(handTracking)
     }
     FullSpaceScenes(inputs, state, handTracking)
+    if (state.pickerShown) CinemaRoomPicker(state) { state.pickerShown = false }
 }
 
 /** The shell's Full Space state: whether the map is up, the cinema room, and the table the map put in the scene. */
@@ -59,12 +60,28 @@ internal fun SpatialFullSpace(inputs: SpatialShellInputs, state: FullSpaceState)
 internal class FullSpaceState(
     val openAtLaunch: Boolean,
     val focus: NodeFocus,
-    val rooms: List<CinemaRoom>,
+    val installed: InstalledRooms,
     mapShown: MutableState<Boolean>,
-    roomIndex: MutableState<Int>,
+    roomName: MutableState<String?>,
 ) {
     var mapShown by mapShown
-    var roomIndex by roomIndex
+    private var roomName by roomName
+
+    val rooms: List<CinemaRoom>
+        get() = installed.rooms
+
+    /** The chosen room's place in [rooms], kept by name: a download or a delete moves the others around it. */
+    var roomIndex: Int
+        get() = rooms.indexOfFirst { it.name == roomName }
+        set(value) {
+            roomName = rooms.getOrNull(value)?.name
+        }
+
+    /** The chosen cinema room; null for the system's environment. */
+    val room: CinemaRoom?
+        get() = rooms.getOrNull(roomIndex)
+
+    var pickerShown by mutableStateOf(false)
     var table by mutableStateOf<Entity?>(null)
     var showcaseShown by mutableStateOf(false)
 

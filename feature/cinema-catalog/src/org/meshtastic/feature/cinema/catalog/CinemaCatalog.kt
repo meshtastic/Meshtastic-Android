@@ -45,7 +45,7 @@ sealed interface CinemaDownload {
     data class Failed(val reason: CinemaDownloadFailure) : CinemaDownload
 }
 
-/** A room's plan, and its download if one has run since the last plan. */
+/** A room's plan, and its download while it runs or after it failed, until it is started again or the room is ready. */
 data class CinemaRoomState(val plan: CinemaRoomPlan, val download: CinemaDownload? = null)
 
 /**
@@ -76,7 +76,8 @@ class CinemaCatalog(
         val text = remote.getOrNull()
         val fresh = text?.let(::parseCinemaManifest)
         if (fresh != null) {
-            disk.cacheManifest(text)
+            // A full disk must not lose the manifest just read.
+            safeCatching { disk.cacheManifest(text) }.onFailure { Logger.w(it) { "Cinema manifest not cached" } }
         }
         manifest = fresh ?: manifest ?: disk.cachedManifest()?.let(::parseCinemaManifest)
         replan()
@@ -114,15 +115,20 @@ class CinemaCatalog(
         jobs.value[id]?.cancel()
     }
 
-    /** Deletes room [id]'s files, unless it is in use or downloading. Returns whether it did. */
-    suspend fun delete(id: String): Boolean {
-        val room = manifest?.rooms?.firstOrNull { it.id == id }
-        val deletable = room != null && id !in inUse.value && jobs.value[id]?.isActive != true
-        if (deletable) {
-            withContext(ioDispatcher) { disk.delete(CinemaRoomFileKind.entries.map { it.fileName(id) }) }
-            replan()
-        }
-        return deletable
+    /**
+     * Deletes room [id]'s files, whether or not the manifest names it, unless it is in use or downloading. Returns
+     * whether it did.
+     */
+    suspend fun delete(id: String): Boolean = withContext(ioDispatcher) {
+        val deletable = id !in inUse.value && jobs.value[id]?.isActive != true
+        val deleted =
+            deletable &&
+                safeCatching { disk.delete(CinemaRoomFileKind.entries.map { it.fileName(id) }) }
+                    .onFailure { Logger.w(it) { "Cinema room not deleted" } }
+                    .isSuccess
+        if (deleted) setDownload(id, null)
+        replan()
+        deleted
     }
 
     /** Deletes files no manifest room names, sparing rooms in use or downloading. */
@@ -139,24 +145,27 @@ class CinemaCatalog(
         return response.bodyAsText()
     }
 
-    private fun setDownload(id: String, download: CinemaDownload) = _rooms.update { rooms ->
+    private fun setDownload(id: String, download: CinemaDownload?) = _rooms.update { rooms ->
         rooms.map { if (it.plan.room.id == id) it.copy(download = download) else it }
     }
 
     private fun replan(failed: Pair<String, CinemaDownloadFailure>? = null) {
         val current = manifest ?: return
-        val running = _rooms.value.associate { it.plan.room.id to it.download }
-        _rooms.value =
+        // An update, not a set, so a plan made before a download landed never overwrites the one made after it.
+        _rooms.update { rooms ->
+            val known = rooms.associate { it.plan.room.id to it.download }
             plan(current, removeLeftovers = false).rooms.map { plan ->
                 val id = plan.room.id
                 val download =
                     when {
                         failed?.first == id -> CinemaDownload.Failed(failed.second)
-                        jobs.value[id]?.isActive == true -> running[id]
-                        else -> null
+                        jobs.value[id]?.isActive == true -> known[id]
+                        plan is CinemaRoomPlan.Ready -> null
+                        else -> known[id] as? CinemaDownload.Failed
                     }
                 CinemaRoomState(plan, download)
             }
+        }
     }
 
     private fun plan(current: CinemaManifest, removeLeftovers: Boolean) = planCinemaRooms(

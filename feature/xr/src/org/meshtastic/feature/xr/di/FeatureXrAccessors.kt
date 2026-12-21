@@ -24,6 +24,7 @@ import org.meshtastic.core.common.di.ApplicationCoroutineScope
 import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.repository.SpatialAnchorPrefs
+import org.meshtastic.feature.cinema.catalog.CinemaCatalog
 import org.meshtastic.feature.xr.CinemaBoardsSource
 import org.meshtastic.feature.xr.CinemaModelStand
 import org.meshtastic.feature.xr.CinemaOrbitChoice
@@ -47,6 +48,7 @@ interface FeatureXrAccessors {
     val tableDownloadFeed: TableDownloadFeed
     val tableWeatherFeed: TableWeatherFeed
     val cinemaBoardsSource: CinemaBoardsSource
+    val cinemaCatalog: CinemaCatalog
     val palmStatusSource: PalmStatusSource
     val photorealFeed: PhotorealFeed
     val rooftopFeed: RooftopFeed
