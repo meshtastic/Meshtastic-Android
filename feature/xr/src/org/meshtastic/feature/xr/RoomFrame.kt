@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.xr.arcore.ArDevice
 import androidx.xr.arcore.TrackingState
 import androidx.xr.runtime.DeviceTrackingMode
@@ -35,9 +36,9 @@ import androidx.xr.runtime.math.Pose
 import androidx.xr.scenecore.Entity
 import androidx.xr.scenecore.scene
 import co.touchlab.kermit.Logger
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors.Companion.SEATED_EYE_HEIGHT
 import org.meshtastic.feature.xr.scene.mainExecutor
 import org.meshtastic.feature.xr.scene.releaseEntity
@@ -152,12 +153,12 @@ private fun rememberTrackedSamples(session: Session, appliedRoom: CinemaRoom?, p
         if (appliedRoom == null) return@LaunchedEffect
         trackHead(session)
         if (session.config.deviceTracking == DeviceTrackingMode.DISABLED) return@LaunchedEffect
-        ArDevice.getInstance(session)
-            .state
-            .map { it.trackingState == TrackingState.TRACKING }
+        // Watching the flag too means a fallback seat that clears it re-arms even if tracking never visibly paused.
+        combine(ArDevice.getInstance(session).state, snapshotFlow { placed() }) { device, done ->
+            device.trackingState == TrackingState.TRACKING && !done
+        }
             .distinctUntilChanged()
             .filter { it }
-            .filter { !placed() }
             .collect { samples.intValue++ }
     }
     return samples.intValue
