@@ -299,6 +299,14 @@ class RadioControllerImpl(
 
     // ── Device Address ──────────────────────────────────────────────────────
 
+    override suspend fun connectSelected(expectedDeviceAddress: String) {
+        deviceSwitchMutex.withLock {
+            if (radioInterfaceService.getDeviceAddress() == expectedDeviceAddress) {
+                radioInterfaceService.connectSelected(expectedDeviceAddress)
+            }
+        }
+    }
+
     @Suppress("TooGenericExceptionCaught")
     override suspend fun setDeviceAddress(address: String) {
         deviceSwitchMutex.withLock {

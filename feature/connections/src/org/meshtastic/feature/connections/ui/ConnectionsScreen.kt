@@ -609,7 +609,7 @@ fun ConnectionsScreen(
                                     connectionState = connectionState,
                                     restartExpected = restartExpected,
                                     onClickDisconnect = { scanModel.disconnect() },
-                                    onClickConnect = { scanModel.connect() },
+                                    onClickConnect = scanModel::connect,
                                 )
 
                             else -> NoDeviceContent()
@@ -1060,7 +1060,7 @@ private fun ConnectingDeviceContent(
     connectionState: ConnectionState,
     restartExpected: Boolean,
     onClickDisconnect: () -> Unit,
-    onClickConnect: () -> Unit,
+    onClickConnect: (String) -> Unit,
 ) {
     val selectedEntry =
         bleDevices.find { it.fullAddress == selectedDevice }
@@ -1077,11 +1077,12 @@ private fun ConnectingDeviceContent(
     ConnectingDeviceInfo(
         deviceName = name,
         deviceAddress = address,
+        selectionKey = selectedDevice,
         connectionState = connectionState,
         restartExpected = restartExpected,
         isBluetooth = DeviceType.fromAddress(selectedDevice) == DeviceType.BLE,
         onClickDisconnect = onClickDisconnect,
-        onClickConnect = onClickConnect,
+        onClickConnect = { onClickConnect(selectedDevice) },
     )
 }
 

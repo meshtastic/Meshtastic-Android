@@ -255,6 +255,24 @@ class ScannerViewModelTest : ScannerViewModelTestFixture() {
         assertEquals("test_address", radioController.lastSetDeviceAddress)
     }
 
+    /** A retry carries the tapped selection's full key even though the transport still holds the one it left. */
+    @Test
+    fun `connect retries the tapped key without rereading the transport selection`() = runTest {
+        val mockEntry = DeviceListEntry.Mock("Demo Mode")
+        val replayEntry = DeviceListEntry.Replay("Replay")
+        // Both virtual radios display the same blank address; only the full key tells them apart.
+        assertEquals(mockEntry.displayAddress, replayEntry.displayAddress)
+
+        harness.radioInterfaceService.setDeviceAddress(mockEntry.fullAddress)
+        viewModel.onSelected(replayEntry)
+        testScheduler.advanceUntilIdle()
+
+        viewModel.connect(replayEntry.fullAddress)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(replayEntry.fullAddress, radioController.connectSelectedAddress)
+    }
+
     @Test
     fun `dismissRecovery clears the pending recovery record`() = runTest {
         // User dismisses a recovery that can't succeed (e.g. an unflashable bootloader) — the record

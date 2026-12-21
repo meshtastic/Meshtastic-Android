@@ -87,6 +87,14 @@ interface RadioController :
     fun stopProvideLocation()
 
     /**
+     * Connects the radio only while [expectedDeviceAddress] is still the selected transport address.
+     *
+     * Serialized with [setDeviceAddress] so a retry cannot reopen a radio once a switch or deselection has begun. The
+     * check uses the transport's current selection, not persisted preferences, and leaves selection untouched.
+     */
+    suspend fun connectSelected(expectedDeviceAddress: String)
+
+    /**
      * Changes the device address (e.g., BLE MAC, IP address) we are communicating with.
      *
      * Suspends until the database has been switched, the in-memory node DB cleared, and the transport reconfigured.

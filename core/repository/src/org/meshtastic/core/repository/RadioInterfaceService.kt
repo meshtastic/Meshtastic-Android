@@ -157,6 +157,14 @@ interface RadioInterfaceService : RadioSessionAuthority {
     fun connect()
 
     /**
+     * Connects the radio selected when the caller read it, unless the selection moved: starts its client, or asks a
+     * client waiting out a reconnect backoff to try now, replacing one that failed or stopped. The selection is
+     * rechecked under the link lock, so a request overtaken by a selection change or a deselection does nothing.
+     * Returns once the client is admitted; the connection handshake itself is not awaited.
+     */
+    suspend fun connectSelected(expectedDeviceAddress: String)
+
+    /**
      * Revokes app session admission and disconnects the selected radio's client after its session work drains. Safe to
      * call with nothing connected. Suspends until teardown completes.
      */

@@ -146,6 +146,19 @@ class FakeRadioInterfaceService(val serviceScope: CoroutineScope = MainScope()) 
         revokeActiveSession()
     }
 
+    /** Number of [connectSelected] calls; every invocation counts, before the real service's selection check. */
+    var connectSelectedCalls: Int = 0
+        private set
+
+    /** Runs inside every [connectSelected] with the requested address, when set. */
+    var onConnectSelected: (suspend (String) -> Unit)? = null
+
+    override suspend fun connectSelected(expectedDeviceAddress: String) {
+        connectSelectedCalls++
+        onConnectSelected?.invoke(expectedDeviceAddress)
+        if (getDeviceAddress() == expectedDeviceAddress) connect()
+    }
+
     override fun getDeviceAddress(): String? = currentDeviceAddressFlow.value
 
     /** Every address passed to [setDeviceAddress], in call order. */
