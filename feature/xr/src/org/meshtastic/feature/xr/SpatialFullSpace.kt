@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.xr.scenecore.Entity
+import androidx.xr.scenecore.PanelEntity
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.xr_cinema_leave
@@ -39,19 +40,23 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 
 /** Full Space: the orbiter below the main panel, then the scenes around it. */
 @Composable
-internal fun SpatialFullSpace(inputs: SpatialShellInputs, state: FullSpaceState) {
+internal fun SpatialFullSpace(inputs: SpatialShellInputs, state: FullSpaceState, app: @Composable () -> Unit) {
     val handTracking = rememberHandTrackingPermission()
     XrDebugFullSpace(state)
-    FullSpaceOrbiter(onToggleMap = { state.mapShown = !state.mapShown }) {
-        OpenMapPanelButton()
-        if (state.rooms.isNotEmpty()) CinemaButton(state.rooms.size, state.roomIndex) { state.roomIndex = it }
-        CinemaRoomControls(state.rooms.getOrNull(state.roomIndex))
-        if (state.rooms.getOrNull(state.roomIndex) != null) LeaveRoomButton { state.roomIndex = NO_ROOM }
-        if (inputs.showcase != null) ShowcaseButton { state.showcaseShown = !state.showcaseShown }
-        PassthroughButton(showcaseOpen = state.showcaseShown)
-        HandTrackingNotice(handTracking)
+    val controls: @Composable () -> Unit = {
+        FullSpaceControls(onToggleMap = { state.mapShown = !state.mapShown }) {
+            OpenMapPanelButton()
+            if (state.rooms.isNotEmpty()) CinemaButton(state.rooms.size, state.roomIndex) { state.roomIndex = it }
+            CinemaRoomControls(state.rooms.getOrNull(state.roomIndex))
+            if (state.rooms.getOrNull(state.roomIndex) != null) LeaveRoomButton { state.roomIndex = NO_ROOM }
+            if (inputs.showcase != null) ShowcaseButton { state.showcaseShown = !state.showcaseShown }
+            PassthroughButton(showcaseOpen = state.showcaseShown)
+            HandTrackingNotice(handTracking)
+        }
     }
-    FullSpaceScenes(inputs, state, handTracking)
+    // On a cinema screen the strip under it carries the controls; the main panel and its orbiter are off.
+    if (state.screenPanel == null) FullSpaceOrbiter(controls)
+    FullSpaceScenes(inputs, state, handTracking, app, controls)
 }
 
 /** The shell's Full Space state: whether the map is up, the cinema room, and the table the map put in the scene. */
@@ -70,6 +75,9 @@ internal class FullSpaceState(
 
     /** The cinema room the environment actually shows, its geometry and lighting loaded; null for the system's. */
     var appliedRoom by mutableStateOf<CinemaRoom?>(null)
+
+    /** The cinema screen panel holding the app while a room with a screen is up; null while the main panel does. */
+    var screenPanel by mutableStateOf<PanelEntity?>(null)
 }
 
 /** Opens or closes the Showcase. */

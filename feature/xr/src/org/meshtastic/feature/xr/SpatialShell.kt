@@ -26,6 +26,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,15 +75,20 @@ fun SpatialShell(inputs: SpatialShellInputs, modifier: Modifier = Modifier, cont
         TrackXrSpace()
         ReleaseQrCodesWith(session)
     }
+    // Off XR, the map's toolbar opens the table on the camera through this.
+    val locals by
+        rememberUpdatedState(
+            arrayOf(
+                LocalOpenDeskTable provides openDeskTable,
+                LocalDialogHost provides if (session != null) SpatialDialogHost else null,
+                LocalShowNodeIn3d provides focus.show,
+            ),
+        )
+    val body by rememberUpdatedState(content)
+    // One composition of the app, moved onto a cinema room's screen panel and back with its state.
+    val app = remember { movableContentOf { CompositionLocalProvider(*locals) { body() } } }
     Box(modifier.fillMaxSize()) {
-        // Off XR, the map's toolbar opens the table on the camera through this.
-        CompositionLocalProvider(
-            LocalOpenDeskTable provides openDeskTable,
-            LocalDialogHost provides if (session != null) SpatialDialogHost else null,
-            LocalShowNodeIn3d provides focus.show,
-        ) {
-            content()
-        }
+        if (fullSpace.screenPanel == null) app()
         // Outside the Full Space branch, so its loaded rooms are kept for the return from Home Space.
         if (session != null) {
             CinemaEnvironment(session, rooms.getOrNull(roomIndex.intValue), fullSpace = spatial) {
@@ -91,8 +97,8 @@ fun SpatialShell(inputs: SpatialShellInputs, modifier: Modifier = Modifier, cont
         }
         if (spatial) {
             if (session != null) CinemaRoomProps(session, rooms.getOrNull(roomIndex.intValue))
-            ChirpyCompanion(inputs.unreadMessages)
-            SpatialFullSpace(inputs, fullSpace)
+            ChirpyCompanion(inputs.unreadMessages, fullSpace.screenPanel)
+            SpatialFullSpace(inputs, fullSpace, app)
         } else {
             HomeSpaceToggle()
             // On a phone the same table stands on a real surface, through the camera.

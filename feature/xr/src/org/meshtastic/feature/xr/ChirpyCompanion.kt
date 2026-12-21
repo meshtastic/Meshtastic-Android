@@ -33,6 +33,7 @@ import androidx.xr.scenecore.ExperimentalGltfAnimationApi
 import androidx.xr.scenecore.GltfAnimation
 import androidx.xr.scenecore.GltfModel
 import androidx.xr.scenecore.GltfModelEntity
+import androidx.xr.scenecore.PanelEntity
 import androidx.xr.scenecore.scene
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
@@ -43,22 +44,24 @@ import java.util.concurrent.Executor
 import java.util.function.Consumer
 
 /**
- * Chirpy stands past the main panel's lower left corner in Full Space, idles, waves when Full Space opens and hops when
+ * Chirpy stands past the lower left corner of [host], or of the main panel without one, in Full Space, idles, waves when Full Space opens and hops when
  * [unreadMessages] rises. With animations removed he stands still.
  */
 @Composable
-internal fun ChirpyCompanion(unreadMessages: UnreadMessages?) {
+internal fun ChirpyCompanion(unreadMessages: UnreadMessages?, host: PanelEntity? = null) {
     val session = LocalSession.current ?: return
     val unread by rememberUpdatedState(unreadMessages)
-    LaunchedEffect(session) {
+    LaunchedEffect(session, host) {
         val model = loadChirpy(session) ?: return@LaunchedEffect
         var entity: GltfModelEntity? = null
         var director: ChirpyDirector? = null
         try {
-            val panel = session.scene.mainPanelEntity
+            val panel = host ?: session.scene.mainPanelEntity
             val perch = chirpyPerch(panel.size.width, panel.size.height)
             val pose = Pose(Vector3(perch.x, perch.y, perch.z), Quaternion.fromEulerAngles(0f, CHIRPY_TURN_DEGREES, 0f))
             val placed = GltfModelEntity.create(session, model, pose, panel).also { entity = it }
+            // The screen panel is scaled to its anchor; Chirpy keeps his real size on it.
+            host?.let { placed.setScale(1f / it.getScale()) }
             val cues = ChirpyDirector(placed, ValueAnimator.areAnimatorsEnabled()).also { director = it }
             cues.react(ChirpyEvent.FullSpaceOpened)
             val tracker = UnreadCueTracker()

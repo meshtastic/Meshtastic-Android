@@ -30,9 +30,15 @@ import org.meshtastic.feature.xr.showcase.ShowcaseScene
  * [SpatialShell] instead, so its rooms stay loaded in Home Space.
  */
 @Composable
-internal fun FullSpaceScenes(inputs: SpatialShellInputs, state: FullSpaceState, handTracking: HandTrackingPermission) {
+internal fun FullSpaceScenes(
+    inputs: SpatialShellInputs,
+    state: FullSpaceState,
+    handTracking: HandTrackingPermission,
+    app: @Composable () -> Unit,
+    controls: @Composable () -> Unit,
+) {
     LocalSession.current?.let {
-        MainPanelOnScreen(it, state.appliedRoom)
+        MainPanelOnScreen(it, state.appliedRoom, onPanel = { panel -> state.screenPanel = panel }, app, controls)
     }
     TerrainMapScene(inputs, state)
     if (state.showcaseShown) inputs.showcase?.let { ShowcaseScene(it) { state.showcaseShown = false } }
@@ -73,5 +79,6 @@ private fun TerrainMapScene(inputs: SpatialShellInputs, state: FullSpaceState) {
         cards = if (made == null) inputs.cards else null,
         focusPoint = rooftop,
         onFocusPoint = { rooftopFeed.focus.value = null },
+        host = state.screenPanel,
     )
 }
