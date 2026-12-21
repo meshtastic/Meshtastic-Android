@@ -4,6 +4,6 @@
   "description": "The CLIs release.yml uploads the Google release's R8 mapping with.",
   "dependencies": {
     "@datadog/datadog-ci": "6.0.0",
-    "firebase-tools": "15.40.0"
+    "firebase-tools": "16.0.1"
   }
 }
