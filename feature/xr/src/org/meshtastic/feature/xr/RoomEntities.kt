@@ -25,25 +25,24 @@ import androidx.xr.runtime.math.IntSize2d
 import androidx.xr.runtime.math.Pose
 import androidx.xr.scenecore.GltfModelEntity
 import androidx.xr.scenecore.PanelEntity
-import androidx.xr.scenecore.scene
 import kotlinx.coroutines.awaitCancellation
 import org.meshtastic.feature.xr.scene.releaseEntity
 import org.meshtastic.feature.xr.scene.rememberPanelViews
 import org.meshtastic.feature.xr.scene.showGltfUntilCancelled
 import kotlin.math.roundToInt
 
-/** [glb] shown in the activity space at [pose] while composed; [glb] null shows nothing. */
+/** [glb] shown in the cinema room frame at [pose] while composed; [glb] null shows nothing. */
 @Composable
 internal fun RoomModel(session: Session, glb: ByteArray?, name: String, pose: Pose = Pose.Identity) {
     LaunchedEffect(session, glb, pose) {
         val bytes = glb ?: return@LaunchedEffect
         showGltfUntilCancelled(session, bytes, name) {
-            GltfModelEntity.create(session, it, pose, session.scene.activitySpace)
+            GltfModelEntity.create(session, it, pose, roomFrame(session))
         }
     }
 }
 
-/** [content] on a panel [widthMeters] by [heightMeters] standing at [pose] in the activity space. */
+/** [content] on a panel [widthMeters] by [heightMeters] standing at [pose] in the cinema room frame. */
 @Composable
 internal fun RoomPanel(
     session: Session,
@@ -64,7 +63,7 @@ internal fun RoomPanel(
                 (heightMeters * dpPerMeter * density).roundToInt(),
             )
         val view = views.create { shown() }
-        val panel = PanelEntity.create(session, view, pixels, name, pose, session.scene.activitySpace)
+        val panel = PanelEntity.create(session, view, pixels, name, pose, roomFrame(session))
         panel.setScale(widthMeters / panel.size.width)
         try {
             awaitCancellation()

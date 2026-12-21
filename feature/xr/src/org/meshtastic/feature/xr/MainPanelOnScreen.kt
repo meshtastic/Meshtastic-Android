@@ -18,10 +18,9 @@ package org.meshtastic.feature.xr
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.math.Pose
-import androidx.xr.runtime.math.Quaternion
-import androidx.xr.runtime.math.Vector3
 import androidx.xr.scenecore.Space
 import androidx.xr.scenecore.scene
 import co.touchlab.kermit.Logger
@@ -33,6 +32,9 @@ import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoard
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoardPose
 import org.meshtastic.feature.map.terrain.spatial.Vec3
+import org.meshtastic.feature.xr.scene.scenePose
+import org.meshtastic.feature.xr.scene.toVec3
+import org.meshtastic.feature.xr.scene.toVector3
 import kotlin.math.sqrt
 
 /**
@@ -43,19 +45,22 @@ import kotlin.math.sqrt
  */
 @Composable
 internal fun MainPanelOnScreen(session: Session, room: CinemaRoom?) {
-    LaunchedEffect(session, room) {
+    val env by rememberRoomFrame(session, room)
+    LaunchedEffect(session, room, env) {
         val shown = room ?: return@LaunchedEffect
         val panel = session.scene.mainPanelEntity
         val before = panel.getPose(Space.ACTIVITY)
         val screen = roomAnchors(shown)?.let(::screenPanelPose)?.takeUnless { seatBlocked(shown) }
-        if (screen != null) {
-            val at = screen.position
-            val turn = screen.orientation
-            panel.setPose(Pose(Vector3(at.x, at.y, at.z), Quaternion(turn.x, turn.y, turn.z, turn.w)), Space.ACTIVITY)
-        } else {
-            val (x, z) = clampedInFront(before.translation.x, before.translation.z)
-            panel.setPose(Pose(Vector3(x, before.translation.y, z), before.rotation), Space.ACTIVITY)
-        }
+        val placed =
+            if (screen != null) {
+                roomToActivity(env, RigidPose(screen.position, screen.orientation)).let {
+                    scenePose(it.position, it.rotation)
+                }
+            } else {
+                Pose(clampedInRoom(env, before.translation.toVec3()).toVector3(), before.rotation)
+            }
+        panel.setPose(placed, Space.ACTIVITY)
+        roomLog.i { "Main panel in cinema room ${shown.name} at $placed in the activity space" }
         try {
             awaitCancellation()
         } finally {
@@ -78,8 +83,8 @@ internal fun screenPanelPose(anchors: CinemaAnchors): CinemaBoardPose? {
 }
 
 /**
- * The panel's floor position [x], [z] from the seat at the activity space's origin, moved along its bearing to between
- * [PANEL_NEAREST] and [PANEL_FARTHEST] away; straight ahead when it is on the seat.
+ * The panel's floor position [x], [z] in the room frame, from the seat at its origin, moved along its bearing to
+ * between [PANEL_NEAREST] and [PANEL_FARTHEST] away; straight ahead when it is on the seat.
  */
 internal fun clampedInFront(x: Float, z: Float): Pair<Float, Float> {
     val distance = sqrt(x * x + z * z)

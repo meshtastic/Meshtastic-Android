@@ -23,7 +23,6 @@ import androidx.xr.runtime.Session
 import androidx.xr.runtime.math.Pose
 import androidx.xr.scenecore.ExperimentalGltfAnimationApi
 import androidx.xr.scenecore.GltfModelEntity
-import androidx.xr.scenecore.scene
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.withContext
 import org.meshtastic.core.common.util.ioDispatcher
@@ -48,7 +47,7 @@ internal fun CinemaRoomProps(session: Session, room: CinemaRoom?) {
                 return@LaunchedEffect
             }
         showGltfUntilCancelled(session, bytes, file.name) { model ->
-            GltfModelEntity.create(session, model, Pose.Identity, session.scene.activitySpace).also { entity ->
+            GltfModelEntity.create(session, model, Pose.Identity, roomFrame(session)).also { entity ->
                 if (ValueAnimator.areAnimatorsEnabled()) {
                     entity.getAnimations().forEach {
                         it.loop = true

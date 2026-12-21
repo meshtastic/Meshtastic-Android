@@ -30,7 +30,6 @@ import androidx.xr.runtime.math.Quaternion
 import androidx.xr.runtime.math.Vector3
 import androidx.xr.scenecore.GltfModel
 import androidx.xr.scenecore.GltfModelEntity
-import androidx.xr.scenecore.scene
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
@@ -92,7 +91,7 @@ private suspend fun place(
 ): GltfModelEntity? {
     val model = loadGltfOrNull(session, glb, name) ?: return null
     val start = if (name == "air") Quaternion.Identity else CinemaOrbit.groundOrientation(0.0).toQuaternion()
-    val entity = GltfModelEntity.create(session, model, Pose(center, start), session.scene.activitySpace)
+    val entity = GltfModelEntity.create(session, model, Pose(center, start), roomFrame(session))
     loaded += entity to model
     return entity
 }

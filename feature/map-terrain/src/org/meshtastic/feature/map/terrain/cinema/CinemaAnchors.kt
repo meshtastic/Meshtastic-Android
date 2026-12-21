@@ -69,10 +69,11 @@ data class CinemaAnchors(val eyeHeight: Float, val boards: Map<String, CinemaBoa
     fun board(board: CinemaBoard): CinemaBoardAnchor? = boards[board.key]
 
     /**
-     * Where [board]'s panel goes in the floor-origin frame. Anchor positions are from a camera [eyeHeight] above the
-     * floor and SceneCore puts the room's glTF origin on the floor under the seat, so each is raised by [eyeHeight].
-     * Baked boards stay on their prints in either posture; the screen, baked as plain wall, rises with [posture]. Each
-     * panel stands [BOARD_CLEARANCE] in front of its anchor, clear of a print the bake lifted 2 mm off its backing.
+     * Where [board]'s panel goes in the room frame: the seat on the floor at its origin, +Y up, -Z toward the screen,
+     * which is the environment glTF's own frame, not the activity space. Anchor positions are from a camera [eyeHeight]
+     * above the floor, so each is raised by [eyeHeight]. Baked boards stay on their prints in either posture; the
+     * screen, baked as plain wall, rises with [posture]. Each panel stands [BOARD_CLEARANCE] in front of its anchor,
+     * clear of a print the bake lifted 2 mm off its backing.
      */
     fun pose(board: CinemaBoard, posture: CinemaPosture = CinemaPosture.Seated): CinemaBoardPose? =
         board(board)?.let { anchor ->
