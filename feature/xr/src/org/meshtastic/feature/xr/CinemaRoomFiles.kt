@@ -37,7 +37,7 @@ internal object CinemaRoomFiles {
     /** [room]'s `<room>_props.glb`. */
     fun props(room: CinemaRoom): File = sidecar(room.geometry, PROPS_SUFFIX)
 
-    /** The space station's `space_earth_<part>.png` texture in [dir]. */
+    /** The space station's `space_cupola_earth_<part>.png` texture in [dir]. */
     fun earth(dir: File, part: String): File = File(dir, "$EARTH_PREFIX$part.png")
 
     /** The lookout sites found for [kind], cached in [cacheDir]. */
@@ -51,5 +51,5 @@ internal object CinemaRoomFiles {
     private const val IBL_SUFFIX = "_ibl.zip"
     private const val ANCHORS_SUFFIX = "_anchors.json"
     private const val PROPS_SUFFIX = "_props.glb"
-    private const val EARTH_PREFIX = "space_earth_"
+    private const val EARTH_PREFIX = "space_cupola_earth_"
 }

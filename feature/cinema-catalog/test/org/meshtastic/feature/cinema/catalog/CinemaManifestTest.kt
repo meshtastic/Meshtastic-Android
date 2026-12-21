@@ -78,6 +78,25 @@ class CinemaManifestTest {
     }
 
     @Test
+    fun `a 3d-assets room keeps its hyphenated id and stores props and globe files under its id`() {
+        val files = """"geometry":$glb,"lighting":$ibl,"props":$glb,"earthGround":$ibl,"earthClouds":$ibl"""
+        val text = """{"schemaVersion":1,"rooms":[{"id":"castle_tower-gray","nameKey":"k","files":{$files}}]}"""
+
+        val room = assertNotNull(parseCinemaManifest(text)).rooms.single()
+
+        assertEquals(
+            setOf(
+                "castle_tower-gray.glb",
+                "castle_tower-gray_ibl.zip",
+                "castle_tower-gray_props.glb",
+                "castle_tower-gray_earth_ground.png",
+                "castle_tower-gray_earth_clouds.png",
+            ),
+            room.byKind.map { (kind, _) -> kind.fileName(room.id) }.toSet(),
+        )
+    }
+
+    @Test
     fun `text that is not a manifest is not read`() {
         assertNull(parseCinemaManifest("<html>404</html>"))
         assertNull(parseCinemaManifest("""{"rooms":[]}"""))

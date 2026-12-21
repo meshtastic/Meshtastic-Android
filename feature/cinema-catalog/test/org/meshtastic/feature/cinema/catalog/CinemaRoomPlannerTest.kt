@@ -100,4 +100,10 @@ class CinemaRoomPlannerTest {
             cleaned.removals,
         )
     }
+
+    @Test
+    fun `props and globe files and their part files belong to their room`() {
+        assertEquals("sar_tent", ownerOf("sar_tent_props.glb"))
+        assertEquals("space_cupola", ownerOf("space_cupola_earth_lights.png.part"))
+    }
 }

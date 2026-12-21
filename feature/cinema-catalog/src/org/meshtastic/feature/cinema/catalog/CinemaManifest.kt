@@ -24,6 +24,10 @@ import kotlinx.serialization.json.JsonElement
 /** The newest manifest schema this app reads. */
 const val CINEMA_SCHEMA_VERSION = 1
 
+/** The catalog of the 3d-assets room release this app reads; a new room build is a new tag. */
+const val CINEMA_MANIFEST_URL =
+    "https://github.com/meshtastic/3d-assets/releases/download/xr-rooms-v1/cinema-rooms.json"
+
 /**
  * The cinema room catalog that meshtastic/3d-assets publishes with its room release assets.
  *
@@ -40,7 +44,8 @@ const val CINEMA_SCHEMA_VERSION = 1
  *       "files": {
  *         "geometry": { "url": "https://…/sar_tent.glb", "size": 17234567, "sha256": "<64 hex>" },
  *         "lighting": { "url": "https://…/sar_tent_ibl.zip", "size": 204800, "sha256": "<64 hex>" },
- *         "anchors": { "url": "https://…/sar_tent_anchors.json", "size": 2048, "sha256": "<64 hex>" }
+ *         "anchors": { "url": "https://…/sar_tent_anchors.json", "size": 2048, "sha256": "<64 hex>" },
+ *         "props": { "url": "https://…/sar_tent_props.glb", "size": 12856, "sha256": "<64 hex>" }
  *       }
  *     }
  *   ]
@@ -49,11 +54,12 @@ const val CINEMA_SCHEMA_VERSION = 1
  * - `schemaVersion` is the schema the file was written to and `minSchemaVersion` (default 1) the oldest reader that can
  *   use it: a manifest whose `minSchemaVersion` is above [CINEMA_SCHEMA_VERSION] is not read.
  * - `generated` is when the catalog was built, ISO-8601 UTC.
- * - A room's `id` is lower-case letters, digits and `_`, and names its local files (see [CinemaRoomFileKind]).
+ * - A room's `id` is lower-case letters, digits, `_` and `-`, and names its local files (see [CinemaRoomFileKind]).
  *   `nameKey` is the key the app maps to the room's localized name. A room's `minSchemaVersion` (default 1) above
  *   [CINEMA_SCHEMA_VERSION] lists that room as unsupported.
- * - `geometry` and `lighting` are required and `anchors` is optional. Each file needs an `https` URL, a positive size
- *   and a SHA-256; a room with a bad or missing file is dropped alone, as is a repeated id.
+ * - `geometry` and `lighting` are required; `anchors`, `props` and the globe's `earthGround`, `earthLights` and
+ *   `earthClouds` are optional. Each file needs an `https` URL, a positive size and a SHA-256; a room with a bad or
+ *   missing file is dropped alone, as is a repeated id.
  * - Unknown fields, and file roles this app does not know, are ignored.
  */
 data class CinemaManifest(
@@ -81,12 +87,24 @@ data class CinemaRoomEntry(
             put(CinemaRoomFileKind.GEOMETRY, files.geometry)
             put(CinemaRoomFileKind.LIGHTING, files.lighting)
             files.anchors?.let { put(CinemaRoomFileKind.ANCHORS, it) }
+            files.props?.let { put(CinemaRoomFileKind.PROPS, it) }
+            files.earthGround?.let { put(CinemaRoomFileKind.EARTH_GROUND, it) }
+            files.earthLights?.let { put(CinemaRoomFileKind.EARTH_LIGHTS, it) }
+            files.earthClouds?.let { put(CinemaRoomFileKind.EARTH_CLOUDS, it) }
         }
 }
 
 /** A room's files by role. */
 @Serializable
-data class CinemaRoomFiles(val geometry: CinemaFile, val lighting: CinemaFile, val anchors: CinemaFile? = null)
+data class CinemaRoomFiles(
+    val geometry: CinemaFile,
+    val lighting: CinemaFile,
+    val anchors: CinemaFile? = null,
+    val props: CinemaFile? = null,
+    val earthGround: CinemaFile? = null,
+    val earthLights: CinemaFile? = null,
+    val earthClouds: CinemaFile? = null,
+)
 
 /** One published file: where it is, and the size and SHA-256 the download must match. */
 @Serializable data class CinemaFile(val url: String, val size: Long, val sha256: String)
@@ -95,6 +113,12 @@ data class CinemaRoomFiles(val geometry: CinemaFile, val lighting: CinemaFile, v
 enum class CinemaRoomFileKind(val suffix: String) {
     LIGHTING("_ibl.zip"),
     ANCHORS("_anchors.json"),
+    EARTH_GROUND("_earth_ground.png"),
+    EARTH_LIGHTS("_earth_lights.png"),
+    EARTH_CLOUDS("_earth_clouds.png"),
+
+    /** Before [GEOMETRY], whose suffix it ends with. */
+    PROPS("_props.glb"),
 
     /** Last, because a room is listed by its glb. */
     GEOMETRY(".glb"),
@@ -114,7 +138,7 @@ private data class ManifestEnvelope(
 
 private val manifestJson = Json { ignoreUnknownKeys = true }
 
-private val roomId = Regex("[a-z0-9_]+")
+private val roomId = Regex("[a-z0-9_-]+")
 private val sha256Hex = Regex("[0-9a-fA-F]{64}")
 
 /** Reads a manifest, or null when it is not one or needs a newer app. */
