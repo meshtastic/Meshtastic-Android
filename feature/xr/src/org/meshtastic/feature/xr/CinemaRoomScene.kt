@@ -24,8 +24,8 @@ import org.meshtastic.feature.xr.di.rememberXrAccessors
 
 /**
  * What the shown [room] adds to the Full Space scene beyond its environment: Earth past the cupola, the real ground
- * past the lookout and lighthouse, the city round the rooftop and sky deck, scrolls on the ham shack's and castles'
- * walls with [boardContent] on them. While any room is shown "View in your space" stands the radio on the stand.
+ * past the lookout and lighthouse, the city round the rooftop and sky deck, scrolls on the castles' walls with
+ * [boardContent] on them. While any room is shown "View in your space" stands the radio on the stand.
  */
 @Composable
 internal fun CinemaRoomScene(
@@ -54,11 +54,11 @@ internal fun CinemaRoomScene(
 
         CinemaRoomKind.SKY_DECK -> RooftopRoom(frame, skyDeck = true, terrain)
 
-        CinemaRoomKind.HAM_SHACK,
-        CinemaRoomKind.CASTLE,
-        -> CinemaScrollBoards(frame, room, boardContent)
+        CinemaRoomKind.CASTLE -> CinemaScrollBoards(frame, room, boardContent)
 
-        CinemaRoomKind.PLAIN -> Unit
+        CinemaRoomKind.HAM_SHACK,
+        CinemaRoomKind.PLAIN,
+        -> Unit
     }
 }
 

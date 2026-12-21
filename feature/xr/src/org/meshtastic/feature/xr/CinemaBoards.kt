@@ -41,7 +41,7 @@ import org.meshtastic.feature.xr.scene.scenePose
  */
 @Composable
 internal fun CinemaBoards(frame: RoomFrame, room: CinemaRoom?, focusNodeNum: Int?, onNodeClick: ((Int) -> Unit)?) {
-    if (room == null || cinemaRoomKind(room.name) in SCROLL_ROOMS) return
+    if (room == null || cinemaRoomKind(room.name).scrollBoards) return
     val anchors by
         produceState<CinemaAnchors?>(null, room) {
             value = null
@@ -87,8 +87,6 @@ private fun WallBoardBody(board: WallBoard, data: BoardsSnapshot, onNodeClick: (
         WallBoard.Telemetry -> TelemetryBoard(data.telemetry, data.isConnected, modifier)
     }
 }
-
-private val SCROLL_ROOMS = setOf(CinemaRoomKind.HAM_SHACK, CinemaRoomKind.CASTLE)
 
 /** [content] on a panel the size of [pose]'s board, standing on it in the activity space. */
 @Composable
