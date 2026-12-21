@@ -90,15 +90,16 @@ fun SpatialShell(inputs: SpatialShellInputs, modifier: Modifier = Modifier, cont
     Box(modifier.fillMaxSize()) {
         if (fullSpace.screenPanel == null) app()
         // Outside the Full Space branch, so its loaded rooms are kept for the return from Home Space.
-        if (session != null) {
-            CinemaEnvironment(session, rooms.getOrNull(roomIndex.intValue), fullSpace = spatial) {
+        val frame = session?.let { rememberRoomFrame(it, fullSpace.appliedRoom) }
+        if (frame != null) {
+            CinemaEnvironment(frame, rooms.getOrNull(roomIndex.intValue), fullSpace = spatial) {
                 fullSpace.appliedRoom = it
             }
         }
         if (spatial) {
-            if (session != null) CinemaRoomProps(session, rooms.getOrNull(roomIndex.intValue))
+            if (frame != null) CinemaRoomProps(frame, rooms.getOrNull(roomIndex.intValue))
             ChirpyCompanion(inputs.unreadMessages, fullSpace.screenPanel)
-            SpatialFullSpace(inputs, fullSpace, app)
+            SpatialFullSpace(inputs, fullSpace, frame, app)
         } else {
             HomeSpaceToggle()
             // On a phone the same table stands on a real surface, through the camera.

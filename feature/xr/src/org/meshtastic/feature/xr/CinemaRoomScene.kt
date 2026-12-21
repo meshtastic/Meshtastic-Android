@@ -18,7 +18,6 @@ package org.meshtastic.feature.xr
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.xr.runtime.Session
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoard
 import org.meshtastic.feature.map.terrain.cinema.LookoutSiteKind
 import org.meshtastic.feature.xr.di.rememberXrAccessors
@@ -30,7 +29,7 @@ import org.meshtastic.feature.xr.di.rememberXrAccessors
  */
 @Composable
 internal fun CinemaRoomScene(
-    session: Session,
+    frame: RoomFrame,
     room: CinemaRoom?,
     inputs: SpatialShellInputs,
     boardContent: @Composable (CinemaBoard) -> Unit = {},
@@ -45,19 +44,19 @@ internal fun CinemaRoomScene(
     val terrain = rememberRoomTerrain(inputs.terrainRegions)
     when (kind) {
         CinemaRoomKind.SPACE_STATION ->
-            room.geometry.parentFile?.let { CinemaEarth(session, it, rememberCinemaOrbitSettings()) }
+            room.geometry.parentFile?.let { CinemaEarth(frame, it, rememberCinemaOrbitSettings()) }
 
-        CinemaRoomKind.FIRE_LOOKOUT -> LookoutRoom(session, LookoutSiteKind.SUMMIT, terrain, inputs.nodes)
+        CinemaRoomKind.FIRE_LOOKOUT -> LookoutRoom(frame, LookoutSiteKind.SUMMIT, terrain, inputs.nodes)
 
-        CinemaRoomKind.LIGHTHOUSE -> LookoutRoom(session, LookoutSiteKind.COAST, terrain, inputs.nodes)
+        CinemaRoomKind.LIGHTHOUSE -> LookoutRoom(frame, LookoutSiteKind.COAST, terrain, inputs.nodes)
 
-        CinemaRoomKind.CITY_ROOFTOP -> RooftopRoom(session, skyDeck = false, terrain)
+        CinemaRoomKind.CITY_ROOFTOP -> RooftopRoom(frame, skyDeck = false, terrain)
 
-        CinemaRoomKind.SKY_DECK -> RooftopRoom(session, skyDeck = true, terrain)
+        CinemaRoomKind.SKY_DECK -> RooftopRoom(frame, skyDeck = true, terrain)
 
         CinemaRoomKind.HAM_SHACK,
         CinemaRoomKind.CASTLE,
-        -> CinemaScrollBoards(session, room, boardContent)
+        -> CinemaScrollBoards(frame, room, boardContent)
 
         CinemaRoomKind.PLAIN -> Unit
     }

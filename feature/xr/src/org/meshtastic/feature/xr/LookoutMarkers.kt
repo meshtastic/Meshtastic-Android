@@ -28,7 +28,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.xr.runtime.Session
 import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors
 import org.meshtastic.feature.map.terrain.cinema.LookoutCardPlacement
 import org.meshtastic.feature.map.terrain.cinema.LookoutMarkerGrouping
@@ -78,7 +77,7 @@ internal suspend fun lookoutSightings(
 /** A marker over each group of nodes in view: their short names on a panel in the node's direction. */
 @Composable
 internal fun LookoutMarkers(
-    session: Session,
+    frame: RoomFrame,
     ground: LookoutGround,
     nodes: List<SpatialNodeSnapshot>,
     terrain: RoomTerrain,
@@ -103,7 +102,7 @@ internal fun LookoutMarkers(
         // Turned about +y to face the seat, as the model stand is.
         val facing = Quat.aroundY(atan2(-position.x, -position.z))
         key(first.node.id) {
-            RoomPanel(session, "marker ${first.node.id}", scenePose(position, facing), width, width / 2) {
+            RoomPanel(frame, "marker ${first.node.id}", scenePose(position, facing), width, width / 2) {
                 LookoutMarkerLabel(marker.members.map { sightings[it].node.shortName })
             }
         }

@@ -33,19 +33,18 @@ import org.meshtastic.feature.xr.showcase.ShowcaseScene
 internal fun FullSpaceScenes(
     inputs: SpatialShellInputs,
     state: FullSpaceState,
+    frame: RoomFrame?,
     handTracking: HandTrackingPermission,
     app: @Composable () -> Unit,
     controls: @Composable () -> Unit,
 ) {
-    LocalSession.current?.let {
-        MainPanelOnScreen(it, state.appliedRoom, onPanel = { panel -> state.screenPanel = panel }, app, controls)
-    }
+    frame?.let { MainPanelOnScreen(it, state.appliedRoom, { panel -> state.screenPanel = panel }, app, controls) }
     TerrainMapScene(inputs, state)
     if (state.showcaseShown) inputs.showcase?.let { ShowcaseScene(it) { state.showcaseShown = false } }
     val room = state.rooms.getOrNull(state.roomIndex)
-    CinemaBoards(room, state.focus.selectedNodeId?.toInt(), state.focus.show)
-    LocalSession.current?.let { session ->
-        CinemaRoomScene(session, room, inputs) { board ->
+    if (frame != null) {
+        CinemaBoards(frame, room, state.focus.selectedNodeId?.toInt(), state.focus.show)
+        CinemaRoomScene(frame, room, inputs) { board ->
             CinemaBoardBody(board, state.focus.selectedNodeId?.toInt(), state.focus.show)
         }
     }

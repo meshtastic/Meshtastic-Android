@@ -34,15 +34,14 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.xr.runtime.Session
 import androidx.xr.runtime.math.IntSize2d
-import androidx.xr.scenecore.Entity
 import androidx.xr.scenecore.PanelEntity
 import androidx.xr.scenecore.scene
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoardPose
 import org.meshtastic.feature.map.terrain.spatial.Quat
 import org.meshtastic.feature.map.terrain.spatial.Vec3
@@ -55,34 +54,34 @@ import kotlin.math.roundToInt
 /**
  * The cinema screen, as apple's: a panel of its own on [screen] in [frame], [SCREEN_DESIGN_WIDTH_DP] wide with the
  * anchor's aspect and uniformly scaled onto it, with [controls] on a strip under it. Once both are drawing, the main
- * panel is switched off and [content], the shell's movable content, moves onto the screen; [onPanel] is told the screen
+ * panel is switched off and [app], the shell's movable content, moves onto the screen; [onPanel] is told the screen
  * while it holds it. On the way out the content moves back first, then the main panel returns.
  */
 @Composable
 internal fun ScreenPanel(
-    session: Session,
-    frame: Entity,
+    frame: RoomFrame,
     screen: CinemaBoardPose,
     onPanel: (PanelEntity?) -> Unit,
-    content: @Composable () -> Unit,
+    app: @Composable () -> Unit,
     controls: @Composable () -> Unit,
 ) {
     val views = rememberPanelViews()
-    val shown by rememberUpdatedState(content)
+    val shown by rememberUpdatedState(app)
     val strip by rememberUpdatedState(controls)
     val told by rememberUpdatedState(onPanel)
     var hosting by remember { mutableStateOf(false) }
-    LaunchedEffect(session, frame, screen) {
+    LaunchedEffect(frame, screen) {
+        val session = frame.session
         val (widthDp, heightDp) = screenDesignSize(screen.width, screen.height)
         val density = views.density
         val view = views.create { if (hosting) shown() }
         val at = scenePose(screen.position, screen.orientation)
-        val panel = PanelEntity.create(session, view, pixels(widthDp, heightDp, density), SCREEN_NAME, at, frame)
+        val panel = PanelEntity.create(session, view, pixels(widthDp, heightDp, density), SCREEN_NAME, at, frame.entity)
         val fit = screenFit(screen.width, screen.height, panel.size.width, panel.size.height)
         panel.setScale(fit)
         val stripView = views.create { ControlsStrip(strip) }
         val stripSize = pixels(widthDp, STRIP_HEIGHT_DP, density)
-        val stripPanel = PanelEntity.create(session, stripView, stripSize, STRIP_NAME, at, frame)
+        val stripPanel = PanelEntity.create(session, stripView, stripSize, STRIP_NAME, at, frame.entity)
         stripPanel.setScale(fit)
         val below = controlsStripCenter(screen, stripPanel.size.height * fit)
         stripPanel.setPose(scenePose(below.position, below.rotation))
@@ -98,8 +97,8 @@ internal fun ScreenPanel(
         } finally {
             hosting = false
             told(null)
-            // The content leaves the screen in the next frame, while its view still draws.
-            withContext(NonCancellable) { withFrameNanos {} }
+            // The content leaves in the next frame, while its view still draws; a torn down scene sends none.
+            withContext(NonCancellable) { withTimeoutOrNull(HAND_BACK_MILLIS) { withFrameNanos {} } }
             if (!main.isDisposed) main.setEnabled(true)
             releaseEntity(stripPanel)
             releaseEntity(panel)
@@ -154,6 +153,7 @@ internal const val SCREEN_DESIGN_WIDTH_DP = 1500f
 internal const val STRIP_GAP = 0.04f
 internal const val STRIP_FORWARD = 0.05f
 private const val STRIP_HEIGHT_DP = 96f
+private const val HAND_BACK_MILLIS = 500L
 private val STRIP_CORNER = 32.dp
 private val STRIP_PADDING = 8.dp
 private const val SCREEN_NAME = "cinema screen"

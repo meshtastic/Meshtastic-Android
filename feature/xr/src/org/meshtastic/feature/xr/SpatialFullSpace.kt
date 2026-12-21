@@ -40,7 +40,12 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 
 /** Full Space: the orbiter below the main panel, then the scenes around it. */
 @Composable
-internal fun SpatialFullSpace(inputs: SpatialShellInputs, state: FullSpaceState, app: @Composable () -> Unit) {
+internal fun SpatialFullSpace(
+    inputs: SpatialShellInputs,
+    state: FullSpaceState,
+    frame: RoomFrame?,
+    app: @Composable () -> Unit,
+) {
     val handTracking = rememberHandTrackingPermission()
     XrDebugFullSpace(state)
     val controls: @Composable () -> Unit = {
@@ -56,7 +61,7 @@ internal fun SpatialFullSpace(inputs: SpatialShellInputs, state: FullSpaceState,
     }
     // On a cinema screen the strip under it carries the controls; the main panel and its orbiter are off.
     if (state.screenPanel == null) FullSpaceOrbiter(controls)
-    FullSpaceScenes(inputs, state, handTracking, app, controls)
+    FullSpaceScenes(inputs, state, frame, handTracking, app, controls)
 }
 
 /** The shell's Full Space state: whether the map is up, the cinema room, and the table the map put in the scene. */

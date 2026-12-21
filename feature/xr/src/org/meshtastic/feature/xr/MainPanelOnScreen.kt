@@ -52,19 +52,12 @@ import kotlin.math.sqrt
  */
 @Composable
 internal fun MainPanelOnScreen(
-    session: Session,
+    frame: RoomFrame,
     room: CinemaRoom?,
     onPanel: (PanelEntity?) -> Unit,
     content: @Composable () -> Unit,
     controls: @Composable () -> Unit,
 ) {
-    val spaceChanges = remember(session) { mutableIntStateOf(0) }
-    val debugRecenters by XrDebugHooks.recenters.collectAsState()
-    val env = rememberRoomFrame(session, room, spaceChanges.intValue + debugRecenters)
-    DisposableEffect(session, room) {
-        if (room != null) session.scene.setSpaceChangedListener(mainExecutor) { spaceChanges.intValue++ }
-        onDispose { if (room != null) session.scene.clearSpaceChangedListener() }
-    }
     val screen by
         produceState<CinemaBoardPose?>(null, room) {
             value = null
@@ -73,8 +66,8 @@ internal fun MainPanelOnScreen(
     val onWall = screen
     when {
         room == null -> Unit
-        onWall != null -> ScreenPanel(session, roomFrame(session), onWall, onPanel, content, controls)
-        else -> MainPanelInFront(session, room, env)
+        onWall != null -> ScreenPanel(frame, onWall, onPanel, content, controls)
+        else -> MainPanelInFront(frame.session, room, frame.pose)
     }
 }
 

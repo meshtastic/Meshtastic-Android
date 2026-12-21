@@ -44,8 +44,8 @@ import java.util.concurrent.Executor
 import java.util.function.Consumer
 
 /**
- * Chirpy stands past the lower left corner of [host], or of the main panel without one, in Full Space, idles, waves when Full Space opens and hops when
- * [unreadMessages] rises. With animations removed he stands still.
+ * Chirpy stands past the lower left corner of [host], or of the main panel without one, in Full Space, idles, waves
+ * when Full Space opens and hops when [unreadMessages] rises. With animations removed he stands still.
  */
 @Composable
 internal fun ChirpyCompanion(unreadMessages: UnreadMessages?, host: PanelEntity? = null) {

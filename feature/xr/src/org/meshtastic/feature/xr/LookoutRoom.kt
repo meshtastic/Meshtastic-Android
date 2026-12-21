@@ -37,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.xr.runtime.Session
 import androidx.xr.runtime.math.Pose
 import androidx.xr.runtime.math.Vector3
 import co.touchlab.kermit.Logger
@@ -72,7 +71,7 @@ import java.io.IOException
  */
 @Composable
 internal fun LookoutRoom(
-    session: Session,
+    frame: RoomFrame,
     kind: LookoutSiteKind,
     terrain: RoomTerrain,
     nodes: List<SpatialNodeSnapshot>,
@@ -92,28 +91,28 @@ internal fun LookoutRoom(
                 }
     }
     if (unavailable) {
-        LookoutUnavailable(session)
+        LookoutUnavailable(frame)
     } else {
-        LookoutStage(session, terrain, nodes)
+        LookoutStage(frame, terrain, nodes)
     }
 }
 
 @Composable
-private fun LookoutStage(session: Session, terrain: RoomTerrain, nodes: List<SpatialNodeSnapshot>) {
+private fun LookoutStage(frame: RoomFrame, terrain: RoomTerrain, nodes: List<SpatialNodeSnapshot>) {
     val sites by LookoutRooms.sites.collectAsStateWithLifecycle()
     val index by LookoutRooms.index.collectAsStateWithLifecycle()
     val site = sites.getOrNull(index) ?: return
     var failed by remember(terrain) { mutableStateOf<LookoutSite?>(null) }
     if (failed == site) {
-        LookoutUnavailable(session)
+        LookoutUnavailable(frame)
     } else {
-        LookoutSiteGround(session, site, terrain, nodes) { failed = site }
+        LookoutSiteGround(frame, site, terrain, nodes) { failed = site }
     }
 }
 
 @Composable
 private fun LookoutSiteGround(
-    session: Session,
+    frame: RoomFrame,
     site: LookoutSite,
     terrain: RoomTerrain,
     nodes: List<SpatialNodeSnapshot>,
@@ -142,8 +141,8 @@ private fun LookoutSiteGround(
             value = withContext(compute) { roomGlb(lookoutGroundMesh(shown), RoomMaterial(unlit = true)) }
         }
     val eye = Pose(Vector3(0f, CinemaAnchors.SEATED_EYE_HEIGHT, 0f))
-    RoomModel(session, glb, "lookout ground", eye)
-    LookoutMarkers(session, shown, nodes, terrain)
+    RoomModel(frame, glb, "lookout ground", eye)
+    LookoutMarkers(frame, shown, nodes, terrain)
 }
 
 /** Steps the lookout room to its next site, with which one it is on. */
@@ -165,9 +164,9 @@ internal fun LookoutSiteChooser() {
 
 /** A line in front of the seat saying the terrain could not be read, in place of an empty room. */
 @Composable
-private fun LookoutUnavailable(session: Session) {
+private fun LookoutUnavailable(frame: RoomFrame) {
     val pose = Pose(Vector3(0f, CinemaAnchors.SEATED_EYE_HEIGHT, -UNAVAILABLE_DISTANCE))
-    RoomPanel(session, "lookout unavailable", pose, UNAVAILABLE_WIDTH, UNAVAILABLE_HEIGHT) {
+    RoomPanel(frame, "lookout unavailable", pose, UNAVAILABLE_WIDTH, UNAVAILABLE_HEIGHT) {
         Surface(shape = MaterialTheme.shapes.large) {
             Text(
                 stringResource(Res.string.xr_room_terrain_unavailable),

@@ -24,7 +24,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
-import androidx.xr.runtime.Session
 import androidx.xr.runtime.math.Pose
 import androidx.xr.runtime.math.Quaternion
 import androidx.xr.runtime.math.Vector3
@@ -55,9 +54,10 @@ import kotlin.math.sqrt
  * builds, in [dir]; without the ground nothing shows.
  */
 @Composable
-internal fun CinemaEarth(session: Session, dir: File, settings: CinemaOrbitSettings) {
+internal fun CinemaEarth(frame: RoomFrame, dir: File, settings: CinemaOrbitSettings) {
     val current by rememberUpdatedState(settings)
-    LaunchedEffect(session, dir, settings.side) {
+    LaunchedEffect(frame, dir, settings.side) {
+        val session = frame.session
         val side = settings.side
         val parts = withContext(ioDispatcher) { earthParts(dir, side) }
         if (parts == null) {
@@ -70,9 +70,9 @@ internal fun CinemaEarth(session: Session, dir: File, settings: CinemaOrbitSetti
                 Vector3(0f, SEATED_EYE_HEIGHT, 0f)
         val loaded = ArrayList<Pair<GltfModelEntity, GltfModel>>()
         try {
-            val ground = place(session, parts.ground, "earth", center, loaded) ?: return@LaunchedEffect
-            val clouds = parts.clouds?.let { place(session, it, "clouds", center, loaded) }
-            parts.air?.let { place(session, it, "air", center, loaded) }
+            val ground = place(frame, parts.ground, "earth", center, loaded) ?: return@LaunchedEffect
+            val clouds = parts.clouds?.let { place(frame, it, "clouds", center, loaded) }
+            parts.air?.let { place(frame, it, "air", center, loaded) }
             var angle = 0.0
             var last = withFrameNanos { it }
             while (currentCoroutineContext().isActive) {
@@ -92,15 +92,15 @@ internal fun CinemaEarth(session: Session, dir: File, settings: CinemaOrbitSetti
 }
 
 private suspend fun place(
-    session: Session,
+    frame: RoomFrame,
     glb: ByteArray,
     name: String,
     center: Vector3,
     loaded: MutableList<Pair<GltfModelEntity, GltfModel>>,
 ): GltfModelEntity? {
-    val model = loadGltfOrNull(session, glb, name) ?: return null
+    val model = loadGltfOrNull(frame.session, glb, name) ?: return null
     val start = if (name == "air") Quaternion.Identity else CinemaOrbit.groundOrientation(0.0).toQuaternion()
-    val entity = GltfModelEntity.create(session, model, Pose(center, start), roomFrame(session))
+    val entity = GltfModelEntity.create(frame.session, model, Pose(center, start), frame.entity)
     entity.setScale(EARTH_SCALE)
     loaded += entity to model
     return entity
