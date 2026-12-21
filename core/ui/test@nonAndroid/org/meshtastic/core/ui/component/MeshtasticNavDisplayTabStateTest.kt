@@ -192,6 +192,9 @@ class MeshtasticNavDisplayTabStateTest {
         runOnIdle { multiBackstack.activeBackStack.add(NodesRoute.NodeDetail(destNum = 1)) }
         waitForIdle()
         onNodeWithTag("screen:NodesRoute.NodeDetail").assertIsDisplayed()
+        runOnIdle { multiBackstack.navigateTopLevel(SettingsRoute.ConfigFiles) }
+        waitForIdle()
+        onNodeWithTag("screen:SettingsRoute.ConfigFiles").assertIsDisplayed()
     }
 
     @Test
@@ -233,6 +236,7 @@ class MeshtasticNavDisplayTabStateTest {
         }
         entry<ContactsRoute.Contacts> { Text("messages tab") }
         entry<SettingsRoute.Settings> { Text("settings tab") }
+        entry<SettingsRoute.ConfigFiles> { Text("config files tab") }
         entry<ConnectionsRoute.Connections> { Text("connections tab") }
     }
 

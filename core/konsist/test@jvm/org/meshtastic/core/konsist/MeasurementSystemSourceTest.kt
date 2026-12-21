@@ -31,10 +31,14 @@ import kotlin.test.assertTrue
 class MeasurementSystemSourceTest {
 
     /**
-     * The one legitimate reference: the schema label map behind the radio settings picker that *configures* the
-     * device's own display units. It names the proto enum's values; it does not format app UI with them.
+     * The schema label map and profile picker enumerate values for the device's own screen. Neither uses them to format
+     * measurements in the app.
      */
-    private val deviceConfigAllowlist = listOf("core/model/", "SchemaEnumLabels.kt")
+    private val deviceConfigAllowlist =
+        setOf(
+            "/core/model/src/org/meshtastic/core/model/SchemaEnumLabels.kt",
+            "/core/model/src/org/meshtastic/core/model/ProfileEnumValues.kt",
+        )
 
     // The rule enforcer itself names the forbidden symbol in its strings, so it is excluded from its own scan.
     private fun scannedFiles() = repoFiles().filterNot { "/core/konsist/" in it.scanPath }
@@ -51,21 +55,21 @@ class MeasurementSystemSourceTest {
     }
 
     @Test
-    fun `the device-config allowlist still matches its one legitimate use`() {
-        val allowlisted = scannedFiles().filter { file -> deviceConfigAllowlist.all { it in file.scanPath } }
-
-        assertTrue(
-            allowlisted.any { "DisplayConfig.DisplayUnits" in it.text },
-            "SchemaEnumLabels.kt no longer references DisplayConfig.DisplayUnits — the allowlist is stale, " +
-                "update or remove it so this rule keeps verifying something.",
-        )
+    fun `every device-config exception still enumerates display units`() {
+        val files = scannedFiles()
+        deviceConfigAllowlist.forEach { path ->
+            assertTrue(
+                files.any { it.scanPath == path && "DisplayConfig.DisplayUnits" in it.text },
+                "Remove the stale display units exception for $path",
+            )
+        }
     }
 
     @Test
     fun `DisplayConfig DisplayUnits never reaches display code`() {
         val offenders =
             scannedFiles()
-                .filterNot { file -> deviceConfigAllowlist.all { it in file.scanPath } }
+                .filterNot { it.scanPath in deviceConfigAllowlist }
                 .filter { "DisplayConfig.DisplayUnits" in it.text }
                 .map { it.scanPath }
 

@@ -73,6 +73,7 @@ class MeshtasticSearchBarStateTest {
                         entry<MapRoute.Map> { Text("map tab") }
                         entry<ContactsRoute.Contacts> { Text("messages tab") }
                         entry<SettingsRoute.Settings> { Text("settings tab") }
+                        entry<SettingsRoute.ConfigFiles> { Text("config files tab") }
                         entry<ConnectionsRoute.Connections> { Text("connections tab") }
                     },
                 )
