@@ -65,6 +65,7 @@ internal fun FullSpaceOrbiter(onToggleMap: () -> Unit, extra: @Composable () -> 
 /** The button that enters Full Space, in the window's bottom start corner. */
 @Composable
 internal fun BoxScope.HomeSpaceToggle() {
+    LocalSession.current?.let { XrDebugHomeSpace(it) }
     SpaceToggle(
         inFullSpace = false,
         modifier = Modifier.align(Alignment.BottomStart).safeDrawingPadding().padding(16.dp),

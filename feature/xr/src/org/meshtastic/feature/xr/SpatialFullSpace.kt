@@ -41,6 +41,7 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 @Composable
 internal fun SpatialFullSpace(inputs: SpatialShellInputs, state: FullSpaceState) {
     val handTracking = rememberHandTrackingPermission()
+    XrDebugFullSpace(state)
     FullSpaceOrbiter(onToggleMap = { state.mapShown = !state.mapShown }) {
         OpenMapPanelButton()
         if (state.rooms.isNotEmpty()) CinemaButton(state.rooms.size, state.roomIndex) { state.roomIndex = it }

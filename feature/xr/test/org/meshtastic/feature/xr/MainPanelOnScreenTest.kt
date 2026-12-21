@@ -22,7 +22,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-/** The main panel must stand inside the room, in front of the screen's wall, or it draws behind the wall. */
+/** The main panel must lie on the room's screen anchor at its size, as apple's cinema fits its screen. */
 class MainPanelOnScreenTest {
 
     private fun room(center: String, normal: String, right: String) = assertNotNull(
@@ -33,42 +33,49 @@ class MainPanelOnScreenTest {
     )
 
     @Test
-    fun `the fire lookout panel stands 0_3 m out from its shutters and covers them from the seat`() {
-        // fire_lookout_anchors.json: the 2.0 m screen 1.35 m ahead over the shutter bays, which the glb puts at
-        // x -0.995 to 0.995, y 0.9 to 2.1, z -1.44. At 1.05 m the panel is 1.05 / 1.35 of the anchor on its eye ray.
+    fun `the fire lookout panel lies on its screen anchor at the anchor's size`() {
+        // fire_lookout_anchors.json: a 2.0 by 1.2533 m screen 1.35 m ahead, 0.34 m over the 1.15 m eye. On the
+        // floor-origin frame that is y 1.49, and 0.01 m out along its +z front: z -1.34.
         val pose = assertNotNull(screenPanelPose(room("[0, 0.34, -1.35]", "[0, 0, 1]", "[1, 0, 0]")))
 
         assertEquals(0f, pose.position.x, TOLERANCE)
-        assertEquals(1.4144f, pose.position.y, TOLERANCE)
-        assertEquals(-1.05f, pose.position.z, TOLERANCE)
-        assertEquals(1.5556f, pose.width, TOLERANCE)
-        assertEquals(0.9748f, pose.height, TOLERANCE)
+        assertEquals(1.49f, pose.position.y, TOLERANCE)
+        assertEquals(-1.34f, pose.position.z, TOLERANCE)
+        assertEquals(2.0f, pose.width, TOLERANCE)
+        assertEquals(1.2533f, pose.height, TOLERANCE)
     }
 
     @Test
-    fun `the ham shack panel covers the front wall's 2_6 m screen from the seat`() {
-        // ham_shack_anchors.json: 2.6 by 1.6293 m at 2.6 m, 0.2 m over the eye; at 2.3 m that is 2.3 / 2.6 of it.
+    fun `the city rooftop panel covers its 2_4 m front wall screen exactly`() {
+        // city_rooftop_anchors.json: 2.4 by 1.504 m at 2.67 m, 0.34 m over the eye.
         val anchors =
             assertNotNull(
                 CinemaAnchors.parse(
-                    """{"eyeHeight": 1.15, "boards": {"screen": {"center": [0, 0.2, -2.6], "normal": [0, 0, 1],
-                   "right": [1, 0, 0], "size": [2.6, 1.6293]}}}""",
+                    """{"eyeHeight": 1.15, "boards": {"screen": {"center": [0, 0.34, -2.67], "normal": [0, 0, 1],
+                   "right": [1, 0, 0], "size": [2.4, 1.504]}}}""",
                 ),
             )
         val pose = assertNotNull(screenPanelPose(anchors))
 
-        assertEquals(1.3269f, pose.position.y, TOLERANCE)
-        assertEquals(-2.3f, pose.position.z, TOLERANCE)
-        assertEquals(2.3f, pose.width, TOLERANCE)
-        assertEquals(1.4413f, pose.height, TOLERANCE)
+        assertEquals(1.49f, pose.position.y, TOLERANCE)
+        assertEquals(-2.66f, pose.position.z, TOLERANCE)
+        assertEquals(2.4f, pose.width, TOLERANCE)
+        assertEquals(1.504f, pose.height, TOLERANCE)
     }
 
     @Test
-    fun `a screen on a side wall pushes the panel out along that wall's front`() {
+    fun `a screen on a side wall stands the panel out along that wall's front`() {
         val pose = assertNotNull(screenPanelPose(room("[-2, 0, 0]", "[1, 0, 0]", "[0, 0, -1]")))
 
-        assertEquals(-1.7f, pose.position.x, TOLERANCE)
+        assertEquals(-1.99f, pose.position.x, TOLERANCE)
         assertEquals(0f, pose.position.z, TOLERANCE)
+    }
+
+    @Test
+    fun `the main panel is scaled by the tighter of its width and height fits`() {
+        // The 0.889 m wide panel on city_rooftop's 2.4 by 1.504 m screen: 2.4 / 0.889 = 2.69966 against
+        // 1.504 / 0.5556 = 2.70698, so the width fits and the height leaves a sliver.
+        assertEquals(2.69966f, screenFit(2.4f, 1.504f, 0.889f, 0.5556f), TOLERANCE)
     }
 
     @Test

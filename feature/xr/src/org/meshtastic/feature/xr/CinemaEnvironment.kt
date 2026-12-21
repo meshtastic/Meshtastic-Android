@@ -93,7 +93,12 @@ internal fun CinemaEnvironment(
             GltfModelEntity.create(session, it, Pose.Identity, roomFrame(session)).also(::loopAnimations)
         }
     }
-    DisposableEffect(session) { onDispose { session.scene.spatialEnvironment.preferredSpatialEnvironment = null } }
+    DisposableEffect(session) {
+        onDispose {
+            session.scene.spatialEnvironment.preferredSpatialEnvironment = null
+            releaseRoomFrame(session)
+        }
+    }
 }
 
 private suspend fun loadRoomModel(session: Session, room: CinemaRoom): GltfModel? =
