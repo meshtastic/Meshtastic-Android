@@ -96,6 +96,26 @@ object CinemaGlobe {
         return pixels
     }
 
+    /**
+     * The night's shade for a shell just over the ground, which does not turn: black RGBA rows from the north, [width]
+     * by half that, clear where the sun is up and [NIGHT_SHADE] opaque past twilight, as apple's globe is lit by the
+     * sun alone and dark at night.
+     */
+    fun nightShade(side: CinemaEarthSide, width: Int = AIR_GLOW_WIDTH): ByteArray {
+        val height = width / 2
+        val sun = CinemaOrbit.sunDirection(side)
+        val pixels = ByteArray(width * height * RGBA)
+        for (y in 0 until height) {
+            val latitude = QUARTER_TURN - HALF_TURN * (y + PIXEL_CENTER) / height
+            for (x in 0 until width) {
+                val normal = CinemaOrbit.surfacePoint(latitude, -HALF_TURN + FULL_TURN * (x + PIXEL_CENTER) / width)
+                val dark = 1 - smoothstep(TWILIGHT_START, TWILIGHT_END, normal.dot(sun))
+                pixels[(y * width + x) * RGBA + ALPHA] = (dark * NIGHT_SHADE * BYTE_MAX).toInt().toByte()
+            }
+        }
+        return pixels
+    }
+
     private fun smoothstep(low: Float, high: Float, value: Float): Float {
         val t = ((value - low) / (high - low)).coerceIn(0f, 1f)
         return t * t * (SMOOTHSTEP_CUBIC - 2 * t)
@@ -115,6 +135,9 @@ private const val ALPHA = 3
 private const val PIXEL_CENTER = 0.5
 private const val TWILIGHT_START = -0.25f
 private const val TWILIGHT_END = 0.2f
+
+/** How much of the room's light the night side keeps out: the city lights shine over it. */
+internal const val NIGHT_SHADE = 0.85f
 private const val EDGE_FALLOFF = 7
 private const val GLOW_GAIN = 1.4f
 private const val MIN_GLOW = 0.002f

@@ -71,15 +71,19 @@ internal fun CinemaEarth(frame: RoomFrame, dir: File, settings: CinemaOrbitSetti
         val loaded = ArrayList<Pair<GltfModelEntity, GltfModel>>()
         try {
             val ground = place(frame, parts.ground, "earth", center, loaded) ?: return@LaunchedEffect
+            place(frame, parts.shade, FIXED, center, loaded)
+            val lights = parts.lights?.let { place(frame, it, "lights", center, loaded) }
             val clouds = parts.clouds?.let { place(frame, it, "clouds", center, loaded) }
-            parts.air?.let { place(frame, it, "air", center, loaded) }
+            parts.air?.let { place(frame, it, FIXED, center, loaded) }
             var angle = 0.0
             var last = withFrameNanos { it }
             while (currentCoroutineContext().isActive) {
                 val now = withFrameNanos { it }
                 angle = CinemaOrbit.advance(angle, (now - last) / NANOS_PER_SECOND, current)
                 last = now
-                ground.setPose(Pose(center, CinemaOrbit.groundOrientation(angle).toQuaternion()))
+                val turned = Pose(center, CinemaOrbit.groundOrientation(angle).toQuaternion())
+                ground.setPose(turned)
+                lights?.setPose(turned)
                 clouds?.setPose(Pose(center, CinemaOrbit.cloudOrientation(angle).toQuaternion()))
             }
         } finally {
@@ -99,7 +103,7 @@ private suspend fun place(
     loaded: MutableList<Pair<GltfModelEntity, GltfModel>>,
 ): GltfModelEntity? {
     val model = loadGltfOrNull(frame.session, glb, name) ?: return null
-    val start = if (name == "air") Quaternion.Identity else CinemaOrbit.groundOrientation(0.0).toQuaternion()
+    val start = if (name == FIXED) Quaternion.Identity else CinemaOrbit.groundOrientation(0.0).toQuaternion()
     val entity = GltfModelEntity.create(frame.session, model, Pose(center, start), frame.entity)
     entity.setScale(EARTH_SCALE)
     loaded += entity to model
@@ -116,26 +120,35 @@ internal fun earthScale(domeRadius: Float): Float {
     return DOME_FILL * domeRadius / (CinemaOrbit.GLOBE_DISTANCE * sqrt(1f - air * air))
 }
 
-private class EarthParts(val ground: ByteArray, val clouds: ByteArray?, val air: ByteArray?)
+/**
+ * The globe's shells, inside out: the ground, the night's shade fixed to the sun, the city lights turning with the
+ * ground over it, the clouds and the air. SceneCore has no sun light or shader, so the shade darkens the night side and
+ * the lights, on their own shell, glow above it.
+ */
+private class EarthParts(
+    val ground: ByteArray,
+    val shade: ByteArray,
+    val lights: ByteArray?,
+    val clouds: ByteArray?,
+    val air: ByteArray?,
+)
 
 private fun earthParts(dir: File, side: CinemaEarthSide): EarthParts? {
     val ground = CinemaRoomFiles.earth(dir, GROUND).takeIf { it.isFile }?.readBytes() ?: return null
     val lights = CinemaRoomFiles.earth(dir, LIGHTS).takeIf { side == CinemaEarthSide.NIGHT && it.isFile }?.readBytes()
     val cover = CinemaRoomFiles.earth(dir, CLOUDS).takeIf { it.isFile }?.readBytes()
     val globe = sphereMesh(CinemaOrbit.globeRadius)
-    val groundGlb =
-        roomGlb(globe, RoomMaterial(base = GlbImage(ground, PNG), emissive = lights?.let { GlbImage(it, PNG) }))
+    val groundGlb = roomGlb(globe, RoomMaterial(base = GlbImage(ground, PNG)))
+    val gap = CinemaOrbit.cloudRadius - CinemaOrbit.globeRadius
+    val shade = rgbaPng(CinemaGlobe.nightShade(side), AIR_WIDTH)
+    val shadeGlb = glowShell(CinemaOrbit.globeRadius + gap / SHELL_STEPS, shade)
+    val lightsGlb = lights?.let(::lightsImage)?.let { glowShell(CinemaOrbit.globeRadius + gap * 2 / SHELL_STEPS, it) }
     val cloudsGlb =
         cover?.let(::cloudImage)?.let {
             roomGlb(sphereMesh(CinemaOrbit.cloudRadius), RoomMaterial(base = GlbImage(it, PNG), blend = true))
         }
-    val glow = CinemaGlobe.airGlow(side)
-    val airGlb =
-        roomGlb(
-            sphereMesh(CinemaOrbit.airRadius),
-            RoomMaterial(base = GlbImage(rgbaPng(glow, AIR_WIDTH), PNG), unlit = true, blend = true),
-        )
-    return EarthParts(groundGlb, cloudsGlb, airGlb)
+    val airGlb = glowShell(CinemaOrbit.airRadius, rgbaPng(CinemaGlobe.airGlow(side), AIR_WIDTH))
+    return EarthParts(groundGlb, shadeGlb, lightsGlb, cloudsGlb, airGlb)
 }
 
 private fun sphereMesh(radius: Float): TerrainMeshData {
@@ -156,6 +169,25 @@ private fun cloudImage(cover: ByteArray): ByteArray? {
     val clouds = Bitmap.createBitmap(pixels, gray.width, gray.height, Bitmap.Config.ARGB_8888)
     gray.recycle()
     return clouds.png()
+}
+
+/** An unlit, alpha-blended sphere of [radius] showing [png]. */
+private fun glowShell(radius: Float, png: ByteArray): ByteArray =
+    roomGlb(sphereMesh(radius), RoomMaterial(base = GlbImage(png, PNG), unlit = true, blend = true))
+
+/** The city lights as themselves, as opaque as they are bright, for alpha blending over the night's shade. */
+private fun lightsImage(lights: ByteArray): ByteArray? {
+    val image = BitmapFactory.decodeByteArray(lights, 0, lights.size) ?: return null
+    val pixels = IntArray(image.width * image.height)
+    image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
+    for (i in pixels.indices) {
+        val c = pixels[i]
+        val (red, green, blue) = Triple(Color.red(c), Color.green(c), Color.blue(c))
+        pixels[i] = Color.argb(maxOf(red, green, blue), red, green, blue)
+    }
+    val shown = Bitmap.createBitmap(pixels, image.width, image.height, Bitmap.Config.ARGB_8888)
+    image.recycle()
+    return shown.png()
 }
 
 /** RGBA rows [width] wide as a PNG. */
@@ -182,6 +214,10 @@ internal const val ROOM_DOME_RADIUS = 150f
 private const val DOME_FILL = 0.9f
 private val EARTH_SCALE = earthScale(ROOM_DOME_RADIUS)
 private const val GROUND = "ground"
+private const val FIXED = "fixed"
+
+/** The shade and the lights stand a third and two thirds of the way from the ground up to the clouds. */
+private const val SHELL_STEPS = 3f
 private const val LIGHTS = "lights"
 private const val CLOUDS = "clouds"
 private const val PNG = "image/png"
