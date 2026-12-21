@@ -38,7 +38,7 @@ import androidx.xr.scenecore.scene
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
 import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors.Companion.SEATED_EYE_HEIGHT
 import org.meshtastic.feature.xr.scene.mainExecutor
 import org.meshtastic.feature.xr.scene.releaseEntity
@@ -68,10 +68,10 @@ internal fun releaseRoomFrame(session: Session) {
 }
 
 /** The room frame's pose in the activity space now, for a room rendered from [eyeHeight] above its floor. */
-internal fun envInActivity(session: Session, eyeHeight: Float): RigidPose {
+internal fun envInActivity(session: Session, eyeHeight: Float, head: Pose? = headInPerception(session)): RigidPose {
     val activity = session.scene.activitySpace
     // The perception space's origin is the head where the session started; a tracked head is better.
-    val head = session.scene.perceptionSpace.transformPoseTo(headInPerception(session) ?: Pose.Identity, activity)
+    val head = session.scene.perceptionSpace.transformPoseTo(head ?: Pose.Identity, activity)
     return envFromHead(RigidPose(head.translation.toVec3(), head.rotation.toQuat()), eyeHeight)
 }
 
@@ -117,7 +117,9 @@ internal fun rememberRoomFrame(session: Session, appliedRoom: CinemaRoom?, recen
             value = appliedRoom?.let { roomAnchors(it) }?.eyeHeight ?: SEATED_EYE_HEIGHT
         }
     val placedTracked = remember(session, appliedRoom) { mutableStateOf(false) }
-    val trackedSamples = rememberTrackedSamples(session, appliedRoom) { placedTracked.value }
+    val fallbacks = remember(session, appliedRoom) { mutableIntStateOf(0) }
+    val trackedSamples =
+        rememberTrackedSamples(session, appliedRoom) { fallbacks.intValue.takeUnless { placedTracked.value } }
     DisposableEffect(session, appliedRoom, eyeHeight, recenter, trackedSamples) {
         val activity = session.scene.activitySpace
         val perception = session.scene.perceptionSpace
@@ -127,8 +129,11 @@ internal fun rememberRoomFrame(session: Session, appliedRoom: CinemaRoom?, recen
             roomLog.i { "Room frame on $cause: room ${appliedRoom?.name}, eye $eyeHeight" }
         }
         if (appliedRoom != null) trackHead(session)
-        placedTracked.value = appliedRoom != null && headInPerception(session) != null
-        val applied = envInActivity(session, eyeHeight)
+        // One head sample decides both the seat and whether it was tracked.
+        val head = headInPerception(session)
+        placedTracked.value = appliedRoom != null && head != null
+        if (appliedRoom != null && head == null) fallbacks.intValue++
+        val applied = envInActivity(session, eyeHeight, head)
         val inWorld = activity.transformPoseTo(applied.toPose(), perception)
         val moved = Runnable {
             val pose = perception.transformPoseTo(inWorld, activity)
@@ -142,23 +147,23 @@ internal fun rememberRoomFrame(session: Session, appliedRoom: CinemaRoom?, recen
 }
 
 /**
- * Counts each time head tracking resumes for [appliedRoom] on [session] until [placedTracked] says a tracked pose was
- * placed; stays 0 when tracking is refused or unsupported.
+ * Counts each time head tracking is live while [pendingSeat] names a fallback seat still waiting for a tracked one
+ * (null once a tracked pose was placed); stays 0 when tracking is refused or unsupported.
  */
 @Composable
-private fun rememberTrackedSamples(session: Session, appliedRoom: CinemaRoom?, placedTracked: () -> Boolean): Int {
-    val placed by rememberUpdatedState(placedTracked)
+private fun rememberTrackedSamples(session: Session, appliedRoom: CinemaRoom?, pendingSeat: () -> Int?): Int {
+    val pending by rememberUpdatedState(pendingSeat)
     val samples = remember(session, appliedRoom) { mutableIntStateOf(0) }
     LaunchedEffect(session, appliedRoom) {
         if (appliedRoom == null) return@LaunchedEffect
         trackHead(session)
         if (session.config.deviceTracking == DeviceTrackingMode.DISABLED) return@LaunchedEffect
-        // Watching the flag too means a fallback seat that clears it re-arms even if tracking never visibly paused.
-        combine(ArDevice.getInstance(session).state, snapshotFlow { placed() }) { device, done ->
-            device.trackingState == TrackingState.TRACKING && !done
+        // Keyed on the fallback count, so every fallback seat re-arms even when a tracking pause was conflated away.
+        combine(ArDevice.getInstance(session).state, snapshotFlow { pending() }) { device, seat ->
+            seat.takeIf { device.trackingState == TrackingState.TRACKING }
         }
             .distinctUntilChanged()
-            .filter { it }
+            .filterNotNull()
             .collect { samples.intValue++ }
     }
     return samples.intValue
