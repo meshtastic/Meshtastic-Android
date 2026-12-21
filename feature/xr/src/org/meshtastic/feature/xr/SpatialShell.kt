@@ -90,7 +90,7 @@ fun SpatialShell(inputs: SpatialShellInputs, modifier: Modifier = Modifier, cont
     Box(modifier.fillMaxSize()) {
         if (fullSpace.screenPanel == null) app()
         // Outside the Full Space branch, so its loaded rooms are kept for the return from Home Space.
-        val frame = session?.let { rememberRoomFrame(it, fullSpace.appliedRoom) }
+        val frame = session?.let { rememberRoomFrame(it, fullSpace.appliedRoom, spatial) }
         if (frame != null) {
             CinemaEnvironment(frame, rooms.getOrNull(roomIndex.intValue), fullSpace = spatial) {
                 fullSpace.appliedRoom = it

@@ -52,8 +52,7 @@ import org.meshtastic.feature.xr.scene.toVec3
  * The one entity the cinema room and its content hang from in room coordinates: seat on the floor at its origin, +Y up,
  * -Z toward the screen. [pose] is where it stands in the activity space, under the user's head since the room applied.
  */
-@Stable
-internal class RoomFrame(val session: Session, val entity: Entity, val pose: MutableState<RigidPose>)
+@Stable internal class RoomFrame(val session: Session, val entity: Entity, val pose: MutableState<RigidPose>)
 
 private var shownFrame: RoomFrame? = null
 
@@ -99,13 +98,16 @@ private fun activitySpace(session: Session) = session.scene.activitySpace
 private fun RigidPose.toPose(): Pose = scenePose(position, rotation)
 
 /**
- * The session's one [RoomFrame], released with the caller. It stands under the user's head each time [appliedRoom]
- * changes or the system or a debug hook recenters while a room is up, and stays fixed in the world when the activity
- * space's origin moves.
+ * The session's one [RoomFrame], released with the caller; in [fullSpace] it asks for head tracking. It stands under
+ * the user's head each time [appliedRoom] changes or the system or a debug hook recenters while a room is up, and stays
+ * fixed in the world when the activity space's origin moves.
  */
 @Composable
-internal fun rememberRoomFrame(session: Session, appliedRoom: CinemaRoom?): RoomFrame {
+internal fun rememberRoomFrame(session: Session, appliedRoom: CinemaRoom?, fullSpace: Boolean): RoomFrame {
     val spaceChanges = remember(session) { mutableIntStateOf(0) }
+    // A grant re-arms the tracked-pose watch, which turns tracking on and re-seats on its first pose.
+    val grants = remember(session) { mutableIntStateOf(0) }
+    if (fullSpace) HeadTrackingRequest { grants.intValue++ }
     val debugRecenters by XrDebugHooks.recenters.collectAsState()
     DisposableEffect(session, appliedRoom) {
         if (appliedRoom != null) session.scene.setSpaceChangedListener(mainExecutor) { spaceChanges.intValue++ }
@@ -124,12 +126,12 @@ internal fun rememberRoomFrame(session: Session, appliedRoom: CinemaRoom?): Room
             releaseEntity(frame.entity)
         }
     }
-    SeatFrame(frame, appliedRoom, spaceChanges.intValue + debugRecenters)
+    SeatFrame(frame, appliedRoom, spaceChanges.intValue + debugRecenters, grants.intValue)
     return frame
 }
 
 @Composable
-private fun SeatFrame(frame: RoomFrame, appliedRoom: CinemaRoom?, recenter: Int) {
+private fun SeatFrame(frame: RoomFrame, appliedRoom: CinemaRoom?, recenter: Int, grants: Int) {
     val session = frame.session
     val env = frame.pose
     val eyeHeight by
@@ -139,7 +141,7 @@ private fun SeatFrame(frame: RoomFrame, appliedRoom: CinemaRoom?, recenter: Int)
     val placedTracked = remember(session, appliedRoom) { mutableStateOf(false) }
     val fallbacks = remember(session, appliedRoom) { mutableIntStateOf(0) }
     val trackedSamples =
-        rememberTrackedSamples(session, appliedRoom) { fallbacks.intValue.takeUnless { placedTracked.value } }
+        rememberTrackedSamples(session, appliedRoom, grants) { fallbacks.intValue.takeUnless { placedTracked.value } }
     DisposableEffect(session, appliedRoom, eyeHeight, recenter, trackedSamples) {
         val activity = session.scene.activitySpace
         val perception = session.scene.perceptionSpace
@@ -167,13 +169,19 @@ private fun SeatFrame(frame: RoomFrame, appliedRoom: CinemaRoom?, recenter: Int)
 
 /**
  * Counts each time head tracking is live while [pendingSeat] names a fallback seat still waiting for a tracked one
- * (null once a tracked pose was placed); stays 0 when tracking is refused or unsupported.
+ * (null once a tracked pose was placed), re-armed by each head tracking [grants]; stays 0 while tracking is refused or
+ * unsupported.
  */
 @Composable
-private fun rememberTrackedSamples(session: Session, appliedRoom: CinemaRoom?, pendingSeat: () -> Int?): Int {
+private fun rememberTrackedSamples(
+    session: Session,
+    appliedRoom: CinemaRoom?,
+    grants: Int,
+    pendingSeat: () -> Int?,
+): Int {
     val pending by rememberUpdatedState(pendingSeat)
     val samples = remember(session, appliedRoom) { mutableIntStateOf(0) }
-    LaunchedEffect(session, appliedRoom) {
+    LaunchedEffect(session, appliedRoom, grants) {
         if (appliedRoom == null) return@LaunchedEffect
         trackHead(session)
         if (session.config.deviceTracking == DeviceTrackingMode.DISABLED) return@LaunchedEffect
