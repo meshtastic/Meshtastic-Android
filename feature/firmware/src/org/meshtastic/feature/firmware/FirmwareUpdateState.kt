@@ -263,10 +263,13 @@ internal sealed interface RadioUpdateStatus {
     /** [version] is a newer release or another build of the same one, or the radio's firmware is unknown. */
     data class Available(val version: String) : RadioUpdateStatus
 
+    /** The selected release is [version], older than the radio's firmware; installing it is a downgrade. */
+    data class Older(val version: String) : RadioUpdateStatus
+
     data object LocalFile : RadioUpdateStatus
 }
 
-/** Null while no release has loaded. A radio running a newer build than the selected release is up to date. */
+/** Null while no release has loaded. */
 internal fun radioUpdateStatus(
     currentVersion: String?,
     release: FirmwareRelease?,
@@ -288,10 +291,11 @@ private fun releaseStatus(current: String, release: FirmwareRelease): RadioUpdat
     if (!offeredVersion.isValid) return RadioUpdateStatus.Available(release.title)
     val order = DeviceVersion(current).compareTo(offeredVersion)
     val bothBuilt = current.count { it == '.' } >= BUILD_SEPARATORS && offered.count { it == '.' } >= BUILD_SEPARATORS
+    val offeredRelease = SEMVER_PREFIX.find(offered)?.value ?: offered
     return when {
-        order > 0 -> RadioUpdateStatus.UpToDate
+        order > 0 -> RadioUpdateStatus.Older(offeredRelease)
         order == 0 && (!bothBuilt || current.equals(offered, ignoreCase = true)) -> RadioUpdateStatus.UpToDate
         order == 0 -> RadioUpdateStatus.Available(offered)
-        else -> RadioUpdateStatus.Available(SEMVER_PREFIX.find(offered)?.value ?: offered)
+        else -> RadioUpdateStatus.Available(offeredRelease)
     }
 }

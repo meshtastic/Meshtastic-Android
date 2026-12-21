@@ -137,9 +137,13 @@ class FirmwareUpdateStateTest {
     }
 
     @Test
-    fun `a radio on the same build or a newer version is up to date`() {
+    fun `a radio on the same build is up to date`() {
         assertEquals(RadioUpdateStatus.UpToDate, status("2.7.15.567b8ea"))
-        assertEquals(RadioUpdateStatus.UpToDate, status("2.8.0.a1b2c3d"))
+    }
+
+    @Test
+    fun `a radio ahead of the selected release is told which older version it would install`() {
+        assertEquals(RadioUpdateStatus.Older("2.7.15"), status("2.8.0.a1b2c3d"))
     }
 
     @Test

@@ -155,6 +155,7 @@ import org.meshtastic.core.resources.firmware_update_update
 import org.meshtastic.core.resources.firmware_update_usb_bootloader_warning
 import org.meshtastic.core.resources.firmware_update_verification_failed
 import org.meshtastic.core.resources.firmware_update_version_available
+import org.meshtastic.core.resources.firmware_update_version_older
 import org.meshtastic.core.resources.firmware_update_wipe_ble_detail
 import org.meshtastic.core.resources.firmware_update_wipe_confirm_button
 import org.meshtastic.core.resources.firmware_update_wipe_confirm_title
@@ -1033,6 +1034,9 @@ internal fun DeviceInfoCard(
 
                         is RadioUpdateStatus.Available ->
                             stringResource(Res.string.firmware_update_version_available, status.version)
+
+                        is RadioUpdateStatus.Older ->
+                            stringResource(Res.string.firmware_update_version_older, status.version)
 
                         RadioUpdateStatus.LocalFile -> stringResource(Res.string.firmware_update_source_local)
                     },
