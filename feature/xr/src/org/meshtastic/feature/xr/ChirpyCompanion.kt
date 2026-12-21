@@ -53,8 +53,8 @@ import java.util.function.Consumer
 import kotlin.random.Random
 
 /**
- * Chirpy stands past the main panel's lower left corner in Full Space, idles, waves when Full Space opens, and reacts to
- * mesh events with his face and body clips. With animations removed only his expression changes.
+ * Chirpy stands past the main panel's lower left corner in Full Space, idles, waves when Full Space opens, and reacts
+ * to mesh events with his face and body clips. With animations removed only his expression changes.
  */
 @Composable
 internal fun ChirpyCompanion(unreadMessages: UnreadMessages?) {
