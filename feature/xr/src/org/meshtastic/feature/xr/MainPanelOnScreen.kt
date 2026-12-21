@@ -60,7 +60,11 @@ internal fun MainPanelOnScreen(session: Session, room: CinemaRoom?) {
         val scene = session.scene
         val panel = scene.mainPanelEntity
         val saved = Triple(panel.getPose(Space.ACTIVITY), panel.getScale(Space.ACTIVITY), panel.size)
-        scene.setSpaceChangedListener(mainExecutor) { spaceChanges.intValue++ }
+        var recommendedScale: Float? = null
+        scene.setSpaceChangedListener(mainExecutor) { event ->
+            recommendedScale = event.recommendedScale
+            spaceChanges.intValue++
+        }
         try {
             val screen = roomAnchors(shown)?.let(::screenPanelPose)?.takeUnless { seatBlocked(shown) }
             // Never resized: resizing the main panel recreates the activity, so it is scaled to fit.
@@ -80,7 +84,7 @@ internal fun MainPanelOnScreen(session: Session, room: CinemaRoom?) {
         } finally {
             scene.clearSpaceChangedListener()
             if (!panel.isDisposed) {
-                panel.setScale(saved.second, Space.ACTIVITY)
+                panel.setScale(recommendedScale ?: saved.second, Space.ACTIVITY)
                 panel.setPose(saved.first, Space.ACTIVITY)
             }
         }

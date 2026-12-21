@@ -32,6 +32,7 @@ import androidx.xr.runtime.math.Pose
 import androidx.xr.scenecore.Entity
 import androidx.xr.scenecore.scene
 import co.touchlab.kermit.Logger
+import kotlinx.coroutines.flow.first
 import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors.Companion.SEATED_EYE_HEIGHT
 import org.meshtastic.feature.xr.scene.mainExecutor
 import org.meshtastic.feature.xr.scene.releaseEntity
@@ -109,7 +110,15 @@ internal fun rememberRoomFrame(session: Session, appliedRoom: CinemaRoom?, recen
         produceState(SEATED_EYE_HEIGHT, appliedRoom) {
             value = appliedRoom?.let { roomAnchors(it) }?.eyeHeight ?: SEATED_EYE_HEIGHT
         }
-    DisposableEffect(session, appliedRoom, eyeHeight, recenter) {
+    val headTracked by
+        produceState(false, session, appliedRoom) {
+            if (appliedRoom == null) return@produceState
+            trackHead(session)
+            if (session.config.deviceTracking == DeviceTrackingMode.DISABLED) return@produceState
+            ArDevice.getInstance(session).state.first { it.trackingState == TrackingState.TRACKING }
+            value = true
+        }
+    DisposableEffect(session, appliedRoom, eyeHeight, recenter, headTracked) {
         val activity = session.scene.activitySpace
         val perception = session.scene.perceptionSpace
         fun place(pose: RigidPose, cause: String) {

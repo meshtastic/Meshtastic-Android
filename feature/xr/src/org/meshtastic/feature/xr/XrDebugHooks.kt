@@ -103,7 +103,9 @@ internal fun XrDebugHomeSpace(session: Session) {
 internal fun XrDebugFullSpace(state: FullSpaceState) {
     XrDebugIntents()
     LaunchedEffect(state) {
-        XrDebugHooks.fullSpace.value = false
+        XrDebugHooks.fullSpace.collect { if (it) XrDebugHooks.fullSpace.value = false }
+    }
+    LaunchedEffect(state) {
         XrDebugHooks.room.collect { name ->
             name ?: return@collect
             val index = debugRoomIndex(state.rooms.map { it.name }, name)
