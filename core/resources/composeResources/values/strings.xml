@@ -358,8 +358,8 @@
     <string name="config_files_discard">Discard unsaved changes?</string>
     <string name="config_files_empty">Not set</string>
     <string name="config_files_hidden">Hidden</string>
-    <string name="config_files_intro">Edit a Meshtastic .cfg file without changing your radio. Save opens the file picker to export your draft.</string>
-    <string name="config_files_invalid">Invalid or empty profile. Check the configuration and channels.</string>
+    <string name="config_files_intro">Open a JSON profile or a Meshtastic .cfg backup. Save exports a readable JSON file with all settings and leaves your radio unchanged.</string>
+    <string name="config_files_invalid">Invalid or empty profile. Check the JSON syntax, field values and channel settings.</string>
     <string name="config_files_key_size">Enter a 32-byte key in Base64.</string>
     <string name="config_files_limit">Up to %1$d UTF-8 bytes</string>
     <string name="config_files_new">New configuration</string>
@@ -371,11 +371,11 @@
     <string name="config_files_read">Could not read the file. Check access and try again.</string>
     <string name="config_files_remove">Remove %1$s from the draft?</string>
     <string name="config_files_save">Save configuration</string>
-    <string name="config_files_save_hint">Choose where to export the .cfg file. Saving leaves your radio unchanged.</string>
-    <string name="config_files_saved">Configuration exported</string>
-    <string name="config_files_secret">Profiles can contain private keys, passwords and location. Store them securely.</string>
+    <string name="config_files_save_hint">Save as a .json file. The file includes default values. A null value means the setting was absent from the profile.</string>
+    <string name="config_files_saved">JSON configuration exported</string>
+    <string name="config_files_secret">The JSON file is unencrypted and may contain private keys, passwords and location data. Store it securely.</string>
     <string name="config_files_set">Configured</string>
-    <string name="config_files_size">This file exceeds the 64 KiB profile limit.</string>
+    <string name="config_files_size">This file is too large. The limit is 512 KiB for JSON and 64 KiB for a binary profile.</string>
     <string name="config_files_unavailable">No device configuration available. Connect a radio and wait for it to finish syncing.</string>
     <string name="config_files_unsupported">This profile contains unsupported fields. Editing it could lose data.</string>
     <string name="config_files_write">Could not save the file. Check permissions and storage space, then try again.</string>

@@ -102,7 +102,7 @@ internal fun ProfileFilesScreen(modifier: Modifier = Modifier, viewModel: Profil
                 onEdit = viewModel::edit,
                 onSave = {
                     if (viewModel.prepareSave()) {
-                        safeCatching { saveFile("profile.cfg", "application/octet-stream") }
+                        safeCatching { saveFile("profile.json", "application/json") }
                             .onFailure { viewModel.pickerFailed() }
                     }
                 },

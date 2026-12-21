@@ -37,14 +37,26 @@ internal const val MAX_PROFILE_BYTES = 64 * 1024
 private const val CHANNELS = "channelUrl"
 private const val MAX_CHANNELS = 8
 
-/**
- * A .cfg is a binary DeviceProfile. Use the pinned serializers' names and descriptors for the in-memory form only,
- * including fields omitted from the wire because they have default values. Expand the channel URL so channel settings
- * can be edited without handling a URL containing keys.
- */
+internal class ProfileTooLargeException : IllegalArgumentException()
+
+/** The editor and JSON file expose channels as fields. The radio and legacy binary files use a channel URL. */
 internal class ProfileDocument private constructor(private val source: DeviceProfile, val initial: JsonObject) {
     companion object {
         fun empty(): ProfileDocument = ProfileDocument(DeviceProfile.Builder().build(), JsonObject(emptyMap()))
+
+        fun read(bytes: ByteArray): ProfileDocument {
+            if (bytes.size > MAX_JSON_BYTES) throw ProfileTooLargeException()
+            val start = bytes.indexOfFirst { !it.toInt().toChar().isWhitespace() }
+            val json = start >= 0 && bytes[start] == '{'.code.toByte()
+            if (!json && !bytes.hasUtf8Bom()) {
+                if (bytes.size > MAX_PROFILE_BYTES) throw ProfileTooLargeException()
+                return open(DeviceProfile.ADAPTER.decode(bytes))
+            }
+            val text = bytes.decodeToString(throwOnInvalidSequence = true).removePrefix("\uFEFF")
+            val fields = readProfileJson(text)
+            val profile = empty().checkedProfile(fields)
+            return ProfileDocument(profile, fields)
+        }
 
         fun open(profile: DeviceProfile): ProfileDocument {
             val fields = Json.encodeToJsonElement(DeviceProfileSerializer, profile).jsonObject
@@ -69,7 +81,7 @@ internal class ProfileDocument private constructor(private val source: DevicePro
         return edited.newBuilder().also { it.channel_url = url }.build()
     }
 
-    fun encode(draft: JsonObject): ByteArray {
+    private fun checkedProfile(draft: JsonObject): DeviceProfile {
         require(draft.isNotEmpty())
         val edited = profile(draft)
         edited.channel_url?.let { url ->
@@ -77,8 +89,21 @@ internal class ProfileDocument private constructor(private val source: DevicePro
             require(channels.settings.size in 1..MAX_CHANNELS)
             channels.toChannelReplacementPlan(emptyList(), edited.config?.lora, requirePrimary = true)
         }
-        return edited.encode().also { require(it.size in 1..MAX_PROFILE_BYTES) }
+        val size = DeviceProfile.ADAPTER.encodedSize(edited)
+        require(size > 0)
+        if (size > MAX_PROFILE_BYTES) throw ProfileTooLargeException()
+        return edited
     }
+
+    fun encode(draft: JsonObject): ByteArray {
+        checkedProfile(draft)
+        return draft.toProfileJson()
+    }
+}
+
+private fun ByteArray.hasUtf8Bom(): Boolean {
+    val bom = "\uFEFF".encodeToByteArray()
+    return size >= bom.size && bom.indices.all { this[it] == bom[it] }
 }
 
 /** A path uses serializer element names for messages and decimal indices for repeated fields. */

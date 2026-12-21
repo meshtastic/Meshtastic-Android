@@ -21,7 +21,13 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.model.util.getChannelUrl
 import org.meshtastic.core.model.util.toChannelSet
@@ -49,7 +55,7 @@ class ProfileFilesViewModelTest {
     private val radio = FakeRadioConfigRepository()
     private val editor = ProfileFilesViewModel(files, radio)
     private val source = CommonUri.parse("file:///original.cfg")
-    private val target = CommonUri.parse("file:///copy.cfg")
+    private val target = CommonUri.parse("file:///copy.json")
     private val profile =
         DeviceProfile.Builder()
             .apply {
@@ -105,7 +111,10 @@ class ProfileFilesViewModelTest {
         editor.save(target)
         assertEquals(listOf(source, target), files.writtenUris)
         assertContentEquals(profile.encode(), files.readBytes(source))
-        val saved = DeviceProfile.ADAPTER.decode(files.readBytes(target))
+        assertFalse(editor.draft().dirty)
+        editor.close()
+        editor.importFile(target)
+        val saved = editor.draft().let { it.document.profile(it.fields) }
         assertEquals(4, saved.config?.lora?.hop_limit)
         assertEquals(false, saved.module_config?.mqtt?.enabled)
         val channels = CommonUri.parse(assertNotNull(saved.channel_url)).toChannelSet()
@@ -115,6 +124,84 @@ class ProfileFilesViewModelTest {
         assertEquals(profile.canned_messages, saved.canned_messages)
         assertEquals(false, saved.is_licensed)
         assertFalse(editor.draft().dirty)
+        assertEquals(null, saved.fixed_position)
+        assertEquals(null, saved.config?.network)
+        assertEquals(2, files.writes)
+    }
+
+    @Test
+    fun exportIncludesDefaultsExpandedChannelsAndAbsentSections() = runTest(dispatcher) {
+        editor.fromDevice()
+        assertTrue(editor.prepareSave())
+        editor.save(target)
+        val json = files.readBytes(target).decodeToString()
+        assertTrue(json.startsWith("{\n"))
+        val fields = Json.parseToJsonElement(json).jsonObject
+        val lora = fields.getValue("config").jsonObject.getValue("lora").jsonObject
+        assertEquals(JsonPrimitive(2), lora["hopLimit"])
+        assertEquals(JsonPrimitive(false), lora["usePreset"])
+        assertEquals(JsonPrimitive(0), lora["txPower"])
+        assertEquals(JsonPrimitive("UNSET"), lora["region"])
+        assertTrue(lora.getValue("ignoreIncoming").jsonArray.isEmpty())
+        val channels = fields.getValue("channels").jsonObject
+        assertEquals(lora, channels["loraConfig"])
+        val channel = channels.getValue("settings").jsonArray.single().jsonObject
+        assertEquals(JsonPrimitive(false), channel["uplinkEnabled"])
+        assertEquals(JsonNull, fields.getValue("fixedPosition").jsonObject["latitudeI"])
+        assertEquals(JsonNull, fields.getValue("config").jsonObject.getValue("network").jsonObject["wifiEnabled"])
+        assertEquals(JsonPrimitive(false), fields["isLicensed"])
+        assertEquals(JsonNull, fields["isUnmessagable"])
+    }
+
+    @Test
+    fun everyRadioAndModuleSectionRoundTripsWithItsDefaults() {
+        fun emptySections(group: ProfileField): JsonObject = buildJsonObject {
+            for (child in group.children().filter { it.isGroup && !it.isList }) {
+                put(child.name, emptySections(child))
+            }
+        }
+
+        val root = ProfileField()
+        val groups = root.children().filter { it.name in setOf("config", "moduleConfig", "fixedPosition") }
+        val input = buildJsonObject { groups.forEach { put(it.name, emptySections(it)) } }
+        val original = ProfileDocument.empty().profile(input)
+        val document = ProfileDocument.open(original)
+        val exported = document.encode(document.initial)
+        val loaded = ProfileDocument.read(exported)
+        assertEquals(original, loaded.profile(loaded.initial))
+        assertContentEquals(exported, loaded.encode(loaded.initial))
+    }
+
+    @Test
+    fun editedJsonWithBomIsReopenedWithoutWriting() = runTest(dispatcher) {
+        val text = """{"shortName":"AB","config":{"bluetooth":{"fixedPin":1234},"lora":{"hopLimit":5}}}"""
+        files.write(target) { it.writeUtf8("\uFEFF  " + text) }
+        editor.importFile(target)
+        assertEquals("001234", editor.field("config", "bluetooth", "fixedPin").text)
+        assertEquals("5", editor.field("config", "lora", "hopLimit").text)
+        assertFalse(editor.draft().dirty)
+        assertEquals(1, files.writes)
+    }
+
+    @Test
+    fun brokenJsonCannotOpenOrOverwriteAProfile() = runTest(dispatcher) {
+        val invalid =
+            listOf(
+                "{",
+                "{}",
+                """{"longName":1}""",
+                """{"unknown":null}""",
+                """{"config":{"lora":{"hopLimit":8}}}""",
+                """{"config":{"device":{"role":"UNKNOWN_ROLE"}}}""",
+            )
+        for (text in invalid) {
+            files.write(target) { it.writeUtf8(text) }
+            editor.importFile(target)
+            assertEquals(null, editor.state.value.draft)
+            assertNotNull(editor.state.value.notice)
+            assertFalse(editor.prepareSave())
+        }
+        assertEquals(invalid.size, files.writes)
     }
 
     @Test
@@ -179,6 +266,9 @@ class ProfileFilesViewModelTest {
             assertEquals(null, editor.state.value.draft)
             assertNotNull(editor.state.value.notice)
         }
+        assertEquals(ProfileNotice.TOO_LARGE, editor.state.value.notice)
+        files.write(target) { it.writeUtf8("{").write(ByteArray(MAX_JSON_BYTES)) }
+        editor.importFile(target)
         assertEquals(ProfileNotice.TOO_LARGE, editor.state.value.notice)
     }
 

@@ -33,7 +33,6 @@ import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.repository.FileService
 import org.meshtastic.core.repository.RadioConfigRepository
-import org.meshtastic.proto.DeviceProfile
 
 private const val PROFILE_TIMEOUT_MS = 10_000L
 
@@ -86,7 +85,7 @@ class ProfileFilesViewModel(private val files: FileService, private val radio: R
 
     internal fun importFile(uri: CommonUri) = load {
         var bytes: ByteArray? = null
-        val limit = MAX_PROFILE_BYTES + 1L
+        val limit = MAX_JSON_BYTES + 1L
         val read =
             files.readAtMost(uri, limit) { source ->
                 if (!source.request(limit)) bytes = source.readByteArray()
@@ -95,7 +94,7 @@ class ProfileFilesViewModel(private val files: FileService, private val radio: R
         when {
             !read -> ProfileState(notice = ProfileNotice.READ_FAILED)
             data == null -> ProfileState(notice = ProfileNotice.TOO_LARGE)
-            else -> open(DeviceProfile.ADAPTER.decode(data))
+            else -> open { ProfileDocument.read(data) }
         }
     }
 
@@ -109,11 +108,17 @@ class ProfileFilesViewModel(private val files: FileService, private val radio: R
                         it.config?.lora != null
                 }
             }
-        if (profile == null) ProfileState(notice = ProfileNotice.UNAVAILABLE) else open(profile)
+        if (profile == null) {
+            ProfileState(notice = ProfileNotice.UNAVAILABLE)
+        } else {
+            open { ProfileDocument.open(profile) }
+        }
     }
 
-    private fun open(profile: DeviceProfile): ProfileState = try {
-        ProfileState(draft = ProfileDraft(ProfileDocument.open(profile)))
+    private fun open(document: () -> ProfileDocument): ProfileState = try {
+        ProfileState(draft = ProfileDraft(document()))
+    } catch (_: ProfileTooLargeException) {
+        ProfileState(notice = ProfileNotice.TOO_LARGE)
     } catch (_: IllegalStateException) {
         ProfileState(notice = ProfileNotice.UNSUPPORTED)
     }
@@ -146,8 +151,15 @@ class ProfileFilesViewModel(private val files: FileService, private val radio: R
 
     internal fun prepareSave(): Boolean {
         val current = state.value.takeUnless { it.busy }?.draft ?: return false
-        pendingExport = safeCatching { current.document.encode(current.fields) }.getOrNull()
-        mutableState.value = ProfileState(current, notice = if (pendingExport == null) ProfileNotice.INVALID else null)
+        val result = safeCatching { current.document.encode(current.fields) }
+        pendingExport = result.getOrNull()
+        val notice =
+            when (result.exceptionOrNull()) {
+                null -> null
+                is ProfileTooLargeException -> ProfileNotice.TOO_LARGE
+                else -> ProfileNotice.INVALID
+            }
+        mutableState.value = ProfileState(current, notice = notice)
         return pendingExport != null
     }
 
