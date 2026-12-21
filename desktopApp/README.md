@@ -27,6 +27,14 @@ scripts/package-desktop.sh <version> <platform-id> <executable-jar> <out-dir>
 
 The packaged app sets no `-Xmx`, so the JVM's default maximum heap applies, a quarter of the machine's RAM; a fixed cap above physical RAM would let the heap outgrow a small board.
 
+### Portable Windows build
+
+Run `py scripts\build-windows.py` from the repository root in PowerShell. Launch
+`build\Windows\Meshtastic Desktop\Meshtastic Desktop.exe`. Keep the adjacent `app` and
+`runtime` folders with the executable. Quit the app from the system tray before rebuilding.
+Later builds update the application JAR in place. To refresh the launcher or bundled runtime,
+move the existing app folder out of `build\Windows` before rebuilding.
+
 ## Distribution
 
 Releases ship the installers on [GitHub Releases](https://github.com/meshtastic/Meshtastic-Android/releases). The [Flathub](https://flathub.org/apps/org.meshtastic.MeshtasticDesktop) listing builds from a Gradle manifest and is not updated from Toolchain releases (`RELEASE_PROCESS.md` → Flatpak). `RELEASE_PROCESS.md` covers signing and the store workflows.
