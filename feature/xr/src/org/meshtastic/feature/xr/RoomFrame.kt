@@ -38,7 +38,6 @@ import co.touchlab.kermit.Logger
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.takeWhile
 import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors.Companion.SEATED_EYE_HEIGHT
 import org.meshtastic.feature.xr.scene.mainExecutor
 import org.meshtastic.feature.xr.scene.releaseEntity
@@ -127,7 +126,7 @@ internal fun rememberRoomFrame(session: Session, appliedRoom: CinemaRoom?, recen
             roomLog.i { "Room frame on $cause: room ${appliedRoom?.name}, eye $eyeHeight" }
         }
         if (appliedRoom != null) trackHead(session)
-        if (appliedRoom != null && headInPerception(session) != null) placedTracked.value = true
+        placedTracked.value = appliedRoom != null && headInPerception(session) != null
         val applied = envInActivity(session, eyeHeight)
         val inWorld = activity.transformPoseTo(applied.toPose(), perception)
         val moved = Runnable {
@@ -158,7 +157,7 @@ private fun rememberTrackedSamples(session: Session, appliedRoom: CinemaRoom?, p
             .map { it.trackingState == TrackingState.TRACKING }
             .distinctUntilChanged()
             .filter { it }
-            .takeWhile { !placed() }
+            .filter { !placed() }
             .collect { samples.intValue++ }
     }
     return samples.intValue
