@@ -52,6 +52,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import org.meshtastic.core.cinema.catalog.CinemaCatalog
+import org.meshtastic.core.cinema.catalog.CinemaDownload
+import org.meshtastic.core.cinema.catalog.CinemaDownloadFailure
+import org.meshtastic.core.cinema.catalog.CinemaRoomPlan
 import org.meshtastic.core.common.util.formatByteSize
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.close
@@ -80,10 +84,6 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Refresh
 import org.meshtastic.core.ui.icon.SystemUpdate
 import org.meshtastic.core.ui.util.LocalDialogHost
-import org.meshtastic.feature.cinema.catalog.CinemaCatalog
-import org.meshtastic.feature.cinema.catalog.CinemaDownload
-import org.meshtastic.feature.cinema.catalog.CinemaDownloadFailure
-import org.meshtastic.feature.cinema.catalog.CinemaRoomPlan
 import org.meshtastic.feature.xr.di.rememberXrAccessors
 
 /** The cinema rooms to show, download, update or delete. Reads the manifest each time it opens. */

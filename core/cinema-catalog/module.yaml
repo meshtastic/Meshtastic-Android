@@ -27,7 +27,7 @@ settings:
   kotlin:
     serialization: enabled
   android:
-    namespace: org.meshtastic.feature.cinemacatalog
+    namespace: org.meshtastic.core.cinemacatalog
     minSdk: 26
     compileSdk:
       apiLevel: 37

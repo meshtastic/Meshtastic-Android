@@ -31,8 +31,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import okio.ByteString.Companion.encodeUtf8
-import org.meshtastic.feature.cinema.catalog.CINEMA_MANIFEST_URL
-import org.meshtastic.feature.cinema.catalog.CinemaRoomPlan
+import org.meshtastic.core.cinema.catalog.CINEMA_MANIFEST_URL
+import org.meshtastic.core.cinema.catalog.CinemaRoomPlan
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.AfterTest

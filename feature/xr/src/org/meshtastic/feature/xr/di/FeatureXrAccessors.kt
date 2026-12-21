@@ -20,11 +20,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesTo
+import org.meshtastic.core.cinema.catalog.CinemaCatalog
 import org.meshtastic.core.common.di.ApplicationCoroutineScope
 import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.repository.SpatialAnchorPrefs
-import org.meshtastic.feature.cinema.catalog.CinemaCatalog
 import org.meshtastic.feature.xr.CinemaBoardsSource
 import org.meshtastic.feature.xr.CinemaModelStand
 import org.meshtastic.feature.xr.CinemaOrbitChoice

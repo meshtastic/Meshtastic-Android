@@ -17,6 +17,9 @@
 package org.meshtastic.feature.xr
 
 import org.jetbrains.compose.resources.StringResource
+import org.meshtastic.core.cinema.catalog.CinemaDownload
+import org.meshtastic.core.cinema.catalog.CinemaRoomPlan
+import org.meshtastic.core.cinema.catalog.CinemaRoomState
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.xr_cinema_room_castle_gray
 import org.meshtastic.core.resources.xr_cinema_room_castle_pink
@@ -27,9 +30,6 @@ import org.meshtastic.core.resources.xr_cinema_room_lighthouse
 import org.meshtastic.core.resources.xr_cinema_room_sar_tent
 import org.meshtastic.core.resources.xr_cinema_room_sky_deck
 import org.meshtastic.core.resources.xr_cinema_room_space_station
-import org.meshtastic.feature.cinema.catalog.CinemaDownload
-import org.meshtastic.feature.cinema.catalog.CinemaRoomPlan
-import org.meshtastic.feature.cinema.catalog.CinemaRoomState
 
 /**
  * A room the picker lists: its copy on disk, if there is one, and the catalog's word on it, if the manifest names it.

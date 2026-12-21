@@ -13,6 +13,7 @@ repositories:
     url: https://repo.maven.apache.org/maven2
 
 dependencies:
+  - //core/cinema-catalog: exported
   - //core/model
   - //core/navigation
   - //core/common
@@ -21,7 +22,6 @@ dependencies:
   - //core/repository
   - //core/resources
   - //core/ui
-  - //feature/cinema-catalog: exported
   - //feature/map-terrain
   - $libs.androidx.activity.compose
   - $libs.kermit

@@ -16,12 +16,12 @@
  */
 package org.meshtastic.feature.xr
 
-import org.meshtastic.feature.cinema.catalog.CinemaDownload
-import org.meshtastic.feature.cinema.catalog.CinemaFile
-import org.meshtastic.feature.cinema.catalog.CinemaRoomEntry
-import org.meshtastic.feature.cinema.catalog.CinemaRoomFiles
-import org.meshtastic.feature.cinema.catalog.CinemaRoomPlan
-import org.meshtastic.feature.cinema.catalog.CinemaRoomState
+import org.meshtastic.core.cinema.catalog.CinemaDownload
+import org.meshtastic.core.cinema.catalog.CinemaFile
+import org.meshtastic.core.cinema.catalog.CinemaRoomEntry
+import org.meshtastic.core.cinema.catalog.CinemaRoomFiles
+import org.meshtastic.core.cinema.catalog.CinemaRoomPlan
+import org.meshtastic.core.cinema.catalog.CinemaRoomState
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals

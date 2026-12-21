@@ -29,10 +29,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import okio.FileSystem
 import okio.Path.Companion.toOkioPath
+import org.meshtastic.core.cinema.catalog.CINEMA_MANIFEST_URL
+import org.meshtastic.core.cinema.catalog.CinemaCatalog
+import org.meshtastic.core.cinema.catalog.CinemaRoomDisk
 import org.meshtastic.core.common.util.ioDispatcher
-import org.meshtastic.feature.cinema.catalog.CINEMA_MANIFEST_URL
-import org.meshtastic.feature.cinema.catalog.CinemaCatalog
-import org.meshtastic.feature.cinema.catalog.CinemaRoomDisk
 import org.meshtastic.feature.xr.di.rememberXrAccessors
 import java.io.File
 

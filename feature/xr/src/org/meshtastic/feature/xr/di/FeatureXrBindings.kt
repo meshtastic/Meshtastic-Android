@@ -23,8 +23,8 @@ import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import io.ktor.client.HttpClient
+import org.meshtastic.core.cinema.catalog.CinemaCatalog
 import org.meshtastic.core.common.di.ApplicationCoroutineScope
-import org.meshtastic.feature.cinema.catalog.CinemaCatalog
 import org.meshtastic.feature.xr.cinemaCatalog
 import org.meshtastic.feature.xr.cinemaDir
 

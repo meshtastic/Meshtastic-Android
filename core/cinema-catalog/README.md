@@ -1,4 +1,4 @@
-# `:feature:cinema-catalog`
+# `:core:cinema-catalog`
 
 ## Overview
 
