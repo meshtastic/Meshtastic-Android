@@ -39,7 +39,14 @@ class ChirpyClipsTest {
     @Test
     fun `Chirpy stands past the left edge of a one meter panel`() {
         // Half of 1.0 m plus 0.12 m clearance, to the left.
-        assertEquals(-0.62f, chirpyPerch(1.0f).x, 1e-6f)
-        assertEquals(-0.92f, chirpyPerch(1.6f).x, 1e-6f)
+        assertEquals(-0.62f, chirpyPerch(1.0f, 0.6f).x, 1e-6f)
+        assertEquals(-0.92f, chirpyPerch(1.6f, 1.0f).x, 1e-6f)
+    }
+
+    @Test
+    fun `Chirpy stands on the panel's bottom edge whatever its height`() {
+        // Half the panel's height below its center: the edge the screen anchor keeps clear of the sill.
+        assertEquals(-0.3f, chirpyPerch(1.0f, 0.6f).y, 1e-6f)
+        assertEquals(-0.5f, chirpyPerch(1.6f, 1.0f).y, 1e-6f)
     }
 }

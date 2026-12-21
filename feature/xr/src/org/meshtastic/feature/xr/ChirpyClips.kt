@@ -26,9 +26,16 @@ internal fun chirpyClip(event: ChirpyEvent, available: Collection<String>): Stri
     return wanted.firstOrNull { it in available }
 }
 
-/** Where Chirpy's feet stand in the main panel's space: past its left edge by [CHIRPY_CLEARANCE_M], below center. */
-internal fun chirpyPerch(panelWidthMeters: Float): ChirpyPerch =
-    ChirpyPerch(x = -(panelWidthMeters / 2f + CHIRPY_CLEARANCE_M), y = CHIRPY_DROP_M, z = CHIRPY_FORWARD_M)
+/**
+ * Where Chirpy's feet stand in the main panel's space: past its left edge by [CHIRPY_CLEARANCE_M], level with its
+ * bottom edge. A room's screen anchor keeps that edge in sight of the seat, so a sill or railing below it never hides
+ * him.
+ */
+internal fun chirpyPerch(panelWidthMeters: Float, panelHeightMeters: Float): ChirpyPerch = ChirpyPerch(
+    x = -(panelWidthMeters / 2f + CHIRPY_CLEARANCE_M),
+    y = -panelHeightMeters / 2f,
+    z = CHIRPY_FORWARD_M,
+)
 
 /** A position in meters. */
 internal data class ChirpyPerch(val x: Float, val y: Float, val z: Float)
@@ -43,5 +50,4 @@ internal const val CHIRPY_IDLE = "idle"
 internal const val CHIRPY_WAVE = "wave"
 internal const val CHIRPY_HOP = "hop"
 internal const val CHIRPY_CLEARANCE_M = 0.12f
-internal const val CHIRPY_DROP_M = -0.3f
 internal const val CHIRPY_FORWARD_M = 0.05f
