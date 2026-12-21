@@ -29,6 +29,8 @@ Things that trip up first-time contributors — check these before requesting re
 Keep the last 5–8 entries and trim older ones from the bottom.
 -->
 
+**December 2026** — [Codebase](developer/codebase) — Run `py scripts\build-windows.py` to build or update the portable desktop app in `build\Windows`.
+
 **December 2026** — [Codebase](developer/codebase) — The build is the Kotlin Toolchain (`./kotlin`): modules are listed in `project.yaml` with a `module.yaml` each, source trees are `src` and `src@<platform>`, and the two Android apps are `apps/android-foss` and `apps/android-google`.
 
 **November 2026** — [Persistence](developer/persistence) — A file database serves reads from Room's reader pool, and `MeshLog` has indexes for its per-node and per-type queries (schema version 68).
@@ -42,18 +44,6 @@ Keep the last 5–8 entries and trim older ones from the bottom.
 **September 2026** — [Navigation & Deep Links](developer/navigation-and-deep-links) — Deep links route through Navigation 3's `UriDeepLinkMatcher` instead of a hand-rolled `when` block.
 
 **September 2026** — [Measurement & Formatting](developer/measurement) — `NumberFormatter.format` follows the OS locale; `formatInvariant` is the fixed-dot one for payloads another system parses.
-
-**September 2026** — [Documentation Style](developer/documentation-style) — Section 11 of the Meshtastic design standards is now the style guide for `docs/en/`; this page keeps only the repository mechanics, the in-app renderer's admonition form, and the prose rules the standards leave open.
-
-**August 2026** — [Documentation Style](developer/documentation-style) — New page: the house style guide for `docs/en/` prose, with rule IDs, a project word list, and the reasoning behind each convention.
-
-**August 2026** — Map tile sources are one shared catalogue in `feature/map` (`MapTileCatalogue`, `RasterTileSpec`), so both flavors draw the same raster base maps and overlays from one definition.
-
-**August 2026** — Both maps draw an imported feature's own icon and drape a KMZ `GroundOverlay` image at its `LatLonBox` (rotation included) — MapLibre via an `ImageSource` quad, Google via `GroundOverlayOptions` (#3786).
-
-**August 2026** — Offline map-pack downloads are gated on `offlineMapsSupported`, since the MapLibre offline API compiles on Desktop but silently downloads nothing there.
-
-**August 2026** — New module `feature/map-maplibre`: the FOSS flavor and Desktop now render every map surface (main map, node track, traceroute, discovery, inline mini-map) through `maplibre-compose` from one multiplatform module, and `osmdroid` is gone. The shared rules both renderers must agree on live in `feature/map` policy classes.
 
 <!-- DEV_WHATS_NEW_END -->
 

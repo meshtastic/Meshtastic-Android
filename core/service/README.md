@@ -2,7 +2,7 @@
 
 ## Overview
 
-**Targets:** Android · JVM (Desktop) · iOS
+**Targets:** Android · JVM (Desktop) · iOS simulator · Kotlin/Wasm
 
 The `:core:service` module runs the mesh service: the shared orchestrator that wires the mesh service graph, the controllers that send commands to the node, and the Android foreground service and its notifications, workers and receivers.
 
@@ -23,6 +23,11 @@ The in-process `RadioController` composition root (Desktop, iOS, and single-proc
 ### 5. Platform pieces
 `src@android` holds the notifications (`MeshNotificationManagerImpl`, `NotificationChannels`, and `NotificationChannelSpec`, which defines every channel with its group and importance; once a channel exists the app cannot raise its importance or change its sound, and the user can change both, so an importance there never drops below what an earlier release created), WorkManager workers (`SendMessageWorker`, `MeshLogCleanupWorker`), the `WorkManagerMessageQueue` and `AndroidMeshWorkerManager` that schedule them, `BootCompleteReceiver`, conversation shortcuts, `BootCompleteHandler`, and the encrypted stores for security-key backups and the lockdown passphrase. The rest of the logic the receivers, `ConversationActionService` and the workers delegate to (`LiveUpdateStopHandler`, `ConversationActionHandler`, `SendQueuedMessage`, `MeshLogCleanup.runAsWork`) is in the common `src`. `src@jvm` holds the Desktop equivalents of the file, location and key stores.
 
+### 6. File exports
+
+On desktop, `JvmFileService.write` writes to a temporary file in the destination directory
+and closes the stream before atomically replacing the destination. If writing fails, the
+original stays intact. The browser host supplies its own `WebFileService` in `webApp`.
 
 ## Dependency Graph
 

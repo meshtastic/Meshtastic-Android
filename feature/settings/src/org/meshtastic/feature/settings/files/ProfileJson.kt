@@ -109,7 +109,7 @@ internal fun readProfileJson(text: String): JsonObject {
     return fields
 }
 
-/** Null leaves in an absent section must never cause that section to be installed with zero settings. */
+/** Drop null fields and empty groups so reopening a partial profile preserves which sections were absent. */
 private fun ProfileField.readObject(input: JsonObject): JsonObject = buildJsonObject {
     val schema = children().associateBy { it.jsonName }
     for ((key, item) in input) {

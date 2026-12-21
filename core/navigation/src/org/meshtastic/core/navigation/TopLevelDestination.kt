@@ -27,10 +27,8 @@ import org.meshtastic.core.resources.messages
 import org.meshtastic.core.resources.nodes
 
 /**
- * Shared top-level destinations for the application shell.
- *
- * Defines the canonical set of destinations and their corresponding labels and routes, ensuring parity between Android
- * and Desktop navigation shells.
+ * The shared shell uses declaration order for its tabs. Each route owns a separate navigation stack, including
+ * [Settings] and [ConfigFiles] even though both belong to the settings graph.
  */
 enum class TopLevelDestination(val label: StringResource, val route: Route) {
     Messages(Res.string.messages, ContactsRoute.Contacts),

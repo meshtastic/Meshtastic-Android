@@ -74,9 +74,16 @@ If you encounter any problems or have questions, [ask us on the discord](https:/
 
 **Meshtastic Desktop** installers (macOS DMG, Windows MSI/EXE, Linux DEB/RPM/AppImage) are available from [GitHub Releases](https://github.com/meshtastic/Meshtastic-Android/releases). A Flatpak is available on [Flathub](https://flathub.org/apps/org.meshtastic.MeshtasticDesktop) (packaging repo: [flathub/org.meshtastic.MeshtasticDesktop](https://github.com/flathub/org.meshtastic.MeshtasticDesktop)).
 
+To build this checkout on Windows, run `py scripts\build-windows.py` from the repository root.
+The [portable Windows build](desktopApp/README.md#portable-windows-build) includes the Java runtime.
+
 ## Documentation
 
 The user and developer guides live in [`docs/en`](docs/en) and ship in the app's docs browser. A weekly workflow in [meshtastic/meshtastic](https://github.com/meshtastic/meshtastic) publishes them from the latest production release to [meshtastic.org/docs/software/android](https://meshtastic.org/docs/software/android/). [`docs/README.md`](docs/README.md) covers writing and translating them.
+
+The [Config files tab](docs/en/user/settings-module-admin.md#edit-a-configuration-file) opens a binary
+`.cfg` backup or a JSON profile for offline editing. **Save** writes a readable `.json` file and leaves
+the radio unchanged. Use **Settings → Backup & Restore** to export or restore a binary `.cfg` backup.
 
 ## Architecture
 
@@ -127,7 +134,7 @@ Most modules have their own README with details on their responsibilities, API s
 | [feature/map-terrain](feature/map-terrain/README.md) | Offline terrain math (Terrarium decode, hillshade, contours) shared by both map stacks |
 | [feature/coverage](feature/coverage/README.md) | Site Planner coverage computed in-process with ITU-R P.1812 (`kp1812`) |
 | [feature/node](feature/node/README.md) | Node detail UI feature |
-| [feature/settings](feature/settings/README.md) | Settings UI feature |
+| [feature/settings](feature/settings/README.md) | App and radio settings, device backups and the offline profile editor |
 | [feature/firmware](feature/firmware/README.md) | Firmware update UI feature |
 | [feature/intro](feature/intro/README.md) | Onboarding / intro UI feature |
 | [feature/wifi-provision](feature/wifi-provision/README.md) | Wi-Fi provisioning UI feature |
@@ -150,7 +157,7 @@ The app includes a built-in local TAK server, turned on with **Enable Local TAK 
 > [!WARNING]
 > Debug and release builds install side by side to ease development, but don't run both at once — force-quit the one you are not using.
 
-Follow the [developer guide](docs/en/developer.md) to set up your environment. Android builds need an Android SDK with `ANDROID_HOME` set; the `./kotlin` wrapper provisions its own JDK. The build is the Kotlin Toolchain: `./kotlin build -m android-foss` builds the FOSS app, `./kotlin build -m android-google` the Play app and `./kotlin run -m desktopApp` the desktop app; `./kotlin test` runs the tests and `./kotlin check detekt lint` the lint gate (`CONTRIBUTING.md`).
+Follow the [developer guide](docs/en/developer.md) to set up your environment. Android builds need an Android SDK with `ANDROID_HOME` set. The Kotlin Toolchain wrapper provisions its own JDK. Run `./kotlin build -m android-foss` for the FOSS app or `./kotlin build -m android-google` for the Play app. See [Contributing](CONTRIBUTING.md) for tests and lint checks.
 
 Note: when building the `android-google` app locally (`./kotlin build -m android-google`) you will need a [Google Maps Android SDK API key](https://developers.google.com/maps/documentation/android-sdk/get-api-key) to use Google Maps. Replace `DEFAULT_API_KEY` in `apps/android-google/src/AndroidManifest.xml` with your key, and don't commit it. Without it the build still succeeds, but map tiles will not load.
 

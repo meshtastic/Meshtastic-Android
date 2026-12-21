@@ -1,7 +1,8 @@
 # `:feature:settings`
 
 ## Overview
-The `:feature:settings` module manages all application and device-side configurations. This includes user preferences, channel configuration, and advanced node settings.
+The settings graph serves two top-level tabs. **Settings** manages app preferences and the connected
+radio. **Config files** edits a single device profile in memory and works offline.
 
 ## Key Components
 
@@ -16,6 +17,22 @@ Displays what Meshtastic is, a "Need Hardware?" row, version information, and pr
 
 ### 4. `AcknowledgementsScreen`
 Displays the open-source libraries the app is built on, with their licenses.
+
+### 5. `ProfileFilesScreen`
+
+`SettingsRoute.ConfigFiles` opens the editor with its own `ProfileFilesViewModel`. A draft starts
+from an imported file, an empty profile or a snapshot of `RadioConfigRepository.deviceProfileFlow`.
+The editor never sends configuration commands. The separate `DeviceProfileTransfer` flow in
+**Settings → Backup & Restore** reads and writes binary `.cfg` backups and can install a profile.
+
+- `ProfileDocument` reads binary `DeviceProfile` data and JSON. It expands channel URLs into editable
+  fields and mirrors LoRa edits when both the radio and the channel set carry those settings.
+- `ProfileJson` walks the pinned serializer descriptors to include default values in the export.
+  It writes individual channel settings under `channels` and uses `null` for absent values.
+- `prepareSave()` validates and encodes the draft before opening the file picker. Only `save(uri)`
+  writes the JSON. A failed write keeps the draft available for another attempt.
+
+See [Edit a configuration file](../../docs/en/user/settings-module-admin.md#edit-a-configuration-file) for the user workflow.
 
 ## Validation Reference
 - See [settings-validation.md](settings-validation.md) for detailed radio/module settings validation rules used by this module.
@@ -33,7 +50,11 @@ Displays the open-source libraries the app is built on, with their licenses.
 
 ## Testing
 
-`./kotlin test -m settings -p jvm`. The tests live in `test@jvm` and `test@jvmIos` because many are Compose UI tests, so there are no Android host tests.
+Run `./kotlin test -m settings -p jvm` for the module or add `--include-classes='*Profile*Test'`
+to focus on profiles. The common `test/` suite includes `ProfileFilesViewModelTest` for JSON,
+binary input, validation and the save boundary. `test@jvmIos/` includes `ProfileRowTest` for
+field dialogs and masking, and `ProfileRoundTripTest` for the binary Settings workflow.
+JVM-specific checks live in `test@jvm/`.
 
 
 ## Dependency Graph

@@ -24,21 +24,16 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * Verifies that all route subclasses registered in [MeshtasticNavSavedStateConfig] can round-trip through SavedState
- * serialization. This catches:
- * - Missing `@Serializable` annotations on new route subclasses
- * - Sealed interfaces not registered in [NavigationConfig.kt]
- * - Breaking changes in the `subclassesOfSealed` experimental API
+ * Verifies that the listed routes round-trip through saved state using [MeshtasticNavSavedStateConfig]. A failure can
+ * indicate a missing `@Serializable` annotation, an unregistered sealed interface or a change in the experimental
+ * `subclassesOfSealed` API.
  */
 class NavigationConfigTest {
 
     // The serializer is named because wasmJs finds none for the NavKey interface by itself.
     private val navKeySerializer = PolymorphicSerializer(NavKey::class)
 
-    /**
-     * Every concrete route instance that can appear in a backstack. When adding a new route, add a representative
-     * instance here — the test will fail if serialization is misconfigured.
-     */
+    /** Add a representative instance for each new route so the test exercises its serializer. */
     private val allRouteInstances: List<NavKey> =
         listOf(
             // ChannelsRoute
@@ -76,6 +71,7 @@ class NavigationConfigTest {
             // SettingsRoute
             SettingsRoute.Settings(),
             SettingsRoute.Settings(destNum = 999),
+            SettingsRoute.ConfigFiles,
             SettingsRoute.DeviceConfiguration,
             SettingsRoute.ModuleConfiguration,
             SettingsRoute.Administration,

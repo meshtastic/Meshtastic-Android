@@ -1,7 +1,7 @@
 # `:core:navigation`
 
 ## Overview
-The `:core:navigation` module defines the type-safe Navigation 3 route model for Android and Desktop using Kotlin Serialization.
+The `:core:navigation` module defines the shared Navigation 3 routes for Android, desktop and web using Kotlin Serialization.
 
 ## Key Components
 
@@ -15,7 +15,9 @@ Matches Meshtastic deep-link URIs against Navigation 3 `UriDeepLinkMatcher` patt
 Defines `MeshtasticNavSavedStateConfig`, which registers each sealed route hierarchy with `subclassesOfSealed` so Navigation 3 backstacks can be persisted and restored. A new route inside an existing hierarchy is registered at compile time; a new hierarchy needs its own line.
 
 ### 4. Shell helpers
-`TopLevelDestination` lists the five top-level tabs shared by the Android and Desktop shells, `MultiBackstack` (`rememberMultiBackstack`) keeps one backstack per tab, `NavBackStackExt.kt` adds `replaceLast`, `popUnlessRoot` and `replaceAll`, and `rumViewName` derives the analytics view name for a route.
+`TopLevelDestination` defines the tab order. The shared shell shows **Messages**, **Nodes**, **Map**, **Settings**, **Config files** and **Connect**. The settings graph registers both `SettingsRoute.Settings` and `SettingsRoute.ConfigFiles`. Each has its own backstack in `MultiBackstack`, so switching between them preserves the screen on each tab.
+
+`rememberMultiBackstack` creates the stacks. `NavBackStackExt.kt` adds `replaceLast`, `popUnlessRoot` and `replaceAll`. `rumViewName` supplies the route name for analytics and screen test tags.
 
 ## Features
 - **Type-Safety**: Uses serializable `NavKey` routes instead of ad-hoc string routes.

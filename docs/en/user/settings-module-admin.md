@@ -2,8 +2,8 @@
 title: Settings — Modules & Admin
 parent: User Guide
 nav_order: 8
-last_updated: 2026-12-18
-description: Configure optional feature modules (MQTT, telemetry, canned messages, TAK, and more) and perform device administration.
+last_updated: 2026-12-21
+description: Configure optional modules, administer a node, back up device settings and edit configuration files offline.
 aliases:
   - modules
   - module-config
@@ -303,40 +303,49 @@ Each button shows the result under the node: acknowledged, or no confirmation.
 
 > ⚠️ **Warning:** Factory reset erases all settings, channels, and keys, and cannot be undone. Before you reset, use **Export configuration** to save the node's settings and **Backup Keys** on the Security screen to save its keys, so you can put both back afterwards.
 
+### Edit a configuration file
+
+Open **Config files** next to **Settings** to edit one profile at a time. You can work offline.
+Saving a file leaves the node unchanged.
+
+| To start from | Choose |
+|---|---|
+| An existing `.json` profile or binary `.cfg` backup | **Import configuration** |
+| A snapshot of the connected node | **Use current device** after the node finishes syncing |
+| An empty profile | **New configuration** |
+
+1. Open a section and select a field. Choose a value from the list or enter a value and select
+   **Apply**. To remove a field or section, select its trash icon and confirm.
+2. Select **Save**, review the privacy warning and confirm **Save**. Choose a destination for
+   `profile.json`. Use a new filename to keep the original file.
+3. To open another profile, go back to the top of the current profile and go back once more.
+   If you have unsaved changes, choose **Discard** only if you want to lose those changes.
+
+Edits stay in memory until you save. If you cancel the file picker or the export fails, your draft
+stays open. Save before quitting the app. The JSON file is unencrypted and can contain passwords,
+private keys and location data. Keep it private.
+
+The JSON lists each field in the profile format. It includes default values such as `false`,
+`0`, empty strings and empty lists. A value of `null` means the setting was absent. For example,
+opening a profile with `null` coordinates leaves the fixed position unset. The `channels` object
+lists individual channel settings. You can edit the UTF-8 file in a text editor and reopen it in
+**Config files**.
+
+The editor accepts JSON files up to 512 KiB. The underlying binary profile must fit within
+64 KiB. If the editor reports unsupported fields, keep the original file to avoid losing settings.
+
 ### Backup & Restore
 
-**Settings → Backup & Restore** writes the connected node's whole configuration to a file with
-**Export configuration**, and reads a saved file back in with **Import configuration**.
-Traffic Management settings are exported but not applied on import. Export before a factory
-reset, or to copy one node's setup onto another. The section is shown for your
-own node only, not over remote admin.
-
-#### Edit a configuration file
-
-Open **Config files** next to **Settings**. Choose **Import configuration** to open a previously
-saved `.json` profile or a binary Meshtastic `.cfg` backup. Choose **Use current device** to start
-with the radio's configuration or **New configuration** to start from scratch. You can edit files
-without a connected radio.
-
-Open a section and select a field to change it. **Apply** updates the draft. The trash icon removes
-a field or section from the draft. To abandon your changes, go back to the top of the profile,
-go back again and choose **Discard**.
-
-Changes stay in memory until you choose **Save** and select a destination for the UTF-8 `.json`
-file. Choose a new filename to preserve the original. The JSON lists every
-profile field, including zeroes, false values, empty strings and empty lists. A value of `null`
-means the setting was absent. For example, a profile without a fixed position shows `null`
-coordinates so that reopening it will not set a location. The `channels` section lists individual
-channel settings. You can edit the file in a text editor and reopen it in **Config files**.
-
-The JSON is unencrypted and may contain passwords, private keys and location data. Keep it private.
-Saving a file leaves the radio unchanged. **Settings → Backup & Restore** continues to import and
-export binary `.cfg` files. Use **Config files** for JSON.
+To transfer settings to your own node, open **Settings → Backup & Restore**.
+**Export configuration** saves the selected sections in a binary `.cfg` backup.
+**Import configuration** opens a `.cfg` backup so you can review which sections to apply.
+Traffic Management settings are exported but skipped during import. This screen does not accept
+the JSON files saved by **Config files**.
 
 #### Back up app data
 
-The same section backs up the app's own data for a node: its messages and nodes as stored in the
-app, not the node's settings.
+**Settings → Backup & Restore** also backs up the messages and nodes stored by the app for
+the selected node. These backups are separate from device profiles.
 
 - **Back up app data** saves that data to a file named after the node and the date.
 - **Restore app data** replaces the app's messages and nodes for that node with a backup, after a

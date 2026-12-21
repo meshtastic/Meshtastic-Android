@@ -29,11 +29,22 @@ The packaged app sets no `-Xmx`, so the JVM's default maximum heap applies, a qu
 
 ### Portable Windows build
 
-Run `py scripts\build-windows.py` from the repository root in PowerShell. Launch
-`build\Windows\Meshtastic Desktop\Meshtastic Desktop.exe`. Keep the adjacent `app` and
-`runtime` folders with the executable. Quit the app from the system tray before rebuilding.
-Later builds update the application JAR in place. To refresh the launcher or bundled runtime,
-move the existing app folder out of `build\Windows` before rebuilding.
+Run these commands from the repository root in PowerShell to build and start the portable app.
+
+```powershell
+py scripts\build-windows.py
+& ".\build\Windows\Meshtastic Desktop\Meshtastic Desktop.exe"
+```
+
+The first build uses `jpackage` from the Kotlin Toolchain's cached JetBrains Runtime SDK.
+Set `DESKTOP_JDK` to the SDK root if you keep it elsewhere. Keep the `app` and `runtime`
+folders beside the executable.
+
+Before rebuilding, quit the app from the system tray. Closing the window can leave the app
+running. Later builds replace `app\app.jar` after packaging succeeds. To refresh the launcher
+or bundled runtime, move the existing app folder out of `build\Windows` before rebuilding.
+
+To run from source without creating a portable app, use `.\kotlin.bat run -m desktopApp`.
 
 ## Distribution
 

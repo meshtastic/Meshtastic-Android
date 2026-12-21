@@ -1,7 +1,12 @@
 # Settings Screen Validation Reference
 
-This document describes the validation rules enforced on each radio configuration and module
-configuration settings screen. Constraints are sourced from three layers:
+The [Config files editor](README.md#5-profilefilesscreen) validates offline drafts against the
+pinned profile schema. `files/ProfileValidation.kt` checks field values, including UTF-8 byte
+limits, numeric ranges and key lengths. `ProfileDocument` checks the channel set and enforces a
+64 KiB limit on the binary profile. The JSON file can be up to 512 KiB. A valid file can still
+contain a setting that a particular radio or firmware version does not support.
+
+The radio and module screens under **Settings** use three layers of validation.
 
 1. **Protobuf schema** — field types, enums, and `max_size` annotations from `meshtastic/protobufs`,
    which this app consumes as the `org.meshtastic:protobufs` artifact pinned in

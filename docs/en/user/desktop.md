@@ -2,7 +2,7 @@
 title: Desktop App
 parent: User Guide
 nav_order: 14
-last_updated: 2026-11-15
+last_updated: 2026-12-21
 description: Install and use the Meshtastic Desktop app on Linux, macOS, and Windows — connections, feature parity, and keyboard shortcuts.
 aliases:
   - desktop
@@ -34,7 +34,9 @@ This page covers installing the Meshtastic desktop app, connecting a node, and h
 ### Windows
 
 - Download the `.msi` or `.exe` installer from the [releases page](https://github.com/meshtastic/Meshtastic-Android/releases). Both are x64 builds.
-- Or build from source
+- For a portable build from source, run `py scripts\build-windows.py` in PowerShell from the
+  repository root. Open `build\Windows\Meshtastic Desktop\Meshtastic Desktop.exe`. Keep the
+  `app` and `runtime` folders alongside the executable.
 
 ## Connecting your node
 
@@ -70,6 +72,7 @@ Bluetooth Low Energy is supported on desktop via the [Kable](https://github.com/
 | Map layers (`.kml`/`.kmz`/GeoJSON) | ✓ | ✓ | Same layer store and sheet as Android; imported files draw on the desktop map |
 | Site Planner | ✓ | ✓ | Computes the coverage estimate in the app and adds it to the map as a layer, as on Android |
 | Settings | ✓ | ✓ | Full parity |
+| [Config files](settings-module-admin#edit-a-configuration-file) | ✓ | ✓ | Edit a JSON profile or a binary `.cfg` backup offline and save the result as JSON. |
 | Bluetooth (BLE) | ✓ | ✓ | Via Kable on desktop |
 | Firmware Update | ✓ | ✓ | In-app USB, BLE, and Wi-Fi (ESP32) update work the same as Android. The USB maintenance flow — nRF52/RP2040 factory erase and bootloader upgrade — is Android-only |
 | Notifications | ✓ | ✓ | Native OS notifications |

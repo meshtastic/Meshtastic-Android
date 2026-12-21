@@ -69,7 +69,10 @@ internal data class ProfileState(
     val notice: ProfileNotice? = null,
 )
 
-/** Only the Save picker callback can consume a validated export. No draft or profile is put into saved state. */
+/**
+ * Holds one draft in memory, outside saved instance state. [prepareSave] validates and encodes JSON. Only [save] writes
+ * it, after the picker returns a destination. Editing invalidates any pending export.
+ */
 @ViewModelKey
 @ContributesIntoMap(AppScope::class, binding<ViewModel>())
 class ProfileFilesViewModel(private val files: FileService, private val radio: RadioConfigRepository) : ViewModel() {

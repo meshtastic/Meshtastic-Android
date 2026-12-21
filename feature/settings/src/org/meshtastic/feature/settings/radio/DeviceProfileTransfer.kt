@@ -37,7 +37,7 @@ import org.meshtastic.feature.settings.util.deviceProfileExportFileName
 import org.meshtastic.proto.DeviceProfile
 import kotlin.time.Instant.Companion.fromEpochMilliseconds
 
-/** The Import and Export configuration actions, backed by the platform's file pickers. */
+/** Binary `.cfg` actions for Settings → Backup & Restore. The Config files tab handles JSON separately. */
 class DeviceProfileTransfer(val onImport: () -> Unit, val onExport: () -> Unit)
 
 /**

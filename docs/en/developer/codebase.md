@@ -2,7 +2,7 @@
 title: Codebase
 parent: Developer Guide
 nav_order: 2
-last_updated: 2026-12-15
+last_updated: 2026-12-21
 description: Repository layout, package namespacing, and the Kotlin Toolchain build — module files, templates, the two Android apps, and key commands.
 aliases:
   - repository-layout
@@ -35,7 +35,7 @@ Meshtastic-Android/
 │   ├── coverage/
 │   ├── cinema-catalog/     # XR cinema room manifest and downloads (jvm, android)
 │   ├── node/
-│   ├── settings/
+│   ├── settings/           # Settings and Config files tabs
 │   ├── firmware/
 │   ├── docs/
 │   ├── wifi-provision/
@@ -149,7 +149,13 @@ Each is an `android/app` module with its own flavor code, res and manifest overl
 ./kotlin package -m desktopApp -f executable-jar
 ```
 
-`scripts/package-desktop.sh` wraps that jar in the host OS's native installers (DMG on macOS, MSI and EXE on Windows, DEB, RPM and AppImage on Linux), as `release.yml` does. Dokka is not wired to the Toolchain yet.
+For a local portable Windows build, run `py scripts\build-windows.py` in PowerShell from the
+repository root. It packages the desktop JAR and creates
+`build\Windows\Meshtastic Desktop\Meshtastic Desktop.exe` with a bundled runtime. Quit the app
+from the system tray before rebuilding. Subsequent builds replace the JAR in the same folder.
+
+Release builds use `scripts/package-desktop.sh` to wrap the JAR in native installers for the host OS
+(DMG on macOS, MSI and EXE on Windows, DEB, RPM and AppImage on Linux). Dokka is not wired to the Toolchain yet.
 
 ## Version Catalog Highlights
 

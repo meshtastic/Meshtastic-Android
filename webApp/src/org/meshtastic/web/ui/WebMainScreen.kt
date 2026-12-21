@@ -29,7 +29,7 @@ import org.meshtastic.core.ui.viewmodel.UIViewModel
 import org.meshtastic.web.navigation.unknownWebDestination
 import org.meshtastic.web.navigation.webVisibleDestinations
 
-/** The shared [MeshtasticMainScreen] with the browser's Back, without the Map tab, and tolerant of unknown keys. */
+/** Shows the shared tabs with browser Back support and a fallback for unregistered navigation keys. */
 @Suppress("ViewModelForwarding")
 @Composable
 fun WebMainScreen(uiViewModel: UIViewModel, multiBackstack: MultiBackstack, modifier: Modifier = Modifier) {

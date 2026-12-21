@@ -39,7 +39,10 @@ private const val MAX_CHANNELS = 8
 
 internal class ProfileTooLargeException : IllegalArgumentException()
 
-/** The editor and JSON file expose channels as fields. The radio and legacy binary files use a channel URL. */
+/**
+ * Converts binary `.cfg` backups and JSON files to editable fields. A [DeviceProfile] stores channels in `channel_url`.
+ * The draft expands them under `channelUrl` and the exported JSON calls that object `channels`.
+ */
 internal class ProfileDocument private constructor(private val source: DeviceProfile, val initial: JsonObject) {
     companion object {
         fun empty(): ProfileDocument = ProfileDocument(DeviceProfile.Builder().build(), JsonObject(emptyMap()))
@@ -153,8 +156,8 @@ internal class ProfileField(
     }
 }
 
-// A profile can carry LoRa settings twice. The installer uses the URL's settings first, so
-// keep both views in sync as the user edits them. Never add a section to a partial profile.
+// When the radio and channel set both carry LoRa settings, mirror field edits into the other copy.
+// A partial profile can omit either section. Editing one must leave an absent counterpart absent.
 internal fun JsonObject.changed(path: List<String>, replacement: JsonElement?): JsonObject {
     val updated = replaceAt(path, replacement)
     val radio = listOf("config", "lora")

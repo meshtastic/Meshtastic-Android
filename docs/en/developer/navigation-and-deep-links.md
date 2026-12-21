@@ -2,7 +2,7 @@
 title: Navigation & Deep Links
 parent: Developer Guide
 nav_order: 4
-last_updated: 2026-11-21
+last_updated: 2026-12-21
 description: How typed Navigation 3 routes and DeepLinkRouter work together, the supported deep link URIs, and how to add a new one.
 aliases:
   - deeplinks
@@ -27,12 +27,18 @@ interface Graph : Route            // Graph roots for navigation hierarchies
 @Serializable
 sealed interface SettingsRoute : Route {
     @Serializable data class Settings(val destNum: Int? = null) : SettingsRoute, Graph
+    @Serializable data object ConfigFiles : SettingsRoute
     @Serializable data object DeviceConfiguration : SettingsRoute
     @Serializable data object HelpDocs : SettingsRoute
     @Serializable data class HelpDocPage(val pageId: String) : SettingsRoute
     // ...
 }
 ```
+
+`TopLevelDestination` defines the tabs and their order. A single graph can serve more than one
+tab. For example, `settingsGraph` registers both `SettingsRoute.Settings` and
+`SettingsRoute.ConfigFiles`. Each has its own stack in `MultiBackstack`. Restoring the route
+reopens the tab. The editor keeps profile contents out of saved state.
 
 ### Conventions
 
@@ -41,7 +47,7 @@ sealed interface SettingsRoute : Route {
 - Use `data class` for parameterized routes
 - Group related routes under a `sealed interface`
 - Graph entry points implement both the route interface and `Graph`
-- Register each sealed interface in `MeshtasticNavSavedStateConfig` (`NavigationConfig.kt`); `NavigationConfigTest` round-trips an instance of every route through saved state
+- Register each sealed interface in `MeshtasticNavSavedStateConfig` (`NavigationConfig.kt`). Add a representative instance of each new route to `NavigationConfigTest` to check saved-state serialization.
 - `MeshtasticNavDisplay` gives each destination's root the test tag `screen:` plus its route's `rumViewName()`, such as `screen:NodesRoute.Nodes`; Android shows test tags to UI Automator as resource ids, so `android layout --full` or `uiautomator dump` tells which screen is up (the tag is on a non-interactive node, which plain `android layout` leaves out)
 
 ## Deep link router
