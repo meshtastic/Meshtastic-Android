@@ -78,8 +78,11 @@ jobs:
           fi
 
       # Built before the emulator boots. The APK lands at build/tasks/_<module>_buildAndroidDebug/gradle-project-debug.apk.
+      # Google Maps draws only for the checked-in debug key's certificate, which the debug Maps key is restricted to.
       - name: Build the debug app
-        run: ./kotlin build -m ${{ matrix.module }} -p android -v debug
+        run: |
+          mkdir -p ~/.android && cp config/debug.keystore ~/.android/debug.keystore
+          ./kotlin build -m ${{ matrix.module }} -p android -v debug
 
       - name: Enable KVM (for the emulator)
         run: |
