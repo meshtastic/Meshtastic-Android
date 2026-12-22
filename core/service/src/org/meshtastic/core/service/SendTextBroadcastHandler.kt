@@ -26,6 +26,7 @@ import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.repository.MessageSendRateLimitResult
 import org.meshtastic.core.repository.MessageSendRateLimiter
 import org.meshtastic.core.repository.NodeRepository
+import org.meshtastic.core.repository.PacketHandler
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.ServiceRepository
@@ -35,7 +36,6 @@ import org.meshtastic.core.repository.usecase.SendMessageUseCase
 import org.meshtastic.sdk.ConnectionState
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * Validates and executes [SendTextContract.ACTION_SEND_TEXT] requests using the app's existing send path and shared
@@ -77,8 +77,8 @@ class SendTextBroadcastHandler(
             return fail(SendTextContract.ERROR_NOT_CONNECTED, onCallback)
         }
 
-        val contactKey =
-            resolveContactKey(request.channel, request.to)
+        val destination =
+            resolveDestination(request.channel, request.to)
                 ?: return fail(SendTextContract.ERROR_INVALID_DESTINATION, onCallback)
 
         when (val limit = rateLimiter.tryAcquire()) {
@@ -99,7 +99,9 @@ class SendTextBroadcastHandler(
         var queuedPersistedId: PersistedPacketId? = null
         val event =
             try {
-                when (val outcome = sendMessageUseCase.invoke(text, contactKey, wantAck = request.wantAck)) {
+                when (
+                    val outcome = sendMessageUseCase.invoke(text, destination.contactKey, wantAck = request.wantAck)
+                ) {
                     is SendMessageOutcome.Queued -> {
                         queuedPersistedId = outcome.persistedId
                         SendTextCallbackEvent.Queued(outcome.packetId)
@@ -120,7 +122,7 @@ class SendTextBroadcastHandler(
         onCallback?.invoke(event)
 
         if (event is SendTextCallbackEvent.Queued && request.wantAck && onCallback != null) {
-            trackDelivery(event.packetId, queuedPersistedId, onCallback)
+            trackDelivery(event.packetId, queuedPersistedId, destination.isDirectMessage, onCallback)
         }
 
         return event
@@ -144,19 +146,21 @@ class SendTextBroadcastHandler(
         return null
     }
 
+    private data class ResolvedDestination(val contactKey: String, val isDirectMessage: Boolean)
+
     @Suppress("ReturnCount")
-    private fun resolveContactKey(channel: Int?, to: String?): String? {
+    private fun resolveDestination(channel: Int?, to: String?): ResolvedDestination? {
         if (channel != null && channel !in SendTextContract.MIN_CHANNEL_INDEX..SendTextContract.MAX_CHANNEL_INDEX) {
             return null
         }
 
         val trimmedTo = to?.trim()?.takeIf { it.isNotEmpty() }
-        if (trimmedTo == null) {
-            return "${channel ?: 0}${NodeAddress.ID_BROADCAST}"
-        }
-
-        if (trimmedTo == NodeAddress.ID_BROADCAST || trimmedTo.equals(BROADCAST_ALIAS, ignoreCase = true)) {
-            return "${channel ?: 0}${NodeAddress.ID_BROADCAST}"
+        val isBroadcast =
+            trimmedTo == null ||
+                trimmedTo.equals(NodeAddress.ID_BROADCAST, ignoreCase = true) ||
+                trimmedTo.equals(BROADCAST_HEX_ID, ignoreCase = true)
+        if (isBroadcast) {
+            return ResolvedDestination("${channel ?: 0}${NodeAddress.ID_BROADCAST}", isDirectMessage = false)
         }
 
         if (!NODE_ID_REGEX.matches(trimmedTo)) {
@@ -165,7 +169,7 @@ class SendTextBroadcastHandler(
 
         val normalizedTo = trimmedTo.lowercase()
         if (channel != null) {
-            return "$channel$normalizedTo"
+            return ResolvedDestination("$channel$normalizedTo", isDirectMessage = true)
         }
 
         val ourNode = nodeRepository.ourNodeInfo.value
@@ -176,40 +180,59 @@ class SendTextBroadcastHandler(
                 targetNode != null -> targetNode.channel
                 else -> 0
             }
-        return "$resolvedChannel$normalizedTo"
+        return ResolvedDestination("$resolvedChannel$normalizedTo", isDirectMessage = true)
     }
 
+    @Suppress("TooGenericExceptionCaught")
     private fun trackDelivery(
         packetId: Int,
         persistedId: PersistedPacketId?,
+        isDirectMessage: Boolean,
         onCallback: (SendTextCallbackEvent) -> Unit,
     ) {
         deliveryTrackerScope.launch {
-            val pollCount = (ackTimeout / ackPollInterval).toInt().coerceAtLeast(1)
-            repeat(pollCount) {
-                val packet =
-                    if (persistedId != null) {
-                        packetRepository.getPacketByPersistedId(persistedId)
-                    } else {
-                        packetRepository.getPacketByPacketIdIfUnique(packetId)
-                    }
-                when (packet?.status) {
-                    MessageStatus.RECEIVED,
-                    MessageStatus.DELIVERED,
-                    -> {
-                        onCallback(SendTextCallbackEvent.Acked(packetId))
-                        return@launch
-                    }
-
-                    MessageStatus.ERROR -> {
+            try {
+                val pollCount = (ackTimeout / ackPollInterval).toInt().coerceAtLeast(1)
+                repeat(pollCount) {
+                    val packet =
+                        if (persistedId != null) {
+                            packetRepository.getPacketByPersistedId(persistedId)
+                        } else {
+                            packetRepository.getPacketByPacketIdIfUnique(packetId)
+                        }
+                    if (packet != null && packet.id != packetId) {
                         onCallback(SendTextCallbackEvent.Failed(SendTextContract.ERROR_DELIVERY_FAILED, packetId))
                         return@launch
                     }
+                    when (packet?.status) {
+                        MessageStatus.RECEIVED -> {
+                            onCallback(SendTextCallbackEvent.Acked(packetId))
+                            return@launch
+                        }
 
-                    else -> delay(ackPollInterval)
+                        MessageStatus.DELIVERED -> {
+                            if (!isDirectMessage) {
+                                onCallback(SendTextCallbackEvent.Acked(packetId))
+                                return@launch
+                            }
+                            delay(ackPollInterval)
+                        }
+
+                        MessageStatus.ERROR -> {
+                            onCallback(SendTextCallbackEvent.Failed(SendTextContract.ERROR_DELIVERY_FAILED, packetId))
+                            return@launch
+                        }
+
+                        else -> delay(ackPollInterval)
+                    }
                 }
+                onCallback(SendTextCallbackEvent.Failed(SendTextContract.ERROR_TIMEOUT, packetId))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (ex: Exception) {
+                Logger.w(ex) { "SendTextBroadcastHandler: delivery lookup failed for packet $packetId" }
+                onCallback(SendTextCallbackEvent.Failed(SendTextContract.ERROR_DELIVERY_FAILED, packetId))
             }
-            onCallback(SendTextCallbackEvent.Failed(SendTextContract.ERROR_TIMEOUT, packetId))
         }
     }
 
@@ -220,9 +243,9 @@ class SendTextBroadcastHandler(
     }
 
     companion object {
-        private const val BROADCAST_ALIAS = "^all"
+        private const val BROADCAST_HEX_ID = "!ffffffff"
         private val NODE_ID_REGEX = Regex("^![0-9a-fA-F]{8}$")
         private val DEFAULT_ACK_POLL_INTERVAL = 500.milliseconds
-        private val DEFAULT_ACK_TIMEOUT = 65.seconds
+        private val DEFAULT_ACK_TIMEOUT = PacketHandler.SEND_ACK_TIMEOUT
     }
 }

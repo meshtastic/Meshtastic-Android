@@ -17,6 +17,7 @@
 package org.meshtastic.core.repository
 
 import org.meshtastic.core.model.DataPacket
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * Sends packets through the session's SDK paced queue and projects each send's delivery status onto its durable Room
@@ -43,4 +44,9 @@ interface PacketHandler {
      * after the radio config is loaded.
      */
     fun rearmSendAckTimeouts()
+
+    companion object {
+        /** Grace period after which a sent packet still awaiting its routing ACK/NAK times out. */
+        val SEND_ACK_TIMEOUT = 5.minutes
+    }
 }

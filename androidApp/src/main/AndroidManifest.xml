@@ -91,7 +91,7 @@
 
     <!-- Runtime permission granted per calling app for opt-in automation broadcast text sends -->
     <permission
-        android:name="org.meshtastic.permission.SEND_TEXT"
+        android:name="${applicationId}.permission.SEND_TEXT"
         android:description="@string/permission_send_text_description"
         android:label="@string/permission_send_text_label"
         android:protectionLevel="dangerous" />
@@ -424,7 +424,7 @@
         <receiver
             android:name="org.meshtastic.core.service.SendTextBroadcastReceiver"
             android:exported="true"
-            android:permission="org.meshtastic.permission.SEND_TEXT">
+            android:permission="${applicationId}.permission.SEND_TEXT">
             <intent-filter>
                 <action android:name="org.meshtastic.action.SEND_TEXT" />
             </intent-filter>

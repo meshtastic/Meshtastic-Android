@@ -61,7 +61,6 @@ import org.meshtastic.sdk.SendOutcome
 import kotlin.random.Random
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 @Suppress("TooManyFunctions")
@@ -86,7 +85,7 @@ class PacketHandlerImpl(
          * (retryable) instead of showing as sending forever. Generous — well past the radio's retransmit window — and
          * matches iOS's sendAckTimeout so both apps time out alike.
          */
-        internal val SEND_ACK_TIMEOUT = 5.minutes
+        internal val SEND_ACK_TIMEOUT = PacketHandler.SEND_ACK_TIMEOUT
 
         /**
          * Minimum re-arm delay on reconnect: the firmware's phone-queue backlog may still deliver the missing ACK/NAK

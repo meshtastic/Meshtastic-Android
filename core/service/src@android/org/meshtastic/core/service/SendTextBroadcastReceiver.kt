@@ -22,12 +22,13 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.content.IntentCompat
 import co.touchlab.kermit.Logger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.service.di.CoreServiceAndroidAccessors
 
 /**
- * Exported receiver for [SendTextContract.ACTION_SEND_TEXT], gated by [SendTextContract.PERMISSION_SEND_TEXT] in the
+ * Exported receiver for [SendTextContract.ACTION_SEND_TEXT], gated by `<applicationId>.permission.SEND_TEXT` in the
  * manifest and by the opt-in Settings toggle in [SendTextBroadcastHandler].
  */
 class SendTextBroadcastReceiver : BroadcastReceiver() {
@@ -59,6 +60,11 @@ class SendTextBroadcastReceiver : BroadcastReceiver() {
         accessors.applicationCoroutineScope.launch {
             try {
                 handler.handle(request, callback)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                Logger.e(e) { "SendTextBroadcastReceiver: failed to handle broadcast" }
+                callback?.invoke(SendTextCallbackEvent.Failed(SendTextContract.ERROR_SEND_FAILED))
             } finally {
                 pendingResult.finish()
             }
@@ -93,6 +99,8 @@ class SendTextBroadcastReceiver : BroadcastReceiver() {
             pendingIntent.send(context, 0, fillIn)
         } catch (e: PendingIntent.CanceledException) {
             Logger.d(e) { "SendTextBroadcastReceiver: caller PendingIntent was canceled" }
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            Logger.w(e) { "SendTextBroadcastReceiver: failed to deliver callback PendingIntent" }
         }
     }
 }

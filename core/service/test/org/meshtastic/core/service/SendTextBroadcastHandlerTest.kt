@@ -27,6 +27,8 @@ import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.repository.MessageSendRateLimitResult
+import org.meshtastic.core.repository.PacketRepository
+import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.usecase.SendMessageOutcome
 import org.meshtastic.core.testing.message.FakeMessageSendRateLimiter
 import org.meshtastic.core.testing.message.FakeSendMessageUseCase
@@ -52,11 +54,11 @@ class SendTextBroadcastHandlerTest {
     private val sendMessageUseCase = FakeSendMessageUseCase()
     private val rateLimiter = FakeMessageSendRateLimiter()
 
-    private fun TestScope.createHandler() = SendTextBroadcastHandler(
+    private fun TestScope.createHandler(packets: PacketRepository = packetRepository) = SendTextBroadcastHandler(
         uiPrefs = uiPrefs,
         serviceRepository = serviceRepository,
         nodeRepository = nodeRepository,
-        packetRepository = packetRepository,
+        packetRepository = packets,
         sendMessageUseCase = sendMessageUseCase,
         rateLimiter = rateLimiter,
         deliveryTrackerScope = this,
@@ -202,6 +204,8 @@ class SendTextBroadcastHandlerTest {
         handler.handle(SendTextRequest(text = "default"))
         handler.handle(SendTextRequest(text = "chan3", channel = 3))
         handler.handle(SendTextRequest(text = "all", to = "^all", channel = 2))
+        handler.handle(SendTextRequest(text = "hex-broadcast", to = "!ffffffff"))
+        handler.handle(SendTextRequest(text = "hex-broadcast-ch", to = "!FFFFFFFF", channel = 4))
         handler.handle(SendTextRequest(text = "pkc", to = "!00000002", wantAck = false))
         handler.handle(SendTextRequest(text = "legacy", to = "!00000003"))
 
@@ -210,6 +214,8 @@ class SendTextBroadcastHandlerTest {
                 FakeSendMessageUseCase.Sent("default", "0${NodeAddress.ID_BROADCAST}", null, wantAck = true),
                 FakeSendMessageUseCase.Sent("chan3", "3${NodeAddress.ID_BROADCAST}", null, wantAck = true),
                 FakeSendMessageUseCase.Sent("all", "2${NodeAddress.ID_BROADCAST}", null, wantAck = true),
+                FakeSendMessageUseCase.Sent("hex-broadcast", "0${NodeAddress.ID_BROADCAST}", null, wantAck = true),
+                FakeSendMessageUseCase.Sent("hex-broadcast-ch", "4${NodeAddress.ID_BROADCAST}", null, wantAck = true),
                 FakeSendMessageUseCase.Sent("pkc", "${NodeAddress.PKC_CHANNEL_INDEX}!00000002", null, wantAck = false),
                 FakeSendMessageUseCase.Sent("legacy", "2!00000003", null, wantAck = true),
             ),
@@ -383,5 +389,112 @@ class SendTextBroadcastHandlerTest {
         advanceUntilIdle()
 
         assertEquals(listOf<SendTextCallbackEvent>(SendTextCallbackEvent.Queued(packetId)), noAckCallbacks)
+    }
+
+    @Test
+    fun dmCallbackIgnoresRelayDeliveredAndAcksOnlyOnReceived() = runTest {
+        val packetId = 46
+        val packet =
+            DataPacket(to = "!00000002", channel = 0, text = "dm").apply {
+                id = packetId
+                status = MessageStatus.ENROUTE
+            }
+        val persistedId =
+            packetRepository.savePacket(myNodeNum = 1, contactKey = "0!00000002", packet = packet, receivedTime = 1L)
+        sendMessageUseCase.outcome = SendMessageOutcome.Queued(packetId, persistedId)
+
+        val callbacks = mutableListOf<SendTextCallbackEvent>()
+        createHandler().handle(SendTextRequest(text = "dm", to = "!00000002", wantAck = true), callbacks::add)
+
+        // Relay ACK (DELIVERED) must not complete a DM; only recipient ACK (RECEIVED) does.
+        packetRepository.updateMessageStatus(persistedId, MessageStatus.DELIVERED)
+        advanceTimeBy(250.milliseconds)
+        assertEquals(listOf<SendTextCallbackEvent>(SendTextCallbackEvent.Queued(packetId)), callbacks)
+
+        packetRepository.updateMessageStatus(persistedId, MessageStatus.RECEIVED)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(SendTextCallbackEvent.Queued(packetId), SendTextCallbackEvent.Acked(packetId)),
+            callbacks,
+        )
+    }
+
+    @Test
+    fun broadcastCallbackAcksOnDelivered() = runTest {
+        val packetId = 47
+        val packet =
+            DataPacket(to = NodeAddress.ID_BROADCAST, channel = 0, text = "bcast").apply {
+                id = packetId
+                status = MessageStatus.ENROUTE
+            }
+        val persistedId =
+            packetRepository.savePacket(myNodeNum = 1, contactKey = "0^all", packet = packet, receivedTime = 1L)
+        sendMessageUseCase.outcome = SendMessageOutcome.Queued(packetId, persistedId)
+
+        val callbacks = mutableListOf<SendTextCallbackEvent>()
+        createHandler().handle(SendTextRequest(text = "bcast", wantAck = true), callbacks::add)
+
+        packetRepository.updateMessageStatus(persistedId, MessageStatus.DELIVERED)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(SendTextCallbackEvent.Queued(packetId), SendTextCallbackEvent.Acked(packetId)),
+            callbacks,
+        )
+    }
+
+    @Test
+    fun resentPersistedRowWithNewPacketIdReportsDeliveryFailed() = runTest {
+        val originalPacketId = 48
+        val packet =
+            DataPacket(to = NodeAddress.ID_BROADCAST, channel = 0, text = "ping").apply {
+                id = originalPacketId
+                status = MessageStatus.ENROUTE
+            }
+        val persistedId =
+            packetRepository.savePacket(myNodeNum = 1, contactKey = "0^all", packet = packet, receivedTime = 1L)
+        sendMessageUseCase.outcome = SendMessageOutcome.Queued(originalPacketId, persistedId)
+
+        val callbacks = mutableListOf<SendTextCallbackEvent>()
+        createHandler().handle(SendTextRequest(text = "ping", wantAck = true), callbacks::add)
+
+        // Simulate resending the same persisted row under a new packet ID that subsequently receives an ACK.
+        packetRepository.resendMessage(persistedId.uuid, packetId = 49) {}
+        packetRepository.updateMessageStatus(persistedId, MessageStatus.RECEIVED)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(
+                SendTextCallbackEvent.Queued(originalPacketId),
+                SendTextCallbackEvent.Failed(SendTextContract.ERROR_DELIVERY_FAILED, originalPacketId),
+            ),
+            callbacks,
+        )
+    }
+
+    @Test
+    fun deliveryLookupFailureReportsDeliveryFailedWithoutCrashing() = runTest {
+        val packetId = 50
+        val persistedId = PersistedPacketId(myNodeNum = 1, uuid = 99L)
+        sendMessageUseCase.outcome = SendMessageOutcome.Queued(packetId, persistedId)
+
+        val failingPackets =
+            object : PacketRepository by packetRepository {
+                override suspend fun getPacketByPersistedId(id: PersistedPacketId): DataPacket? =
+                    throw IllegalStateException("database unavailable")
+            }
+
+        val callbacks = mutableListOf<SendTextCallbackEvent>()
+        createHandler(packets = failingPackets).handle(SendTextRequest(text = "ping", wantAck = true), callbacks::add)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(
+                SendTextCallbackEvent.Queued(packetId),
+                SendTextCallbackEvent.Failed(SendTextContract.ERROR_DELIVERY_FAILED, packetId),
+            ),
+            callbacks,
+        )
     }
 }

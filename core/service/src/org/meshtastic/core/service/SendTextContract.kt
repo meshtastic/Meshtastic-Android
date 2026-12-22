@@ -22,14 +22,18 @@ import org.meshtastic.proto.Constants
  * Public intent contract for sending text messages from permitted Android automation apps (e.g. Tasker, MacroDroid,
  * Automate).
  *
- * Callers must hold [PERMISSION_SEND_TEXT] and the user must opt in via Settings before sends are accepted.
+ * Callers must hold `<applicationId>.permission.SEND_TEXT` and the user must opt in via Settings before sends are
+ * accepted.
  */
 object SendTextContract {
     /** Broadcast action accepted by [SendTextBroadcastReceiver]. */
     const val ACTION_SEND_TEXT = "org.meshtastic.action.SEND_TEXT"
 
-    /** Runtime (`dangerous`) permission gating [ACTION_SEND_TEXT], granted per calling app by the user. */
-    const val PERMISSION_SEND_TEXT = "org.meshtastic.permission.SEND_TEXT"
+    /**
+     * Runtime (`dangerous`) permission suffix gating [ACTION_SEND_TEXT], declared as
+     * `<applicationId>.permission.SEND_TEXT` so debug and release builds can coexist on the same device.
+     */
+    const val PERMISSION_SEND_TEXT_SUFFIX = ".permission.SEND_TEXT"
 
     /** Supported intent contract version (v1). */
     const val PROTOCOL_VERSION = 1
