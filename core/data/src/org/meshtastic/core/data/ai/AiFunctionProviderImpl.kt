@@ -28,6 +28,7 @@ import org.meshtastic.core.model.directMessageContactKey
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.util.TimeConstants
 import org.meshtastic.core.model.util.isRadioMuted
+import org.meshtastic.core.repository.MessageSendRateLimitResult
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.RadioConfigRepository
@@ -68,11 +69,11 @@ class AiFunctionProviderImpl(
 
             // Check rate limit
             when (val rateResult = rateLimiter.tryAcquire()) {
-                is RateLimitResult.Permitted -> {
+                is MessageSendRateLimitResult.Permitted -> {
                     /* proceed */
                 }
 
-                is RateLimitResult.Limited -> {
+                is MessageSendRateLimitResult.Limited -> {
                     return@withTimeout SendMessageResult.RateLimited(rateResult.retryAfterSeconds)
                 }
             }

@@ -180,6 +180,12 @@ class SettingsViewModel(
         uiPrefs.setShowFullMessageTimestamps(show)
     }
 
+    val broadcastSendEnabled = uiPrefs.broadcastSendEnabled
+
+    fun setBroadcastSendEnabled(enabled: Boolean) {
+        uiPrefs.setBroadcastSendEnabled(enabled)
+    }
+
     /** Set the application locale. Empty string means system default. */
     fun setLocale(languageTag: String) {
         uiPrefs.setLocale(languageTag)

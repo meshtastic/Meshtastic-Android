@@ -54,6 +54,7 @@ interface SendMessageUseCase {
         text: String,
         contactKey: String = "0${NodeAddress.ID_BROADCAST}",
         replyId: Int? = null,
+        wantAck: Boolean = true,
     ): SendMessageOutcome
 
     /**
@@ -101,7 +102,12 @@ class SendMessageUseCaseImpl(
      * @param replyId Optional ID of a message being replied to.
      */
     @Suppress("NestedBlockDepth", "LongMethod", "CyclomaticComplexMethod")
-    override suspend operator fun invoke(text: String, contactKey: String, replyId: Int?): SendMessageOutcome {
+    override suspend operator fun invoke(
+        text: String,
+        contactKey: String,
+        replyId: Int?,
+        wantAck: Boolean,
+    ): SendMessageOutcome {
         val parsedKey = ContactKey(contactKey)
         refusalFor(parsedKey)?.let {
             return it
@@ -129,6 +135,7 @@ class SendMessageUseCaseImpl(
                 from = fromId
                 id = packetId
                 status = MessageStatus.QUEUED
+                this.wantAck = wantAck
             }
 
         try {

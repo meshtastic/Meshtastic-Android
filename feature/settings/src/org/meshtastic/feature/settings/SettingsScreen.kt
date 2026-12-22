@@ -82,6 +82,7 @@ import org.meshtastic.core.ui.icon.Wifi
 import org.meshtastic.core.ui.util.isBluetoothSupported
 import org.meshtastic.core.ui.util.rememberNotificationPermissionState
 import org.meshtastic.feature.settings.component.AppInfoSection
+import org.meshtastic.feature.settings.component.BroadcastSendSetting
 import org.meshtastic.feature.settings.component.CacheLimitPreference
 import org.meshtastic.feature.settings.component.DataExportItems
 import org.meshtastic.feature.settings.component.ExpressiveSection
@@ -224,6 +225,8 @@ private data class AppSettingsUi(
     val onToggleAnalytics: () -> Unit,
     val homoglyphEnabled: Boolean,
     val onToggleHomoglyph: () -> Unit,
+    val broadcastSendEnabled: Boolean,
+    val onSetBroadcastSendEnabled: (Boolean) -> Unit,
     val appearance: AppearanceUi,
     val cacheLimit: Int,
     val onCheckEvictionCount: suspend (Int) -> Int,
@@ -273,6 +276,8 @@ private fun appSettingsUi(settings: SettingsViewModel, radio: RadioConfigViewMod
         onToggleAnalytics = radio::toggleAnalyticsAllowed,
         homoglyphEnabled = radio.homoglyphEncodingEnabledFlow.collectAsStateWithLifecycle(false).value,
         onToggleHomoglyph = radio::toggleHomoglyphCharactersEncodingEnabled,
+        broadcastSendEnabled = settings.broadcastSendEnabled.collectAsStateWithLifecycle().value,
+        onSetBroadcastSendEnabled = settings::setBroadcastSendEnabled,
         appearance =
         AppearanceUi(
             unitsOverride = UnitsOverride.fromValue(settings.unitsOverride.collectAsStateWithLifecycle().value),
@@ -338,6 +343,12 @@ private fun ColumnScope.AppSettingsSections(ui: AppSettingsUi, onNavigate: (Rout
                 Res.string.location_precise_blocked_toast
             },
         )
+        if (settingsPlatform.broadcastSendIntents) {
+            BroadcastSendSetting(
+                checked = ui.broadcastSendEnabled,
+                onCheckedChange = ui.onSetBroadcastSendEnabled,
+            )
+        }
         AppearanceItems(ui.appearance, actions)
         if (settingsPlatform.databasePerDevice) {
             CacheLimitPreference(
@@ -356,20 +367,7 @@ private fun ColumnScope.AppSettingsSections(ui: AppSettingsUi, onNavigate: (Rout
     }
 
     if (settingsPlatform.notificationToggles) {
-        val n = ui.notifications
-        NotificationSection(
-            messagesEnabled = n.messages,
-            onToggleMessages = n.onMessages,
-            nodeEventsEnabled = n.nodeEvents,
-            onToggleNodeEvents = n.onNodeEvents,
-            lowBatteryEnabled = n.lowBattery,
-            onToggleLowBattery = n.onLowBattery,
-            reactionsEnabled = n.reactions,
-            onToggleReactions = n.onReactions,
-            newWaypointsEnabled = n.newWaypoints,
-            onToggleNewWaypoints = n.onNewWaypoints,
-            permission = rememberNotificationPermissionState(),
-        )
+        AppNotificationsSection(ui.notifications)
     }
 
     AppInfoSection(
@@ -381,6 +379,23 @@ private fun ColumnScope.AppSettingsSections(ui: AppSettingsUi, onNavigate: (Rout
         onOpenSystemSettings = actions.openSystemSettings,
         onNavigateToAbout = { onNavigate(SettingsRoute.About) },
         onPlayChirpyHop = { onNavigate(FirmwareRoute.ChirpyHop) },
+    )
+}
+
+@Composable
+private fun AppNotificationsSection(n: NotificationsUi) {
+    NotificationSection(
+        messagesEnabled = n.messages,
+        onToggleMessages = n.onMessages,
+        nodeEventsEnabled = n.nodeEvents,
+        onToggleNodeEvents = n.onNodeEvents,
+        lowBatteryEnabled = n.lowBattery,
+        onToggleLowBattery = n.onLowBattery,
+        reactionsEnabled = n.reactions,
+        onToggleReactions = n.onReactions,
+        newWaypointsEnabled = n.newWaypoints,
+        onToggleNewWaypoints = n.onNewWaypoints,
+        permission = rememberNotificationPermissionState(),
     )
 }
 

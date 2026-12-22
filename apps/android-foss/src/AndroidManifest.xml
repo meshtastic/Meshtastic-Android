@@ -47,6 +47,9 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     
+    <permission android:name="org.meshtastic.permission.SEND_TEXT" android:description="@string/permission_send_text_description" android:label="@string/permission_send_text_label" android:protectionLevel="dangerous" />
+
+    
     <uses-permission android:name="android.permission.CAMERA" />
 
     
@@ -251,6 +254,13 @@
         <service android:name="org.meshtastic.core.service.ConversationActionService" android:exported="false" />
         
         <receiver android:name="org.meshtastic.core.service.LiveUpdateStopReceiver" android:exported="false" />
+
+        
+        <receiver android:name="org.meshtastic.core.service.SendTextBroadcastReceiver" android:exported="true" android:permission="org.meshtastic.permission.SEND_TEXT">
+            <intent-filter>
+                <action android:name="org.meshtastic.action.SEND_TEXT" />
+            </intent-filter>
+        </receiver>
 
         <receiver android:name="org.meshtastic.feature.widget.LocalStatsWidgetReceiver" android:exported="false" android:label="@string/widget_local_stats_label">
             <intent-filter>

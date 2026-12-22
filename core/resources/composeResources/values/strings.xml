@@ -194,6 +194,8 @@
     <string name="boot_reconnect_blocked_message">Nearby devices permission is off, so your radio cannot be reached over Bluetooth. Tap to turn it back on.</string>
     <string name="boot_reconnect_blocked_title">Meshtastic can't reconnect</string>
     <string name="bottom_nav_settings">Settings</string>
+    <string name="broadcast_send_enabled_summary">Allow permitted automation apps to send text messages via broadcast intents</string>
+    <string name="broadcast_send_enabled_title">Allow broadcast send intents</string>
     <string name="busy_noise_floor">Busy floor</string>
     <plurals name="cache_limit_eviction_warning">
         <item quantity="one">Lowering this will permanently delete the saved history for %1$d device.</item>

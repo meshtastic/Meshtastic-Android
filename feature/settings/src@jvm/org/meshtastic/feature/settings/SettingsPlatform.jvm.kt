@@ -29,5 +29,6 @@ actual val settingsPlatform: SettingsPlatform =
         appIntro = true,
         notificationToggles = true,
         browserPermissions = false,
+        broadcastSendIntents = false,
         reloadApp = null,
     )

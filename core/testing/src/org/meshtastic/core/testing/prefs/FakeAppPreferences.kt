@@ -155,6 +155,14 @@ class FakeUiPrefs : UiPrefs {
         showFullMessageTimestamps.value = show
     }
 
+    override val broadcastSendEnabled = MutableStateFlow(false)
+
+    override fun setBroadcastSendEnabled(enabled: Boolean) {
+        broadcastSendEnabled.value = enabled
+    }
+
+    override suspend fun awaitBroadcastSendEnabled(): Boolean = broadcastSendEnabled.value
+
     override val eventThemeEnabled = MutableStateFlow(true)
 
     override fun setEventThemeEnabled(enabled: Boolean) {
