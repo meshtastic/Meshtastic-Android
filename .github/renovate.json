@@ -27,8 +27,7 @@
     "**/__tests__/**",
     "**/test/**",
     "**/tests/**",
-    "**/__fixtures__/**",
-    ".specify/**"
+    "**/__fixtures__/**"
   ],
   "bundler": {
     "enabled": true
