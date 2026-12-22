@@ -45,7 +45,7 @@ case "$GROUP" in
   phone)
     NAME=$FLAVOR
     AVD=${STORE_AVD:-store-phone}
-    IMAGE=${STORE_IMAGE:-system-images;android-34;google_apis;x86_64}
+    IMAGE=${STORE_IMAGE:-system-images;android-36;google_apis;x86_64}
     PROFILE=pixel_6
     # <fastlane folder> <width> <height> <density>
     FORM_FACTORS=("phoneScreenshots 1080 1920 400" "sevenInchScreenshots 1080 1920 288" "tenInchScreenshots 2560 1440 320")
@@ -210,6 +210,7 @@ status_bar_at() {
   local time=$1 before=$2 last="" now deadline=$((SECONDS + STATUS_BAR_TIMEOUT_S))
   while [ "$SECONDS" -lt "$deadline" ]; do
     demo clock -e hhmm "$time"
+    demo notifications -e visible false
     sleep 1
     now=$(status_bar_sum) || continue
     if [ "$now" != "$before" ] && [ "$now" = "$last" ]; then echo "$now"; return; fi
@@ -229,7 +230,6 @@ clean_status_bar() {
     demo enter
     demo battery -e level 100 -e plugged false
     demo network -e wifi show -e level 4 -e fully true -e mobile show -e datatype none -e level 4 -e sims 1 -e nosim hide
-    demo notifications -e visible false
     # 11:11 comes round to the same pixels, so it was the clock that changed them.
     if other=$(status_bar_at 1111 "") && shown=$(status_bar_at 0941 "$other") &&
       [ "$(status_bar_at 1111 "$shown")" = "$other" ] && [ "$(status_bar_at 0941 "$other")" = "$shown" ] &&

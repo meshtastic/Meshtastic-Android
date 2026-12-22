@@ -38,12 +38,12 @@ jobs:
             module: android-google
             label: google
             form-factors: phone
-            image: system-images/android-34/google_apis/x86_64
+            image: system-images/android-36/google_apis/x86_64
           - flavor: foss
             module: android-foss
             label: foss
             form-factors: phone
-            image: system-images/android-34/google_apis/x86_64
+            image: system-images/android-36/google_apis/x86_64
           - flavor: google
             module: android-google
             label: google-tv
