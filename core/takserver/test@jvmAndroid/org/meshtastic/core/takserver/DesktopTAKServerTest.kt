@@ -23,7 +23,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import org.meshtastic.core.di.CoroutineDispatchers
@@ -62,7 +61,6 @@ class DesktopTAKServerTest {
         val replacement by lazy { TakCertificateGenerator.generate() }
     }
 
-    private var emptyStore = false
     private var generating: () -> Unit = {}
     private var saving: () -> Unit = {}
     private var saved: () -> Unit = {}
@@ -70,7 +68,7 @@ class DesktopTAKServerTest {
     private val manager =
         TakCertificateManager(
             object : TakCertificateStore {
-                override fun load(): TakCertificateMaterial? = if (emptyStore) null else material
+                override fun load(): TakCertificateMaterial? = material
 
                 override fun save(material: TakCertificateMaterial) {
                     saving()
@@ -235,7 +233,7 @@ class DesktopTAKServerTest {
     }
 
     @Test
-    fun loopbackLifecycleAndScopeShutdown() = runRealTimeTest(2.minutes) {
+    fun loopbackAndManagerLifecycle() = runRealTimeTest(2.minutes) {
         start()
         val first = port
         assertEquals("127.0.0.1", server.martiAddress?.address?.hostAddress)
@@ -248,8 +246,7 @@ class DesktopTAKServerTest {
         assertMartiPortReleased(first)
         start()
         val last = port
-        scope.cancel()
-        withTimeout(5000) { scope.coroutineContext.job.join() }
+        app.stop()
         assertNull(server.martiAddress)
         assertNull(server.boundPort)
         assertMartiPortReleased(last)
@@ -316,18 +313,6 @@ class DesktopTAKServerTest {
                 release.countDown()
             }
         }
-    }
-
-    @Test
-    fun stopDuringInitialGeneration() = runRealTimeTest(2.minutes) {
-        val gate = Gate()
-        emptyStore = true
-        generating = gate::pause
-        val starting = async(Dispatchers.IO) { server.start(scope) }
-        gate.during { app.stop() }
-        assertTrue(starting.await().isFailure)
-        assertNull(server.boundPort)
-        assertNull(server.martiAddress)
     }
 
     @Test
