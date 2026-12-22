@@ -76,6 +76,7 @@ SHOWCASE_NODES_SENT="Mock transport answering node-info stage"
 RIDGE_TOP_NUM=$((0xe1e22a35 - 0x100000000))
 SUMMIT_SOLAR_NUM=$((0x13f09802))
 LAUNCHER=com.google.android.apps.nexuslauncher
+NOT_RESPONDING="t responding"
 TRUST_DIALOG_TITLE="Connect to this device?"
 ONBOARDING_START="Get started"
 SETTLE_S=3
@@ -281,6 +282,11 @@ connect_to_showcase() {
       fi
       tree=$(layout)
       if grep -qF -- "$SHOWCASE_NODE_NAME" <<<"$tree"; then return; fi
+      # One that opened while the emulator booted, before hide_error_dialogs, stays over the app.
+      if grep -qF -- "$NOT_RESPONDING" <<<"$tree"; then
+        log "a not responding dialog is over the app on attempt $attempt; waiting it out"
+        "$ANDROID" input tap --device "$SERIAL" --match first "text=Wait" >/dev/null 2>&1 || true
+      fi
       if grep -qF -- "$TRUST_DIALOG_TITLE" <<<"$tree"; then
         log "trust dialog survived skip_connect_confirm on attempt $attempt; confirming"
         "$ANDROID" input tap --device "$SERIAL" --match first "text=Connect" >/dev/null 2>&1 || true
