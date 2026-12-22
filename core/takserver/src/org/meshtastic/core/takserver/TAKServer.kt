@@ -58,6 +58,12 @@ interface TAKServer {
     /** Bind the listener and begin accepting connections. Idempotent if already running. */
     suspend fun start(scope: CoroutineScope): Result<Unit>
 
+    /** Start optional read-only discovery after CoT is listening. */
+    suspend fun startMarti() = Unit
+
+    /** Release discovery sockets independently of CoT. */
+    fun stopMarti() = Unit
+
     /** Stop the listener, close all client sockets, and release OS resources. */
     fun stop()
 

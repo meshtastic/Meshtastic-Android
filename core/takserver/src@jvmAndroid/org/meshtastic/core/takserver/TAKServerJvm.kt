@@ -22,6 +22,7 @@ import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,6 +43,8 @@ import kotlin.concurrent.Volatile
 import kotlin.concurrent.withLock
 import kotlin.random.Random
 import kotlinx.coroutines.isActive as coroutineIsActive
+
+private const val MARTI_PORT = 8443
 
 /** Listen-socket backlog; a handful of pending connections is plenty for local TAK clients. */
 private const val SERVER_SOCKET_BACKLOG = 4
@@ -64,11 +67,18 @@ private const val TLS_HANDSHAKE_TIMEOUT_MS = 10_000
  * If the certificates cannot be generated or loaded, the server refuses to start rather than silently falling back to
  * plain TCP, since that failure mode would produce exactly the symptom the user was debugging ("ATAK never connects").
  */
+@Suppress("TooManyFunctions") // Keep both listeners on the same certificate and shutdown path.
 internal class TAKServerJvm(
     private val dispatchers: CoroutineDispatchers,
     private val certificateManager: TakCertificateManager,
     private val port: Int = DEFAULT_TAK_PORT,
+    private val martiPort: Int = MARTI_PORT,
 ) : TAKServer {
+
+    @Volatile private var marti: MartiListener? = null
+    private var restartMarti = false
+    internal val martiAddress
+        get() = marti?.address
 
     private var serverSocket: ServerSocket? = null
     private val restartMutex = Mutex()
@@ -98,7 +108,9 @@ internal class TAKServerJvm(
     override var onMessage: ((CoTMessage, TAKClientInfo?) -> Unit)? = null
     override var onClientConnected: (() -> Unit)? = null
 
-    override suspend fun start(scope: CoroutineScope): Result<Unit> {
+    override suspend fun start(scope: CoroutineScope): Result<Unit> = restartMutex.withLock { startLocked(scope) }
+
+    private suspend fun startLocked(scope: CoroutineScope): Result<Unit> {
         if (running) {
             Logger.w { "TAK Server already running on port $port" }
             return Result.success(Unit)
@@ -137,6 +149,31 @@ internal class TAKServerJvm(
             serverSocket = null
             Result.failure(e)
         }
+    }
+
+    override suspend fun startMarti() = withContext(dispatchers.io) {
+        restartMutex.withLock {
+            if (running) bindMarti(certificateManager.getOrCreate())
+        }
+    }
+
+    @Synchronized
+    private fun bindMarti(loaded: TakCertificateManager.Loaded) {
+        if (!running || marti != null) return
+        try {
+            marti = MartiListener(certificateManager, loaded)
+            marti?.start(martiPort)
+        } catch (_: Exception) {
+            stopMarti()
+            Logger.e { "Cannot start Marti HTTPS on 127.0.0.1:$martiPort" }
+        }
+    }
+
+    @Synchronized
+    override fun stopMarti() {
+        restartMarti = false
+        marti?.close()
+        marti = null
     }
 
     private fun configureTlsServerSocket(tls: SSLServerSocket) {
@@ -265,13 +302,25 @@ internal class TAKServerJvm(
 
             override suspend fun regenerate(): Result<Unit> = restartMutex.withLock {
                 try {
-                    withContext(dispatchers.io) { certificateManager.regenerate() }
-                    // A running listener still holds the old SSLContext (and old client sessions): rebind on the
-                    // same scope so the new identity takes effect immediately.
-                    val scope = serverScope
-                    if (running && scope != null) {
-                        stop()
-                        start(scope).getOrThrow()
+                    withContext(dispatchers.io) {
+                        val loaded = certificateManager.regenerate()
+                        // Once saved, retire the old TLS contexts even if the caller cancels.
+                        withContext(NonCancellable) {
+                            val scope = serverScope
+                            if (running && scope != null) {
+                                synchronized(this@TAKServerJvm) {
+                                    val hadMarti = marti != null
+                                    stop()
+                                    // stopMarti() can cancel this restart while CoT rebinds.
+                                    restartMarti = hadMarti
+                                }
+                                startLocked(scope).getOrThrow()
+                                synchronized(this@TAKServerJvm) {
+                                    if (restartMarti) bindMarti(loaded)
+                                    restartMarti = false
+                                }
+                            }
+                        }
                     }
                     Result.success(Unit)
                 } catch (e: CancellationException) {
@@ -323,6 +372,7 @@ internal class TAKServerJvm(
 
     override fun stop() {
         running = false
+        stopMarti()
         acceptJob?.cancel()
         acceptJob = null
 

@@ -95,6 +95,13 @@ internal class TakCertificateManager(
         return peer != null && expected.encoded.contentEquals(peer.encoded)
     }
 
+    /** Recheck validity on resumed sessions as well as the installation's exact issued leaf. */
+    fun authorizeClient(peer: Certificate?, now: java.util.Date = java.util.Date()): Boolean {
+        val leaf = peer as? X509Certificate ?: return false
+        leaf.checkValidity(now)
+        return isIssuedClient(leaf)
+    }
+
     private fun issue(): Loaded {
         Logger.i { "TAK: generating per-install server, client and CA certificates" }
         val material = generate()

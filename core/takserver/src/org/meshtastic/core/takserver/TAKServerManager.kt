@@ -134,6 +134,7 @@ internal class TAKServerManagerImpl(private val takServer: TAKServer) : TAKServe
                 }
 
                 val result = takServer.start(scope)
+                if (result.isSuccess && generation == startGeneration) takServer.startMarti()
                 if (generation != startGeneration) {
                     if (result.isSuccess) takServer.stop()
                     return@withLock
@@ -165,6 +166,7 @@ internal class TAKServerManagerImpl(private val takServer: TAKServer) : TAKServe
         scope = null
         takServer.onMessage = null
         takServer.onClientConnected = null
+        takServer.stopMarti()
         takServer.stop()
         Logger.i { "TAK Server stopped" }
     }
