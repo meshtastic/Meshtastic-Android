@@ -2,7 +2,7 @@
 title: Настольное приложение
 parent: Руководство пользователя
 nav_order: 14
-last_updated: 2026-11-15
+last_updated: 2026-12-22
 description: Установка и использование приложения Meshtastic Desktop на Linux, macOS и Windows — подключения, функционал и сочетания клавиш.
 aliases:
   - desktop
@@ -103,7 +103,12 @@ The desktop app uses the same Compose Multiplatform UI with adaptations for larg
 
 - **Изменение размера окна** — адаптивный макет подстраивается под размеры окна
 - **System tray** — closing the window minimizes to the system tray for background mesh operation, provided the tray icon can be clicked to bring the window back. On Linux that needs a desktop environment with a StatusNotifierItem tray. Where there is no such tray, closing quits the app instead
-- **Tray menu** — right-click the tray icon for **Show Meshtastic** or **Quit**
+- **Tray menu** — right-click the tray icon for **Show Meshtastic** or **Quit**. While a node is connected, the menu also shows its name, unread messages and battery level
+- **Unread count** — on macOS, the Dock icon shows how many messages are unread
+- **More windows** — **Window → Open Map in New Window** opens the map in a window of its own, and **Open in panel** at the top of a conversation or a node's details does the same for that screen
+- **Pinned boards** — **Window → Pin board** pins **Telemetry**, **Node Tracker** or **Trace Route** as a small window that stays on top of other apps. Buttons along its top turn **Always on top** off, step the opacity down to 40%, and close it
+- **Remembered layout** — windows and boards that are open when you quit come back where they were at the next start
+- **Sleep** — the computer stays awake during a firmware update, and during a mesh discovery scan that is set to keep the device awake, for as long as the scan screen stays open
 - **Взаимодействие с мышью** — состояния при наведении и стандартная настольная навигация
 
 ### Настройки уведомлений

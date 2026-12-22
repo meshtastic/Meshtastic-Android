@@ -1,4 +1,4 @@
-Meshtastic on työkalu, jolla Android-laitteita voi käyttää avoimen lähdekoodin, verkosta riippumattomien mesh-radioiden kanssa. Tämä sovellus on Meshtastic-projektin pääasiakasohjelma, jonka avulla voit hallita mesh-laitteitasi ja viestiä muiden käyttäjien kanssa.
+Meshtastic on työkalu, jolla Android-laitteita voi käyttää avoimen lähdekoodin, verkosta riippumattomien mesh-radioiden kanssa. Tämä sovellus on Meshtastic-projektin pääasiakasohjelma, jonka avulla voit hallita mesh-laitteitasi ja viestiä muiden käyttäjien kanssa. It runs on phones, tablets, Android TV and Android XR headsets.
 
 Lisätietoja Meshtastic-projektista saat verkkosivuiltamme: <a href="https://www.meshtastic.org">meshtastic.org</a>. Radiolaitteissa ajettava laiteohjelmisto on erillinen avoimen lähdekoodin projekti, jonka löydät täältä: <a href="https://github.com/meshtastic/Meshtastic-device">https://github.com/meshtastic/Meshtastic-device
 </a>.

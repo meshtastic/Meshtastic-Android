@@ -2,7 +2,7 @@
 title: ノード
 parent: User Guide
 nav_order: 4
-last_updated: 2026-12-18
+last_updated: 2026-12-22
 description: メッシュノードの閲覧・絞り込み・並べ替え。詳細、信号品質、役割、クイック操作を確認できます。
 aliases:
   - node-list
@@ -127,7 +127,7 @@ aliases:
 
 ## 連絡先を共有する
 
-ノードの詳細画面で「**連絡先を共有**」をタップすると、そのノードのリンクと QR コードが作成されます。同じダイアログで、「**リンクを共有**」は Android の共有シートを開き（デスクトップではリンクをコピー）、「**NFC タグに書き込む**」は書き込み可能な NFC タグに保存し、「**コピー**」はクリップボードにコピーします。そのダイアログを開いて前面に表示している間は、スマートフォンが同じリンクを NFC リーダーにも提供するため、相手はタグを使わずに、自分のスマートフォンをあなたのスマートフォンにかざすだけで連絡先を受け取れます。
+ノードの詳細画面で「**連絡先を共有**」をタップすると、そのノードのリンクと QR コードが作成されます。 From the same dialog, **Share link** opens the Android share sheet with the QR code attached as an image, so the person you send it to can scan it from another screen (on desktop, **Save QR code** saves the code as a PNG instead), **Write to NFC tag** saves it to a writable NFC tag, and **Copy** puts it on the clipboard. そのダイアログを開いて前面に表示している間は、スマートフォンが同じリンクを NFC リーダーにも提供するため、相手はタグを使わずに、自分のスマートフォンをあなたのスマートフォンにかざすだけで連絡先を受け取れます。
 
 この方法で自分の連絡先を共有すると、対面で確認済みとして扱われるため、インポートした人には、署名済みのアイコンではなく「**確認済みの連絡先**」のアイコンが表示されます。他の人の連絡先を転送する場合は、自分のアプリがその人について記録済みの情報だけが渡されます。
 

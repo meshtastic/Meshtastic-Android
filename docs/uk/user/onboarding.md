@@ -2,7 +2,7 @@
 title: Початок роботи
 parent: Посібник користувача
 nav_order: 1
-last_updated: 2026-11-15
+last_updated: 2026-12-18
 description: Налаштування при першому запуску — дозволи, початкові кроки та подальші дії після підключення вузла.
 aliases:
   - first-launch
@@ -101,6 +101,10 @@ Meshtastic також використовує ваше розташування
 > 💡 **Порада:** Якщо ви пропустили якісь дозволи під час налаштування, відкрийте розділ **Дозволи** в **Налаштуваннях** додатка. Усі дозволи часу виконання перелічені там із поточним станом і способом повернутися до них — включно зі сповіщеннями, які система сама вдруге не запитуватиме.
 
 Функції також запитують дозволи в контексті. На вкладці **Підключити** картка над списком пристроїв пояснює призначення дозволу Bluetooth і пропонує **Надати дозвіл**; щойно Android перестане показувати запит, ця кнопка зміниться на **Відкрити налаштування**.
+
+## On Google TV
+
+The app installs on Google TV and works with only the remote. Setup ends after the Bluetooth step. Focus shows as a ring, and the node and contact lists open on their first row; **Back** from a screen's content moves to the active tab, and a second **Back** goes home. On the map, **Select** starts panning with the D-pad, **Select** again zooms in, holding it zooms out, and **Back** leaves. In **Channels**, each channel has **Move up**, **Move down** and **Delete** beside it.
 
 Новачок у Meshtastic? [Посібник для початку роботи](https://meshtastic.org/docs/getting-started) на meshtastic.org охоплює вибір обладнання, початкову конфігурацію вузла та налаштування першої mesh-мережі.
 

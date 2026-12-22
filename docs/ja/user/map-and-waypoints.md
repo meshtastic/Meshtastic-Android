@@ -2,7 +2,7 @@
 title: マップとウェイポイント
 parent: User Guide
 nav_order: 6
-last_updated: 2026-11-15
+last_updated: 2026-12-22
 description: マップ上でノードの位置を表示し、ウェイポイントを作成・共有し、マップのレイヤー、サイトプランナー、信号調査を管理し、位置の共有とプライバシーを設定します。
 aliases:
   - map
@@ -19,6 +19,8 @@ aliases:
 # マップとウェイポイント
 
 マップ画面には、メッシュ上のノードの地理的な位置が、共有されたウェイポイントとともに表示されます。
+
+In the web app the map, node maps, tracks, the traceroute map and the discovery map work on MapLibre, and the [Site Planner](#site-planner) and [map layers](#map-layers) work there too. Imported files and coverage estimates last until you reload or close the browser tab, and `.kmz` files can't be imported. Offline terrain downloads are in the Android and desktop apps only, and offline maps and the AR mesh view on Android only.
 
 ## マップビュー
 
@@ -67,9 +69,18 @@ aliases:
 
 ## Android XR での 3D マップ
 
-Android XR のヘッドセットでは、Google Play 版に「**フルスペース**」ボタンが加わります。フルスペースは、アプリが 3D のコンテンツと空間を共有するヘッドセットのモードです。そこではアプリは独立したパネルとして残り、「**ホームスペース**」と「**3D マップ**」のボタンが加わります。 FOSS builds run on a headset as the flat app only.
+Android XR のヘッドセットでは、Google Play 版に「**フルスペース**」ボタンが加わります。フルスペースは、アプリが 3D のコンテンツと空間を共有するヘッドセットのモードです。 There the app stays as its own panel and gains a row of controls:
 
-「**3D マップ**」は、ノードが共有した位置から作られ、接続中のノードを基準に配置された地形のテーブルを、アプリの横に置きます。テーブルには次のものが表示されます：
+- **Home Space** leaves Full Space, and **3D map** opens or closes the terrain table.
+- **Map panel** docks the 2D map beside the app. **Open in panel**, at the top of a conversation or a node's details, docks that screen too, up to three at once. In Home Space it opens a separate window instead.
+- **Meshtastic Hardware Showcase** puts your mesh's nodes on a wall rack and device models on a table, at real size.
+- **Passthrough** steps between the headset's own setting, a dimmed room and a hidden room, on headsets that let apps change it.
+
+Turn a palm up to see a card with your node's name, connection, battery level and unread messages. Chirpy stands beside the app and reacts to messages, alerts and lost connections, and a new message plays a sound.
+
+Full Space asks for head tracking, and for hand tracking for the palm card. The showcase, setting the table on a desk and scanning QR codes ask for access to the room's surfaces. Everything else works if you refuse. FOSS builds run on a headset as the flat app only.
+
+**3D map** stands a terrain table beside the app, built from the positions your nodes have shared and centered on your connected node when it has a position. **Show in 3D** in a node's details opens the table centered on that node. テーブルには次のものが表示されます：
 
 - 起伏のある地形。2D マップのラスターのベースマップ（衛星が先頭）を重ねるか、「**標高**」を選ぶと標高の色で表示します
 - elevation contours when you turn on **Contours**, in meters or feet by your [units setting](units-and-locale), with the elevation printed along the longer of every fifth line
@@ -77,9 +88,33 @@ Android XR のヘッドセットでは、Google Play 版に「**フルスペー�
 - the names of cities, towns, neighborhoods and lakes from a downloaded offline region, the bigger places first, printed flat on the ground
 - 2D マップと同じようなチップで表示されるノード。ルーターなどのインフラのノードは塔として表示されます
 - a thin straight line between each pair of nodes that Neighbor Info reports from the last day say hear each other, colored by the weaker direction's signal quality and dashed when only one of the two reports the other
-- 自分のノードが受信する各ノードからのリンクに沿って飛ぶ彗星（信号品質で色分け）、および、ルートが得られた最後のルート追跡の両方向に沿って飛ぶ彗星
+- comets that fly along the links from each node your node hears, colored by signal quality, and along both directions of a traceroute: the last one that had a route, or the one you pick under **Trace routes**
+- a pulse from each node your node hears, as its packets arrive, while **Traffic** is on
+- waypoints as pins with their icon and name, and their geofences outlined on the ground; the 2D map's **Show Waypoints** filter hides them here too
 
-The table's control panel holds the base map and **Elevation** chips, **Contours**, **Buildings**, **Places**, **Links** and a **Zoom** slider, plus the credits for what is on the table. **Buildings** appears only when a downloaded region has them, **Places** only when a region is downloaded, and **Links** only when there are links to show. 地形はテーブルを作るときにダウンロードされるため、ネットワーク接続が必要です。失敗した場合は、地形を読み込めなかったと表示されます。位置のあるノードがない場合は、表示するエリアがありません。地形のデータがない場所では、地面は平らに描かれます。
+Nodes stay live while the table is open: one that moves or first reports a position gets its marker without the ground being rebuilt.
+
+Tap a node for a card with its signal, altitude and when it was last heard. **Center** moves the table to it and **Node Details** opens it in the app. Pinch with both hands to zoom.
+
+The table's control panel holds the base map and **Elevation** chips, **Contours**, **Buildings**, **Places**, **Links** and a **Zoom** slider, plus the credits for what is on the table. **Buildings** appears only when a downloaded region has them, **Places** only when a region is downloaded, and **Links** only when there are links to show. Terrain that isn't already saved downloads as the table builds, which needs a network connection; if that fails the app says the terrain could not be loaded. 位置のあるノードがない場合は、表示するエリアがありません。地形のデータがない場所では、地面は平らに描かれます。
+
+The control panel also has:
+
+- **On desk** — sets the table on a real desk within 3 m, where it returns the next time you open it.
+- **Download this area** — downloads the offline region that supplies buildings and place names. It goes away once a downloaded region covers the table.
+- **My coverage** — lays your connected node's newest saved [Site Planner](#site-planner) estimate over the ground.
+- **Rain radar** — shows NOAA radar over the contiguous United States, refreshed every five minutes. It appears only when the headset's region setting is the United States.
+- **Bearings** and **Room markers** — mark each node's direction from your node, on the table's rim or out in the room. Room markers point the right way only after you turn the table to match north.
+- **Scan QR codes in view** — watches for a channel or connect code in the room and offers to join or connect.
+
+## Terrain table on a phone
+
+On a phone that supports Google Play Services for AR, the Google Play build adds **View on your desk** to the main map's toolbar. It opens the same terrain table over the camera: tap a surface to place it, pinch to resize, and drag to turn.
+
+- **Check a link.** Tap two node labels. The link between them is colored stretch by stretch as **Clear**, **Fresnel zone partly blocked** or **No line of sight**, with a side profile above it. Antenna heights and the frequency are estimates, so treat the result as a guide. Waypoints are not link endpoints.
+- **Plan a relay.** Touch & hold the ground to try a relay on a 10 m mast there. A card says how many of the table's nodes it would see; touch & hold elsewhere to move it.
+
+The table needs camera access, and a network connection for any terrain that isn't already saved. If AR can't start, for example because the camera is in use, the app says AR is unavailable.
 
 ## ウェイポイント
 
@@ -147,7 +182,7 @@ The table's control panel holds the base map and **Elevation** chips, **Contours
 - 「**シミュレーションのオプション**」：「**最大範囲（km）**」（1〜150）。
 - 「**表示**」：「**カラーパレット**」。
 
-「**カバレッジを推定**」をタップして実行します。 The app computes the estimate itself, using the ITU-R P.1812 propagation model over Mapterhorn terrain, on Google Play, FOSS, and Desktop alike. 地形はそのエリアを初めて推定するときにダウンロードされるため、その段階ではネットワーク接続が必要です。失敗した場合は、接続を確認するよう促すメモとともにフォームに戻ります。完了した推定は、「**マップレイヤーを管理**」にカバレッジの推定のレイヤーとして追加され、マップがその場所に移動します。
+「**カバレッジを推定**」をタップして実行します。 The app computes the estimate itself, using the ITU-R P.1812 propagation model over Mapterhorn terrain, on Google Play, FOSS, Desktop, and the web app alike. 地形はそのエリアを初めて推定するときにダウンロードされるため、その段階ではネットワーク接続が必要です。失敗した場合は、接続を確認するよう促すメモとともにフォームに戻ります。完了した推定は、「**マップレイヤーを管理**」にカバレッジの推定のレイヤーとして追加され、マップがその場所に移動します。
 
 ### 信号調査
 
@@ -229,6 +264,8 @@ against a vector style and **Start Download** stays disabled over a raster one. 
 **Google Play** 版では、「**陰影起伏**」をオンにすると「**谷に陰影を付ける**」（デフォルトはオフ）も選べます。光に向いている方向にかかわらず、空が見える範囲の狭さに応じて谷や峡谷を暗くします。 On **FOSS** and **Desktop** builds, the layers sheet
 has an **Offline Terrain** section of its own: frame the area, tap **Start Download**, and the hillshade and
 contours draw automatically from then on, whenever the downloaded area is in view.
+
+On **Google Play**, the **Offline Manager** section also has **Download Terrain Automatically**, on by default. Once you have opened the 3D map or the terrain table on a phone, it keeps terrain for your mesh's area, listed as **3D map area**, and grows it while the app is open. It downloads over mobile data too, so turn it off on a metered plan.
 
 ### オフラインで使う
 

@@ -2,7 +2,7 @@
 title: Notifications
 parent: 使用文档
 nav_order: 18
-last_updated: 2026-11-04
+last_updated: 2026-12-22
 description: What each Meshtastic notification is for, how to silence one kind without the others, and what you can do from a message notification or a watch.
 aliases:
   - notifications
@@ -19,26 +19,30 @@ Meshtastic posts a notification when something on the mesh needs you while the a
 
 To see the categories, tap **App Notifications** in the **Information** section of **Settings**. It opens Android's notification settings for Meshtastic, where the categories sit in three groups.
 
-| Group | Category                            | Posted for                                                                      | Tapping it opens                |
-| ----- | ----------------------------------- | ------------------------------------------------------------------------------- | ------------------------------- |
-| 消息    | 私信提醒                                | A message sent directly to you                                                  | The conversation                |
-| 消息    | 广播消息提醒                              | A message on one of your channels                                               | The channel                     |
-| 消息    | Reaction notifications              | An emoji reaction to a message in one of your conversations                     | The conversation                |
-| 消息    | 路径点通知                               | A waypoint shared on the mesh, or a geofence crossing                           | The waypoint on the map         |
-| 消息    | 提醒通知                                | A critical alert from a node                                                    | The conversation                |
-| 网状网络  | 新节点通知                               | A node heard for the first time                                                 | The node's details              |
-| 网状网络  | Mesh 组网邀请通知                         | An invitation to join a nearby mesh                                             | 本地网状网络发现                        |
-| 网状网络  | 低电量通知 (收藏节点)     | A favorite node's battery running low                                           | The node's details              |
-| 设备    | 服务通知                                | The connection to your node while the app runs in the background                | The app                         |
-| 设备    | 低电量通知                               | Your node's battery running low                                                 | The node's details              |
-| 设备    | Radio notifications                 | Notices from your node, such as key verification requests and security warnings | The app                         |
-| 设备    | Update and connection notifications | A firmware update for your node, or a problem reconnecting to it                | Firmware update, or Connections |
+| Group | Category                            | Posted for                                                                      | Tapping it opens                                          |
+| ----- | ----------------------------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| 消息    | 私信提醒                                | A message sent directly to you                                                  | The conversation                                          |
+| 消息    | 广播消息提醒                              | A message on one of your channels                                               | The channel                                               |
+| 消息    | Reaction notifications              | An emoji reaction to a message in one of your conversations                     | The conversation                                          |
+| 消息    | 路径点通知                               | A waypoint shared on the mesh, or a geofence crossing                           | The waypoint on the map                                   |
+| 消息    | 提醒通知                                | A critical alert from a node                                                    | The conversation                                          |
+| 网状网络  | 新节点通知                               | A node heard for the first time                                                 | The node's details, or the node list when several are new |
+| 网状网络  | Mesh 组网邀请通知                         | An invitation to join a nearby mesh                                             | 本地网状网络发现                                                  |
+| 网状网络  | 低电量通知 (收藏节点)     | A favorite node's battery running low                                           | The node's details                                        |
+| 设备    | 服务通知                                | The connection to your node while the app runs in the background                | The app                                                   |
+| 设备    | 低电量通知                               | Your node's battery running low                                                 | The node's details                                        |
+| 设备    | Radio notifications                 | Notices from your node, such as key verification requests and security warnings | The app                                                   |
+| 设备    | Update and connection notifications | A firmware update for your node, or a problem reconnecting to it                | Firmware update, or Connections                           |
 
 By default, direct messages, alerts and notices from your node pop up on screen, mesh invitations and the service notification arrive without a sound, and the rest make a sound. Android keeps whatever you change on a category, and the app cannot change it back.
 
 Alert notifications play an alarm sound. To let them through Do Not Disturb as well, open the category and allow it to override Do Not Disturb, which is the step [Getting Started](onboarding#critical-alerts-permission) offers during setup.
 
+New nodes share one notification, which counts them and lists the newest five. It alerts at most once every 15 minutes and updates without a sound in between.
+
 The service notification stays in the shade while Meshtastic is connected in the background. It shows the connection state, and also shows progress while a firmware update or a preset scan runs. On Android 16 and newer you can turn it into a [Live Update](connections#live-update) that shows your mesh or one node in the status bar and in this notification, with a **Stop Live Update** action to end it.
+
+On a TV the app disconnects from your node when you leave it, once any firmware update or preset scan has finished, and reconnects when you open it again.
 
 > ℹ️ **Note:** The Desktop app has no notification categories. It switches notifications from its own settings instead, described in [Notification Preferences](desktop#notification-preferences).
 
@@ -50,7 +54,7 @@ One notification collects each conversation's recent messages. Whether a new mes
 - **In the app, on another screen:** the notification updates without a sound.
 - **Anywhere else:** the notification updates and alerts you as its category is set to.
 
-Muting a conversation or a channel stops its notifications, except for a message that mentions you. Muting a node stops its notifications even when it mentions you. How to mute is in [Messages & Channels](messages-and-channels). A critical alert still alerts you while you are reading its conversation, and only muting silences it.
+Muting a conversation or a channel stops its notifications, except for a message that mentions you. Muting a node stops its notifications even when it mentions you. How to mute is in [Messages & Channels](messages-and-channels). A critical alert still alerts you while you are reading its conversation, and only muting silences it. A channel muted on the radio is silenced on the phone too, except for a critical alert or a message that mentions you.
 
 ## Acting from a notification
 

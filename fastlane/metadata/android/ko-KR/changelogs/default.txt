@@ -1,3 +1,3 @@
-Google TV with a remote. Print name tags and channel labels on a Niimbot printer. A warning when your node is in transparent mode. Custom durations in settings. Nightly firmware without the hidden-features unlock. Screen reader labels. Maps on web.
+A clearer firmware update with stages and a checklist. On Android, check line of sight and plan relays on a 3D terrain table on your desk. Google TV with a remote. Mute a channel on the radio. Print name tags and channel labels on Niimbot printers…
 
 Full release notes: https://github.com/meshtastic/Meshtastic-Android/releases

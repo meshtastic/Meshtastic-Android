@@ -1,4 +1,4 @@
-Meshtastic は、オープンソースのオフグリッド・メッシュ無線を Android デバイスで使うためのアプリです。このアプリは Meshtastic プロジェクトのメインクライアントであり、メッシュデバイスの管理や他のユーザーとの通信を可能にします。
+Meshtastic は、オープンソースのオフグリッド・メッシュ無線を Android デバイスで使うためのアプリです。このアプリは Meshtastic プロジェクトのメインクライアントであり、メッシュデバイスの管理や他のユーザーとの通信を可能にします。 It runs on phones, tablets, Android TV and Android XR headsets.
 
 Meshtastic プロジェクトの詳細については、ぜひ公式ウェブサイトをご覧ください：<a href="https://www.meshtastic.org">meshtastic.org</a>。無線デバイスで動くファームウェアは別のオープンソースプロジェクトです。こちらをご覧ください：<a href="https://github.com/meshtastic/Meshtastic-device">https://github.com/meshtastic/Meshtastic-device</a>。
 
