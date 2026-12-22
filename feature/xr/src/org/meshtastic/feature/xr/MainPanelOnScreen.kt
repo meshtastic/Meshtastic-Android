@@ -125,9 +125,15 @@ private fun PanelEntity.hang(room: RigidPose, screen: CinemaBoardPose, fit: Floa
 
 /** Resizes the panel and waits for its size in meters to follow, which takes the system a few frames. */
 private suspend fun PanelEntity.resizeTo(pixels: IntSize2d) {
-    val wanted = size.width / sizeInPixels.width * pixels.width
+    val metersPerPixel = size.width / sizeInPixels.width
+    val width = metersPerPixel * pixels.width
+    val height = metersPerPixel * pixels.height
     sizeInPixels = pixels
-    withTimeoutOrNull(RESIZE_MILLIS) { while (abs(size.width - wanted) > RESIZE_SLACK) delay(RESIZE_POLL_MILLIS) }
+    withTimeoutOrNull(RESIZE_MILLIS) {
+        while (abs(size.width - width) > RESIZE_SLACK || abs(size.height - height) > RESIZE_SLACK) {
+            delay(RESIZE_POLL_MILLIS)
+        }
+    }
 }
 
 /** The main panel up on one room's screen; a new one for each room, so what stands by it is placed again. */
