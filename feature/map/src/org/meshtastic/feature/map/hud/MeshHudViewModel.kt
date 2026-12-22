@@ -307,7 +307,7 @@ class MeshHudViewModel(
                     }
             val waypoints =
                 if (solo == null && settings.filters.showWaypoints) {
-                    waypointPackets.activeWaypointPackets(now).values.mapNotNull { it.waypoint }
+                    waypointPackets.activeWaypointPackets(now, myNode?.myNodeNum).values.mapNotNull { it.waypoint }
                 } else {
                     emptyList()
                 }

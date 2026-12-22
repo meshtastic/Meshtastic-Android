@@ -44,6 +44,7 @@ class SpatialWaypointsTest {
                     },
                 ),
                 now,
+                myNodeNum = null,
                 showWaypoints = true,
             )
 
@@ -71,6 +72,7 @@ class SpatialWaypointsTest {
                     },
                 ),
                 now,
+                myNodeNum = null,
                 showWaypoints = true,
             )
 
@@ -102,6 +104,7 @@ class SpatialWaypointsTest {
                     },
                 ),
                 now,
+                myNodeNum = null,
                 showWaypoints = true,
             )
 
@@ -127,6 +130,7 @@ class SpatialWaypointsTest {
                     },
                 ),
                 now,
+                myNodeNum = null,
                 showWaypoints = true,
             )
 
@@ -156,6 +160,7 @@ class SpatialWaypointsTest {
                     },
                 ),
                 now,
+                myNodeNum = null,
                 showWaypoints = true,
             )
 
@@ -181,6 +186,7 @@ class SpatialWaypointsTest {
                     },
                 ),
                 now,
+                myNodeNum = null,
                 showWaypoints = true,
             )
 
@@ -202,7 +208,7 @@ class SpatialWaypointsTest {
                 packet { id = 2 },
             )
 
-        assertTrue(spatialWaypoints(packets, now, showWaypoints = false).isEmpty())
-        assertEquals(listOf(1), spatialWaypoints(packets, now, showWaypoints = true).map { it.id })
+        assertTrue(spatialWaypoints(packets, now, myNodeNum = null, showWaypoints = false).isEmpty())
+        assertEquals(listOf(1), spatialWaypoints(packets, now, myNodeNum = null, showWaypoints = true).map { it.id })
     }
 }

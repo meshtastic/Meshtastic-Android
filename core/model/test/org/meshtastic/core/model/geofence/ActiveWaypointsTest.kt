@@ -54,7 +54,7 @@ class ActiveWaypointsTest {
                     .build(),
             )
 
-        val active = listOf(old, new).activeWaypointPackets(now)
+        val active = listOf(old, new).activeWaypointPackets(now, ourNode)
 
         assertEquals(1, active.size)
         assertEquals(5000, active[42]?.waypoint?.geofence_radius)
@@ -93,7 +93,7 @@ class ActiveWaypointsTest {
                     .build(),
             ) // never expires
 
-        val result = listOf(expired, active, never).activeWaypointPackets(now)
+        val result = listOf(expired, active, never).activeWaypointPackets(now, ourNode)
 
         assertFalse(result.containsKey(1))
         assertTrue(result.containsKey(2))
@@ -114,7 +114,7 @@ class ActiveWaypointsTest {
                     .build(),
             )
 
-        val result = listOf(far).activeWaypointPackets(now)
+        val result = listOf(far).activeWaypointPackets(now, ourNode)
 
         assertTrue(result.containsKey(4))
     }

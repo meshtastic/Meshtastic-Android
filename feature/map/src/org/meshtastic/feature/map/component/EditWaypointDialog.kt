@@ -117,7 +117,6 @@ import org.meshtastic.core.resources.waypoint_local_only
 import org.meshtastic.core.resources.waypoint_local_only_desc
 import org.meshtastic.core.resources.waypoint_new
 import org.meshtastic.core.ui.component.MeshtasticAlertDialog
-
 import org.meshtastic.core.ui.component.rememberHoistedSliderState
 import org.meshtastic.core.ui.emoji.EmojiPickerDialog
 import org.meshtastic.core.ui.icon.CalendarMonth

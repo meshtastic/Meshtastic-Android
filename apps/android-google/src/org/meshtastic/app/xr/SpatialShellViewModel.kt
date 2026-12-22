@@ -129,11 +129,12 @@ private const val WAYPOINT_EXPIRY_TICK_MILLIS = 60_000L
 internal fun spatialWaypoints(
     packets: List<DataPacket>,
     nowSeconds: Long,
+    myNodeNum: Int?,
     showWaypoints: Boolean,
 ): List<SpatialWaypointSnapshot> {
     if (!showWaypoints) return emptyList()
     return packets
-        .activeWaypointPackets(nowSeconds)
+        .activeWaypointPackets(nowSeconds, myNodeNum)
         .values
         .mapNotNull { it.waypoint }
         .mapNotNull { waypoint ->
@@ -224,9 +225,10 @@ class SpatialShellViewModel(
         combine(
             packetRepository.getWaypoints(),
             mapPrefs.mapFilters.map { it.showWaypoints }.distinctUntilChanged(),
+            nodeRepository.myNodeInfo.map { it?.myNodeNum }.distinctUntilChanged(),
             expiryTick,
-        ) { packets, show, _ ->
-            spatialWaypoints(packets, nowSeconds, show)
+        ) { packets, show, myNodeNum, _ ->
+            spatialWaypoints(packets, nowSeconds, myNodeNum, show)
         }
             .distinctUntilChanged()
             .stateInWhileSubscribed(emptyList())

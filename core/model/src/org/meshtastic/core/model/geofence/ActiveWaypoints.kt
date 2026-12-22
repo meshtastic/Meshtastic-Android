@@ -35,7 +35,7 @@ import kotlin.time.Instant
  * last, so a mesh packet reusing its id can't replace or expire a privacy zone. [myNodeNum] identifies our rows beyond
  * the ones stored as sent.
  */
-fun List<DataPacket>.activeWaypointPackets(nowSeconds: Long, myNodeNum: Int? = null): Map<Int, DataPacket> {
+fun List<DataPacket>.activeWaypointPackets(nowSeconds: Long, myNodeNum: Int?): Map<Int, DataPacket> {
     val now = Instant.fromEpochSeconds(nowSeconds)
     val newest = LinkedHashMap<Int, DataPacket>()
     for (packet in this) {
