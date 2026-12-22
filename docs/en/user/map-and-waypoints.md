@@ -20,7 +20,7 @@ aliases:
 
 The Map screen shows the geographic positions of nodes on your mesh, along with shared waypoints.
 
-In the web app the map, node maps, tracks, the traceroute map and the discovery map work on MapLibre, and the [Site Planner](#site-planner) and [map layers](#map-layers) work there too. Imported files and coverage estimates last until you close the browser tab, and `.kmz` files can't be imported. Offline maps and terrain downloads are in the Android and desktop apps only, and the AR mesh view on Android only.
+In the web app the map, node maps, tracks, the traceroute map and the discovery map work on MapLibre, and the [Site Planner](#site-planner) and [map layers](#map-layers) work there too. Imported files and coverage estimates last until you reload or close the browser tab, and `.kmz` files can't be imported. Offline terrain downloads are in the Android and desktop apps only, and offline maps and the AR mesh view on Android only.
 
 ## Map View
 
@@ -113,7 +113,7 @@ On a phone that supports Google Play Services for AR, the Google Play build adds
 - **Check a link.** Tap two node labels. The link between them is colored stretch by stretch as **Clear**, **Fresnel zone partly blocked** or **No line of sight**, with a side profile above it. Antenna heights and the frequency are estimates, so treat the result as a guide. Waypoints are not link endpoints.
 - **Plan a relay.** Touch & hold the ground to try a relay on a 10 m mast there. A card says how many of the table's nodes it would see; touch & hold elsewhere to move it.
 
-The table needs camera access and a network connection for the terrain. If AR can't start, for example because the camera is in use, the app says AR is unavailable.
+The table needs camera access, and a network connection for any terrain that isn't already saved. If AR can't start, for example because the camera is in use, the app says AR is unavailable.
 
 ## Waypoints
 

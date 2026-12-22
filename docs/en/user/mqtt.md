@@ -70,7 +70,7 @@ distinguishes the failure modes: the hostname not resolving, the TCP connection 
 TLS failing, the attempt timing out, or the broker rejecting your credentials with a reason.
 
 On desktop, a broker whose certificate comes from a private certificate authority works once that
-authority is trusted by the operating system.
+authority is trusted by the operating system. Restart the app after adding the authority.
 
 In the web app, the browser reaches a broker only over WebSocket. With a bare broker address,
 the default `mqtt.meshtastic.org` included, **Test connection** and **Find topics near you** stop
