@@ -30,6 +30,9 @@ import qrcode.QRCode
 import qrcode.exception.InsufficientInformationDensityException
 import qrcode.raw.ErrorCorrectionLevel
 
+/** Digits, the tightest packing, in the largest code (ISO/IEC 18004, 40-Q). The encoder is slow to refuse long text. */
+private const val MAX_QR_LENGTH = 3993
+
 private fun encodeQrCode(text: String): QRCode =
     QRCode.ofSquares().withErrorCorrectionLevel(ErrorCorrectionLevel.HIGH).build(text)
 
@@ -38,8 +41,7 @@ private fun encodeQrCode(text: String): QRCode =
  * the limit depends on which characters it holds.
  */
 fun fitsQrCode(text: String): Boolean = try {
-    encodeQrCode(text)
-    true
+    text.length <= MAX_QR_LENGTH && encodeQrCode(text).rawData.isNotEmpty()
 } catch (_: InsufficientInformationDensityException) {
     false
 }
