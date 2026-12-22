@@ -16,7 +16,6 @@
  */
 package org.meshtastic.feature.xr
 
-import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -26,22 +25,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.xr.runtime.math.IntSize2d
 import androidx.xr.scenecore.PanelEntity
-import androidx.xr.scenecore.scene
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors.Companion.SEATED_EYE_HEIGHT
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoardPose
 import org.meshtastic.feature.map.terrain.spatial.Quat
@@ -53,62 +43,30 @@ import org.meshtastic.feature.map.terrain.spatial.times
 import org.meshtastic.feature.xr.scene.releaseEntity
 import org.meshtastic.feature.xr.scene.rememberPanelViews
 import org.meshtastic.feature.xr.scene.scenePose
-import kotlin.coroutines.resume
 import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * The cinema screen, as apple's: a panel of its own on [screen] in [frame], [SCREEN_DESIGN_WIDTH_DP] wide with the
- * anchor's aspect and uniformly scaled onto it, with [controls] on a strip under it, near enough that no sill or
- * furniture hides it. Once both are drawing, the main panel is switched off and [app], the shell's movable content,
- * moves onto the screen; [onPanel] is told the screen while it holds it. On the way out the content moves back first,
- * then the main panel returns.
+ * The Full Space [controls] on a strip under the cinema [screen] in [frame], scaled with the screen's design and near
+ * enough that no sill or furniture hides it.
  */
 @Composable
-internal fun ScreenPanel(
-    frame: RoomFrame,
-    screen: CinemaBoardPose,
-    onPanel: (PanelEntity?) -> Unit,
-    app: @Composable () -> Unit,
-    controls: @Composable () -> Unit,
-) {
+internal fun ScreenControls(frame: RoomFrame, screen: CinemaBoardPose, controls: @Composable () -> Unit) {
     val views = rememberPanelViews()
-    val shown by rememberUpdatedState(app)
-    val strip by rememberUpdatedState(controls)
-    val told by rememberUpdatedState(onPanel)
-    var hosting by remember { mutableStateOf(false) }
+    val shown by rememberUpdatedState(controls)
     LaunchedEffect(frame, screen) {
-        val session = frame.session
-        val (widthDp, heightDp) = screenDesignSize(screen.width, screen.height)
-        val density = views.density
-        val view = views.create { if (hosting) shown() }
+        val view = views.create { ControlsStrip(shown) }
+        val size = pixels(SCREEN_DESIGN_WIDTH_DP, STRIP_HEIGHT_DP, views.density)
         val at = scenePose(screen.position, screen.orientation)
-        val panel = PanelEntity.create(session, view, pixels(widthDp, heightDp, density), SCREEN_NAME, at, frame.entity)
-        val fit = screenFit(screen.width, screen.height, panel.size.width, panel.size.height)
-        panel.setScale(fit)
-        val stripView = views.create { ControlsStrip(strip) }
-        val stripSize = pixels(widthDp, STRIP_HEIGHT_DP, density)
-        val stripPanel = PanelEntity.create(session, stripView, stripSize, STRIP_NAME, at, frame.entity)
-        val (below, nearer) = inReach(controlsStripCenter(screen, stripPanel.size.height * fit))
-        stripPanel.setScale(fit * nearer)
-        stripPanel.setPose(scenePose(below.position, below.rotation))
-        val main = session.scene.mainPanelEntity
+        val strip = PanelEntity.create(frame.session, view, size, STRIP_NAME, at, frame.entity)
+        val fit = screen.width / strip.size.width
+        val (below, nearer) = inReach(controlsStripCenter(screen, strip.size.height * fit))
+        strip.setScale(fit * nearer)
+        strip.setPose(scenePose(below.position, below.rotation))
         try {
-            awaitAttached(view)
-            withFrameNanos {}
-            hosting = true
-            told(panel)
-            main.setEnabled(false)
-            roomLog.i { "Screen panel up: $widthDp x $heightDp dp at scale $fit" }
             awaitCancellation()
         } finally {
-            hosting = false
-            told(null)
-            // The content leaves in the next frame, while its view still draws; a torn down scene sends none.
-            withContext(NonCancellable) { withTimeoutOrNull(HAND_BACK_MILLIS) { withFrameNanos {} } }
-            if (!main.isDisposed) main.setEnabled(true)
-            releaseEntity(stripPanel)
-            releaseEntity(panel)
+            releaseEntity(strip)
         }
     }
 }
@@ -122,25 +80,8 @@ private fun ControlsStrip(controls: @Composable () -> Unit) {
     }
 }
 
-private fun pixels(widthDp: Float, heightDp: Float, density: Float) =
+internal fun pixels(widthDp: Float, heightDp: Float, density: Float) =
     IntSize2d((widthDp * density).roundToInt(), (heightDp * density).roundToInt())
-
-private suspend fun awaitAttached(view: View) {
-    if (view.isAttachedToWindow) return
-    suspendCancellableCoroutine { done ->
-        val listener =
-            object : View.OnAttachStateChangeListener {
-                override fun onViewAttachedToWindow(v: View) {
-                    v.removeOnAttachStateChangeListener(this)
-                    done.resume(Unit)
-                }
-
-                override fun onViewDetachedFromWindow(v: View) = Unit
-            }
-        view.addOnAttachStateChangeListener(listener)
-        done.invokeOnCancellation { view.removeOnAttachStateChangeListener(listener) }
-    }
-}
 
 /** The screen's design size in dp: apple's [SCREEN_DESIGN_WIDTH_DP] wide, as tall as the anchor's aspect makes it. */
 internal fun screenDesignSize(anchorWidth: Float, anchorHeight: Float): Pair<Float, Float> =
@@ -174,8 +115,6 @@ internal const val STRIP_FORWARD = 0.05f
 /** The radius the rooms keep clear around the seat, in meters. */
 internal const val STRIP_REACH = 1f
 private const val STRIP_HEIGHT_DP = 96f
-private const val HAND_BACK_MILLIS = 500L
 private val STRIP_CORNER = 32.dp
 private val STRIP_PADDING = 8.dp
-private const val SCREEN_NAME = "cinema screen"
 private const val STRIP_NAME = "cinema screen controls"

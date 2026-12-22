@@ -30,7 +30,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.xr.scenecore.Entity
-import androidx.xr.scenecore.PanelEntity
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.xr_cinema_leave
@@ -40,12 +39,7 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 
 /** Full Space: the orbiter below the main panel, then the scenes around it. */
 @Composable
-internal fun SpatialFullSpace(
-    inputs: SpatialShellInputs,
-    state: FullSpaceState,
-    frame: RoomFrame?,
-    app: @Composable () -> Unit,
-) {
+internal fun SpatialFullSpace(inputs: SpatialShellInputs, state: FullSpaceState, frame: RoomFrame?) {
     val handTracking = rememberHandTrackingPermission()
     XrDebugFullSpace(state)
     val controls: @Composable () -> Unit = {
@@ -59,9 +53,9 @@ internal fun SpatialFullSpace(
             HandTrackingNotice(handTracking)
         }
     }
-    // On a cinema screen the strip under it carries the controls; the main panel and its orbiter are off.
+    // On a cinema screen the strip under it carries the controls.
     if (state.screenPanel == null) FullSpaceOrbiter(controls)
-    FullSpaceScenes(inputs, state, frame, handTracking, app, controls)
+    FullSpaceScenes(inputs, state, frame, handTracking, controls)
     if (state.pickerShown) CinemaRoomPicker(state) { state.pickerShown = false }
 }
 
@@ -98,8 +92,8 @@ internal class FullSpaceState(
     /** The cinema room the environment actually shows, its geometry and lighting loaded; null for the system's. */
     var appliedRoom by mutableStateOf<CinemaRoom?>(null)
 
-    /** The cinema screen panel holding the app while a room with a screen is up; null while the main panel does. */
-    var screenPanel by mutableStateOf<PanelEntity?>(null)
+    /** The main panel while it is on a cinema room's screen; null otherwise. */
+    var screenPanel by mutableStateOf<WallScreen?>(null)
 }
 
 /** Opens or closes the Showcase. */

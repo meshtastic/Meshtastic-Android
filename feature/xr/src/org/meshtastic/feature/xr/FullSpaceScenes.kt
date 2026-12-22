@@ -34,11 +34,10 @@ internal fun FullSpaceScenes(
     state: FullSpaceState,
     frame: RoomFrame?,
     handTracking: HandTrackingPermission,
-    app: @Composable () -> Unit,
     controls: @Composable () -> Unit,
 ) {
     val screen = rememberRoomScreen(state.appliedRoom)
-    frame?.let { MainPanelOnScreen(it, screen, { panel -> state.screenPanel = panel }, app, controls) }
+    frame?.let { MainPanelOnScreen(it, screen, { panel -> state.screenPanel = panel }, controls) }
     TerrainMapScene(inputs, state)
     if (state.showcaseShown) inputs.showcase?.let { ShowcaseScene(it) { state.showcaseShown = false } }
     val room = state.rooms.getOrNull(state.roomIndex)

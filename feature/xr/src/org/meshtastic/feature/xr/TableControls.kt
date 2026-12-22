@@ -149,7 +149,7 @@ internal fun LayerChips(
  * entity, the zoom slider's, moves the entity, so the panel is placed beside it and follows its pose instead.
  */
 @Composable
-internal fun TableControls(stage: TableStage?, session: Session, host: PanelEntity?, content: @Composable () -> Unit) {
+internal fun TableControls(stage: TableStage?, session: Session, host: WallScreen?, content: @Composable () -> Unit) {
     val views = rememberPanelViews()
     val shown by rememberUpdatedState(content)
     DisposableEffect(stage) {
@@ -157,7 +157,7 @@ internal fun TableControls(stage: TableStage?, session: Session, host: PanelEnti
         val density = views.density
         val width = (CONTROLS_WIDTH_DP * density).toInt()
         val view = views.create {}
-        val main = host ?: session.scene.mainPanelEntity
+        val main = host?.panel ?: session.scene.mainPanelEntity
         val panel = PanelEntity.create(session, view, IntSize2d(width, width / 2), "map controls", Pose.Identity, main)
         table.hang(panel)
         fun place() {

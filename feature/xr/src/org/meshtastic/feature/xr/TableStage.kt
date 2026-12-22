@@ -162,7 +162,7 @@ internal class TableStage(
 @Composable
 internal fun rememberTableStage(
     session: Session,
-    host: PanelEntity?,
+    host: WallScreen?,
     motion: SpatialWheelMotion,
     tipped: Boolean,
     description: String,
@@ -177,7 +177,7 @@ internal fun rememberTableStage(
         material.setBaseColorFactor(Vector4(1f, 1f, 1f, 1f))
         val handle = createMesh(session, handleMeshData(TABLE_DISK_RADIUS))
         val grab = TableGrab()
-        val panel = host ?: session.scene.mainPanelEntity
+        val panel = host?.panel ?: session.scene.mainPanelEntity
         val root = createRoot(session, panel, tipped, handle, material, mainExecutor, grab)
         root.entity.contentDescription = description
         val wheel = Entity.create(session, "wheel", Pose(Vector3.Zero, yawRotation(motion.shown)), root.entity)

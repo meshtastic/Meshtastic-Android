@@ -46,7 +46,6 @@ import androidx.xr.compose.platform.LocalSession
 import androidx.xr.compose.platform.LocalSpatialCapabilities
 import androidx.xr.scenecore.CustomMesh
 import androidx.xr.scenecore.Entity
-import androidx.xr.scenecore.PanelEntity
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
@@ -78,7 +77,7 @@ import org.meshtastic.feature.xr.table.groundAt
  * coordinate at its zoom with buildings on, then calls [onFocusPoint].
  */
 @Composable
-fun SpatialTerrainMap(
+internal fun SpatialTerrainMap(
     nodes: List<SpatialNodeSnapshot>,
     waypoints: List<SpatialWaypointSnapshot>,
     imagery: List<TerrainImagery>,
@@ -95,7 +94,7 @@ fun SpatialTerrainMap(
     cards: TableCardSource? = null,
     focusPoint: RooftopFocus? = null,
     onFocusPoint: () -> Unit = {},
-    host: PanelEntity? = null,
+    host: WallScreen? = null,
 ) {
     // Null until the source says it has some, so the chip is only offered when it does something.
     val buildings by

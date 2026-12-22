@@ -123,8 +123,8 @@ private fun LookoutMarkerLabel(names: List<String>) {
     }
 }
 
-// Past the rooms' 1.5 m clear zone and in front of the walls: a panel behind room geometry is hidden.
-private const val MARKER_DISTANCE = 1.8f
+// Outside the windows, as apple's markers are, so the panels on the walls stand in front of them.
+private const val MARKER_DISTANCE = 6f
 
 /** A node seen from the lookout: its place in the view and its distance. */
 internal data class LookoutSighting(val node: SpatialNodeSnapshot, val point: ViewPoint, val distance: Double)
