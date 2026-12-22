@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors
 import org.meshtastic.feature.map.terrain.cinema.LookoutCardPlacement
 import org.meshtastic.feature.map.terrain.cinema.LookoutMarkerGrouping
@@ -112,10 +113,15 @@ internal fun LookoutMarkers(
                 width / 2,
                 dpPerMeter = MARKER_WIDTH_DP / width,
             ) {
-                LookoutMarkerLabel(first.node.shortName, marker.members.size)
+                LookoutMarkerLabel(first.node.markerName(), marker.members.size)
             }
         }
     }
+}
+
+/** The node's short name, or for a node without one firmware's default: the end of its id. */
+private fun SpatialNodeSnapshot.markerName(): String = shortName.ifBlank {
+    NodeAddress.numToDefaultId(id.toInt()).takeLast(DEFAULT_NAME_LENGTH)
 }
 
 @Composable
@@ -139,6 +145,7 @@ private const val MARKER_DISTANCE = 6f
 
 // Apple's marker is 112 points across whatever its distance.
 private const val MARKER_WIDTH_DP = 112f
+private const val DEFAULT_NAME_LENGTH = 4
 
 /** A node seen from the lookout: its place in the view and its distance. */
 internal data class LookoutSighting(val node: SpatialNodeSnapshot, val point: ViewPoint, val distance: Double)
