@@ -681,8 +681,19 @@ fun MapView(
         LaunchedEffect(mode.selectedPositionTime) {
             val selectedTime = mode.selectedPositionTime ?: return@LaunchedEffect
             val selectedPos = sortedTrackPositions.find { it.time == selectedTime } ?: return@LaunchedEffect
+            // A selection replaces a pending fit, which would otherwise move the camera off it.
+            val replacesFit = !hasCentered
+            hasCentered = true
+            cameraPositionState.awaitFirstReport()
             cameraPositionState.animateOrLog("animating to selected position") {
-                CameraUpdateFactory.newLatLng(selectedPos.toLatLng())
+                if (replacesFit) {
+                    CameraUpdateFactory.newLatLngZoom(
+                        selectedPos.toLatLng(),
+                        max(cameraPositionState.position.zoom, 12f),
+                    )
+                } else {
+                    CameraUpdateFactory.newLatLng(selectedPos.toLatLng())
+                }
             }
         }
     }
