@@ -2,7 +2,7 @@
 title: Уведомления
 parent: Инструкция пользователя
 nav_order: 18
-last_updated: 2026-11-04
+last_updated: 2026-12-22
 description: Для чего предназначено каждое уведомление Meshtastic, как отключить одно из них не затрагивая других и что ты можешь сделать с помощью уведомления о сообщении или часов.
 aliases:
   - notifications
@@ -19,26 +19,30 @@ Meshtastic posts a notification when something on the mesh needs you while the a
 
 To see the categories, tap **App Notifications** in the **Information** section of **Settings**. It opens Android's notification settings for Meshtastic, where the categories sit in three groups.
 
-| Группа     | Категория                                                               | Отправлено на                                                                   | Нажми для открытия                 |
-| ---------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------- |
-| Сообщения  | Уведомления о личных сообщениях                                         | Сообщение, отправленное напрямую                                                | Обсуждение                         |
-| Сообщения  | Уведомления о сообщениях в общем чате                                   | Сообщение в одном из каналов                                                    | Канал                              |
-| Сообщения  | Уведомления о реакции                                                   | An emoji reaction to a message in one of your conversations                     | Обсуждение                         |
-| Сообщения  | Уведомления о путевых точках                                            | A waypoint shared on the mesh, or a geofence crossing                           | The waypoint on the map            |
-| Сообщения  | Служебные уведомления                                                   | A critical alert from a node                                                    | Обсуждение                         |
-| Меш        | Уведомления о новых нодах                                               | A node heard for the first time                                                 | The node's details                 |
-| Меш        | Уведомления о приглашениях в сеть                                       | An invitation to join a nearby mesh                                             | Локальное обнаружение сети         |
-| Меш        | Уведомления о низком заряде батареи (избранные ноды) | A favorite node's battery running low                                           | The node's details                 |
-| Устройство | Служебные уведомления                                                   | The connection to your node while the app runs in the background                | Приложение                         |
-| Устройство | Уведомление о низком уровне заряда                                      | Your node's battery running low                                                 | The node's details                 |
-| Устройство | Уведомления радио                                                       | Notices from your node, such as key verification requests and security warnings | Приложение                         |
-| Устройство | Update and connection notifications                                     | A firmware update for your node, or a problem reconnecting to it                | Обновление прошивки или Соединения |
+| Группа     | Категория                                                               | Отправлено на                                                                   | Нажми для открытия                                        |
+| ---------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| Сообщения  | Уведомления о личных сообщениях                                         | Сообщение, отправленное напрямую                                                | Обсуждение                                                |
+| Сообщения  | Уведомления о сообщениях в общем чате                                   | Сообщение в одном из каналов                                                    | Канал                                                     |
+| Сообщения  | Уведомления о реакции                                                   | An emoji reaction to a message in one of your conversations                     | Обсуждение                                                |
+| Сообщения  | Уведомления о путевых точках                                            | A waypoint shared on the mesh, or a geofence crossing                           | The waypoint on the map                                   |
+| Сообщения  | Служебные уведомления                                                   | A critical alert from a node                                                    | Обсуждение                                                |
+| Меш        | Уведомления о новых нодах                                               | A node heard for the first time                                                 | The node's details, or the node list when several are new |
+| Меш        | Уведомления о приглашениях в сеть                                       | An invitation to join a nearby mesh                                             | Локальное обнаружение сети                                |
+| Меш        | Уведомления о низком заряде батареи (избранные ноды) | A favorite node's battery running low                                           | The node's details                                        |
+| Устройство | Служебные уведомления                                                   | The connection to your node while the app runs in the background                | Приложение                                                |
+| Устройство | Уведомление о низком уровне заряда                                      | Your node's battery running low                                                 | The node's details                                        |
+| Устройство | Уведомления радио                                                       | Notices from your node, such as key verification requests and security warnings | Приложение                                                |
+| Устройство | Update and connection notifications                                     | A firmware update for your node, or a problem reconnecting to it                | Обновление прошивки или Соединения                        |
 
 By default, direct messages, alerts and notices from your node pop up on screen, mesh invitations and the service notification arrive without a sound, and the rest make a sound. Android keeps whatever you change on a category, and the app cannot change it back.
 
 Alert notifications play an alarm sound. To let them through Do Not Disturb as well, open the category and allow it to override Do Not Disturb, which is the step [Getting Started](onboarding#critical-alerts-permission) offers during setup.
 
+New nodes share one notification, which counts them and lists the newest five. It alerts at most once every 15 minutes and updates without a sound in between.
+
 The service notification stays in the shade while Meshtastic is connected in the background. It shows the connection state, and also shows progress while a firmware update or a preset scan runs. On Android 16 and newer you can turn it into a [Live Update](connections#live-update) that shows your mesh or one node in the status bar and in this notification, with a **Stop Live Update** action to end it.
+
+On a TV the app disconnects from your node when you leave it, once any firmware update or preset scan has finished, and reconnects when you open it again.
 
 > ℹ️ **Примечание:** В десктопном приложении нет категорий уведомлений. It switches notifications from its own settings instead, described in [Notification Preferences](desktop#notification-preferences).
 
@@ -50,7 +54,7 @@ One notification collects each conversation's recent messages. Whether a new mes
 - **In the app, on another screen:** the notification updates without a sound.
 - **Anywhere else:** the notification updates and alerts you as its category is set to.
 
-Muting a conversation or a channel stops its notifications, except for a message that mentions you. Muting a node stops its notifications even when it mentions you. How to mute is in [Messages & Channels](messages-and-channels). A critical alert still alerts you while you are reading its conversation, and only muting silences it.
+Muting a conversation or a channel stops its notifications, except for a message that mentions you. Muting a node stops its notifications even when it mentions you. How to mute is in [Messages & Channels](messages-and-channels). A critical alert still alerts you while you are reading its conversation, and only muting silences it. A channel muted on the radio is silenced on the phone too, except for a critical alert or a message that mentions you.
 
 ## Acting from a notification
 

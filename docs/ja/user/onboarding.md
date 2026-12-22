@@ -2,7 +2,7 @@
 title: はじめに
 parent: User Guide
 nav_order: 1
-last_updated: 2026-11-15
+last_updated: 2026-12-18
 description: 初回起動時のセットアップ：権限、オンボーディングの流れ、ノードを接続した後の次のステップ。
 aliases:
   - 初回起動
@@ -101,6 +101,10 @@ Android 12 以降では、メッシュと位置を共有するには「**正確*
 > 💡 **ヒント：** セットアップ中に権限をスキップした場合は、アプリの「**設定**」の「**権限**」セクションを開いてください。そこには、すべての実行時の権限が現在の状態とともに一覧表示され、各権限の設定に戻れます。システムが自分から 2 回目の確認をしない通知も含まれます。
 
 各機能も、必要な場面で権限を求めます。「**接続**」タブでは、デバイスリストの上のカードで Bluetooth の権限の目的が説明され、「**権限を許可**」ボタンが表示されます。Android が確認を表示しなくなると、このボタンは「**設定を開く**」に変わります。
+
+## On Google TV
+
+The app installs on Google TV and works with only the remote. Setup ends after the Bluetooth step. Focus shows as a ring, and the node and contact lists open on their first row; **Back** from a screen's content moves to the active tab, and a second **Back** goes home. On the map, **Select** starts panning with the D-pad, **Select** again zooms in, holding it zooms out, and **Back** leaves. In **Channels**, each channel has **Move up**, **Move down** and **Delete** beside it.
 
 Meshtastic は初めてですか？ meshtastic.org の[入門ガイド](https://meshtastic.org/docs/getting-started)では、ハードウェアの選び方、ノードの初期設定、最初のメッシュのセットアップを説明しています。
 

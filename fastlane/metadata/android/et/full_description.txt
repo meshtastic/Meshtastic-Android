@@ -1,4 +1,4 @@
-Meshtastic on avatud lähtekoodiga tööriist Android-seadmetele kasutamiseks, võrguväliste raadiosaatjatega. See rakendus on Meshtastic projekti peamine klient, mis võimaldab sul hallata oma kärgvõrgu seadmeid ja suhelda teiste kasutajatega.
+Meshtastic on avatud lähtekoodiga tööriist Android-seadmetele kasutamiseks, võrguväliste raadiosaatjatega. See rakendus on Meshtastic projekti peamine klient, mis võimaldab sul hallata oma kärgvõrgu seadmeid ja suhelda teiste kasutajatega. It runs on phones, tablets, Android TV and Android XR headsets.
 
 Meshtastic projekti kohta lisateabe saamiseks külasta veebisaiti: <a href="https://www.meshtastic.org">meshtastic.org</a>. Raadioseadmetel töötav püsivara on eraldi avatud lähtekoodiga projekt, mille leiate siit: <a href="https://github.com/meshtastic/Meshtastic-device">https://github.com/meshtastic/Meshtastic-device</a>.
 

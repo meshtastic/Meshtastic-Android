@@ -483,6 +483,8 @@
     <string name="schema_network_protocolflags_no_broadcast">Жоден</string>
     <string name="schema_network_protocolflags_udp_broadcast">UDP трансляція</string>
     <string name="schema_network_rsyslog_server">rsyslog-сервер</string>
+    <string name="schema_network_web_allowed_origin">Додаткове вебджерело</string>
+    <string name="schema_network_web_allowed_origin_description">Інший вебсайт, якому дозволено керувати цим вузлом із браузера, окрім вебклієнтів meshtastic.org, наприклад http://192.168.1.10:8080</string>
     <string name="schema_network_wifi_enabled">WiFi увімкнено</string>
     <string name="schema_network_wifi_enabled_description">Увімкнення WiFi вимкне підключення Bluetooth до додатка.</string>
     <string name="schema_network_wifi_psk">Пароль</string>

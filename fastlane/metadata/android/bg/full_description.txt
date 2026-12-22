@@ -1,4 +1,4 @@
-Meshtastic е инструмент за използване на устройства с Android с mesh радиостанции с отворен код извън мрежата. Това приложение е основният клиент за проекта Meshtastic, което ви позволява да управлявате вашите mesh устройства и да комуникирате с други потребители.
+Meshtastic е инструмент за използване на устройства с Android с mesh радиостанции с отворен код извън мрежата. Това приложение е основният клиент за проекта Meshtastic, което ви позволява да управлявате вашите mesh устройства и да комуникирате с други потребители. It runs on phones, tablets, Android TV and Android XR headsets.
 
 За повече информация относно проекта Meshtastic, моля посетете нашия уебсайт: <a href="https://www.meshtastic.org">meshtastic.org</a>. Фърмуерът, който работи на радио устройствата, е отделен проект с отворен код, който можете да намерите тук: <a href="https://github.com/meshtastic/Meshtastic-device">https://github.com/meshtastic/Meshtastic-device</a>.
 

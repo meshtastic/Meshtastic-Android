@@ -1,4 +1,4 @@
-Meshtastic ist ein Tool zur Verwendung von unabhängigen, vernetzten Open Source Funkgeräten, mit Android-Geräten. Diese App ist die Hauptanwendung für das Meshtastic Projekt und ermöglicht Ihnen die Verwaltung Ihrer Meshtastic Geräte und die Kommunikation mit anderen Benutzern.
+Meshtastic ist ein Tool zur Verwendung von unabhängigen, vernetzten Open Source Funkgeräten, mit Android-Geräten. Diese App ist die Hauptanwendung für das Meshtastic Projekt und ermöglicht Ihnen die Verwaltung Ihrer Meshtastic Geräte und die Kommunikation mit anderen Benutzern. It runs on phones, tablets, Android TV and Android XR headsets.
 
 Weitere Informationen zum Meshtastic Projekt finden Sie auf unserer Website: <a href="https://www.meshtastic.org">meshtastic.org</a>. Die Firmware, die auf den Funkgeräten läuft, ist ein separates Open Source Projekt, das Sie hier finden: <a href="https://github.com/meshtastic/Meshtastic-device">https://github.com/meshtastic/Meshtastic-device</a>.
 

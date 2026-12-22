@@ -1,4 +1,4 @@
-A Meshtastic egy eszköz, amellyel Android készülékeket lehet használni nyílt forráskódú, hálózaton kívüli (off-grid) mesh rádiókkal. Ez az alkalmazás a Meshtastic projekt fő kliensprogramja, amely lehetővé teszi a mesh eszközök kezelését és a kommunikációt más felhasználókkal.
+A Meshtastic egy eszköz, amellyel Android készülékeket lehet használni nyílt forráskódú, hálózaton kívüli (off-grid) mesh rádiókkal. Ez az alkalmazás a Meshtastic projekt fő kliensprogramja, amely lehetővé teszi a mesh eszközök kezelését és a kommunikációt más felhasználókkal. It runs on phones, tablets, Android TV and Android XR headsets.
 
 További információkért a Meshtastic projektről látogasd meg weboldalunkat: <a href="https://www.meshtastic.org">meshtastic.org</a>. A rádióeszközökön futó firmware egy külön nyílt forráskódú projekt, amely itt található: <a href="https://github.com/meshtastic/Meshtastic-device">https://github.com/meshtastic/Meshtastic-device</a>.
 

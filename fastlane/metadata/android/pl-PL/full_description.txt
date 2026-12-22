@@ -1,4 +1,4 @@
-Meshtastic is a tool for using Android devices with open-source, off-grid mesh radios. To jest oficjalna aplikacja klienta projektu Meshtastic, umożliwiająca komunikację z innymi użytkownikami sieci mesh oraz obsługę ich urządzeń.
+Meshtastic is a tool for using Android devices with open-source, off-grid mesh radios. To jest oficjalna aplikacja klienta projektu Meshtastic, umożliwiająca komunikację z innymi użytkownikami sieci mesh oraz obsługę ich urządzeń. It runs on phones, tablets, Android TV and Android XR headsets.
 
 For more information about the Meshtastic project, please visit our website: <a href="https://www.meshtastic.org">meshtastic.org</a>. The firmware that runs on the radio devices is a separate open-source project, which you can find here: <a href="https://github.com/meshtastic/Meshtastic-device">https://github.com/meshtastic/Meshtastic-device</a>.
 

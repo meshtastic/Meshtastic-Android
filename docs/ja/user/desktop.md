@@ -2,7 +2,7 @@
 title: デスクトップアプリ
 parent: User Guide
 nav_order: 14
-last_updated: 2026-11-15
+last_updated: 2026-12-22
 description: Linux、macOS、Windows で Meshtastic デスクトップアプリをインストールして使う方法。接続、機能の対応状況、キーボードショートカットを説明します。
 aliases:
   - desktop
@@ -103,7 +103,12 @@ aliases:
 
 - **ウィンドウのサイズ変更**：レスポンシブなレイアウトがウィンドウの寸法に合わせて調整されます
 - **システムトレイ**：ウィンドウを閉じると、バックグラウンドでメッシュを動かし続けるためにシステムトレイに最小化されます。ただし、トレイのアイコンをクリックしてウィンドウを戻せる場合に限ります。 Linux では、StatusNotifierItem のトレイがあるデスクトップ環境が必要です。そのようなトレイがない場合は、閉じるとアプリが終了します
-- **トレイのメニュー**：トレイのアイコンを右クリックすると、「**Meshtastic を表示**」または「**終了**」を選べます
+- **Tray menu** — right-click the tray icon for **Show Meshtastic** or **Quit**. While a node is connected, the menu also shows its name, unread messages and battery level
+- **Unread count** — on macOS, the Dock icon shows how many messages are unread
+- **More windows** — **Window → Open Map in New Window** opens the map in a window of its own, and **Open in panel** at the top of a conversation or a node's details does the same for that screen
+- **Pinned boards** — **Window → Pin board** pins **Telemetry**, **Node Tracker** or **Trace Route** as a small window that stays on top of other apps. Buttons along its top turn **Always on top** off, step the opacity down to 40%, and close it
+- **Remembered layout** — windows and boards that are open when you quit come back where they were at the next start
+- **Sleep** — the computer stays awake during a firmware update, and during a mesh discovery scan that is set to keep the device awake, for as long as the scan screen stays open
 - **マウス操作**：ホバー状態と標準的なデスクトップのナビゲーション
 
 ### 通知の設定

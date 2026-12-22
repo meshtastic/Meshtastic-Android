@@ -1,4 +1,4 @@
-Meshtastic 是一款 Android 應用程式，可搭配開源的離網網狀網路無線電裝置使用。此應用程式是 Meshtastic 專案的主要客戶端，讓您可以管理網狀網路裝置並與其他使用者通訊。
+Meshtastic 是一款 Android 應用程式，可搭配開源的離網網狀網路無線電裝置使用。此應用程式是 Meshtastic 專案的主要客戶端，讓您可以管理網狀網路裝置並與其他使用者通訊。 It runs on phones, tablets, Android TV and Android XR headsets.
 
 如需更多 Meshtastic 專案相關資訊，請造訪我們的網站：<a href="https://www.meshtastic.org">meshtastic.org</a>。執行於無線電裝置上的韌體是一個獨立的開源專案，您可以在此找到：<a href="https://github.com/meshtastic/Meshtastic-device">https://github.com/meshtastic/Meshtastic-device</a>。
 

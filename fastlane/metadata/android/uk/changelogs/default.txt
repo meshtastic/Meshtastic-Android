@@ -1,3 +1,3 @@
-Підтримка Google TV із пультом. Друк бейджів із назвами та міток каналів на принтері Niimbot. Попередження, коли ваш вузол перебуває в прозорому режимі. Користувацька тривалість у налаштуваннях. Нічні збірки прошивки без розблокування прихованих функцій. Мітки для зчитувачів екрана. Мапи у вебверсії.
+A clearer firmware update with stages and a checklist. On Android, check line of sight and plan relays on a 3D terrain table on your desk. Підтримка Google TV із пультом. Mute a channel on the radio. Print name tags and channel labels on Niimbot printers…
 
 Повний список змін: https://github.com/meshtastic/Meshtastic-Android/releases
