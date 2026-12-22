@@ -1804,6 +1804,7 @@ only_favorites
 ### OPEN ###
 open_bluetooth_settings
 open_compass
+open_link_on_phone
 open_location_settings
 open_settings
 open_source_libraries
