@@ -50,6 +50,7 @@ class SchemaFieldCoverageTest {
             "Config.DisplayConfig.bearings_view_radar" to Reason.NO_CONTROL,
             "Config.DisplayConfig.radar_favorites_only" to Reason.NO_CONTROL,
             "Config.LoRaConfig.ignore_incoming" to Reason.NO_CONTROL,
+            "Config.NetworkConfig.web_allowed_origin" to Reason.NO_CONTROL,
             // An 11-point curve needs its own editor; only the unmerged meshtastic/firmware#9426 reads it.
             "Config.PowerConfig.ocv" to Reason.NO_CONTROL,
             "ModuleConfig.TrafficManagementConfig.nodeinfo_direct_response_max_hops" to Reason.NO_SCREEN,
@@ -119,6 +120,7 @@ class SchemaFieldCoverageTest {
             "Config.NetworkConfig.eth_enabled",
             "Config.NetworkConfig.ntp_server",
             "Config.NetworkConfig.rsyslog_server",
+            "Config.NetworkConfig.web_allowed_origin",
             "Config.NetworkConfig.wifi_enabled",
             "Config.NetworkConfig.wifi_psk",
             "Config.NetworkConfig.wifi_ssid",
