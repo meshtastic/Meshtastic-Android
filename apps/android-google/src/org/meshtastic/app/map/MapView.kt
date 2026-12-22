@@ -660,6 +660,8 @@ fun MapView(
     // Keyed on what the fit covers, so selecting a position is not a reason to fit again.
     val fitSource = if (mode is GoogleMapMode.NodeTrack) mode.positions else mode
     var hasCentered by remember(fitSource) { mutableStateOf(false) }
+    // Outlives a selection that is itself replaced before it moves the camera.
+    var needsZoom by remember(fitSource) { mutableStateOf(true) }
 
     if (mode is GoogleMapMode.NodeTrack) {
         LaunchedEffect(sortedTrackPositions, hasCentered) {
@@ -677,6 +679,7 @@ fun MapView(
                         CameraUpdateFactory.newLatLngBounds(bounds.build(), 80)
                     }
                 }
+            if (hasCentered) needsZoom = false
         }
 
         // Animate to selected position marker when card is tapped in the list
@@ -684,19 +687,20 @@ fun MapView(
             val selectedTime = mode.selectedPositionTime ?: return@LaunchedEffect
             val selectedPos = sortedTrackPositions.find { it.time == selectedTime } ?: return@LaunchedEffect
             // A selection replaces a pending fit, which would otherwise move the camera off it.
-            val replacesFit = !hasCentered
             hasCentered = true
             cameraPositionState.awaitFirstReport()
-            cameraPositionState.animateOrLog("animating to selected position") {
-                if (replacesFit) {
-                    CameraUpdateFactory.newLatLngZoom(
-                        selectedPos.toLatLng(),
-                        max(cameraPositionState.position.zoom, 12f),
-                    )
-                } else {
-                    CameraUpdateFactory.newLatLng(selectedPos.toLatLng())
+            val moved =
+                cameraPositionState.animateOrLog("animating to selected position") {
+                    if (needsZoom) {
+                        CameraUpdateFactory.newLatLngZoom(
+                            selectedPos.toLatLng(),
+                            max(cameraPositionState.position.zoom, 12f),
+                        )
+                    } else {
+                        CameraUpdateFactory.newLatLng(selectedPos.toLatLng())
+                    }
                 }
-            }
+            if (moved) needsZoom = false
         }
     }
 
@@ -1795,8 +1799,18 @@ private fun MapLayerOverlay(layerItem: MapLayerItem, opacity: Float, mapViewMode
     MapEffect(layerItem.id, layerItem.refreshToken, opacity, layerItem.isVisible) { map ->
         slot.clear()
         if (!layerItem.isVisible) return@MapEffect
-        // One layer at a time: each holds its bytes, its JSON tree and its model at once while it loads.
-        mapLayerLoadMutex.withLock { slot.load(map, layerItem, opacity, mapViewModel) }
+        var reported = false
+        while (true) {
+            // One layer at a time: each holds its bytes, its JSON tree and its model at once while it loads.
+            val needed = mapLayerLoadMutex.withLock { slot.load(map, layerItem, opacity, mapViewModel) }
+            if (needed == 0) return@MapEffect
+            // A map on its way out holds its share until it is gone, so only room that stays missing is reported.
+            if (!reported && withTimeoutOrNull(MAP_LAYER_ROOM_GRACE) { mapLayerBudget.awaitRoom(needed) } == null) {
+                reported = true
+                refuseMapLayer(layerItem, needed, mapViewModel)
+            }
+            mapLayerBudget.awaitRoom(needed)
+        }
     }
 
     DisposableEffect(layerItem.id) { onDispose { slot.clear() } }
@@ -1814,12 +1828,14 @@ private class MapLayerSlot {
         vertices = 0
     }
 
+    /** Draws [layerItem]. Returns the vertices it needs when the others leave no room for them, else 0. */
     @Suppress("TooGenericExceptionCaught", "LongMethod")
-    suspend fun load(map: GmsGoogleMap, layerItem: MapLayerItem, opacity: Float, mapViewModel: MapViewModel) {
+    suspend fun load(map: GmsGoogleMap, layerItem: MapLayerItem, opacity: Float, mapViewModel: MapViewModel): Int {
         val started = nowMillis
+        var needed = 0
         val rendered =
             try {
-                val bytes = mapViewModel.readLayerBytes(layerItem) ?: return
+                val bytes = mapViewModel.readLayerBytes(layerItem) ?: return 0
                 val dataLayer = withContext(ioDispatcher) { parseMapLayer(layerItem.layerType, bytes) }
                 val count = dataLayer?.vertexCount() ?: 0
                 when {
@@ -1832,18 +1848,13 @@ private class MapLayerSlot {
                         null
                     }
 
+                    count > mapLayerBudget.perLayer -> {
+                        refuseMapLayer(layerItem, count, mapViewModel)
+                        null
+                    }
+
                     !mapLayerBudget.tryAcquire(count) -> {
-                        Logger.withTag("MapView").e {
-                            "Map layer not drawn, over the vertex budget: type=${layerItem.layerType} " +
-                                "vertices=$count drawn=${mapLayerBudget.inUse} " +
-                                "perLayer=${mapLayerBudget.perLayer} total=${mapLayerBudget.total}"
-                        }
-                        // Too big on its own never changes; too big beside the others does when one is hidden.
-                        mapViewModel.reportLayerUndrawable(
-                            layerItem,
-                            MapLayerRefusal.TOO_DETAILED,
-                            permanent = count > mapLayerBudget.perLayer,
-                        )
+                        needed = count
                         null
                     }
 
@@ -1872,9 +1883,24 @@ private class MapLayerSlot {
         layer = rendered
         // Nothing drawn means nothing held: the reservation goes back whether the load or the draw failed.
         if (rendered == null || !rendered.safeShow()) clear()
+        return needed
     }
 }
 
+private fun refuseMapLayer(layerItem: MapLayerItem, vertices: Int, mapViewModel: MapViewModel) {
+    Logger.withTag("MapView").e {
+        "Map layer not drawn, over the vertex budget: type=${layerItem.layerType} vertices=$vertices " +
+            "drawn=${mapLayerBudget.inUse} perLayer=${mapLayerBudget.perLayer} total=${mapLayerBudget.total}"
+    }
+    // Too big on its own never changes; too big beside the others does when one is hidden.
+    mapViewModel.reportLayerUndrawable(
+        layerItem,
+        MapLayerRefusal.TOO_DETAILED,
+        permanent = vertices > mapLayerBudget.perLayer,
+    )
+}
+
+private val MAP_LAYER_ROOM_GRACE = 2.seconds
 private val mapLayerLoadMutex = Mutex()
 
 private val mapLayerBudget: MapLayerVertexBudget by lazy {
