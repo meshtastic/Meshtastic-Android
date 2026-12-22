@@ -1,6 +1,24 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+Version change: 1.5.1 → 1.5.2
+Modified principles: none
+Modified sections:
+  - Governance, Amendment Procedure step 3: the Spec Kit skill and templates are gone from the
+    repo, so they are no longer downstream references.
+  - Governance, Compliance Review: complexity justifications go in the PR description, since
+    there is no plan document template.
+    PATCH: no principle changed.
+Added sections: none
+Removed sections: none
+Downstream references (Amendment Procedure step 3):
+  - AGENTS.md ✅ updated (skill list)
+Follow-up TODOs: none
+-->
+
+<!--
+SYNC IMPACT REPORT
+==================
 Version change: 1.5.0 → 1.5.1
 Modified principles:
   - VI. Documentation Freshness: two consumers, not three. The GitHub Pages (Jekyll) site is
@@ -369,9 +387,6 @@ summary derived from this constitution. The files `.github/copilot-instructions.
 1. Propose the amendment with rationale and a migration plan in a PR description.
 2. Update `AGENTS.md` and this constitution atomically in the same commit.
 3. Update all downstream references in the same commit:
-   - `.skills/speckit/SKILL.md` (principle count and descriptions)
-   - `.specify/templates/checklist-template.md` (checklist items)
-   - `.specify/templates/plan-template.md` (Constitution Check section)
    - The SYNC IMPACT REPORT comment at the top of this file
 4. Increment `CONSTITUTION_VERSION` per the versioning policy below.
 5. All PRs and code reviews MUST verify compliance with the current constitution version.
@@ -381,8 +396,8 @@ summary derived from this constitution. The files `.github/copilot-instructions.
 - MINOR: New principle or section added, or materially expanded guidance.
 - PATCH: Clarifications, wording fixes, or non-semantic refinements.
 
-**Compliance Review**: Every implementation plan and PR description MUST include a
+**Compliance Review**: Every PR description MUST include a
 Constitution Check confirming all seven principles were evaluated. Complexity violations
-require explicit justification in the Complexity Tracking table of the plan document.
+require explicit justification in the PR description.
 
-**Version**: 1.5.1 | **Ratified**: 2026-05-07 | **Last Amended**: 2026-12-15
+**Version**: 1.5.2 | **Ratified**: 2026-05-07 | **Last Amended**: 2026-12-22

@@ -56,7 +56,7 @@ Pull Requests carries the same set contributor-facing:
 
 Spec-driven work is the exception and takes no prefix from that table: a
 numeric spec prefix (`005-tak-v2-protocol`) or the timestamp form
-`YYYYMMDD-HHMMSS-feature-name` that `/speckit.git.feature` creates. Both are
+`YYYYMMDD-HHMMSS-feature-name`. Both are
 valid — don't reject one.
 
 `release/*` and `automation/*` are reserved for maintainers and automated
