@@ -516,6 +516,17 @@ private fun AutoScrollToBottomPaged(
     }
 }
 
+/**
+ * Brings the message at [index] to the top of this reversed list, so reading starts there and continues down. Stops at
+ * the newest message when everything from [index] on fits. Showing a message marks every older one read, so [index]
+ * must not end up above the screen.
+ */
+internal suspend fun LazyListState.scrollToFirstUnread(index: Int) {
+    scrollToItem(index)
+    val item = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return
+    animateScrollToItem(index, scrollOffset = item.size - layoutInfo.viewportEndOffset)
+}
+
 private fun findFirstVisibleUnreadMessage(messages: LazyPagingItems<Message>, visibleIndex: Int): Message? {
     val snapshot = messages.itemSnapshotList
     if (visibleIndex >= snapshot.size) return null
