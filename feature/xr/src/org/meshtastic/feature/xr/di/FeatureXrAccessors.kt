@@ -24,6 +24,8 @@ import org.meshtastic.core.cinema.catalog.CinemaCatalog
 import org.meshtastic.core.common.di.ApplicationCoroutineScope
 import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.core.repository.NodeRepository
+import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.core.repository.SpatialAnchorPrefs
 import org.meshtastic.feature.xr.CinemaBoardsSource
 import org.meshtastic.feature.xr.CinemaModelStand
@@ -57,6 +59,8 @@ interface FeatureXrAccessors {
     val passthroughStep: PassthroughStep
     val cinemaModelStand: CinemaModelStand
     val cinemaOrbitChoice: CinemaOrbitChoice
+    val serviceRepository: ServiceRepository
+    val nodeRepository: NodeRepository
 }
 
 /** The app's injected dispatchers, for the XR composables' background work. */
