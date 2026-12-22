@@ -44,8 +44,6 @@ internal class FakeTAKServerManager : TAKServerManager {
     private val _hasStartError = MutableStateFlow(false)
     override val hasStartError: StateFlow<Boolean> = _hasStartError.asStateFlow()
 
-    override val martiDegraded: StateFlow<Boolean> = MutableStateFlow(false)
-
     val connections = MutableStateFlow(0)
     override val connectionCount: StateFlow<Int> = connections
     override val rejectedConnectionCount: StateFlow<Int> = MutableStateFlow(0)

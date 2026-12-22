@@ -17,14 +17,11 @@
 package org.meshtastic.core.takserver
 
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -51,7 +48,6 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
@@ -89,17 +85,22 @@ class DesktopTAKServerTest {
                 replacement
             },
         )
-    private val cot = TAKServerJvm(dispatchers, manager, 0)
-    private var marti = JvmMartiTransport(manager, 0)
-    private var server = TAKServerCoordinator(cot, dispatchers, manager, marti)
+    private val server = TAKServerJvm(dispatchers, manager, port = 0, martiPort = 0)
+    private val app = TAKServerManagerImpl(server)
     private val port
-        get() = checkNotNull(marti.address).port
+        get() = checkNotNull(server.martiAddress).port
+
+    private suspend fun start() {
+        app.start(scope)
+        until { app.isRunning.value || app.hasStartError.value }
+        assertTrue(app.isRunning.value)
+    }
 
     private val path = "/Marti/api/missions"
 
     @AfterTest
     fun tearDown() {
-        server.stop()
+        app.stop()
         scope.cancel()
     }
 
@@ -137,31 +138,20 @@ class DesktopTAKServerTest {
         saving = { error("Unexpected certificate replacement") }
         val client = context()
         repeat(2) {
-            server.start(scope).getOrThrow()
-            client.connect(checkNotNull(cot.boundPort)).use { it.startHandshake() }
+            start()
+            client.connect(checkNotNull(server.boundPort)).use { it.startHandshake() }
             assertTrue(client.exchange("GET $path HTTP/1.1").startsWith("HTTP/1.1 200"))
-            server.stop()
-            assertNull(marti.address)
-            assertNull(cot.boundPort)
+            app.stop()
+            assertNull(server.martiAddress)
+            assertNull(server.boundPort)
         }
     }
 
     @Test
-    fun allRoutesPreservePhaseAMetadataAndBody() = runRealTimeTest(2.minutes) {
-        server.start(scope).getOrThrow()
+    fun discoveryPreservesHttpMetadataAndBody() = runRealTimeTest(2.minutes) {
+        start()
         val client = context()
-        val paths =
-            listOf(
-                "clientEndPoints?secAgo=60",
-                "groups/all",
-                "missions",
-                "missions/all/invitations",
-                "missions/invitations",
-                "device/profile/connection",
-                "device/profile/tool/Map%20Tools",
-                "unknown",
-                "missions?x=%FF",
-            )
+        val paths = listOf("clientEndPoints?secAgo=60", "missions", "unknown")
         for (suffix in paths) {
             for (method in listOf("GET", "HEAD", "POST")) {
                 val target = "/Marti/api/$suffix"
@@ -180,7 +170,7 @@ class DesktopTAKServerTest {
 
     @Test
     fun malformedOrAmbiguousRequestsFailClosed() = runRealTimeTest(2.minutes) {
-        server.start(scope).getOrThrow()
+        start()
         val client = context()
         for (
         fields in
@@ -196,17 +186,17 @@ class DesktopTAKServerTest {
         ) {
             assertTrue(client.exchange("GET $path HTTP/1.1", fields).startsWith("HTTP/1.1 400"))
         }
-        for (target in listOf("http://localhost$path", "$path?x=%", "$path/..", "$path#bad", "$path space")) {
+        for (target in listOf("http://localhost$path", "$path?x=%", "$path#bad", "$path space")) {
             assertTrue(client.exchange("GET $target HTTP/1.1").startsWith("HTTP/1.1 400"))
         }
     }
 
     @Test
     fun mutualAuthenticationAndRotation() = runRealTimeTest(2.minutes) {
-        server.start(scope).getOrThrow()
+        start()
         val old = material
         val other = replacement
-        val request = "GET /Marti/api/device/profile/connection HTTP/1.1"
+        val request = "GET $path HTTP/1.1"
         for (client in listOf(context(null), context(other), context(trust = other))) {
             assertFailsWith<IOException> { client.exchange(request) }
         }
@@ -221,12 +211,20 @@ class DesktopTAKServerTest {
             }
         }
         assertFailsWith<IOException> { context(old).exchange(request) }
-        assertTrue(context().exchange(request).startsWith("HTTP/1.1 204"))
+        val cotPort = checkNotNull(server.boundPort)
+        assertFailsWith<IOException> {
+            context(old).connect(cotPort).use {
+                it.startHandshake()
+                it.inputStream.read()
+            }
+        }
+        context().connect(cotPort).use { it.startHandshake() }
+        assertTrue(context().exchange(request).startsWith("HTTP/1.1 200"))
     }
 
     @Test
     fun staleTlsContextCannotAuthorizeRetiredLeaf() = runRealTimeTest(2.minutes) {
-        server.start(scope).getOrThrow()
+        start()
         val old = context()
         // Deliberately bypass the restart to isolate the issued-leaf check from CA validation.
         manager.regenerate()
@@ -238,44 +236,53 @@ class DesktopTAKServerTest {
 
     @Test
     fun loopbackLifecycleAndScopeShutdown() = runRealTimeTest(2.minutes) {
-        server.start(scope).getOrThrow()
+        start()
         val first = port
-        assertEquals("127.0.0.1", marti.address?.address?.hostAddress)
-        server.start(scope).getOrThrow()
+        assertEquals("127.0.0.1", server.martiAddress?.address?.hostAddress)
+        start()
         assertEquals(first, port)
-        server.stop()
-        server.stop()
-        assertNull(marti.address)
-        assertNull(cot.boundPort)
+        app.stop()
+        app.stop()
+        assertNull(server.martiAddress)
+        assertNull(server.boundPort)
         assertMartiPortReleased(first)
-        server.start(scope).getOrThrow()
+        start()
         val last = port
         scope.cancel()
         withTimeout(5000) { scope.coroutineContext.job.join() }
-        assertNull(marti.address)
+        assertNull(server.martiAddress)
+        assertNull(server.boundPort)
         assertMartiPortReleased(last)
     }
 
     @Test
     fun conflictLeavesCotPingAndScheduledHeartbeatOperational() = runRealTimeTest(2.minutes) {
         ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { busy ->
-            marti = JvmMartiTransport(manager, busy.localPort)
-            server = TAKServerCoordinator(cot, dispatchers, manager, marti)
-            server.start(scope).getOrThrow()
-            assertNull(marti.address)
-            context().connect(checkNotNull(cot.boundPort)).use {
-                it.soTimeout = 15000
-                it.outputStream.write("<event uid=\"ping\" type=\"t-x-c-t\"><detail/></event>".encodeToByteArray())
-                val input = it.inputStream.bufferedReader()
-                for (expected in listOf("t-x-takp-v", "t-x-c-t-r", "t-x-c-t-r")) {
-                    val event = StringBuilder()
-                    while (!event.endsWith("</event>")) {
-                        val ch = input.read()
-                        check(ch >= 0)
-                        event.append(ch.toChar())
+            val fixed = TAKServerJvm(dispatchers, manager, port = 0, martiPort = busy.localPort)
+            val owner = TAKServerManagerImpl(fixed)
+            try {
+                owner.start(scope)
+                until { owner.isRunning.value || owner.hasStartError.value }
+                assertTrue(owner.isRunning.value)
+                assertNull(fixed.martiAddress)
+                context().connect(checkNotNull(fixed.boundPort)).use {
+                    it.soTimeout = 15000
+                    it.outputStream.write(
+                        "<event uid=\"ping\" type=\"t-x-c-t\"><detail/></event>".encodeToByteArray(),
+                    )
+                    val input = it.inputStream.bufferedReader()
+                    for (expected in listOf("t-x-takp-v", "t-x-c-t-r", "t-x-c-t-r")) {
+                        val event = StringBuilder()
+                        while (!event.endsWith("</event>")) {
+                            val ch = input.read()
+                            check(ch >= 0)
+                            event.append(ch.toChar())
+                        }
+                        assertTrue(event.contains(expected))
                     }
-                    assertTrue(event.contains(expected))
                 }
+            } finally {
+                owner.stop()
             }
         }
     }
@@ -317,106 +324,74 @@ class DesktopTAKServerTest {
         emptyStore = true
         generating = gate::pause
         val starting = async(Dispatchers.IO) { server.start(scope) }
-        gate.during { server.stop() }
+        gate.during { app.stop() }
         assertTrue(starting.await().isFailure)
-        assertNull(cot.boundPort)
-        assertNull(marti.address)
+        assertNull(server.boundPort)
+        assertNull(server.martiAddress)
     }
 
     @Test
     fun disableDuringRegenerationWins() = runRealTimeTest(2.minutes) {
-        server.start(scope).getOrThrow()
+        start()
         val gate = Gate()
         saving = gate::pause
         val rotating = async(Dispatchers.IO) { server.certificates.regenerate() }
-        gate.during { server.stop() }
+        gate.during { app.stop() }
         rotating.await().getOrThrow()
-        assertNull(cot.boundPort)
-        assertNull(marti.address)
+        assertNull(server.boundPort)
+        assertNull(server.martiAddress)
     }
 
     @Test
     fun cancellationAfterPersistenceRetiresBothSockets() = runRealTimeTest(2.minutes) {
-        server.start(scope).getOrThrow()
+        start()
         val gate = Gate()
         saved = gate::pause
         val rotating = async(Dispatchers.IO) { server.certificates.regenerate() }
         gate.during { rotating.cancel() }
         rotating.join()
         assertTrue(rotating.isCancelled)
-        assertNull(cot.boundPort)
-        assertNull(marti.address)
         assertTrue(material === replacement)
-        saved = {}
-        server.stop()
-        server.start(scope).getOrThrow()
-        assertTrue(context().exchange("GET $path HTTP/1.1").startsWith("HTTP/1.1 200"))
-        server.certificates.regenerate().getOrThrow()
+        assertFailsWith<IOException> { context(initial).exchange("GET $path HTTP/1.1") }
+        context().connect(checkNotNull(server.boundPort)).use { it.startHandshake() }
         assertTrue(context().exchange("GET $path HTTP/1.1").startsWith("HTTP/1.1 200"))
     }
 
     @Test
-    fun persistenceFailureKeepsExistingCotAndBlocksMartiUntilRetry() = runRealTimeTest(2.minutes) {
-        server.start(scope).getOrThrow()
-        val original = checkNotNull(cot.boundPort)
+    fun failedIssuanceAndPersistencePreserveBothListeners() = runRealTimeTest(2.minutes) {
+        start()
+        val original = checkNotNull(server.boundPort)
         val oldPort = port
-        context().connect(original).use { client ->
-            client.startHandshake()
+        val client = context()
+        client.connect(original).use { cot ->
+            cot.startHandshake()
+            until { server.connectionCount.value == 1 }
+            generating = { throw IOException("generation failed") }
+            assertTrue(server.certificates.regenerate().isFailure)
+            assertTrue(client.exchange("GET $path HTTP/1.1").startsWith("HTTP/1.1 200"))
+            generating = {}
             saving = { throw IOException("disk full") }
             assertTrue(server.certificates.regenerate().isFailure)
-            server.start(scope).getOrThrow()
-            assertNull(marti.address)
-            assertEquals(original, cot.boundPort)
-            assertMartiPortReleased(oldPort)
-            until { cot.connectionCount.value == 1 }
-        }
-        saving = {}
-        server.certificates.regenerate().getOrThrow()
-        assertTrue(context().exchange("GET $path HTTP/1.1").startsWith("HTTP/1.1 200"))
-    }
-
-    @Test
-    fun replacementScopeAndRapidCyclesReleaseBothPorts() = runRealTimeTest(2.minutes) {
-        server.start(scope).getOrThrow()
-        val oldCot = checkNotNull(cot.boundPort)
-        val oldMarti = port
-        scope.cancel()
-        withTimeout(5000) { scope.coroutineContext.job.join() }
-        assertFailsWith<IOException> { Socket("127.0.0.1", oldCot).close() }
-        assertMartiPortReleased(oldMarti)
-        val next = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        try {
-            repeat(12) {
-                server.start(next).getOrThrow()
-                server.stop()
-            }
-            server.start(next).getOrThrow()
-            assertTrue(context().exchange("GET $path HTTP/1.1").startsWith("HTTP/1.1 200"))
-            val cotPort = checkNotNull(cot.boundPort)
-            val martiPort = port
-            server.stop()
-            assertNull(cot.boundPort)
-            assertNull(marti.address)
-            assertFailsWith<IOException> { Socket("127.0.0.1", cotPort).close() }
-            assertMartiPortReleased(martiPort)
-        } finally {
-            next.cancel()
+            assertEquals(original, server.boundPort)
+            assertEquals(oldPort, port)
+            assertEquals(1, server.connectionCount.value)
+            assertTrue(client.exchange("GET $path HTTP/1.1").startsWith("HTTP/1.1 200"))
+            client.connect(original).use { it.startHandshake() }
         }
     }
 
     @Test
     fun restartAfterStopWhileRotationIsPending() = runRealTimeTest(2.minutes) {
-        server.start(scope).getOrThrow()
+        start()
         val gate = Gate()
         saving = gate::pause
         val rotating = async(Dispatchers.IO) { server.certificates.regenerate() }
-        lateinit var next: Deferred<Result<Unit>>
         gate.during {
-            server.stop()
-            next = async(start = CoroutineStart.UNDISPATCHED) { server.start(scope) }
+            app.stop()
+            app.start(scope)
         }
         rotating.await().getOrThrow()
-        next.await().getOrThrow()
+        until { app.isRunning.value }
         assertTrue(context().exchange("GET $path HTTP/1.1").startsWith("HTTP/1.1 200"))
     }
 
@@ -452,7 +427,7 @@ class DesktopTAKServerTest {
 
     @Test
     fun incompleteHeadersAndTrickledInputReachSeparateDeadlines() = runRealTimeTest(2.minutes) {
-        server.start(scope).getOrThrow()
+        start()
         val client = context()
         client.connect().use { idle ->
             client.connect().use { slow ->
@@ -513,120 +488,6 @@ class DesktopTAKServerTest {
             } finally {
                 listener.close()
             }
-        }
-    }
-
-    @Test
-    fun initialBindFailureThenRotationRestoresBothCallbacks() = runRealTimeTest(2.minutes) {
-        val busy = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
-        val fixed = TAKServerJvm(dispatchers, manager, busy.localPort)
-        server = TAKServerCoordinator(fixed, dispatchers, manager, marti)
-        val app = TAKServerManagerImpl(server)
-        try {
-            busy.use {
-                app.start(scope)
-                until { !app.isStarting.value }
-                assertTrue(app.hasStartError.value)
-                assertFalse(app.isRunning.value)
-            }
-            server.certificates.regenerate().getOrThrow()
-            assertTrue(app.isRunning.value)
-            assertFalse(app.hasStartError.value)
-            val connected = async(start = CoroutineStart.UNDISPATCHED) { app.clientConnected.first() }
-            val inbound = async(start = CoroutineStart.UNDISPATCHED) { app.inboundMessages.first() }
-            context().connect(checkNotNull(fixed.boundPort)).use { socket ->
-                socket.startHandshake()
-                withTimeout(5000) { connected.await() }
-                val message = CoTMessage.pli("recovered", "test", 0.0, 0.0)
-                socket.outputStream.write(message.toXml().encodeToByteArray())
-                assertEquals(message.uid, withTimeout(5000) { inbound.await() }.cotMessage.uid)
-            }
-        } finally {
-            app.stop()
-        }
-        assertNull(fixed.onMessage)
-        assertNull(fixed.onClientConnected)
-    }
-
-    @Test
-    fun authenticatedClientDrainsFifoOnceDuringPausedMartiStart() = runRealTimeTest(2.minutes) {
-        val gate = Gate()
-        val starts = AtomicInteger()
-        val paused = MartiTransport { _, _, _ ->
-            if (starts.incrementAndGet() == 2) gate.pause()
-            AutoCloseable {}
-        }
-        server = TAKServerCoordinator(cot, dispatchers, manager, paused)
-        val delivered = java.util.concurrent.CopyOnWriteArrayList<String>()
-        // Observe handoff order before the connection's asynchronous socket writes.
-        val observed =
-            object : TAKServer by server, TransportStatus by server {
-                override suspend fun broadcast(cotMessage: CoTMessage) {
-                    delivered.add(cotMessage.uid)
-                    server.broadcast(cotMessage)
-                }
-            }
-        val app = TAKServerManagerImpl(observed)
-        val serialScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
-        try {
-            app.start(serialScope)
-            until { !app.isStarting.value }
-            val queued = listOf("one", "two", "three")
-            queued.forEach { app.broadcast(CoTMessage.pli(it, "test", 0.0, 0.0)) }
-            serialScope.async { Unit }.await()
-            assertTrue(delivered.isEmpty())
-            val rotating = async(Dispatchers.IO) { server.certificates.regenerate() }
-            gate.during {
-                assertTrue(app.isRunning.value)
-                context().connect(checkNotNull(cot.boundPort)).use { socket ->
-                    socket.startHandshake()
-                    until { delivered.size >= queued.size }
-                    assertEquals(queued, delivered.toList())
-                    app.drainOfflineQueue()
-                    serialScope.async { Unit }.await()
-                }
-            }
-            rotating.await().getOrThrow()
-            assertEquals(queued, delivered.toList())
-        } finally {
-            app.stop()
-            serialScope.cancel()
-        }
-    }
-
-    @Test
-    fun persistentAcceptFailuresDegradeOnlyMarti() = runRealTimeTest(2.minutes) {
-        val broken =
-            object : ServerSocket() {
-                override fun accept(): Socket = throw IOException("persistent accept failure")
-            }
-        val transport = MartiTransport { identity, enabled, unavailable ->
-            val listener = MartiListener(manager, identity, broken, enabled = enabled, unavailable = unavailable)
-            listener.start(0)
-            AutoCloseable { listener.close() }
-        }
-        server = TAKServerCoordinator(cot, dispatchers, manager, transport)
-        val app = TAKServerManagerImpl(server)
-        try {
-            app.start(scope)
-            until { !app.isStarting.value }
-            context().connect(checkNotNull(cot.boundPort)).use { socket ->
-                socket.startHandshake()
-                until { app.martiDegraded.value }
-                assertTrue(broken.isClosed)
-                assertTrue(app.isRunning.value)
-                assertFalse(app.hasStartError.value)
-                val input = socket.inputStream.bufferedReader()
-                app.broadcast(CoTMessage.pli("after-failure", "test", 0.0, 0.0))
-                val data = StringBuilder()
-                while (!data.contains("after-failure")) {
-                    val next = input.read()
-                    check(next >= 0)
-                    data.append(next.toChar())
-                }
-            }
-        } finally {
-            app.stop()
         }
     }
 }

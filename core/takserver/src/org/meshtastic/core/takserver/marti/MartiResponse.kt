@@ -21,7 +21,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 
-/** Representation metadata survives HEAD, while 204 has neither a representation nor a content length. */
+/** HEAD preserves the GET representation metadata. */
 internal class MartiResponse(val status: HttpStatusCode, representation: String? = null, head: Boolean = false) {
     val body: String? = if (head) null else representation
     val contentType: String? = representation?.let { "application/json; charset=utf-8" }
@@ -39,14 +39,7 @@ private data class DiscoveryEnvelope(
 )
 
 internal object MartiCollections {
-    val clients = emptyCollection("com.bbn.marti.remote.ClientEndpoint")
-    val groups = emptyCollection("com.bbn.marti.remote.groups.Group")
-    val missions = emptyMissionCollection("Mission")
-    val invitations = emptyMissionCollection("MissionInvitation")
-
-    private fun emptyCollection(type: String): String =
-        Json.encodeToString(DiscoveryEnvelope(type, JsonArray(emptyList())))
-
-    private fun emptyMissionCollection(type: String): String =
-        Json.encodeToString(DiscoveryEnvelope(type, JsonArray(emptyList()), version = "3", nodeId = "meshtastic"))
+    val clients = Json.encodeToString(DiscoveryEnvelope("com.bbn.marti.remote.ClientEndpoint", JsonArray(emptyList())))
+    val missions =
+        Json.encodeToString(DiscoveryEnvelope("Mission", JsonArray(emptyList()), version = "3", nodeId = "meshtastic"))
 }

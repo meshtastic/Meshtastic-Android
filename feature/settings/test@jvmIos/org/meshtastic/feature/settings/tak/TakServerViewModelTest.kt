@@ -66,7 +66,6 @@ private class IdleTakServerManager : TAKServerManager {
     override val isStarting: StateFlow<Boolean> = MutableStateFlow(false)
     override val connectionCount: StateFlow<Int> = MutableStateFlow(0)
     override val rejectedConnectionCount: StateFlow<Int> = MutableStateFlow(0)
-    override val martiDegraded: StateFlow<Boolean> = MutableStateFlow(false)
     override val hasStartError: StateFlow<Boolean> = MutableStateFlow(false)
     override val inboundMessages: SharedFlow<InboundCoTMessage> = MutableSharedFlow()
     override val clientConnected: SharedFlow<Unit> = MutableSharedFlow()

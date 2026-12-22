@@ -57,16 +57,14 @@ class TAKServerJvmTlsTest {
     private lateinit var scope: CoroutineScope
     private lateinit var store: InMemoryTakCertificateStore
     private lateinit var manager: TakCertificateManager
-    private lateinit var cot: TAKServerJvm
-    private lateinit var server: TAKServerCoordinator
+    private lateinit var server: TAKServerJvm
 
     @BeforeTest
     fun setUp() = runRealTimeTest(keygenTimeout) {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         store = InMemoryTakCertificateStore()
         manager = TakCertificateManager(store)
-        cot = TAKServerJvm(dispatchers, manager, port = 0)
-        server = TAKServerCoordinator(cot, dispatchers, manager)
+        server = TAKServerJvm(dispatchers, manager, port = 0)
         server.start(scope).getOrThrow()
     }
 
@@ -77,7 +75,7 @@ class TAKServerJvmTlsTest {
     }
 
     private val port: Int
-        get() = checkNotNull(cot.boundPort)
+        get() = checkNotNull(server.boundPort)
 
     private val material: TakCertificateMaterial
         get() = checkNotNull(store.saved)
@@ -146,10 +144,7 @@ class TAKServerJvmTlsTest {
 
                 override fun clear() = Unit
             }
-        val brokenManager = TakCertificateManager(broken)
-        val result =
-            TAKServerCoordinator(TAKServerJvm(dispatchers, brokenManager, port = 0), dispatchers, brokenManager)
-                .start(scope)
+        val result = TAKServerJvm(dispatchers, TakCertificateManager(broken), port = 0).start(scope)
         assertTrue(result.isFailure, "server must refuse to start when the identity cannot be persisted")
     }
 

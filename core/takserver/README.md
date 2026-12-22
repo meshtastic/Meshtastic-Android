@@ -23,7 +23,6 @@ The `:core:takserver` module implements the **Meshtastic ↔ TAK (Team Awareness
 core/takserver/
 ├── src/org/meshtastic/core/takserver/
 │   ├── TAKServer.kt                 ← interface + expect createTAKServer()
-│   ├── marti/                       ← shared discovery routes and response metadata
 │   ├── TAKServerManager.kt          ← interface + TAKServerManagerImpl (offline queue)
 │   ├── TakCertificateProvider.kt    ← per-install certificates: data-package credentials, regenerate()
 │   ├── TAKMeshIntegration.kt        ← bridges mesh service ↔ TAK server
@@ -51,28 +50,19 @@ core/takserver/
 │   ├── ZipArchiver.kt               ← expect
 │   ├── TakFixtureLoader.kt          ← expect (test fixtures)
 │   └── TakMeshTestRunner.kt
-├── src@jvmAndroid/                  ← TAKServerFactory, TAKServerCoordinator, MartiListener, MartiHttp, TAKServerJvm, TAKClientConnection, TakCertificateGenerator/Manager, ZipArchiver, fixture loader
+├── src@jvmAndroid/                  ← actual TAKServerJvm, TAKClientConnection, TakCertificateGenerator/Manager, ZipArchiver, fixture loader
 ├── resources@jvmAndroid/            ← tak_test_fixtures/*.xml
 ├── src@android/                     ← actual AtakFileWriter (Android), AtakImportWriter, MediaStoreDownloads
 ├── src@jvm/                         ← actual AtakFileWriter (Desktop)
 └── src@ios/                         ← actual TAKServerIos (unsupported stub), AtakFileWriter, ZipArchiver, fixture loader
 ```
 
-## Listener lifecycle
+## Local Marti discovery
 
-Android and Desktop construct one `TAKServerCoordinator` per server. The coordinator owns the installation
-identity through `TakCertificateManager`, serializes startup and certificate replacement, and closes both
-transports on stop or scope cancellation. The shared factory attaches the same mTLS listener
-on `127.0.0.1:8443` and forwards authorized requests to `MartiApi`.
-
-The manager's startup generation guards queued callback installation. The coordinator's owner token guards
-socket work, including restarts triggered directly by the certificate provider. A stop invalidates the token
-immediately and releases sockets on the I/O dispatcher. The manager reads CoT availability and transport
-errors directly from the coordinator. A Marti failure sets `martiDegraded` while `isRunning` stays true
-for operational CoT, preserving broadcasts and the offline queue. A failed CoT restart clears `isRunning`
-and sets `hasStartError`.
-
-See [Desktop Marti verification](DESKTOP-MARTI.md) for failure recovery and client checks.
+On Android and Desktop, the manager starts HTTPS on `127.0.0.1:8443` alongside CoT on `127.0.0.1:8089`.
+Both require the client certificate issued by this installation. GET and HEAD are supported only for
+`/Marti/api/clientEndPoints` and `/Marti/api/missions`. Both describe empty collections.
+If 8443 is busy, the server logs the failure and CoT remains available.
 
 ## Notable APIs
 
@@ -104,7 +94,6 @@ interface TAKServerManager {
     val isStarting: StateFlow<Boolean>
     val connectionCount: StateFlow<Int>
     val hasStartError: StateFlow<Boolean>
-    val martiDegraded: StateFlow<Boolean>
     val inboundMessages: SharedFlow<InboundCoTMessage>
     val clientConnected: SharedFlow<Unit>
 

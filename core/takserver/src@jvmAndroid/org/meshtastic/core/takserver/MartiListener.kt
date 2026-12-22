@@ -47,8 +47,6 @@ internal class MartiListener(
     private val identity: TakCertificateManager.Loaded,
     private val server: ServerSocket = ServerSocket(),
     private val clock: java.time.Clock = java.time.Clock.systemUTC(),
-    private val unavailable: () -> Unit = {},
-    private val enabled: () -> Boolean = { true },
 ) {
     private val workers = AtomicInteger()
     private val acceptFailures = AtomicInteger()
@@ -87,7 +85,6 @@ internal class MartiListener(
                 Logger.e { "Marti worker exited unexpectedly, $remaining workers remaining" }
                 if (remaining == 0) {
                     close()
-                    unavailable()
                 }
             }
         }
@@ -123,11 +120,7 @@ internal class MartiListener(
     private fun acceptLimitReached(): Boolean {
         if (acceptFailures.incrementAndGet() != MAX_ACCEPT_FAILURES) return false
         Logger.e { "Marti HTTPS unavailable after repeated accept failures" }
-        try {
-            close()
-        } finally {
-            unavailable()
-        }
+        close()
         return true
     }
 
@@ -151,10 +144,10 @@ internal class MartiListener(
                 val request = tls.inputStream.readMartiRequest()
                 val response =
                     dispatchMarti(request) {
-                        enabled() && !server.isClosed && deadline.hasNotPassedNow() && authorized(tls)
+                        !server.isClosed && deadline.hasNotPassedNow() && authorized(tls)
                     }
                         ?.wireBytes()
-                if (response != null && enabled() && !server.isClosed && deadline.hasNotPassedNow()) {
+                if (response != null && !server.isClosed && deadline.hasNotPassedNow()) {
                     tls.outputStream.write(response)
                 }
             }

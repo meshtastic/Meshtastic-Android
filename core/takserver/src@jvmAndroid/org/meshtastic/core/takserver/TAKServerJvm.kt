@@ -20,6 +20,7 @@ package org.meshtastic.core.takserver
 
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableJob
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -27,7 +28,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.core.repository.TakCertificateStore
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -38,6 +43,8 @@ import kotlin.concurrent.Volatile
 import kotlin.concurrent.withLock
 import kotlin.random.Random
 import kotlinx.coroutines.isActive as coroutineIsActive
+
+private const val MARTI_PORT = 8443
 
 /** Listen-socket backlog; a handful of pending connections is plenty for local TAK clients. */
 private const val SERVER_SOCKET_BACKLOG = 4
@@ -60,11 +67,22 @@ private const val TLS_HANDSHAKE_TIMEOUT_MS = 10_000
  * If the certificates cannot be generated or loaded, the server refuses to start rather than silently falling back to
  * plain TCP, since that failure mode would produce exactly the symptom the user was debugging ("ATAK never connects").
  */
+@Suppress("TooManyFunctions") // Keep both listeners on the same certificate and shutdown path.
 internal class TAKServerJvm(
     private val dispatchers: CoroutineDispatchers,
     private val certificateManager: TakCertificateManager,
     private val port: Int = DEFAULT_TAK_PORT,
-) {
+    private val martiPort: Int = MARTI_PORT,
+) : TAKServer {
+    private val restartMutex = Mutex()
+
+    @Volatile private var stopGeneration = 0L
+    private var lifetime: CompletableJob? = null
+    private var identity: TakCertificateManager.Loaded? = null
+
+    @Volatile private var marti: MartiListener? = null
+    internal val martiAddress
+        get() = marti?.address
 
     @Volatile private var serverSocket: ServerSocket? = null
 
@@ -81,52 +99,84 @@ internal class TAKServerJvm(
      */
     private val pendingSockets = mutableSetOf<Socket>()
 
-    val connectionCount: StateFlow<Int>
+    override val connectionCount: StateFlow<Int>
         field: MutableStateFlow<Int> = MutableStateFlow(0)
 
-    val rejectedConnectionCount: StateFlow<Int>
+    override val rejectedConnectionCount: StateFlow<Int>
         field: MutableStateFlow<Int> = MutableStateFlow(0)
 
     /** The port the listener is bound to, or null when not running. Lets tests bind port 0 and discover the result. */
     internal val boundPort: Int?
         get() = serverSocket?.localPort?.takeIf { it > 0 }
 
-    var onMessage: ((CoTMessage, TAKClientInfo?) -> Unit)? = null
-    var onClientConnected: (() -> Unit)? = null
+    override var onMessage: ((CoTMessage, TAKClientInfo?) -> Unit)? = null
+    override var onClientConnected: (() -> Unit)? = null
 
-    // The coordinator already loaded the identity on IO and serializes binds with teardown.
-    fun start(scope: CoroutineScope, identity: TakCertificateManager.Loaded, enabled: () -> Boolean): Result<Unit> {
-        if (running) {
-            Logger.w { "TAK Server already running on port $port" }
-            return Result.success(Unit)
+    override suspend fun start(scope: CoroutineScope): Result<Unit> {
+        val generation = stopGeneration
+        return withContext(dispatchers.io) {
+            restartMutex.withLock {
+                try {
+                    val loaded = certificateManager.getOrCreate()
+                    synchronized(this@TAKServerJvm) {
+                        check(generation == stopGeneration && scope.coroutineIsActive) { "TAK start superseded" }
+                        if (!running) bind(scope, loaded)
+                    }
+                    Result.success(Unit)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Logger.e(e) { "Failed to start TAK Server on 127.0.0.1:$port" }
+                    Result.failure(e)
+                }
+            }
         }
+    }
 
-        return try {
-            val factory = identity.sslContext.serverSocketFactory
-            val loopback = InetAddress.getByName("127.0.0.1")
-            check(enabled()) { "TAK start superseded" }
-            val boundSocket = factory.createServerSocket(port, SERVER_SOCKET_BACKLOG, loopback) as SSLServerSocket
-            serverSocket = boundSocket
-            configureTlsServerSocket(boundSocket)
-            check(enabled()) { "TAK start superseded during bind" }
+    private fun bind(scope: CoroutineScope, loaded: TakCertificateManager.Loaded) {
+        val factory = loaded.sslContext.serverSocketFactory
+        val loopback = InetAddress.getByName("127.0.0.1")
+        val bound = factory.createServerSocket(port, SERVER_SOCKET_BACKLOG, loopback) as SSLServerSocket
+        serverSocket = bound
+        try {
+            configureTlsServerSocket(bound)
             serverScope = scope
+            identity = loaded
             running = true
             rejectedConnectionCount.value = 0
-            Logger.i { "TAK Server listening on 127.0.0.1:${boundSocket.localPort} (TLS, mTLS enforced)" }
-
-            acceptJob = scope.launch(dispatchers.io) { acceptLoop(boundSocket, scope, enabled) }
-            Result.success(Unit)
-        } catch (e: CancellationException) {
-            throw e
+            Logger.i { "TAK Server listening on 127.0.0.1:${bound.localPort} (TLS, mTLS enforced)" }
+            acceptJob = scope.launch(dispatchers.io) { acceptLoop(bound, scope) }
+            // A blocked accept cannot complete on cancellation until its socket is closed.
+            val owner = Job(scope.coroutineContext[Job])
+            lifetime = owner
+            owner.invokeOnCompletion {
+                synchronized(this) { if (serverSocket === bound) stop() }
+            }
         } catch (e: Exception) {
-            Logger.e(e) { "Failed to start TAK Server on 127.0.0.1:$port" }
-            running = false
-            try {
-                serverSocket?.close()
-            } catch (_: Exception) {}
-            serverSocket = null
-            Result.failure(e)
+            stop()
+            throw e
         }
+    }
+
+    override suspend fun startMarti() = withContext(dispatchers.io) { bindMarti() }
+
+    @Synchronized
+    private fun bindMarti() {
+        val loaded = identity ?: return
+        if (marti != null) return
+        try {
+            marti = MartiListener(certificateManager, loaded)
+            marti?.start(martiPort)
+        } catch (_: Exception) {
+            stopMarti()
+            Logger.e { "Cannot start Marti HTTPS on 127.0.0.1:$martiPort" }
+        }
+    }
+
+    @Synchronized
+    override fun stopMarti() {
+        marti?.close()
+        marti = null
     }
 
     private fun configureTlsServerSocket(tls: SSLServerSocket) {
@@ -142,11 +192,11 @@ internal class TAKServerJvm(
         tls.reuseAddress = true
     }
 
-    private suspend fun acceptLoop(bound: ServerSocket, scope: CoroutineScope, enabled: () -> Boolean) {
-        while (serverSocket === bound && scope.coroutineIsActive && enabled()) {
+    private suspend fun acceptLoop(bound: ServerSocket, scope: CoroutineScope) {
+        while (serverSocket === bound && scope.coroutineIsActive) {
             try {
                 val clientSocket = acceptLock.withLock { bound.accept() }
-                if (enabled() && serverSocket === bound) {
+                if (serverSocket === bound) {
                     handleConnection(clientSocket, scope, bound)
                 } else {
                     clientSocket.close()
@@ -244,6 +294,52 @@ internal class TAKServerJvm(
         return accepted
     }
 
+    override val certificates: TakCertificateProvider =
+        object : TakCertificateProvider {
+            override suspend fun dataPackageCredentials(): TakDataPackageCredentials? = try {
+                withContext(dispatchers.io) {
+                    val material = certificateManager.getOrCreate().material
+                    TakDataPackageCredentials(
+                        clientP12 = material.clientP12,
+                        truststoreP12 = material.truststoreP12,
+                        password = material.password,
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.e(e) { "TAK: could not load certificates for the data package" }
+                null
+            }
+
+            override suspend fun regenerate(): Result<Unit> = restartMutex.withLock {
+                try {
+                    withContext(dispatchers.io) {
+                        // Leave both listeners untouched until save succeeds. No suspension between
+                        // committing the identity and retiring the sockets that use the old one.
+                        val loaded = certificateManager.regenerate()
+                        synchronized(this@TAKServerJvm) {
+                            val scope = serverScope
+                            val restartMarti = marti != null
+                            if (scope != null) {
+                                stop()
+                                if (scope.coroutineIsActive) {
+                                    bind(scope, loaded)
+                                    if (restartMarti) bindMarti()
+                                }
+                            }
+                        }
+                    }
+                    Result.success(Unit)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Logger.e(e) { "TAK: certificate regeneration failed" }
+                    Result.failure(e)
+                }
+            }
+        }
+
     private fun handleConnectionEvent(connectionId: String, event: TAKConnectionEvent) {
         when (event) {
             is TAKConnectionEvent.Message -> {
@@ -282,7 +378,11 @@ internal class TAKServerJvm(
         }
     }
 
-    fun stop() {
+    @Synchronized
+    override fun stop() {
+        stopGeneration++
+        stopMarti()
+        identity = null
         running = false
         acceptJob?.cancel()
         acceptJob = null
@@ -312,10 +412,12 @@ internal class TAKServerJvm(
         acceptLock.withLock { Unit }
         serverSocket = null
         serverScope = null
+        lifetime?.complete()
+        lifetime = null
         Logger.i { "TAK Server stopped" }
     }
 
-    fun broadcast(cotMessage: CoTMessage) {
+    override suspend fun broadcast(cotMessage: CoTMessage) {
         val currentConnections = connectionsLock.withLock { connections.values.toList() }
         if (currentConnections.isEmpty()) {
             Logger.d { "broadcast ${cotMessage.type}: no TAK clients connected, dropping" }
@@ -332,7 +434,7 @@ internal class TAKServerJvm(
         }
     }
 
-    fun broadcastRawXml(xml: String) {
+    override suspend fun broadcastRawXml(xml: String) {
         val currentConnections = connectionsLock.withLock { connections.values.toList() }
         if (currentConnections.isEmpty()) return
         Logger.d { "broadcastRawXml to ${currentConnections.size} TAK client(s)" }
@@ -346,5 +448,17 @@ internal class TAKServerJvm(
         }
     }
 
-    fun hasConnections(): Boolean = connectionsLock.withLock { connections.isNotEmpty() }
+    override suspend fun hasConnections(): Boolean = connectionsLock.withLock { connections.isNotEmpty() }
 }
+
+/**
+ * `actual` factory for the KMP `expect fun createTAKServer` declared in `commonMain`. Both the Desktop JVM target and
+ * the Android target share this source set, so both run the same JSSE-based TLS listener backed by the per-install PKI
+ * kept in [certificateStore].
+ */
+actual fun createTAKServer(
+    dispatchers: CoroutineDispatchers,
+    certificateStore: TakCertificateStore,
+    port: Int,
+): TAKServer =
+    TAKServerJvm(dispatchers = dispatchers, certificateManager = TakCertificateManager(certificateStore), port = port)

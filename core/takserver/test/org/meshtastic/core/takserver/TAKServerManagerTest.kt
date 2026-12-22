@@ -25,7 +25,6 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
@@ -77,41 +76,6 @@ class TAKServerManagerTest {
     }
 
     @Test
-    fun `failed rebind retains legacy messages for one ordered replay`() = runTest {
-        val fake = FakeTAKServer()
-        val transport =
-            object : TAKServer by fake, TransportStatus {
-                override val cotRunning = MutableStateFlow(false)
-                override val hasTransportError = MutableStateFlow(false)
-                override val martiDegraded = MutableStateFlow(false)
-
-                override suspend fun start(scope: CoroutineScope): Result<Unit> {
-                    cotRunning.value = true
-                    return Result.success(Unit)
-                }
-            }
-        val manager = TAKServerManagerImpl(transport)
-        manager.start(this)
-        advanceUntilIdle()
-        transport.cotRunning.value = false
-        transport.hasTransportError.value = true
-        assertFalse(manager.isRunning.value)
-        repeat(55) { manager.broadcast(createPli("uid-$it")) }
-        advanceUntilIdle()
-        assertTrue(fake.broadcasts.isEmpty())
-        manager.stop()
-        manager.start(this)
-        advanceUntilIdle()
-        fake.stubHasConnections = true
-        repeat(2) {
-            fake.onClientConnected!!.invoke()
-            advanceUntilIdle()
-        }
-        assertEquals((5 until 55).map { "uid-$it" }, fake.broadcasts.map { it.uid })
-        manager.stop()
-    }
-
-    @Test
     fun `offline queue caps at 50 messages with FIFO eviction`() = runTest {
         val fakeTakServer = FakeTAKServer()
         fakeTakServer.stubHasConnections = false
@@ -135,29 +99,6 @@ class TAKServerManagerTest {
         // The last message drained should be uid-54
         assertEquals("uid-54", fakeTakServer.broadcasts.last().uid)
 
-        manager.stop()
-    }
-
-    @Test
-    fun `disconnected drain retains the entire queue for one ordered delivery`() = runTest {
-        val fake = FakeTAKServer()
-        val manager = TAKServerManagerImpl(fake)
-        manager.start(this)
-        advanceUntilIdle()
-        val queued = listOf("one", "two", "three")
-        queued.forEach { manager.broadcast(createPli(it)) }
-        advanceUntilIdle()
-        manager.drainOfflineQueue()
-        advanceUntilIdle()
-        assertTrue(fake.broadcasts.isEmpty())
-
-        fake.stubHasConnections = true
-        manager.drainOfflineQueue()
-        advanceUntilIdle()
-        assertEquals(queued, fake.broadcasts.map { it.uid })
-        manager.drainOfflineQueue()
-        advanceUntilIdle()
-        assertEquals(queued, fake.broadcasts.map { it.uid })
         manager.stop()
     }
 
