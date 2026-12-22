@@ -264,10 +264,10 @@ import com.google.android.gms.maps.GoogleMap as GmsGoogleMap
 /**
  * Discriminated mode for [MapView] — replaces the original pile of nullable parameters with a type-safe sealed
  * hierarchy. Each mode carries only the data it needs; the shared infrastructure (location tracking, tile providers,
- * controls overlay) is available in every mode.
+ * imported layers, controls overlay) is available in every mode.
  */
 sealed interface GoogleMapMode {
-    /** Standard map: node clusters, waypoints, custom layers, waypoint editing. */
+    /** Standard map: node clusters, waypoints, waypoint editing. */
     data object Main : GoogleMapMode
 
     /** Focused node position track: polyline + gradient markers for historical positions. */
@@ -880,9 +880,7 @@ fun MapView(
                         onDeleteWaypointRequest = { deletingWaypoint = it },
                         onShowGeofenceInfo = { geofenceInfoWaypoint = it },
                         selectedWaypointId = selectedWaypointId,
-                        mapLayers = mapLayers,
-                        layerOpacity = layerOpacity,
-                        mapViewModel = mapViewModel,
+                        isMyWaypoint = mapViewModel::isMyWaypoint,
                         cameraPositionState = cameraPositionState,
                         coroutineScope = coroutineScope,
                         onShowClusterItemsDialog = { showClusterItemsDialog = it },
@@ -909,6 +907,12 @@ fun MapView(
                         returnPointCount = tracerouteReturnPoints.size,
                         displayNodes = tracerouteDisplayNodes,
                     )
+            }
+
+            // Every mode: the layers sheet that toggles these is offered on all of them.
+            mapLayers.forEach { layerItem ->
+                val opacity = layerItem.uri?.let { layerOpacity.opacityOf(it) } ?: 1f
+                key(layerItem.id) { MapLayerOverlay(layerItem, opacity, mapViewModel) }
             }
         }
 
@@ -1412,9 +1416,7 @@ private fun MainMapContent(
     onDeleteWaypointRequest: (Waypoint) -> Unit,
     onShowGeofenceInfo: (Waypoint) -> Unit,
     selectedWaypointId: Int?,
-    mapLayers: List<MapLayerItem>,
-    layerOpacity: Map<String, Float>,
-    mapViewModel: MapViewModel,
+    isMyWaypoint: (Int) -> Boolean,
     cameraPositionState: CameraPositionState,
     coroutineScope: CoroutineScope,
     onShowClusterItemsDialog: (List<NodeClusterItem>?) -> Unit,
@@ -1453,18 +1455,13 @@ private fun MainMapContent(
         myNodeNum = myNodeNum ?: 0,
         onEditWaypointRequest = onEditWaypointRequest,
         onDeleteWaypointRequest = onDeleteWaypointRequest,
-        isMyWaypoint = mapViewModel::isMyWaypoint,
+        isMyWaypoint = isMyWaypoint,
         onShowGeofenceInfo = onShowGeofenceInfo,
         selectedWaypointId = selectedWaypointId,
     )
 
     if (mapFilterState.showWaypoints) {
         displayableWaypoints.forEach { waypoint -> WaypointGeofenceOverlay(waypoint) }
-    }
-
-    mapLayers.forEach { layerItem ->
-        val opacity = layerItem.uri?.let { layerOpacity.opacityOf(it) } ?: 1f
-        key(layerItem.id) { MapLayerOverlay(layerItem, opacity, mapViewModel) }
     }
 }
 
