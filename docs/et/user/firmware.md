@@ -18,7 +18,7 @@ Keep your Meshtastic node up to date with the latest firmware for new features, 
 ## Kontrollin värskendust
 
 1. Open **Settings** for the connected node and, under **Advanced**, tap **Firmware Update**. The entry appears only for OTA-capable nodes.
-2. The screen opens with a card for your radio: its picture and name, the firmware it runs, and either **Up to date** or **Version X is available** for the selected release. **Advanced** on the card shows the PlatformIO target and architecture, for support.
+2. The screen opens with a card for your radio: its picture and name, the firmware it runs, and how the selected release compares: **Up to date**, **Version X is available**, or **Version X is older than this firmware** when installing it would downgrade the radio. **Advanced** on the card shows the PlatformIO target and architecture, for support.
 3. Below the card, pick a release channel. The selected release's notes sit under the **Update** button.
 
 ![The radio card with an update available](../../assets/screenshots/firmware_radio_card.png)
