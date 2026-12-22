@@ -30,6 +30,15 @@ import qrcode.QRCode
 import qrcode.raw.ErrorCorrectionLevel
 
 /**
+ * The most bytes the largest QR code holds at [ErrorCorrectionLevel.HIGH], the standard's level Q (ISO/IEC 18004,
+ * 40-Q).
+ */
+private const val MAX_QR_BYTES = 1663
+
+/** Whether [text] fits a QR code; [rememberQrCodePainter] throws for one that does not. */
+fun fitsQrCode(text: String): Boolean = text.encodeToByteArray().size <= MAX_QR_BYTES
+
+/**
  * Generates a QR code painter directly using the Skia/Compose canvas API in pure Kotlin.
  *
  * This implementation avoids any platform-specific bitmap APIs (like Android's [android.graphics.Bitmap] or Java AWT's

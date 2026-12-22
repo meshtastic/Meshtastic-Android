@@ -240,6 +240,13 @@ class ForegroundStartPolicyTest {
     }
 
     @Test
+    fun `a type change in the background is applied only when it adds location`() {
+        assertTrue(ForegroundStartPolicy.shouldApplyTypeChange(CONNECTED_DEVICE or LOCATION, appInForeground = false))
+        assertFalse(ForegroundStartPolicy.shouldApplyTypeChange(CONNECTED_DEVICE, appInForeground = false))
+        assertTrue(ForegroundStartPolicy.shouldApplyTypeChange(CONNECTED_DEVICE, appInForeground = true))
+    }
+
+    @Test
     fun `a running service keeps location through a background start only while it is in use`() {
         listOf(ANDROID_14, ANDROID_17).forEach { sdk ->
             listOf(true to (CONNECTED_DEVICE or LOCATION), false to CONNECTED_DEVICE).forEach { (inUse, expected) ->

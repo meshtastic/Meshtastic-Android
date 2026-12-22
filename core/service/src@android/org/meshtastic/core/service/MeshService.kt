@@ -158,9 +158,9 @@ class MeshService : Service() {
             accessors.backgroundLocationUse.active.collect { inUse ->
                 val changed = inUse != locationInUse
                 locationInUse = inUse
-                // In the background the location type can only be lost, so a change there waits for the next app open.
-                if (changed && isAppInForeground()) {
-                    startForegroundSafely(androidNotifications.getServiceNotification(), currentServiceType())
+                val type = currentServiceType()
+                if (changed && ForegroundStartPolicy.shouldApplyTypeChange(type, isAppInForeground())) {
+                    startForegroundSafely(androidNotifications.getServiceNotification(), type)
                 }
             }
         }

@@ -34,6 +34,7 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.close
 import org.meshtastic.core.resources.open_link_on_phone
 import org.meshtastic.core.resources.qr_code
+import org.meshtastic.core.ui.util.fitsQrCode
 import org.meshtastic.core.ui.util.rememberQrCodePainter
 
 /** Fits a 540 dp tall TV screen with the title, address and button. */
@@ -54,11 +55,13 @@ fun LinkQrDialog(url: String, onDismiss: () -> Unit, modifier: Modifier = Modifi
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Image(
-                    painter = rememberQrCodePainter(url, renderSizePx),
-                    contentDescription = stringResource(Res.string.qr_code),
-                    modifier = Modifier.size(QR_SIZE),
-                )
+                if (fitsQrCode(url)) {
+                    Image(
+                        painter = rememberQrCodePainter(url, renderSizePx),
+                        contentDescription = stringResource(Res.string.qr_code),
+                        modifier = Modifier.size(QR_SIZE),
+                    )
+                }
                 Text(text = url, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
             }
         },
