@@ -657,7 +657,9 @@ fun MapView(
         }
 
     // Auto-centering for NodeTrack / Traceroute modes
-    var hasCentered by remember(mode) { mutableStateOf(false) }
+    // Keyed on what the fit covers, so selecting a position is not a reason to fit again.
+    val fitSource = if (mode is GoogleMapMode.NodeTrack) mode.positions else mode
+    var hasCentered by remember(fitSource) { mutableStateOf(false) }
 
     if (mode is GoogleMapMode.NodeTrack) {
         LaunchedEffect(sortedTrackPositions, hasCentered) {
