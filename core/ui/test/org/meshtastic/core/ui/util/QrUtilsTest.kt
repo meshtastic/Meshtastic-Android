@@ -16,27 +16,19 @@
  */
 package org.meshtastic.core.ui.util
 
-import qrcode.QRCode
-import qrcode.raw.ErrorCorrectionLevel
 import kotlin.test.Test
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
+/** Limits are ISO/IEC 18004's for the largest code, 40-Q. */
 class QrUtilsTest {
     @Test
-    fun `text fits exactly when the QR library can encode it`() {
-        val longest = "x".repeat(1663)
-        assertTrue(fitsQrCode(longest))
-        encode(longest)
-
-        assertFalse(fitsQrCode(longest + "x"))
-        assertFailsWith<Exception> { encode(longest + "x") }
-
-        // Multi-byte characters count as their bytes.
+    fun `text fits up to what the largest code holds for its characters`() {
+        assertTrue(fitsQrCode("x".repeat(1663)))
+        assertFalse(fitsQrCode("x".repeat(1664)))
+        // Capitals and digits pack tighter.
+        assertTrue(fitsQrCode("A".repeat(2420)))
+        // Other characters count as their bytes.
         assertFalse(fitsQrCode("é".repeat(1000)))
     }
-
-    private fun encode(text: String) =
-        QRCode.ofSquares().withErrorCorrectionLevel(ErrorCorrectionLevel.HIGH).build(text).rawData
 }

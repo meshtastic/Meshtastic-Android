@@ -17,13 +17,17 @@
 package org.meshtastic.core.ui.component
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -43,6 +47,7 @@ private val QR_SIZE = 220.dp
 /** Offers [url] as a QR code to open on a phone, for a device with no browser. */
 @Composable
 fun LinkQrDialog(url: String, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+    val showsQr = remember(url) { fitsQrCode(url) }
     val renderSizePx = with(LocalDensity.current) { QR_SIZE.roundToPx() }
     MeshtasticDialog(
         modifier = modifier,
@@ -51,11 +56,12 @@ fun LinkQrDialog(url: String, onDismiss: () -> Unit, modifier: Modifier = Modifi
         onDismiss = onDismiss,
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                // An address too long for a QR code can be taller than the screen; focus lets a TV remote scroll it.
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).focusable(enabled = !showsQr),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (fitsQrCode(url)) {
+                if (showsQr) {
                     Image(
                         painter = rememberQrCodePainter(url, renderSizePx),
                         contentDescription = stringResource(Res.string.qr_code),

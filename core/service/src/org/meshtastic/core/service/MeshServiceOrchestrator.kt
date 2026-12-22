@@ -23,6 +23,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
@@ -84,6 +85,9 @@ class MeshServiceOrchestrator(
     // a check-then-set on a plain var.
     private val scopeRef = atomic<CoroutineScope?>(null)
 
+    /** The disconnect the last [stop] left running. A [start] waits for it, or it could close the new link. */
+    private val pendingDisconnect = atomic<Job?>(null)
+
     // Cold-start lifecycle invariant: a transport must NOT start for a selected address until
     // the active DB has been switched to that same address. We enforce the ordering
     // (valid address -> DB switch -> connect) by waiting for currentDeviceAddressFlow to
@@ -123,6 +127,7 @@ class MeshServiceOrchestrator(
                 severity = Severity.Warn,
             )
         }
+        pendingDisconnect.value?.join()
         Logger.i { "Per-device database initialized, connecting radio" }
         radioInterfaceService.connect()
     }
@@ -212,9 +217,10 @@ class MeshServiceOrchestrator(
         // scope.cancel() below doesn't interrupt the short drain delay inside disconnect(). The
         // coroutine is fire-and-forget; typical runtime is ~100-150ms which comfortably fits
         // inside Android's onDestroy() grace window.
-        CoroutineScope(SupervisorJob() + dispatchers.default).launch {
-            safeCatching { radioInterfaceService.disconnect() }
-        }
+        pendingDisconnect.value =
+            CoroutineScope(SupervisorJob() + dispatchers.default).launch {
+                safeCatching { radioInterfaceService.disconnect() }
+            }
         scopeRef.getAndSet(null)?.cancel()
     }
 }

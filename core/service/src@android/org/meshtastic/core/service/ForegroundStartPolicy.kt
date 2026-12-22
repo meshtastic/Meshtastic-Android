@@ -121,13 +121,6 @@ object ForegroundStartPolicy {
     }
 
     /**
-     * Whether a running service should be promoted again to take [newType]. A change that ends without location waits
-     * for the next app open when the app is in the background, since the location type could not be claimed back there.
-     */
-    fun shouldApplyTypeChange(newType: Int, appInForeground: Boolean): Boolean =
-        appInForeground || newType and ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION != 0
-
-    /**
      * The fallback type used when [foregroundServiceType] is still rejected at runtime. Always safe to claim when the
      * service may run at all.
      */
