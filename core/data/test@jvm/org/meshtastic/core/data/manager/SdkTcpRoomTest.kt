@@ -588,6 +588,7 @@ class SdkTcpRoomTest {
         val lock = RadioOperationLock()
         return SharedRadioInterfaceService(
             dispatchers = dispatchers,
+            bluetoothRepository = FakeBluetoothRepository(),
             environment =
             LinkEnvironmentObserver(
                 bluetoothRepository = FakeBluetoothRepository(),
