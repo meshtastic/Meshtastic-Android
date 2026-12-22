@@ -128,12 +128,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.app.map.component.CustomTileProviderManagerSheet
 import org.meshtastic.app.map.component.MapTypeDropdown
@@ -257,6 +259,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.seconds
 import com.google.android.gms.maps.GoogleMap as GmsGoogleMap
 
 // region --- Map Mode ---
@@ -327,6 +330,18 @@ private suspend fun CameraPositionState.animateOrLog(what: String, build: () -> 
     Logger.e(e) { "Error $what: the Maps SDK is not initialized" }
     false
 }
+
+/**
+ * Waits for the map's first camera report. The legacy renderer finishes an animation started before it without moving
+ * the camera. Bounded, so a map that never reports is still centered.
+ */
+private suspend fun CameraPositionState.awaitFirstReport() {
+    withTimeoutOrNull(FIRST_CAMERA_REPORT_TIMEOUT) { snapshotFlow { position }.first { it != UNREPORTED_CAMERA } }
+}
+
+/** What a [CameraPositionState] holds until its map reports a camera. */
+private val UNREPORTED_CAMERA = CameraPosition(LatLng(0.0, 0.0), 0f, 0f, 0f)
+private val FIRST_CAMERA_REPORT_TIMEOUT = 2.seconds
 
 // Shared geofence overlay styling (orange, matching the foss flavor).
 private val GEOFENCE_OVERLAY_COLOR = Color(0xFFFF9800)
@@ -648,6 +663,7 @@ fun MapView(
         LaunchedEffect(sortedTrackPositions, hasCentered) {
             if (hasCentered || sortedTrackPositions.isEmpty()) return@LaunchedEffect
             val points = sortedTrackPositions.map { it.toLatLng() }
+            cameraPositionState.awaitFirstReport()
             // False for a user gesture interrupting animate() too: that cancels the animation, not this effect.
             hasCentered =
                 cameraPositionState.animateOrLog("centering track map") {
@@ -676,6 +692,7 @@ fun MapView(
             if (mode.overlay == null || hasCentered) return@LaunchedEffect
             val allPoints = (tracerouteForwardPoints + tracerouteReturnPoints).distinct()
             if (allPoints.isNotEmpty()) {
+                cameraPositionState.awaitFirstReport()
                 hasCentered =
                     cameraPositionState.animateOrLog("centering traceroute overlay") {
                         if (allPoints.size == 1) {
