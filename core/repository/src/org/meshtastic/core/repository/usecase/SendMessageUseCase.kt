@@ -31,6 +31,7 @@ import org.meshtastic.core.repository.HomoglyphPrefs
 import org.meshtastic.core.repository.MessageQueue
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.PacketRepository
+import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.PlatformAnalytics
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.repository.TransparentModeController
@@ -67,8 +68,8 @@ interface SendMessageUseCase {
 
 /** What [SendMessageUseCase] did with a message. */
 sealed interface SendMessageOutcome {
-    /** Saved to history and queued for delivery under mesh packet id [packetId]. */
-    data class Queued(val packetId: Int) : SendMessageOutcome
+    /** Saved to history under [persistedId] and queued for delivery under mesh packet id [packetId]. */
+    data class Queued(val packetId: Int, val persistedId: PersistedPacketId? = null) : SendMessageOutcome
 
     /**
      * Nothing was saved or sent: the conversation is retired (its channel is no longer on the radio) or the row is
@@ -138,32 +139,34 @@ class SendMessageUseCaseImpl(
                 this.wantAck = wantAck
             }
 
-        try {
-            // Write to the DB to immediately reflect the queued state on the UI
-            val persistedId =
-                packetRepository.savePacket(
-                    myNodeNum = ourNode?.num ?: 0,
-                    contactKey = contactKey,
-                    packet = packet,
-                    receivedTime = nowMillis,
+        val persistedId =
+            try {
+                // Write to the DB to immediately reflect the queued state on the UI
+                val id =
+                    packetRepository.savePacket(
+                        myNodeNum = ourNode?.num ?: 0,
+                        contactKey = contactKey,
+                        packet = packet,
+                        receivedTime = nowMillis,
+                    )
+
+                // Enqueue for durable transmission via the platform-specific queue
+                messageQueue.enqueue(id)
+                // Reported here rather than at transmission: the queue worker can run long after the RUM
+                // session ended, and re-runs the send on retry.
+                analytics.trackAction(
+                    "message_send",
+                    mapOf("num_bytes" to finalMessageText.length, "is_reply" to (replyId != null)),
                 )
+                id
+            } catch (e: CancellationException) {
+                throw e
+            } catch (ex: Exception) {
+                Logger.e(ex) { "Failed to enqueue message packet" }
+                throw ex
+            }
 
-            // Enqueue for durable transmission via the platform-specific queue
-            messageQueue.enqueue(persistedId)
-            // Reported here rather than at transmission: the queue worker can run long after the RUM
-            // session ended, and re-runs the send on retry.
-            analytics.trackAction(
-                "message_send",
-                mapOf("num_bytes" to finalMessageText.length, "is_reply" to (replyId != null)),
-            )
-        } catch (e: CancellationException) {
-            throw e
-        } catch (ex: Exception) {
-            Logger.e(ex) { "Failed to enqueue message packet" }
-            throw ex
-        }
-
-        return SendMessageOutcome.Queued(packetId)
+        return SendMessageOutcome.Queued(packetId, persistedId)
     }
 
     // Direct message side-effects: share the contact's public key (PKI) or favorite the node (legacy) before sending
@@ -221,7 +224,7 @@ class SendMessageUseCaseImpl(
                 )
                 messageQueue.enqueue(it)
             }
-        return if (requeued == null) SendMessageOutcome.Refused else SendMessageOutcome.Queued(packetId)
+        return if (requeued == null) SendMessageOutcome.Refused else SendMessageOutcome.Queued(packetId, requeued)
     }
 
     // Both side effects are best-effort: the message still goes out if the radio rejects or drops them.

@@ -27,6 +27,7 @@ import org.meshtastic.core.repository.MessageSendRateLimitResult
 import org.meshtastic.core.repository.MessageSendRateLimiter
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.PacketRepository
+import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.core.repository.UiPrefs
 import org.meshtastic.core.repository.usecase.SendMessageOutcome
@@ -95,10 +96,14 @@ class SendTextBroadcastHandler(
         }
 
         val text = request.text!!
+        var queuedPersistedId: PersistedPacketId? = null
         val event =
             try {
                 when (val outcome = sendMessageUseCase.invoke(text, contactKey, wantAck = request.wantAck)) {
-                    is SendMessageOutcome.Queued -> SendTextCallbackEvent.Queued(outcome.packetId)
+                    is SendMessageOutcome.Queued -> {
+                        queuedPersistedId = outcome.persistedId
+                        SendTextCallbackEvent.Queued(outcome.packetId)
+                    }
 
                     SendMessageOutcome.TransparentMode ->
                         SendTextCallbackEvent.Failed(SendTextContract.ERROR_TRANSPARENT_MODE)
@@ -115,7 +120,7 @@ class SendTextBroadcastHandler(
         onCallback?.invoke(event)
 
         if (event is SendTextCallbackEvent.Queued && request.wantAck && onCallback != null) {
-            trackDelivery(event.packetId, onCallback)
+            trackDelivery(event.packetId, queuedPersistedId, onCallback)
         }
 
         return event
@@ -174,12 +179,21 @@ class SendTextBroadcastHandler(
         return "$resolvedChannel$normalizedTo"
     }
 
-    private fun trackDelivery(packetId: Int, onCallback: (SendTextCallbackEvent) -> Unit) {
+    private fun trackDelivery(
+        packetId: Int,
+        persistedId: PersistedPacketId?,
+        onCallback: (SendTextCallbackEvent) -> Unit,
+    ) {
         deliveryTrackerScope.launch {
             val pollCount = (ackTimeout / ackPollInterval).toInt().coerceAtLeast(1)
             repeat(pollCount) {
-                val status = packetRepository.getPacketByPacketId(packetId)?.status
-                when (status) {
+                val packet =
+                    if (persistedId != null) {
+                        packetRepository.getPacketByPersistedId(persistedId)
+                    } else {
+                        packetRepository.getPacketByPacketIdIfUnique(packetId)
+                    }
+                when (packet?.status) {
                     MessageStatus.RECEIVED,
                     MessageStatus.DELIVERED,
                     -> {

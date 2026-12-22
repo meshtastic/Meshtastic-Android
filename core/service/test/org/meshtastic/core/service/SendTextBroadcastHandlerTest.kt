@@ -235,7 +235,6 @@ class SendTextBroadcastHandlerTest {
     @Test
     fun callbackReceivesQueuedThenAckedWhenPacketIsReceived() = runTest {
         val packetId = 42
-        sendMessageUseCase.outcome = SendMessageOutcome.Queued(packetId)
         val packet =
             DataPacket(to = NodeAddress.ID_BROADCAST, channel = 0, text = "ping").apply {
                 id = packetId
@@ -243,6 +242,7 @@ class SendTextBroadcastHandlerTest {
             }
         val persistedId =
             packetRepository.savePacket(myNodeNum = 1, contactKey = "0!ffffffff", packet = packet, receivedTime = 1L)
+        sendMessageUseCase.outcome = SendMessageOutcome.Queued(packetId, persistedId)
 
         val callbacks = mutableListOf<SendTextCallbackEvent>()
         createHandler().handle(SendTextRequest(text = "ping", wantAck = true), callbacks::add)
@@ -260,9 +260,83 @@ class SendTextBroadcastHandlerTest {
     }
 
     @Test
+    fun callbackTracksPersistedRowWhenAnotherPacketSharesPacketId() = runTest {
+        val packetId = 42
+        val collidingReceived =
+            DataPacket(to = NodeAddress.ID_BROADCAST, channel = 0, text = "older").apply {
+                id = packetId
+                status = MessageStatus.RECEIVED
+            }
+        packetRepository.savePacket(
+            myNodeNum = 1,
+            contactKey = "0!ffffffff",
+            packet = collidingReceived,
+            receivedTime = 1L,
+        )
+
+        val outgoing =
+            DataPacket(to = NodeAddress.ID_BROADCAST, channel = 0, text = "ping").apply {
+                id = packetId
+                status = MessageStatus.ENROUTE
+            }
+        val outgoingPersistedId =
+            packetRepository.savePacket(myNodeNum = 1, contactKey = "0!ffffffff", packet = outgoing, receivedTime = 2L)
+        sendMessageUseCase.outcome = SendMessageOutcome.Queued(packetId, outgoingPersistedId)
+
+        val callbacks = mutableListOf<SendTextCallbackEvent>()
+        createHandler().handle(SendTextRequest(text = "ping", wantAck = true), callbacks::add)
+
+        advanceTimeBy(250.milliseconds)
+        // Must still be waiting for the outgoing row, not falsely acked by the colliding RECEIVED row.
+        assertEquals(listOf<SendTextCallbackEvent>(SendTextCallbackEvent.Queued(packetId)), callbacks)
+
+        packetRepository.updateMessageStatus(outgoingPersistedId, MessageStatus.RECEIVED)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(SendTextCallbackEvent.Queued(packetId), SendTextCallbackEvent.Acked(packetId)),
+            callbacks,
+        )
+    }
+
+    @Test
+    fun ambiguousPacketIdWithoutPersistedIdDoesNotFalselyAck() = runTest {
+        val packetId = 45
+        val collidingReceived =
+            DataPacket(to = NodeAddress.ID_BROADCAST, channel = 0, text = "older").apply {
+                id = packetId
+                status = MessageStatus.RECEIVED
+            }
+        val outgoing =
+            DataPacket(to = NodeAddress.ID_BROADCAST, channel = 0, text = "ping").apply {
+                id = packetId
+                status = MessageStatus.ENROUTE
+            }
+        packetRepository.savePacket(
+            myNodeNum = 1,
+            contactKey = "0!ffffffff",
+            packet = collidingReceived,
+            receivedTime = 1L,
+        )
+        packetRepository.savePacket(myNodeNum = 1, contactKey = "0!ffffffff", packet = outgoing, receivedTime = 2L)
+        sendMessageUseCase.outcome = SendMessageOutcome.Queued(packetId, persistedId = null)
+
+        val callbacks = mutableListOf<SendTextCallbackEvent>()
+        createHandler().handle(SendTextRequest(text = "ping", wantAck = true), callbacks::add)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(
+                SendTextCallbackEvent.Queued(packetId),
+                SendTextCallbackEvent.Failed(SendTextContract.ERROR_TIMEOUT, packetId),
+            ),
+            callbacks,
+        )
+    }
+
+    @Test
     fun callbackReceivesDeliveryFailedWhenPacketErrors() = runTest {
         val packetId = 43
-        sendMessageUseCase.outcome = SendMessageOutcome.Queued(packetId)
         val packet =
             DataPacket(to = NodeAddress.ID_BROADCAST, channel = 0, text = "ping").apply {
                 id = packetId
@@ -270,6 +344,7 @@ class SendTextBroadcastHandlerTest {
             }
         val persistedId =
             packetRepository.savePacket(myNodeNum = 1, contactKey = "0!ffffffff", packet = packet, receivedTime = 1L)
+        sendMessageUseCase.outcome = SendMessageOutcome.Queued(packetId, persistedId)
 
         val callbacks = mutableListOf<SendTextCallbackEvent>()
         createHandler().handle(SendTextRequest(text = "ping", wantAck = true), callbacks::add)
