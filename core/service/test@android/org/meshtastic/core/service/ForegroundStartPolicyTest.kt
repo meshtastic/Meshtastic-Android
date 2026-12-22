@@ -240,6 +240,25 @@ class ForegroundStartPolicyTest {
     }
 
     @Test
+    fun `a running service keeps location through a background start only while it is in use`() {
+        listOf(ANDROID_14, ANDROID_17).forEach { sdk ->
+            listOf(true to (CONNECTED_DEVICE or LOCATION), false to CONNECTED_DEVICE).forEach { (inUse, expected) ->
+                assertEquals(
+                    expected,
+                    ForegroundStartPolicy.foregroundServiceType(
+                        locationInUse = inUse,
+                        hasLocationPermission = true,
+                        appInForeground = false,
+                        holdsLocation = true,
+                        sdkInt = sdk,
+                    ),
+                    "in use $inUse on API $sdk",
+                )
+            }
+        }
+    }
+
+    @Test
     fun `location is claimed for a foreground start on Android 14 and later`() {
         listOf(ANDROID_14, ANDROID_17).forEach { sdk ->
             assertEquals(

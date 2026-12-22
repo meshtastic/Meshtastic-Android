@@ -170,6 +170,7 @@ class MeshService : Service() {
         locationInUse = locationInUse,
         hasLocationPermission = hasLocationPermission(precise = true),
         appInForeground = isAppInForeground(),
+        holdsLocation = holdsLocationType(),
     )
 
     /** [startId] keeps the stop from destroying the service under a start the user has just made by coming back. */

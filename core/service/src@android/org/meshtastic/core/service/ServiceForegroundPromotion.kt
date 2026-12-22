@@ -20,6 +20,8 @@ package org.meshtastic.core.service
 
 import android.app.Notification
 import android.app.Service
+import android.content.pm.ServiceInfo
+import android.os.Build
 import androidx.core.app.ServiceCompat
 import co.touchlab.kermit.Logger
 import org.meshtastic.core.repository.SERVICE_NOTIFY_ID
@@ -80,3 +82,7 @@ private fun Service.retryForegroundAsConnectedDevice(notification: Notification,
     Logger.e(retryEx) { "Failed to start foreground service even after retry" }
     false
 }
+
+/** Whether this running service was promoted with the `location` type. */
+internal fun Service.holdsLocationType(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+    foregroundServiceType and ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION != 0
