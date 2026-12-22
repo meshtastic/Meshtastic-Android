@@ -33,6 +33,7 @@ import com.google.maps.android.compose.MapsComposeExperimentalApi
 import com.google.maps.android.compose.MarkerComposable
 import com.google.maps.android.compose.rememberCameraPositionState
 import com.google.maps.android.compose.rememberUpdatedMarkerState
+import org.meshtastic.app.map.ActivityLifecycle
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.util.precisionRadiusMetersOrNull
 import org.meshtastic.core.ui.component.NodeChip
@@ -40,9 +41,14 @@ import org.meshtastic.core.ui.util.LocalTvMode
 
 private const val DEFAULT_ZOOM = 15f
 
-@OptIn(MapsComposeExperimentalApi::class)
 @Composable
 fun InlineMap(node: Node, modifier: Modifier = Modifier) {
+    ActivityLifecycle { InlineGoogleMap(node, modifier) }
+}
+
+@OptIn(MapsComposeExperimentalApi::class)
+@Composable
+private fun InlineGoogleMap(node: Node, modifier: Modifier = Modifier) {
     val dark = isSystemInDarkTheme()
     val mapColorScheme =
         when (dark) {
