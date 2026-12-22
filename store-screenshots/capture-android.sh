@@ -83,6 +83,10 @@ MAP_DRAWN_TIMEOUT_S=45
 CONNECT_ATTEMPTS=3
 CONNECT_TIMEOUT_S=90
 SHOT_ATTEMPTS=3
+READ_ATTEMPTS=6
+STATUS_BAR_ATTEMPTS=8
+SYSTEMUI_SERVICE=com.android.systemui/.SystemUIService
+UNREAD_DIVIDER="New messages below"
 
 [ -f "$APK" ] || { echo "::error::$APK not built" >&2; exit 1; }
 mkdir -p "$SHOTS" "$RESULTS"
@@ -91,6 +95,8 @@ SERIAL=""
 LOGCAT_PID=""
 SHOWCASE_PID=""
 FOCUS=""
+STATUS_BAR_PID=""
+STATUS_BAR_BYTES=0
 STARTED=false
 IS_TV=false
 [ "$GROUP" = tv ] && IS_TV=true
@@ -184,19 +190,45 @@ prepare_phone() {
   sleep "$SETTLE_S"
 }
 
-# SystemUI demo mode, sent again after every display change, which can rebuild the status bar. The first burst after demo
-# mode is allowed is dropped on a cold emulator; a second burst after a settle lands.
+systemui_pid() { sh_out pidof com.android.systemui || true; }
+
+# True while the SystemUI that took the last demo burst is still running and still in demo mode.
+status_bar_clean() {
+  local state
+  if [ "$IS_TV" = true ]; then return 0; fi
+  [ -n "$STATUS_BAR_PID" ] && [ "$(systemui_pid)" = "$STATUS_BAR_PID" ] || return 1
+  state=$(sh_out dumpsys activity service "$SYSTEMUI_SERVICE" DemoModeController)
+  grep -qF "isInDemoMode=true" <<<"$state"
+}
+
+# <hhmm>: sets the demo clock and prints a checksum of the status bar's pixels.
+status_bar_at() {
+  demo clock -e hhmm "$1"
+  sleep 2
+  { adbd exec-out screencap 2>/dev/null | head -c "$STATUS_BAR_BYTES" | md5sum; } || true
+}
+
+# SystemUI demo mode, sent again after every display change, which can rebuild the status bar. A SystemUI that is cold or
+# has just restarted can report demo mode and still show the real time, so the clock has to follow the demo commands.
 clean_status_bar() {
-  local _
-  for _ in 1 2; do
+  local attempt pid shown other again
+  for attempt in $(seq "$STATUS_BAR_ATTEMPTS"); do
     sleep "$SETTLE_S"
+    pid=$(systemui_pid)
+    demo exit
     demo enter
-    demo clock -e hhmm 0941
     demo battery -e level 100 -e plugged false
     demo network -e wifi show -e level 4 -e fully true -e mobile show -e datatype none -e level 4 -e sims 1 -e nosim hide
     demo notifications -e visible false
+    shown=$(status_bar_at 0941)
+    other=$(status_bar_at 1111)
+    again=$(status_bar_at 0941)
+    STATUS_BAR_PID=$pid
+    if [ "$shown" = "$again" ] && [ "$shown" != "$other" ] && status_bar_clean; then return; fi
+    log "SystemUI did not take the clean status bar on attempt $attempt"
   done
-  sleep "$SETTLE_S"
+  echo "::error::the status bar never followed demo mode in $STATUS_BAR_ATTEMPTS attempts" >&2
+  exit 1
 }
 
 # Launches through the debug build's shell-only alias, the one launch the app honours the switches on.
@@ -269,17 +301,31 @@ open_and_await_map() {
   log "$path never logged MapDrawn; capturing after the timeout"
 }
 
+# A thread with unread messages opens at the first of them, behind a "New messages below" divider, and reopens where it
+# was left. Only messages on screen are marked read, so it is scrolled to the end and reopened until the divider is gone.
+# The TV has no layout dump to look in, and two opens read its thread.
+read_thread() {
+  local path=$1 attempt tree
+  for attempt in $(seq "$READ_ATTEMPTS"); do
+    open_link "$path"; sleep "$SETTLE_S"
+    if [ "$IS_TV" = true ]; then
+      if [ "$attempt" -gt 2 ]; then return; fi
+    else
+      tree=$(layout)
+      # An empty dump says nothing about the divider.
+      if [ -n "$tree" ] && ! grep -qF -- "$UNREAD_DIVIDER" <<<"$tree"; then return; fi
+      sh_run input swipe $((width / 2)) $((height * 2 / 3)) $((width / 2)) $((height / 4)) 200
+      sleep "$SETTLE_S"
+    fi
+    open_link nodes; sleep "$SETTLE_S"
+  done
+  log "$path still has unread messages after $READ_ATTEMPTS opens"
+}
+
 # <path> <mode>
 open_shot() {
-  local path=$1 mode=$2 _
-  if [ "$mode" = read ]; then
-    # A thread with unread messages opens at the first of them, behind a "new messages below" divider. Opening it marks
-    # read only what the pane shows, so each further open credits the rest; the capture then opens at the latest message.
-    for _ in $(seq "$([ "$IS_TV" = true ] && echo 2 || echo 1)"); do
-      open_link "$path"; sleep "$SETTLE_S"
-      open_link nodes; sleep "$SETTLE_S"
-    done
-  fi
+  local path=$1 mode=$2
+  if [ "$mode" = read ]; then read_thread "$path"; fi
   if [ "$mode" = map ]; then open_and_await_map "$path"; else open_link "$path"; fi
   sleep 2
 }
@@ -304,20 +350,25 @@ capture_shot() {
   [ "$IS_TV" = true ] && [ -n "$tv_path" ] && path=$tv_path
   mkdir -p "$SHOTS/$folder"
   for attempt in $(seq "$SHOT_ATTEMPTS"); do
+    if ! status_bar_clean; then clean_status_bar; fi
     open_shot "$path" "$mode"
     if showcase_in_front; then
       capture_stable "$SHOTS/$folder/$file.png" "$timeout" "$interval"
-      # Checked again, since the app can go while the screen settles.
-      if showcase_in_front; then
+      # Checked again, since the app or the status bar can go while the screen settles.
+      if showcase_in_front && status_bar_clean; then
         log "saved $SHOTS/$folder/$file.png"
         return
       fi
     fi
     rm -f "$SHOTS/$folder/$file.png"
+    if showcase_in_front; then
+      log "lost the status bar on attempt $attempt at $file"
+      continue
+    fi
     log "lost the app on attempt $attempt at $file (pid $SHOWCASE_PID, now $(app_pid); in front: $FOCUS)"
     if [ "$attempt" -lt "$SHOT_ATTEMPTS" ]; then connect_to_showcase; SHOWCASE_PID=$(app_pid); fi
   done
-  echo "::error::$APP_ID did not stay up while capturing $file" >&2
+  echo "::error::$APP_ID or the status bar did not stay up while capturing $file" >&2
   exit 1
 }
 
@@ -332,6 +383,8 @@ for spec in "${FORM_FACTORS[@]}"; do
   log "form factor $folder ${width}x${height} @${density}"
   sh_run wm size "${width}x${height}"
   sh_run wm density "$density"
+  # The top 24 dp of a raw RGBA screencap.
+  STATUS_BAR_BYTES=$((width * 4 * 24 * density / 160))
   if [ "$IS_TV" = false ]; then clean_status_bar; fi
   connect_to_showcase
   SHOWCASE_PID=$(app_pid)
