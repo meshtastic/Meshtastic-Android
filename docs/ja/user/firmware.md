@@ -18,7 +18,7 @@ aliases:
 ## 更新を確認する
 
 1. 接続中のノードの「**設定**」を開き、「**詳細設定**」で「**ファームウェアの更新**」をタップします。この項目は、OTA に対応したノードでのみ表示されます。
-2. 画面には、まず無線機のカードが表示されます。画像と名前、動作中のファームウェア、選んだリリースについて「**最新です**」または「**バージョン X が利用可能です**」が表示されます。カードの「**詳細設定**」には、サポート用に PlatformIO のターゲットとアーキテクチャが表示されます。
+2. The screen opens with a card for your radio: its picture and name, the firmware it runs, and how the selected release compares: **Up to date**, **Version X is available**, or **Version X is older than this firmware** when installing it would downgrade the radio. カードの「**詳細設定**」には、サポート用に PlatformIO のターゲットとアーキテクチャが表示されます。
 3. カードの下で、リリースのチャンネルを選びます。選んだリリースのリリースノートは、「**更新**」ボタンの下にあります。
 
 ![更新が利用可能な無線機のカード](../../assets/screenshots/firmware_radio_card.png)

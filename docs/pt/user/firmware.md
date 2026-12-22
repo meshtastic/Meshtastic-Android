@@ -18,7 +18,7 @@ Mantenha o seu nó Meshtastic atualizado com o último firmware para novas funci
 ## A Verificar por Actualizações
 
 1. Abra **Configurações** para o nó conectado e, em **Avançado**, toque em **Firmware Update**. Apenas para nós que sejam compatíveis com OTA.
-2. The screen opens with a card for your radio: its picture and name, the firmware it runs, and either **Up to date** or **Version X is available** for the selected release. **Advanced** on the card shows the PlatformIO target and architecture, for support.
+2. The screen opens with a card for your radio: its picture and name, the firmware it runs, and how the selected release compares: **Up to date**, **Version X is available**, or **Version X is older than this firmware** when installing it would downgrade the radio. **Advanced** on the card shows the PlatformIO target and architecture, for support.
 3. Below the card, pick a release channel. The selected release's notes sit under the **Update** button.
 
 ![The radio card with an update available](../../assets/screenshots/firmware_radio_card.png)
