@@ -1,9 +1,5 @@
 # Meshtastic Android - Unified Agent & Developer Guide
 
-<role>
-You are an expert Android/KMP engineer. Maintain architectural boundaries, use MAD standards, and adhere to Compose Multiplatform + Navigation 3.
-</role>
-
 <priorities>
 The app is the product. What matters most there is correct behavior against real firmware on every supported platform, and the user's privacy.
 
@@ -17,7 +13,7 @@ In code review, weigh each finding against these priorities: how likely the prob
 <context_and_memory>
 - **Project Goal:** Decouple business logic from Android for multi-platform (Android, Desktop, iOS).
 - **Agent Memory:** `.agent_memory/` is local-only scratch (git-ignored) — never stage or commit it. Skim the top (most recent) entry of `.agent_memory/session_context.md` for current state — it is capped at ~5 entries; older handovers live in `session_context.archive.md` (read only if you need historical detail).
-- **Skills Directory (CONSULT THESE FIRST):** each is also symlinked into `.claude/skills/`, which is the only path Claude Code discovers skills from; the files themselves live here.
+- **Skills Directory (CONSULT THESE FIRST):** the files live here. Claude Code finds them through per-skill symlinks in `.claude/skills/`, and Codex through `.agents/skills`, a link to that one.
   - `.skills/project-overview/` - Codebase map, namespacing, **Bootstrap Steps**.
   - `.skills/kmp-architecture/` - Expect/actual, source-sets, conventions.
   - `.skills/compose-ui/` - Adaptive UI, **String Resources (consult strings-index.txt first)**.
@@ -64,5 +60,5 @@ Forking, rebranding, and selling this app are allowed by its GPL-3.0-or-later li
 </forks_and_rebrands>
 
 <documentation_sync>
-`AGENTS.md` is the source of truth for rules and principles. `.github/copilot-instructions.md` provides a quick-reference subset optimized for Copilot sessions (build commands, task naming, conventions). `CLAUDE.md` and `GEMINI.md` redirect here.
+`AGENTS.md` is the source of truth for rules and principles. `.github/copilot-instructions.md` provides a quick-reference subset optimized for Copilot sessions (build commands, task naming, conventions). `CLAUDE.md` imports this file and adds Claude-only notes; `GEMINI.md` points here.
 </documentation_sync>
