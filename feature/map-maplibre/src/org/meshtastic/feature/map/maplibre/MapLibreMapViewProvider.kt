@@ -558,5 +558,6 @@ private fun DefaultWaypointEditor(request: WaypointEditRequest, viewModel: Share
         onDelete = request.onDelete,
         onDismissRequest = request.onDismiss,
         onBeginBoxAuthoring = request.onBeginBoxAuthoring,
+        supportsPrivacyZones = viewModel.supportsPositionPrivacyZones,
     )
 }

@@ -17,6 +17,7 @@
 package org.meshtastic.core.model.geofence
 
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.proto.Waypoint
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -53,7 +54,7 @@ class ActiveWaypointsTest {
                     .build(),
             )
 
-        val active = listOf(old, new).activeWaypointPackets(now)
+        val active = listOf(old, new).activeWaypointPackets(now, ourNode)
 
         assertEquals(1, active.size)
         assertEquals(5000, active[42]?.waypoint?.geofence_radius)
@@ -92,7 +93,7 @@ class ActiveWaypointsTest {
                     .build(),
             ) // never expires
 
-        val result = listOf(expired, active, never).activeWaypointPackets(now)
+        val result = listOf(expired, active, never).activeWaypointPackets(now, ourNode)
 
         assertFalse(result.containsKey(1))
         assertTrue(result.containsKey(2))
@@ -113,7 +114,7 @@ class ActiveWaypointsTest {
                     .build(),
             )
 
-        val result = listOf(far).activeWaypointPackets(now)
+        val result = listOf(far).activeWaypointPackets(now, ourNode)
 
         assertTrue(result.containsKey(4))
     }
@@ -164,5 +165,47 @@ class ActiveWaypointsTest {
             ) // notify_on_enter/exit both false
 
         assertTrue(listOf(silent).geofencesToMonitor(myNodeNum, optedInIds = emptySet()).isEmpty())
+    }
+
+    private val ourNode = 0x1234abcd
+
+    private fun zoneRow(from: String, localOnly: Boolean = true, expire: Int = 0) = packet(
+        Waypoint.Builder()
+            .also { wb ->
+                wb.id = 7
+                wb.geofence_radius = 250
+                wb.local_only = localOnly
+                wb.expire = expire
+            }
+            .build(),
+    )
+        .also { it.from = from }
+
+    @Test
+    fun aRemoteRowStoredAfterOurLocalOnlyWaypointDoesNotReplaceIt() {
+        val ours = zoneRow(from = NodeAddress.ID_LOCAL)
+        val remote = zoneRow(from = "!0000beef", localOnly = false)
+
+        val active = listOf(ours, remote).activeWaypointPackets(now, ourNode)
+
+        assertEquals(true, active[7]?.waypoint?.local_only)
+    }
+
+    @Test
+    fun ourNodeEchoOfALocalOnlyWaypointIsOursToo() {
+        val echo = zoneRow(from = NodeAddress.numToDefaultId(ourNode))
+        val remote = zoneRow(from = "!0000beef", localOnly = false)
+
+        val active = listOf(echo, remote).activeWaypointPackets(now, ourNode)
+
+        assertEquals(true, active[7]?.waypoint?.local_only)
+    }
+
+    @Test
+    fun ourOwnLaterRowStillExpiresOurLocalOnlyWaypoint() {
+        val ours = zoneRow(from = NodeAddress.ID_LOCAL)
+        val deleted = zoneRow(from = NodeAddress.ID_LOCAL, expire = 1)
+
+        assertTrue(listOf(ours, deleted).activeWaypointPackets(now, ourNode).isEmpty())
     }
 }

@@ -19,6 +19,7 @@ package org.meshtastic.feature.map
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import org.jetbrains.compose.resources.StringResource
@@ -26,6 +27,7 @@ import org.meshtastic.core.common.util.LocaleUnitsProvider
 import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.core.common.util.nowSeconds
+import org.meshtastic.core.model.Capabilities
 import org.meshtastic.core.model.ContactKey
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.Node
@@ -35,6 +37,7 @@ import org.meshtastic.core.model.TracerouteOverlay
 import org.meshtastic.core.model.decodeExcludedRoles
 import org.meshtastic.core.model.geofence.activeWaypointPackets
 import org.meshtastic.core.model.isFromLocal
+import org.meshtastic.core.model.withApplicablePrivacyZone
 import org.meshtastic.core.network.repository.NetworkRepository
 import org.meshtastic.core.repository.MapCameraPosition
 import org.meshtastic.core.repository.MapFilterPrefs
@@ -140,7 +143,7 @@ open class BaseMapViewModel(
             .getWaypoints()
             // Shared with GeofenceMonitor via activeWaypointPackets — dedup by waypoint id + drop expired,
             // so the map and the geofence engine can't drift (getWaypoints is a row-per-transmission firehose).
-            .mapLatest { list -> list.activeWaypointPackets(nowSeconds) }
+            .mapLatest { list -> list.activeWaypointPackets(nowSeconds, myNodeNum) }
             .stateInWhileSubscribed(initialValue = emptyMap())
 
     /** Waypoint ids of foreign geofences the user opted in to crossing alerts for (see [NotificationPrefs]). */
@@ -220,15 +223,38 @@ open class BaseMapViewModel(
 
     fun getNodeOrFallback(nodeNum: Int): Node = nodeRepository.nodeDBbyNum.value[nodeNum] ?: Node(num = nodeNum)
 
-    fun deleteWaypoint(id: Int) =
-        safeLaunch(context = ioDispatcher, tag = "deleteWaypoint") { packetRepository.deleteWaypoint(id) }
-
-    fun sendWaypoint(wpt: Waypoint, contactKey: String = "0${NodeAddress.ID_BROADCAST}") {
-        // contactKey: unique contact key filter (channel)+(nodeId)
-        val parsedKey = ContactKey(contactKey)
-        val p = DataPacket(parsedKey.addressString, parsedKey.channel, wpt)
-        if (wpt.id != 0) sendDataPacket(p)
+    /**
+     * Removes waypoint [id] from this app. A local-only waypoint also lives on our node, which keeps applying its zone,
+     * so its expiry goes there too; with no node connected it stays in view, still removable, rather than vanishing.
+     */
+    fun deleteWaypoint(id: Int) = safeLaunch(context = ioDispatcher, tag = "deleteWaypoint") {
+        val stored =
+            packetRepository
+                .getWaypoints()
+                .firstOrNull()
+                ?.activeWaypointPackets(nowSeconds, myNodeNum)
+                ?.get(id)
+                ?.waypoint
+        val connected = radioController.connectionState.value is org.meshtastic.sdk.ConnectionState.Connected
+        if (stored?.local_only != true) {
+            packetRepository.deleteWaypoint(id)
+        } else if (connected) {
+            val expired = stored.newBuilder().also { wb -> wb.expire = 1 }.build()
+            waypointPacketFor(expired, "0${NodeAddress.ID_BROADCAST}", myNodeNum)?.let {
+                radioController.sendMessage(it)
+                packetRepository.deleteWaypoint(id)
+            }
+        }
     }
+
+    /** Sends [wpt] as [waypointPacketFor] addresses it; contactKey is channel + node id. */
+    fun sendWaypoint(wpt: Waypoint, contactKey: String = "0${NodeAddress.ID_BROADCAST}") {
+        waypointPacketFor(wpt, contactKey, myNodeNum)?.let(::sendDataPacket)
+    }
+
+    /** Whether the connected node applies a waypoint's privacy-zone precision. */
+    val supportsPositionPrivacyZones: Boolean
+        get() = Capabilities(myNodeInfo.value?.firmwareVersion).supportsPositionPrivacyZones
 
     private fun sendDataPacket(p: DataPacket) {
         safeLaunch(context = ioDispatcher, tag = "sendDataPacket") { radioController.sendMessage(p) }
@@ -389,5 +415,19 @@ enum class LastHeardFilter(val label: StringResource, val seconds: Long) {
 
     companion object {
         fun fromSeconds(seconds: Long): LastHeardFilter = entries.find { it.seconds == seconds } ?: Any
+    }
+}
+
+/**
+ * The packet that sends [wpt] to [contactKey], or null when it must not be sent. A local-only waypoint goes to our own
+ * node whatever [contactKey] says, and is not sent while [myNodeNum] is unknown: firmware without
+ * meshtastic/firmware#12608 would otherwise put it on the air.
+ */
+internal fun waypointPacketFor(wpt: Waypoint, contactKey: String, myNodeNum: Int?): DataPacket? {
+    val waypoint = wpt.withApplicablePrivacyZone()
+    return when {
+        wpt.id == 0 -> null
+        waypoint.local_only -> myNodeNum?.let { DataPacket(NodeAddress.numToDefaultId(it), 0, waypoint) }
+        else -> ContactKey(contactKey).let { DataPacket(it.addressString, it.channel, waypoint) }
     }
 }
