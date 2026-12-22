@@ -80,6 +80,7 @@ TRUST_DIALOG_TITLE="Connect to this device?"
 ONBOARDING_START="Get started"
 SETTLE_S=3
 MAP_DRAWN_TIMEOUT_S=45
+MAP_BLANK_PERCENT=70
 CONNECT_ATTEMPTS=3
 CONNECT_TIMEOUT_S=90
 SHOT_ATTEMPTS=3
@@ -127,6 +128,7 @@ stop_emulator() {
 cleanup() {
   local status=$?
   if [ -n "$LOGCAT_PID" ]; then kill "$LOGCAT_PID" 2>/dev/null || true; fi
+  rm -f "$RESULTS/screen.raw"
   if [ "$status" -ne 0 ]; then
     # An emulator that died takes its logcat with it; the host says whether it was killed.
     { adb devices -l; free -m; sudo -n dmesg 2>/dev/null | grep -iE 'out of memory|killed process|qemu' | tail -20; } \
@@ -203,7 +205,11 @@ status_bar_clean() {
   grep -qF "isInDemoMode=true" <<<"$state"
 }
 
-status_bar_sum() { adbd exec-out screencap 2>/dev/null | head -c "$STATUS_BAR_BYTES" | md5sum; }
+# Read in full first: cutting the stream short can take the device offline.
+status_bar_sum() {
+  adbd exec-out screencap > "$RESULTS/screen.raw" 2>/dev/null || return 1
+  head -c "$STATUS_BAR_BYTES" "$RESULTS/screen.raw" | md5sum
+}
 
 # <hhmm> <checksum>: sets the demo clock and prints the checksum of the status bar's pixels once it differs from the one
 # given and holds still. A slow emulator redraws seconds after the command. Fails when the bar does not change.
@@ -337,6 +343,16 @@ read_thread() {
   log "$path is still not read to the end after $READ_ATTEMPTS opens"
 }
 
+# True when one color fills most of the middle of <file>: a map whose tiles have not come. MapLibre does not always log
+# that it drew, so the picture decides.
+map_blank() {
+  local im=magick share
+  command -v magick >/dev/null || im=convert
+  share=$("$im" "$1" -gravity center -crop 100%x50%+0+0 +repage -format %c histogram:info:- |
+    awk '{ n = $1 + 0; total += n; if (n > most) most = n } END { print int(100 * most / total) }')
+  [ "$share" -ge "$MAP_BLANK_PERCENT" ]
+}
+
 # <path> <mode>
 open_shot() {
   local path=$1 mode=$2
@@ -371,6 +387,11 @@ capture_shot() {
       capture_stable "$SHOTS/$folder/$file.png" "$timeout" "$interval"
       # Checked again, since the app or the status bar can go while the screen settles.
       if showcase_in_front && status_bar_clean; then
+        # The last attempt is kept: a build without a Maps key never draws.
+        if [ "$mode" = map ] && map_blank "$SHOTS/$folder/$file.png"; then
+          log "the map is blank on attempt $attempt"
+          if [ "$attempt" -lt "$SHOT_ATTEMPTS" ]; then continue; fi
+        fi
         log "saved $SHOTS/$folder/$file.png"
         return
       fi
