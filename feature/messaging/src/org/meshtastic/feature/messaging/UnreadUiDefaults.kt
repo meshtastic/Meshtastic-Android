@@ -24,14 +24,6 @@ package org.meshtastic.feature.messaging
  */
 internal object UnreadUiDefaults {
     /**
-     * The number of most-recent messages we attempt to keep visible when jumping to unread content.
-     *
-     * With the list reversed (newest at index 0) this translates to showing up to this many messages *above* the unread
-     * divider so the user can read into the conversation with enough context.
-     */
-    const val VISIBLE_CONTEXT_COUNT = 5
-
-    /**
      * Acceptable pixel offset from the absolute bottom of the list while still treating the user as "caught up".
      * Compose list positioning can drift by a few pixels during fling settles, so this tolerance keeps the auto-scroll
      * behavior feeling buttery when new packets arrive.
