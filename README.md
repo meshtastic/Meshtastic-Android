@@ -106,6 +106,7 @@ Most modules have their own README with details on their responsibilities, API s
 | [core/takserver](core/takserver/README.md) | Meshtastic ↔ TAK (ATAK/iTAK) bridge — CoT server & conversion |
 | [core/ble](core/ble/README.md) | Multiplatform BLE scanning, bonding and connections (Kable) |
 | [core/network](core/network/README.md) | Internet comms: firmware metadata, device resources, MQTT, network discovery |
+| [core/cinema-catalog](core/cinema-catalog/README.md) | The XR cinema rooms release builds download: the published manifest, what each room needs, and verified downloads |
 | [core/data](core/data/README.md) | Repository layer — orchestrates DB, network, and service data; radio links to the SDK transports and the demo and replay radios |
 | [core/database](core/database/README.md) | Room KMP local persistence |
 | [core/datastore](core/datastore/README.md) | DataStore preferences |
@@ -135,7 +136,6 @@ Most modules have their own README with details on their responsibilities, API s
 | [feature/discovery](feature/discovery/README.md) | Mesh network discovery (scanner, AI summaries, Mesh Beacon) |
 | [feature/docs](feature/docs/README.md) | In-app documentation browser with Chirpy AI assistant |
 | [feature/widget](feature/widget/README.md) | Android home-screen Glance widget (live mesh stats) |
-| [feature/cinema-catalog](feature/cinema-catalog/README.md) | The XR cinema rooms release builds download: the published manifest, what each room needs, and verified downloads |
 | [feature/xr](feature/xr/README.md) | Android XR spatial shell (Full Space, orbiter), the real-size device model with its live screen, and the 3D terrain table, which also stands on a phone's desk through ARCore |
 
 ## Translations

@@ -50,8 +50,8 @@ import kotlin.math.sqrt
 /**
  * Earth outside the space station's cupola, to scale: the ground lit by the room's light, city lights glowing on the
  * night side, clouds drifting a little faster than the ground turns, and the air's glow at the edge. It turns at
- * [settings]' speed and holds still under Reduce Motion. The textures are the `space_earth_*.png` files 3d-assets
- * builds, in [dir]; without the ground nothing shows.
+ * [settings]' speed and holds still under Reduce Motion. The textures are the `space_cupola_earth_*.png` files
+ * 3d-assets builds, in [dir]; without the ground nothing shows.
  */
 @Composable
 internal fun CinemaEarth(frame: RoomFrame, dir: File, settings: CinemaOrbitSettings) {
@@ -61,7 +61,7 @@ internal fun CinemaEarth(frame: RoomFrame, dir: File, settings: CinemaOrbitSetti
         val side = settings.side
         val parts = withContext(ioDispatcher) { earthParts(dir, side) }
         if (parts == null) {
-            roomLog.w { "No space_earth_$GROUND.png in the cinema rooms, so no Earth turns outside the cupola" }
+            roomLog.w { "No space_cupola_earth_$GROUND.png in the cinema rooms, so no Earth turns outside the cupola" }
             return@LaunchedEffect
         }
         roomLog.i { "Earth outside the cupola: $side side, scale $EARTH_SCALE" }

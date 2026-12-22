@@ -13,6 +13,7 @@ repositories:
     url: https://repo.maven.apache.org/maven2
 
 dependencies:
+  - //core/cinema-catalog: exported
   - //core/model
   - //core/navigation
   - //core/common

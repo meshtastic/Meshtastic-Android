@@ -2797,7 +2797,6 @@
     <string name="xr_board_seconds">%1$s с</string>
     <string name="xr_board_signal_unknown">Невідомий сигнал</string>
     <string name="xr_board_tracker_empty">Не вибрано вузол для відстеження</string>
-    <string name="xr_cinema_next">Наступна кімната</string>
     <string name="xr_full_space">Повний простір</string>
     <string name="xr_home_space">Домашній простір</string>
     <string name="xr_link_blocked">Немає прямої видимості</string>

@@ -49,5 +49,6 @@ internal enum class ChirpyEvent {
 internal const val CHIRPY_IDLE = "idle"
 internal const val CHIRPY_WAVE = "wave"
 internal const val CHIRPY_HOP = "hop"
+internal const val CHIRPY_WIGGLE = "wiggle"
 internal const val CHIRPY_CLEARANCE_M = 0.12f
 internal const val CHIRPY_FORWARD_M = 0.05f

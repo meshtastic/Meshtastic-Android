@@ -33,7 +33,6 @@ Meshtastic-Android/
 │   ├── map-maplibre/
 │   ├── map-terrain/
 │   ├── coverage/
-│   ├── cinema-catalog/     # XR cinema room manifest and downloads (jvm, android)
 │   ├── node/
 │   ├── settings/
 │   ├── firmware/
@@ -47,6 +46,7 @@ Meshtastic-Android/
 │   ├── barcode-mlkit/      # Android only: the google app's QR decoder
 │   ├── barcode-zxing/      # Android only: the foss app's QR decoder
 │   ├── ble/
+│   ├── cinema-catalog/     # XR cinema room manifest and downloads (jvm, android)
 │   ├── common/
 │   ├── data/
 │   ├── database/

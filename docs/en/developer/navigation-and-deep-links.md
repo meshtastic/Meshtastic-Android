@@ -2,7 +2,7 @@
 title: Navigation & Deep Links
 parent: Developer Guide
 nav_order: 4
-last_updated: 2026-11-21
+last_updated: 2026-12-21
 description: How typed Navigation 3 routes and DeepLinkRouter work together, the supported deep link URIs, and how to add a new one.
 aliases:
   - deeplinks
@@ -87,7 +87,7 @@ null for them, and the caller hands them to its import fallback.
 - The class-level KDoc on the `DeepLinkRouter` object lists example mappings, but it's illustrative, not
   exhaustive.
 - The executable spec is
-  [`DeepLinkRouterTest.kt`](https://github.com/meshtastic/Meshtastic-Android/blob/main/core/navigation/test/org/meshtastic/core/navigation/DeepLinkRouterTest.kt).
+  [`DeepLinkRouterTest.kt`](https://github.com/meshtastic/Meshtastic-Android/blob/main/core/navigation/test@nonAndroid/org/meshtastic/core/navigation/DeepLinkRouterTest.kt).
 - The following table is a snapshot for quick reference — check those two files if it looks out of date.
 
 ### Supported deep links
@@ -177,5 +177,5 @@ and web.
 
 Deep link routing is tested in:
 ```text
-core/navigation/test/org/meshtastic/core/navigation/DeepLinkRouterTest.kt
+core/navigation/test@nonAndroid/org/meshtastic/core/navigation/DeepLinkRouterTest.kt
 ```

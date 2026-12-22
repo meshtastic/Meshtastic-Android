@@ -6,6 +6,7 @@ modules:
   - core/barcode-mlkit
   - core/barcode-zxing
   - core/ble
+  - core/cinema-catalog
   - core/common
   - core/data
   - core/database
@@ -25,7 +26,6 @@ modules:
   - core/testing
   - core/ui
   - desktopApp
-  - feature/cinema-catalog
   - feature/connections
   - feature/coverage
   - feature/discovery

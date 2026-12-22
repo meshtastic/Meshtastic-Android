@@ -42,7 +42,7 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.core.resources.Res
-import org.meshtastic.core.resources.xr_cinema_next
+import org.meshtastic.core.resources.xr_cinema_rooms
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Weekend
 import org.meshtastic.feature.xr.scene.holdGltfUntilCancelled
@@ -55,14 +55,11 @@ internal fun cinemaDir(context: Context): File = CinemaRoomFiles.dir(context)
 /** The rooms in [dir], each a `<name>.glb` beside its `<name>_ibl.zip`, by name. */
 internal fun cinemaRooms(dir: File): List<CinemaRoom> = CinemaRoomFiles.rooms(dir)
 
-/** Steps to the next of [count] rooms on each tap; after the last, [NO_ROOM] returns to the system environment. */
+/** Opens the room picker. */
 @Composable
-internal fun CinemaButton(count: Int, index: Int, onIndexChange: (Int) -> Unit) {
-    FilledTonalIconButton(
-        onClick = { onIndexChange(if (index + 1 < count) index + 1 else NO_ROOM) },
-        modifier = Modifier.size(XrTargetSize),
-    ) {
-        Icon(MeshtasticIcons.Weekend, contentDescription = stringResource(Res.string.xr_cinema_next))
+internal fun CinemaButton(onClick: () -> Unit) {
+    FilledTonalIconButton(onClick = onClick, modifier = Modifier.size(XrTargetSize)) {
+        Icon(MeshtasticIcons.Weekend, contentDescription = stringResource(Res.string.xr_cinema_rooms))
     }
 }
 
@@ -130,5 +127,8 @@ private suspend fun <T> load(name: String, create: suspend () -> T): T? = try {
     null
 }
 
-/** A cinema room: its glb in room coordinates and the cmgen IBL zip made from its seat. */
-internal data class CinemaRoom(val name: String, val geometry: File, val lighting: File)
+/**
+ * A cinema room: its glb in room coordinates and the cmgen IBL zip made from its seat. [litAt], when that zip was
+ * written, tells an updated room from the one whose lighting is already loaded.
+ */
+internal data class CinemaRoom(val name: String, val geometry: File, val lighting: File, val litAt: Long = 0)
