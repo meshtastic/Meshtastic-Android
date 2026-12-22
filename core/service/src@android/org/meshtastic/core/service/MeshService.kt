@@ -31,6 +31,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.meshtastic.core.common.di.graphAccessor
@@ -95,6 +96,12 @@ class MeshService : Service() {
      */
     private var addressWaitJob: Job? = null
 
+    /** Stops the service once the user leaves the app on a TV. Null elsewhere. */
+    private var leaveOnTvJob: Job? = null
+
+    /** The latest [BackgroundLocationUse.active], read by each foreground promotion. */
+    private var locationInUse = false
+
     /**
      * Partial wake lock held while the foreground service is running. Prevents the CPU from being throttled while the
      * TAK server's keepalive coroutines, socket writes, and mesh packet handlers need to run on a regular cadence.
@@ -146,6 +153,37 @@ class MeshService : Service() {
                 if (holders.isEmpty()) operationWakeLock.stop() else operationWakeLock.start()
             }
         }
+
+        serviceScope.launch {
+            accessors.backgroundLocationUse.active.collect { inUse ->
+                val changed = inUse != locationInUse
+                locationInUse = inUse
+                if (changed) {
+                    startForegroundSafely(androidNotifications.getServiceNotification(), currentServiceType())
+                }
+            }
+        }
+    }
+
+    private fun currentServiceType(): Int = ForegroundStartPolicy.foregroundServiceType(
+        locationInUse = locationInUse,
+        hasLocationPermission = hasLocationPermission(precise = true),
+        appInForeground = isAppInForeground(),
+        holdsLocation = holdsLocationType(),
+    )
+
+    /** [startId] keeps the stop from destroying the service under a start the user has just made by coming back. */
+    private fun stopWhenAppLeftOnTv(startId: Int) {
+        if (!isTv()) return
+        leaveOnTvJob?.cancel()
+        leaveOnTvJob = serviceScope.launch {
+            awaitAppLeft(
+                appState = accessors.processLifecycle.currentStateFlow,
+                operationActive = radioOperationLock.holders.map { it.isNotEmpty() },
+            )
+            Logger.i { "MeshService: app left on a TV; stopping" }
+            stopSelf(startId)
+        }
     }
 
     @Suppress("ReturnCount")
@@ -165,11 +203,7 @@ class MeshService : Service() {
         // Recomputed on every start command, which is load-bearing: MainActivity.onStart() re-issues startService()
         // on each app open, so a service that began in the background with connectedDevice only (location is
         // while-in-use restricted there) upgrades to connectedDevice|location the next time the user opens the app.
-        val foregroundServiceType =
-            ForegroundStartPolicy.foregroundServiceType(
-                hasLocationPermission = hasLocationPermission(precise = true),
-                appInForeground = isAppInForeground(),
-            )
+        val foregroundServiceType = currentServiceType()
 
         // Start foreground FIRST. Android requires startForeground() within ~5s of onStartCommand and before any
         // potentially-blocking work. We never defer this — even when the selected-device address is not yet loaded.
@@ -182,6 +216,7 @@ class MeshService : Service() {
             stopServiceCleanly()
             return START_NOT_STICKY
         }
+        stopWhenAppLeftOnTv(startId)
 
         val address = radioInterfaceService.getDeviceAddress()
         if (isValidDeviceAddress(address) && radioLinks.isAddressValid(address)) {

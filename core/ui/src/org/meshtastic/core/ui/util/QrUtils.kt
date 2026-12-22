@@ -27,7 +27,24 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import qrcode.QRCode
+import qrcode.exception.InsufficientInformationDensityException
 import qrcode.raw.ErrorCorrectionLevel
+
+/** Digits, the tightest packing, in the largest code (ISO/IEC 18004, 40-Q). The encoder is slow to refuse long text. */
+private const val MAX_QR_LENGTH = 3993
+
+private fun encodeQrCode(text: String): QRCode =
+    QRCode.ofSquares().withErrorCorrectionLevel(ErrorCorrectionLevel.HIGH).build(text)
+
+/**
+ * Whether [text] fits a QR code; [rememberQrCodePainter] throws for one that does not. Encodes it to find out, since
+ * the limit depends on which characters it holds.
+ */
+fun fitsQrCode(text: String): Boolean = try {
+    text.length <= MAX_QR_LENGTH && encodeQrCode(text).rawData.isNotEmpty()
+} catch (_: InsufficientInformationDensityException) {
+    false
+}
 
 /**
  * Generates a QR code painter directly using the Skia/Compose canvas API in pure Kotlin.
@@ -48,7 +65,7 @@ fun rememberQrCodePainter(text: String, size: Int = 512): Painter {
 fun rememberQrCodeBitmap(text: String, size: Int = 512): ImageBitmap {
     val qrCode =
         androidx.compose.runtime.remember(text) {
-            QRCode.ofSquares().withErrorCorrectionLevel(ErrorCorrectionLevel.HIGH).build(text)
+            encodeQrCode(text)
         }
     val rawMatrix = androidx.compose.runtime.remember(qrCode) { qrCode.rawData }
     val matrixSize = androidx.compose.runtime.remember(qrCode) { rawMatrix.size }

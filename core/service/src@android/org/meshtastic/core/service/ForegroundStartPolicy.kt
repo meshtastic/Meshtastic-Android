@@ -53,13 +53,17 @@ object ForegroundStartPolicy {
      * opening the app ([ServiceStartTrigger.UserInterface]).
      *
      * @param appInForeground whether this process currently holds a user-visible component.
+     * @param onTv whether this is a TV, where the service runs only while the app is on screen.
      * @param sdkInt the running platform API level.
      */
     fun isForegroundStartAllowed(
         trigger: ServiceStartTrigger,
         appInForeground: Boolean,
+        onTv: Boolean = false,
         sdkInt: Int = Build.VERSION.SDK_INT,
     ): Boolean = when {
+        onTv -> appInForeground || trigger == ServiceStartTrigger.UserInterface
+
         // Before Android 12 there is no background-start restriction at all.
         sdkInt < SDK_BACKGROUND_START_RESTRICTED -> true
 
@@ -86,22 +90,28 @@ object ForegroundStartPolicy {
      * claimed only when it can be held legally, because requesting it in a state the platform forbids throws
      * `SecurityException` and takes the whole start down with it.
      *
+     * @param locationInUse whether a feature that reads location in the background is on; see [BackgroundLocationUse].
      * @param hasLocationPermission whether `ACCESS_FINE_LOCATION` is granted.
      * @param appInForeground whether this process currently holds a user-visible component.
+     * @param holdsLocation whether the running service already has the location type, which it may keep from the
+     *   background; dropping it there would end the updates until the next app open.
      * @param sdkInt the running platform API level.
      */
     fun foregroundServiceType(
+        locationInUse: Boolean,
         hasLocationPermission: Boolean,
         appInForeground: Boolean,
+        holdsLocation: Boolean = false,
         sdkInt: Int = Build.VERSION.SDK_INT,
     ): Int {
         if (sdkInt < SDK_SERVICE_TYPES) return 0
 
         val canClaimLocation =
-            hasLocationPermission &&
+            locationInUse &&
+                hasLocationPermission &&
                 // From Android 14 the location type is while-in-use restricted at start time. The app does not declare
                 // ACCESS_BACKGROUND_LOCATION, so a background start can never hold it.
-                (sdkInt < SDK_WHILE_IN_USE_ENFORCED || appInForeground)
+                (sdkInt < SDK_WHILE_IN_USE_ENFORCED || appInForeground || holdsLocation)
 
         return if (canClaimLocation) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
