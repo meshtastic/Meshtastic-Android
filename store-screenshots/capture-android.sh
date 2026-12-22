@@ -31,6 +31,7 @@
 #   STORE_AVD     the AVD to use and, if missing, create (default: store-phone or store-tv)
 #   STORE_IMAGE   the system image for a created AVD (default: Android 36, Google Play or Google TV)
 set -euo pipefail
+ARGS=("$@")
 
 USAGE="usage: capture-android.sh <google|foss> <output dir> [phone|tv]"
 FLAVOR=${1:?$USAGE}
@@ -83,6 +84,7 @@ SETTLE_S=3
 MAP_DRAWN_TIMEOUT_S=45
 MAP_BLANK_PERCENT=70
 CONNECT_ATTEMPTS=3
+MAX_RESTARTS=2
 CONNECT_TIMEOUT_S=90
 SHOT_ATTEMPTS=3
 READ_ATTEMPTS=6
@@ -102,6 +104,7 @@ FOCUS=""
 STATUS_BAR_PID=""
 STATUS_BAR_BYTES=0
 STARTED=false
+RESTARTS=${STORE_RESTARTS:-0}
 IS_TV=false
 [ "$GROUP" = tv ] && IS_TV=true
 
@@ -127,24 +130,31 @@ stop_emulator() {
 }
 
 cleanup() {
-  local status=$?
+  local status=$? lost=false
+  if [ "$status" -ne 0 ] && [ "$STARTED" = true ] && [ "$(adbd get-state 2>/dev/null)" != device ]; then lost=true; fi
   if [ -n "$LOGCAT_PID" ]; then kill "$LOGCAT_PID" 2>/dev/null || true; fi
-  rm -f "$RESULTS/screen.raw"
+  rm -f "$RESULTS/screen.raw" "$RESULTS/shot.png"
   if [ "$status" -ne 0 ]; then
     # An emulator that died takes its logcat with it; the host says whether it was killed.
     { adb devices -l; free -m; sudo -n dmesg 2>/dev/null | grep -iE 'out of memory|killed process|qemu' | tail -20; } \
-      > "$RESULTS/host.txt" 2>&1 || true
+      > "$RESULTS/host-$RESTARTS.txt" 2>&1 || true
   fi
   if [ -n "$SERIAL" ]; then
     sh_run wm size reset || true
     sh_run wm density reset || true
     if [ "$IS_TV" = false ]; then
       demo exit || true
+      sh_run settings delete secure icon_blacklist || true
       sh_run pm enable "$LAUNCHER" || true
     fi
   fi
   if [ "$STARTED" = true ]; then
     stop_emulator
+  fi
+  if [ "$lost" = true ] && [ "$RESTARTS" -lt "$MAX_RESTARTS" ]; then
+    echo "::warning::the emulator died; starting it again for the shots that are missing" >&2
+    trap - EXIT
+    STORE_RESTARTS=$((RESTARTS + 1)) exec "$0" "${ARGS[@]}"
   fi
   exit "$status"
 }
@@ -177,7 +187,7 @@ start_emulator() {
   adbd wait-for-device
   until [ "$(sh_out getprop sys.boot_completed)" = 1 ]; do sleep 2; done
   # Streamed rather than dumped at exit, so it survives an emulator that goes offline.
-  adb -s "$SERIAL" logcat -v threadtime > "$RESULTS/logcat.txt" 2>&1 &
+  adb -s "$SERIAL" logcat -v threadtime > "$RESULTS/logcat-$RESTARTS.txt" 2>&1 &
   LOGCAT_PID=$!
   sh_run settings put global hide_error_dialogs 1
 }
@@ -188,9 +198,8 @@ demo() { sh_run am broadcast -a com.android.systemui.demo -e command "$@"; }
 # of every shot. A TV has neither the Pixel Launcher nor a SystemUI status bar.
 prepare_phone() {
   sh_run pm disable-user --user 0 "$LAUNCHER"
-  # No live data connection, so the status bar has no radio-technology label under the demo mobile icon.
-  sh_run settings put global mobile_data 0
-  adbd emu gsm data off >/dev/null 2>&1 || true
+  # Demo mode's network icons come out as two wifi icons on one run and a signal with an exclamation mark on the next.
+  sh_run settings put secure icon_blacklist wifi,mobile
   sh_run settings put global sysui_demo_allowed 1
   sleep "$SETTLE_S"
 }
@@ -234,10 +243,10 @@ clean_status_bar() {
   for attempt in $(seq "$STATUS_BAR_ATTEMPTS"); do
     sleep "$SETTLE_S"
     STATUS_BAR_PID=$(systemui_pid)
-    # Entering again without leaving adds a second wifi icon.
     demo exit
     demo enter
     demo battery -e level 100 -e plugged false
+    # Both icons are hidden, but without service SystemUI shows a satellite icon, which cannot be.
     demo network -e wifi show -e level 4 -e fully true -e mobile show -e datatype none -e level 4 -e sims 1 -e nosim hide
     # 11:11 comes round to the same pixels, so it was the clock that changed them.
     if other=$(status_bar_at 1111 "") && shown=$(status_bar_at 0941 "$other") &&
@@ -383,26 +392,28 @@ showcase_in_front() {
 # so a shot that loses the app reconnects and is taken again.
 capture_shot() {
   local folder=$1 file=$2 path=$3 tv_path=$4 timeout=$5 interval=$6 mode=$7
-  local attempt
+  local attempt shot=$RESULTS/shot.png
+  if [ "$RESTARTS" -gt 0 ] && [ -f "$SHOTS/$folder/$file.png" ]; then return; fi
   [ "$IS_TV" = true ] && [ -n "$tv_path" ] && path=$tv_path
   mkdir -p "$SHOTS/$folder"
   for attempt in $(seq "$SHOT_ATTEMPTS"); do
     if ! status_bar_clean; then clean_status_bar; fi
     open_shot "$path" "$mode"
     if showcase_in_front; then
-      capture_stable "$SHOTS/$folder/$file.png" "$timeout" "$interval"
+      capture_stable "$shot" "$timeout" "$interval"
       # Checked again, since the app or the status bar can go while the screen settles.
       if showcase_in_front && status_bar_clean; then
         # The last attempt is kept: a build without a Maps key never draws.
-        if [ "$mode" = map ] && map_blank "$SHOTS/$folder/$file.png"; then
+        if [ "$mode" = map ] && map_blank "$shot"; then
           log "the map is blank on attempt $attempt"
           if [ "$attempt" -lt "$SHOT_ATTEMPTS" ]; then continue; fi
         fi
+        mv "$shot" "$SHOTS/$folder/$file.png"
         log "saved $SHOTS/$folder/$file.png"
         return
       fi
     fi
-    rm -f "$SHOTS/$folder/$file.png"
+    rm -f "$shot"
     if showcase_in_front; then
       log "lost the status bar on attempt $attempt at $file"
       continue
@@ -422,6 +433,7 @@ if [ "$IS_TV" = false ]; then prepare_phone; fi
 
 for spec in "${FORM_FACTORS[@]}"; do
   read -r folder width height density <<<"$spec"
+  if [ "$RESTARTS" -gt 0 ] && [ -f "$SHOTS/$folder/5_channels.png" ]; then continue; fi
   log "form factor $folder ${width}x${height} @${density}"
   sh_run wm size "${width}x${height}"
   sh_run wm density "$density"
