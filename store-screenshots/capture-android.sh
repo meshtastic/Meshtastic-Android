@@ -93,6 +93,8 @@ STATUS_BAR_TIMEOUT_S=20
 SYSTEMUI_SERVICE=com.android.systemui/.SystemUIService
 UNREAD_DIVIDER="New messages below"
 SCROLL_BUTTON="Scroll to bottom"
+NEWEST_MESSAGE="Lunch at the lookout"
+MESSAGE_BEFORE="Bringing the truck around"
 
 [ -f "$APK" ] || { echo "::error::$APK not built" >&2; exit 1; }
 mkdir -p "$SHOTS" "$RESULTS"
@@ -336,12 +338,21 @@ open_and_await_map() {
   log "$path never logged MapDrawn; capturing after the timeout"
 }
 
+# True when the thread shows its last two messages and neither the divider nor the button to the end. The messages are
+# looked for because a thread that has not loaded has neither, and two because the conversation list shows the newest.
+thread_at_end() {
+  local tree
+  tree=$(layout)
+  grep -qF -- "$NEWEST_MESSAGE" <<<"$tree" && grep -qF -- "$MESSAGE_BEFORE" <<<"$tree" &&
+    ! grep -qF -e "$UNREAD_DIVIDER" -e "$SCROLL_BUTTON" <<<"$tree"
+}
+
 # A thread with unread messages opens at the first of them, behind a "New messages below" divider, and reopens where it
 # was left. Only messages on screen are marked read, so it is scrolled to the end and reopened until the divider
-# and the button to the end are gone.
+# and the button to the end are gone, and left open there.
 # The TV has no layout dump to look in, and two opens read its thread.
 read_thread() {
-  local path=$1 attempt tree
+  local path=$1 attempt
   for attempt in $(seq "$READ_ATTEMPTS"); do
     open_link "$path"; sleep "$SETTLE_S"
     if [ "$IS_TV" = true ]; then
@@ -349,9 +360,7 @@ read_thread() {
     else
       sh_run input swipe $((width / 2)) $((height * 2 / 3)) $((width / 2)) $((height / 4)) 200
       sleep "$SETTLE_S"
-      tree=$(layout)
-      # An empty dump says nothing about either.
-      if [ -n "$tree" ] && ! grep -qF -e "$UNREAD_DIVIDER" -e "$SCROLL_BUTTON" <<<"$tree"; then return; fi
+      if thread_at_end; then return; fi
     fi
     open_link nodes; sleep "$SETTLE_S"
   done
@@ -371,8 +380,11 @@ map_blank() {
 # <path> <mode>
 open_shot() {
   local path=$1 mode=$2
-  if [ "$mode" = read ]; then read_thread "$path"; fi
-  if [ "$mode" = map ]; then open_and_await_map "$path"; else open_link "$path"; fi
+  case "$mode" in
+    read) read_thread "$path" ;;
+    map) open_and_await_map "$path" ;;
+    *) open_link "$path" ;;
+  esac
   sleep 2
 }
 
@@ -408,6 +420,10 @@ capture_shot() {
           log "the map is blank on attempt $attempt"
           if [ "$attempt" -lt "$SHOT_ATTEMPTS" ]; then continue; fi
         fi
+        if [ "$mode" = read ] && [ "$IS_TV" = false ] && ! thread_at_end; then
+          log "the thread is not at its end on attempt $attempt"
+          continue
+        fi
         mv "$shot" "$SHOTS/$folder/$file.png"
         log "saved $SHOTS/$folder/$file.png"
         return
@@ -421,7 +437,7 @@ capture_shot() {
     log "lost the app on attempt $attempt at $file (pid $SHOWCASE_PID, now $(app_pid); in front: $FOCUS)"
     if [ "$attempt" -lt "$SHOT_ATTEMPTS" ]; then connect_to_showcase; SHOWCASE_PID=$(app_pid); fi
   done
-  echo "::error::$APP_ID or the status bar did not stay up while capturing $file" >&2
+  echo "::error::$APP_ID, the status bar or the screen did not hold still while capturing $file" >&2
   exit 1
 }
 
