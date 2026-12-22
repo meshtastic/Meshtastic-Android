@@ -20,8 +20,8 @@ import kotlin.math.sqrt
 
 /**
  * A real-size banana, 185 mm tip to stem, stood beside a device's model for scale. The model is bundled with the app,
- * built from a CC0 drawing by `scripts/models/banana_for_scale.py`: Y up, in meters, standing on y = 0 with its labeled
- * front facing +Z, like the flasher's models.
+ * built from a CC0 drawing by meshtastic/3d-assets `models/banana_for_scale.py`: Y up, in meters, standing on y = 0
+ * with its labeled front facing +Z, like the flasher's models.
  */
 object BananaForScale {
     /** The bundled model, as a compose resource path. */
