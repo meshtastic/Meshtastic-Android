@@ -85,6 +85,7 @@ CONNECT_TIMEOUT_S=90
 SHOT_ATTEMPTS=3
 READ_ATTEMPTS=6
 STATUS_BAR_ATTEMPTS=8
+STATUS_BAR_TIMEOUT_S=20
 SYSTEMUI_SERVICE=com.android.systemui/.SystemUIService
 UNREAD_DIVIDER="New messages below"
 
@@ -201,33 +202,44 @@ status_bar_clean() {
   grep -qF "isInDemoMode=true" <<<"$state"
 }
 
-# <hhmm>: sets the demo clock and prints a checksum of the status bar's pixels.
+status_bar_sum() { adbd exec-out screencap 2>/dev/null | head -c "$STATUS_BAR_BYTES" | md5sum; }
+
+# <hhmm> <checksum>: sets the demo clock and prints the checksum of the status bar's pixels once it differs from the one
+# given and holds still. A slow emulator redraws seconds after the command. Fails when the bar does not change.
 status_bar_at() {
-  demo clock -e hhmm "$1"
-  sleep 2
-  { adbd exec-out screencap 2>/dev/null | head -c "$STATUS_BAR_BYTES" | md5sum; } || true
+  local time=$1 before=$2 last="" now deadline=$((SECONDS + STATUS_BAR_TIMEOUT_S))
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    demo clock -e hhmm "$time"
+    sleep 1
+    now=$(status_bar_sum) || continue
+    if [ "$now" != "$before" ] && [ "$now" = "$last" ]; then echo "$now"; return; fi
+    last=$now
+  done
+  return 1
 }
 
 # SystemUI demo mode, sent again after every display change, which can rebuild the status bar. A SystemUI that is cold or
 # has just restarted can report demo mode and still show the real time, so the clock has to follow the demo commands.
 clean_status_bar() {
-  local attempt pid shown other again
+  local attempt other shown
+  demo exit
   for attempt in $(seq "$STATUS_BAR_ATTEMPTS"); do
     sleep "$SETTLE_S"
-    pid=$(systemui_pid)
-    demo exit
+    STATUS_BAR_PID=$(systemui_pid)
     demo enter
     demo battery -e level 100 -e plugged false
     demo network -e wifi show -e level 4 -e fully true -e mobile show -e datatype none -e level 4 -e sims 1 -e nosim hide
     demo notifications -e visible false
-    shown=$(status_bar_at 0941)
-    other=$(status_bar_at 1111)
-    again=$(status_bar_at 0941)
-    STATUS_BAR_PID=$pid
-    if [ "$shown" = "$again" ] && [ "$shown" != "$other" ] && status_bar_clean; then return; fi
+    # 11:11 comes round to the same pixels, so it was the clock that changed them.
+    if other=$(status_bar_at 1111 "") && shown=$(status_bar_at 0941 "$other") &&
+      [ "$(status_bar_at 1111 "$shown")" = "$other" ] && [ "$(status_bar_at 0941 "$other")" = "$shown" ] &&
+      status_bar_clean; then
+      return
+    fi
     log "SystemUI did not take the clean status bar on attempt $attempt"
   done
-  echo "::error::the status bar never followed demo mode in $STATUS_BAR_ATTEMPTS attempts" >&2
+  adbd exec-out screencap -p > "$RESULTS/status-bar.png" 2>/dev/null || true
+  echo "::error::the status bar never followed demo mode in $STATUS_BAR_ATTEMPTS attempts; see test-results/$NAME" >&2
   exit 1
 }
 
