@@ -54,11 +54,6 @@ Pull Requests carries the same set contributor-facing:
 | `test/<scope>` | Test additions or fixes |
 | `deps/<scope>` | Dependency updates |
 
-Spec-driven work is the exception and takes no prefix from that table: a
-numeric spec prefix (`005-tak-v2-protocol`) or the timestamp form
-`YYYYMMDD-HHMMSS-feature-name`. Both are
-valid — don't reject one.
-
 `release/*` and `automation/*` are reserved for maintainers and automated
 workflows.
 
@@ -101,7 +96,7 @@ refuses when the remote ref moved after you fetched it, which is exactly not the
 case here. The lease is intact and the wrong branch gets rewritten.
 
 ## Post-Branch Checklist
-- [ ] Branch name carries a conventional prefix, or is a spec-driven name (numeric or `YYYYMMDD-HHMMSS-`) per Branch Naming above.
+- [ ] Branch name carries a conventional prefix per Branch Naming above.
 - [ ] `ANDROID_HOME` exported (see the bootstrap in `.skills/project-overview/SKILL.md`).
 - [ ] Optional: run `./kotlin build -p jvm -p android` once to catch environment regressions before editing.
 

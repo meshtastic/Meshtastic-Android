@@ -1,6 +1,22 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+Version change: 1.5.2 → 1.5.3
+Modified principles: none
+Modified sections:
+  - Operational Standards, Branch naming: the numeric spec prefix is gone, since the repo no
+    longer carries feature specs.
+    PATCH: no principle changed.
+Added sections: none
+Removed sections: none
+Downstream references (Amendment Procedure step 3):
+  - AGENTS.md ✅ does not state branch prefixes
+Follow-up TODOs: none
+-->
+
+<!--
+SYNC IMPACT REPORT
+==================
 Version change: 1.5.1 → 1.5.2
 Modified principles: none
 Modified sections:
@@ -374,7 +390,7 @@ constitution but defined and maintained in their respective files:
 - `stringResource(Res.string.key)` with `python3 scripts/sort-strings.py` after additions
 - `kotlinx.coroutines.CancellationException` (not `kotlin.coroutines.cancellation.*`)
 - Branch naming: `feat/`, `fix/`, `chore/`, `docs/`, `build/`, `ci/`, `refactor/`,
-  `test/`, `deps/`, or numeric spec prefix; always off `origin/main`
+  `test/` or `deps/`; always off `origin/main`
 
 ## Governance
 
@@ -400,4 +416,4 @@ summary derived from this constitution. The files `.github/copilot-instructions.
 Constitution Check confirming all seven principles were evaluated. Complexity violations
 require explicit justification in the PR description.
 
-**Version**: 1.5.2 | **Ratified**: 2026-05-07 | **Last Amended**: 2026-12-22
+**Version**: 1.5.3 | **Ratified**: 2026-05-07 | **Last Amended**: 2026-12-22
