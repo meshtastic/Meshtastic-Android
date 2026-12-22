@@ -82,12 +82,15 @@ SETTLE_S=3
 MAP_DRAWN_TIMEOUT_S=45
 CONNECT_ATTEMPTS=3
 CONNECT_TIMEOUT_S=90
+SHOT_ATTEMPTS=3
 
 [ -f "$APK" ] || { echo "::error::$APK not built" >&2; exit 1; }
 mkdir -p "$SHOTS" "$RESULTS"
 
 SERIAL=""
 LOGCAT_PID=""
+SHOWCASE_PID=""
+FOCUS=""
 STARTED=false
 IS_TV=false
 [ "$GROUP" = tv ] && IS_TV=true
@@ -266,11 +269,9 @@ open_and_await_map() {
   log "$path never logged MapDrawn; capturing after the timeout"
 }
 
-# <file name> <path> <tv path> <stable timeout s> <stable interval s> <mode>
-capture_shot() {
-  local folder=$1 file=$2 path=$3 tv_path=$4 timeout=$5 interval=$6 mode=$7
-  local _ focus
-  [ "$IS_TV" = true ] && [ -n "$tv_path" ] && path=$tv_path
+# <path> <mode>
+open_shot() {
+  local path=$1 mode=$2 _
   if [ "$mode" = read ]; then
     # A thread with unread messages opens at the first of them, behind a "new messages below" divider. Opening it marks
     # read only what the pane shows, so each further open credits the rest; the capture then opens at the latest message.
@@ -281,12 +282,43 @@ capture_shot() {
   fi
   if [ "$mode" = map ]; then open_and_await_map "$path"; else open_link "$path"; fi
   sleep 2
-  focus=$(sh_out dumpsys window)
-  focus=$(grep -m1 mCurrentFocus <<<"$focus" || true)
-  grep -qF "$APP_ID" <<<"$focus" || { echo "::error::$focus is in front instead of $APP_ID while capturing $file" >&2; exit 1; }
+}
+
+app_pid() { sh_out pidof "$APP_ID" || true; }
+
+# True while the process that connected to the showcase is still the one in front. A relaunched app can be in front too,
+# but without the mesh loaded.
+showcase_in_front() {
+  local windows
+  windows=$(sh_out dumpsys window)
+  FOCUS=$(grep -m1 mCurrentFocus <<<"$windows" || true)
+  grep -qF "$APP_ID" <<<"$FOCUS" && [ "$(app_pid)" = "$SHOWCASE_PID" ]
+}
+
+# <file name> <path> <tv path> <stable timeout s> <stable interval s> <mode>
+# Play services restarts itself to apply its first configuration on a new emulator, and Android kills the app with it,
+# so a shot that loses the app reconnects and is taken again.
+capture_shot() {
+  local folder=$1 file=$2 path=$3 tv_path=$4 timeout=$5 interval=$6 mode=$7
+  local attempt
+  [ "$IS_TV" = true ] && [ -n "$tv_path" ] && path=$tv_path
   mkdir -p "$SHOTS/$folder"
-  capture_stable "$SHOTS/$folder/$file.png" "$timeout" "$interval"
-  log "saved $SHOTS/$folder/$file.png"
+  for attempt in $(seq "$SHOT_ATTEMPTS"); do
+    open_shot "$path" "$mode"
+    if showcase_in_front; then
+      capture_stable "$SHOTS/$folder/$file.png" "$timeout" "$interval"
+      # Checked again, since the app can go while the screen settles.
+      if showcase_in_front; then
+        log "saved $SHOTS/$folder/$file.png"
+        return
+      fi
+    fi
+    rm -f "$SHOTS/$folder/$file.png"
+    log "lost the app on attempt $attempt at $file (pid $SHOWCASE_PID, now $(app_pid); in front: $FOCUS)"
+    if [ "$attempt" -lt "$SHOT_ATTEMPTS" ]; then connect_to_showcase; SHOWCASE_PID=$(app_pid); fi
+  done
+  echo "::error::$APP_ID did not stay up while capturing $file" >&2
+  exit 1
 }
 
 ensure_avd
@@ -302,6 +334,7 @@ for spec in "${FORM_FACTORS[@]}"; do
   sh_run wm density "$density"
   if [ "$IS_TV" = false ]; then clean_status_bar; fi
   connect_to_showcase
+  SHOWCASE_PID=$(app_pid)
   # The TV list-detail would leave its right pane empty at the bare list; Ridge Top is already shot 4.
   capture_shot "$folder" 1_messages "messages/0^all" "" 30 2 read
   capture_shot "$folder" 2_nodes nodes "nodes/$SUMMIT_SOLAR_NUM" 30 2 plain
