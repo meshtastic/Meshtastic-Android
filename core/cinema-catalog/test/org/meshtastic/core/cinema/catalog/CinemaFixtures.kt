@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.feature.cinema.catalog
+package org.meshtastic.core.cinema.catalog
 
 // SHA-256 test vectors from FIPS 180-2 ("abc") and the common "hello" digest.
 const val GLB_BODY = "abc"

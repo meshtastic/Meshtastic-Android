@@ -14,13 +14,16 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.feature.cinema.catalog
+package org.meshtastic.core.cinema.catalog
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.respondError
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import okio.Path.Companion.toPath
 import okio.fakefilesystem.FakeFileSystem
@@ -93,5 +96,22 @@ class CinemaRoomDownloaderTest {
 
         assertEquals(setOf("sar_tent.glb", "sar_tent_ibl.zip"), names())
         assertEquals("old glb", fileSystem.read(disk.path("sar_tent.glb")) { readUtf8() })
+    }
+
+    @Test
+    fun `a file slower than the client's whole request deadline still downloads`() = runTest(timeout = 10.seconds) {
+        // On the test scheduler, so the slow answer and the deadline both run on virtual time.
+        val engine = MockEngine.create {
+            dispatcher = StandardTestDispatcher(testScheduler)
+            addHandler { request ->
+                delay(5_000)
+                respond(if (request.url.toString() == GLB_URL) GLB_BODY else IBL_BODY, HttpStatusCode.OK)
+            }
+        }
+        val http = HttpClient(engine) { install(HttpTimeout) { requestTimeoutMillis = 200 } }
+
+        CinemaRoomDownloader(http, disk).download(room)
+
+        assertEquals(setOf("sar_tent.glb", "sar_tent_ibl.zip"), names())
     }
 }

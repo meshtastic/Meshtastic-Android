@@ -27,8 +27,9 @@ internal object CinemaRoomFiles {
     /** The rooms in [dir], each a `<name>.glb` beside its IBL zip, by name. */
     fun rooms(dir: File): List<CinemaRoom> = dir.listFiles { file -> file.extension == GLB }
         .orEmpty()
-        .map { CinemaRoom(it.nameWithoutExtension, it, sidecar(it, IBL_SUFFIX)) }
-        .filter { it.lighting.isFile }
+        .map { it to sidecar(it, IBL_SUFFIX) }
+        .filter { (_, lighting) -> lighting.isFile }
+        .map { (glb, lighting) -> CinemaRoom(glb.nameWithoutExtension, glb, lighting, lighting.lastModified()) }
         .sortedBy { it.name }
 
     /** [room]'s `<room>_anchors.json`. */
@@ -37,7 +38,7 @@ internal object CinemaRoomFiles {
     /** [room]'s `<room>_props.glb`. */
     fun props(room: CinemaRoom): File = sidecar(room.geometry, PROPS_SUFFIX)
 
-    /** The space station's `space_earth_<part>.png` texture in [dir]. */
+    /** The space station's `space_cupola_earth_<part>.png` texture in [dir]. */
     fun earth(dir: File, part: String): File = File(dir, "$EARTH_PREFIX$part.png")
 
     /** The lookout sites found for [kind], cached in [cacheDir]. */
@@ -51,5 +52,5 @@ internal object CinemaRoomFiles {
     private const val IBL_SUFFIX = "_ibl.zip"
     private const val ANCHORS_SUFFIX = "_anchors.json"
     private const val PROPS_SUFFIX = "_props.glb"
-    private const val EARTH_PREFIX = "space_earth_"
+    private const val EARTH_PREFIX = "space_cupola_earth_"
 }

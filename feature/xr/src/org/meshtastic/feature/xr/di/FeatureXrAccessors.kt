@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesTo
+import org.meshtastic.core.cinema.catalog.CinemaCatalog
 import org.meshtastic.core.common.di.ApplicationCoroutineScope
 import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.di.CoroutineDispatchers
@@ -47,6 +48,7 @@ interface FeatureXrAccessors {
     val tableDownloadFeed: TableDownloadFeed
     val tableWeatherFeed: TableWeatherFeed
     val cinemaBoardsSource: CinemaBoardsSource
+    val cinemaCatalog: CinemaCatalog
     val palmStatusSource: PalmStatusSource
     val photorealFeed: PhotorealFeed
     val rooftopFeed: RooftopFeed

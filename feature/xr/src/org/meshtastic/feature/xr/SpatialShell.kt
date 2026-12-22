@@ -26,7 +26,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -64,15 +63,15 @@ fun SpatialShell(inputs: SpatialShellInputs, modifier: Modifier = Modifier, cont
     if (openAtLaunch && session != null) RequestFullSpace(session)
     val tableAvailable by rememberArTableAvailable(context, spatial)
     var tableShown by rememberSaveable { mutableStateOf(opensArTableAtLaunch(context)) }
-    val rooms =
-        remember(context, session, spatial) { if (session == null) emptyList() else cinemaRooms(cinemaDir(context)) }
-    val roomIndex = rememberSaveable { mutableIntStateOf(NO_ROOM) }
+    val rooms = remember(context, session) { InstalledRooms(cinemaDir(context).takeIf { session != null }) }
+    val roomName = rememberSaveable { mutableStateOf<String?>(null) }
     val focus = rememberNodeFocus(session) { mapShown.value = true }
-    val fullSpace = remember(focus, rooms) { FullSpaceState(openAtLaunch, focus, rooms, mapShown, roomIndex) }
+    val fullSpace = remember(focus, rooms) { FullSpaceState(openAtLaunch, focus, rooms, mapShown, roomName) }
     val openDeskTable = if (tableAvailable) ({ tableShown = true }) else null
     if (session != null) {
         TrackXrSpace()
         ReleaseQrCodesWith(session)
+        TrackCinemaRooms(rooms, fullSpace.room, spatial)
     }
     Box(modifier.fillMaxSize()) {
         // Off XR, the map's toolbar opens the table on the camera through this.
@@ -85,12 +84,12 @@ fun SpatialShell(inputs: SpatialShellInputs, modifier: Modifier = Modifier, cont
         }
         // Outside the Full Space branch, so its loaded rooms are kept for the return from Home Space.
         if (session != null) {
-            CinemaEnvironment(session, rooms.getOrNull(roomIndex.intValue), fullSpace = spatial) {
+            CinemaEnvironment(session, fullSpace.room, fullSpace = spatial) {
                 fullSpace.appliedRoom = it
             }
         }
         if (spatial) {
-            if (session != null) CinemaRoomProps(session, rooms.getOrNull(roomIndex.intValue))
+            if (session != null) CinemaRoomProps(session, fullSpace.room)
             ChirpyCompanion(inputs.unreadMessages)
             SpatialFullSpace(inputs, fullSpace)
         } else {
@@ -151,7 +150,7 @@ internal const val NO_ROOM = -1
 val LocalOpenDeskTable = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /** Elevates dialogs in Full Space; [SpatialDialog] opens a plain window in Home Space. */
-private val SpatialDialogHost: DialogHost = { onDismissRequest, properties, content ->
+internal val SpatialDialogHost: DialogHost = { onDismissRequest, properties, content ->
     // SpatialDialog remembers its first content lambda with no key; read the latest through state.
     val currentContent by rememberUpdatedState(content)
     SpatialDialog(

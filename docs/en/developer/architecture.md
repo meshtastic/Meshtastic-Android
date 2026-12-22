@@ -80,12 +80,11 @@ Each `feature/` module owns a vertical slice of functionality:
 | `feature:docs` | In-app documentation browser |
 | `feature:wifi-provision` | Wi-Fi provisioning |
 | `feature:widget` | Android home screen widgets (an Android library, not KMP) |
-| `feature:cinema-catalog` | The XR cinema rooms release builds download: manifest, per-room plan and verified downloads (no UI) |
 | `feature:xr` | Android XR spatial shell: Full Space and an orbiter on a headset (an Android library, not KMP; google flavor only) |
 | `feature:discovery` | Mesh network discovery |
 
 Feature modules:
-- Apply `kmp-feature.module-template.yaml`, except `feature:widget` and `feature:xr`, which are Android-only (`platforms: [android]`), and `feature:cinema-catalog`, which has no UI and applies `kmp-library.module-template.yaml`
+- Apply `kmp-feature.module-template.yaml`, except `feature:widget` and `feature:xr`, which are Android-only (`platforms: [android]`)
 - Depend on `core` modules, not on other `feature` modules. The two exceptions are `feature:map-maplibre` and `feature:coverage`, which both build on `feature:map` and `feature:map-terrain`
 - Own their navigation entries and DI registrations
 - Contain platform-specific implementations in `src@android`/`src@jvm`/`src@ios`, and `src@wasmJs` where the module has a web target
@@ -110,6 +109,7 @@ Shared infrastructure used by all features:
 | `core:service` | Mesh service layer |
 | `core:di` | DI utilities |
 | `core:network` | HTTP, MQTT and LAN discovery |
+| `core:cinema-catalog` | The XR cinema rooms release builds download: manifest, per-room plan and verified downloads (no UI) |
 | `core:ble` | Bluetooth LE abstractions |
 | `core:barcode` | QR / barcode scanning (channel-share QR codes); Android library |
 | `core:nfc` | NFC read/write support; Android library |

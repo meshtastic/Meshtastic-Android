@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.feature.cinema.catalog
+package org.meshtastic.core.cinema.catalog
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -99,5 +99,11 @@ class CinemaRoomPlannerTest {
             listOf("old_room.glb", "old_room_ibl.zip", "sar_tent_anchors.json", "sar_tent_ibl.zip.part"),
             cleaned.removals,
         )
+    }
+
+    @Test
+    fun `props and globe files and their part files belong to their room`() {
+        assertEquals("sar_tent", ownerOf("sar_tent_props.glb"))
+        assertEquals("space_cupola", ownerOf("space_cupola_earth_lights.png.part"))
     }
 }
