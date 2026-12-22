@@ -88,6 +88,7 @@ STATUS_BAR_ATTEMPTS=8
 STATUS_BAR_TIMEOUT_S=20
 SYSTEMUI_SERVICE=com.android.systemui/.SystemUIService
 UNREAD_DIVIDER="New messages below"
+SCROLL_BUTTON="Scroll to bottom"
 
 [ -f "$APK" ] || { echo "::error::$APK not built" >&2; exit 1; }
 mkdir -p "$SHOTS" "$RESULTS"
@@ -223,10 +224,11 @@ status_bar_at() {
 # has just restarted can report demo mode and still show the real time, so the clock has to follow the demo commands.
 clean_status_bar() {
   local attempt other shown
-  demo exit
   for attempt in $(seq "$STATUS_BAR_ATTEMPTS"); do
     sleep "$SETTLE_S"
     STATUS_BAR_PID=$(systemui_pid)
+    # Entering again without leaving adds a second wifi icon.
+    demo exit
     demo enter
     demo battery -e level 100 -e plugged false
     demo network -e wifi show -e level 4 -e fully true -e mobile show -e datatype none -e level 4 -e sims 1 -e nosim hide
@@ -314,7 +316,8 @@ open_and_await_map() {
 }
 
 # A thread with unread messages opens at the first of them, behind a "New messages below" divider, and reopens where it
-# was left. Only messages on screen are marked read, so it is scrolled to the end and reopened until the divider is gone.
+# was left. Only messages on screen are marked read, so it is scrolled to the end and reopened until the divider
+# and the button to the end are gone.
 # The TV has no layout dump to look in, and two opens read its thread.
 read_thread() {
   local path=$1 attempt tree
@@ -323,15 +326,15 @@ read_thread() {
     if [ "$IS_TV" = true ]; then
       if [ "$attempt" -gt 2 ]; then return; fi
     else
-      tree=$(layout)
-      # An empty dump says nothing about the divider.
-      if [ -n "$tree" ] && ! grep -qF -- "$UNREAD_DIVIDER" <<<"$tree"; then return; fi
       sh_run input swipe $((width / 2)) $((height * 2 / 3)) $((width / 2)) $((height / 4)) 200
       sleep "$SETTLE_S"
+      tree=$(layout)
+      # An empty dump says nothing about either.
+      if [ -n "$tree" ] && ! grep -qF -e "$UNREAD_DIVIDER" -e "$SCROLL_BUTTON" <<<"$tree"; then return; fi
     fi
     open_link nodes; sleep "$SETTLE_S"
   done
-  log "$path still has unread messages after $READ_ATTEMPTS opens"
+  log "$path is still not read to the end after $READ_ATTEMPTS opens"
 }
 
 # <path> <mode>
