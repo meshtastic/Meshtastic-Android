@@ -335,7 +335,7 @@ private suspend fun CameraPositionState.animateOrLog(what: String, build: () -> 
  * Waits for the map's first camera report. The legacy renderer finishes an animation started before it without moving
  * the camera. Bounded, so a map that never reports is still centered.
  */
-private suspend fun CameraPositionState.awaitFirstReport() {
+internal suspend fun CameraPositionState.awaitFirstReport() {
     withTimeoutOrNull(FIRST_CAMERA_REPORT_TIMEOUT) { snapshotFlow { position }.first { it != UNREPORTED_CAMERA } }
 }
 
