@@ -77,7 +77,7 @@ import org.meshtastic.feature.xr.table.groundAt
  * coordinate at its zoom with buildings on, then calls [onFocusPoint].
  */
 @Composable
-fun SpatialTerrainMap(
+internal fun SpatialTerrainMap(
     nodes: List<SpatialNodeSnapshot>,
     waypoints: List<SpatialWaypointSnapshot>,
     imagery: List<TerrainImagery>,
@@ -94,6 +94,7 @@ fun SpatialTerrainMap(
     cards: TableCardSource? = null,
     focusPoint: RooftopFocus? = null,
     onFocusPoint: () -> Unit = {},
+    host: WallScreen? = null,
 ) {
     // Null until the source says it has some, so the chip is only offered when it does something.
     val buildings by
@@ -131,7 +132,7 @@ fun SpatialTerrainMap(
     val demo = remember(context) { debugSwitch(context, "MeshXrCity") || debugSwitch(context, "MeshXrPeaks") }
     DisposableEffect(http) { onDispose { http.close() } }
 
-    val stage = rememberTableStage(session, motion, tipped, stringResource(Res.string.xr_terrain_map), onTable)
+    val stage = rememberTableStage(session, host, motion, tipped, stringResource(Res.string.xr_terrain_map), onTable)
     TerrainEntities(
         stage,
         session,
@@ -150,7 +151,7 @@ fun SpatialTerrainMap(
     NodeEntities(stage, session, ground, nodes, waypoints, lines, motion, buildDispatcher, onLayer = { nodeLayer = it })
     TableFrames(stage, ground, nodeLayer, motion, nodes, demo)
 
-    TableControls(stage, session) {
+    TableControls(stage, session, host) {
         MapControls(credits(layer, raised, places)) {
             LayerChips(imagery, layer, onSelect = { layerId = it?.id }) {
                 ToggleChip(stringResource(Res.string.map_offline_terrain_contours), contoursShown) {

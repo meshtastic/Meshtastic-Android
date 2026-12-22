@@ -48,8 +48,8 @@ class CinemaRoomKindTest {
     }
 
     @Test
-    fun `only the ham shack and castles roll their boards up`() {
-        assertTrue(cinemaRoomKind("ham_shack").scrollBoards)
+    fun `only the castles roll their boards up as apple's castle tower`() {
+        assertFalse(cinemaRoomKind("ham_shack").scrollBoards)
         assertTrue(cinemaRoomKind("castle_tower-pink").scrollBoards)
         assertFalse(cinemaRoomKind("lighthouse").scrollBoards)
         assertFalse(cinemaRoomKind("fire_lookout").scrollBoards)

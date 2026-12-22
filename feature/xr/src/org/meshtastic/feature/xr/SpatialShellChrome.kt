@@ -46,19 +46,23 @@ import org.meshtastic.core.ui.icon.Map
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.OpenInFull
 
-/** The orbiter under the main panel in Full Space: back to Home Space, and the terrain map. */
+/** [controls] in the orbiter under the main panel in Full Space. */
 @Composable
-internal fun FullSpaceOrbiter(onToggleMap: () -> Unit, extra: @Composable () -> Unit) {
+internal fun FullSpaceOrbiter(controls: @Composable () -> Unit) {
     // The main panel keeps its Home Space size; sizing it resizes the window and recreates the activity.
-    Orbiter(position = OrbiterPosition.BottomCenter()) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SpaceToggle(inFullSpace = true)
-            // XrTargetSize: Android XR's pointer target, above Material's 48dp.
-            FilledTonalIconButton(onClick = onToggleMap, modifier = Modifier.size(XrTargetSize)) {
-                Icon(MeshtasticIcons.Map, contentDescription = stringResource(Res.string.xr_terrain_map))
-            }
-            extra()
+    Orbiter(position = OrbiterPosition.BottomCenter()) { controls() }
+}
+
+/** The Full Space controls: back to Home Space, the terrain map, then [extra]. */
+@Composable
+internal fun FullSpaceControls(onToggleMap: () -> Unit, extra: @Composable () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SpaceToggle(inFullSpace = true)
+        // XrTargetSize: Android XR's pointer target, above Material's 48dp.
+        FilledTonalIconButton(onClick = onToggleMap, modifier = Modifier.size(XrTargetSize)) {
+            Icon(MeshtasticIcons.Map, contentDescription = stringResource(Res.string.xr_terrain_map))
         }
+        extra()
     }
 }
 

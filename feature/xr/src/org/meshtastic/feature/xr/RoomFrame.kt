@@ -19,7 +19,9 @@ package org.meshtastic.feature.xr
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -45,27 +47,18 @@ import org.meshtastic.feature.xr.scene.releaseEntity
 import org.meshtastic.feature.xr.scene.scenePose
 import org.meshtastic.feature.xr.scene.toQuat
 import org.meshtastic.feature.xr.scene.toVec3
-import java.util.WeakHashMap
-
-private val frames = WeakHashMap<Session, Entity>()
 
 /**
- * The entity the cinema room and its content hang from in room coordinates: seat on the floor at its origin, +Y up, -Z
- * toward the screen. [rememberRoomFrame] stands it under the user's head when a room is applied.
+ * The one entity the cinema room and its content hang from in room coordinates: seat on the floor at its origin, +Y up,
+ * -Z toward the screen. [pose] is where it stands in the activity space, under the user's head since the room applied.
  */
-internal fun roomFrame(session: Session): Entity = frames[session]?.takeUnless { it.isDisposed }
-    ?: Entity.create(
-        session,
-        ROOM_FRAME,
-        envInActivity(session, SEATED_EYE_HEIGHT).toPose(),
-        activitySpace(session),
-    )
-        .also { frames[session] = it }
+@Stable internal class RoomFrame(val session: Session, val entity: Entity, val pose: MutableState<RigidPose>)
 
-/** Releases [session]'s room frame and everything hanging from it, when the scope that shows rooms goes. */
-internal fun releaseRoomFrame(session: Session) {
-    frames.remove(session)?.let(::releaseEntity)
-}
+private var shownFrame: RoomFrame? = null
+
+/** The shown room frame's entity for callers not yet handed a [RoomFrame]; the activity space when there is none. */
+internal fun roomFrame(session: Session): Entity =
+    shownFrame?.takeIf { it.session == session && !it.entity.isDisposed }?.entity ?: activitySpace(session)
 
 /** The room frame's pose in the activity space now, for a room rendered from [eyeHeight] above its floor. */
 internal fun envInActivity(session: Session, eyeHeight: Float, head: Pose? = headInPerception(session)): RigidPose {
@@ -105,13 +98,42 @@ private fun activitySpace(session: Session) = session.scene.activitySpace
 private fun RigidPose.toPose(): Pose = scenePose(position, rotation)
 
 /**
- * Stands the room frame under the user's head each time [appliedRoom] or [recenter] changes, and keeps it fixed in the
- * world when the activity space's origin moves; gives back its pose in the activity space for content placed there
- * directly.
+ * The session's one [RoomFrame], released with the caller; in [fullSpace] it asks for head tracking. It stands under
+ * the user's head each time [appliedRoom] changes or the system or a debug hook recenters while a room is up, and stays
+ * fixed in the world when the activity space's origin moves.
  */
 @Composable
-internal fun rememberRoomFrame(session: Session, appliedRoom: CinemaRoom?, recenter: Int = 0): State<RigidPose> {
+internal fun rememberRoomFrame(session: Session, appliedRoom: CinemaRoom?, fullSpace: Boolean): RoomFrame {
+    val spaceChanges = remember(session) { mutableIntStateOf(0) }
+    // A grant re-arms the tracked-pose watch, which turns tracking on and re-seats on its first pose.
+    val grants = remember(session) { mutableIntStateOf(0) }
+    if (fullSpace) HeadTrackingRequest { grants.intValue++ }
+    val debugRecenters by XrDebugHooks.recenters.collectAsState()
+    DisposableEffect(session, appliedRoom) {
+        if (appliedRoom != null) session.scene.setSpaceChangedListener(mainExecutor) { spaceChanges.intValue++ }
+        onDispose { if (appliedRoom != null) session.scene.clearSpaceChangedListener() }
+    }
     val env = remember(session) { mutableStateOf(envInActivity(session, SEATED_EYE_HEIGHT)) }
+    val frame =
+        remember(session) {
+            val entity = Entity.create(session, ROOM_FRAME, env.value.toPose(), activitySpace(session))
+            RoomFrame(session, entity, env)
+        }
+    DisposableEffect(frame) {
+        shownFrame = frame
+        onDispose {
+            if (shownFrame === frame) shownFrame = null
+            releaseEntity(frame.entity)
+        }
+    }
+    SeatFrame(frame, appliedRoom, spaceChanges.intValue + debugRecenters, grants.intValue)
+    return frame
+}
+
+@Composable
+private fun SeatFrame(frame: RoomFrame, appliedRoom: CinemaRoom?, recenter: Int, grants: Int) {
+    val session = frame.session
+    val env = frame.pose
     val eyeHeight by
         produceState(SEATED_EYE_HEIGHT, appliedRoom) {
             value = appliedRoom?.let { roomAnchors(it) }?.eyeHeight ?: SEATED_EYE_HEIGHT
@@ -119,13 +141,13 @@ internal fun rememberRoomFrame(session: Session, appliedRoom: CinemaRoom?, recen
     val placedTracked = remember(session, appliedRoom) { mutableStateOf(false) }
     val fallbacks = remember(session, appliedRoom) { mutableIntStateOf(0) }
     val trackedSamples =
-        rememberTrackedSamples(session, appliedRoom) { fallbacks.intValue.takeUnless { placedTracked.value } }
+        rememberTrackedSamples(session, appliedRoom, grants) { fallbacks.intValue.takeUnless { placedTracked.value } }
     DisposableEffect(session, appliedRoom, eyeHeight, recenter, trackedSamples) {
         val activity = session.scene.activitySpace
         val perception = session.scene.perceptionSpace
         fun place(pose: RigidPose, cause: String) {
             env.value = pose
-            roomFrame(session).setPose(pose.toPose())
+            frame.entity.setPose(pose.toPose())
             roomLog.i { "Room frame on $cause: room ${appliedRoom?.name}, eye $eyeHeight" }
         }
         if (appliedRoom != null) trackHead(session)
@@ -143,18 +165,23 @@ internal fun rememberRoomFrame(session: Session, appliedRoom: CinemaRoom?, recen
         activity.addOriginChangedListener(mainExecutor, moved)
         onDispose { activity.removeOriginChangedListener(moved) }
     }
-    return env
 }
 
 /**
  * Counts each time head tracking is live while [pendingSeat] names a fallback seat still waiting for a tracked one
- * (null once a tracked pose was placed); stays 0 when tracking is refused or unsupported.
+ * (null once a tracked pose was placed), re-armed by each head tracking [grants]; stays 0 while tracking is refused or
+ * unsupported.
  */
 @Composable
-private fun rememberTrackedSamples(session: Session, appliedRoom: CinemaRoom?, pendingSeat: () -> Int?): Int {
+private fun rememberTrackedSamples(
+    session: Session,
+    appliedRoom: CinemaRoom?,
+    grants: Int,
+    pendingSeat: () -> Int?,
+): Int {
     val pending by rememberUpdatedState(pendingSeat)
     val samples = remember(session, appliedRoom) { mutableIntStateOf(0) }
-    LaunchedEffect(session, appliedRoom) {
+    LaunchedEffect(session, appliedRoom, grants) {
         if (appliedRoom == null) return@LaunchedEffect
         trackHead(session)
         if (session.config.deviceTracking == DeviceTrackingMode.DISABLED) return@LaunchedEffect

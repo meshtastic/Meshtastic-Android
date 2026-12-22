@@ -19,6 +19,9 @@ package org.meshtastic.feature.xr.scene
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import androidx.activity.OnBackPressedDispatcherOwner
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.activity.setViewTreeOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionContext
 import androidx.compose.runtime.remember
@@ -26,8 +29,14 @@ import androidx.compose.runtime.rememberCompositionContext
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.navigationevent.NavigationEventDispatcherOwner
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import androidx.navigationevent.setViewTreeNavigationEventDispatcherOwner
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.compose.LocalSavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
@@ -100,14 +109,18 @@ internal val mainExecutor: Executor by lazy {
 }
 
 /**
- * Makes the [ComposeView]s that panels outside the activity's own view tree draw with. Such a view finds neither the
- * lifecycle nor the saved state by itself, and Compose will not start without them; it borrows the caller's
- * composition, so the app's theme reaches it.
+ * Makes the [ComposeView]s that panels outside the activity's own view tree draw with. Such a view finds none of the
+ * activity's view-tree owners by itself, and the app's screens read them through their own view: it gets the caller's
+ * lifecycle, saved state, view model store and back and navigation-event dispatchers, and borrows the caller's
+ * composition for its locals.
  */
 internal class PanelViews(
     private val context: Context,
     private val lifecycle: LifecycleOwner,
     private val savedState: SavedStateRegistryOwner,
+    private val viewModels: ViewModelStoreOwner?,
+    private val back: OnBackPressedDispatcherOwner?,
+    private val navigationEvents: NavigationEventDispatcherOwner?,
     private val composition: CompositionContext,
 ) {
     /** The context's density, for sizing panels in dp. */
@@ -118,6 +131,9 @@ internal class PanelViews(
     fun create(content: @Composable () -> Unit): ComposeView = ComposeView(context).apply {
         setViewTreeLifecycleOwner(lifecycle)
         setViewTreeSavedStateRegistryOwner(savedState)
+        viewModels?.let { setViewTreeViewModelStoreOwner(it) }
+        back?.let { setViewTreeOnBackPressedDispatcherOwner(it) }
+        navigationEvents?.let { setViewTreeNavigationEventDispatcherOwner(it) }
         setParentCompositionContext(composition)
         setContent(content)
     }
@@ -129,8 +145,11 @@ internal fun rememberPanelViews(): PanelViews {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current
     val savedState = LocalSavedStateRegistryOwner.current
+    val viewModels = LocalViewModelStoreOwner.current
+    val back = LocalOnBackPressedDispatcherOwner.current
+    val navigationEvents = LocalNavigationEventDispatcherOwner.current
     val composition = rememberCompositionContext()
-    return remember(context, lifecycle, savedState, composition) {
-        PanelViews(context, lifecycle, savedState, composition)
+    return remember(context, lifecycle, savedState, viewModels, back, navigationEvents, composition) {
+        PanelViews(context, lifecycle, savedState, viewModels, back, navigationEvents, composition)
     }
 }

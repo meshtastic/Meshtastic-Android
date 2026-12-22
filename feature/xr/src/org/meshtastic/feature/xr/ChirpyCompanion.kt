@@ -53,22 +53,26 @@ import java.util.function.Consumer
 import kotlin.random.Random
 
 /**
- * Chirpy stands past the main panel's lower left corner in Full Space, idles, waves when Full Space opens, and reacts
- * to mesh events with his face and body clips. With animations removed only his expression changes.
+ * Chirpy stands past the lower left corner of [host], or of the main panel without one, in Full Space, idles, waves
+ * when Full Space opens, and reacts to mesh events with his face and body clips. With animations removed only his
+ * expression changes.
  */
 @Composable
-internal fun ChirpyCompanion(unreadMessages: UnreadMessages?) {
+internal fun ChirpyCompanion(unreadMessages: UnreadMessages?, host: WallScreen? = null) {
     val session = LocalSession.current ?: return
     val unread by rememberUpdatedState(unreadMessages)
-    LaunchedEffect(session) {
+    LaunchedEffect(session, host) {
         val model = loadChirpy(session) ?: return@LaunchedEffect
         var entity: GltfModelEntity? = null
         var director: ChirpyDirector? = null
         try {
-            val panel = session.scene.mainPanelEntity
-            val perch = chirpyPerch(panel.size.width, panel.size.height)
+            val panel = host?.panel ?: session.scene.mainPanelEntity
+            // The panel on a room's screen is scaled to its anchor.
+            val scale = host?.panel?.getScale() ?: 1f
+            val perch = chirpyPerch(panel.size.width, panel.size.height, scale)
             val pose = Pose(Vector3(perch.x, perch.y, perch.z), Quaternion.fromEulerAngles(0f, CHIRPY_TURN_DEGREES, 0f))
             val placed = GltfModelEntity.create(session, model, pose, panel).also { entity = it }
+            placed.setScale(1f / scale)
             val motion = ValueAnimator.areAnimatorsEnabled()
             val cues = ChirpyDirector(placed, motion).also { director = it }
             val waved = chirpyClip(ChirpyEvent.FullSpaceOpened, cues.names)?.let(cues::play) == true

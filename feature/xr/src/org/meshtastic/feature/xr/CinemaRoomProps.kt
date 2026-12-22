@@ -18,7 +18,6 @@ package org.meshtastic.feature.xr
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.xr.runtime.Session
 import androidx.xr.runtime.math.Pose
 import androidx.xr.scenecore.GltfModelEntity
 import co.touchlab.kermit.Logger
@@ -31,10 +30,10 @@ import java.io.IOException
 /** The `<room>_props.glb` beside [room]'s geometry, or null when the room has none. */
 internal fun roomProps(room: CinemaRoom): File? = CinemaRoomFiles.props(room).takeIf { it.isFile }
 
-/** Shows [room]'s animated props in the room frame, looping unless the system removes animations. */
+/** Shows [room]'s animated props in the room [frame], looping unless the system removes animations. */
 @Composable
-internal fun CinemaRoomProps(session: Session, room: CinemaRoom?) {
-    LaunchedEffect(session, room) {
+internal fun CinemaRoomProps(frame: RoomFrame, room: CinemaRoom?) {
+    LaunchedEffect(frame, room) {
         val file = room?.let(::roomProps) ?: return@LaunchedEffect
         val bytes =
             try {
@@ -43,8 +42,8 @@ internal fun CinemaRoomProps(session: Session, room: CinemaRoom?) {
                 Logger.w(e) { "Cinema room props unreadable" }
                 return@LaunchedEffect
             }
-        showGltfUntilCancelled(session, bytes, file.name) { model ->
-            GltfModelEntity.create(session, model, Pose.Identity, roomFrame(session)).also(::loopAnimations)
+        showGltfUntilCancelled(frame.session, bytes, file.name) { model ->
+            GltfModelEntity.create(frame.session, model, Pose.Identity, frame.entity).also(::loopAnimations)
         }
     }
 }

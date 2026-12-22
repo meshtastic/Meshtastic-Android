@@ -24,7 +24,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.xr.runtime.Session
 import co.touchlab.kermit.Logger
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -57,7 +56,7 @@ import org.meshtastic.feature.xr.scene.scenePose
  * extruded from its footprints on the ground the 3D map reads. Nothing shows without a basemap with buildings.
  */
 @Composable
-internal fun RooftopRoom(session: Session, skyDeck: Boolean, terrain: RoomTerrain) {
+internal fun RooftopRoom(frame: RoomFrame, skyDeck: Boolean, terrain: RoomTerrain) {
     val xr = rememberXrAccessors()
     val rooms = xr.rooftopRooms
     val source by xr.rooftopFeed.source.collectAsStateWithLifecycle()
@@ -81,7 +80,7 @@ internal fun RooftopRoom(session: Session, skyDeck: Boolean, terrain: RoomTerrai
     val (site, glb) = city ?: return
     // The room's front faces a sky deck's way out; turned about +y, a bearing f east of north lands on -z.
     val turn = Quat.aroundY(((site.facing ?: 0.0) * DEG).toFloat())
-    RoomModel(session, glb, "city", scenePose(Vec3(0f, CinemaAnchors.SEATED_EYE_HEIGHT, 0f), turn))
+    RoomModel(frame, glb, "city", scenePose(Vec3(0f, CinemaAnchors.SEATED_EYE_HEIGHT, 0f), turn))
 }
 
 /** Show Rooftop on the rooftop, Show Tower on the sky deck: opens the 3D map on the building. */

@@ -39,19 +39,23 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 
 /** Full Space: the orbiter below the main panel, then the scenes around it. */
 @Composable
-internal fun SpatialFullSpace(inputs: SpatialShellInputs, state: FullSpaceState) {
+internal fun SpatialFullSpace(inputs: SpatialShellInputs, state: FullSpaceState, frame: RoomFrame?) {
     val handTracking = rememberHandTrackingPermission()
     XrDebugFullSpace(state)
-    FullSpaceOrbiter(onToggleMap = { state.mapShown = !state.mapShown }) {
-        OpenMapPanelButton()
-        CinemaButton { state.pickerShown = true }
-        CinemaRoomControls(state.rooms.getOrNull(state.roomIndex))
-        if (state.rooms.getOrNull(state.roomIndex) != null) LeaveRoomButton { state.roomIndex = NO_ROOM }
-        if (inputs.showcase != null) ShowcaseButton { state.showcaseShown = !state.showcaseShown }
-        PassthroughButton(showcaseOpen = state.showcaseShown)
-        HandTrackingNotice(handTracking)
+    val controls: @Composable () -> Unit = {
+        FullSpaceControls(onToggleMap = { state.mapShown = !state.mapShown }) {
+            OpenMapPanelButton()
+            CinemaButton { state.pickerShown = true }
+            CinemaRoomControls(state.rooms.getOrNull(state.roomIndex))
+            if (state.rooms.getOrNull(state.roomIndex) != null) LeaveRoomButton { state.roomIndex = NO_ROOM }
+            if (inputs.showcase != null) ShowcaseButton { state.showcaseShown = !state.showcaseShown }
+            PassthroughButton(showcaseOpen = state.showcaseShown)
+            HandTrackingNotice(handTracking)
+        }
     }
-    FullSpaceScenes(inputs, state, handTracking)
+    // On a cinema screen the strip under it carries the controls.
+    if (state.screenPanel == null) FullSpaceOrbiter(controls)
+    FullSpaceScenes(inputs, state, frame, handTracking, controls)
     if (state.pickerShown) CinemaRoomPicker(state) { state.pickerShown = false }
 }
 
@@ -87,6 +91,9 @@ internal class FullSpaceState(
 
     /** The cinema room the environment actually shows, its geometry and lighting loaded; null for the system's. */
     var appliedRoom by mutableStateOf<CinemaRoom?>(null)
+
+    /** The main panel while it is on a cinema room's screen; null otherwise. */
+    var screenPanel by mutableStateOf<WallScreen?>(null)
 }
 
 /** Opens or closes the Showcase. */

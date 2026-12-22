@@ -181,4 +181,25 @@ class CinemaOrbitTest {
             assertTrue(pixels.indices.any { it % 4 == 3 && (pixels[it].toInt() and 0xFF) > 100 })
         }
     }
+
+    @Test
+    fun `the night shade is clear under the sun and dark opposite it`() {
+        // Apple's twilight runs from -0.25 to 0.2 of the sun's height: the subsolar point is full day and the
+        // antisolar point full night, which keeps out NIGHT_SHADE of the light, 0.85 * 255 = 216.
+        val width = 256
+        val height = width / 2
+        for (side in CinemaEarthSide.entries) {
+            val pixels = CinemaGlobe.nightShade(side, width)
+            val sun = CinemaOrbit.sunDirection(side)
+            fun alphaToward(d: Vec3): Int {
+                val latitude = asin(d.y.toDouble()) * 180 / PI
+                val longitude = atan2(-d.z.toDouble(), d.x.toDouble()) * 180 / PI
+                val x = minOf(((longitude + 180) / 360 * width).toInt(), width - 1)
+                val y = minOf(((90 - latitude) / 180 * height).toInt(), height - 1)
+                return pixels[(y * width + x) * 4 + 3].toInt() and 0xFF
+            }
+            assertEquals(0, alphaToward(sun))
+            assertEquals(216, alphaToward(-sun))
+        }
+    }
 }

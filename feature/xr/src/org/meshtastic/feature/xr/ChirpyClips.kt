@@ -29,13 +29,14 @@ internal fun chirpyClip(event: ChirpyEvent, available: Collection<String>): Stri
 /**
  * Where Chirpy's feet stand in the main panel's space: past its left edge by [CHIRPY_CLEARANCE_M], level with its
  * bottom edge. A room's screen anchor keeps that edge in sight of the seat, so a sill or railing below it never hides
- * him.
+ * him. He keeps his real size on a panel scaled by [panelScale], so his clearance keeps its real size too.
  */
-internal fun chirpyPerch(panelWidthMeters: Float, panelHeightMeters: Float): ChirpyPerch = ChirpyPerch(
-    x = -(panelWidthMeters / 2f + CHIRPY_CLEARANCE_M),
-    y = -panelHeightMeters / 2f,
-    z = CHIRPY_FORWARD_M,
-)
+internal fun chirpyPerch(panelWidthMeters: Float, panelHeightMeters: Float, panelScale: Float = 1f): ChirpyPerch =
+    ChirpyPerch(
+        x = -(panelWidthMeters / 2f + CHIRPY_CLEARANCE_M / panelScale),
+        y = -panelHeightMeters / 2f,
+        z = CHIRPY_FORWARD_M / panelScale,
+    )
 
 /** A position in meters. */
 internal data class ChirpyPerch(val x: Float, val y: Float, val z: Float)

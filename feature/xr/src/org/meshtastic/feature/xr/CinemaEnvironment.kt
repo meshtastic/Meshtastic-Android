@@ -64,22 +64,23 @@ internal fun CinemaButton(onClick: () -> Unit) {
 }
 
 /**
- * Shows [room] while [fullSpace]: its glb as a model in the room frame, and its IBL as the environment's sky and
+ * Shows [room] while [fullSpace]: its glb as a model in the room [frame], and its IBL as the environment's sky and
  * lighting. Null, or Home Space, where app environments do not apply, restores the system's. [onApply] is told the room
  * once its model is up, and null when it goes.
  */
 @Composable
 internal fun CinemaEnvironment(
-    session: Session,
+    frame: RoomFrame,
     room: CinemaRoom?,
     fullSpace: Boolean,
     onApply: (CinemaRoom?) -> Unit = {},
 ) {
+    val session = frame.session
     val applied by rememberUpdatedState(onApply)
     // The environment holds its lighting natively and an asset closed under it can abort the process, so a room's
     // lighting stays loaded for the session once shown.
     val lit = remember(session) { mutableMapOf<CinemaRoom, SpatialEnvironmentPreference>() }
-    LaunchedEffect(session, room, fullSpace) {
+    LaunchedEffect(frame, room, fullSpace) {
         val environment = session.scene.spatialEnvironment
         val shown = room?.takeIf { fullSpace }
         environment.preferredSpatialEnvironment = shown?.let {
@@ -87,14 +88,11 @@ internal fun CinemaEnvironment(
         }
         val model = shown?.let { loadRoomModel(session, it) } ?: return@LaunchedEffect
         holdGltfUntilCancelled(model, onShown = { applied(if (it != null) shown else null) }) {
-            GltfModelEntity.create(session, it, Pose.Identity, roomFrame(session)).also(::loopAnimations)
+            GltfModelEntity.create(session, it, Pose.Identity, frame.entity).also(::loopAnimations)
         }
     }
     DisposableEffect(session) {
-        onDispose {
-            session.scene.spatialEnvironment.preferredSpatialEnvironment = null
-            releaseRoomFrame(session)
-        }
+        onDispose { session.scene.spatialEnvironment.preferredSpatialEnvironment = null }
     }
 }
 

@@ -18,6 +18,7 @@ package org.meshtastic.feature.xr
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -28,7 +29,8 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.xr.runtime.Session
+import androidx.compose.ui.unit.dp
+import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors
 import org.meshtastic.feature.map.terrain.cinema.LookoutCardPlacement
 import org.meshtastic.feature.map.terrain.cinema.LookoutMarkerGrouping
@@ -75,10 +77,10 @@ internal suspend fun lookoutSightings(
         .sortedBy { it.distance }
 }
 
-/** A marker over each group of nodes in view: their short names on a panel in the node's direction. */
+/** A marker over each group of nodes in view, in the nearest node's direction: its short name and the group's size. */
 @Composable
 internal fun LookoutMarkers(
-    session: Session,
+    frame: RoomFrame,
     ground: LookoutGround,
     nodes: List<SpatialNodeSnapshot>,
     terrain: RoomTerrain,
@@ -103,29 +105,47 @@ internal fun LookoutMarkers(
         // Turned about +y to face the seat, as the model stand is.
         val facing = Quat.aroundY(atan2(-position.x, -position.z))
         key(first.node.id) {
-            RoomPanel(session, "marker ${first.node.id}", scenePose(position, facing), width, width / 2) {
-                LookoutMarkerLabel(marker.members.map { sightings[it].node.shortName })
+            RoomPanel(
+                frame,
+                "marker ${first.node.id}",
+                scenePose(position, facing),
+                width,
+                width / 2,
+                dpPerMeter = MARKER_WIDTH_DP / width,
+            ) {
+                LookoutMarkerLabel(first.node.markerName(), marker.members.size)
             }
         }
     }
 }
 
+/** The node's short name, or for a node without one firmware's default: the end of its id. */
+private fun SpatialNodeSnapshot.markerName(): String = shortName.ifBlank {
+    NodeAddress.numToDefaultId(id.toInt()).takeLast(DEFAULT_NAME_LENGTH)
+}
+
 @Composable
-private fun LookoutMarkerLabel(names: List<String>) {
+private fun LookoutMarkerLabel(name: String, count: Int) {
     Surface(Modifier.fillMaxSize(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
         Box(contentAlignment = Alignment.Center) {
-            Text(
-                names.joinToString(" "),
-                style = MaterialTheme.typography.displaySmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Text(name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (count > 1) {
+                Text(
+                    "$count",
+                    Modifier.align(Alignment.TopEnd).padding(horizontal = 8.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
         }
     }
 }
 
-// Past the rooms' 1.5 m clear zone and in front of the walls: a panel behind room geometry is hidden.
-private const val MARKER_DISTANCE = 1.8f
+// Outside the windows, as apple's markers are, so the panels on the walls stand in front of them.
+private const val MARKER_DISTANCE = 6f
+
+// Apple's marker is 112 points across whatever its distance.
+private const val MARKER_WIDTH_DP = 112f
+private const val DEFAULT_NAME_LENGTH = 4
 
 /** A node seen from the lookout: its place in the view and its distance. */
 internal data class LookoutSighting(val node: SpatialNodeSnapshot, val point: ViewPoint, val distance: Double)

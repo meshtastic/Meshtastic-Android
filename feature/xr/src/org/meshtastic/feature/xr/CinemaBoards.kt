@@ -23,8 +23,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.xr.compose.platform.LocalSession
-import androidx.xr.runtime.Session
 import kotlinx.coroutines.flow.emptyFlow
 import org.meshtastic.core.ui.board.BoardsSnapshot
 import org.meshtastic.core.ui.board.NodeTrackerBoard
@@ -42,9 +40,8 @@ import org.meshtastic.feature.xr.scene.scenePose
  * calls [onNodeClick].
  */
 @Composable
-internal fun CinemaBoards(room: CinemaRoom?, focusNodeNum: Int?, onNodeClick: ((Int) -> Unit)?) {
-    val session = LocalSession.current
-    if (session == null || room == null || cinemaRoomKind(room.name) in SCROLL_ROOMS) return
+internal fun CinemaBoards(frame: RoomFrame, room: CinemaRoom?, focusNodeNum: Int?, onNodeClick: ((Int) -> Unit)?) {
+    if (room == null || cinemaRoomKind(room.name).scrollBoards) return
     val anchors by
         produceState<CinemaAnchors?>(null, room) {
             value = null
@@ -52,7 +49,7 @@ internal fun CinemaBoards(room: CinemaRoom?, focusNodeNum: Int?, onNodeClick: ((
         }
     val shown = rememberBoardsShown(focusNodeNum) ?: return
     wallBoardPoses(anchors).forEach { (board, pose) ->
-        BoardPanel(session, board, pose) { WallBoardBody(board, shown, onNodeClick) }
+        BoardPanel(frame, board, pose) { WallBoardBody(board, shown, onNodeClick) }
     }
 }
 
@@ -91,11 +88,9 @@ private fun WallBoardBody(board: WallBoard, data: BoardsSnapshot, onNodeClick: (
     }
 }
 
-private val SCROLL_ROOMS = setOf(CinemaRoomKind.HAM_SHACK, CinemaRoomKind.CASTLE)
-
 /** [content] on a panel the size of [pose]'s board, standing on it in the activity space. */
 @Composable
-private fun BoardPanel(session: Session, board: WallBoard, pose: CinemaBoardPose, content: @Composable () -> Unit) {
+private fun BoardPanel(frame: RoomFrame, board: WallBoard, pose: CinemaBoardPose, content: @Composable () -> Unit) {
     val at = remember(pose) { scenePose(pose.position, pose.orientation) }
-    RoomPanel(session, board.name, at, pose.width, pose.height, content = content)
+    RoomPanel(frame, board.name, at, pose.width, pose.height, content = content)
 }

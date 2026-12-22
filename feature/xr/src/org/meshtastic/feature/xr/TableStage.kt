@@ -38,6 +38,7 @@ import androidx.xr.scenecore.InteractableComponent
 import androidx.xr.scenecore.KhronosUnlitMaterial
 import androidx.xr.scenecore.MeshEntity
 import androidx.xr.scenecore.MeshSubsetTopology
+import androidx.xr.scenecore.PanelEntity
 import androidx.xr.scenecore.Space
 import androidx.xr.scenecore.VertexAttribute
 import androidx.xr.scenecore.VertexAttributeType
@@ -161,6 +162,7 @@ internal class TableStage(
 @Composable
 internal fun rememberTableStage(
     session: Session,
+    host: WallScreen?,
     motion: SpatialWheelMotion,
     tipped: Boolean,
     description: String,
@@ -169,13 +171,14 @@ internal fun rememberTableStage(
     var stage by remember { mutableStateOf<TableStage?>(null) }
     val report by rememberUpdatedState(onTable)
     // The wheel's input callbacks and its per-frame steps share one state, so both run on the main thread.
-    LaunchedEffect(session, tipped) {
+    LaunchedEffect(session, tipped, host) {
         // Before any entity: a cancel while this suspends would leave them in the scene with nothing to dispose them.
         val material = KhronosUnlitMaterial.create(session, AlphaMode.OPAQUE)
         material.setBaseColorFactor(Vector4(1f, 1f, 1f, 1f))
         val handle = createMesh(session, handleMeshData(TABLE_DISK_RADIUS))
         val grab = TableGrab()
-        val root = createRoot(session, tipped, handle, material, mainExecutor, grab)
+        val panel = host?.panel ?: session.scene.mainPanelEntity
+        val root = createRoot(session, panel, tipped, handle, material, mainExecutor, grab)
         root.entity.contentDescription = description
         val wheel = Entity.create(session, "wheel", Pose(Vector3.Zero, yawRotation(motion.shown)), root.entity)
         val plate = createPlate(session, root.entity, PlateSpec(TABLE_DISK_RADIUS, material, motion), mainExecutor)
@@ -210,13 +213,13 @@ internal fun destroy(entities: List<Entity>, meshes: List<CustomMesh>) {
  */
 private fun createRoot(
     session: Session,
+    panel: PanelEntity,
     tipped: Boolean,
     handle: CustomMesh,
     material: KhronosUnlitMaterial,
     executor: Executor,
     grab: TableGrab,
 ): Root {
-    val panel = session.scene.mainPanelEntity
     val size = panel.size
     val scale = panel.getScale(Space.ACTIVITY)
     val fit = SpatialVolumeFit(TABLE_VOLUME_METERS, TABLE_VOLUME_METERS, TABLE_DISK_RADIUS)

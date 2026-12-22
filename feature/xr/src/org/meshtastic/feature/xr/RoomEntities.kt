@@ -19,8 +19,10 @@ package org.meshtastic.feature.xr
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.xr.runtime.Session
+import androidx.compose.runtime.setValue
 import androidx.xr.runtime.math.IntSize2d
 import androidx.xr.runtime.math.Pose
 import androidx.xr.scenecore.GltfModelEntity
@@ -31,21 +33,21 @@ import org.meshtastic.feature.xr.scene.rememberPanelViews
 import org.meshtastic.feature.xr.scene.showGltfUntilCancelled
 import kotlin.math.roundToInt
 
-/** [glb] shown in the cinema room frame at [pose] while composed; [glb] null shows nothing. */
+/** [glb] shown in the room [frame] at [pose] while composed; [glb] null shows nothing. */
 @Composable
-internal fun RoomModel(session: Session, glb: ByteArray?, name: String, pose: Pose = Pose.Identity) {
-    LaunchedEffect(session, glb, pose) {
+internal fun RoomModel(frame: RoomFrame, glb: ByteArray?, name: String, pose: Pose = Pose.Identity) {
+    LaunchedEffect(frame, glb, pose) {
         val bytes = glb ?: return@LaunchedEffect
-        showGltfUntilCancelled(session, bytes, name) {
-            GltfModelEntity.create(session, it, pose, roomFrame(session))
+        showGltfUntilCancelled(frame.session, bytes, name) {
+            GltfModelEntity.create(frame.session, it, pose, frame.entity)
         }
     }
 }
 
-/** [content] on a panel [widthMeters] by [heightMeters] standing at [pose] in the cinema room frame. */
+/** [content] on a panel [widthMeters] by [heightMeters] standing at [pose] in the room [frame]. */
 @Composable
 internal fun RoomPanel(
-    session: Session,
+    frame: RoomFrame,
     name: String,
     pose: Pose,
     widthMeters: Float,
@@ -55,7 +57,11 @@ internal fun RoomPanel(
 ) {
     val views = rememberPanelViews()
     val shown by rememberUpdatedState(content)
-    LaunchedEffect(session, name, pose, widthMeters, heightMeters) {
+    val at by rememberUpdatedState(pose)
+    var made by remember { mutableStateOf<PanelEntity?>(null) }
+    // A new pose moves the panel; only a new size or name makes another.
+    LaunchedEffect(made, pose) { made?.setPose(pose) }
+    LaunchedEffect(frame, name, widthMeters, heightMeters) {
         val density = views.density
         val pixels =
             IntSize2d(
@@ -63,11 +69,13 @@ internal fun RoomPanel(
                 (heightMeters * dpPerMeter * density).roundToInt(),
             )
         val view = views.create { shown() }
-        val panel = PanelEntity.create(session, view, pixels, name, pose, roomFrame(session))
+        val panel = PanelEntity.create(frame.session, view, pixels, name, at, frame.entity)
         panel.setScale(widthMeters / panel.size.width)
+        made = panel
         try {
             awaitCancellation()
         } finally {
+            made = null
             releaseEntity(panel)
         }
     }

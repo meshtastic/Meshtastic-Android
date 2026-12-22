@@ -44,6 +44,12 @@ class ChirpyClipsTest {
     }
 
     @Test
+    fun `Chirpy keeps his clearance on a panel shrunk onto a room's screen`() {
+        // A 1.0 m panel at half scale: 0.5 m plus 0.12 m of clearance, which is 0.24 m in the panel's own space.
+        assertEquals(-0.74f, chirpyPerch(1.0f, 0.6f, 0.5f).x, 1e-6f)
+    }
+
+    @Test
     fun `Chirpy stands on the panel's bottom edge whatever its height`() {
         // Half the panel's height below its center: the edge the screen anchor keeps clear of the sill.
         assertEquals(-0.3f, chirpyPerch(1.0f, 0.6f).y, 1e-6f)

@@ -40,6 +40,6 @@ internal fun cinemaRoomKind(name: String): CinemaRoomKind = when {
     else -> CinemaRoomKind.PLAIN
 }
 
-/** Whether a room hangs its boards as roll-up scrolls rather than flat panels. */
+/** Whether a room hangs its boards as roll-up scrolls rather than flat panels: the castles alone, as apple's. */
 internal val CinemaRoomKind.scrollBoards: Boolean
-    get() = this == CinemaRoomKind.HAM_SHACK || this == CinemaRoomKind.CASTLE
+    get() = this == CinemaRoomKind.CASTLE

@@ -26,7 +26,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.xr.runtime.Session
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.withContext
 import org.meshtastic.core.common.util.ioDispatcher
@@ -50,11 +49,11 @@ internal fun readOrNull(file: File): String? = try {
 }
 
 /**
- * The ham shack's and castles' boards as roll-up scrolls on [room]'s board anchors, each letting down when the room
- * opens, with [content] on the parchment. A room without anchors hangs none.
+ * The castles' boards as roll-up scrolls on [room]'s board anchors, each letting down when the room opens, with
+ * [content] on the parchment. A room without anchors hangs none.
  */
 @Composable
-internal fun CinemaScrollBoards(session: Session, room: CinemaRoom, content: @Composable (CinemaBoard) -> Unit) {
+internal fun CinemaScrollBoards(frame: RoomFrame, room: CinemaRoom, content: @Composable (CinemaBoard) -> Unit) {
     val anchors by produceState<CinemaAnchors?>(null, room) { value = roomAnchors(room) }
     val placed = anchors ?: return
     SCROLL_BOARDS.forEach { board ->
@@ -63,7 +62,7 @@ internal fun CinemaScrollBoards(session: Session, room: CinemaRoom, content: @Co
             var unrolled by remember(room, board) { mutableStateOf(false) }
             LaunchedEffect(room, board) { unrolled = true }
             RoomPanel(
-                session,
+                frame,
                 "scroll ${board.key}",
                 scenePose(pose.position, pose.orientation),
                 pose.width,
