@@ -17,6 +17,7 @@
 package org.meshtastic.core.model.widget
 
 import kotlinx.datetime.TimeZone
+import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.util.AirQualityIndex
 import org.meshtastic.core.model.util.UnitConversions
@@ -27,10 +28,10 @@ import org.meshtastic.proto.Telemetry
 
 /**
  * The node's newest telemetry: the values from the node DB, which always holds the latest packet of each group, and the
- * time from the newest stored log row that carries the same readings. [history] is newest first, as the log repository
- * returns it; with logging off it is empty and the snapshot has no time.
+ * time from the newest stored log row that carries the same readings. With logging off [log] is empty and the snapshot
+ * has no time.
  */
-fun telemetrySnapshot(node: Node, history: List<Telemetry>): TelemetrySnapshot {
+fun telemetrySnapshot(node: Node, log: TelemetryLog): TelemetrySnapshot {
     val live =
         TelemetrySnapshot(
             environment = node.environmentMetrics.takeIf { node.hasEnvironmentMetrics },
@@ -40,7 +41,7 @@ fun telemetrySnapshot(node: Node, history: List<Telemetry>): TelemetrySnapshot {
 
     // A log row dates a group only when it holds the node DB's values, so a log that has fallen behind (logging
     // turned off, or the row not yet written) never dates newer values with an older time.
-    fun timeOf(group: TelemetryGroup): Int? = history
+    fun timeOf(group: TelemetryGroup): Int? = log.newestRows
         .firstOrNull { group.carriedBy(it) }
         ?.let { row ->
             val logged = TelemetrySnapshot(row.environment_metrics, row.air_quality_metrics, row.power_metrics)
@@ -79,12 +80,48 @@ fun aqiLapse(history: List<Telemetry>, now: Long, timeZone: TimeZone = TimeZone.
 private const val NOWCAST_RECENT_HOURS = 3
 private const val SECONDS_PER_HOUR = 3600L
 
-/** Every reading any of [history]'s rows carries, so a reading the node has stopped sending keeps its tile. */
-fun everReported(history: List<Telemetry>): Set<TelemetryReading> = history
-    .flatMap { row ->
-        TelemetrySnapshot(row.environment_metrics, row.air_quality_metrics, row.power_metrics).reported
+// NowCast averages 12 clock hours; the extra hour covers a render that starts partway through one.
+private const val NOWCAST_LOG_SECONDS = 13 * SECONDS_PER_HOUR
+
+/**
+ * What a render needs of a node's stored telemetry. The log runs to thousands of rows and a widget renders on the main
+ * thread, so [of] walks it once per change, off that thread, and renders read only this.
+ */
+data class TelemetryLog(
+    /** Every reading any row carries, so a reading the node has stopped sending keeps its tile. */
+    val reported: Set<TelemetryReading> = emptySet(),
+    /** The newest row carrying each group, newest first. */
+    val newestRows: List<Telemetry> = emptyList(),
+    /** The PM2.5 rows recent enough to count toward [nowCastAqi]. */
+    val recentPm25: List<Telemetry> = emptyList(),
+) {
+    companion object {
+        /** Sums up [history], which is newest first, for renders at [now] or later. */
+        fun of(history: List<Telemetry>, now: Long = nowSeconds): TelemetryLog = TelemetryLog(
+            reported = everReported(history),
+            newestRows =
+            TelemetryGroup.entries
+                .map { group -> history.indexOfFirst(group.carriedBy) }
+                .filter { it >= 0 }
+                .distinct()
+                .sorted()
+                .map(history::get),
+            recentPm25 =
+            history.filter {
+                it.air_quality_metrics?.pm25_standard != null && it.time >= now - NOWCAST_LOG_SECONDS
+            },
+        )
     }
-    .toSet()
+}
+
+private fun everReported(history: List<Telemetry>): Set<TelemetryReading> {
+    val missing = TelemetryReading.all.toMutableList()
+    history.forEach { row ->
+        val logged = TelemetrySnapshot(row.environment_metrics, row.air_quality_metrics, row.power_metrics)
+        missing.removeAll(logged::hasValue)
+    }
+    return TelemetryReading.all.toSet() - missing.toSet()
+}
 
 /**
  * A reading the Telemetry widget can show, in widget order: meshtastic/design#179's groups, with each group's indexes

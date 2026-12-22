@@ -39,7 +39,7 @@ class TelemetryWidgetStateTest {
         hidden: Set<TelemetryReading> = emptySet(),
         seen: Set<TelemetryReading> = emptySet(),
     ) = assertIs<TelemetryWidgetState.Showing>(
-        telemetryWidgetState(node.num, hidden, seen, inputsOf(node), history, now = NOW),
+        telemetryWidgetState(node.num, hidden, seen, inputsOf(node), TelemetryLog.of(history, NOW), now = NOW),
     )
 
     @Test
@@ -96,7 +96,7 @@ class TelemetryWidgetStateTest {
                     emptySet(),
                     emptySet(),
                     inputsOf(node),
-                    pmHistory(),
+                    TelemetryLog.of(pmHistory(), NOW),
                     now = NOW,
                     showRaw = true,
                 ),
@@ -238,7 +238,7 @@ class TelemetryWidgetStateTest {
             temperature = Float.NaN
             iaq = Int.MIN_VALUE
         }
-        assertEquals(emptySet(), everReported(listOf(row(NOW, environment = logged))))
+        assertEquals(emptySet(), TelemetryLog.of(listOf(row(NOW, environment = logged)), NOW).reported)
     }
 
     @Test
@@ -282,12 +282,12 @@ class TelemetryWidgetStateTest {
     @Test
     fun `an empty node DB shows the last known readings for the same node`() {
         val node = telemetryNode(num = 5, environment = weather)
-        val known = TelemetryLastKnown.of(node, telemetrySnapshot(node, emptyList()))
-        val state = telemetryWidgetState(5, emptySet(), emptySet(), TelemetryWidgetInputs(), emptyList(), known, NOW)
+        val known = TelemetryLastKnown.of(node, telemetrySnapshot(node, TelemetryLog()))
+        val state = telemetryWidgetState(5, emptySet(), emptySet(), TelemetryWidgetInputs(), TelemetryLog(), known, NOW)
         assertEquals(weather, assertIs<TelemetryWidgetState.Showing>(state).snapshot.environment)
         assertEquals(
             TelemetryWidgetState.NodeNotFound,
-            telemetryWidgetState(6, emptySet(), emptySet(), TelemetryWidgetInputs(), emptyList(), known, NOW),
+            telemetryWidgetState(6, emptySet(), emptySet(), TelemetryWidgetInputs(), TelemetryLog(), known, NOW),
         )
     }
 
@@ -296,7 +296,31 @@ class TelemetryWidgetStateTest {
         val other = telemetryNode(num = 2, environment = weather)
         assertEquals(
             TelemetryWidgetState.NodeNotFound,
-            telemetryWidgetState(9, emptySet(), emptySet(), inputsOf(other), emptyList(), now = NOW),
+            telemetryWidgetState(9, emptySet(), emptySet(), inputsOf(other), TelemetryLog(), now = NOW),
         )
+    }
+
+    @Test
+    fun `a long log leaves a render only the rows NowCast counts and the same AQI`() {
+        // A reading a minute, steady enough that NowCast still gives its oldest three hours a say in the AQI.
+        val history =
+            List(5_000) { row(NOW - it * 60L, airQuality = airQuality { pm25_standard = if (it < 9 * 60) 50 else 40 }) }
+        val log = TelemetryLog.of(history, NOW)
+        assertTrue(log.recentPm25.size <= 13 * 60 + 1, "${log.recentPm25.size} rows kept")
+        // Renders up to the next log change read the same summary.
+        listOf(NOW, NOW + 3_599).forEach { now ->
+            assertEquals(nowCastAqi(history, now, TimeZone.UTC), nowCastAqi(log.recentPm25, now, TimeZone.UTC))
+        }
+    }
+
+    @Test
+    fun `only the newest row of a group dates its reading`() {
+        val history =
+            listOf(
+                row(NOW - 60, power = power { ch1_voltage = 5f }),
+                row(NOW - 120, environment = environment { temperature = 19f }),
+                row(NOW - 300, environment = weather),
+            )
+        assertNull(showing(telemetryNode(environment = weather), history).updatedAt)
     }
 }

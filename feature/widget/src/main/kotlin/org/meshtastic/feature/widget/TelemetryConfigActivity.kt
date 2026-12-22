@@ -69,6 +69,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.effectiveLongName
+import org.meshtastic.core.model.widget.TelemetryLog
 import org.meshtastic.core.model.widget.TelemetryReading
 import org.meshtastic.core.model.widget.TelemetryWidgetInputs
 import org.meshtastic.core.model.widget.TelemetryWidgetState
@@ -230,14 +231,14 @@ internal fun TelemetryConfigScreen(
                     },
                 )
             } else {
-                val history by produceState(emptyList(), node.num) { value = dataSource.currentHistory(node.num) }
+                val log by produceState(TelemetryLog(), node.num) { value = dataSource.currentLog(node.num) }
                 val state =
                     telemetryWidgetState(
                         node.num,
                         emptySet(),
                         if (node.num == setup.initialNode?.num) setup.seen else emptySet(),
                         setup.inputs,
-                        history,
+                        log,
                         // Every reading is listed, so one behind an index can still be hidden for when raw shows.
                         showRaw = true,
                     )

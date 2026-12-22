@@ -23,6 +23,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.common.util.TemperatureUnit
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.model.widget.TelemetryLog
 import org.meshtastic.core.model.widget.TelemetryWidgetInputs
 import org.meshtastic.core.model.widget.TelemetryWidgetState
 import org.meshtastic.core.model.widget.telemetryWidgetState
@@ -86,7 +87,7 @@ class TelemetryPlanTest {
         inputs: TelemetryWidgetInputs = inputsOf(node),
         history: List<Telemetry> = emptyList(),
     ) = assertIs<TelemetryWidgetState.Showing>(
-        telemetryWidgetState(node.num, emptySet(), emptySet(), inputs, history, now = NOW),
+        telemetryWidgetState(node.num, emptySet(), emptySet(), inputs, TelemetryLog.of(history, NOW), now = NOW),
     )
 
     @Test
