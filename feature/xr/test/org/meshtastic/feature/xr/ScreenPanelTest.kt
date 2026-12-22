@@ -58,6 +58,17 @@ class ScreenPanelTest {
         assertEquals(0f, strip.position.z, TOLERANCE)
     }
 
+    @Test
+    fun `a strip past a windowsill comes within reach at the same place in view`() {
+        // From the eye at 1.15 m to a strip 1.2 m ahead and 0.9 m below it is a 3-4-5 line 1.5 m long; two thirds of it
+        // is 0.8 m ahead and 0.6 m below, at two thirds the size.
+        val (strip, scale) = inReach(RigidPose(Vec3(0f, 0.25f, -1.2f), Quat.IDENTITY))
+
+        assertEquals(0.55f, strip.position.y, TOLERANCE)
+        assertEquals(-0.8f, strip.position.z, TOLERANCE)
+        assertEquals(2f / 3f, scale, TOLERANCE)
+    }
+
     private companion object {
         const val TOLERANCE = 1e-3f
     }

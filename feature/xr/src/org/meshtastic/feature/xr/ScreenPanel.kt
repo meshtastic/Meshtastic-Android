@@ -42,20 +42,27 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.meshtastic.feature.map.terrain.cinema.CinemaAnchors.Companion.SEATED_EYE_HEIGHT
 import org.meshtastic.feature.map.terrain.cinema.CinemaBoardPose
 import org.meshtastic.feature.map.terrain.spatial.Quat
 import org.meshtastic.feature.map.terrain.spatial.Vec3
+import org.meshtastic.feature.map.terrain.spatial.length
+import org.meshtastic.feature.map.terrain.spatial.minus
+import org.meshtastic.feature.map.terrain.spatial.plus
+import org.meshtastic.feature.map.terrain.spatial.times
 import org.meshtastic.feature.xr.scene.releaseEntity
 import org.meshtastic.feature.xr.scene.rememberPanelViews
 import org.meshtastic.feature.xr.scene.scenePose
 import kotlin.coroutines.resume
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
  * The cinema screen, as apple's: a panel of its own on [screen] in [frame], [SCREEN_DESIGN_WIDTH_DP] wide with the
- * anchor's aspect and uniformly scaled onto it, with [controls] on a strip under it. Once both are drawing, the main
- * panel is switched off and [app], the shell's movable content, moves onto the screen; [onPanel] is told the screen
- * while it holds it. On the way out the content moves back first, then the main panel returns.
+ * anchor's aspect and uniformly scaled onto it, with [controls] on a strip under it, near enough that no sill or
+ * furniture hides it. Once both are drawing, the main panel is switched off and [app], the shell's movable content,
+ * moves onto the screen; [onPanel] is told the screen while it holds it. On the way out the content moves back first,
+ * then the main panel returns.
  */
 @Composable
 internal fun ScreenPanel(
@@ -82,8 +89,8 @@ internal fun ScreenPanel(
         val stripView = views.create { ControlsStrip(strip) }
         val stripSize = pixels(widthDp, STRIP_HEIGHT_DP, density)
         val stripPanel = PanelEntity.create(session, stripView, stripSize, STRIP_NAME, at, frame.entity)
-        stripPanel.setScale(fit)
-        val below = controlsStripCenter(screen, stripPanel.size.height * fit)
+        val (below, nearer) = inReach(controlsStripCenter(screen, stripPanel.size.height * fit))
+        stripPanel.setScale(fit * nearer)
         stripPanel.setPose(scenePose(below.position, below.rotation))
         val main = session.scene.mainPanelEntity
         try {
@@ -148,10 +155,24 @@ internal fun controlsStripCenter(screen: CinemaBoardPose, stripHeight: Float): R
     return roomToActivity(RigidPose(screen.position, screen.orientation), RigidPose(local, Quat.IDENTITY))
 }
 
+/**
+ * [pose] drawn along the seated eye's line of sight to [STRIP_REACH] from the eye, and the scale that keeps its size in
+ * view. One already nearer stays.
+ */
+internal fun inReach(pose: RigidPose): Pair<RigidPose, Float> {
+    val eye = Vec3(0f, SEATED_EYE_HEIGHT, 0f)
+    val sight = pose.position - eye
+    val nearer = min(1f, STRIP_REACH / sight.length())
+    return pose.copy(position = eye + sight * nearer) to nearer
+}
+
 /** Apple's CinemaScreen is 1500 points wide. */
 internal const val SCREEN_DESIGN_WIDTH_DP = 1500f
 internal const val STRIP_GAP = 0.04f
 internal const val STRIP_FORWARD = 0.05f
+
+/** The radius the rooms keep clear around the seat, in meters. */
+internal const val STRIP_REACH = 1f
 private const val STRIP_HEIGHT_DP = 96f
 private const val HAND_BACK_MILLIS = 500L
 private val STRIP_CORNER = 32.dp
