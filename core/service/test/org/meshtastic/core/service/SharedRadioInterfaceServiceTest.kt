@@ -735,21 +735,164 @@ class SharedRadioInterfaceServiceTest {
         val service = service()
         // A firmware update deselects the radio, asks for the refresh, then selects the radio again.
         service.setDeviceAddress(null)
-        service.requestGattCacheInvalidationOnNextConnect()
+        service.requestGattCacheInvalidationOnNextConnect(BLE)
         service.setDeviceAddress(BLE)
         assertEquals(1, links.opened.last().gattRefreshes)
         service.setDeviceAddress(TCP)
         service.setDeviceAddress(BLE)
         assertEquals(0, links.opened.last().gattRefreshes, "one request refreshes one link")
 
-        service.requestGattCacheInvalidationOnNextConnect()
+        service.requestGattCacheInvalidationOnNextConnect(BLE)
         assertEquals(1, links.opened.last().gattRefreshes, "the open Bluetooth link takes it at once")
 
         service.setDeviceAddress(null)
-        service.requestGattCacheInvalidationOnNextConnect()
+        service.requestGattCacheInvalidationOnNextConnect(BLE)
         service.disconnect()
         service.setDeviceAddress(BLE)
         assertEquals(0, links.opened.last().gattRefreshes, "a disconnect drops a pending request")
+    }
+
+    @Test
+    fun `a GATT refresh request carries through parked replacements to the link that connects`() =
+        runTest(testDispatcher) {
+            links.retryEndsBackoff = false
+            val service = service()
+            service.connect()
+            val parked = links.opened.single()
+            assertEquals(0, parked.gattRefreshes)
+
+            // The firmware asks while the radio's link is parked in its first connecting.
+            service.requestGattCacheInvalidationOnNextConnect(BLE)
+            assertEquals(1, parked.gattRefreshes, "the open link takes the request at once")
+
+            bluetoothRepository.setBluetoothEnabled(false)
+            bluetoothRepository.setBluetoothEnabled(true)
+
+            assertTrue(parked.closed)
+            assertEquals(2, links.opened.size)
+            assertEquals(1, links.opened.last().gattRefreshes, "the request carries to the link that replaces it")
+
+            bluetoothRepository.setBluetoothEnabled(false)
+            bluetoothRepository.setBluetoothEnabled(true)
+
+            assertEquals(3, links.opened.size)
+            assertEquals(
+                0,
+                links.opened.last().gattRefreshes,
+                "one request refreshes one link, never a second transfer",
+            )
+        }
+
+    @Test
+    fun `a GATT refresh request stops after its link connects`() = runTest(testDispatcher) {
+        val service = service()
+        service.setDeviceAddress(null)
+        service.requestGattCacheInvalidationOnNextConnect(BLE)
+        service.setDeviceAddress(BLE)
+
+        val connected = links.opened.single()
+        assertEquals(1, connected.gattRefreshes)
+        connected.connection.value = ConnectionState.Connected
+        connected.connection.value = ConnectionState.Failed(MeshtasticException.Transport("refused"))
+
+        service.connect()
+
+        assertTrue(connected.closed)
+        assertEquals(2, links.opened.size)
+        assertEquals(0, links.opened.last().gattRefreshes, "the request does not outlive the connect it armed")
+    }
+
+    @Test
+    fun `selecting another radio ends a request bound to the deselected one`() = runTest(testDispatcher) {
+        val service = service(BLE)
+        service.setDeviceAddress(null)
+        service.requestGattCacheInvalidationOnNextConnect(BLE)
+
+        service.setDeviceAddress(BLE_OTHER)
+
+        assertEquals(0, links.opened.single().gattRefreshes, "another radio's link never takes the request")
+        service.setDeviceAddress(BLE)
+        assertEquals(0, links.opened.last().gattRefreshes, "the request ended with the deselected radio")
+    }
+
+    @Test
+    fun `a stale admission from a replaced link never spends the re-armed request`() = runTest(testDispatcher) {
+        val service = service()
+        service.connect()
+        val first = links.opened.single()
+        service.requestGattCacheInvalidationOnNextConnect(BLE)
+        assertEquals(1, first.gattRefreshes, "the open link takes the request at once")
+
+        val lease = radioOperationLock.acquire(RadioOperation.FirmwareMaintenance)
+        assertTrue(first.closed, "the maintenance flow closes the link inside its first connecting")
+
+        assertNull(first.host.openSession(), "the replaced link's pipeline admits no session")
+
+        radioOperationLock.release(lease)
+        assertEquals(2, links.opened.size)
+        assertEquals(1, links.opened.last().gattRefreshes, "the re-armed request still reaches the replacement")
+    }
+
+    @Test
+    fun `a session admitted on another radio never spends a request armed for the deselected one`() =
+        runTest(testDispatcher) {
+            val service = service(TCP)
+            service.connect()
+            val tcp = links.opened.single()
+
+            // The firmware arms the request for the radio it deselected while the selected radio's session is still
+            // to be admitted.
+            service.requestGattCacheInvalidationOnNextConnect(BLE)
+            assertNotNull(tcp.host.openSession())
+
+            service.setDeviceAddress(BLE)
+
+            assertEquals(1, links.opened.last().gattRefreshes, "the request still reaches the radio it was armed for")
+        }
+
+    @Test
+    fun `a GATT refresh request overtaken by a deselect is dropped`() = runTest(testDispatcher) {
+        val service = service()
+        service.connect()
+        val link = links.opened.single()
+        link.disconnectGate = CompletableDeferred()
+
+        val disconnecting = launch { service.disconnect() }
+        val request =
+            launch(start = CoroutineStart.UNDISPATCHED) {
+                service.requestGattCacheInvalidationOnNextConnect(BLE)
+            }
+        service.setDeviceAddress(null)
+        link.disconnectGate?.complete(Unit)
+        disconnecting.join()
+        request.join()
+        runCurrent()
+
+        service.setDeviceAddress(BLE)
+
+        assertEquals(0, links.opened.last().gattRefreshes, "a request the deselect overtook is not stored")
+    }
+
+    @Test
+    fun `a selection published while a GATT refresh is binding drops the stale request`() = runTest(testDispatcher) {
+        val service = service()
+        service.connect()
+        val first = links.opened.single()
+        first.onRefreshGattCache = { service.setDeviceAddress(TCP) }
+
+        service.requestGattCacheInvalidationOnNextConnect(BLE)
+        runCurrent()
+
+        assertEquals(TCP, service.getDeviceAddress())
+        assertEquals(2, links.opened.size, "the switch opens the other radio's link")
+        service.setDeviceAddress(BLE)
+
+        assertEquals(BLE, links.opened.last().address)
+        assertEquals(
+            0,
+            links.opened.last().gattRefreshes,
+            "a request the selection published over is not stored for a later Bluetooth link",
+        )
     }
 
     @Test
@@ -827,6 +970,9 @@ class SharedRadioInterfaceServiceTest {
 
     private companion object {
         const val BLE = "xAA:BB:CC:DD:EE:FF"
+
+        /** A second Bluetooth radio, so a request bound to one can meet another radio's link. */
+        const val BLE_OTHER = "xAA:BB:CC:DD:EE:11"
         const val TCP = "t192.0.2.1"
         const val SERIAL = "s1027:29987:0"
     }

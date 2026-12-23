@@ -98,8 +98,8 @@ interface RadioController :
     suspend fun setDeviceAddress(address: String)
 
     /**
-     * Requests that the next BLE connection invalidates Android's GATT service cache. Call before [setDeviceAddress]
-     * when reconnecting after a firmware update.
+     * Requests that the next BLE connection to [address] invalidates Android's GATT service cache. Call with the
+     * explicit firmware target address before [setDeviceAddress] when reconnecting after a firmware update.
      */
-    fun requestGattCacheInvalidationOnNextConnect()
+    suspend fun requestGattCacheInvalidationOnNextConnect(address: String)
 }

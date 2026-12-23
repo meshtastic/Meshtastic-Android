@@ -338,8 +338,8 @@ class RadioControllerImpl(
         deviceAddressChangeHook.onDeviceAddressChanged()
     }
 
-    override fun requestGattCacheInvalidationOnNextConnect() {
-        radioInterfaceService.requestGattCacheInvalidationOnNextConnect()
+    override suspend fun requestGattCacheInvalidationOnNextConnect(address: String) {
+        radioInterfaceService.requestGattCacheInvalidationOnNextConnect(address)
     }
 
     private suspend fun switchDevice(deviceAddr: String) {

@@ -61,6 +61,9 @@ internal class FakeLink(val address: String, clientScope: CoroutineScope? = null
 
     /** When set, [disconnect] waits on it before reporting; a test parks the supervisor's mutex there. */
     var disconnectGate: CompletableDeferred<Unit>? = null
+
+    /** Runs inside [refreshGattCacheOnNextConnect] before it returns; a test injects a selection change there. */
+    var onRefreshGattCache: (() -> Unit)? = null
     var gattRefreshes = 0
     var closed = false
     lateinit var host: RadioSessionHost
@@ -89,6 +92,7 @@ internal class FakeLink(val address: String, clientScope: CoroutineScope? = null
     override fun refreshGattCacheOnNextConnect(): Boolean {
         val ble = address.startsWith(InterfaceId.BLUETOOTH.id)
         if (ble) gattRefreshes++
+        onRefreshGattCache?.invoke()
         return ble
     }
 
