@@ -16,7 +16,6 @@ settings:
       apiLevel: 37
       minorApiLevel: 2
 
-# TODO: exclude: exclude("**/build/**") - no dependency exclusions (KTC-923)
 
 # Maven Central, after CI's mirror of it (kotlin-toolchain-setup), for artifacts newer than the mirror's daily sync.
 repositories:

@@ -43,9 +43,6 @@ keystore.properties
 
 /fastlane/report.xml
 
-/build-logic/convention/build/*
-/build-logic/build/
-
 # Personal build scripts
 build-and-install-android.sh
 wireless-install.sh
@@ -72,11 +69,8 @@ replay_pid*.log
 /coil/
 /kable/
 .opencode/
-# feature/docs bundles its docs under build/; anything here is a stale generated copy
-feature/docs/src/commonMain/composeResources/
 
 /desktop/bin/
-/build-logic/convention/bin/
 
 # Flatpak source manifests and repositories
 flatpak-sources-*.json

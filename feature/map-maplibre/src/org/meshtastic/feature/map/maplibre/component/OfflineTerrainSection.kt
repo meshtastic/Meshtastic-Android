@@ -77,8 +77,7 @@ import org.meshtastic.feature.map.terrain.terrainTileCount
  *
  * Deliberately not gated by `offlineMapsSupported` like [OfflineMapsSection]: that flag exists because MapLibre's
  * native `OfflinePack` API silently downloads nothing on Desktop (see this module's README), but
- * [OfflineTerrainRepository] downloads over plain Ktor/Okio — the same reason `:feature:map-terrain`'s own
- * build.gradle.kts says its storage "must also work on Desktop". This section works on both hosts and is shown on both.
+ * [OfflineTerrainRepository] downloads over plain Ktor/Okio, so this section works on both hosts and is shown on both.
  */
 @Composable
 internal fun OfflineTerrainSection(target: OfflineMapTarget, onShowRegion: (BoundingBox) -> Unit) {

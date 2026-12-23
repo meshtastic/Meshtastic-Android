@@ -80,7 +80,7 @@ jobs:
           const userFacing = ['enhancement', 'bugfix'].some(l => labels.has(l) || current.has(l));
           const pathLabels = [
             { prefix: '.github/', label: 'repo', excluded: true },
-            { prefix: 'build-logic/', label: 'build', excluded: true },
+            { prefix: 'plugins/', label: 'build', excluded: true },
             { prefix: 'desktopApp/', label: 'desktop' },
           ].filter(({ label, excluded }) => !labels.has(label) && !(excluded && userFacing));
           if (pathLabels.length > 0 && !labelEdit) {

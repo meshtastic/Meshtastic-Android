@@ -33,5 +33,3 @@ settings:
     compileSdk:
       apiLevel: 37
       minorApiLevel: 2
-
-# TODO: review: uses browserTestExclusions

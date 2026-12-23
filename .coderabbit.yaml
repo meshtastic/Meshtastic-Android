@@ -82,7 +82,7 @@ reviews:
         unused local or parameter, a materialising call whose result is never consumed.
 
         12. Repository convention violations — see AGENTS.md and .skills/. Highest value: `java.*` or
-        `android.*` in `commonMain`, hardcoded user-facing strings, `runCatching` in a suspend context
+        `android.*` in common code (`src/` of a KMP module), hardcoded user-facing strings, `runCatching` in a suspend context
         instead of `safeCatching`, OkHttp instead of Ktor, hand-edits to generated or Crowdin-owned files.
 
         13. Comment problems — a comment that contradicts the code, a workaround with no tracking link, a
@@ -91,7 +91,7 @@ reviews:
         for comments on obvious code.
 
 
-        Do NOT flag: style already enforced by detekt, spotless, or .editorconfig; missing KDoc, unless a
+        Do NOT flag: style already enforced by detekt, ktfmt, ktlint, or .editorconfig; missing KDoc, unless a
         new public API is entirely undocumented; refactoring suggestions for code the PR did not touch;
         generated output (Wire protos, Crowdin locale files, baseline profiles, docs screenshots);
         missing tests for docs-only, comment-only, or mechanical-rename changes.
@@ -116,23 +116,19 @@ reviews:
         Settled decisions. Do not re-raise a concern that an existing thread on this PR already resolved,
         and do not ask for a change to be reverted that was made in response to an earlier finding of
         yours without saying that is what you are proposing and why the trade-off changed.
-    - path: "**/commonMain/**"
+    - path: "{core,feature,appShell}/**/src/**/*.kt"
       instructions: >
-        KMP common code. Flag any import of java.* or android.* — these break non-Android targets. Expect KMP equivalents instead (Okio, kotlinx Mutex/atomicfu, NumberFormatter.format() for floats).
+        KMP common code, unless the module.yaml lists android as its only platform; platform code is in src@<platform>. Flag any import of java.* or android.* — these break non-Android targets. Expect KMP equivalents instead (Okio, kotlinx Mutex/atomicfu, NumberFormatter.format() for floats).
     - path: "**/*.kt"
       instructions: >
         Flag leftover // ... existing code ... placeholders, and any logging of PII, location, or cryptographic keys.
-    - path: "**/src/**/strings.xml"
+    - path: "**/values/strings.xml"
       instructions: >
         New string resources must be alphabetically sorted (scripts/sort-strings.py). Flag out-of-order additions.
-    - path: baselineprofile/
-      instructions: Keep baseline profile generation tied to the `google` flavor and connected devices/emulators, and commit the generated profile output to `androidApp/src/main/generated/baselineProfiles/baseline-prof.txt`, which both flavors ship.
     - path: docs/
       instructions: Treat non-English locale folders as Crowdin-managed output; edit the English sources under `docs/en/` and register new pages through `feature/docs/` instead of hand-editing translated locale directories.
     - path: screenshot-tests/
-      instructions: When updating docs screenshots, keep `docs-screenshots-manifest.txt` and `docs-screenshot-aliases.properties` in sync with the generated files, and rerun `copyDocsScreenshots` after regenerating screenshots.
-    - path: docs-screenshots/
-      instructions: Keep this module generate-only for documentation screenshots; do not add it to the CI validation gate that is reserved for `screenshot-tests`.
+      instructions: When updating docs screenshots, keep `docs-screenshot-aliases.properties` in sync with the goldens, and re-export with `SCREENSHOTS_EXPORT_DOCS=1` after recording them.
     - path: desktopApp/
       instructions: Keep desktop release ProGuard rules aligned with `androidApp/proguard-rules.pro`, and preserve the desktop-specific runtime wiring needed for `Dispatchers.Main` on JVM.
     - path: androidApp/
@@ -146,7 +142,7 @@ reviews:
     - path: core/database/
       instructions: >-
         Review focus: schema compatibility. A `@Database` version bump must ship a new
-        `core/database/schemas/<n>.json` AND an (n-1)→n case in `jvmTest`'s `MeshtasticDatabaseMigrationTest` that inserts rows at
+        `core/database/schemas/<n>.json` AND an (n-1)→n case in `test@jvm`'s `MeshtasticDatabaseMigrationTest` that inserts rows at
         the old version, migrates, and asserts row count and column values survive — not merely that the
         migration executes. A column going nullable must assert both that pre-existing values are retained
         and that the new NULL state is reachable. Flag `@Insert`+`@Update` pairs that should be `@Upsert`,
@@ -165,13 +161,12 @@ reviews:
         to an untrusted context, a cache key that lets one job poison another, and an unpinned third-party
         action. Job-level `continue-on-error` or a removed `--fail`-style guard silently converts a broken
         gate into a green tick — flag it.
-    - path: "**/*.gradle.kts"
+    - path: "**/*module*.yaml"
       instructions: >-
         Review focus: build correctness over cleanliness. Several idioms here are load-bearing and look
         redundant — do not suggest removing an explicit dependency declaration, a duplicated exclusion, or
         an apparently no-op configuration block without evidence from the diff that it is dead. Flag
-        changes that alter variant/flavor wiring, drop a keep rule, or make a task's inputs/outputs
-        untracked (which silently disables caching and up-to-date checks).
+        changes that alter the two Android apps' flavor wiring or drop a keep rule.
 
   # Tools are on by default; detekt is off because CI already gates it.
   tools:
@@ -245,7 +240,7 @@ reviews:
 
           Do NOT ask for tests for: documentation-only or comment-only changes, mechanical renames,
           dependency version bumps, or refactors the diff shows to be behaviour-preserving. Do not
-          demand a test category for a surface the change cannot reach — a `commonMain` formatting
+          demand a test category for a surface the change cannot reach — a common-code formatting
           helper does not need a transport test.
       - name: "Moved code diffed against its original"
         mode: "warning"

@@ -69,7 +69,7 @@ Module directory, namespacing conventions, environment setup, and troubleshootin
    The Toolchain has no manifest placeholders, so the Maps key is the tracked default in the committed
    generated manifest. For real tiles locally, replace `DEFAULT_API_KEY` in
    `apps/android-google/src/AndroidManifest.xml` and don't commit it; CI writes the key with
-   `scripts/stamp-build.sh` (`APPS-PLAN.md`).
+   `scripts/stamp-build.sh`.
 
 ## Workspace Bootstrap (MUST run before any build)
 Agents **MUST** perform these steps automatically at the start of every session before running any build. Do not wait for the user to tell you.
