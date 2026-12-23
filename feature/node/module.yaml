@@ -63,6 +63,3 @@ settings:
     compileSdk:
       apiLevel: 37
       minorApiLevel: 2
-
-# TODO: sceneview-compose drags org.jetbrains.compose.desktop:desktop-jvm-macos-arm64 onto every desktop classpath, and
-# the Toolchain cannot exclude a dependency (KTC-923).

@@ -8,7 +8,8 @@
 #            Meshtastic_Desktop-<v>-<uname -m>.AppImage and its .zsync (installed AppImages update through the .zsync)
 #   macos:   "Meshtastic Desktop-<v>.dmg"
 #   windows: "Meshtastic Desktop-<v>.msi" and "Meshtastic Desktop-<v>.exe"
-# With KEEP_JAR=true the jar, stripped of dependency signatures, is also written as Meshtastic_Desktop-<v>-<id>.jar.
+# The installers carry only <platform-id>'s Skiko, Filament and MapLibre libraries. With KEEP_JAR=true the jar inside them
+# is also written as Meshtastic_Desktop-<v>-<id>.jar.
 # The bundled runtime is a jlinked JetBrains Runtime from the Kotlin Toolchain's cache (run `./kotlin package` first) or
 # $DESKTOP_JDK, a JBR SDK with jlink and jpackage. On macOS, SIGN_MACOS=true signs with APPLE_SIGNING_IDENTITY (hardened
 # runtime, desktopApp/entitlements.plist) and notarizes with APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD and APPLE_TEAM_ID;
@@ -17,7 +18,7 @@ set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 
-[ $# -eq 4 ] || { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+[ $# -eq 4 ] || { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 label=$1 id=$2 jar=$3 out=$4
 [[ $label =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)([0-9A-Za-z.+-]*)$ ]] || { echo "not a version: '$label'" >&2; exit 2; }
 version="$((10#${BASH_REMATCH[1]})).$((10#${BASH_REMATCH[2]})).$((10#${BASH_REMATCH[3]}))"
@@ -47,27 +48,47 @@ find_jdk() {
 }
 jdk=$(find_jdk)
 
-# The app runs without the map's native renderer, so only this stops an installer whose map never draws.
-python3 -I - "$jar" "$id" <<'PY' || exit 2
-import sys, zipfile
-jar, platform = sys.argv[1:]
-if not any("maplibre-native-ffi-runtime" in n and n.endswith(f"-natives-{platform}.jar") for n in zipfile.ZipFile(jar).namelist()):
-    sys.exit(f"no MapLibre runtime for {platform} in {jar}; see desktopApp/module.yaml")
-PY
-
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/in" "$out"
 
 # BouncyCastle ships signed; its signature files make the JVM reject a jar that merges its classes.
-python3 -I - "$jar" "$work/in/app.jar" <<'PY'
-import re, sys, zipfile
-src, dst = sys.argv[1:]
+# Skiko, Filament and MapLibre arrive with every platform's native library; keep the one this package runs on, and stop if
+# it is missing, because the app starts without the map's renderer.
+python3 -I - "$jar" "$work/in/app.jar" "$id" <<'PY'
+import io, re, sys, zipfile
+src, dst, platform = sys.argv[1:]
 sig = re.compile(r"META-INF/[^/]+\.(SF|RSA|DSA|EC)$", re.I)
-with zipfile.ZipFile(src) as zin, zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as zout:
-    for item in zin.infolist():
-        if not sig.match(item.filename):
-            zout.writestr(item, zin.read(item.filename))
+natives = {
+    "Skiko": re.compile(r"(?:^|/)(?:lib)?skiko-((?:linux|macos|windows)-\w+)\.(?:so|dylib|dll)(?:\.sha256)?$"),
+    "Filament": re.compile(r"/filament-jni-runtime-(\w+-\w+)-[^/]+\.jar$"),
+    "MapLibre": re.compile(r"/maplibre-native-ffi-runtime-[^/]+-natives-(\w+-\w+)\.jar$"),
+}
+kept = set()
+
+def wanted(name):
+    for library, pattern in natives.items():
+        if match := pattern.search(name):
+            if match[1] != platform:
+                return False
+            kept.add(library)
+    return not sig.match(name)
+
+def copy(zin, out):
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout:
+        for item in zin.infolist():
+            if wanted(item.filename):
+                data = zin.read(item.filename)
+                if "/skiko-awt-runtime-" in item.filename:
+                    nested = io.BytesIO()
+                    copy(zipfile.ZipFile(io.BytesIO(data)), nested)
+                    data = nested.getvalue()
+                zout.writestr(item, data)
+
+with zipfile.ZipFile(src) as zin:
+    copy(zin, dst)
+if missing := natives.keys() - kept:
+    sys.exit(f"no {', '.join(sorted(missing))} native library for {platform} in {src}; see desktopApp/module.yaml")
 PY
 if [ "${KEEP_JAR:-}" = true ]; then cp "$work/in/app.jar" "$out/Meshtastic_Desktop-$label-$id.jar"; fi
 
