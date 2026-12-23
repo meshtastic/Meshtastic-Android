@@ -288,6 +288,20 @@ class AboutLibrariesTest {
     }
 
     @Test
+    fun `a classifier is not read as the version`() {
+        val tree =
+            listOf(
+                "├─── app:main:org.lwjgl:lwjgl:3.4.2:natives-linux",
+                "│    ╰─── org.lwjgl:lwjgl-opengl:3.4.2:natives-linux-arm64",
+            )
+                .joinToString("\n")
+        assertEquals(
+            setOf(Coordinates("org.lwjgl", "lwjgl", "3.4.2"), Coordinates("org.lwjgl", "lwjgl-opengl", "3.4.2")),
+            parseDependencyTree(tree),
+        )
+    }
+
+    @Test
     fun `only Compose Desktop's per-host runtime is mapped to one host`() {
         val tree =
             listOf(

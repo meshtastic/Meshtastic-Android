@@ -12,7 +12,7 @@ interface Settings {
     val outputFile: String get() = "resources/aboutlibraries.json"
 
     /** Library and license definitions (JSON files in `libraries` and `licenses`), relative to the project root. */
-    val configDir: String? get() = null
+    val configDir: String?
 
     /** Where a POM missing from the cache is fetched from, in order, after `KOTLIN_DEFAULT_MAVEN_CENTRAL_URL` when set. */
     val repositories: List<String>
