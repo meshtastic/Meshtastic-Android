@@ -33,6 +33,7 @@ class GoogleMapViewProvider : MapViewProvider {
     override fun MapView(
         modifier: Modifier,
         navigateToNodeDetails: (Int) -> Unit,
+        onOpenMeshHud: (() -> Unit)?,
         waypointId: Int?,
         sitePlannerNodeNum: Int?,
     ) {
@@ -43,6 +44,7 @@ class GoogleMapViewProvider : MapViewProvider {
             modifier = modifier,
             mapViewModel = mapViewModel,
             navigateToNodeDetails = navigateToNodeDetails,
+            onOpenMeshHud = onOpenMeshHud,
         )
     }
 }

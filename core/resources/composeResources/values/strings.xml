@@ -1320,6 +1320,7 @@
     <string name="manual_position_request">Manual position request required</string>
     <!-- MAP -->
     <string name="map">Mesh Map</string>
+    <string name="map_ar_views">AR views</string>
     <string name="map_cache_manager">Cache Manager</string>
     <string name="map_cache_size">Current Cache size</string>
     <string name="map_cache_tiles">%1$d tiles</string>
@@ -1458,6 +1459,7 @@
     <string name="mesh_hud_distance_no_altitude">%1$s · no altitude</string>
     <string name="mesh_hud_elevation_approximate">Elevation is approximate</string>
     <string name="mesh_hud_find">Find</string>
+    <string name="mesh_hud_find_node">Find with camera</string>
     <string name="mesh_hud_finding">Finding %1$s · %2$s</string>
     <string name="mesh_hud_heading">Heading %1$s</string>
     <string name="mesh_hud_heading_accuracy">Heading %1$s ± %2$s</string>
@@ -1465,12 +1467,12 @@
     <string name="mesh_hud_inside_geofence">Inside %1$s</string>
     <string name="mesh_hud_inside_unnamed_geofence">Inside a geofence</string>
     <string name="mesh_hud_joined">%1$s · %2$s</string>
-    <string name="mesh_hud_location_rationale">The mesh view uses your location to place nodes around you.</string>
+    <string name="mesh_hud_location_rationale">Your location is used to place nodes around you.</string>
     <string name="mesh_hud_more">+%1$d</string>
     <string name="mesh_hud_nearby">Nearby</string>
     <string name="mesh_hud_no_nodes">No nodes with a position</string>
     <string name="mesh_hud_on_target">On target</string>
-    <string name="mesh_hud_open">Open mesh view</string>
+    <string name="mesh_hud_open">Look around</string>
     <string name="mesh_hud_open_node">Open node</string>
     <string name="mesh_hud_open_waypoint">Open waypoint</string>
     <string name="mesh_hud_own_accuracy">You ± %1$s</string>
@@ -2877,7 +2879,7 @@
     <string name="xr_terrain_links">Links</string>
     <string name="xr_terrain_loading">Building the terrain…</string>
     <string name="xr_terrain_map">3D map</string>
-    <string name="xr_terrain_on_desk">View on your desk</string>
+    <string name="xr_terrain_on_desk">View on a table</string>
     <string name="xr_terrain_places">Places</string>
     <string name="xr_terrain_unavailable">The terrain could not be loaded. Check the connection and try again.</string>
     <string name="xr_terrain_zoom">Zoom</string>

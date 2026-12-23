@@ -70,7 +70,7 @@ import org.meshtastic.core.resources.elevation_suffix
 import org.meshtastic.core.resources.exchange_position
 import org.meshtastic.core.resources.formatDuration
 import org.meshtastic.core.resources.last_position_update
-import org.meshtastic.core.resources.mesh_hud_open
+import org.meshtastic.core.resources.mesh_hud_find_node
 import org.meshtastic.core.ui.component.ElevationInfo
 import org.meshtastic.core.ui.icon.CenterFocusStrong
 import org.meshtastic.core.ui.icon.ErrorOutline
@@ -174,7 +174,7 @@ fun CompassSheetContent(
             FilledTonalButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
                 Icon(imageVector = MeshtasticIcons.CenterFocusStrong, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(text = stringResource(Res.string.mesh_hud_open))
+                Text(text = stringResource(Res.string.mesh_hud_find_node))
             }
         }
 

@@ -1260,6 +1260,7 @@ managed_mode_recovery
 manual_position_request
 ### MAP ###
 map
+map_ar_views
 map_cache_manager
 map_cache_size
 map_cache_tiles
@@ -1398,6 +1399,7 @@ mesh_hud_coach_tap
 mesh_hud_distance_no_altitude
 mesh_hud_elevation_approximate
 mesh_hud_find
+mesh_hud_find_node
 mesh_hud_finding
 mesh_hud_heading
 mesh_hud_heading_accuracy

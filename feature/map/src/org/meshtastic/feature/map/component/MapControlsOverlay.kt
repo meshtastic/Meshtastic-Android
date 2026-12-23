@@ -77,6 +77,9 @@ fun MapControlsOverlay(
     filtersActive: Boolean = false,
     mapTypeContent: @Composable () -> Unit = {},
     layersContent: @Composable () -> Unit = {},
+    /** The AR views this map can open; null leaves one out, and the button goes when both are. See [MapArButton]. */
+    onOpenMeshHud: (() -> Unit)? = null,
+    onOpenTerrainTable: (() -> Unit)? = null,
     onSitePlannerClick: (() -> Unit)? = null,
     isLocationTrackingEnabled: Boolean = false,
     /** Null hides the button, for maps with no location plumbing behind it — the node-track map. */
@@ -108,6 +111,8 @@ fun MapControlsOverlay(
 
         // Layers button (flavor-specific)
         layersContent()
+
+        MapArButton(onOpenMeshHud = onOpenMeshHud, onOpenTerrainTable = onOpenTerrainTable)
 
         // Site Planner coverage estimate (optional; provided by the Google flavor)
         onSitePlannerClick?.let { onClick ->

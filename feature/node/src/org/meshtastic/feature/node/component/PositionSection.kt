@@ -42,7 +42,7 @@ import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.util.toDistanceString
 import org.meshtastic.core.navigation.MapRoute
 import org.meshtastic.core.resources.Res
-import org.meshtastic.core.resources.mesh_hud_open
+import org.meshtastic.core.resources.mesh_hud_find_node
 import org.meshtastic.core.resources.open_compass
 import org.meshtastic.core.resources.site_planner_estimate
 import org.meshtastic.core.resources.xr_show_in_3d
@@ -97,7 +97,7 @@ internal fun PositionInlineContent(
             Icon(MeshtasticIcons.CenterFocusStrong, null, Modifier.size(ButtonDefaults.IconSize))
             Spacer(Modifier.width(6.dp))
             Text(
-                text = stringResource(Res.string.mesh_hud_open),
+                text = stringResource(Res.string.mesh_hud_find_node),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

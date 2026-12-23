@@ -189,13 +189,11 @@ import org.meshtastic.core.resources.speed_mph
 import org.meshtastic.core.resources.timestamp
 import org.meshtastic.core.resources.track_point
 import org.meshtastic.core.resources.unknown
-import org.meshtastic.core.resources.xr_terrain_on_desk
 import org.meshtastic.core.ui.component.NodeChip
 import org.meshtastic.core.ui.component.Quality
 import org.meshtastic.core.ui.icon.Layers
 import org.meshtastic.core.ui.icon.Map
 import org.meshtastic.core.ui.icon.MeshtasticIcons
-import org.meshtastic.core.ui.icon.ViewInAr
 import org.meshtastic.core.ui.theme.TracerouteColors
 import org.meshtastic.core.ui.util.ActiveWhileStarted
 import org.meshtastic.core.ui.util.LocalTvMode
@@ -389,6 +387,7 @@ fun MapView(
     modifier: Modifier = Modifier,
     mapViewModel: MapViewModel = assistedMetroViewModel(),
     navigateToNodeDetails: (Int) -> Unit = {},
+    onOpenMeshHud: (() -> Unit)? = null,
     mode: GoogleMapMode = GoogleMapMode.Main,
     survey: SignalSurveyViewModel = metroViewModel(),
 ) {
@@ -1188,16 +1187,10 @@ fun MapView(
                     contentDescription = stringResource(Res.string.manage_map_layers),
                     onClick = { showLayersBottomSheet = true },
                 )
-                // The mesh's terrain as a table on a real surface, through ARCore: the main map only.
-                val openDeskTable = LocalOpenDeskTable.current
-                if (mode is GoogleMapMode.Main && openDeskTable != null) {
-                    MapButton(
-                        icon = MeshtasticIcons.ViewInAr,
-                        contentDescription = stringResource(Res.string.xr_terrain_on_desk),
-                        onClick = openDeskTable,
-                    )
-                }
             },
+            onOpenMeshHud = onOpenMeshHud,
+            // The mesh's terrain as a table on a real surface, through ARCore: the main map only.
+            onOpenTerrainTable = LocalOpenDeskTable.current.takeIf { mode is GoogleMapMode.Main },
             // Hands params to the hosted Site Planner and imports the returned coverage.
             onSitePlannerClick = {
                 sitePlannerLaunch = SitePlannerLaunch(initialParams = ourNodeInfo.toSitePlannerParams(channelSet))
