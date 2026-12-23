@@ -50,8 +50,8 @@ import org.meshtastic.feature.map.terrain.TerrainTileStore
  * Not a DI binding. [MapLibreMapViewProvider][org.meshtastic.feature.map.maplibre.MapLibreMapViewProvider]'s own doc
  * comment already states this module's rule — "free of any assumption about how the host app wires its graph" — and it
  * binds harder than usual here: a contributed binding in this module would be aggregated into *both* Android flavors'
- * graphs, pulling a MapLibre-only type into the Google flavor, exactly what this module's own build.gradle.kts forbids.
- * [default] is how every caller reaches the same instance instead — a plain lazily-initialized singleton, not a DI one.
+ * graphs, pulling a MapLibre-only type into the Google flavor, which must not carry one. [default] is how every caller
+ * reaches the same instance instead — a plain lazily-initialized singleton, not a DI one.
  *
  * Single region, not a list: see [OfflineTerrainRegion]'s own doc comment for why. A new [download] therefore replaces
  * whatever was there before — deleting the old tiles and manifest *before* fetching the first new one, not after. This

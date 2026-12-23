@@ -33,7 +33,10 @@ class RepositorySyncTest {
 
     @Test
     fun `the generated file records the pin it was built from`() {
-        assertNotNull(sync.recordedPin, "values/schema_strings.xml carries no pin: run ./gradlew :schema-strings:sync")
+        assertNotNull(
+            sync.recordedPin,
+            "values/schema_strings.xml carries no pin: run ./kotlin run -m schema-strings -- .",
+        )
     }
 
     @Test
@@ -47,7 +50,7 @@ class RepositorySyncTest {
         assertEquals(
             sync.expectedEnglish(),
             sync.englishSchemaStrings.readText(),
-            "core/resources values/schema_strings.xml is stale: run ./gradlew :schema-strings:sync",
+            "core/resources values/schema_strings.xml is stale: run ./kotlin run -m schema-strings -- .",
         )
     }
 
@@ -55,7 +58,7 @@ class RepositorySyncTest {
     fun `the generated Kotlin records the pin it was built from`() {
         assertNotNull(
             sync.recordedEnumLabelsPin,
-            "core/model SchemaEnumLabels.kt carries no pin: run ./gradlew :schema-strings:sync",
+            "core/model SchemaEnumLabels.kt carries no pin: run ./kotlin run -m schema-strings -- .",
         )
     }
 
@@ -84,7 +87,11 @@ class RepositorySyncTest {
                 }
                 .toSet()
 
-        assertEquals(expected, committed, "core/model SchemaEnumLabels.kt is stale: run ./gradlew :schema-strings:sync")
+        assertEquals(
+            expected,
+            committed,
+            "core/model SchemaEnumLabels.kt is stale: run ./kotlin run -m schema-strings -- .",
+        )
     }
 
     @Test
@@ -99,7 +106,7 @@ class RepositorySyncTest {
         assertEquals(
             SchemaCatalog.labelledEnums().map { it.prefix }.toSet(),
             declared,
-            "${EnumLabelsKt.PREFIXES} in SchemaEnumLabels.kt is stale: run ./gradlew :schema-strings:sync",
+            "${EnumLabelsKt.PREFIXES} in SchemaEnumLabels.kt is stale: run ./kotlin run -m schema-strings -- .",
         )
     }
 

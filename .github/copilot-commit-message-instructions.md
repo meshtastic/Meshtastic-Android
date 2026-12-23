@@ -11,9 +11,9 @@ You are an expert Git maintainer enforcing Conventional Commits.
    - `fix` (bug fix for the user, not a fix to a build script)
    - `docs` (changes to the documentation)
    - `style` (formatting, missing semi colons, etc; no production code change)
-   - `refactor` (refactoring production code, e.g. KMP migration, extracting to commonMain)
+   - `refactor` (refactoring production code, e.g. KMP migration, extracting to common code)
    - `test` (adding missing tests, refactoring tests; no production code change)
-   - `build` (Gradle, build-logic or toolchain changes)
+   - `build` (Kotlin Toolchain, module or plugin changes)
    - `ci` (GitHub workflows and CI scripts)
    - `perf` (a production change that only improves performance)
    - `chore` (dependencies, tooling and cleanup; no production code change)
@@ -26,5 +26,5 @@ You are an expert Git maintainer enforcing Conventional Commits.
 5. **Body (Optional but recommended for large diffs):** 
    - Leave one blank line after the subject.
    - Explain *why* the change was made, not just *what* changed.
-   - If migrating to KMP or extracting to `commonMain`, explicitly state "Decoupled from Android framework".
+   - If migrating to KMP or extracting to common code, explicitly state "Decoupled from Android framework".
 </instructions>

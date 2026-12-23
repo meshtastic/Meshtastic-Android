@@ -93,11 +93,11 @@ jobs:
       - name: Vendored plugins match the lock and upstream
         run: scripts/sync-toolchain-plugins.sh --verify
 
-      # Two steps so each one's time shows: Android lint prints nothing for several minutes.
+      # Two steps so each one's time shows.
       - name: Detekt
         run: ./kotlin check detekt
 
-      - name: Android lint
+      - name: ktlint and ktfmt
         run: ./kotlin check lint
 
       - name: Save the build directory

@@ -32,8 +32,6 @@ import kotlin.system.measureTimeMillis
  *
  * It runs the same `LocalCoverage` the apps call, over real Mapterhorn terrain, so a change can be seen rather than
  * only asserted.
- *
- * `./gradlew :feature:coverage:coverageDemo -PuseMavenLocal`
  */
 object CoverageDemo {
 

@@ -57,7 +57,3 @@ settings:
     compileSdk:
       apiLevel: 37
       minorApiLevel: 2
-
-# TODO: review: uses browserTestExclusions
-# TODO: review: uses ksp
-# TODO: review: uses room

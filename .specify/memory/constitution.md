@@ -1,6 +1,24 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+Version change: 1.5.3 → 1.5.4
+Modified principles:
+  - I. Kotlin Multiplatform Core: names the Kotlin Toolchain's source directories (`src/`,
+    `src@<platform>`) in place of Gradle's source sets.
+  - II. Zero Lint Tolerance, VII. Verify Before Push: the commands are the Toolchain's
+    (`./kotlin do lintFormat`, `./kotlin check detekt lint`) in place of `./gradlew`.
+    PATCH: the principles' rules are unchanged.
+Modified sections: none
+Added sections: none
+Removed sections: none
+Downstream references (Amendment Procedure step 3):
+  - AGENTS.md ✅ already names the Toolchain commands
+Follow-up TODOs: none
+-->
+
+<!--
+SYNC IMPACT REPORT
+==================
 Version change: 1.5.2 → 1.5.3
 Modified principles: none
 Modified sections:
@@ -222,25 +240,24 @@ Follow-up TODOs:
 
 ### I. Kotlin Multiplatform Core
 
-Business logic MUST reside exclusively in `commonMain` source sets. KMP-equivalent libraries
+Business logic MUST reside exclusively in common code, a module's `src/`. KMP-equivalent libraries
 MUST be used in place of JVM/Android-specific APIs:
 
 - MUST use Okio (not `java.io`), Ktor (not `java.net`/OkHttp in common), Mutex/atomicfu
   (not `java.util.concurrent`), Room KMP, DataStore KMP, and Metro 1.6+.
-- MUST NOT import `java.*` or `android.*` in any `commonMain` module.
+- MUST NOT import `java.*` or `android.*` in common code.
 - Platform-specific implementations belong in platform source sets as actual declarations
-  only: `androidMain`, `jvmMain`, `jvmAndroidMain`, and `iosMain` or `nativeMain` (there is
-  no `desktopMain` source set; Desktop is the `jvm` target). `jvmAndroidMain`, enabled by
-  `meshtastic.kmp.jvm.android`, holds the JVM APIs Android and Desktop share, such as
-  `java.util.zip`, which `commonMain` cannot use.
-<!-- Rationale: Multi-platform parity (Android, Desktop, iOS). Framework bleed in commonMain breaks compilability on non-Android targets. -->
+  only: `src@android`, `src@jvm`, `src@jvmAndroid`, `src@ios` and `src@wasmJs` (Desktop is the
+  `jvm` platform). `src@jvmAndroid`, an alias declared in the module's `aliases:`, holds the
+  JVM APIs Android and Desktop share, such as `java.util.zip`, which common code cannot use.
+<!-- Rationale: Multi-platform parity (Android, Desktop, iOS). Framework bleed in common code breaks compilability on non-Android targets. -->
 
 ### II. Zero Lint Tolerance
 
 All code contributions MUST pass static analysis before merge:
 
-- `./gradlew spotlessApply` MUST be run and `spotlessCheck` MUST pass with no violations.
-- `detekt` MUST pass with no new violations introduced.
+- `./kotlin do lintFormat` MUST be run and `./kotlin check lint` MUST pass with no violations.
+- `./kotlin check detekt` MUST pass with no new violations introduced.
 - A task or PR is considered incomplete if either check fails.
 <!-- Rationale: Consistent code style and static analysis gates prevent technical debt accumulation. -->
 
@@ -342,8 +359,8 @@ node scripts/check-doc-freshness.js   # advisory: pages >180 days old, or missin
 
 Local verification MUST complete successfully before any `git push`:
 
-- MUST run `./gradlew spotlessApply spotlessCheck detekt` plus relevant module `:test`
-  tasks for all modules touched.
+- MUST run `./kotlin do lintFormat`, `./kotlin check detekt lint` and `./kotlin test -m <module>`
+  for all modules touched.
 - After pushing, CI status MUST be confirmed via `gh pr checks <PR>` or
   `gh run list --branch <branch> --limit 5`. Phrases like "CI should be green" are
   explicitly prohibited.
@@ -365,7 +382,7 @@ The following module boundaries and technology choices are fixed for this projec
   `core:database` (Room KMP), `core:datastore` (preferences), `core:network` (Ktor),
   `core:ble` (Kable multiplatform BLE).
 - **State Management**: Unidirectional Data Flow (UDF) with ViewModels, Kotlin Coroutines,
-  and Flow. No reactive frameworks other than Coroutines/Flow in `commonMain`.
+  and Flow. No reactive frameworks other than Coroutines/Flow in common code.
 - **Dependency Injection**: Metro 1.6+ (Kotlin compiler plugin) with AppScope aggregation
   (@ContributesBinding, @ContributesTo, @ContributesIntoMap); one @DependencyGraph per app
   entry point in platform source sets; metrox-viewmodel for ViewModels.
@@ -416,4 +433,4 @@ summary derived from this constitution. The files `.github/copilot-instructions.
 Constitution Check confirming all seven principles were evaluated. Complexity violations
 require explicit justification in the PR description.
 
-**Version**: 1.5.3 | **Ratified**: 2026-05-07 | **Last Amended**: 2026-12-22
+**Version**: 1.5.4 | **Ratified**: 2026-05-07 | **Last Amended**: 2026-12-23

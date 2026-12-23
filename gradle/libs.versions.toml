@@ -127,11 +127,11 @@ androidx-xr-arcore = { module = "androidx.xr.arcore:arcore", version.ref = "xr-a
 androidx-xr-compose = { module = "androidx.xr.compose:compose", version.ref = "xr-compose" }
 androidx-xr-runtime = { module = "androidx.xr.runtime:runtime", version.ref = "xr-runtime" }
 androidx-xr-scenecore = { module = "androidx.xr.scenecore:scenecore", version.ref = "xr-scenecore" }
-# Android-only lifecycle — no KMP equivalent (use only in androidMain / androidHostTest)
+# Android-only lifecycle — no KMP equivalent (use only in src@android / test@android)
 # lifecycle-runtime-ktx dropped: KTX extensions merged into lifecycle-runtime since 2.8.0;
 # use jetbrains-lifecycle-runtime (JB KMP fork) instead.
 androidx-lifecycle-process = { module = "androidx.lifecycle:lifecycle-process", version.ref = "lifecycle" }
-# JetBrains KMP lifecycle (use in commonMain and androidMain)
+# JetBrains KMP lifecycle (use in src and src@android)
 jetbrains-lifecycle-runtime = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime", version.ref = "jetbrains-lifecycle" }
 jetbrains-lifecycle-runtime-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version.ref = "jetbrains-lifecycle" }
 jetbrains-lifecycle-viewmodel-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "jetbrains-lifecycle" }
@@ -162,8 +162,7 @@ androidx-profileinstaller = { module = "androidx.profileinstaller:profileinstall
 # AndroidX Compose (explicit versions — BOM removed; CMP is the sole version authority)
 # M2 `material` rides the same AndroidX train as the bom-aligned compose artifacts, so it shares
 # that ref (stays aligned; Renovate bumps it with the compose group). Requested version-less by
-# maps-compose-widgets (google), declared explicitly so the version propagates to consumers of the
-# app's graph (e.g. :baselineprofile); see androidApp/build.gradle.kts.
+# maps-compose-widgets (google), so it is declared explicitly.
 androidx-compose-material = { module = "androidx.compose.material:material", version.ref = "androidx-compose-bom-aligned" }
 androidx-compose-ui-text-google-fonts = { module = "androidx.compose.ui:ui-text-google-fonts", version.ref = "androidx-compose-bom-aligned" }
 

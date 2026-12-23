@@ -25,9 +25,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Shared [TAKServerManager] fake for this module's commonTest. Not in `:core:testing` — that module's
- * `build.gradle.kts` documents an explicit boundary ("Heavy modules ... should depend on core:testing, not vice versa")
- * that a `:core:takserver`-specific fake would violate.
+ * Shared [TAKServerManager] fake for this module's tests. Not in `core/testing`: heavy modules depend on it, so it must
+ * not depend on `core/takserver`.
  *
  * `isRunning` defaults to `false` and toggles via [start]/[stop] like the real [TAKServerManagerImpl]; callers that
  * only exercise the connected-client / broadcast surface (not the start/stop lifecycle) can ignore it.
