@@ -22,16 +22,13 @@ import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsBytes
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
-import org.maplibre.compose.map.DefaultMapRuntime
-import org.maplibre.compose.resource.MapResourceError
-import org.maplibre.compose.resource.MapResourceKind
-import org.maplibre.compose.resource.MapResourceLoad
-import org.maplibre.compose.resource.MapResourceLoadRequest
-import org.maplibre.compose.resource.MapResourceProvider
-import org.maplibre.compose.resource.MapResourceRequest
+import org.maplibre.compose.network.MapResourceError
+import org.maplibre.compose.network.MapResourceKind
+import org.maplibre.compose.network.MapResourceLoad
+import org.maplibre.compose.network.MapResourceLoadRequest
+import org.maplibre.compose.network.MapResourceProvider
+import org.maplibre.compose.network.MapResourceRequest
 import org.meshtastic.feature.map.tiles.RadarSmoothRequest
-import kotlin.concurrent.atomics.AtomicBoolean
-import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
@@ -41,15 +38,8 @@ private val logger = Logger.withTag("RadarSmoothing")
 /** NOAA serves the radar with `max-age=120`; a smoothed tile is as fresh as the one it was cut from. */
 private val RADAR_TILE_LIFETIME = 2.minutes
 
-@OptIn(ExperimentalAtomicApi::class)
-private val installed = AtomicBoolean(false)
-
-@OptIn(ExperimentalAtomicApi::class)
-internal actual fun installRadarSmoothing(client: HttpClient, renderContext: CoroutineContext) {
-    if (!installed.compareAndSet(expectedValue = false, newValue = true)) return
-    runCatching { DefaultMapRuntime.configure { resourceProvider = RadarResourceProvider(client, renderContext) } }
-        .onFailure { logger.w(it) { "Could not install the radar resource provider" } }
-}
+internal actual fun radarResourceProvider(client: HttpClient, renderContext: CoroutineContext): MapResourceProvider? =
+    RadarResourceProvider(client, renderContext)
 
 /**
  * Serves the radar's tiles smoothed once a tile pixel is finer than a radar cell, and declines everything else so

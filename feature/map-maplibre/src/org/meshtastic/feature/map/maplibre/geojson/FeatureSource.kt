@@ -19,10 +19,10 @@ package org.meshtastic.feature.map.maplibre.geojson
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import kotlinx.serialization.json.JsonObject
-import org.maplibre.compose.sources.GeoJsonData
-import org.maplibre.compose.sources.GeoJsonOptions
-import org.maplibre.compose.sources.GeoJsonSource
-import org.maplibre.compose.sources.rememberGeoJsonSource
+import org.maplibre.compose.source.GeoJsonData
+import org.maplibre.compose.source.GeoJsonOptions
+import org.maplibre.compose.source.GeoJsonSource
+import org.maplibre.compose.source.rememberGeoJsonSource
 import org.maplibre.spatialk.geojson.FeatureCollection
 import org.maplibre.spatialk.geojson.Geometry
 

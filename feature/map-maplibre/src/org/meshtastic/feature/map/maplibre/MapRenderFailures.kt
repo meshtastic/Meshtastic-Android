@@ -42,7 +42,7 @@ internal object MapRenderFailures {
 /** A desktop map surface failure; [serial] grows with each one so a map can ignore those from before it started. */
 internal class MapRenderFailure(val error: Throwable, val serial: Long)
 
-/** Matches the record `MlnFfiSurfaceController.fail()` logs; "Map surface failed to close" is a teardown, not this. */
+/** Matches the record `TextureMapSurface.fail()` logs; "Map surface failed to close" is a teardown, not this. */
 internal fun isMapSurfaceFailure(level: MapLogLevel, message: String): Boolean =
     level == MapLogLevel.Error && message == MAP_SURFACE_FAILED
 

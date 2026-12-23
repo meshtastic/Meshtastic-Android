@@ -24,7 +24,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertSame
 
 // The Vulkan messages are the ones maplibre-compose threw on a Windows 11 VM (Mesa Dozen, and Compose on the console
-// adapter while Vulkan had only the GPU); the renderer one is SkikoReflection.requireRenderer's text at v0.21.0.
+// adapter while Vulkan had only the GPU); the renderer one is SkikoReflection.requireRenderer's text at v0.22.0.
 class MapRenderFailuresTest {
     private val logger = KermitMapLogger(Logger(loggerConfigInit(), tag = "Test"))
 

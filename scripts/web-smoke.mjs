@@ -29,7 +29,7 @@ page.on("response", (r) => {
 
 await page.goto(base, { waitUntil: "load" });
 
-for (const path of ["lib/jsqr/jsQR.js", "lib/sqlite-wasm/worker.js", "lib/sqlite-wasm/index.mjs", "lib/sqlite-wasm/sqlite3.wasm"]) {
+for (const path of ["lib/jsqr/jsQR.js", "lib/sqlite-wasm/worker.js", "lib/sqlite-wasm/index.mjs", "lib/sqlite-wasm/sqlite3.wasm", "lib/maplibre-native/index.mjs", "lib/maplibre-native/tile_worker.js", "lib/maplibre-native/maplibre_native_c_bg.wasm"]) {
   const r = await page.request.get(new URL(path, base).href);
   if (!r.ok()) fail(`${path} is not in the bundle (HTTP ${r.status()})`);
 }
@@ -37,7 +37,7 @@ for (const path of ["lib/jsqr/jsQR.js", "lib/sqlite-wasm/worker.js", "lib/sqlite
 // One import map, holding both the Toolchain's npm packages and webApp/import-map.json: browsers before Chrome 133 ignore a second.
 const maps = await page.evaluate(() => [...document.querySelectorAll('script[type="importmap"]')].map((m) => m.textContent));
 if (maps.length !== 1) fail(`${maps.length} import maps in the page, expected 1: ${maps.map((m) => m.slice(0, 120).replace(/\s+/g, " ")).join(" | ")}`);
-else if (!maps[0].includes("maplibre-compose/maplibre-gl/index.mjs") || !maps[0].includes("/vendors/")) fail("the import map misses the maplibre entry or the Toolchain's vendors");
+else if (!maps[0].includes("@maplibre/native-ffi-runtime") || !maps[0].includes("/vendors/")) fail("the import map misses the maplibre entry or the Toolchain's vendors");
 
 // jsQR must be callable, and must find nothing in a blank frame instead of throwing.
 const jsqr = await page.evaluate(() => {

@@ -25,14 +25,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
-import org.maplibre.compose.expressions.dsl.and
-import org.maplibre.compose.expressions.dsl.asNumber
-import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.expressions.dsl.feature
-import org.maplibre.compose.expressions.dsl.gt
-import org.maplibre.compose.expressions.dsl.not
-import org.maplibre.compose.layers.CircleLayer
-import org.maplibre.compose.sources.VectorSource
+import org.maplibre.compose.expression.dsl.and
+import org.maplibre.compose.expression.dsl.asNumber
+import org.maplibre.compose.expression.dsl.const
+import org.maplibre.compose.expression.dsl.feature
+import org.maplibre.compose.expression.dsl.gt
+import org.maplibre.compose.expression.dsl.not
+import org.maplibre.compose.layer.CircleLayer
+import org.maplibre.compose.source.VectorSource
 import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.model.Node
 import org.meshtastic.feature.map.RECENTLY_HEARD_SECONDS
@@ -75,14 +75,12 @@ internal fun NodePulseLayer(nodes: List<Node>, source: VectorSource) {
     val fraction by progress.asState()
     val idle = heardJustNow.isEmpty() || fraction >= PULSE_FINISHED
 
-    CircleLayer(
-        id = "node-pulse",
-        source = source,
-        filter = !feature.has("point_count") and (feature[NodeFeatureKeys.LAST_HEARD].asNumber() gt const(cutoff)),
-        color = const(MapColors.Highlight),
-        opacity = const(if (idle) 0f else (PULSE_FINISHED - fraction) * PULSE_PEAK_OPACITY),
-        radius = const(lerp(PULSE_START_DP.dp, PULSE_END_DP.dp, fraction)),
-    )
+    CircleLayer(id = "node-pulse", source = source) {
+        filter = !feature.has("point_count") and (feature[NodeFeatureKeys.LAST_HEARD].asNumber() gt const(cutoff))
+        color = const(MapColors.Highlight)
+        opacity = const(if (idle) 0f else (PULSE_FINISHED - fraction) * PULSE_PEAK_OPACITY)
+        radius = const(lerp(PULSE_START_DP.dp, PULSE_END_DP.dp, fraction))
+    }
 }
 
 /**

@@ -43,15 +43,14 @@ import org.jetbrains.compose.resources.stringResource
 import org.maplibre.compose.camera.CameraAnimation
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.camera.CameraUpdate
-import org.maplibre.compose.expressions.dsl.asBoolean
-import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.expressions.dsl.feature
-import org.maplibre.compose.expressions.dsl.not
-import org.maplibre.compose.expressions.value.LineCap
+import org.maplibre.compose.expression.dsl.asBoolean
+import org.maplibre.compose.expression.dsl.const
+import org.maplibre.compose.expression.dsl.feature
+import org.maplibre.compose.expression.dsl.not
+import org.maplibre.compose.expression.value.LineCap
 import org.maplibre.compose.interaction.ClickResult
-import org.maplibre.compose.interaction.MapInteractions
-import org.maplibre.compose.layers.LineLayer
-import org.maplibre.compose.map.MapUiOptions
+import org.maplibre.compose.interaction.GestureOptions
+import org.maplibre.compose.layer.LineLayer
 import org.maplibre.spatialk.geojson.BoundingBox
 import org.maplibre.spatialk.geojson.Feature
 import org.maplibre.spatialk.geojson.FeatureCollection
@@ -133,7 +132,7 @@ fun MapLibreInlineMap(
         SecondaryMapSurface(
             mapState = mapState,
             basemaps = basemaps,
-            uiOptions = InlineMapUiOptions,
+            gestureOptions = InlineMapGestures,
             showAttribution = false,
         )
 
@@ -290,23 +289,19 @@ private fun DiscoveryTopologyLayer(scanner: GeoPosition, nodes: List<DiscoveryMa
             )
         }
 
-    LineLayer(
-        id = "discovery-direct-links",
-        source = source,
-        filter = feature[DIRECT_KEY].asBoolean(),
-        cap = const(LineCap.Round),
-        color = const(MapColors.DiscoveryDirect),
-        width = const(3.dp),
-    )
-    LineLayer(
-        id = "discovery-mesh-links",
-        source = source,
-        filter = !feature[DIRECT_KEY].asBoolean(),
-        cap = const(LineCap.Round),
-        color = const(MapColors.DiscoveryMesh),
-        width = const(2.dp),
-        opacity = const(MESH_LINK_OPACITY),
-    )
+    LineLayer(id = "discovery-direct-links", source = source) {
+        filter = feature[DIRECT_KEY].asBoolean()
+        cap = const(LineCap.Round)
+        color = const(MapColors.DiscoveryDirect)
+        width = const(3.dp)
+    }
+    LineLayer(id = "discovery-mesh-links", source = source) {
+        filter = !feature[DIRECT_KEY].asBoolean()
+        cap = const(LineCap.Round)
+        color = const(MapColors.DiscoveryMesh)
+        width = const(2.dp)
+        opacity = const(MESH_LINK_OPACITY)
+    }
 }
 
 /**
@@ -337,8 +332,8 @@ private fun DiscoveredNodeLayers(nodes: List<DiscoveryMapNode>, onNodeClick: (In
         id = "discovery-nodes",
         source = source,
         chips = chips,
-        onClick = { features ->
-            features.firstOrNull()?.properties?.get(DISCOVERY_INDEX_KEY)?.let { index ->
+        onClick = { event ->
+            event.hits.first().feature.properties?.get(DISCOVERY_INDEX_KEY)?.let { index ->
                 onNodeClick(index.jsonPrimitive.int)
                 ClickResult.Consume
             } ?: ClickResult.Pass
@@ -396,40 +391,18 @@ private fun ScannerLayer(scanner: GeoPosition, label: String) {
  * two-finger drag pitches the map with nothing on screen to put it back. The Google flavor makes the same call with
  * `tiltGesturesEnabled = isMainMode`, and the OSMdroid map never had tilt at all. Rotation stays, which is what Google
  * does too.
- *
- * Says that directly now: 0.16.0 replaced the per-gesture flags with camera capabilities, and the old
- * `isDragRotateTiltEnabled = false` had bundled rotation in with tilt, so a mouse drag could not rotate these maps
- * either despite the intent above. It can now.
  */
-internal val SecondaryMapInteractions = MapInteractions { camera { pitch { enabled = false } } }
+internal val SecondaryMapGestures = GestureOptions { pitch { enabled = false } }
 
 /**
  * Gestures off entirely, for the mini-map embedded in the node detail sheet.
  *
  * That sheet scrolls vertically, and every gesture this map would claim — a drag to pan, a pinch or wheel to zoom — is
  * one the column is also trying to read. The Google flavor resolves it the same way, turning off scroll, zoom, rotate
- * and tilt in its own `InlineMap` and leaving the zoom buttons as the only way in. Keyboard pan and zoom stay: they
- * cost the column nothing and are the desktop's route to the same thing.
- *
- * The gesture families are switched off one by one rather than with `MapUiOptions.None`, which would also take the keys
- * and the feature taps this map still wants. Momentum needs no separate mention: the gestures that could carry it are
- * gone.
+ * and tilt in its own `InlineMap` and leaving the zoom buttons as the only way in. The camera keys go too: the library
+ * can only stop a wheel or trackpad scroll by switching off the axis it shares with them.
  */
-internal val InlineMapUiOptions = MapUiOptions {
-    bindings {
-        drag { enabled = false }
-        transform {
-            pan { enabled = false }
-            zoom { enabled = false }
-            rotate { enabled = false }
-            pitch { enabled = false }
-        }
-        scroll { enabled = false }
-        doubleTap { enabled = false }
-        twoFingerTap { enabled = false }
-        tapDrag { enabled = false }
-    }
-}
+internal val InlineMapGestures = GestureOptions.None
 
 /** Keeps a floating toolbar clear of the top edge, matching the main map's own inset. */
 internal const val TOOLBAR_INSET = 8

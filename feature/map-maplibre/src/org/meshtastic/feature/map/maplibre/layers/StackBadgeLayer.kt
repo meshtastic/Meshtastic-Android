@@ -34,16 +34,16 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import org.maplibre.compose.expressions.ast.Expression
-import org.maplibre.compose.expressions.dsl.asString
-import org.maplibre.compose.expressions.dsl.case
-import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.expressions.dsl.feature
-import org.maplibre.compose.expressions.dsl.image
-import org.maplibre.compose.expressions.dsl.switch
-import org.maplibre.compose.expressions.value.BooleanValue
-import org.maplibre.compose.layers.SymbolLayer
-import org.maplibre.compose.sources.VectorSource
+import org.maplibre.compose.expression.Expression
+import org.maplibre.compose.expression.dsl.asString
+import org.maplibre.compose.expression.dsl.branch
+import org.maplibre.compose.expression.dsl.const
+import org.maplibre.compose.expression.dsl.feature
+import org.maplibre.compose.expression.dsl.image
+import org.maplibre.compose.expression.dsl.match
+import org.maplibre.compose.expression.value.BooleanValue
+import org.maplibre.compose.layer.SymbolLayer
+import org.maplibre.compose.source.VectorSource
 import org.meshtastic.feature.map.maplibre.geojson.NodeFeatureKeys
 
 /**
@@ -54,9 +54,13 @@ import org.meshtastic.feature.map.maplibre.geojson.NodeFeatureKeys
  * Google map's badge is given. It sits where `BadgedBox` puts one, overlapping the chip's top trailing corner, so both
  * maps show the same badge.
  */
-@Suppress("SpreadOperator") // switch() only takes its cases as varargs
 @Composable
-internal fun StackBadgeLayer(id: String, source: VectorSource, labels: List<String>, filter: Expression<BooleanValue>) {
+internal fun StackBadgeLayer(
+    id: String,
+    source: VectorSource,
+    labels: List<String>,
+    badgeFilter: Expression<BooleanValue>,
+) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val style = MaterialTheme.typography.labelSmall
@@ -73,20 +77,18 @@ internal fun StackBadgeLayer(id: String, source: VectorSource, labels: List<Stri
         }
     if (images.isEmpty()) return
 
-    SymbolLayer(
-        id = id,
-        source = source,
-        filter = filter,
+    SymbolLayer(id = id, source = source) {
+        filter = badgeFilter
         iconImage =
-        switch(
-            input = feature[NodeFeatureKeys.STACK_COUNT].asString(),
-            *images.map { (label, image) -> case(label, image(image.first, image.second)) }.toTypedArray(),
-            fallback = image(images.values.first().first, images.values.first().second),
-        ),
-        iconAllowOverlap = const(true),
-        iconIgnorePlacement = const(true),
-        iconTranslate = const(BADGE_OFFSET),
-    )
+            match(
+                input = feature[NodeFeatureKeys.STACK_COUNT].asString(),
+                branches = images.map { (label, image) -> branch(label, image(image.first, size = image.second)) },
+                fallback = image(images.values.first().first, size = images.values.first().second),
+            )
+        iconAllowOverlap = const(true)
+        iconIgnorePlacement = const(true)
+        iconTranslate = const(BADGE_OFFSET)
+    }
 }
 
 /** A pill in the badge's container color with its label centered in it. */

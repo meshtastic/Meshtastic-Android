@@ -25,22 +25,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
-import org.maplibre.compose.expressions.dsl.asNumber
-import org.maplibre.compose.expressions.dsl.asString
-import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.expressions.dsl.convertToColor
-import org.maplibre.compose.expressions.dsl.dp
-import org.maplibre.compose.expressions.dsl.feature
-import org.maplibre.compose.expressions.dsl.interpolate
-import org.maplibre.compose.expressions.dsl.linear
-import org.maplibre.compose.expressions.dsl.zoom
-import org.maplibre.compose.layers.HillshadeLayer
-import org.maplibre.compose.layers.LineLayer
-import org.maplibre.compose.sources.GeoJsonData
-import org.maplibre.compose.sources.RasterDemEncoding
-import org.maplibre.compose.sources.TileSetOptions
-import org.maplibre.compose.sources.rememberGeoJsonSource
-import org.maplibre.compose.sources.rememberRasterDemTileSource
+import org.maplibre.compose.expression.dsl.asNumber
+import org.maplibre.compose.expression.dsl.asString
+import org.maplibre.compose.expression.dsl.const
+import org.maplibre.compose.expression.dsl.convertToColor
+import org.maplibre.compose.expression.dsl.dp
+import org.maplibre.compose.expression.dsl.feature
+import org.maplibre.compose.expression.dsl.interpolate
+import org.maplibre.compose.expression.dsl.linear
+import org.maplibre.compose.expression.dsl.zoom
+import org.maplibre.compose.layer.HillshadeLayer
+import org.maplibre.compose.layer.LineLayer
+import org.maplibre.compose.source.GeoJsonData
+import org.maplibre.compose.source.RasterDemEncoding
+import org.maplibre.compose.source.TileSetOptions
+import org.maplibre.compose.source.rememberGeoJsonSource
+import org.maplibre.compose.source.rememberRasterDemTileSource
 import org.maplibre.spatialk.geojson.BoundingBox
 import org.maplibre.spatialk.geojson.FeatureCollection
 import org.maplibre.spatialk.geojson.LineString
@@ -98,8 +98,7 @@ internal fun TerrainLayers(viewportBounds: BoundingBox?, zoom: Double, displayUn
  * Attribution for both hillshade tiers' [TileSetOptions], picked up by
  * [org.maplibre.compose.material3.AttributionButton]'s own per-source aggregation (deduplicated, so setting this on
  * both tiers rather than only the always-present global one is harmless). The contour
- * [org.maplibre.compose.sources.GeoJsonSource] below has no attribution field of its own to carry this on —
- * [org.maplibre.compose.sources.GeoJsonOptions] doesn't have one — but contours only ever render alongside hillshade
+ * [org.maplibre.compose.source.GeoJsonSource] below carries none, since contours only ever render alongside hillshade
  * (see [TerrainLayers]'s shared gate), so this covers both. A coverage estimate's [CustomLayer.attributionHtml] uses
  * the same string, so the map shows it once when both draw.
  */
@@ -108,9 +107,9 @@ internal const val MAPTERHORN_ATTRIBUTION_HTML =
 
 /**
  * The two hillshade tiers, as two [HillshadeLayer]s over two `file://` raster-dem sources (see
- * [org.maplibre.compose.sources.rememberRasterDemTileSource]) — see this feature's PR description for why MapLibre's
- * own internal Horn's-method shading means no decoded elevation grid or [org.meshtastic.feature.map.terrain.Hillshade]
- * call is needed here at all, unlike the contours below.
+ * [org.maplibre.compose.source.rememberRasterDemTileSource]) — see this feature's PR description for why MapLibre's own
+ * internal Horn's-method shading means no decoded elevation grid or [org.meshtastic.feature.map.terrain.Hillshade] call
+ * is needed here at all, unlike the contours below.
  *
  * A style layer's own `minZoom`/`maxZoom` (exclusive on the max, per the style spec) is how the two tiers hand off: the
  * global layer stops at [MapterhornEndpoints.REGIONAL_MIN_ZOOM] once regional detail exists, and the regional layer
@@ -132,14 +131,12 @@ private fun HillshadeTiers(repository: OfflineTerrainRepository, region: Offline
         }
 
     if (region.hasRegionalDetail) {
-        HillshadeLayer(
-            id = "offline-terrain-hillshade-global",
-            source = globalSource,
-            maxZoom = MapterhornEndpoints.REGIONAL_MIN_ZOOM.toFloat(),
-            shadowColor = const(Color.Black),
-            highlightColor = const(Color.White),
-            accentColor = const(Color.Black),
-        )
+        HillshadeLayer(id = "offline-terrain-hillshade-global", source = globalSource) {
+            maxZoom = MapterhornEndpoints.REGIONAL_MIN_ZOOM.toFloat()
+            shadowColor = const(Color.Black)
+            highlightColor = const(Color.White)
+            accentColor = const(Color.Black)
+        }
 
         val regionalMaxZoom = minOf(region.maxZoom, MapterhornEndpoints.REGIONAL_MAX_ZOOM)
         val regionalSource =
@@ -151,26 +148,22 @@ private fun HillshadeTiers(repository: OfflineTerrainRepository, region: Offline
                 maxZoom = regionalMaxZoom
                 attributionHtml = MAPTERHORN_ATTRIBUTION_HTML
             }
-        HillshadeLayer(
-            id = "offline-terrain-hillshade-regional",
-            source = regionalSource,
-            minZoom = MapterhornEndpoints.REGIONAL_MIN_ZOOM.toFloat(),
-            maxZoom = hillshadeEndZoom(regionalMaxZoom),
-            exaggeration = fadingExaggeration(regionalMaxZoom),
-            shadowColor = const(Color.Black),
-            highlightColor = const(Color.White),
-            accentColor = const(Color.Black),
-        )
+        HillshadeLayer(id = "offline-terrain-hillshade-regional", source = regionalSource) {
+            minZoom = MapterhornEndpoints.REGIONAL_MIN_ZOOM.toFloat()
+            maxZoom = hillshadeEndZoom(regionalMaxZoom)
+            exaggeration = fadingExaggeration(regionalMaxZoom)
+            shadowColor = const(Color.Black)
+            highlightColor = const(Color.White)
+            accentColor = const(Color.Black)
+        }
     } else {
-        HillshadeLayer(
-            id = "offline-terrain-hillshade-global",
-            source = globalSource,
-            maxZoom = hillshadeEndZoom(globalMaxZoom),
-            exaggeration = fadingExaggeration(globalMaxZoom),
-            shadowColor = const(Color.Black),
-            highlightColor = const(Color.White),
-            accentColor = const(Color.Black),
-        )
+        HillshadeLayer(id = "offline-terrain-hillshade-global", source = globalSource) {
+            maxZoom = hillshadeEndZoom(globalMaxZoom)
+            exaggeration = fadingExaggeration(globalMaxZoom)
+            shadowColor = const(Color.Black)
+            highlightColor = const(Color.White)
+            accentColor = const(Color.Black)
+        }
     }
 }
 
@@ -237,13 +230,11 @@ private fun ContourLayer(
     // describes for rememberGeoJsonSource itself.
     val source = rememberGeoJsonSource(data = GeoJsonData.Features(loaded))
 
-    LineLayer(
-        id = "offline-terrain-contours",
-        source = source,
-        color = feature[ContourFeatureKeys.STROKE].asString().convertToColor(const(ContourFallbackColor)),
-        width = feature[ContourFeatureKeys.STROKE_WIDTH].asNumber().dp,
-        opacity = feature[ContourFeatureKeys.STROKE_OPACITY].asNumber(),
-    )
+    LineLayer(id = "offline-terrain-contours", source = source) {
+        color = feature[ContourFeatureKeys.STROKE].asString().convertToColor(const(ContourFallbackColor))
+        width = feature[ContourFeatureKeys.STROKE_WIDTH].asNumber().dp
+        opacity = feature[ContourFeatureKeys.STROKE_OPACITY].asNumber()
+    }
 }
 
 /**

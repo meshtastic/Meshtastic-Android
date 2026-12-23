@@ -12,7 +12,8 @@ Everything that renders is in the common `src`, and Android and Desktop share th
 offline-maps UI: `OfflineMapsSection` renders in `src@nonWeb` and is empty on the web. The other platform trees hold
 only small `expect`/`actual` pairs: `MapLibreRuntime` (whether the native renderer is available),
 `OfflineTerrainStorage` (where downloaded terrain is kept), `offlineTerrainAvailable` (false on the web, which has no
-file system) and `installRadarSmoothing`.
+file system) and `radarResourceProvider` (null where nothing can smooth the weather radar). `InstallMapRuntime`
+registers the location puck and that provider before the first map.
 
 ## What it renders
 

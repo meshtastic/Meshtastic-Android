@@ -39,6 +39,13 @@ private fun MapBounds.toBoundingBox(): BoundingBox = BoundingBox(
 )
 
 /**
+ * This position with its longitude within ±180°. A map panned past the antimeridian reports positions in another copy
+ * of the world, which a waypoint's integer longitude can't carry.
+ */
+fun Position.wrapped(): Position =
+    Position(longitude = (longitude + HALF_TURN).mod(FULL_TURN) - HALF_TURN, latitude = latitude)
+
+/**
  * [nodes] ordered by how alone each one is: fewest neighbours within [radiusPx] first.
  *
  * This is the order to rasterize chips in. Clustering decides inside the source which nodes stand alone and there is no
@@ -97,6 +104,10 @@ private fun Node.worldPixel(worldSize: Double): Pair<Double, Double> {
 
 /** MapLibre's tile size in pixels, which is the space clustering measures its radius in. */
 private const val TILE_SIZE = 512.0
+
+/** Half and all of the way round the world, in degrees of longitude. */
+private const val HALF_TURN = 180.0
+private const val FULL_TURN = 360.0
 
 /**
  * The nodes inside [bounds], or all of them when there are none to compare against.

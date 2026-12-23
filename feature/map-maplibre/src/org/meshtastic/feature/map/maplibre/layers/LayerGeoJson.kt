@@ -17,7 +17,7 @@
 package org.meshtastic.feature.map.maplibre.layers
 
 import androidx.compose.runtime.Composable
-import org.maplibre.compose.sources.GeoJsonData
+import org.maplibre.compose.source.GeoJsonData
 
 /** The GeoJSON behind an imported layer's [uri], in the form this platform's MapLibre can load. */
 @Composable internal expect fun rememberLayerGeoJson(uri: String): GeoJsonData

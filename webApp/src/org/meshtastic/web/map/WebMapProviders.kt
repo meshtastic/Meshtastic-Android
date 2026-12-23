@@ -21,7 +21,7 @@ import org.meshtastic.feature.map.maplibre.MapLibreMapViewProvider
 import org.meshtastic.feature.map.maplibre.layers.rememberImportedRenderableLayers
 import org.meshtastic.feature.map.maplibre.mapLibreProviders
 
-/** The MapLibre map surfaces web renders through MapLibre GL JS, mirroring the desktop host. */
+/** The MapLibre map surfaces web renders through MapLibre's WebAssembly engine, mirroring the desktop host. */
 fun webMapProviders(): Array<ProvidedValue<*>> = mapLibreProviders(
     MapLibreMapViewProvider(
         customLayers = { rememberImportedRenderableLayers() },

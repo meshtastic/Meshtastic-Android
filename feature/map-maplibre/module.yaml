@@ -35,9 +35,7 @@ dependencies:
   - $libs.meshtastic.protobufs
   - $libs.maplibre.compose: exported
   - $libs.maplibre.compose.material3: exported
-
-dependencies@android:
-  - $libs.maplibre.compose.runtime.opengl.android: runtime-only
+  - $libs.maplibre.location
 
 test-dependencies:
   - $libs.okio.fakefilesystem

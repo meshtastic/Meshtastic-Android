@@ -172,9 +172,8 @@ class OfflineTerrainRepository(private val fileSystem: FileSystem, private val b
     }
 
     /**
-     * The `file://` URL template
-     * [rememberRasterDemTileSource][org.maplibre.compose.sources.rememberRasterDemTileSource] (hillshade) can use to
-     * reach [source]'s downloaded tiles directly, matching [TerrainTileStore]'s own
+     * The `file://` URL template [rememberRasterDemTileSource][org.maplibre.compose.source.rememberRasterDemTileSource]
+     * (hillshade) can use to reach [source]'s downloaded tiles directly, matching [TerrainTileStore]'s own
      * `<baseDir>/<source>/<zoom>/<x>/<y>.webp` layout.
      *
      * `baseDir` is always an absolute path (see [terrainStorageDirectory]'s platform actuals), so this yields a

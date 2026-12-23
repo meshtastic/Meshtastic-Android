@@ -17,6 +17,8 @@
 package org.meshtastic.feature.map.maplibre.tiles
 
 import io.ktor.client.HttpClient
+import org.maplibre.compose.network.MapResourceProvider
 import kotlin.coroutines.CoroutineContext
 
-internal actual fun installRadarSmoothing(client: HttpClient, renderContext: CoroutineContext) = Unit
+internal actual fun radarResourceProvider(client: HttpClient, renderContext: CoroutineContext): MapResourceProvider? =
+    null

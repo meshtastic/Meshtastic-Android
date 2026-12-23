@@ -322,7 +322,7 @@ private fun BoxScope.BoxAuthoringSlot(editing: WaypointEditing, mapState: MapSta
 
     BoxAuthoringBar(
         onCancel = editing.onCancelBox,
-        onUseVisibleRegion = { mapState.viewport?.visibleBounds?.toBoundingBox()?.let(editing.onUseVisibleRegion) },
+        onUseVisibleRegion = { mapState.viewport?.visibleBounds()?.toBoundingBox()?.let(editing.onUseVisibleRegion) },
         modifier =
         Modifier.align(Alignment.BottomCenter)
             .padding(start = AUTHORING_BAR_SIDE.dp, end = AUTHORING_BAR_SIDE.dp, bottom = AUTHORING_BAR_BOTTOM.dp),
@@ -379,7 +379,7 @@ private fun SitePlannerSlot(
     planner(
         SitePlannerSession(
             nodeNum = nodeNum,
-            mapCenter = { mapState.cameraPosition.center },
+            mapCenter = { mapState.cameraPosition.center.wrapped() },
             moveTo = { target ->
                 scope.launch { mapState.animateCamera(CameraUpdate(center = target), CameraAnimation.Ease.Standard) }
             },
@@ -448,7 +448,7 @@ private fun BoxScope.MapToolbar(
                 offlineTarget =
                 OfflineMapTarget(
                     styleUrl = (basemaps.current as? Basemap.Vector)?.styleUri,
-                    bounds = { mapState.viewport?.visibleBounds?.toBoundingBox() },
+                    bounds = { mapState.viewport?.visibleBounds()?.toBoundingBox() },
                     zoom = { mapState.cameraPosition.zoom },
                     showRegion = { box -> scope.launch { mapState.animateCameraToBounds(box) } },
                 ),

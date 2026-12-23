@@ -29,11 +29,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
+import org.maplibre.compose.camera.CameraConstraints
 import org.maplibre.compose.camera.CameraPosition
-import org.maplibre.compose.interaction.MapInteractions
-import org.maplibre.compose.map.CameraConstraints
+import org.maplibre.compose.interaction.GestureOptions
 import org.maplibre.compose.map.MapState
-import org.maplibre.compose.map.MapUiOptions
 import org.maplibre.compose.map.MaplibreMap
 import org.maplibre.compose.map.rememberMapState
 import org.maplibre.compose.overlay.include
@@ -48,7 +47,6 @@ import org.meshtastic.feature.map.maplibre.layers.RasterBasemapLayer
 import org.meshtastic.feature.map.maplibre.style.Basemap
 import org.meshtastic.feature.map.maplibre.style.toBaseStyle
 import org.meshtastic.feature.map.maplibre.style.zoomRange
-import org.meshtastic.feature.map.maplibre.tiles.InstallRadarSmoothing
 import org.maplibre.compose.overlay.MapOverlay as MaplibreOverlay
 
 /**
@@ -76,7 +74,7 @@ internal fun rememberSecondaryMapState(
     initialCameraPosition: CameraPosition = CameraPosition(),
     content: @Composable () -> Unit,
 ): MapState {
-    InstallRadarSmoothing()
+    InstallMapRuntime()
     return rememberMapState(baseStyle = basemaps.current.toBaseStyle(), initialCameraPosition = initialCameraPosition) {
         (basemaps.current as? Basemap.Raster)?.let { RasterBasemapLayer(it) }
         content()
@@ -100,8 +98,7 @@ internal fun SecondaryMapSurface(
     mapState: MapState,
     basemaps: BasemapSelection,
     modifier: Modifier = Modifier.fillMaxSize(),
-    interactions: MapInteractions = SecondaryMapInteractions,
-    uiOptions: MapUiOptions = MapUiOptions.Standard,
+    gestureOptions: GestureOptions = SecondaryMapGestures,
     showAttribution: Boolean = true,
 ) {
     // Same guard as MeshMap, and in the same place: the style content is never composed without a presentation, so
@@ -117,12 +114,11 @@ internal fun SecondaryMapSurface(
             state = mapState,
             // Honour what the source can actually serve, as the OSMdroid map did.
             cameraConstraints =
-            CameraConstraints {
+            CameraConstraints(CameraConstraints.Fixed) {
                 minZoom = zoomRange.start.toDouble()
                 maxZoom = zoomRange.endInclusive.toDouble()
             },
-            interactions = interactions,
-            uiOptions = uiOptions,
+            gestureOptions = gestureOptions,
             // The library's default, spelled out so the collapsed branch stays a narrowing of it.
             overlay = { include(if (showAttribution) MaplibreOverlay.Default else CollapsedAttributionOrnaments) },
         )

@@ -72,8 +72,8 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import okio.Path.Companion.toPath
 import org.jetbrains.compose.resources.decodeToSvgPainter
 import org.jetbrains.compose.resources.stringResource
-import org.maplibre.compose.desktop.ProvideMapPresentationHost
-import org.maplibre.compose.desktop.rememberAwtComposeMapPresentationHost
+import org.maplibre.compose.map.ProvideDesktopMapPresentationHost
+import org.maplibre.compose.map.rememberDesktopAwtMapPresentationHost
 import org.meshtastic.appshell.MeshServiceLifecycle
 import org.meshtastic.core.common.di.AppGraphHolder
 import org.meshtastic.core.common.di.graphAccessor
@@ -161,7 +161,7 @@ fun main(args: Array<String>) {
     // application() calls System.exit(0) itself as soon as the Compose loop ends, and control never returns here.
     // Do not "simplify" this back to a bare application {} — that silently disables every teardown that follows.
     //
-    // No MapLibre.configure() call: the first map applies a default cache configuration process-wide.
+    // MapLibre is not configured here: InstallMapRuntime does it before the first map.
     application(exitProcessOnExit = false) {
         val appGraph = remember {
             installDesktopLogging(isDebug = DesktopBuildConfig.IS_DEBUG)
@@ -480,7 +480,7 @@ private fun FrameWindowScope.MeshtasticWindowContent(
     // Provided ahead of any map, so no map attaches to a renderer its host can't use.
     ProvideMapRendererCheck(window) {
         // Each window hands MapLibre its own GPU context; the map composites into Compose from there.
-        ProvideMapPresentationHost(host = rememberAwtComposeMapPresentationHost(window)) {
+        ProvideDesktopMapPresentationHost(host = rememberDesktopAwtMapPresentationHost(window)) {
             CompositionLocalProvider(
                 // Compose's keepScreenOn does nothing on desktop, so screens that keep awake hold the OS here.
                 LocalScreenWakeLock provides screenWakeLock,

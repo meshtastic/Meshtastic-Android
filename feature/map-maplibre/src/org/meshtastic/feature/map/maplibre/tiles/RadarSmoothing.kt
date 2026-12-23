@@ -16,30 +16,12 @@
  */
 package org.meshtastic.feature.map.maplibre.tiles
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import io.ktor.client.HttpClient
-import org.meshtastic.core.common.di.graphAccessor
-import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.feature.map.maplibre.di.FeatureMapMaplibreCommonAccessors
+import org.maplibre.compose.network.MapResourceProvider
 import kotlin.coroutines.CoroutineContext
 
 /**
- * Draws NOAA's weather radar smooth where its 1 km cells would otherwise show as squares.
- *
- * Installs a resource provider on MapLibre's process-wide runtime, so it must run before the first map composes; both
- * map entry points call it ahead of `rememberMapState`. Safe to call on every composition.
+ * Draws NOAA's weather radar smooth where its 1 km cells would otherwise show as squares. Null where the platform has
+ * no renderer for it.
  */
-@Composable
-internal fun InstallRadarSmoothing() {
-    val client: HttpClient = remember { graphAccessor<FeatureMapMaplibreCommonAccessors>().httpClient }
-    val dispatchers: CoroutineDispatchers = remember {
-        graphAccessor<FeatureMapMaplibreCommonAccessors>().coroutineDispatchers
-    }
-    remember(client) { installRadarSmoothing(client, dispatchers.default) }
-}
-
-/**
- * Puts the radar provider on MapLibre's default runtime, once per process. Does nothing where the runtime lacks one.
- */
-internal expect fun installRadarSmoothing(client: HttpClient, renderContext: CoroutineContext)
+internal expect fun radarResourceProvider(client: HttpClient, renderContext: CoroutineContext): MapResourceProvider?

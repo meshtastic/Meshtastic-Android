@@ -21,8 +21,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 /**
  * Whether MapLibre's native rendering engine can actually load on this device.
  *
- * MapLibre Compose reaches its C++ engine through a JNI shim, and an app can be built for an architecture that shim was
- * never published for. maplibre-native-ffi 0.202608.3 shipped arm64-v8a and x86_64 only, so an armeabi-v7a build
+ * MapLibre Compose reaches its native engine through a JNI shim, and an app can be built for an architecture that shim
+ * was never published for. maplibre-native-ffi 0.202608.3 shipped arm64-v8a and x86_64 only, so an armeabi-v7a build
  * carried no engine and the first frame of a map died with `UnsatisfiedLinkError` — see #7001 and #7005. A missing
  * renderer is not worth a crash when every other screen still works, so the map screens ask first and say so instead.
  *
