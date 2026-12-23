@@ -88,20 +88,21 @@ internal object OfflineBuildings {
         }
         return MvtDecoder.groupPolygons(
             MvtDecoder.decodeGeometry(feature.type, feature.geometry),
-        ).mapNotNull { polygon ->
-            val outline = place(polygon.outer)
-            if (outline.size < MIN_CORNERS) {
-                null
-            } else {
-                BuildingFootprint(
-                    outline = outline,
-                    heightMeters = (properties["height"] as? Number)?.toDouble(),
-                    minHeightMeters = (properties["min_height"] as? Number)?.toDouble() ?: 0.0,
-                    isPart = properties["kind"] == PART,
-                    holes = polygon.holes.map(::place).filter { it.size >= MIN_CORNERS },
-                )
+        )
+            .mapNotNull { polygon ->
+                val outline = place(polygon.outer)
+                if (outline.size < MIN_CORNERS) {
+                    null
+                } else {
+                    BuildingFootprint(
+                        outline = outline,
+                        heightMeters = (properties["height"] as? Number)?.toDouble(),
+                        minHeightMeters = (properties["min_height"] as? Number)?.toDouble() ?: 0.0,
+                        isPart = properties["kind"] == PART,
+                        holes = polygon.holes.map(::place).filter { it.size >= MIN_CORNERS },
+                    )
+                }
             }
-        }
     }
 
     /** [ring] cut to the tile's own square, `0..extent` on each axis, one edge of the square at a time. */

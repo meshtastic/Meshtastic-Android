@@ -475,7 +475,10 @@ private fun ArHeader(title: String, notice: String?, onDismiss: () -> Unit, bana
     var noticeShown by rememberSaveable { mutableStateOf(false) }
     Column(
         modifier =
-        Modifier.fillMaxWidth().background(Color.Black.copy(alpha = SCRIM_ALPHA)).safeDrawingPadding().padding(4.dp),
+        Modifier.fillMaxWidth()
+            .background(Color.Black.copy(alpha = SCRIM_ALPHA))
+            .safeDrawingPadding()
+            .padding(4.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onDismiss) {
