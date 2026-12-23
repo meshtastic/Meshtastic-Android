@@ -126,6 +126,9 @@ private const val DISK_CACHE_MAX_BYTES = 32L * 1024L * 1024L // 32 MiB
 /** Debug builds only: apply a `connections` deep link from the command line without the trust dialog. */
 private const val SKIP_CONNECT_CONFIRM_ARG = "--skip-connect-confirm"
 
+/** Debug builds only: open on the main screen without onboarding, for this launch. */
+private const val SKIP_ONBOARDING_ARG = "--skip-onboarding"
+
 /** The window title, and the title the Linux tray item reports to its host. */
 internal const val APP_WINDOW_TITLE = "Meshtastic Desktop"
 
@@ -168,8 +171,9 @@ fun main(args: Array<String>) {
         }
         val accessors = remember {
             graphAccessor<DesktopAppAccessors>().also { graph ->
-                if (DesktopBuildConfig.IS_DEBUG && SKIP_CONNECT_CONFIRM_ARG in args) {
-                    graph.launchOptions.skipDeepLinkConfirmation = true
+                if (DesktopBuildConfig.IS_DEBUG) {
+                    if (SKIP_CONNECT_CONFIRM_ARG in args) graph.launchOptions.skipDeepLinkConfirmation = true
+                    if (SKIP_ONBOARDING_ARG in args) graph.launchOptions.skipOnboarding = true
                 }
             }
         }
@@ -240,7 +244,8 @@ private fun ApplicationScope.DesktopShell(
     ThemeAndLocaleProvider(
         localePref = localePref,
         theme = theme,
-        intro = IntroState(appIntroCompleted, uiViewModel::onAppIntroCompleted),
+        intro =
+        IntroState(appIntroCompleted || accessors.launchOptions.skipOnboarding, uiViewModel::onAppIntroCompleted),
         startAddress = { uiViewModel.currentDeviceAddressFlow.value },
         forcedWindowSize = forcedWindowSize,
         accessors = accessors,

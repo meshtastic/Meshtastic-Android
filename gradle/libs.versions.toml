@@ -242,8 +242,8 @@ maplibre-compose-material3 = { module = "org.maplibre.compose:maplibre-compose-m
 # Vulkan 1.0 driver. Swap to -vulkan-android to take that path instead.
 maplibre-compose-runtime-opengl-android = { module = "org.maplibre.compose:maplibre-compose-runtime-opengl-android", version.ref = "maplibre-compose" }
 # Desktop-only native runtimes. Each publishes the maplibre-native FFI blob for one OS/arch; the
-# desktopApp picks the one matching the host at packaging time. No macos-x64 artifact is published
-# upstream, which matches our release matrix (macos-latest is arm64).
+# desktopApp bundles the released platforms and the loader picks by OS/arch. No macos-x64 artifact is
+# published upstream, which matches our release matrix (macos-latest is arm64).
 maplibre-compose-runtime-metal-macos-arm64 = { module = "org.maplibre.compose:maplibre-compose-runtime-metal-macos-arm64", version.ref = "maplibre-compose" }
 maplibre-compose-runtime-vulkan-linux-arm64 = { module = "org.maplibre.compose:maplibre-compose-runtime-vulkan-linux-arm64", version.ref = "maplibre-compose" }
 maplibre-compose-runtime-vulkan-linux-x64 = { module = "org.maplibre.compose:maplibre-compose-runtime-vulkan-linux-x64", version.ref = "maplibre-compose" }

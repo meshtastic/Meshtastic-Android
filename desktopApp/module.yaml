@@ -50,6 +50,11 @@ dependencies:
   - //feature/intro
   - $compose.desktop.currentOs
   - //feature/map-maplibre
+  # The map's native renderer, one per released platform; the app loads the one it runs on. Without it the map can't draw.
+  - $libs.maplibre.compose.runtime.metal.macos.arm64: runtime-only
+  - $libs.maplibre.compose.runtime.vulkan.linux.arm64: runtime-only
+  - $libs.maplibre.compose.runtime.vulkan.linux.x64: runtime-only
+  - $libs.maplibre.compose.runtime.vulkan.windows.x64: runtime-only
   - $libs.compose.multiplatform.animation
   - $libs.compose.multiplatform.material3
   - $libs.compose.multiplatform.runtime

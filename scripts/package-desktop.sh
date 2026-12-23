@@ -47,6 +47,14 @@ find_jdk() {
 }
 jdk=$(find_jdk)
 
+# The app runs without the map's native renderer, so only this stops an installer whose map never draws.
+python3 -I - "$jar" "$id" <<'PY' || exit 2
+import sys, zipfile
+jar, platform = sys.argv[1:]
+if not any("maplibre-native-ffi-runtime" in n and n.endswith(f"-natives-{platform}.jar") for n in zipfile.ZipFile(jar).namelist()):
+    sys.exit(f"no MapLibre runtime for {platform} in {jar}; see desktopApp/module.yaml")
+PY
+
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/in" "$out"
@@ -78,7 +86,8 @@ jvm_args=(--enable-native-access=ALL-UNNAMED
   "-Dcom.apple.mrj.application.apple.menu.about.name=$name"
   "-Dcom.apple.bundle.identifier=$bundle_id")
 java_opts=()
-for a in "${jvm_args[@]}"; do java_opts+=(--java-options "$a"); done
+# jpackage splits each value on spaces unless it is quoted inside, and the app name has one.
+for a in "${jvm_args[@]}"; do java_opts+=(--java-options "'$a'"); done
 
 case $id in
   linux-*) icon=$res/icon.png ;;
