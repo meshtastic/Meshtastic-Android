@@ -47,6 +47,14 @@ find_jdk() {
 }
 jdk=$(find_jdk)
 
+# The app runs without the map's native renderer, so only this stops an installer whose map never draws.
+python3 -I - "$jar" "$id" <<'PY' || exit 2
+import sys, zipfile
+jar, platform = sys.argv[1:]
+if not any("maplibre-native-ffi-runtime" in n and n.endswith(f"-natives-{platform}.jar") for n in zipfile.ZipFile(jar).namelist()):
+    sys.exit(f"no MapLibre runtime for {platform} in {jar}; see desktopApp/module.yaml")
+PY
+
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/in" "$out"
