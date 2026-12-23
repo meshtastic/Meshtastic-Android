@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Build the web app (webApp), the one way every path builds it: the Toolchain build, its npm .bin retry, and the merge
-# of webApp/import-map.json into the site's import map. A release build also optimizes the wasm module. The site is
-# left in build/tasks/_webApp_buildWasmJsAppWasmJs<Release|Debug>, which this script prints on its last line.
+# Build the web app (webApp), the one way every path builds it: the Toolchain build, its npm .bin retry, the merge of
+# webApp/import-map.json into the site's import map, and the skiko.mjs patch Safari 27.2 needs. A release build also
+# optimizes the wasm module. The site is left in build/tasks/_webApp_buildWasmJsAppWasmJs<Release|Debug>, which this
+# script prints on its last line.
 #
 #   scripts/build-web.sh [--debug]      release (Binaryen, Linux x64 only) unless --debug
 #
@@ -23,6 +24,7 @@ tmp=${RUNNER_TEMP:-$(mktemp -d)}
 
 scripts/kotlin-wasm.sh build -m webApp -p wasmJs -v "$variant"
 "$root/scripts/merge-web-import-map.py" "$site" >&2
+"$root/scripts/patch-skiko-safari.py" "$site" >&2
 
 if [ "$variant" = debug ]; then
   echo "$site"
