@@ -17,11 +17,28 @@
 package org.meshtastic.feature.widget
 
 import androidx.datastore.preferences.core.mutablePreferencesOf
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.meshtastic.core.common.di.ApplicationCoroutineScope
+import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.widget.TelemetryLastKnown
+import org.meshtastic.core.model.widget.TelemetryLog
 import org.meshtastic.core.model.widget.TelemetryReading
 import org.meshtastic.core.model.widget.TelemetryWidgetState
 import org.meshtastic.core.model.widget.telemetrySnapshot
 import org.meshtastic.core.model.widget.telemetryWidgetState
+import org.meshtastic.core.repository.MeshLogRepository
+import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.packet.FakeMeshLogRepository
+import org.meshtastic.core.testing.platform.FakeLocaleUnitsProvider
+import org.meshtastic.proto.Telemetry
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -42,7 +59,7 @@ class TelemetryWidgetStateTest {
         hidden: Set<TelemetryReading> = emptySet(),
         seen: Set<TelemetryReading> = emptySet(),
     ) = assertIs<TelemetryWidgetState.Showing>(
-        telemetryWidgetState(node.num, hidden, seen, inputsOf(node), history, now = NOW),
+        telemetryWidgetState(node.num, hidden, seen, inputsOf(node), TelemetryLog.of(history, NOW), now = NOW),
     )
 
     @Test
@@ -54,7 +71,11 @@ class TelemetryWidgetStateTest {
                 power = power { ch2_voltage = 5.1f },
                 powerChannelLabels = listOf("Solar", "Battery"),
             )
-        val known = TelemetryLastKnown.of(node, telemetrySnapshot(node, listOf(row(NOW, environment = weather))))
+        val known =
+            TelemetryLastKnown.of(
+                node,
+                telemetrySnapshot(node, TelemetryLog.of(listOf(row(NOW, environment = weather)), NOW)),
+            )
         val prefs = mutablePreferencesOf().apply { storeLastKnown(known) }
         assertEquals(known, prefs.lastKnownTelemetry())
     }
@@ -62,7 +83,7 @@ class TelemetryWidgetStateTest {
     @Test
     fun `a node with no channel labels reads back unchanged`() {
         val node = telemetryNode(power = power { ch1_voltage = 3.3f }, powerChannelLabels = listOf(""))
-        val known = TelemetryLastKnown.of(node, telemetrySnapshot(node, emptyList()))
+        val known = TelemetryLastKnown.of(node, telemetrySnapshot(node, TelemetryLog()))
         val prefs = mutablePreferencesOf().apply { storeLastKnown(known) }
         assertEquals(known, prefs.lastKnownTelemetry())
     }
@@ -134,7 +155,7 @@ class TelemetryWidgetStateTest {
     @Test
     fun `remembering readings adds to the stored set instead of replacing it`() {
         val node = telemetryNode(environment = weather)
-        val known = TelemetryLastKnown.of(node, telemetrySnapshot(node, emptyList()))
+        val known = TelemetryLastKnown.of(node, telemetrySnapshot(node, TelemetryLog()))
         val prefs =
             mutablePreferencesOf().apply {
                 storeTelemetrySettings(node.num, emptySet())
@@ -148,7 +169,7 @@ class TelemetryWidgetStateTest {
     @Test
     fun `readings for a node setup has moved away from are not remembered`() {
         val node = telemetryNode(num = 1, environment = weather)
-        val known = TelemetryLastKnown.of(node, telemetrySnapshot(node, emptyList()))
+        val known = TelemetryLastKnown.of(node, telemetrySnapshot(node, TelemetryLog()))
         val prefs =
             mutablePreferencesOf().apply {
                 storeTelemetrySettings(2, emptySet())
@@ -188,5 +209,42 @@ class TelemetryWidgetStateTest {
         // A page stored before readings were hidden counts against the pages there are now.
         assertEquals(2, TelemetryPageAction.nextPage(4, 3))
         assertEquals(0, TelemetryPageAction.nextPage(null, 1))
+    }
+
+    @Test
+    fun `the log is walked on the default dispatcher and not where the widget collects it`() = runTest {
+        val queue = StandardTestDispatcher(testScheduler)
+        var onDefault = false
+        val default =
+            object : CoroutineDispatcher() {
+                override fun dispatch(context: CoroutineContext, block: Runnable) = queue.dispatch(
+                    context,
+                    Runnable {
+                        onDefault = true
+                        block.run()
+                        onDefault = false
+                    },
+                )
+            }
+        val walks = mutableListOf<Boolean>()
+        val rows = listOf(row(NOW, environment = weather))
+        val history =
+            object : List<Telemetry> by rows {
+                override fun iterator(): Iterator<Telemetry> = rows.iterator().also { walks += onDefault }
+            }
+        val logs =
+            object : MeshLogRepository by FakeMeshLogRepository() {
+                override fun getTelemetryFrom(nodeNum: Int): Flow<List<Telemetry>> = flowOf(history)
+            }
+        val dataSource =
+            TelemetryWidgetDataSource(
+                FakeNodeRepository(),
+                logs,
+                FakeLocaleUnitsProvider(),
+                object : ApplicationCoroutineScope, CoroutineScope by backgroundScope {},
+                CoroutineDispatchers(io = queue, main = queue, default = default),
+            )
+        assertTrue(TelemetryReading.Temperature in dataSource.log(1).first().reported)
+        assertEquals(setOf(true), walks.toSet())
     }
 }

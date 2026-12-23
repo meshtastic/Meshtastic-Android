@@ -34,6 +34,7 @@ import org.meshtastic.core.model.MeshLog
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.widget.NodeTrackerInputs
 import org.meshtastic.core.model.widget.NodeTrackerWidgetState
+import org.meshtastic.core.model.widget.TelemetryLog
 import org.meshtastic.core.model.widget.TelemetryWidgetInputs
 import org.meshtastic.core.model.widget.TelemetryWidgetState
 import org.meshtastic.core.model.widget.nodeTrackerState
@@ -42,7 +43,6 @@ import org.meshtastic.core.repository.ConnectionStateProvider
 import org.meshtastic.core.repository.MeshLogRepository
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.proto.PortNum
-import org.meshtastic.proto.Telemetry
 import org.meshtastic.sdk.ConnectionState
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.seconds
@@ -80,16 +80,19 @@ fun boardsFeed(
     focusNodeNum: Int? = null,
 ): Flow<BoardsSnapshot> {
     val inputs = boardInputs(sources)
-    val history =
+    val log =
         inputs
             .map { boardNodes(focusNodeNum, it.ourNode?.num, it.nodes.values).telemetry }
             .distinctUntilChanged()
             .flatMapLatest { num ->
                 num?.let { n ->
-                    sources.meshLogRepository.getTelemetryFrom(n).onStart { emit(emptyList()) }.map { n to it }
-                } ?: flowOf<Pair<Int?, List<Telemetry>>>(null to emptyList())
+                    sources.meshLogRepository
+                        .getTelemetryFrom(n)
+                        .onStart { emit(emptyList()) }
+                        .map { n to TelemetryLog.of(it) }
+                } ?: flowOf<Pair<Int?, TelemetryLog>>(null to TelemetryLog())
             }
-    return combine(inputs, history, traceRoutes(sources.meshLogRepository), ticks) {
+    return combine(inputs, log, traceRoutes(sources.meshLogRepository), ticks) {
             input,
             telemetry,
             (responses, requests),
@@ -103,7 +106,7 @@ fun boardsFeed(
                 hidden = emptySet(),
                 seen = emptySet(),
                 inputs = TelemetryWidgetInputs(input.nodes, input.ourNode?.num, input.units, input.temperature),
-                history = telemetryFor(chosen.telemetry, telemetry),
+                log = telemetryFor(chosen.telemetry, telemetry),
             ),
             tracker =
             nodeTrackerState(
@@ -116,9 +119,9 @@ fun boardsFeed(
     }
 }
 
-/** The [history] only when it was loaded for [nodeNum], so a radio switch never shows one node's readings. */
-internal fun telemetryFor(nodeNum: Int?, history: Pair<Int?, List<Telemetry>>): List<Telemetry> =
-    history.second.takeIf { history.first == nodeNum }.orEmpty()
+/** The [log] only when it was loaded for [nodeNum], so a radio switch never shows one node's readings. */
+internal fun telemetryFor(nodeNum: Int?, log: Pair<Int?, TelemetryLog>): TelemetryLog =
+    log.second.takeIf { log.first == nodeNum } ?: TelemetryLog()
 
 /** One emission now and one every 30 seconds after. */
 fun boardTicks(): Flow<Unit> = flow {
