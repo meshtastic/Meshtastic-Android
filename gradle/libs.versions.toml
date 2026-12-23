@@ -1,10 +1,7 @@
 [versions]
-# Fallback QR decoder for browsers without BarcodeDetector (npm)
-jsqr = "1.4.0"
 xmlutil = "1.0.2.1"
 
 # Android
-agp = "9.5.3"
 appcompat = "1.8.0"
 appfunctions = "1.0.0"
 
@@ -37,24 +34,12 @@ kotlin = "2.5.0"
 kotlinx-coroutines-android = "1.11.0"
 kotlinx-datetime = "0.8.0-0.6.x-compat"
 kotlinx-serialization = "1.13.0"
-ktlint = "1.8.0"
-ktfmt = "0.64"
-kover = "0.9.11"
-junit5 = "6.1.3"
-junit-platform = "6.1.3" # JUnit Platform shares the junit5 version since JUnit 6
 kotest = "6.2.7"
 konsist = "0.18.1"
 turbine = "1.2.1"
 
-# Compose Screenshot Testing
-compose-screenshot = "0.0.1-alpha16"
-
-# Baseline Profiles / Macrobenchmark
-# `benchmark` drives both the androidx.benchmark macro lib AND the androidx.baselineprofile
-# Gradle plugin (same coordinates/version). The stable 1.4.x line predates AGP 9 support.
-benchmark = "1.6.0-alpha03"
+# Baseline Profiles
 profileinstaller = "1.4.1"
-androidx-uiautomator = "2.4.1"
 
 # Compose Multiplatform
 compose-multiplatform = "1.13.0"
@@ -62,11 +47,9 @@ compose-multiplatform-material3 = "1.13.0"
 # `androidx-compose-bom-aligned` tracks androidx.compose.{runtime,ui,foundation,animation}
 # artifacts that ship in lockstep with CMP. Kept as a separate version ref so Renovate
 # can bump androidx releases (which often land first) without dragging the
-# `org.jetbrains.compose:*` artifacts and Gradle plugin to a version JetBrains
+# `org.jetbrains.compose:*` artifacts to a version JetBrains
 # hasn't published yet (see PR #5180). Should track the AndroidX version that the
 # current `compose-multiplatform` release maps to (see CMP release notes).
-# AndroidCompose.kt's resolutionStrategy force-aligns these groups to *this* version
-# at resolution time, so it is the source of truth for the Android target.
 androidx-compose-bom-aligned = "1.13.1"
 jetbrains-adaptive = "1.4.0-alpha01"
 
@@ -97,18 +80,13 @@ mcp-kotlin-sdk = "0.16.0"
 # Other
 aboutlibraries = "15.3.0"
 coil = "3.7.0"
-datadog-gradle = "1.32.0"
 dd-sdk-android = "3.17.0"
-detekt = "2.0.0-alpha.8"
 devtools-ksp = "2.3.15"
-firebase-crashlytics-gradle = "3.0.8"
-google-services-gradle = "4.6.0"
 markdown = "0.7.18"
 markdownRenderer = "0.46.0"
 okio = "3.18.2"
 bouncycastle = "1.87"
 uri-kmp = "0.0.21"
-spotless = "8.12.0"
 sceneview = "4.82.1"
 vico = "3.4.0-next.2"
 kable = "0.46.1"
@@ -119,10 +97,6 @@ qrcode-kotlin = "4.5.0"
 takpacket-sdk = "0.11.4"
 meshtastic-sdk = "0.9.3"
 meshtastic-protobufs = "2.8.4"
-
-# Gradle Plugins
-ccud = "2.8.0"
-
 
 [libraries]
 xmlutil-core = { module = "io.github.pdvrieze.xmlutil:core", version.ref = "xmlutil" }
@@ -182,13 +156,10 @@ androidx-sqlite-web = { module = "androidx.sqlite:sqlite-web", version.ref = "an
 androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "androidx-work" }
 androidx-work-testing = { module = "androidx.work:work-testing", version.ref = "androidx-work" }
 
-# Baseline Profiles / Macrobenchmark
+# Baseline Profiles
 androidx-profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "profileinstaller" }
-androidx-benchmark-macro-junit4 = { module = "androidx.benchmark:benchmark-macro-junit4", version.ref = "benchmark" }
-androidx-uiautomator = { module = "androidx.test.uiautomator:uiautomator", version.ref = "androidx-uiautomator" }
 
 # AndroidX Compose (explicit versions — BOM removed; CMP is the sole version authority)
-androidx-compose-runtime-tracing = { module = "androidx.compose.runtime:runtime-tracing", version.ref = "androidx-compose-bom-aligned" }
 # M2 `material` rides the same AndroidX train as the bom-aligned compose artifacts, so it shares
 # that ref (stays aligned; Renovate bumps it with the compose group). Requested version-less by
 # maps-compose-widgets (google), declared explicitly so the version propagates to consumers of the
@@ -201,7 +172,6 @@ compose-multiplatform-animation = { module = "org.jetbrains.compose.animation:an
 compose-multiplatform-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose-multiplatform" }
 compose-multiplatform-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose-multiplatform" }
 compose-multiplatform-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose-multiplatform" }
-compose-multiplatform-ui-tooling = { module = "org.jetbrains.compose.ui:ui-tooling", version.ref = "compose-multiplatform" }
 compose-multiplatform-ui-test = { module = "org.jetbrains.compose.ui:ui-test", version.ref = "compose-multiplatform" }
 compose-multiplatform-ui-tooling-preview = { module = "org.jetbrains.compose.ui:ui-tooling-preview", version.ref = "compose-multiplatform" }
 compose-multiplatform-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "compose-multiplatform" }
@@ -228,7 +198,6 @@ kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotl
 sceneview = { module = "io.github.sceneview:sceneview", version.ref = "sceneview" }
 sceneview-compose = { module = "io.github.sceneview:sceneview-compose", version.ref = "sceneview" }
 arsceneview = { module = "io.github.sceneview:arsceneview", version.ref = "sceneview" }
-kotlin-test-junit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
 # The apps ship guava's android flavor. The Toolchain resolves a conflict by version string alone, so this has to sort
 # above the -jre version CameraX brings, or it is overridden.
 guava-android = { module = "com.google.guava:guava", version = "33.8.0-android" }
@@ -247,7 +216,6 @@ maplibre-compose-runtime-opengl-android = { module = "org.maplibre.compose:mapli
 maplibre-compose-runtime-metal-macos-arm64 = { module = "org.maplibre.compose:maplibre-compose-runtime-metal-macos-arm64", version.ref = "maplibre-compose" }
 maplibre-compose-runtime-vulkan-linux-arm64 = { module = "org.maplibre.compose:maplibre-compose-runtime-vulkan-linux-arm64", version.ref = "maplibre-compose" }
 maplibre-compose-runtime-vulkan-linux-x64 = { module = "org.maplibre.compose:maplibre-compose-runtime-vulkan-linux-x64", version.ref = "maplibre-compose" }
-maplibre-compose-runtime-vulkan-windows-arm64 = { module = "org.maplibre.compose:maplibre-compose-runtime-vulkan-windows-arm64", version.ref = "maplibre-compose" }
 maplibre-compose-runtime-vulkan-windows-x64 = { module = "org.maplibre.compose:maplibre-compose-runtime-vulkan-windows-x64", version.ref = "maplibre-compose" }
 maps-compose = { module = "com.google.maps.android:maps-compose", version.ref = "maps-compose" }
 maps-compose-utils = { module = "com.google.maps.android:maps-compose-utils", version.ref = "maps-compose" }
@@ -261,8 +229,6 @@ zxing-core = { module = "com.google.zxing:core", version = "3.6.0" }
 qrcode-kotlin = { module = "io.github.g0dkar:qrcode-kotlin", version.ref = "qrcode-kotlin" }
 
 # Jetbrains
-kotlin-gradlePlugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
-
 kotlinx-collections-immutable = { module = "org.jetbrains.kotlinx:kotlinx-collections-immutable", version = "0.5.2" }
 kotlinx-atomicfu = { module = "org.jetbrains.kotlinx:atomicfu", version = "0.33.0" }
 kotlinx-browser = { module = "org.jetbrains.kotlinx:kotlinx-browser", version = "0.6.1" }
@@ -295,9 +261,6 @@ ktor-server-cio = { module = "io.ktor:ktor-server-cio", version.ref = "ktor" }
 mcp-kotlin-sdk-server = { module = "io.modelcontextprotocol:kotlin-sdk-server", version.ref = "mcp-kotlin-sdk" }
 
 # Testing
-androidx-test-espresso-core = { module = "androidx.test.espresso:espresso-core", version = "3.8.0-alpha04" }
-junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit5" }
-junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junit-platform" }
 kotest-property = { module = "io.kotest:kotest-property", version.ref = "kotest" }
 konsist = { module = "com.lemonappdev:konsist", version.ref = "konsist" }
 turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
@@ -334,40 +297,13 @@ kermit = { module = "co.touchlab:kermit", version = "2.2.1" }
 # Runtime X.509 / PKCS#12 generation for the per-install TAK server PKI (jvmAndroidMain only).
 bouncycastle-bcprov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
 bouncycastle-bcpkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bouncycastle" }
-# Debug-only leak/GC-thrash detector; it installs itself in debug builds.
-leakcanary-android = { module = "com.squareup.leakcanary:leakcanary-android", version = "3.0-alpha-10-SNAPSHOT" }
 
 usb-serial-android = { module = "com.github.mik3y:usb-serial-for-android", version = "3.12.0" }
 vico-compose = { group = "com.patrykandpatrick.vico", name = "compose", version.ref = "vico" }
 vico-compose-m3 = { group = "com.patrykandpatrick.vico", name = "compose-m3", version.ref = "vico" }
 
-# Screenshot Testing
-screenshot-validation-api = { group = "com.android.tools.screenshot", name = "screenshot-validation-api", version.ref = "compose-screenshot" }
-
-# Build Logic
-android-gradleApiPlugin = { module = "com.android.tools.build:gradle-api", version.ref = "agp" }
-android-tools-common = { module = "com.android.tools:common", version = "32.5.3" }
-androidx-room-gradlePlugin = { module = "androidx.room3:room3-gradle-plugin", version.ref = "room" }
-compose-gradlePlugin = { module = "org.jetbrains.kotlin:compose-compiler-gradle-plugin", version.ref = "kotlin" }
-compose-multiplatform-gradlePlugin = { module = "org.jetbrains.compose:compose-gradle-plugin", version.ref = "compose-multiplatform" }
-datadog-gradlePlugin = { module = "com.datadoghq.dd-sdk-android-gradle-plugin:com.datadoghq.dd-sdk-android-gradle-plugin.gradle.plugin", version.ref = "datadog-gradle" }
-compose-screenshot-gradlePlugin = { module = "com.android.compose.screenshot:screenshot-test-gradle-plugin", version.ref = "compose-screenshot" }
-detekt-compose = { module = "io.nlopez.compose.rules:detekt", version = "0.7.0" }
-detekt-formatting = { module = "dev.detekt:detekt-rules-ktlint-wrapper", version.ref = "detekt" }
-detekt-gradlePlugin = { module = "dev.detekt:detekt-gradle-plugin", version.ref = "detekt" }
-firebase-crashlytics-gradlePlugin = { module = "com.google.firebase:firebase-crashlytics-gradle", version.ref = "firebase-crashlytics-gradle" }
-google-services-gradlePlugin = { module = "com.google.gms.google-services:com.google.gms.google-services.gradle.plugin", version.ref = "google-services-gradle" }
-metro-gradlePlugin = { module = "dev.zacsweers.metro:gradle-plugin", version.ref = "metro" }
-kover-gradlePlugin = { module = "org.jetbrains.kotlinx.kover:org.jetbrains.kotlinx.kover.gradle.plugin", version.ref = "kover" }
-ksp-gradlePlugin = { module = "com.google.devtools.ksp:com.google.devtools.ksp.gradle.plugin", version.ref = "devtools-ksp" }
+# KSP
 ksp-symbol-processing-api = { module = "com.google.devtools.ksp:symbol-processing-api", version.ref = "devtools-ksp" }
-# KSP resolves this via a detached configuration at task execution time; declared explicitly (core:database)
-# so offline/Flatpak builds can resolve it.
-ksp-symbol-processing-aa-embeddable = { module = "com.google.devtools.ksp:symbol-processing-aa-embeddable", version.ref = "devtools-ksp" }
-serialization-gradlePlugin = { module = "org.jetbrains.kotlin.plugin.serialization:org.jetbrains.kotlin.plugin.serialization.gradle.plugin", version.ref = "kotlin" }
-spotless-gradlePlugin = { module = "com.diffplug.spotless:spotless-plugin-gradle", version.ref = "spotless" }
-ccud-gradlePlugin = { module = "com.gradle:common-custom-user-data-gradle-plugin", version.ref = "ccud" }
-aboutlibraries-gradlePlugin = { module = "com.mikepenz.aboutlibraries.plugin:aboutlibraries-plugin", version.ref = "aboutlibraries" }
 
 jna = { module = "net.java.dev.jna:jna", version = "5.19.1" }
 
@@ -389,16 +325,4 @@ meshtastic-sdk-transport-websocket = { module = "org.meshtastic:sdk-transport-we
 # Meshtastic Protobufs SDK (Wire-generated KMP models from meshtastic/protobufs)
 meshtastic-protobufs = { module = "org.meshtastic:protobufs", version.ref = "meshtastic-protobufs" }
 
-
 kp1812 = { module = "org.meshtastic:kp1812", version = "0.2.2" }
-
-[bundles]
-# Datadog RUM/telemetry stack — always consumed together (androidApp google flavor)
-dd-sdk-android = [
-    "dd-sdk-android-logs",
-    "dd-sdk-android-okhttp",
-    "dd-sdk-android-rum",
-    "dd-sdk-android-session-replay",
-    "dd-sdk-android-trace",
-    "dd-sdk-android-trace-otel",
-]
