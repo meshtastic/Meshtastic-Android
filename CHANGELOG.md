@@ -8,6 +8,17 @@ See [GitHub Releases](https://github.com/meshtastic/Meshtastic-Android/releases)
 <!-- UNRELEASED_START -->
 ## [Unreleased]
 
+### Unreleased (not yet in any build)
+
+#### 🛠️ Fixes
+* fix(web): keep Safari 27.2 from drawing a blank page by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8766
+
+### Internal (v2.8.6-internal.7)
+Changes since [`v2.8.6-closed.1`](https://github.com/meshtastic/Meshtastic-Android/releases/tag/v2.8.6-closed.1):
+
+#### 🖥️ Desktop
+* fix(desktop): make installed apps start and draw maps, and fix the store pipeline by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8765
+
 ### Closed Beta (v2.8.6-closed.1)
 Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releases/tag/v2.8.5):
 
