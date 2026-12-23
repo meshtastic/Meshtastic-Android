@@ -68,6 +68,7 @@ object SendTextContract {
     const val ERROR_TRANSPARENT_MODE = "transparent_mode"
     const val ERROR_REFUSED = "refused"
     const val ERROR_DELIVERY_FAILED = "delivery_failed"
+    const val ERROR_QUEUE_TIMEOUT = "queue_timeout"
     const val ERROR_TIMEOUT = "timeout"
     const val ERROR_SEND_FAILED = "send_failed"
 

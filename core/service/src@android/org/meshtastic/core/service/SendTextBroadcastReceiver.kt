@@ -36,14 +36,23 @@ class SendTextBroadcastReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != SendTextContract.ACTION_SEND_TEXT) return
 
-        val accessors = graphAccessor<CoreServiceAndroidAccessors>()
-        val request = intent.toSendTextRequest()
         val resultPendingIntent =
             IntentCompat.getParcelableExtra(intent, SendTextContract.EXTRA_PENDING_INTENT, PendingIntent::class.java)
         val callback: ((SendTextCallbackEvent) -> Unit)? = resultPendingIntent?.let { pendingIntent ->
             val appContext = context.applicationContext
             { event -> deliverResult(appContext, pendingIntent, event) }
         }
+
+        val accessors =
+            try {
+                graphAccessor<CoreServiceAndroidAccessors>()
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                Logger.e(e) { "SendTextBroadcastReceiver: app graph unavailable" }
+                callback?.invoke(SendTextCallbackEvent.Failed(SendTextContract.ERROR_SEND_FAILED))
+                return
+            }
+
+        val request = intent.toSendTextRequest()
 
         val handler =
             SendTextBroadcastHandler(

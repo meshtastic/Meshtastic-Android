@@ -16,7 +16,11 @@
  */
 package org.meshtastic.core.service
 
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -54,14 +58,17 @@ class SendTextBroadcastHandlerTest {
     private val sendMessageUseCase = FakeSendMessageUseCase()
     private val rateLimiter = FakeMessageSendRateLimiter()
 
-    private fun TestScope.createHandler(packets: PacketRepository = packetRepository) = SendTextBroadcastHandler(
+    private fun TestScope.createHandler(
+        packets: PacketRepository = packetRepository,
+        trackerScope: CoroutineScope = this,
+    ) = SendTextBroadcastHandler(
         uiPrefs = uiPrefs,
         serviceRepository = serviceRepository,
         nodeRepository = nodeRepository,
         packetRepository = packets,
         sendMessageUseCase = sendMessageUseCase,
         rateLimiter = rateLimiter,
-        deliveryTrackerScope = this,
+        deliveryTrackerScope = trackerScope,
         ackPollInterval = 100.milliseconds,
         ackTimeout = 1.seconds,
     )
@@ -495,6 +502,64 @@ class SendTextBroadcastHandlerTest {
                 SendTextCallbackEvent.Failed(SendTextContract.ERROR_DELIVERY_FAILED, packetId),
             ),
             callbacks,
+        )
+    }
+
+    @Test
+    fun queuedPacketExpiryReportsQueueTimeoutInsteadOfAckTimeout() = runTest {
+        val packetId = 51
+        val packet =
+            DataPacket(to = NodeAddress.ID_BROADCAST, channel = 0, text = "queued").apply {
+                id = packetId
+                status = MessageStatus.QUEUED
+            }
+        val persistedId =
+            packetRepository.savePacket(myNodeNum = 1, contactKey = "0^all", packet = packet, receivedTime = 1L)
+        sendMessageUseCase.outcome = SendMessageOutcome.Queued(packetId, persistedId)
+
+        val callbacks = mutableListOf<SendTextCallbackEvent>()
+        createHandler().handle(SendTextRequest(text = "queued", wantAck = true), callbacks::add)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(
+                SendTextCallbackEvent.Queued(packetId),
+                SendTextCallbackEvent.Failed(SendTextContract.ERROR_QUEUE_TIMEOUT, packetId),
+            ),
+            callbacks,
+        )
+    }
+
+    @Test
+    fun throwingTerminalCallbackIsNotInvokedTwiceWithDeliveryFailed() = runTest {
+        val packetId = 52
+        val packet =
+            DataPacket(to = NodeAddress.ID_BROADCAST, channel = 0, text = "ping").apply {
+                id = packetId
+                status = MessageStatus.RECEIVED
+            }
+        val persistedId =
+            packetRepository.savePacket(myNodeNum = 1, contactKey = "0^all", packet = packet, receivedTime = 1L)
+        sendMessageUseCase.outcome = SendMessageOutcome.Queued(packetId, persistedId)
+
+        val seen = mutableListOf<SendTextCallbackEvent>()
+        val uncaught = mutableListOf<Throwable>()
+        val trackerScope =
+            CoroutineScope(
+                SupervisorJob() +
+                    StandardTestDispatcher(testScheduler) +
+                    CoroutineExceptionHandler { _, error -> uncaught += error },
+            )
+        createHandler(trackerScope = trackerScope).handle(SendTextRequest(text = "ping", wantAck = true)) { event ->
+            seen += event
+            if (event is SendTextCallbackEvent.Acked) throw IllegalStateException("consumer boom")
+        }
+        advanceUntilIdle()
+
+        assertEquals(listOf("consumer boom"), uncaught.map { it.message })
+        assertEquals(
+            listOf(SendTextCallbackEvent.Queued(packetId), SendTextCallbackEvent.Acked(packetId)),
+            seen,
         )
     }
 }

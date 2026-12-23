@@ -191,49 +191,59 @@ class SendTextBroadcastHandler(
         onCallback: (SendTextCallbackEvent) -> Unit,
     ) {
         deliveryTrackerScope.launch {
-            try {
-                val pollCount = (ackTimeout / ackPollInterval).toInt().coerceAtLeast(1)
-                repeat(pollCount) {
-                    val packet =
-                        if (persistedId != null) {
-                            packetRepository.getPacketByPersistedId(persistedId)
-                        } else {
-                            packetRepository.getPacketByPacketIdIfUnique(packetId)
-                        }
-                    if (packet != null && packet.id != packetId) {
-                        onCallback(SendTextCallbackEvent.Failed(SendTextContract.ERROR_DELIVERY_FAILED, packetId))
-                        return@launch
-                    }
-                    when (packet?.status) {
-                        MessageStatus.RECEIVED -> {
-                            onCallback(SendTextCallbackEvent.Acked(packetId))
-                            return@launch
-                        }
-
-                        MessageStatus.DELIVERED -> {
-                            if (!isDirectMessage) {
-                                onCallback(SendTextCallbackEvent.Acked(packetId))
-                                return@launch
-                            }
-                            delay(ackPollInterval)
-                        }
-
-                        MessageStatus.ERROR -> {
-                            onCallback(SendTextCallbackEvent.Failed(SendTextContract.ERROR_DELIVERY_FAILED, packetId))
-                            return@launch
-                        }
-
-                        else -> delay(ackPollInterval)
-                    }
+            val terminalEvent =
+                try {
+                    awaitTerminalEvent(packetId, persistedId, isDirectMessage)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (ex: Exception) {
+                    Logger.w(ex) { "SendTextBroadcastHandler: delivery lookup failed for packet $packetId" }
+                    SendTextCallbackEvent.Failed(SendTextContract.ERROR_DELIVERY_FAILED, packetId)
                 }
-                onCallback(SendTextCallbackEvent.Failed(SendTextContract.ERROR_TIMEOUT, packetId))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (ex: Exception) {
-                Logger.w(ex) { "SendTextBroadcastHandler: delivery lookup failed for packet $packetId" }
-                onCallback(SendTextCallbackEvent.Failed(SendTextContract.ERROR_DELIVERY_FAILED, packetId))
+            onCallback(terminalEvent)
+        }
+    }
+
+    @Suppress("ReturnCount")
+    private suspend fun awaitTerminalEvent(
+        packetId: Int,
+        persistedId: PersistedPacketId?,
+        isDirectMessage: Boolean,
+    ): SendTextCallbackEvent {
+        val pollCount = (ackTimeout / ackPollInterval).toInt().coerceAtLeast(1)
+        var lastStatus: MessageStatus? = null
+        repeat(pollCount) {
+            val packet =
+                if (persistedId != null) {
+                    packetRepository.getPacketByPersistedId(persistedId)
+                } else {
+                    packetRepository.getPacketByPacketIdIfUnique(packetId)
+                }
+            if (packet != null && packet.id != packetId) {
+                return SendTextCallbackEvent.Failed(SendTextContract.ERROR_DELIVERY_FAILED, packetId)
+            }
+            lastStatus = packet?.status
+            when (lastStatus) {
+                MessageStatus.RECEIVED -> return SendTextCallbackEvent.Acked(packetId)
+
+                MessageStatus.DELIVERED -> {
+                    if (!isDirectMessage) return SendTextCallbackEvent.Acked(packetId)
+                    delay(ackPollInterval)
+                }
+
+                MessageStatus.ERROR ->
+                    return SendTextCallbackEvent.Failed(SendTextContract.ERROR_DELIVERY_FAILED, packetId)
+
+                else -> delay(ackPollInterval)
             }
         }
+        val timeoutError =
+            if (lastStatus == MessageStatus.QUEUED) {
+                SendTextContract.ERROR_QUEUE_TIMEOUT
+            } else {
+                SendTextContract.ERROR_TIMEOUT
+            }
+        return SendTextCallbackEvent.Failed(timeoutError, packetId)
     }
 
     private fun fail(error: String, onCallback: ((SendTextCallbackEvent) -> Unit)?): SendTextCallbackEvent.Failed {
