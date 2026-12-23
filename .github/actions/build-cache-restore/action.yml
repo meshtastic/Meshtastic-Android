@@ -35,3 +35,8 @@ runs:
 
     - shell: bash
       run: python3 scripts/ci-stable-mtimes.py "$KOTLIN_SHARED_CACHE_DIR"
+
+    # The restored build/ holds the npm lockfiles of the run that saved it. On CI pnpm refuses one that no longer
+    # matches, so every job would fail once a klib's npm packages change.
+    - shell: bash
+      run: echo "pnpm_config_frozen_lockfile=false" >> "$GITHUB_ENV"
