@@ -1,1 +1,0 @@
-../../../../../../androidApp/src/test/kotlin/org/meshtastic/app/GlassesStatusManifestTest.kt
