@@ -110,6 +110,8 @@ plugins:
       - https://packages.jetbrains.team/maven/p/cmp/dev
       - https://packages.jetbrains.team/maven/p/amper/amper
       - https://jitpack.io
+    # The Toolchain unpacks these from the .kar.xz a repository serves, so no repository has them.
+    excludeSuffixes: [.kar, .kar.info]
 
 settings:
   compose:
