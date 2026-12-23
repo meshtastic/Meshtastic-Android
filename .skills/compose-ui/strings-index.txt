@@ -1280,6 +1280,7 @@ map_filter_roles_title
 map_filter_show_ignored
 map_filter_title
 map_layer_formats
+map_layer_formats_no_kmz
 map_layer_not_map_data
 map_layer_opacity
 map_layer_open_failed

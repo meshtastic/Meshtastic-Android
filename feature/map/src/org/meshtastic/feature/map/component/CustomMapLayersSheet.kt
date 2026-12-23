@@ -55,6 +55,7 @@ import org.meshtastic.core.resources.layer_type_geojson
 import org.meshtastic.core.resources.layer_type_kml
 import org.meshtastic.core.resources.layer_type_network
 import org.meshtastic.core.resources.map_layer_formats
+import org.meshtastic.core.resources.map_layer_formats_no_kmz
 import org.meshtastic.core.resources.name
 import org.meshtastic.core.resources.name_cannot_be_empty
 import org.meshtastic.core.resources.network_layer_url_hint
@@ -75,6 +76,7 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Refresh
 import org.meshtastic.core.ui.icon.Visibility
 import org.meshtastic.core.ui.icon.VisibilityOff
+import org.meshtastic.feature.map.kml.kmzSupported
 import org.meshtastic.feature.map.layers.LayerType
 import org.meshtastic.feature.map.layers.MapLayerItem
 import org.meshtastic.feature.map.layers.isRefusedCleartextLayerUrl
@@ -100,7 +102,8 @@ fun CustomMapLayersSheet(
     Column(modifier = modifier.padding(bottom = 16.dp)) {
         Text(
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 0.dp),
-            text = stringResource(Res.string.map_layer_formats),
+            text =
+            stringResource(if (kmzSupported) Res.string.map_layer_formats else Res.string.map_layer_formats_no_kmz),
             style = MaterialTheme.typography.bodySmall,
         )
 

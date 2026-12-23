@@ -24,6 +24,9 @@ package org.meshtastic.feature.map.kml
  */
 expect fun readKmlDocument(bytes: ByteArray): String?
 
+/** Whether [readKmlDocument] can unpack a KMZ archive here. */
+expect val kmzSupported: Boolean
+
 /**
  * The image entries a KMZ packs for its ground overlays, keyed by the entry name an overlay's `href` uses.
  *
