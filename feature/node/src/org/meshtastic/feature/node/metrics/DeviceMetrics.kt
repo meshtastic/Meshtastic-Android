@@ -100,7 +100,8 @@ private enum class Device(val color: Color) {
     },
     AIR_UTIL(Cyan) {
         override fun getValue(telemetry: Telemetry): Float = telemetry.device_metrics?.air_util_tx ?: 0f
-    }, ;
+    },
+    ;
 
     abstract fun getValue(telemetry: Telemetry): Float
 }

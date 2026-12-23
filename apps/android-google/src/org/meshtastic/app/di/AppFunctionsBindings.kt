@@ -54,9 +54,9 @@ object AppFunctionsBindings {
         dispatchers: CoroutineDispatchers,
     ): AppFunctionStateSync = AppFunctionStateSync(manager, prefs, dispatchers)
 
+    // Flavor-dispatched: the foss flavor returns a different value.
     @Provides
     @Named(GOOGLE_SERVICES_AVAILABLE)
-    // Flavor-dispatched: the foss flavor returns a different value.
     @Suppress("FunctionOnlyReturningConstant")
     fun googleServicesAvailable(): Boolean = true
 }

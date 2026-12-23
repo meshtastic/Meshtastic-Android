@@ -131,7 +131,8 @@ enum class Environment(val color: Color) {
     },
     ADC_VOLTAGE_8(Slate) {
         override fun getValue(telemetry: Telemetry): Float? = telemetry.environment_metrics?.adc_voltage_ch7
-    }, ;
+    },
+    ;
 
     abstract fun getValue(telemetry: Telemetry): Float?
 

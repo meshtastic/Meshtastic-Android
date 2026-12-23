@@ -23,7 +23,6 @@ enum class NodeListDensity {
 
     /** Condensed layout with user-configurable field toggles. */
     COMPACT,
-
     ;
 
     companion object {
