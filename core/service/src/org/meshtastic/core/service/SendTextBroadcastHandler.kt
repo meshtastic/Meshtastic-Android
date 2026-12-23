@@ -214,7 +214,7 @@ class SendTextBroadcastHandler(
         val pollCount = (ackTimeout / ackPollInterval).toInt().coerceAtLeast(1)
         var lastStatus: MessageStatus? = null
         var lastAckProofForged = false
-        repeat(pollCount) {
+        for (attempt in 0..pollCount) {
             val packet =
                 if (persistedId != null) {
                     packetRepository.getPacketByPersistedId(persistedId)
@@ -227,21 +227,16 @@ class SendTextBroadcastHandler(
             lastStatus = packet?.status
             lastAckProofForged = packet != null && isAckProofForged(packet.ackProofStatus)
             when (lastStatus) {
-                MessageStatus.RECEIVED -> {
-                    if (!lastAckProofForged) return SendTextCallbackEvent.Acked(packetId)
-                    delay(ackPollInterval)
-                }
+                MessageStatus.RECEIVED -> if (!lastAckProofForged) return SendTextCallbackEvent.Acked(packetId)
 
-                MessageStatus.DELIVERED -> {
-                    if (!isDirectMessage) return SendTextCallbackEvent.Acked(packetId)
-                    delay(ackPollInterval)
-                }
+                MessageStatus.DELIVERED -> if (!isDirectMessage) return SendTextCallbackEvent.Acked(packetId)
 
                 MessageStatus.ERROR ->
                     return SendTextCallbackEvent.Failed(SendTextContract.ERROR_DELIVERY_FAILED, packetId)
 
-                else -> delay(ackPollInterval)
+                else -> Unit
             }
+            if (attempt < pollCount) delay(ackPollInterval)
         }
         val timeoutError =
             when {
