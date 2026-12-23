@@ -23,7 +23,6 @@ class UnreadUiDefaultsTest {
 
     @Test
     fun `defaults are set correctly`() {
-        assertEquals(5, UnreadUiDefaults.VISIBLE_CONTEXT_COUNT)
         assertEquals(8, UnreadUiDefaults.AUTO_SCROLL_BOTTOM_OFFSET_TOLERANCE)
         assertEquals(500L, UnreadUiDefaults.SCROLL_DEBOUNCE_MILLIS)
     }

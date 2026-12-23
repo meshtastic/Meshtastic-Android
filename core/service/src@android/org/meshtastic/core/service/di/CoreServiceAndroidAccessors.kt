@@ -16,9 +16,12 @@
  */
 package org.meshtastic.core.service.di
 
+import androidx.lifecycle.Lifecycle
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesTo
+import dev.zacsweers.metro.Named
 import org.meshtastic.core.common.di.ApplicationCoroutineScope
+import org.meshtastic.core.common.di.PROCESS_LIFECYCLE
 import org.meshtastic.core.common.state.RadioOperationLock
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.repository.LiveUpdatePrefs
@@ -34,6 +37,7 @@ import org.meshtastic.core.repository.RadioLinks
 import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.core.repository.UiPrefs
 import org.meshtastic.core.repository.usecase.SendMessageUseCase
+import org.meshtastic.core.service.BackgroundLocationUse
 import org.meshtastic.core.service.ConversationShortcutPublisher
 import org.meshtastic.core.service.MeshServiceOrchestrator
 import org.meshtastic.core.service.QuickSettingsTileController
@@ -55,6 +59,10 @@ interface CoreServiceAndroidAccessors {
     val meshServiceOrchestrator: MeshServiceOrchestrator
     val conversationShortcutPublisher: ConversationShortcutPublisher
     val radioOperationLock: RadioOperationLock
+    val backgroundLocationUse: BackgroundLocationUse
+
+    @Named(PROCESS_LIFECYCLE)
+    val processLifecycle: Lifecycle
     val uiPrefs: UiPrefs
     val serviceRepository: ServiceRepository
     val nodeRepository: NodeRepository

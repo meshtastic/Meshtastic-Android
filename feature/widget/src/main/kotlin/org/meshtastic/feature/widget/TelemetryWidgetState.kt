@@ -30,14 +30,17 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withTimeoutOrNull
 import okio.ByteString.Companion.decodeBase64
 import org.meshtastic.core.common.di.ApplicationCoroutineScope
 import org.meshtastic.core.common.util.LocaleUnitsProvider
+import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.widget.TelemetryLastKnown
+import org.meshtastic.core.model.widget.TelemetryLog
 import org.meshtastic.core.model.widget.TelemetryReading
 import org.meshtastic.core.model.widget.TelemetrySnapshot
 import org.meshtastic.core.model.widget.TelemetryWidgetInputs
@@ -46,7 +49,6 @@ import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.proto.AirQualityMetrics
 import org.meshtastic.proto.EnvironmentMetrics
 import org.meshtastic.proto.PowerMetrics
-import org.meshtastic.proto.Telemetry
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -175,6 +177,7 @@ class TelemetryWidgetDataSource(
     private val meshLogRepository: MeshLogRepository,
     localeUnitsProvider: LocaleUnitsProvider,
     scope: ApplicationCoroutineScope,
+    private val dispatchers: CoroutineDispatchers,
 ) {
     internal val inputs: StateFlow<TelemetryWidgetInputs> =
         combine(
@@ -196,14 +199,15 @@ class TelemetryWidgetDataSource(
     private suspend fun checkedAgainstDb(current: TelemetryWidgetInputs): TelemetryWidgetInputs =
         if (current.nodes.isEmpty()) current.copy(nodes = nodeRepository.getNodeDbSnapshot()) else current
 
-    /** The node's stored telemetry, newest first. Empty when logging is off. */
-    fun history(nodeNum: Int): Flow<List<Telemetry>> = meshLogRepository.getTelemetryFrom(nodeNum)
+    /** The node's stored telemetry, summed up off the main thread. Empty when logging is off. */
+    internal fun log(nodeNum: Int): Flow<TelemetryLog> =
+        meshLogRepository.getTelemetryFrom(nodeNum).map { TelemetryLog.of(it) }.flowOn(dispatchers.default)
 
     /** The log as it stands, for a render that cannot wait on the flow; empty if the database is slow to answer. */
-    suspend fun currentHistory(nodeNum: Int): List<Telemetry> =
-        withTimeoutOrNull(HISTORY_TIMEOUT) { history(nodeNum).first() }.orEmpty()
+    internal suspend fun currentLog(nodeNum: Int): TelemetryLog =
+        withTimeoutOrNull(LOG_TIMEOUT) { log(nodeNum).first() } ?: TelemetryLog()
 
     private companion object {
-        val HISTORY_TIMEOUT = 2.seconds
+        val LOG_TIMEOUT = 2.seconds
     }
 }

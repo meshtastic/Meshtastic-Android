@@ -37,7 +37,3 @@ These are specific to the Copilot CLI environment and are not covered in AGENTS.
 - **Don't re-inject skill context.** If a skill's context is already in the session, reference it rather than re-injecting the full payload (a brief summary suffices after compaction).
 - **PR check-ins get their own session.** Merge/CI-status polling needs only PR metadata — run it in a short-lived session, not the dev session.
 - **Compact by ~turn 12.** Later turns pay for the full accumulated history; don't let exploratory sessions run 15+ turns uncompacted.
-
-<!-- SPECKIT START -->
-No Spec Kit plan is in progress.
-<!-- SPECKIT END -->

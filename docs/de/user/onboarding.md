@@ -2,7 +2,7 @@
 title: Erste Schritte
 parent: User Guide
 nav_order: 1
-last_updated: 2026-11-15
+last_updated: 2026-12-18
 description: First-launch setup — permissions, onboarding flow, and next steps after connecting your node.
 aliases:
   - first-launch
@@ -101,6 +101,10 @@ After you grant permissions, the app opens the main interface. Your first action
 > 💡 **Tip:** If you skipped any permissions during setup, open the **Permissions** section of **Settings** in the app. Every runtime permission is listed there with its current state and a way back to it — including notifications, which the system will not prompt for a second time on its own.
 
 Features also ask in context. On the **Connect** tab, a card above the device list explains what the Bluetooth permission is for and offers **Grant permission**; once Android stops prompting, that button becomes **Open settings**.
+
+## On Google TV
+
+The app installs on Google TV and works with only the remote. Setup ends after the Bluetooth step. Focus shows as a ring, and the node and contact lists open on their first row; **Back** from a screen's content moves to the active tab, and a second **Back** goes home. On the map, **Select** starts panning with the D-pad, **Select** again zooms in, holding it zooms out, and **Back** leaves. In **Channels**, each channel has **Move up**, **Move down** and **Delete** beside it.
 
 New to Meshtastic? The [getting started guide](https://meshtastic.org/docs/getting-started) on meshtastic.org covers hardware selection, initial node configuration, and your first mesh setup.
 

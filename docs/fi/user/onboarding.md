@@ -2,7 +2,7 @@
 title: Aloittaminen
 parent: Käyttöopas
 nav_order: 1
-last_updated: 2026-11-15
+last_updated: 2026-12-18
 description: First-launch setup — permissions, onboarding flow, and next steps after connecting your node.
 aliases:
   - ensimmäinen käynnistys
@@ -101,6 +101,10 @@ Kun olet myöntänyt käyttöoikeudet, sovellus avaa pääkäyttöliittymän. Yo
 > 💡 **Tip:** If you skipped any permissions during setup, open the **Permissions** section of **Settings** in the app. Kaikki käyttöaikaiset käyttöoikeudet näkyvät siellä nykyisessä tilassaan sekä linkkinä niiden hallintaan, mukaan lukien ilmoitukset, joita järjestelmä ei pyydä toista kertaa automaattisesti.
 
 Sovelluksen toiminnot pyytävät käyttöoikeuksia myös tarpeen mukaan. On the **Connect** tab, a card above the device list explains what the Bluetooth permission is for and offers **Grant permission**; once Android stops prompting, that button becomes **Open settings**.
+
+## On Google TV
+
+The app installs on Google TV and works with only the remote. Setup ends after the Bluetooth step. Focus shows as a ring, and the node and contact lists open on their first row; **Back** from a screen's content moves to the active tab, and a second **Back** goes home. On the map, **Select** starts panning with the D-pad, **Select** again zooms in, holding it zooms out, and **Back** leaves. In **Channels**, each channel has **Move up**, **Move down** and **Delete** beside it.
 
 Uusi Meshtasticissa? The [getting started guide](https://meshtastic.org/docs/getting-started) on meshtastic.org covers hardware selection, initial node configuration, and your first mesh setup.
 

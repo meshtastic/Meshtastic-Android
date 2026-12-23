@@ -17,6 +17,7 @@
 package org.meshtastic.core.service
 
 import co.touchlab.kermit.Severity
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.testing.radio.FakeServiceRepository
@@ -193,6 +194,23 @@ class MeshServiceOrchestratorTest : MeshServiceOrchestratorTestFixture() {
         assertTrue(
             FakeServiceRepository.ErrorMessage("BLE connection lost", Severity.Warn) in serviceRepository.errorMessages,
         )
+
+        orchestrator.stop()
+    }
+
+    @Test
+    fun testRestartConnectsOnlyAfterThePreviousDisconnectFinishes() {
+        val drained = CompletableDeferred<Unit>()
+        val orchestrator = createOrchestrator()
+        orchestrator.start()
+        radioInterfaceService.onDisconnect = { drained.await() }
+
+        orchestrator.stop()
+        orchestrator.start()
+        assertEquals(1, radioInterfaceService.connectCount)
+
+        drained.complete(Unit)
+        assertEquals(2, radioInterfaceService.connectCount)
 
         orchestrator.stop()
     }

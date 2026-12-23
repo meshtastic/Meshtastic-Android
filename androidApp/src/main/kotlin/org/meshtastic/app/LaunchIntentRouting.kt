@@ -86,6 +86,15 @@ private fun routeSend(spec: LaunchIntentSpec): LaunchAction = when {
     else -> LaunchAction.None
 }
 
+/**
+ * The web page an outgoing intent would open in a browser, or null when it opens something else. A TV must not launch a
+ * browser, so [MainActivity] shows the page as a QR code there instead.
+ */
+internal fun browserUrl(action: String?, data: String?, targetsApp: Boolean): String? = data?.takeIf {
+    val scheme = it.substringBefore(':', missingDelimiterValue = "").lowercase()
+    action == Intent.ACTION_VIEW && !targetsApp && (scheme == "http" || scheme == "https")
+}
+
 /** What the share callback [Intent] carries; the activity turns it into a real `PendingIntent`. */
 internal data class ShareCallbackSpec(val action: String, val data: String, val flags: Int)
 

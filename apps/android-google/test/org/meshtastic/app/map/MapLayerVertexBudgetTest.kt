@@ -18,6 +18,9 @@ package org.meshtastic.app.map
 
 import com.google.maps.android.data.parser.geojson.GeoJsonParser
 import com.google.maps.android.data.renderer.mapper.toLayer
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -77,6 +80,22 @@ class MapLayerVertexBudgetTest {
         budget.release(100)
         assertTrue(budget.tryAcquire(100))
         assertEquals(250, budget.inUse)
+    }
+
+    @Test
+    fun `a layer waiting for room resumes only once enough is released`() = runTest {
+        val budget = MapLayerVertexBudget(perLayer = 100, total = 150)
+        budget.tryAcquire(100)
+        budget.tryAcquire(50)
+        val waiting = launch { budget.awaitRoom(100) }
+        runCurrent()
+        budget.release(50)
+        runCurrent()
+        assertFalse(waiting.isCompleted)
+        budget.release(100)
+        runCurrent()
+        assertTrue(waiting.isCompleted)
+        assertEquals(0, budget.inUse)
     }
 
     @Test

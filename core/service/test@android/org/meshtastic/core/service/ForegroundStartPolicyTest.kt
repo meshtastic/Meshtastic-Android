@@ -58,6 +58,24 @@ class ForegroundStartPolicyTest {
     }
 
     @Test
+    fun `on a TV only an app on screen may start the service`() {
+        (RESTRICTED_LEVELS + ANDROID_11).forEach { sdk ->
+            ServiceStartTrigger.entries.forEach { trigger ->
+                assertEquals(
+                    trigger == ServiceStartTrigger.UserInterface,
+                    ForegroundStartPolicy.isForegroundStartAllowed(
+                        trigger,
+                        appInForeground = false,
+                        onTv = true,
+                        sdkInt = sdk,
+                    ),
+                    "$trigger while backgrounded on a TV, API $sdk",
+                )
+            }
+        }
+    }
+
+    @Test
     fun `a user-visible start is allowed on every platform`() {
         RESTRICTED_LEVELS.forEach { sdk ->
             assertTrue(
@@ -146,10 +164,27 @@ class ForegroundStartPolicyTest {
     // region service type selection
 
     @Test
+    fun `location is not claimed while no feature uses it in the background`() {
+        listOf(ANDROID_10, ANDROID_14, ANDROID_17).forEach { sdk ->
+            assertEquals(
+                CONNECTED_DEVICE,
+                ForegroundStartPolicy.foregroundServiceType(
+                    locationInUse = false,
+                    hasLocationPermission = true,
+                    appInForeground = true,
+                    sdkInt = sdk,
+                ),
+                "location must not be claimed unused on API $sdk",
+            )
+        }
+    }
+
+    @Test
     fun `no service type is claimed before Android 10`() {
         assertEquals(
             0,
             ForegroundStartPolicy.foregroundServiceType(
+                locationInUse = true,
                 hasLocationPermission = true,
                 appInForeground = true,
                 sdkInt = 28,
@@ -162,6 +197,7 @@ class ForegroundStartPolicyTest {
         assertEquals(
             CONNECTED_DEVICE,
             ForegroundStartPolicy.foregroundServiceType(
+                locationInUse = true,
                 hasLocationPermission = false,
                 appInForeground = true,
                 sdkInt = ANDROID_17,
@@ -175,6 +211,7 @@ class ForegroundStartPolicyTest {
             assertEquals(
                 CONNECTED_DEVICE or LOCATION,
                 ForegroundStartPolicy.foregroundServiceType(
+                    locationInUse = true,
                     hasLocationPermission = true,
                     appInForeground = false,
                     sdkInt = sdk,
@@ -192,6 +229,7 @@ class ForegroundStartPolicyTest {
             assertEquals(
                 CONNECTED_DEVICE,
                 ForegroundStartPolicy.foregroundServiceType(
+                    locationInUse = true,
                     hasLocationPermission = true,
                     appInForeground = false,
                     sdkInt = sdk,
@@ -202,11 +240,31 @@ class ForegroundStartPolicyTest {
     }
 
     @Test
+    fun `a running service keeps location through a background start only while it is in use`() {
+        listOf(ANDROID_14, ANDROID_17).forEach { sdk ->
+            listOf(true to (CONNECTED_DEVICE or LOCATION), false to CONNECTED_DEVICE).forEach { (inUse, expected) ->
+                assertEquals(
+                    expected,
+                    ForegroundStartPolicy.foregroundServiceType(
+                        locationInUse = inUse,
+                        hasLocationPermission = true,
+                        appInForeground = false,
+                        holdsLocation = true,
+                        sdkInt = sdk,
+                    ),
+                    "in use $inUse on API $sdk",
+                )
+            }
+        }
+    }
+
+    @Test
     fun `location is claimed for a foreground start on Android 14 and later`() {
         listOf(ANDROID_14, ANDROID_17).forEach { sdk ->
             assertEquals(
                 CONNECTED_DEVICE or LOCATION,
                 ForegroundStartPolicy.foregroundServiceType(
+                    locationInUse = true,
                     hasLocationPermission = true,
                     appInForeground = true,
                     sdkInt = sdk,
@@ -223,6 +281,7 @@ class ForegroundStartPolicyTest {
                 listOf(true, false).forEach { visible ->
                     val types =
                         ForegroundStartPolicy.foregroundServiceType(
+                            locationInUse = true,
                             hasLocationPermission = hasLocation,
                             appInForeground = visible,
                             sdkInt = sdk,
@@ -270,6 +329,7 @@ class ForegroundStartPolicyTest {
                 .forEach { trigger ->
                     val types =
                         ForegroundStartPolicy.foregroundServiceType(
+                            locationInUse = true,
                             hasLocationPermission = true,
                             appInForeground = false,
                             sdkInt = sdk,

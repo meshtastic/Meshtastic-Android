@@ -128,12 +128,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.app.map.component.CustomTileProviderManagerSheet
 import org.meshtastic.app.map.component.MapTypeDropdown
@@ -257,6 +259,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.seconds
 import com.google.android.gms.maps.GoogleMap as GmsGoogleMap
 
 // region --- Map Mode ---
@@ -264,10 +267,10 @@ import com.google.android.gms.maps.GoogleMap as GmsGoogleMap
 /**
  * Discriminated mode for [MapView] — replaces the original pile of nullable parameters with a type-safe sealed
  * hierarchy. Each mode carries only the data it needs; the shared infrastructure (location tracking, tile providers,
- * controls overlay) is available in every mode.
+ * imported layers, controls overlay) is available in every mode.
  */
 sealed interface GoogleMapMode {
-    /** Standard map: node clusters, waypoints, custom layers, waypoint editing. */
+    /** Standard map: node clusters, waypoints, waypoint editing. */
     data object Main : GoogleMapMode
 
     /** Focused node position track: polyline + gradient markers for historical positions. */
@@ -327,6 +330,18 @@ private suspend fun CameraPositionState.animateOrLog(what: String, build: () -> 
     Logger.e(e) { "Error $what: the Maps SDK is not initialized" }
     false
 }
+
+/**
+ * Waits for the map's first camera report. The legacy renderer finishes an animation started before it without moving
+ * the camera. Bounded, so a map that never reports is still centered.
+ */
+internal suspend fun CameraPositionState.awaitFirstReport() {
+    withTimeoutOrNull(FIRST_CAMERA_REPORT_TIMEOUT) { snapshotFlow { position }.first { it != UNREPORTED_CAMERA } }
+}
+
+/** What a [CameraPositionState] holds until its map reports a camera. */
+private val UNREPORTED_CAMERA = CameraPosition(LatLng(0.0, 0.0), 0f, 0f, 0f)
+private val FIRST_CAMERA_REPORT_TIMEOUT = 2.seconds
 
 // Shared geofence overlay styling (orange, matching the foss flavor).
 private val GEOFENCE_OVERLAY_COLOR = Color(0xFFFF9800)
@@ -642,12 +657,17 @@ fun MapView(
         }
 
     // Auto-centering for NodeTrack / Traceroute modes
-    var hasCentered by remember(mode) { mutableStateOf(false) }
+    // Keyed on what the fit covers, so selecting a position is not a reason to fit again.
+    val fitSource = if (mode is GoogleMapMode.NodeTrack) mode.positions else mode
+    var hasCentered by remember(fitSource) { mutableStateOf(false) }
+    // Outlives a selection that is itself replaced before it moves the camera.
+    var needsZoom by remember(fitSource) { mutableStateOf(true) }
 
     if (mode is GoogleMapMode.NodeTrack) {
         LaunchedEffect(sortedTrackPositions, hasCentered) {
             if (hasCentered || sortedTrackPositions.isEmpty()) return@LaunchedEffect
             val points = sortedTrackPositions.map { it.toLatLng() }
+            cameraPositionState.awaitFirstReport()
             // False for a user gesture interrupting animate() too: that cancels the animation, not this effect.
             hasCentered =
                 cameraPositionState.animateOrLog("centering track map") {
@@ -659,15 +679,28 @@ fun MapView(
                         CameraUpdateFactory.newLatLngBounds(bounds.build(), 80)
                     }
                 }
+            if (hasCentered) needsZoom = false
         }
 
         // Animate to selected position marker when card is tapped in the list
         LaunchedEffect(mode.selectedPositionTime) {
             val selectedTime = mode.selectedPositionTime ?: return@LaunchedEffect
             val selectedPos = sortedTrackPositions.find { it.time == selectedTime } ?: return@LaunchedEffect
-            cameraPositionState.animateOrLog("animating to selected position") {
-                CameraUpdateFactory.newLatLng(selectedPos.toLatLng())
-            }
+            // A selection replaces a pending fit, which would otherwise move the camera off it.
+            hasCentered = true
+            cameraPositionState.awaitFirstReport()
+            val moved =
+                cameraPositionState.animateOrLog("animating to selected position") {
+                    if (needsZoom) {
+                        CameraUpdateFactory.newLatLngZoom(
+                            selectedPos.toLatLng(),
+                            max(cameraPositionState.position.zoom, 12f),
+                        )
+                    } else {
+                        CameraUpdateFactory.newLatLng(selectedPos.toLatLng())
+                    }
+                }
+            if (moved) needsZoom = false
         }
     }
 
@@ -676,6 +709,7 @@ fun MapView(
             if (mode.overlay == null || hasCentered) return@LaunchedEffect
             val allPoints = (tracerouteForwardPoints + tracerouteReturnPoints).distinct()
             if (allPoints.isNotEmpty()) {
+                cameraPositionState.awaitFirstReport()
                 hasCentered =
                     cameraPositionState.animateOrLog("centering traceroute overlay") {
                         if (allPoints.size == 1) {
@@ -880,9 +914,7 @@ fun MapView(
                         onDeleteWaypointRequest = { deletingWaypoint = it },
                         onShowGeofenceInfo = { geofenceInfoWaypoint = it },
                         selectedWaypointId = selectedWaypointId,
-                        mapLayers = mapLayers,
-                        layerOpacity = layerOpacity,
-                        mapViewModel = mapViewModel,
+                        isMyWaypoint = mapViewModel::isMyWaypoint,
                         cameraPositionState = cameraPositionState,
                         coroutineScope = coroutineScope,
                         onShowClusterItemsDialog = { showClusterItemsDialog = it },
@@ -909,6 +941,12 @@ fun MapView(
                         returnPointCount = tracerouteReturnPoints.size,
                         displayNodes = tracerouteDisplayNodes,
                     )
+            }
+
+            // Every mode: the layers sheet that toggles these is offered on all of them.
+            mapLayers.forEach { layerItem ->
+                val opacity = layerItem.uri?.let { layerOpacity.opacityOf(it) } ?: 1f
+                key(layerItem.id) { MapLayerOverlay(layerItem, opacity, mapViewModel) }
             }
         }
 
@@ -1412,9 +1450,7 @@ private fun MainMapContent(
     onDeleteWaypointRequest: (Waypoint) -> Unit,
     onShowGeofenceInfo: (Waypoint) -> Unit,
     selectedWaypointId: Int?,
-    mapLayers: List<MapLayerItem>,
-    layerOpacity: Map<String, Float>,
-    mapViewModel: MapViewModel,
+    isMyWaypoint: (Int) -> Boolean,
     cameraPositionState: CameraPositionState,
     coroutineScope: CoroutineScope,
     onShowClusterItemsDialog: (List<NodeClusterItem>?) -> Unit,
@@ -1453,18 +1489,13 @@ private fun MainMapContent(
         myNodeNum = myNodeNum ?: 0,
         onEditWaypointRequest = onEditWaypointRequest,
         onDeleteWaypointRequest = onDeleteWaypointRequest,
-        isMyWaypoint = mapViewModel::isMyWaypoint,
+        isMyWaypoint = isMyWaypoint,
         onShowGeofenceInfo = onShowGeofenceInfo,
         selectedWaypointId = selectedWaypointId,
     )
 
     if (mapFilterState.showWaypoints) {
         displayableWaypoints.forEach { waypoint -> WaypointGeofenceOverlay(waypoint) }
-    }
-
-    mapLayers.forEach { layerItem ->
-        val opacity = layerItem.uri?.let { layerOpacity.opacityOf(it) } ?: 1f
-        key(layerItem.id) { MapLayerOverlay(layerItem, opacity, mapViewModel) }
     }
 }
 
@@ -1768,8 +1799,18 @@ private fun MapLayerOverlay(layerItem: MapLayerItem, opacity: Float, mapViewMode
     MapEffect(layerItem.id, layerItem.refreshToken, opacity, layerItem.isVisible) { map ->
         slot.clear()
         if (!layerItem.isVisible) return@MapEffect
-        // One layer at a time: each holds its bytes, its JSON tree and its model at once while it loads.
-        mapLayerLoadMutex.withLock { slot.load(map, layerItem, opacity, mapViewModel) }
+        var reported = false
+        while (true) {
+            // One layer at a time: each holds its bytes, its JSON tree and its model at once while it loads.
+            val needed = mapLayerLoadMutex.withLock { slot.load(map, layerItem, opacity, mapViewModel) }
+            if (needed == 0) return@MapEffect
+            // A map on its way out holds its share until it is gone, so only room that stays missing is reported.
+            if (!reported && withTimeoutOrNull(MAP_LAYER_ROOM_GRACE) { mapLayerBudget.awaitRoom(needed) } == null) {
+                reported = true
+                refuseMapLayer(layerItem, needed, mapViewModel)
+            }
+            mapLayerBudget.awaitRoom(needed)
+        }
     }
 
     DisposableEffect(layerItem.id) { onDispose { slot.clear() } }
@@ -1787,12 +1828,14 @@ private class MapLayerSlot {
         vertices = 0
     }
 
+    /** Draws [layerItem]. Returns the vertices it needs when the others leave no room for them, else 0. */
     @Suppress("TooGenericExceptionCaught", "LongMethod")
-    suspend fun load(map: GmsGoogleMap, layerItem: MapLayerItem, opacity: Float, mapViewModel: MapViewModel) {
+    suspend fun load(map: GmsGoogleMap, layerItem: MapLayerItem, opacity: Float, mapViewModel: MapViewModel): Int {
         val started = nowMillis
+        var needed = 0
         val rendered =
             try {
-                val bytes = mapViewModel.readLayerBytes(layerItem) ?: return
+                val bytes = mapViewModel.readLayerBytes(layerItem) ?: return 0
                 val dataLayer = withContext(ioDispatcher) { parseMapLayer(layerItem.layerType, bytes) }
                 val count = dataLayer?.vertexCount() ?: 0
                 when {
@@ -1805,18 +1848,13 @@ private class MapLayerSlot {
                         null
                     }
 
+                    count > mapLayerBudget.perLayer -> {
+                        refuseMapLayer(layerItem, count, mapViewModel)
+                        null
+                    }
+
                     !mapLayerBudget.tryAcquire(count) -> {
-                        Logger.withTag("MapView").e {
-                            "Map layer not drawn, over the vertex budget: type=${layerItem.layerType} " +
-                                "vertices=$count drawn=${mapLayerBudget.inUse} " +
-                                "perLayer=${mapLayerBudget.perLayer} total=${mapLayerBudget.total}"
-                        }
-                        // Too big on its own never changes; too big beside the others does when one is hidden.
-                        mapViewModel.reportLayerUndrawable(
-                            layerItem,
-                            MapLayerRefusal.TOO_DETAILED,
-                            permanent = count > mapLayerBudget.perLayer,
-                        )
+                        needed = count
                         null
                     }
 
@@ -1845,9 +1883,24 @@ private class MapLayerSlot {
         layer = rendered
         // Nothing drawn means nothing held: the reservation goes back whether the load or the draw failed.
         if (rendered == null || !rendered.safeShow()) clear()
+        return needed
     }
 }
 
+private fun refuseMapLayer(layerItem: MapLayerItem, vertices: Int, mapViewModel: MapViewModel) {
+    Logger.withTag("MapView").e {
+        "Map layer not drawn, over the vertex budget: type=${layerItem.layerType} vertices=$vertices " +
+            "drawn=${mapLayerBudget.inUse} perLayer=${mapLayerBudget.perLayer} total=${mapLayerBudget.total}"
+    }
+    // Too big on its own never changes; too big beside the others does when one is hidden.
+    mapViewModel.reportLayerUndrawable(
+        layerItem,
+        MapLayerRefusal.TOO_DETAILED,
+        permanent = vertices > mapLayerBudget.perLayer,
+    )
+}
+
+private val MAP_LAYER_ROOM_GRACE = 2.seconds
 private val mapLayerLoadMutex = Mutex()
 
 private val mapLayerBudget: MapLayerVertexBudget by lazy {

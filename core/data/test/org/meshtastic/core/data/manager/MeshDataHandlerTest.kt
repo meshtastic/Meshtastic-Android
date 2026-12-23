@@ -16,6 +16,7 @@
  */
 package org.meshtastic.core.data.manager
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.common.di.asServiceScope
@@ -933,6 +935,37 @@ class MeshDataHandlerTest {
         advanceUntilIdle()
 
         assertTrue(packetRepository.savedPackets.any { it.id.myNodeNum == 123 })
+    }
+
+    @Test
+    fun `messages keep the order they arrived in when an earlier one is slower to store`() = testScope.runTest {
+        // Provide sender node so getSenderName() doesn't fall back to getString (requires Skiko)
+        nodeManager.putNode(remoteNode())
+        val firstLookup = CompletableDeferred<Unit>()
+        packetRepository.onFindPacketsWithId = { id -> if (id == 1) firstLookup.await() }
+
+        // Enough to share a millisecond.
+        val ids = (1..100).toList()
+        ids.forEach { id ->
+            handler.rememberDataPacket(
+                DataPacket(
+                    id = id,
+                    from = "!remote",
+                    to = NodeAddress.ID_BROADCAST,
+                    bytes = "message $id".encodeToByteArray().toByteString(),
+                    dataType = PortNum.TEXT_MESSAGE_APP.value,
+                ),
+                myNodeNum = 123,
+                session = session,
+            )
+        }
+        firstLookup.complete(Unit)
+        runCurrent()
+
+        val stored = packetRepository.storedPackets
+        assertEquals(1, stored.last().packet.id)
+        assertEquals(ids, stored.sortedBy { it.receivedTime }.map { it.packet.id })
+        assertEquals(ids.size, stored.distinctBy { it.receivedTime }.size)
     }
 
     @Test

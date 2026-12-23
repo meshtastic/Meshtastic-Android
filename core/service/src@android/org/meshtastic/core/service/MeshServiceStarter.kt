@@ -35,7 +35,7 @@ import co.touchlab.kermit.Logger
  */
 fun MeshService.Companion.startService(context: Context, trigger: ServiceStartTrigger): Boolean {
     val appInForeground = isAppInForeground()
-    if (!ForegroundStartPolicy.isForegroundStartAllowed(trigger, appInForeground)) {
+    if (!ForegroundStartPolicy.isForegroundStartAllowed(trigger, appInForeground, context.isTv())) {
         Logger.i {
             "Skipping MeshService start: trigger=$trigger is not permitted to start a foreground service while " +
                 "backgrounded. Waiting for the next user-visible start."

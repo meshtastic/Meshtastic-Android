@@ -2,7 +2,7 @@
 title: Настільний додаток
 parent: Посібник користувача
 nav_order: 14
-last_updated: 2026-11-15
+last_updated: 2026-12-22
 description: Встановлення та використання настільного додатка Meshtastic на Linux, macOS і Windows — підключення, відповідність функцій і клавіатурні скорочення.
 aliases:
   - desktop
@@ -103,7 +103,12 @@ Bluetooth Low Energy підтримується на комп'ютері чер�
 
 - **Зміна розміру вікна** — адаптивний інтерфейс підлаштовується під розмір вікна
 - **Системний трей** — закриття вікна згортає додаток у системний трей для фонової роботи mesh-мережі, за умови що значок у треї можна натиснути, щоб повернути вікно. У Linux для цього потрібне стільничне середовище з треєм StatusNotifierItem. Там, де такого трею немає, закриття вікна завершує роботу додатка
-- **Меню трею** — клацніть правою кнопкою по значку в треї для **Показати Meshtastic** або **Вийти**
+- **Tray menu** — right-click the tray icon for **Show Meshtastic** or **Quit**. While a node is connected, the menu also shows its name, unread messages and battery level
+- **Unread count** — on macOS, the Dock icon shows how many messages are unread
+- **More windows** — **Window → Open Map in New Window** opens the map in a window of its own, and **Open in panel** at the top of a conversation or a node's details does the same for that screen
+- **Pinned boards** — **Window → Pin board** pins **Telemetry**, **Node Tracker** or **Trace Route** as a small window that stays on top of other apps. Buttons along its top turn **Always on top** off, step the opacity down to 40%, and close it
+- **Remembered layout** — windows and boards that are open when you quit come back where they were at the next start
+- **Sleep** — the computer stays awake during a firmware update, and during a mesh discovery scan that is set to keep the device awake, for as long as the scan screen stays open
 - **Взаємодія мишею** — стани наведення та стандартна навігація на комп'ютері
 
 ### Налаштування сповіщень

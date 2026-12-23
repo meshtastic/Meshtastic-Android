@@ -108,7 +108,6 @@ import org.meshtastic.core.resources.type_a_message
 import org.meshtastic.core.resources.unknown_channel
 import org.meshtastic.core.ui.component.InlineStyle
 import org.meshtastic.core.ui.component.ShareContactDialog
-import org.meshtastic.core.ui.component.smartScrollToIndex
 import org.meshtastic.core.ui.icon.History
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Send
@@ -305,8 +304,7 @@ fun MessageScreen(
 
             val index = firstUnreadIndex
             if (index != null) {
-                val targetIndex = (index - (UnreadUiDefaults.VISIBLE_CONTEXT_COUNT - 1)).coerceAtLeast(0)
-                listState.smartScrollToIndex(coroutineScope = coroutineScope, targetIndex = targetIndex)
+                coroutineScope.launch { listState.scrollToFirstUnread(index) }
                 hasPerformedInitialScroll = true
             } else {
                 // The first unread message is deeper than the currently loaded pages.

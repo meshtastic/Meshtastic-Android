@@ -755,8 +755,12 @@ class FakePacketRepository :
     /** Every [findReactionsWithId] packet id, in call order. */
     val findReactionsWithIdCalls = mutableListOf<Int>()
 
+    /** Runs at the start of every [findPacketsWithId], to hold one lookup up. */
+    var onFindPacketsWithId: suspend (Int) -> Unit = {}
+
     override suspend fun findPacketsWithId(packetId: Int): List<DataPacket> {
         findPacketsWithIdCalls += packetId
+        onFindPacketsWithId(packetId)
         return rows.value.filter { it.packet.id == packetId }.map { it.packet.copy() }
     }
 

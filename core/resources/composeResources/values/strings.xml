@@ -1878,6 +1878,7 @@
     <!-- OPEN -->
     <string name="open_bluetooth_settings">Open Bluetooth settings</string>
     <string name="open_compass">Open Compass</string>
+    <string name="open_link_on_phone">Scan to open on your phone</string>
     <string name="open_location_settings">Open location settings</string>
     <string name="open_settings">Open settings</string>
     <string name="open_source_libraries">Open Source Libraries</string>

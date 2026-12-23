@@ -2,7 +2,7 @@
 title: メッセージとチャンネル
 parent: User Guide
 nav_order: 3
-last_updated: 2026-12-11
+last_updated: 2026-12-22
 description: メッセージの送受信、チャンネルの管理、暗号化の設定、会話の検索、クイックチャット・リアクション・メッセージ操作の使い方を説明します。
 aliases:
   - channels
@@ -48,11 +48,11 @@ Meshtastic は、**チャンネルブロードキャスト**と**ダイレクト
 6. チャンネルリストの下部にある「**送信**」をタップして、変更をノードに書き込みます。「**キャンセル**」をタップするか、「**送信**」をタップせずに画面を離れると、変更は破棄されます。
 7. 必要に応じて、アクセスが必要な人とチャンネルを共有します。[チャンネルの共有とインポート](#sharing-and-importing-channels)を参照してください。
 
-既存のチャンネルをタップすると同じエディターが開き、名前、PSK、MQTT のアップリンクとダウンリンク、位置の精度を変更できます。安全に暗号化されていないチャンネルでは、「**正確な位置情報**」は無効になり、精度のスライダーは 15 ビットまでになります。この画面での編集（追加、編集、削除、ドラッグによる並べ替え）は、どれも同じように「**送信**」を押すまで反映されません。
+既存のチャンネルをタップすると同じエディターが開き、名前、PSK、MQTT のアップリンクとダウンリンク、位置の精度を変更できます。安全に暗号化されていないチャンネルでは、「**正確な位置情報**」は無効になり、精度のスライダーは 15 ビットまでになります。 On firmware 2.7.13 or newer the editor also has **Mute on radio**, for your own node and over remote admin. It silences the channel's buzzer, LED and screen alerts on the radio, and its notifications in every app connected to it, except a critical alert or a message that mentions you. A message with a bell character still sets off the radio's bell alerts, if those are on. On the **Messages** tab such a channel shows the mute icon, and its **Mute notifications** dialog says it is muted on the radio. A shared channel code never carries a mute, and an import keeps the mutes the app last read from your node. この画面での編集（追加、編集、削除、ドラッグによる並べ替え）は、どれも同じように「**送信**」を押すまで反映されません。
 
 ### チャンネルの共有とインポート
 
-「**チャンネル**」画面で「**チャンネルを共有**」をタップすると、ノード上のチャンネルの QR コードとリンクが表示されます。渡す前に、コードが相手のノードで何をするかを選びます：
+「**チャンネル**」画面で「**チャンネルを共有**」をタップすると、ノード上のチャンネルの QR コードとリンクが表示されます。 On Android, sharing the link attaches the QR code as an image too. On desktop, **Save QR code** saves the code as a PNG, as it does in a browser that can't share text. 渡す前に、コードが相手のノードで何をするかを選びます：
 
 - 「**置き換え**」は、相手のノードのすべてのチャンネルを自分のもので上書きし、自分の LoRa 設定を適用します。
 - 「**追加**」は、相手のチャンネルと LoRa 設定を保ったまま、自分のチャンネルを追加します。
@@ -104,7 +104,9 @@ Bluetooth を備えた Android スマートフォンでは、そのダイアロ�
 
 - **送信していない下書きは残ります。** 会話に入力して送信せずに離れても、戻ったときにテキストは残っています。行には、最後のメッセージの代わりに `下書き：…` と表示されます。送信していない下書きは、_あな&#x305F;_&#x306E;対応を待っているものだからです。
 - **未読バッジ。** 会話を開くまで、行に件数が表示されます。
-- **右にスワイプしてミュート**（もう一度スワイプでミュート解除）、**左にスワイプして削除**します。スワイプによるミュートは、解除するまで続きます。削除の前には確認があり、ミュートすると「**元に戻す**」付きのスナックバーが表示されます。
+- **右にスワイプしてミュート**（もう一度スワイプでミュート解除）、**左にスワイプして削除**します。スワイプによるミュートは、解除するまで続きます。削除の前には確認があり、ミュートすると「**元に戻す**」付きのスナックバーが表示されます。 These mutes are
+  the phone's own; a channel muted on the radio stays muted until you turn off **Mute on radio** in
+  the [channel editor](#adding-a-channel).
 - **長押しで選択**して 1 つ以上の会話を選び、アクションバーで「**ピン留め**」「**未読にする**」、ミュート、削除をまとめて行えます。アクションバーのミュートでは「**通知をミュート**」が開き、「**8時間**」「**1週間**」「**常時**」、または「**ミュート解除**」を選びます。選択した会話がすべてピン留め済みの場合は、「**ピン留め**」が「**ピン留めを解除**」に変わります。ピン留めした会話にはピンのマークが付き、**それぞれのセクション**の先頭に移動します。
 - **リストはチャンネルとダイレクトメッセージに分かれており**、それぞれに折りたたみ可能な見出しがあり、別々に並べ替えられます。そのため、ピン留めしたダイレクトメッセージは自分のセクション内で上に移動し、チャンネルのセクションより上には来ません。
 

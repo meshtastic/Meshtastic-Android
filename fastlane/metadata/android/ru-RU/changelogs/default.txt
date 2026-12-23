@@ -1,3 +1,3 @@
-Google TV с пультом. Печатай теги имен и подписи каналов на принтере Niimbot. Предупреждение о прозрачном режиме твоей ноды. Пользовательская длительность в настройках. Ночная прошивка без разблокировки скрытых функций. Метки для чтения с экрана. Карты в интернете.
+A clearer firmware update with stages and a checklist. On Android, check line of sight and plan relays on a 3D terrain table on your desk. Google TV с пультом. Mute a channel on the radio. Print name tags and channel labels on Niimbot printers…
 
 Полное описание обновления: https://github.com/meshtastic/Meshtastic-Android/releases

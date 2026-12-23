@@ -20,7 +20,6 @@ import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.common.util.TemperatureUnit
 import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.model.Node
-import org.meshtastic.proto.Telemetry
 import kotlin.time.Duration.Companion.hours
 
 /** What one Telemetry widget instance renders. */
@@ -65,7 +64,7 @@ fun telemetryWidgetState(
     hidden: Set<TelemetryReading>,
     seen: Set<TelemetryReading>,
     inputs: TelemetryWidgetInputs,
-    history: List<Telemetry>,
+    log: TelemetryLog,
     lastKnown: TelemetryLastKnown? = null,
     now: Long = nowSeconds,
     showRaw: Boolean = false,
@@ -73,7 +72,7 @@ fun telemetryWidgetState(
     val node = nodeNum?.let { inputs.nodes[it] }
     val known =
         when {
-            node != null -> TelemetryLastKnown.of(node, telemetrySnapshot(node, history))
+            node != null -> TelemetryLastKnown.of(node, telemetrySnapshot(node, log))
 
             // An empty node DB means no radio's DB is open (disconnected, or no device selected), not that the node
             // left.
@@ -81,8 +80,8 @@ fun telemetryWidgetState(
 
             else -> null
         } ?: return TelemetryWidgetState.NodeNotFound
-    val snapshot = known.snapshot.copy(aqi = nowCastAqi(history, now))
-    val reported = seen + everReported(history) + snapshot.reported
+    val snapshot = known.snapshot.copy(aqi = nowCastAqi(log.recentPm25, now))
+    val reported = seen + log.reported + snapshot.reported
     val updatedAt = known.snapshot.time
     val threshold = now - STALE_AFTER.inWholeSeconds
     // Without a logged time the node's last heard is an upper bound: when even that is old, so is every reading.

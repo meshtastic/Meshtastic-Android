@@ -1,3 +1,3 @@
-Google TV でリモコン操作に対応。 Niimbot プリンターで名札とチャンネルのラベルを印刷。ノードが透過モードのときに警告を表示。設定で任意の時間を指定可能に。隠し機能のロック解除なしでナイトリー版ファームウェアを利用可能に。スクリーンリーダー用のラベル。ウェブ版でマップに対応。
+A clearer firmware update with stages and a checklist. On Android, check line of sight and plan relays on a 3D terrain table on your desk. Google TV でリモコン操作に対応。 Mute a channel on the radio. Print name tags and channel labels on Niimbot printers…
 
 詳しいリリースノート：https://github.com/meshtastic/Meshtastic-Android/releases

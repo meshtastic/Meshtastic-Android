@@ -18,6 +18,7 @@ package org.meshtastic.app.map.traceroute
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import org.meshtastic.app.map.ActivityLifecycle
 import org.meshtastic.app.map.GoogleMapMode
 import org.meshtastic.app.map.MapView
 import org.meshtastic.core.model.TracerouteOverlay
@@ -34,13 +35,15 @@ fun TracerouteMap(
     onMappableCountChange: (shown: Int, total: Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    MapView(
-        modifier = modifier,
-        mode =
-        GoogleMapMode.Traceroute(
-            overlay = tracerouteOverlay,
-            nodePositions = tracerouteNodePositions,
-            onMappableCountChanged = onMappableCountChange,
-        ),
-    )
+    ActivityLifecycle {
+        MapView(
+            modifier = modifier,
+            mode =
+            GoogleMapMode.Traceroute(
+                overlay = tracerouteOverlay,
+                nodePositions = tracerouteNodePositions,
+                onMappableCountChanged = onMappableCountChange,
+            ),
+        )
+    }
 }

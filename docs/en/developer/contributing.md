@@ -30,12 +30,11 @@ Branches use conventional-commit style prefixes:
 | `test/<scope>` | Test additions or fixes |
 | `deps/<scope>` | Dependency updates |
 
-Spec-driven work takes no prefix from that list: a numeric spec prefix (`005-tak-v2-protocol`) or the timestamp form `YYYYMMDD-HHMMSS-feature-name` created by `/speckit.git.feature`. `release/*` and `automation/*` are reserved for maintainers and automated workflows.
+`release/*` and `automation/*` are reserved for maintainers and automated workflows.
 
 Examples:
 - `feat/desktop-ble-transport`
 - `fix/bluetooth-reconnect`
-- `20260601-074653-air-quality-telemetry`
 
 ## Development Workflow
 

@@ -2,7 +2,7 @@
 title: Мапа та дорожні точки
 parent: Посібник користувача
 nav_order: 6
-last_updated: 2026-11-15
+last_updated: 2026-12-22
 description: Переглядайте позиції вузлів на мапі, створюйте та діліться дорожніми точками, керуйте шарами мапи, Планувальником покриття та обстеженнями сигналу, а також контролюйте передачу позиції та приватність.
 aliases:
   - map
@@ -19,6 +19,8 @@ aliases:
 # Мапа та дорожні точки
 
 Екран «Мапа» показує географічні позиції вузлів у вашій mesh-мережі разом зі спільними дорожніми точками.
+
+In the web app the map, node maps, tracks, the traceroute map and the discovery map work on MapLibre, and the [Site Planner](#site-planner) and [map layers](#map-layers) work there too. Imported files and coverage estimates last until you reload or close the browser tab, and `.kmz` files can't be imported. Offline terrain downloads are in the Android and desktop apps only, and offline maps and the AR mesh view on Android only.
 
 ## Перегляд мапи
 
@@ -67,19 +69,52 @@ aliases:
 
 ## 3D-мапа на Android XR
 
-На гарнітурі Android XR збірка Google Play додає кнопку **Повний простір**. «Повний простір» — це режим гарнітури, в якому додаток ділить кімнату з 3D-вмістом. Там додаток залишається окремою панеллю та отримує кнопки **Домашній простір** і **3D-мапа**. Збірки FOSS працюють на гарнітурі лише як звичайний плоский додаток.
+На гарнітурі Android XR збірка Google Play додає кнопку **Повний простір**. «Повний простір» — це режим гарнітури, в якому додаток ділить кімнату з 3D-вмістом. There the app stays as its own panel and gains a row of controls:
 
-**3D-мапа** ставить поруч із додатком стіл із рельєфом, побудований за позиціями ваших вузлів і прив'язаний до підключеного вузла. На столі відображаються:
+- **Home Space** leaves Full Space, and **3D map** opens or closes the terrain table.
+- **Map panel** docks the 2D map beside the app. **Open in panel**, at the top of a conversation or a node's details, docks that screen too, up to three at once. In Home Space it opens a separate window instead.
+- **Meshtastic Hardware Showcase** puts your mesh's nodes on a wall rack and device models on a table, at real size.
+- **Passthrough** steps between the headset's own setting, a dimmed room and a hidden room, on headsets that let apps change it.
+
+Turn a palm up to see a card with your node's name, connection, battery level and unread messages. Chirpy stands beside the app and reacts to messages, alerts and lost connections, and a new message plays a sound.
+
+Full Space asks for head tracking, and for hand tracking for the palm card. The showcase, setting the table on a desk and scanning QR codes ask for access to the room's surfaces. Everything else works if you refuse. Збірки FOSS працюють на гарнітурі лише як звичайний плоский додаток.
+
+**3D map** stands a terrain table beside the app, built from the positions your nodes have shared and centered on your connected node when it has a position. **Show in 3D** in a node's details opens the table centered on that node. На столі відображаються:
 
 - рельєф місцевості з накладеною будь-якою растровою базовою мапою з 2D-мапи, починаючи із супутника, або в кольорах висот, якщо обрати **Висота**
 - ізолінії висот, коли увімкнено **Ізолінії**, у метрах або футах відповідно до ваших [налаштувань одиниць](units-and-locale), із підписом висоти вздовж довшої кожної п'ятої лінії
 - будівлі там, де завантажений офлайн-регіон досягає масштабу 13 або ближче
 - назви міст, містечок, районів та озер із завантаженого офлайн-регіону, починаючи з більших об'єктів, надруковані на поверхні землі
 - вузли у вигляді позначок, як на 2D-мапі, а маршрутизатори та інші інфраструктурні вузли — у вигляді веж
-- a thin straight line between each pair of nodes that Neighbor Info reports from the last day say hear each other, colored by the weaker direction's signal quality and dashed when only one of the two reports the other
-- комети, що летять уздовж ліній зв'язку від кожного вузла, який чує ваш вузол, забарвлені за якістю сигналу, а також в обох напрямках останнього traceroute з маршрутом
+- тонка пряма лінія між кожною парою вузлів, які, згідно з даними Neighbor Info за останню добу, чують один одного. Колір лінії відповідає якості сигналу в напрямку зі слабшим сигналом, а пунктирна лінія використовується, якщо лише один із двох вузлів повідомляє про виявлення іншого
+- comets that fly along the links from each node your node hears, colored by signal quality, and along both directions of a traceroute: the last one that had a route, or the one you pick under **Trace routes**
+- a pulse from each node your node hears, as its packets arrive, while **Traffic** is on
+- waypoints as pins with their icon and name, and their geofences outlined on the ground; the 2D map's **Show Waypoints** filter hides them here too
 
-The table's control panel holds the base map and **Elevation** chips, **Contours**, **Buildings**, **Places**, **Links** and a **Zoom** slider, plus the credits for what is on the table. **Buildings** appears only when a downloaded region has them, **Places** only when a region is downloaded, and **Links** only when there are links to show. Рельєф завантажується під час побудови столу, тому потрібне мережеве підключення; у разі збою додаток повідомляє, що рельєф не вдалося завантажити. Без вузлів із координатами немає області для відображення. Там, де даних рельєфу немає, поверхня відображається плоскою.
+Nodes stay live while the table is open: one that moves or first reports a position gets its marker without the ground being rebuilt.
+
+Tap a node for a card with its signal, altitude and when it was last heard. **Center** moves the table to it and **Node Details** opens it in the app. Pinch with both hands to zoom.
+
+Панель керування мапою містить перемикачі базової мапи та **Рельєф**, **Горизонталі**, **Будівлі**, **Місця**, **Зв’язки**, повзунок _Масштаб_, а також відомості про джерела даних, використаних на мапі. **Будівлі** показуються лише за наявності відповідних даних у завантаженому регіоні, **Місця** — лише якщо завантажено регіон, а **Зв’язки** — лише за наявності зв’язків для відображення. Terrain that isn't already saved downloads as the table builds, which needs a network connection; if that fails the app says the terrain could not be loaded. Без вузлів із координатами немає області для відображення. Там, де даних рельєфу немає, поверхня відображається плоскою.
+
+The control panel also has:
+
+- **On desk** — sets the table on a real desk within 3 m, where it returns the next time you open it.
+- **Download this area** — downloads the offline region that supplies buildings and place names. It goes away once a downloaded region covers the table.
+- **My coverage** — lays your connected node's newest saved [Site Planner](#site-planner) estimate over the ground.
+- **Rain radar** — shows NOAA radar over the contiguous United States, refreshed every five minutes. It appears only when the headset's region setting is the United States.
+- **Bearings** and **Room markers** — mark each node's direction from your node, on the table's rim or out in the room. Room markers point the right way only after you turn the table to match north.
+- **Scan QR codes in view** — watches for a channel or connect code in the room and offers to join or connect.
+
+## Terrain table on a phone
+
+On a phone that supports Google Play Services for AR, the Google Play build adds **View on your desk** to the main map's toolbar. It opens the same terrain table over the camera: tap a surface to place it, pinch to resize, and drag to turn.
+
+- **Check a link.** Tap two node labels. The link between them is colored stretch by stretch as **Clear**, **Fresnel zone partly blocked** or **No line of sight**, with a side profile above it. Antenna heights and the frequency are estimates, so treat the result as a guide. Waypoints are not link endpoints.
+- **Plan a relay.** Touch & hold the ground to try a relay on a 10 m mast there. A card says how many of the table's nodes it would see; touch & hold elsewhere to move it.
+
+The table needs camera access, and a network connection for any terrain that isn't already saved. If AR can't start, for example because the camera is in use, the app says AR is unavailable.
 
 ## Дорожні точки
 
@@ -147,7 +182,7 @@ The table's control panel holds the base map and **Elevation** chips, **Contours
 - **Параметри моделювання**: **Макс. дальність (км)** — від 1 до 150.
 - **Відображення**: **Палітра кольорів**.
 
-Торкніться **Оцінити покриття**, щоб запустити розрахунок. Додаток обчислює оцінку самостійно за моделлю поширення ITU-R P.1812 на основі рельєфу Mapterhorn однаково в Google Play, FOSS і настільному додатку. Рельєф завантажується під час першої оцінки області, тому на цьому етапі потрібне мережеве підключення; у разі збою форма повертається з підказкою перевірити підключення. Готова оцінка додається в **Керування шарами мапи** як шар оцінки покриття, а мапа переміщується до неї.
+Торкніться **Оцінити покриття**, щоб запустити розрахунок. The app computes the estimate itself, using the ITU-R P.1812 propagation model over Mapterhorn terrain, on Google Play, FOSS, Desktop, and the web app alike. Рельєф завантажується під час першої оцінки області, тому на цьому етапі потрібне мережеве підключення; у разі збою форма повертається з підказкою перевірити підключення. Готова оцінка додається в **Керування шарами мапи** як шар оцінки покриття, а мапа переміщується до неї.
 
 ### Обстеження сигналу
 
@@ -224,6 +259,8 @@ https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/38
 
 Відмивку рельєфу та ізолінії висот також можна завантажити для офлайн-використання, щоб завантажена область навіть без мережі показувала, чому зв'язок переривається. Дані рельєфу надходять із Mapterhorn із відповідним зазначенням авторства на мапі. У **Google Play** кожен завантажений регіон у списку **Офлайн-менеджер** має кнопку **Завантажити рельєф**. Рельєф прив'язується до цього регіону й використовує його ліміт сховища, а занадто велика для рельєфу область попросить наблизити мапу або обрати менший регіон. Після завантаження рельєфу замість кнопки з'являються перемикачі **Відмивка рельєфу** та **Ізолінії**, обидва вимкнені, доки ви їх не увімкнете. Відмивка малюється з повною насиченістю на один рівень масштабу глибше за найдетальніший завантажений рельєф для цієї точки, слабшає вдвічі на два рівні глибше й зникає на три; ізолінії продовжують малюватися.
 У **Google Play** увімкнення **Відмивки рельєфу** також пропонує **Затінення долин**, типово вимкнено, яке затемнює долини й ущелини залежно від того, як мало неба над ними, незалежно від напрямку світла. У збірках **FOSS** і **Настільному додатку** панель шарів має окремий розділ **Офлайн-рельєф**: виділіть область, торкніться **Почати завантаження**, і відтоді відмивка та ізолінії малюватимуться автоматично щоразу, коли завантажена область потрапляє в поле зору.
+
+On **Google Play**, the **Offline Manager** section also has **Download Terrain Automatically**, on by default. Once you have opened the 3D map or the terrain table on a phone, it keeps terrain for your mesh's area, listed as **3D map area**, and grows it while the app is open. It downloads over mobile data too, so turn it off on a metered plan.
 
 ### Перехід в офлайн
 

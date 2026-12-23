@@ -77,7 +77,6 @@ feature/docs/src/commonMain/composeResources/
 
 /desktop/bin/
 /build-logic/convention/bin/
-/.specify/extensions/.cache/
 
 # Flatpak source manifests and repositories
 flatpak-sources-*.json

@@ -58,11 +58,11 @@ import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.model.widget.TelemetryLastKnown
+import org.meshtastic.core.model.widget.TelemetryLog
 import org.meshtastic.core.model.widget.TelemetryReading
 import org.meshtastic.core.model.widget.TelemetrySnapshot
 import org.meshtastic.core.model.widget.TelemetryWidgetState
 import org.meshtastic.core.model.widget.aqiLapse
-import org.meshtastic.core.model.widget.everReported
 import org.meshtastic.core.model.widget.telemetryWidgetState
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.widget_telemetry_not_found
@@ -70,7 +70,6 @@ import org.meshtastic.core.resources.widget_telemetry_title
 import org.meshtastic.proto.AirQualityMetrics
 import org.meshtastic.proto.EnvironmentMetrics
 import org.meshtastic.proto.PowerMetrics
-import org.meshtastic.proto.Telemetry
 
 /**
  * One node's environment, air quality and power readings as tiles (meshtastic/design#179). It renders only what the app
@@ -91,7 +90,7 @@ class TelemetryWidget : GlanceAppWidget() {
         val initialPrefs = getAppWidgetState<Preferences>(context, PreferencesGlanceStateDefinition, id)
         // Read once before composing, so the first render already carries the reading's age.
         val initialNode = initialPrefs[TELEMETRY_NODE_NUM_KEY]
-        val initialHistory = initialNode?.let { dataSource.currentHistory(it) }.orEmpty()
+        val initialLog = initialNode?.let { dataSource.currentLog(it) } ?: TelemetryLog()
         provideContent {
             val prefs = currentState<Preferences>()
             val nodeNum = prefs[TELEMETRY_NODE_NUM_KEY]
@@ -99,17 +98,17 @@ class TelemetryWidget : GlanceAppWidget() {
             // Rows are tagged with the node they were read for, so another node's log never counts for this one.
             val logged by
                 remember(nodeNum) {
-                    nodeNum?.let { num -> dataSource.history(num).map { num to it } }
-                        ?: flowOf<Pair<Int?, List<Telemetry>>>(null to emptyList())
+                    nodeNum?.let { num -> dataSource.log(num).map { num to it } }
+                        ?: flowOf<Pair<Int?, TelemetryLog>>(null to TelemetryLog())
                 }
-                    .collectAsState(initialNode to initialHistory)
-            val historyLoaded = logged.first == nodeNum
-            val history = if (historyLoaded) logged.second else emptyList()
+                    .collectAsState(initialNode to initialLog)
+            val logLoaded = logged.first == nodeNum
+            val log = if (logLoaded) logged.second else TelemetryLog()
             val seen = prefs.readingSet(TELEMETRY_SEEN_KEY)
             // Nothing recomposes on the clock alone, so a live session bumps this when the AQI lapses.
             var lapses by remember { mutableIntStateOf(0) }
             val now = lapses.let { nowSeconds }
-            val lapseAt = aqiLapse(history, now)
+            val lapseAt = aqiLapse(log.recentPm25, now)
             LaunchedEffect(lapseAt) {
                 scheduleAqiLapseRefresh(context, appWidgetId, lapseAt)
                 if (lapseAt != null) {
@@ -123,7 +122,7 @@ class TelemetryWidget : GlanceAppWidget() {
                     hidden = prefs.readingSet(TELEMETRY_HIDDEN_KEY),
                     seen = seen,
                     inputs = inputs,
-                    history = history,
+                    log = log,
                     lastKnown = prefs.lastKnownTelemetry(),
                     now = now,
                     showRaw = prefs[TELEMETRY_RAW_KEY] ?: false,
@@ -131,9 +130,9 @@ class TelemetryWidget : GlanceAppWidget() {
             val node = nodeNum?.let { inputs.nodes[it] }
             // Remember what was reported and what was shown, so a reading the node stops sending keeps its tile, with
             // a dash, and the widget still shows its node with no radio connected.
-            LaunchedEffect(state, node, historyLoaded) {
-                if (node == null || state !is TelemetryWidgetState.Showing || !historyLoaded) return@LaunchedEffect
-                val reported = everReported(history) + state.snapshot.reported
+            LaunchedEffect(state, node, logLoaded) {
+                if (node == null || state !is TelemetryWidgetState.Showing || !logLoaded) return@LaunchedEffect
+                val reported = log.reported + state.snapshot.reported
                 val known = TelemetryLastKnown.of(node, state.snapshot)
                 if (!seen.containsAll(reported) || prefs.lastKnownTelemetry() != known) {
                     updateAppWidgetState(context, id) { it.rememberReported(node.num, reported, known) }

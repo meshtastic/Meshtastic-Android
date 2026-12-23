@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
+import org.meshtastic.app.map.ActivityLifecycle
 import org.meshtastic.app.map.GoogleMapMode
 import org.meshtastic.app.map.MapView
 import org.meshtastic.feature.map.node.NodeMapViewModel
@@ -47,14 +48,16 @@ fun NodeTrackMap(
     val vm = assistedMetroViewModel<NodeMapViewModel>()
     vm.setDestNum(destNum)
     val focusedNode by vm.node.collectAsStateWithLifecycle()
-    MapView(
-        modifier = modifier,
-        mode =
-        GoogleMapMode.NodeTrack(
-            focusedNode = focusedNode,
-            positions = positions,
-            selectedPositionTime = selectedPositionTime,
-            onPositionSelected = onPositionSelect,
-        ),
-    )
+    ActivityLifecycle {
+        MapView(
+            modifier = modifier,
+            mode =
+            GoogleMapMode.NodeTrack(
+                focusedNode = focusedNode,
+                positions = positions,
+                selectedPositionTime = selectedPositionTime,
+                onPositionSelected = onPositionSelect,
+            ),
+        )
+    }
 }

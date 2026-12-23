@@ -57,6 +57,13 @@ core/takserver/
 └── src@ios/                         ← actual TAKServerIos (unsupported stub), AtakFileWriter, ZipArchiver, fixture loader
 ```
 
+## Local Marti discovery
+
+On Android and Desktop, the manager starts HTTPS on `127.0.0.1:8443` alongside CoT on `127.0.0.1:8089`.
+Both require the client certificate issued by this installation. GET and HEAD are supported only for
+`/Marti/api/clientEndPoints` and `/Marti/api/missions`. Both describe empty collections.
+If 8443 is busy, the server logs the failure and CoT remains available.
+
 ## Notable APIs
 
 ### `TAKServer` (interface)

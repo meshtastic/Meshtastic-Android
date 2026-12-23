@@ -17,6 +17,8 @@
 package org.meshtastic.core.service
 
 import android.app.ActivityManager
+import android.content.Context
+import android.content.pm.PackageManager
 
 /**
  * Whether this process currently holds a user-visible component.
@@ -33,3 +35,5 @@ internal fun isAppInForeground(): Boolean {
     ActivityManager.getMyMemoryState(state)
     return state.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
 }
+
+internal fun Context.isTv(): Boolean = packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)

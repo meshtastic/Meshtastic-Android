@@ -27,7 +27,6 @@ reviews:
     - "!docs/e[a-mo-z]*/user/**"
     - "!fastlane/metadata/android/[a-df-z]*/**"
     - "!fastlane/metadata/android/e[a-mo-z]*/**"
-    - "!.specify/**"
 
   path_instructions:
     - path: "**"

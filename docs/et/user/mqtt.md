@@ -2,7 +2,7 @@
 title: MQTT
 parent: Kasutusjuhend
 nav_order: 11
-last_updated: 2026-12-18
+last_updated: 2026-12-22
 description: Silda oma võrk internetiga – MQTT maakleri seadistamine, krüpteerimiskihid ja kaardiaruandlus.
 aliases:
   - mqtt
@@ -69,6 +69,9 @@ broker's access-control list is the usual cause.
 **Test connection** probes the broker before you commit the settings to the node, and
 distinguishes the failure modes: the hostname not resolving, the TCP connection being refused,
 TLS failing, the attempt timing out, or the broker rejecting your credentials with a reason.
+
+On desktop, a broker whose certificate comes from a private certificate authority works once that
+authority is trusted by the operating system. Restart the app after adding the authority.
 
 In the web app, the browser reaches a broker only over WebSocket. With a bare broker address,
 the default `mqtt.meshtastic.org` included, **Test connection** and **Find topics near you** stop

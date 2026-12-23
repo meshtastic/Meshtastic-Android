@@ -24,6 +24,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.model.MeshLog
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.model.widget.TelemetryLog
 import org.meshtastic.core.repository.ConnectionStateProvider
 import org.meshtastic.core.testing.node.FakeNodeRepository
 import org.meshtastic.core.testing.packet.FakeMeshLogRepository
@@ -105,10 +106,10 @@ class BoardsFeedTest {
 
     @Test
     fun `telemetry loaded for one node is never shown for another`() {
-        val reading = Telemetry.Builder().time(1).build()
+        val log = TelemetryLog(newestRows = listOf(Telemetry.Builder().time(1).build()))
 
-        assertEquals(emptyList(), telemetryFor(REMOTE, OURS to listOf(reading)))
-        assertEquals(listOf(reading), telemetryFor(OURS, OURS to listOf(reading)))
+        assertEquals(TelemetryLog(), telemetryFor(REMOTE, OURS to log))
+        assertEquals(log, telemetryFor(OURS, OURS to log))
     }
 
     @Test

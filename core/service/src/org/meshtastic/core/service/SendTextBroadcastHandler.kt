@@ -23,6 +23,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.NodeAddress
+import org.meshtastic.core.model.isAckProofForged
 import org.meshtastic.core.repository.MessageSendRateLimitResult
 import org.meshtastic.core.repository.MessageSendRateLimiter
 import org.meshtastic.core.repository.NodeRepository
@@ -212,6 +213,7 @@ class SendTextBroadcastHandler(
     ): SendTextCallbackEvent {
         val pollCount = (ackTimeout / ackPollInterval).toInt().coerceAtLeast(1)
         var lastStatus: MessageStatus? = null
+        var lastAckProofForged = false
         repeat(pollCount) {
             val packet =
                 if (persistedId != null) {
@@ -223,8 +225,12 @@ class SendTextBroadcastHandler(
                 return SendTextCallbackEvent.Failed(SendTextContract.ERROR_DELIVERY_FAILED, packetId)
             }
             lastStatus = packet?.status
+            lastAckProofForged = packet != null && isAckProofForged(packet.ackProofStatus)
             when (lastStatus) {
-                MessageStatus.RECEIVED -> return SendTextCallbackEvent.Acked(packetId)
+                MessageStatus.RECEIVED -> {
+                    if (!lastAckProofForged) return SendTextCallbackEvent.Acked(packetId)
+                    delay(ackPollInterval)
+                }
 
                 MessageStatus.DELIVERED -> {
                     if (!isDirectMessage) return SendTextCallbackEvent.Acked(packetId)
@@ -238,10 +244,10 @@ class SendTextBroadcastHandler(
             }
         }
         val timeoutError =
-            if (lastStatus == MessageStatus.QUEUED) {
-                SendTextContract.ERROR_QUEUE_TIMEOUT
-            } else {
-                SendTextContract.ERROR_TIMEOUT
+            when {
+                lastStatus == MessageStatus.RECEIVED && lastAckProofForged -> SendTextContract.ERROR_ACK_PROOF_INVALID
+                lastStatus == MessageStatus.QUEUED -> SendTextContract.ERROR_QUEUE_TIMEOUT
+                else -> SendTextContract.ERROR_TIMEOUT
             }
         return SendTextCallbackEvent.Failed(timeoutError, packetId)
     }

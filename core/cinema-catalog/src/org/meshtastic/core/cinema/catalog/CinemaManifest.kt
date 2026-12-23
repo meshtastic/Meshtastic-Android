@@ -24,9 +24,8 @@ import kotlinx.serialization.json.JsonElement
 /** The newest manifest schema this app reads. */
 const val CINEMA_SCHEMA_VERSION = 1
 
-/** The catalog of the 3d-assets room release this app reads; a new room build is a new tag. */
-const val CINEMA_MANIFEST_URL =
-    "https://github.com/meshtastic/3d-assets/releases/download/xr-rooms-v1/cinema-rooms.json"
+/** The 3d-assets room catalog; each room release replaces it, so new builds reach apps already installed. */
+const val CINEMA_MANIFEST_URL = "https://github.com/meshtastic/3d-assets/releases/download/xr-rooms/cinema-rooms.json"
 
 /**
  * The cinema room catalog that meshtastic/3d-assets publishes with its room release assets.

@@ -1806,6 +1806,7 @@ only_favorites
 ### OPEN ###
 open_bluetooth_settings
 open_compass
+open_link_on_phone
 open_location_settings
 open_settings
 open_source_libraries
@@ -3258,6 +3259,8 @@ schema_network_ntp_server_description
 schema_network_protocolflags_no_broadcast
 schema_network_protocolflags_udp_broadcast
 schema_network_rsyslog_server
+schema_network_web_allowed_origin
+schema_network_web_allowed_origin_description
 schema_network_wifi_enabled
 schema_network_wifi_enabled_description
 schema_network_wifi_psk

@@ -40,6 +40,7 @@ import org.meshtastic.core.testing.node.FakeNodeRepository
 import org.meshtastic.core.testing.packet.FakePacketRepository
 import org.meshtastic.core.testing.prefs.FakeUiPrefs
 import org.meshtastic.core.testing.radio.FakeServiceRepository
+import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.User
 import org.meshtastic.sdk.ConnectionState
 import kotlin.test.Test
@@ -560,6 +561,32 @@ class SendTextBroadcastHandlerTest {
         assertEquals(
             listOf(SendTextCallbackEvent.Queued(packetId), SendTextCallbackEvent.Acked(packetId)),
             seen,
+        )
+    }
+
+    @Test
+    fun forgedAckProofDoesNotReportAckedAndFailsWithAckProofInvalid() = runTest {
+        val packetId = 53
+        val packet =
+            DataPacket(to = "!00000002", channel = 0, text = "dm").apply {
+                id = packetId
+                status = MessageStatus.RECEIVED
+                ackProofStatus = MeshPacket.AckProofStatus.ACK_PROOF_INVALID.value
+            }
+        val persistedId =
+            packetRepository.savePacket(myNodeNum = 1, contactKey = "0!00000002", packet = packet, receivedTime = 1L)
+        sendMessageUseCase.outcome = SendMessageOutcome.Queued(packetId, persistedId)
+
+        val callbacks = mutableListOf<SendTextCallbackEvent>()
+        createHandler().handle(SendTextRequest(text = "dm", to = "!00000002", wantAck = true), callbacks::add)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(
+                SendTextCallbackEvent.Queued(packetId),
+                SendTextCallbackEvent.Failed(SendTextContract.ERROR_ACK_PROOF_INVALID, packetId),
+            ),
+            callbacks,
         )
     }
 }
