@@ -14,7 +14,7 @@ const LOCK_NAME = "meshtastic-sqlite";
 const RELOAD_GRACE_MS = 3000;
 const INSTALL_ATTEMPTS = 10;
 const INSTALL_RETRY_MS = 300;
-// Room's database and its journal, a staged restore, a restore being validated and an export snapshot.
+// Room's database and its write-ahead log, a staged restore, a restore being validated and an export snapshot.
 const MIN_POOL_CAPACITY = 10;
 // Must equal DatabaseBackup.STAGED_SUFFIX.
 const STAGED_SUFFIX = ".restore";
@@ -99,13 +99,28 @@ async function migrateLegacyOpfs(path) {
   for (const legacy of [name, name + "-journal"]) await dir.removeEntry(legacy).catch(() => {});
 }
 
+/** Deletes what a page that went away without closing [path] left beside it; SQLite would replay it into a new file. */
+function unlinkLogs(path) {
+  for (const suffix of ["-journal", "-wal"]) pool.unlink(path + suffix);
+}
+
+/**
+ * Moves the write-ahead log of the open database at [path] into its main file, which alone is what an export copies.
+ */
+function checkpoint(path) {
+  for (const { db, path: openPath } of databases.values()) {
+    if (openPath !== path) continue;
+    const busy = db.selectValue("PRAGMA wal_checkpoint(TRUNCATE)");
+    if (busy) throw new Error(`${path} is in use, so its write-ahead log could not be written back`);
+  }
+}
+
 /** Replaces the database at [path] with the restore staged beside it. Runs only while [path] is closed. */
 function applyStagedRestore(path) {
   const staged = path + STAGED_SUFFIX;
   if (!poolHas(staged)) return;
   const bytes = pool.exportFile(staged);
-  // The replaced database's hot journal would otherwise roll its pages back into the restore.
-  pool.unlink(path + "-journal");
+  unlinkLogs(path);
   pool.importDb(path, bytes);
   pool.unlink(staged);
   console.info(`Applied the staged restore to ${path}`);
@@ -118,7 +133,11 @@ async function openDatabase(fileName) {
   if (isOpen(path)) throw new Error(`${path} is already open; opfs-sahpool allows one connection per database`);
   await migrateLegacyOpfs(path);
   applyStagedRestore(path);
-  return { db: new pool.OpfsSAHPoolDb(path), path };
+  const db = new pool.OpfsSAHPoolDb(path);
+  // The pool has no shared memory, so without this SQLite answers Room's `journal_mode = WAL` with a rollback journal,
+  // which flushes several files on every commit.
+  db.exec("PRAGMA locking_mode = EXCLUSIVE");
+  return { db, path };
 }
 
 async function openRequest(id, requestData) {
@@ -249,7 +268,9 @@ function requireClosed(path) {
 const controlCommands = {
   async exportFile({ path }) {
     await poolReady;
-    return poolHas(path) ? pool.exportFile(path) : null;
+    if (!poolHas(path)) return null;
+    checkpoint(path);
+    return pool.exportFile(path);
   },
   async importFile({ path, bytes }) {
     await poolReady;
@@ -280,7 +301,7 @@ const controlCommands = {
   async deleteFile({ path }) {
     await poolReady;
     requireClosed(path);
-    pool.unlink(path + "-journal");
+    unlinkLogs(path);
     return pool.unlink(path);
   },
 };

@@ -23,6 +23,8 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipInputStream
 
+actual val kmzSupported: Boolean = true
+
 actual fun readKmlDocument(bytes: ByteArray): String? = if (bytes.isKmzArchive()) {
     ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
         val budget = InflateBudget(MAX_KMZ_INFLATED_BYTES)

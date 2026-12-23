@@ -1340,6 +1340,7 @@
     <string name="map_filter_show_ignored">Show ignored nodes</string>
     <string name="map_filter_title">Filter map</string>
     <string name="map_layer_formats">Map layers support .kml, .kmz, or GeoJSON formats.</string>
+    <string name="map_layer_formats_no_kmz">Map layers support .kml or GeoJSON formats.</string>
     <string name="map_layer_not_map_data">%1$s isn't a KML or GeoJSON map and can't be drawn.</string>
     <string name="map_layer_opacity">Opacity: %1$d%</string>
     <string name="map_layer_open_failed">Couldn't open that map file.</string>

@@ -55,4 +55,4 @@ actual fun deleteDatabase(dbName: String) = SqliteWasmWorker.deleteFileDetached(
 actual fun getFileSystem(): FileSystem = error("getFileSystem() is not supported on wasmJs")
 
 // No busy_timeout wrapper: the worker allows one connection per database, so nothing ever contends for its lock.
-private fun webSqliteDriver(): SQLiteDriver = SqliteWasmWorker.driver
+private fun webSqliteDriver(): SQLiteDriver = StatementCachingSQLiteDriver(SqliteWasmWorker.driver)

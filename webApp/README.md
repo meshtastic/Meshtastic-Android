@@ -47,6 +47,7 @@ For any other host:
 - Compress the wasm: the app's module is about 22 MB raw and 5.4 MB gzipped. The distribution carries no precompressed copies and no content-hashed names, so revalidate every file.
 - Serve it from a secure context, https or `localhost`. The database lives in the Origin Private File System, which browsers offer only to secure contexts; Web Bluetooth and Web Serial need one too.
 - One tab at a time holds the database. A second tab waits, and offers to take the database over.
+- The database keeps a write-ahead log, `-wal`, in the pool beside it. A page that closes or reloads leaves the log for the next one, so code that copies or replaces the database file goes through `worker.js`, which writes the log back or deletes it first.
 - Some private windows offer no usable OPFS, and the database cannot open there.
 - Serve `sw.js` from the same directory as `index.html`; its scope is that directory, so the app works at a site root, under a path, or from node-headless's client directory. It caches the app shell for offline reloads: network first for the app's own page, the scripts and the wasm modules, which keep their names across deploys, so a deploy runs on the next reload, and stale-while-revalidate for the other shell files. Only a navigation to the app's page, the scope root or `index.html`, is answered; any other page on the origin, such as node-headless's `/signin`, passes by uncached, as do `api/`, `json/` and every other request.
 
