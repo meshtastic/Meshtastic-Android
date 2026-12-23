@@ -93,6 +93,7 @@ jobs:
               - 'scripts/build-web.sh'
               - 'scripts/kotlin-wasm.sh'
               - 'scripts/merge-web-import-map.py'
+              - 'scripts/patch-skiko-safari.py'
               - 'scripts/web-smoke.*'
               - 'scripts/vendor-web-assets.sh'
               - '**/module.yaml'

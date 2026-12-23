@@ -4,7 +4,7 @@ The Compose Multiplatform browser host, built with Kotlin/Wasm (`wasmJs`). It ru
 
 ## Building
 
-`webApp` is a `wasm-js/app` product of the Kotlin Toolchain. `scripts/build-web.sh` is the one way every path builds it: the Toolchain build, a retry past the npm `.bin` failure (`scripts/kotlin-wasm.sh`), the merge of `webApp/import-map.json` into the site's import map (`scripts/merge-web-import-map.py`), and for a release build Binaryen's `wasm-opt`.
+`webApp` is a `wasm-js/app` product of the Kotlin Toolchain. `scripts/build-web.sh` is the one way every path builds it: the Toolchain build, a retry past the npm `.bin` failure (`scripts/kotlin-wasm.sh`), the merge of `webApp/import-map.json` into the site's import map (`scripts/merge-web-import-map.py`), the `skiko.mjs` patch without which Safari 27.2 draws a blank page (`scripts/patch-skiko-safari.py`), and for a release build Binaryen's `wasm-opt`.
 
 ```shell
 # Release site (Linux x64: the Binaryen download), in build/tasks/_webApp_buildWasmJsAppWasmJsRelease
@@ -20,7 +20,7 @@ scripts/web-smoke.sh
 scripts/kotlin-wasm.sh test -p wasmJs
 ```
 
-`./kotlin build -m webApp -p wasmJs` alone builds the site too, but a fresh tree fails once on `Module .bin not found` (the Toolchain's `generateImportMap` reads npm's `node_modules/.bin` as a module) and leaves out the merged import map, so the map's maplibre entries are missing. The two wrapper scripts cover both.
+`./kotlin build -m webApp -p wasmJs` alone builds the site too, but a fresh tree fails once on `Module .bin not found` (the Toolchain's `generateImportMap` reads npm's `node_modules/.bin` as a module) and leaves out the merged import map, so the map's maplibre entries are missing, and the Safari patch. The two wrapper scripts cover both.
 
 `WebBuildConfig.IS_DEBUG` is true for a local build and for the `dev` channel only: CI sets `MESHTASTIC_BUILD_LABEL`, `MESHTASTIC_BUILD_CODE` and `MESHTASTIC_BUILD_CHANNEL` (`snapshot` or `release`) together, and a partial set fails the build.
 
