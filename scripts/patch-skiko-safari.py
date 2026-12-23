@@ -14,7 +14,7 @@ import sys
 
 WRAPPER = re.compile(r'\(\.\.\.a\) => \((\w+) = loadedWasm\._\["\1"\]\)\(\.\.\.a\)')
 PATCHED = re.compile(r'\(\.\.\.a\) => \{ try \{ return \((\w+) = loadedWasm\._\["\1"\]\)\(\.\.\.a\) \} catch')
-EXPORT = re.compile(r'loadedWasm\._\["\w+"\]')
+EXPORT = re.compile(r"loadedWasm\._\s*[.\[]")
 
 
 def main() -> int:
