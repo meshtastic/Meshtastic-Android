@@ -22,16 +22,16 @@ import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import org.maplibre.compose.expressions.dsl.asString
-import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.expressions.dsl.eq
-import org.maplibre.compose.expressions.dsl.exponential
-import org.maplibre.compose.expressions.dsl.feature
-import org.maplibre.compose.expressions.dsl.heatmapDensity
-import org.maplibre.compose.expressions.dsl.interpolate
-import org.maplibre.compose.expressions.dsl.linear
-import org.maplibre.compose.expressions.dsl.zoom
-import org.maplibre.compose.layers.HeatmapLayer
+import org.maplibre.compose.expression.dsl.asString
+import org.maplibre.compose.expression.dsl.const
+import org.maplibre.compose.expression.dsl.eq
+import org.maplibre.compose.expression.dsl.exponential
+import org.maplibre.compose.expression.dsl.feature
+import org.maplibre.compose.expression.dsl.heatmapDensity
+import org.maplibre.compose.expression.dsl.interpolate
+import org.maplibre.compose.expression.dsl.linear
+import org.maplibre.compose.expression.dsl.zoom
+import org.maplibre.compose.layer.HeatmapLayer
 import org.maplibre.spatialk.geojson.Feature
 import org.maplibre.spatialk.geojson.FeatureCollection
 import org.maplibre.spatialk.geojson.Point
@@ -59,13 +59,12 @@ private const val BLOCK_ZOOM = 19
  * first so good coverage reads on top where bands meet. Heat is the density of 50 m squares in that band, not of raw
  * readings, so color answers "how good" and the glow answers "how much of the route", never "how long I stood here".
  */
-@Suppress("SpreadOperator") // interpolate() only takes its stops as varargs
 @Composable
 internal fun SignalSurveyHeatmapLayer(points: List<SurveyCellUi>, colors: Map<Quality, Color>) {
     val source = rememberFeatureSource(points) { points.toPointCollection() }
     // The radius doubles with each zoom level, as the 50 m spacing between points does on screen, so the route stays
     // one continuous band instead of a string of beads.
-    val radius =
+    val heatRadius =
         interpolate(
             exponential(DOUBLING),
             zoom(),
@@ -74,23 +73,21 @@ internal fun SignalSurveyHeatmapLayer(points: List<SurveyCellUi>, colors: Map<Qu
             BLOCK_ZOOM to const(500.dp),
         )
     Quality.entries.reversed().forEach { quality ->
-        val color = colors[quality] ?: return@forEach
-        HeatmapLayer(
-            id = "signal-survey-heat-${quality.name.lowercase()}",
-            source = source,
-            filter = feature[KEY_QUALITY].asString() eq const(quality.name),
+        val band = colors[quality] ?: return@forEach
+        HeatmapLayer(id = "signal-survey-heat-${quality.name.lowercase()}", source = source) {
+            filter = feature[KEY_QUALITY].asString() eq const(quality.name)
             color =
-            interpolate(
-                linear(),
-                heatmapDensity(),
-                0 to const(Color.Transparent),
-                FAINT_DENSITY to const(color.copy(alpha = FAINT_ALPHA)),
-                CENTER to const(color.copy(alpha = MID_ALPHA)),
-                1 to const(color.copy(alpha = FULL_ALPHA)),
-            ),
-            radius = radius,
-            opacity = const(HEAT_OPACITY),
-        )
+                interpolate(
+                    linear(),
+                    heatmapDensity(),
+                    0 to const(Color.Transparent),
+                    FAINT_DENSITY to const(band.copy(alpha = FAINT_ALPHA)),
+                    CENTER to const(band.copy(alpha = MID_ALPHA)),
+                    1 to const(band.copy(alpha = FULL_ALPHA)),
+                )
+            radius = heatRadius
+            opacity = const(HEAT_OPACITY)
+        }
     }
 }
 

@@ -22,8 +22,8 @@ import org.maplibre.compose.camera.CameraAnimation
 import org.maplibre.compose.camera.CameraFit
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.camera.CameraUpdate
+import org.maplibre.compose.camera.DpPadding
 import org.maplibre.compose.map.MapState
-import org.maplibre.compose.util.DpPadding
 import org.maplibre.spatialk.geojson.BoundingBox
 
 /**
@@ -51,7 +51,7 @@ internal const val ZOOM_STEP = 1.0
  */
 internal suspend fun MapState.frameBounds(bounds: BoundingBox, padding: DpPadding = DpPadding.Zero) {
     // Null when the padding and insets leave no room to fit anything; the camera stays put.
-    val fitted = cameraForBounds(bounds, CameraFit(fitPadding = padding)) ?: return
+    val fitted = cameraForBounds(bounds, CameraFit(margin = padding)) ?: return
     animateCamera(fitted.cappedTo(FRAME_MAX_ZOOM).toCameraUpdate(), CameraAnimation.Ease.Standard)
 }
 

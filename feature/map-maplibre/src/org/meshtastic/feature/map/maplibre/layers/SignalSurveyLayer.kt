@@ -23,11 +23,11 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.expressions.dsl.convertToColor
-import org.maplibre.compose.expressions.dsl.feature
+import org.maplibre.compose.expression.dsl.const
+import org.maplibre.compose.expression.dsl.convertToColor
+import org.maplibre.compose.expression.dsl.feature
 import org.maplibre.compose.interaction.ClickResult
-import org.maplibre.compose.layers.FillLayer
+import org.maplibre.compose.layer.FillLayer
 import org.maplibre.spatialk.geojson.Feature
 import org.maplibre.spatialk.geojson.FeatureCollection
 import org.maplibre.spatialk.geojson.Geometry
@@ -49,18 +49,19 @@ private const val SURVEY_FILL_OPACITY = 0.6f
 @Composable
 internal fun SignalSurveyLayer(cells: List<SurveyCellUi>, colors: Map<Quality, Color>, onCellClick: (String) -> Unit) {
     val source = rememberFeatureSource(cells, colors) { cells.toFeatureCollection(colors) }
-    FillLayer(
-        id = "signal-survey-fill",
-        source = source,
-        color = feature[KEY_COLOR].convertToColor(const(Color.Gray)),
-        opacity = const(SURVEY_FILL_OPACITY),
-        onClick = { features ->
-            features.firstOrNull()?.properties?.get(KEY_ID)?.let { id ->
-                onCellClick(id.jsonPrimitive.content)
-                ClickResult.Consume
-            } ?: ClickResult.Pass
-        },
-    )
+    FillLayer(id = "signal-survey-fill", source = source) {
+        color = feature[KEY_COLOR].convertToColor(const(Color.Gray))
+        opacity = const(SURVEY_FILL_OPACITY)
+        interactions {
+            // The squares cover the route, so a double tap over them still zooms the map.
+            onClick(secondTapGestures = true) { event ->
+                event.hits.first().feature.properties?.get(KEY_ID)?.let { id ->
+                    onCellClick(id.jsonPrimitive.content)
+                    ClickResult.Consume
+                } ?: ClickResult.Pass
+            }
+        }
+    }
 }
 
 private fun List<SurveyCellUi>.toFeatureCollection(

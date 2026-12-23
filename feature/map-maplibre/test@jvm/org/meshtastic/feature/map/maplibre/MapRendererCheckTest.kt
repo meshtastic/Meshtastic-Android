@@ -27,17 +27,17 @@ import kotlin.test.Test
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-// Expected renderers are AwtComposeMapPresentationHost's per-OS bridges at maplibre-compose v0.21.0.
+// Expected from DesktopMapPresentationHostImpl at maplibre-compose v0.22.0: supportsReadbackFallback is false for Metal
+// and true for the Linux and Windows hosts.
 @OptIn(ExperimentalTestApi::class)
 class MapRendererCheckTest {
     @Test
-    fun eachOsAcceptsOnlyTheRendererItsMapHostNeeds() {
+    fun onlyAnOsWithoutTheFrameCopyFallbackNeedsItsRenderer() {
         assertNull(rendererMismatch("Windows 11", GraphicsApi.DIRECT3D))
+        assertNull(rendererMismatch("Windows 11", GraphicsApi.OPENGL))
         assertNull(rendererMismatch("Linux", GraphicsApi.OPENGL))
+        assertNull(rendererMismatch("Linux", GraphicsApi.SOFTWARE_FAST))
         assertNull(rendererMismatch("Mac OS X", GraphicsApi.METAL))
-        assertNotNull(rendererMismatch("Windows 11", GraphicsApi.OPENGL))
-        assertNotNull(rendererMismatch("Windows 11", GraphicsApi.ANGLE))
-        assertNotNull(rendererMismatch("Linux", GraphicsApi.SOFTWARE_FAST))
         assertNotNull(rendererMismatch("Mac OS X", GraphicsApi.SOFTWARE_COMPAT))
     }
 
@@ -50,7 +50,7 @@ class MapRendererCheckTest {
     // fails with a graph error instead of showing the cause.
     @Test
     fun aRendererMismatchStopsTheMapScreenAndShowsWhy() = runComposeUiTest {
-        val mismatch = checkNotNull(rendererMismatch("Linux", GraphicsApi.SOFTWARE_FAST))
+        val mismatch = checkNotNull(rendererMismatch("Mac OS X", GraphicsApi.SOFTWARE_FAST))
         setContent {
             CompositionLocalProvider(LocalMapRendererMismatch provides { mismatch }) {
                 MapLibreMapViewProvider()

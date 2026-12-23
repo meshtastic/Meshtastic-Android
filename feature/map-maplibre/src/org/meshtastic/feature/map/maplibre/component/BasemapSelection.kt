@@ -58,14 +58,13 @@ internal class BasemapSelection(
  * `null`) and only take on the persisted value after their first disk read — so a map composed before that read
  * resolves opens on the default basemap and swaps to the persisted one moments later. That swap is not cosmetic: every
  * caller hands `current` to `MaplibreMap`'s `baseStyle`, and a changed `baseStyle` unloads the live style synchronously
- * (maplibre-compose 0.15.0, `MlnFfiMapSession.setBaseStyle`), so map content still attaching its sources to that style
- * throws "Source ... was not added: its style is no longer loaded" — an error dialog over a dead map. Fast hardware
- * masks the race, which is why development never saw it: the preference read settles in milliseconds, long before the
- * style's network fetch completes, so the swap lands while nothing is attached yet. On slow storage the read can land
- * exactly in the attach window, on every open. Waiting for the persisted values means the map only ever opens with one
- * style. (The initial values come from the awaited reads themselves — each live flow's replayed current value is
- * dropped, since it can still be the default — so the gate cannot open on a value the renderer would immediately swap
- * away from.)
+ * (seen in maplibre-compose 0.15.0), so map content still attaching its sources to that style throws "Source ... was
+ * not added: its style is no longer loaded" — an error dialog over a dead map. Fast hardware masks the race, which is
+ * why development never saw it: the preference read settles in milliseconds, long before the style's network fetch
+ * completes, so the swap lands while nothing is attached yet. On slow storage the read can land exactly in the attach
+ * window, on every open. Waiting for the persisted values means the map only ever opens with one style. (The initial
+ * values come from the awaited reads themselves — each live flow's replayed current value is dropped, since it can
+ * still be the default — so the gate cannot open on a value the renderer would immediately swap away from.)
  */
 @Composable
 internal fun rememberBasemapSelection(

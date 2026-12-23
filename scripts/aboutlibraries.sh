@@ -21,8 +21,8 @@ for arg in "$@"; do
 done
 [ ${#modules[@]} -gt 0 ] || modules=(-m android-foss -m android-google -m desktopApp -m webApp)
 
-# The shared licenses, config/aboutlibraries-web (every config license and library lands in a list, so web-only ones
-# stay out of the shared config) and one library definition per JS library the site ships. A VERSION line reads
+# The shared licenses, config/aboutlibraries-web (every config library lands in a list, so web-only ones stay out of
+# the shared config) and one library definition per JS library the site ships. A VERSION line reads
 # "<package> <version>[ (its <bundle> bundle)], <SPDX id>, <url>"; a bundle line names the library it carries.
 web_config() {
   local dir=$root/build/aboutlibraries-web line version packages lic
@@ -30,7 +30,6 @@ web_config() {
   mkdir -p "$dir"
   cp -R "$root/config/aboutlibraries/licenses" "$dir/licenses"
   cp -R "$root/config/aboutlibraries-web/libraries" "$dir/libraries"
-  cp "$root"/config/aboutlibraries-web/licenses/*.json "$dir/licenses/"
   for f in "$root"/webApp/resources/lib/*/VERSION; do
     line=$(head -n 1 "$f")
     [[ $line =~ ^([^ ]+)\ ([^ ,]+)(\ \(its\ ([^ ]+)\ bundle\))?,\ ([^,]+),\ (https://[^ ]+)$ ]] \
@@ -59,7 +58,7 @@ web_config() {
   # The generator only warns on a license id it has no text for.
   for lic in $(jq -r '.licenses[]' "$dir"/libraries/*.json | sort -u); do
     jq -e --arg h "$lic" 'select(.hash == $h)' "$dir"/licenses/*.json >/dev/null \
-      || { echo "no license text for '$lic' in config/aboutlibraries*/licenses" >&2; exit 1; }
+      || { echo "no license text for '$lic' in config/aboutlibraries/licenses" >&2; exit 1; }
   done
 }
 

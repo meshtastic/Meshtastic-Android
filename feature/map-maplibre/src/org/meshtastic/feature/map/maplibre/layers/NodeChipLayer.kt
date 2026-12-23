@@ -44,21 +44,21 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
-import org.maplibre.compose.expressions.ast.Expression
-import org.maplibre.compose.expressions.dsl.asBoolean
-import org.maplibre.compose.expressions.dsl.asString
-import org.maplibre.compose.expressions.dsl.case
-import org.maplibre.compose.expressions.dsl.condition
-import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.expressions.dsl.feature
-import org.maplibre.compose.expressions.dsl.image
-import org.maplibre.compose.expressions.dsl.switch
-import org.maplibre.compose.expressions.value.BooleanValue
-import org.maplibre.compose.expressions.value.FloatValue
+import org.maplibre.compose.expression.Expression
+import org.maplibre.compose.expression.dsl.asBoolean
+import org.maplibre.compose.expression.dsl.asString
+import org.maplibre.compose.expression.dsl.branch
+import org.maplibre.compose.expression.dsl.case
+import org.maplibre.compose.expression.dsl.const
+import org.maplibre.compose.expression.dsl.feature
+import org.maplibre.compose.expression.dsl.image
+import org.maplibre.compose.expression.dsl.match
+import org.maplibre.compose.expression.value.BooleanValue
+import org.maplibre.compose.expression.value.FloatValue
 import org.maplibre.compose.interaction.ClickResult
-import org.maplibre.compose.layers.FeaturesClickHandler
-import org.maplibre.compose.layers.SymbolLayer
-import org.maplibre.compose.sources.VectorSource
+import org.maplibre.compose.interaction.FeatureClickHandler
+import org.maplibre.compose.layer.SymbolLayer
+import org.maplibre.compose.source.VectorSource
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Person
@@ -104,13 +104,13 @@ internal fun NodeChipLayer(
     // Already ordered by how likely each node is to be drawn on its own; MapChipLayer keeps as many as it can
     // afford.
     chips = remember(nodes) { nodes.map { it.toNodeChip() } },
-    filter = chipFilter,
+    chipFilter = chipFilter,
     onClick =
     onNodeClick?.let { click ->
-        { features ->
+        FeatureClickHandler { event ->
             // The chip the user sees on top is the one they meant. Query order is not that order, so pick
             // by the rank [chipSortKey] draws by — on the Google map the highest zIndex marker takes the tap.
-            val tapped = features.maxByOrNull { it.properties.chipRank() }?.properties
+            val tapped = event.hits.map { it.feature.properties }.maxByOrNull { it.chipRank() }
             val stack = tapped?.stackMembers().orEmpty()
             if (onStackClick != null && stack.size > 1) {
                 onStackClick(stack)
@@ -143,9 +143,9 @@ internal fun JsonObject?.chipRank(): Int = when {
  * overlap is disallowed, which is what makes this easy to get backwards). Without it the draw order is the source
  * order, so which of two overlapping chips is legible was arbitrary and could change on any data refresh.
  */
-private fun chipSortKey(): Expression<FloatValue> = switch(
-    condition(feature[NodeFeatureKeys.IS_SELF].asBoolean(), const(MapNodePolicy.PRIORITY_PROMINENT.toFloat())),
-    condition(feature[NodeFeatureKeys.IS_FAVORITE].asBoolean(), const(MapNodePolicy.PRIORITY_PROMINENT.toFloat())),
+private fun chipSortKey(): Expression<FloatValue> = case(
+    branch(feature[NodeFeatureKeys.IS_SELF].asBoolean(), const(MapNodePolicy.PRIORITY_PROMINENT.toFloat())),
+    branch(feature[NodeFeatureKeys.IS_FAVORITE].asBoolean(), const(MapNodePolicy.PRIORITY_PROMINENT.toFloat())),
     fallback = const(MapNodePolicy.PRIORITY_ORDINARY.toFloat()),
 )
 
@@ -155,34 +155,31 @@ private fun chipSortKey(): Expression<FloatValue> = switch(
  *
  * Shared by the node maps and the discovery map, which draws differently coloured chips for the same reason.
  */
-@Suppress("SpreadOperator") // switch() only takes its cases as varargs
 @Composable
 internal fun MapChipLayer(
     id: String,
     source: VectorSource,
     chips: List<MapChipKey>,
-    filter: Expression<BooleanValue>? = null,
-    onClick: FeaturesClickHandler? = null,
+    chipFilter: Expression<BooleanValue>? = null,
+    onClick: FeatureClickHandler? = null,
 ) {
     val distinct = remember(chips) { chips.distinct().take(MAX_CHIP_IMAGES) }
     val images = rememberChipImages(distinct)
     val blank = rememberBlankPainter()
 
-    SymbolLayer(
-        id = id,
-        source = source,
-        filter = filter,
+    SymbolLayer(id = id, source = source) {
+        filter = chipFilter
         iconImage =
-        switch(
-            input = feature[NodeFeatureKeys.CHIP].asString(),
-            *images.map { (key, chip) -> case(key, image(chip.painter, chip.size)) }.toTypedArray(),
-            // Nothing at all for a node past the image ceiling, rather than someone else's chip.
-            fallback = image(blank, DpSize(1.dp, 1.dp)),
-        ),
-        iconAllowOverlap = const(true),
-        sortKey = chipSortKey(),
-        onClick = onClick,
-    )
+            match(
+                input = feature[NodeFeatureKeys.CHIP].asString(),
+                branches = images.map { (key, chip) -> branch(key, image(chip.painter, size = chip.size)) },
+                // Nothing at all for a node past the image ceiling, rather than someone else's chip.
+                fallback = image(blank, size = DpSize(1.dp, 1.dp)),
+            )
+        iconAllowOverlap = const(true)
+        sortKey = chipSortKey()
+        interactions { onClick(handler = onClick) }
+    }
 }
 
 /** A rasterized chip and the size MapLibre should draw it at. */

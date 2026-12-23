@@ -32,16 +32,16 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
-import org.maplibre.compose.expressions.dsl.asString
-import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.expressions.dsl.eq
-import org.maplibre.compose.expressions.dsl.feature
-import org.maplibre.compose.expressions.dsl.image
-import org.maplibre.compose.expressions.dsl.textOffset
+import org.maplibre.compose.expression.dsl.asString
+import org.maplibre.compose.expression.dsl.const
+import org.maplibre.compose.expression.dsl.eq
+import org.maplibre.compose.expression.dsl.feature
+import org.maplibre.compose.expression.dsl.image
+import org.maplibre.compose.expression.dsl.textOffset
 import org.maplibre.compose.interaction.ClickResult
-import org.maplibre.compose.layers.FillLayer
-import org.maplibre.compose.layers.LineLayer
-import org.maplibre.compose.layers.SymbolLayer
+import org.maplibre.compose.layer.FillLayer
+import org.maplibre.compose.layer.LineLayer
+import org.maplibre.compose.layer.SymbolLayer
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.feature.map.maplibre.geojson.WaypointFeatureKeys
 import org.meshtastic.feature.map.maplibre.geojson.geofencesToFeatureCollection
@@ -61,14 +61,15 @@ private const val GEOFENCE_FILL_OPACITY = 0.12f
 internal fun WaypointLayers(waypoints: Collection<DataPacket>, onWaypointClick: (Int) -> Unit) {
     val geofenceSource = rememberFeatureSource(waypoints) { geofencesToFeatureCollection(waypoints) }
 
-    FillLayer(
-        id = "geofence-fill",
-        source = geofenceSource,
-        color = const(MapColors.Highlight),
-        opacity = const(GEOFENCE_FILL_OPACITY),
-    )
+    FillLayer(id = "geofence-fill", source = geofenceSource) {
+        color = const(MapColors.Highlight)
+        opacity = const(GEOFENCE_FILL_OPACITY)
+    }
 
-    LineLayer(id = "geofence-outline", source = geofenceSource, color = const(MapColors.Highlight), width = const(2.dp))
+    LineLayer(id = "geofence-outline", source = geofenceSource) {
+        color = const(MapColors.Highlight)
+        width = const(2.dp)
+    }
 
     val waypointSource = rememberFeatureSource(waypoints) { waypointsToFeatureCollection(waypoints) }
 
@@ -78,31 +79,30 @@ internal fun WaypointLayers(waypoints: Collection<DataPacket>, onWaypointClick: 
     val glyphs = remember(waypoints) { waypoints.mapNotNull { it.waypoint?.icon }.map { iconGlyph(it) }.distinct() }
 
     glyphs.forEach { glyph ->
-        SymbolLayer(
-            id = "waypoint-icon-${glyph.codePointsKey()}",
-            source = waypointSource,
-            filter = feature[WaypointFeatureKeys.ICON].asString() eq const(glyph),
-            iconImage = image(rememberGlyphPainter(glyph), DpSize(WAYPOINT_ICON_DP.dp, WAYPOINT_ICON_DP.dp)),
-            iconAllowOverlap = const(true),
-            onClick = { features ->
-                features.firstOrNull()?.properties?.get(WaypointFeatureKeys.WAYPOINT_ID)?.let { id ->
-                    onWaypointClick(id.jsonPrimitive.int)
-                    ClickResult.Consume
-                } ?: ClickResult.Pass
-            },
-        )
+        val glyphPainter = rememberGlyphPainter(glyph)
+        SymbolLayer(id = "waypoint-icon-${glyph.codePointsKey()}", source = waypointSource) {
+            filter = feature[WaypointFeatureKeys.ICON].asString() eq const(glyph)
+            iconImage = image(glyphPainter, size = DpSize(WAYPOINT_ICON_DP.dp, WAYPOINT_ICON_DP.dp))
+            iconAllowOverlap = const(true)
+            interactions {
+                onClick { event ->
+                    event.hits.first().feature.properties?.get(WaypointFeatureKeys.WAYPOINT_ID)?.let { id ->
+                        onWaypointClick(id.jsonPrimitive.int)
+                        ClickResult.Consume
+                    } ?: ClickResult.Pass
+                }
+            }
+        }
     }
 
-    SymbolLayer(
-        id = "waypoint-label",
-        source = waypointSource,
-        textField = feature[WaypointFeatureKeys.NAME].asString(),
-        textFont = const(listOf("Noto Sans Regular")),
-        textColor = const(Color.White),
-        textHaloColor = const(Color.Black),
-        textHaloWidth = const(1.dp),
-        textOffset = textOffset(0f.em, WAYPOINT_LABEL_OFFSET_EM.em),
-    )
+    SymbolLayer(id = "waypoint-label", source = waypointSource) {
+        textField = feature[WaypointFeatureKeys.NAME].asString()
+        textFont = const(listOf("Noto Sans Regular"))
+        textColor = const(Color.White)
+        textHaloColor = const(Color.Black)
+        textHaloWidth = const(1.dp)
+        textOffset = textOffset(0f.em, WAYPOINT_LABEL_OFFSET_EM.em)
+    }
 }
 
 private const val WAYPOINT_ICON_DP = 24

@@ -18,11 +18,11 @@ package org.meshtastic.feature.map.maplibre
 
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
+import org.maplibre.compose.DelicateMaplibreComposeApi
 import org.maplibre.compose.logging.MapLogLevel
 import org.maplibre.compose.logging.MapLogRecord
 import org.maplibre.compose.logging.MapLogger
 import org.maplibre.compose.logging.MapLogging
-import org.maplibre.compose.util.DelicateMaplibreComposeApi
 
 /**
  * Routes maplibre-compose's log through Kermit. Its default logger prints to the platform console, which the packaged

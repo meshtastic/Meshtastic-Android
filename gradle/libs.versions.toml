@@ -61,7 +61,7 @@ jetbrains-adaptive = "1.4.0-alpha01"
 # the pairing — and the canary test that guarded it — is gone. 7.0.0 is load-bearing again: the map's
 # cluster bubbles use DefaultClusterRenderer.showExactCount, which arrived with it.
 android-maps-utils = "8.0.0"
-maplibre-compose = "0.21.0"
+maplibre-compose = "0.22.0"
 maps-compose = "10.0.0"
 
 # ML Kit
@@ -203,19 +203,14 @@ guava-android = { module = "com.google.guava:guava", version = "33.8.0-android" 
 android-maps-utils = { module = "com.google.maps.android:android-maps-utils", version.ref = "android-maps-utils" }
 maplibre-compose = { module = "org.maplibre.compose:maplibre-compose", version.ref = "maplibre-compose" }
 maplibre-compose-material3 = { module = "org.maplibre.compose:maplibre-compose-material3", version.ref = "maplibre-compose" }
-# Android native runtime. 0.15.0 moved Android onto the same maplibre-native FFI stack as desktop,
-# so the MapLibre Android SDK is no longer a transitive dependency and a render backend must be
-# named explicitly. OpenGL ES rather than Vulkan: it is what the pre-0.15 Android SDK used, and it
-# is available on every device our MIN_SDK=26 reaches, whereas the Vulkan backend needs a working
-# Vulkan 1.0 driver. Swap to -vulkan-android to take that path instead.
-maplibre-compose-runtime-opengl-android = { module = "org.maplibre.compose:maplibre-compose-runtime-opengl-android", version.ref = "maplibre-compose" }
-# Desktop-only native runtimes. Each publishes the maplibre-native FFI blob for one OS/arch; the
-# desktopApp bundles the released platforms and the loader picks by OS/arch. No macos-x64 artifact is
+# Desktop-only map engines, one per OS/arch: desktopApp bundles the released platforms and the loader
+# picks. Android, iOS and the web carry theirs inside maplibre-compose. No macos-x64 artifact is
 # published upstream, which matches our release matrix (macos-latest is arm64).
-maplibre-compose-runtime-metal-macos-arm64 = { module = "org.maplibre.compose:maplibre-compose-runtime-metal-macos-arm64", version.ref = "maplibre-compose" }
-maplibre-compose-runtime-vulkan-linux-arm64 = { module = "org.maplibre.compose:maplibre-compose-runtime-vulkan-linux-arm64", version.ref = "maplibre-compose" }
-maplibre-compose-runtime-vulkan-linux-x64 = { module = "org.maplibre.compose:maplibre-compose-runtime-vulkan-linux-x64", version.ref = "maplibre-compose" }
-maplibre-compose-runtime-vulkan-windows-x64 = { module = "org.maplibre.compose:maplibre-compose-runtime-vulkan-windows-x64", version.ref = "maplibre-compose" }
+maplibre-compose-runtime-linux-arm64 = { module = "org.maplibre.compose:maplibre-compose-runtime-linux-arm64", version.ref = "maplibre-compose" }
+maplibre-compose-runtime-linux-x64 = { module = "org.maplibre.compose:maplibre-compose-runtime-linux-x64", version.ref = "maplibre-compose" }
+maplibre-compose-runtime-macos-arm64 = { module = "org.maplibre.compose:maplibre-compose-runtime-macos-arm64", version.ref = "maplibre-compose" }
+maplibre-compose-runtime-windows-x64 = { module = "org.maplibre.compose:maplibre-compose-runtime-windows-x64", version.ref = "maplibre-compose" }
+maplibre-location = { module = "org.maplibre.compose:location", version.ref = "maplibre-compose" }
 maps-compose = { module = "com.google.maps.android:maps-compose", version.ref = "maps-compose" }
 maps-compose-utils = { module = "com.google.maps.android:maps-compose-utils", version.ref = "maps-compose" }
 maps-compose-widgets = { module = "com.google.maps.android:maps-compose-widgets", version.ref = "maps-compose" }

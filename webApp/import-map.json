@@ -1,7 +1,5 @@
 {
   "imports": {
-    "maplibre-compose/maplibre-gl/index.mjs": "./lib/maplibre-compose/maplibre-gl/index.mjs",
-    "pbf": "./lib/pbf/index.js",
-    "@mapbox/point-geometry": "./lib/point-geometry/index.js"
+    "@maplibre/native-ffi-runtime": "./lib/maplibre-native/index.mjs"
   }
 }

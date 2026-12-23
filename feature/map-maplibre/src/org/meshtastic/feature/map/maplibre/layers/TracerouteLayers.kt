@@ -22,10 +22,10 @@ import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.expressions.value.LineCap
-import org.maplibre.compose.expressions.value.LineJoin
-import org.maplibre.compose.layers.LineLayer
+import org.maplibre.compose.expression.dsl.const
+import org.maplibre.compose.expression.value.LineCap
+import org.maplibre.compose.expression.value.LineJoin
+import org.maplibre.compose.layer.LineLayer
 import org.maplibre.spatialk.geojson.Feature
 import org.maplibre.spatialk.geojson.FeatureCollection
 import org.maplibre.spatialk.geojson.LineString
@@ -49,26 +49,22 @@ internal fun TracerouteLayers(forwardRoute: List<Int>, returnRoute: List<Int>, n
     val forward = rememberFeatureSource(forwardRoute, nodeLookup) { routeToFeatureCollection(forwardRoute, nodeLookup) }
     val back = rememberFeatureSource(returnRoute, nodeLookup) { routeToFeatureCollection(returnRoute, nodeLookup) }
 
-    LineLayer(
-        id = "traceroute-forward",
-        source = forward,
-        cap = const(LineCap.Round),
-        join = const(LineJoin.Round),
-        color = const(TracerouteColors.OutgoingRoute),
-        width = const(FORWARD_WIDTH_DP.dp),
-        translate = const(DpOffset(0.dp, (-ROUTE_SEPARATION_DP).dp)),
-    )
+    LineLayer(id = "traceroute-forward", source = forward) {
+        cap = const(LineCap.Round)
+        join = const(LineJoin.Round)
+        color = const(TracerouteColors.OutgoingRoute)
+        width = const(FORWARD_WIDTH_DP.dp)
+        translate = const(DpOffset(0.dp, (-ROUTE_SEPARATION_DP).dp))
+    }
 
-    LineLayer(
-        id = "traceroute-return",
-        source = back,
-        cap = const(LineCap.Butt),
-        join = const(LineJoin.Round),
-        color = const(TracerouteColors.ReturnRoute),
-        dasharray = const(RETURN_DASH),
-        width = const(RETURN_WIDTH_DP.dp),
-        translate = const(DpOffset(0.dp, ROUTE_SEPARATION_DP.dp)),
-    )
+    LineLayer(id = "traceroute-return", source = back) {
+        cap = const(LineCap.Butt)
+        join = const(LineJoin.Round)
+        color = const(TracerouteColors.ReturnRoute)
+        dasharray = const(RETURN_DASH)
+        width = const(RETURN_WIDTH_DP.dp)
+        translate = const(DpOffset(0.dp, ROUTE_SEPARATION_DP.dp))
+    }
 }
 
 /**

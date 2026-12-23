@@ -530,7 +530,7 @@ jobs:
       - name: Build the web app
         run: scripts/build-web.sh --debug
 
-      # The web app's scripts that no klib brings (sqlite worker, jsQR, maplibre-gl) are vendored under
+      # The web app's scripts that no klib brings (sqlite worker, jsQR) are vendored under
       # webApp/resources/lib: load the built site in the runner's Chrome and fail on a missing or unresolvable one.
       - name: Vendored web assets are current
         run: scripts/vendor-web-assets.sh --check

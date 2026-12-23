@@ -36,17 +36,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.filter
-import org.maplibre.compose.camera.CameraMoveReason
+import kotlinx.coroutines.flow.filterIsInstance
 import org.maplibre.compose.map.LocalMapState
+import org.maplibre.compose.map.MapEvent
 import org.maplibre.compose.overlay.AttributionDefaults
-import org.maplibre.compose.overlay.AttributionLinks
-import org.maplibre.compose.overlay.DisappearingScaleBar
+import org.maplibre.compose.overlay.BasicAttributionLinks
+import org.maplibre.compose.overlay.BasicDisappearingScaleBar
 import org.maplibre.compose.overlay.LocalViewportInsets
 import org.maplibre.compose.overlay.MaplibreLogo
 import org.maplibre.compose.overlay.attributions
@@ -71,7 +70,7 @@ import org.maplibre.compose.overlay.MapOverlay as MaplibreOverlay
  * app takes through `localeUnitsProvider`.
  *
  * [extraCredits] are HTML credits for data no style source carries, such as the terrain under a coverage estimate,
- * which is drawn from a GeoJSON source that has no attribution field. They join the style's own, deduplicated.
+ * whose GeoJSON source sets no attribution. They join the style's own, deduplicated.
  */
 internal fun meshMapOrnaments(extraCredits: List<String>): MaplibreOverlay = MaplibreOverlay {
     val mapState = checkNotNull(LocalMapState.current)
@@ -87,8 +86,8 @@ internal fun meshMapOrnaments(extraCredits: List<String>): MaplibreOverlay = Map
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(MaplibreOverlay.Spacing),
     ) {
-        DisappearingScaleBar(
-            metersPerDp = { mapState.viewport?.metersPerDpAtCenter ?: 0.0 },
+        BasicDisappearingScaleBar(
+            metersPerDp = { mapState.viewport?.metersPerDpAtCenter() ?: 0.0 },
             zoom = { mapState.cameraPosition.zoom },
             modifier = Modifier.align(Alignment.TopStart),
         )
@@ -122,8 +121,8 @@ internal val CollapsedAttributionOrnaments: MaplibreOverlay = MaplibreOverlay {
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(MaplibreOverlay.Spacing),
     ) {
-        DisappearingScaleBar(
-            metersPerDp = { mapState.viewport?.metersPerDpAtCenter ?: 0.0 },
+        BasicDisappearingScaleBar(
+            metersPerDp = { mapState.viewport?.metersPerDpAtCenter() ?: 0.0 },
             zoom = { mapState.cameraPosition.zoom },
             modifier = Modifier.align(Alignment.TopStart),
         )
@@ -141,8 +140,8 @@ private const val CREDIT_WIDTH_FRACTION = 0.55f
 /**
  * The library's attribution button, with the expanded state and the credit list held here.
  *
- * `ExpandingAttributionButton` holds its own `expanded` flag, initialised to `true` and not settable from outside, so
- * `collapsedStyle` only styles the branch it is already in and the credit still opens. Holding the flag here is what
+ * `BasicExpandingAttributionButton` holds its own `expanded` flag, initialised to `true` and not settable from outside,
+ * so `collapsedStyle` only styles the branch it is already in and the credit still opens. Holding the flag here is what
  * lets it start shut; everything else — icon, label, links — still comes from the library. It also returns before
  * drawing anything when the style credits nobody, which would drop [extraCredits] with it.
  */
@@ -165,9 +164,7 @@ private fun CreditButton(
     // As the library's button: a gesture closes the credit, so it does not sit over a short map after a pan. Narrowed
     // to gestures, or the programmatic moves our own zoom controls make would fold it away mid-animation.
     LaunchedEffect(mapState) {
-        snapshotFlow { mapState.isCameraMoving && mapState.cameraMoveReason == CameraMoveReason.Gesture }
-            .filter { it }
-            .collect { expanded = false }
+        mapState.events.filterIsInstance<MapEvent.GestureStarted>().collect { expanded = false }
     }
 
     BoxWithConstraints(modifier.clip(RoundedCornerShape(24.dp)).background(AttributionDefaults.ContainerColor)) {
@@ -180,12 +177,12 @@ private fun CreditButton(
             AnimatedVisibility(visible = expanded) {
                 Box(
                     Modifier
-                        // `AttributionLinks` scrolls its own single line, so it only needs a ceiling: unbounded it
+                        // `BasicAttributionLinks` scrolls its own single line, so it only needs a ceiling: unbounded it
                         // measures at the credit's full width and sprawls past a short map.
                         .widthIn(max = creditMaxWidth)
                         .padding(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
                 ) {
-                    AttributionLinks(attributions = attributions, textStyle = AttributionDefaults.ContentTextStyle)
+                    BasicAttributionLinks(attributions = attributions, textStyle = AttributionDefaults.ContentTextStyle)
                 }
             }
             AttributionDefaults.button { expanded = !expanded }

@@ -2,8 +2,8 @@
 """Merge webApp/import-map.json into the import map the Toolchain generates for a built web distribution.
 
 The Toolchain writes one import map for its npm packages, inside import-map-loader.js. The scripts the app also needs
-(the maplibre-gl bundle a klib embeds, and vt-pbf's own dependencies) are vendored under resources/lib, and their
-entries join that same map here, so index.html carries a single import map that browsers before Chrome 133, Safari 18.4
+(MapLibre's engine, which a klib embeds and scripts/unpack-web-map-engine.sh puts in the site) are named in
+webApp/import-map.json, and their entries join that same map here, so index.html carries a single import map that browsers before Chrome 133, Safari 18.4
 and Firefox 135 accept. Running it twice changes nothing.
 
     scripts/merge-web-import-map.py <distribution dir>

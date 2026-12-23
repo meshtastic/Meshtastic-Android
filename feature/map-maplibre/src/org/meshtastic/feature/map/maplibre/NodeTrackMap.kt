@@ -32,17 +32,17 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import org.maplibre.compose.expressions.dsl.asNumber
-import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.expressions.dsl.feature
-import org.maplibre.compose.expressions.dsl.interpolate
-import org.maplibre.compose.expressions.dsl.linear
-import org.maplibre.compose.expressions.value.LineCap
-import org.maplibre.compose.expressions.value.LineJoin
+import org.maplibre.compose.expression.dsl.asNumber
+import org.maplibre.compose.expression.dsl.const
+import org.maplibre.compose.expression.dsl.feature
+import org.maplibre.compose.expression.dsl.interpolate
+import org.maplibre.compose.expression.dsl.linear
+import org.maplibre.compose.expression.value.LineCap
+import org.maplibre.compose.expression.value.LineJoin
 import org.maplibre.compose.interaction.ClickResult
-import org.maplibre.compose.layers.CircleLayer
-import org.maplibre.compose.layers.LineLayer
-import org.maplibre.compose.sources.GeoJsonOptions
+import org.maplibre.compose.layer.CircleLayer
+import org.maplibre.compose.layer.LineLayer
+import org.maplibre.compose.source.GeoJsonOptions
 import org.maplibre.spatialk.geojson.Feature
 import org.maplibre.spatialk.geojson.FeatureCollection
 import org.maplibre.spatialk.geojson.LineString
@@ -126,9 +126,9 @@ fun MapLibreNodeTrackMap(
     val mapState =
         rememberSecondaryMapState(basemaps) {
             // A LineString needs two coordinates; a filter tight enough to leave one point would otherwise throw.
-            if (points.size > 1) TrackLineLayer(points = points, color = trackColor)
+            if (points.size > 1) TrackLineLayer(points = points, trackColor = trackColor)
             if (points.isNotEmpty()) {
-                TrackPointLayer(points = points, color = trackColor, onPositionSelect = onPositionSelect)
+                TrackPointLayer(points = points, trackColor = trackColor, onPositionSelect = onPositionSelect)
                 selectedPositionTime?.let { selected ->
                     SelectedTrackPointLayer(points = points, selectedTime = selected)
                 }
@@ -251,7 +251,7 @@ internal fun trackLineStops(points: List<GeoPosition>, recency: List<Float>): Li
  */
 @Suppress("SpreadOperator") // interpolate() only takes its stops as varargs
 @Composable
-private fun TrackLineLayer(points: List<TrackPoint>, color: Color) {
+private fun TrackLineLayer(points: List<TrackPoint>, trackColor: Color) {
     val source =
         rememberFeatureSource(points, options = GeoJsonOptions { lineMetrics = true }) {
             FeatureCollection(
@@ -261,59 +261,55 @@ private fun TrackLineLayer(points: List<TrackPoint>, color: Color) {
             )
         }
     val stops = remember(points) { trackLineStops(points.map { it.first }, points.recency()) }
-    LineLayer(
-        id = "track-line",
-        source = source,
-        cap = const(LineCap.Round),
-        join = const(LineJoin.Round),
-        width = const(3.dp),
+    LineLayer(id = "track-line", source = source) {
+        cap = const(LineCap.Round)
+        join = const(LineJoin.Round)
+        width = const(3.dp)
         gradient =
-        interpolate(
-            linear(),
-            feature.lineProgress(),
-            *stops.map { (progress, alpha) -> progress to const(color.copy(alpha = alpha)) }.toTypedArray(),
-        ),
-    )
+            interpolate(
+                linear(),
+                feature.lineProgress(),
+                *stops.map { (progress, alpha) -> progress to const(trackColor.copy(alpha = alpha)) }.toTypedArray(),
+            )
+    }
 }
 
 /** Every recorded position, oldest faintest. Tapping one reports it so the caller's list can follow along. */
 @Composable
-private fun TrackPointLayer(points: List<TrackPoint>, color: Color, onPositionSelect: ((Int) -> Unit)?) {
+private fun TrackPointLayer(points: List<TrackPoint>, trackColor: Color, onPositionSelect: ((Int) -> Unit)?) {
     val source = rememberFeatureSource(points) { pointFeatures(points) }
-    CircleLayer(
-        id = "track-points",
-        source = source,
-        color = const(color),
-        radius = const(5.dp),
-        strokeColor = const(Color.White),
-        strokeWidth = const(2.dp),
-        opacity = feature[TRACK_ALPHA_KEY].asNumber(),
-        // Where points overlap the newest one wins, rather than whichever the query happened to return first —
-        // the same reason the node chips resolve a stacked tap by rank instead of by query order.
-        onClick = { features ->
-            features
-                .mapNotNull { it.properties?.get(TRACK_POINT_KEY)?.jsonPrimitive?.int }
-                .maxOrNull()
-                ?.let { time ->
-                    onPositionSelect?.invoke(time)
-                    ClickResult.Consume
-                } ?: ClickResult.Pass
-        },
-    )
+    CircleLayer(id = "track-points", source = source) {
+        color = const(trackColor)
+        radius = const(5.dp)
+        strokeColor = const(Color.White)
+        strokeWidth = const(2.dp)
+        opacity = feature[TRACK_ALPHA_KEY].asNumber()
+        interactions {
+            // Where points overlap the newest one wins, rather than whichever the query happened to return first —
+            // the same reason the node chips resolve a stacked tap by rank instead of by query order.
+            onClick { event ->
+                event.hits
+                    .mapNotNull { it.feature.properties?.get(TRACK_POINT_KEY)?.jsonPrimitive?.int }
+                    .maxOrNull()
+                    ?.let { time ->
+                        onPositionSelect?.invoke(time)
+                        ClickResult.Consume
+                    } ?: ClickResult.Pass
+            }
+        }
+    }
 }
 
 @Composable
 private fun SelectedTrackPointLayer(points: List<TrackPoint>, selectedTime: Int) {
     val source =
         rememberFeatureSource(points, selectedTime) { pointFeatures(points.filter { it.second == selectedTime }) }
-    CircleLayer(
-        id = "track-selected",
-        source = source,
-        color = const(MapColors.Highlight),
-        radius = const(8.dp),
-        strokeColor = const(Color.White),
-        strokeWidth = const(2.dp),
-    )
+    CircleLayer(id = "track-selected", source = source) {
+        color = const(MapColors.Highlight)
+        radius = const(8.dp)
+        strokeColor = const(Color.White)
+        strokeWidth = const(2.dp)
+    }
 }
 
 /** The node's own chip, at the head of the track. */

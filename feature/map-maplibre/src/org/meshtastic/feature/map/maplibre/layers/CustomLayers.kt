@@ -33,31 +33,31 @@ import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.decodeToImageBitmap
-import org.maplibre.compose.expressions.ast.Expression
-import org.maplibre.compose.expressions.dsl.asNumber
-import org.maplibre.compose.expressions.dsl.asString
-import org.maplibre.compose.expressions.dsl.case
-import org.maplibre.compose.expressions.dsl.coalesce
-import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.expressions.dsl.convertToColor
-import org.maplibre.compose.expressions.dsl.dp
-import org.maplibre.compose.expressions.dsl.eq
-import org.maplibre.compose.expressions.dsl.feature
-import org.maplibre.compose.expressions.dsl.image
-import org.maplibre.compose.expressions.dsl.or
-import org.maplibre.compose.expressions.dsl.switch
-import org.maplibre.compose.expressions.dsl.times
-import org.maplibre.compose.expressions.value.BooleanValue
-import org.maplibre.compose.expressions.value.GeometryType
-import org.maplibre.compose.layers.CircleLayer
-import org.maplibre.compose.layers.FillLayer
-import org.maplibre.compose.layers.LineLayer
-import org.maplibre.compose.layers.RasterLayer
-import org.maplibre.compose.layers.SymbolLayer
-import org.maplibre.compose.sources.rememberGeoJsonSource
-import org.maplibre.compose.sources.rememberImageSource
-import org.maplibre.compose.util.PositionQuad
-import org.maplibre.compose.util.PreparedImage
+import org.maplibre.compose.expression.Expression
+import org.maplibre.compose.expression.dsl.asNumber
+import org.maplibre.compose.expression.dsl.asString
+import org.maplibre.compose.expression.dsl.branch
+import org.maplibre.compose.expression.dsl.coalesce
+import org.maplibre.compose.expression.dsl.const
+import org.maplibre.compose.expression.dsl.convertToColor
+import org.maplibre.compose.expression.dsl.dp
+import org.maplibre.compose.expression.dsl.eq
+import org.maplibre.compose.expression.dsl.feature
+import org.maplibre.compose.expression.dsl.image
+import org.maplibre.compose.expression.dsl.match
+import org.maplibre.compose.expression.dsl.or
+import org.maplibre.compose.expression.dsl.times
+import org.maplibre.compose.expression.value.BooleanValue
+import org.maplibre.compose.expression.value.GeometryType
+import org.maplibre.compose.layer.CircleLayer
+import org.maplibre.compose.layer.FillLayer
+import org.maplibre.compose.layer.LineLayer
+import org.maplibre.compose.layer.RasterLayer
+import org.maplibre.compose.layer.SymbolLayer
+import org.maplibre.compose.source.PositionQuad
+import org.maplibre.compose.source.rememberGeoJsonSource
+import org.maplibre.compose.source.rememberImageSource
+import org.maplibre.compose.style.PreparedImage
 import org.maplibre.spatialk.geojson.Position
 import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.core.common.util.safeCatching
@@ -85,87 +85,78 @@ internal fun CustomLayers(layers: List<CustomLayer>, opacity: Map<String, Float>
 }
 
 /** One imported overlay: a source, and the three layers that between them can draw anything in it. */
-@Suppress("SpreadOperator") // switch() only takes its cases as varargs
 @Composable
-private fun ImportedLayer(layer: CustomLayer, opacity: Float) {
+private fun ImportedLayer(layer: CustomLayer, layerOpacity: Float) {
     val source = rememberGeoJsonSource(data = rememberLayerGeoJson(layer.uri))
 
     // Draped first so a KML that carries both an image and vector features keeps its lines and points readable on
     // top — a ground overlay is a basemap-like backdrop, not a marker.
-    layer.groundOverlays.forEachIndexed { index, overlay -> GroundOverlayLayer(layer.id, index, overlay, opacity) }
+    layer.groundOverlays.forEachIndexed { index, overlay -> GroundOverlayLayer(layer.id, index, overlay, layerOpacity) }
 
     // The untyped property goes into coalesce and the conversion happens on the result: since 0.16.0 an
     // assertion *inside* coalesce aborts on a null input rather than falling through to the next value, so
     // asserting first would make a feature with no "fill" skip "color" too.
     val fill = coalesce(feature["fill"], feature["color"])
     val stroke = coalesce(feature["stroke"], feature["color"])
-    val strokeColor = stroke.convertToColor(const(CustomLayerBlue))
+    val lineColor = stroke.convertToColor(const(CustomLayerBlue))
     // One key, so the assertion's own fallback does the job coalesce used to.
-    val strokeWidth = feature["stroke-width"].asNumber(const(DEFAULT_STROKE_WIDTH)).dp
+    val lineWidth = feature["stroke-width"].asNumber(const(DEFAULT_STROKE_WIDTH)).dp
 
     // One source, three layers, each filtered to the geometry it can actually draw. Unfiltered, the fill layer
     // painted a LineString's vertices as a solid wedge and the circle layer put a dot on every polygon corner —
     // invisible while every import was one flat translucent blue, obvious the moment they carry their own colours.
-    FillLayer(
-        id = "custom-${layer.id}-fill",
-        source = source,
-        filter = geometryIsOneOf(listOf(GeometryType.Polygon, GeometryType.MultiPolygon)),
-        color = fill.convertToColor(const(CustomLayerBlue)),
+    FillLayer(id = "custom-${layer.id}-fill", source = source) {
+        filter = geometryIsOneOf(listOf(GeometryType.Polygon, GeometryType.MultiPolygon))
+        color = fill.convertToColor(const(CustomLayerBlue))
         // The layer's own opacity scales whatever the feature asked for, rather than replacing it: an import that
         // styles some features translucent stays relatively translucent as the whole layer fades.
-        opacity = feature["fill-opacity"].asNumber(const(DEFAULT_FILL_OPACITY)) * const(opacity),
-    )
-    LineLayer(
-        id = "custom-${layer.id}-line",
-        source = source,
+        opacity = feature["fill-opacity"].asNumber(const(DEFAULT_FILL_OPACITY)) * const(layerOpacity)
+    }
+    LineLayer(id = "custom-${layer.id}-line", source = source) {
         // Polygons are here too, for their rings: `fill-outline-color` is always a hairline, so an import asking
         // for a 5dp border would silently get one pixel. The Google flavor honours the width, and so does this.
         filter =
-        geometryIsOneOf(
-            listOf(
-                GeometryType.LineString,
-                GeometryType.MultiLineString,
-                GeometryType.Polygon,
-                GeometryType.MultiPolygon,
-            ),
-        ),
-        color = strokeColor,
-        opacity = feature["stroke-opacity"].asNumber(const(1f)) * const(opacity),
-        width = strokeWidth,
-    )
-    CircleLayer(
-        id = "custom-${layer.id}-point",
-        source = source,
-        filter = geometryIsOneOf(listOf(GeometryType.Point, GeometryType.MultiPoint)),
-        color = strokeColor,
-        opacity = const(opacity),
-        radius = const(POINT_RADIUS.dp),
-        strokeColor = const(Color.White),
-        strokeWidth = const(1.dp),
-    )
+            geometryIsOneOf(
+                listOf(
+                    GeometryType.LineString,
+                    GeometryType.MultiLineString,
+                    GeometryType.Polygon,
+                    GeometryType.MultiPolygon,
+                ),
+            )
+        color = lineColor
+        opacity = feature["stroke-opacity"].asNumber(const(1f)) * const(layerOpacity)
+        width = lineWidth
+    }
+    CircleLayer(id = "custom-${layer.id}-point", source = source) {
+        filter = geometryIsOneOf(listOf(GeometryType.Point, GeometryType.MultiPoint))
+        color = lineColor
+        opacity = const(layerOpacity)
+        radius = const(POINT_RADIUS.dp)
+        strokeColor = const(Color.White)
+        strokeWidth = const(1.dp)
+    }
 
     // Drawn last so an icon sits over the dot the circle layer already put down. Points keep that dot: an import
     // usually gives icons to a few features and nothing to the rest, and those still have to be visible.
     val icons = rememberLayerIcons(layer.icons)
     if (icons.isNotEmpty()) {
-        SymbolLayer(
-            id = "custom-${layer.id}-icon",
-            source = source,
-            // Only features naming an icon that actually loaded. Without this the `switch` fallback would put some
+        SymbolLayer(id = "custom-${layer.id}-icon", source = source) {
+            // Only features naming an icon that actually loaded. Without this the `match` fallback would put some
             // arbitrary other feature's icon on every plain point in the layer.
-            filter = iconIsOneOf(icons.keys),
+            filter = iconIsOneOf(icons.keys)
             iconImage =
-            switch(
-                input = feature[ICON_URL_PROPERTY].asString(const("")),
-                *icons.map { (url, painter) -> case(url, image(painter, ICON_SIZE)) }.toTypedArray(),
-                // Unreachable given the filter, and required: `switch` has no way to say "draw nothing".
-                fallback = image(icons.values.first(), ICON_SIZE),
-            ),
+                match(
+                    input = feature[ICON_URL_PROPERTY].asString(const("")),
+                    branches = icons.map { (url, painter) -> branch(url, image(painter, size = ICON_SIZE)) },
+                    // Unreachable given the filter, and required: `match` has no way to say "draw nothing".
+                    fallback = image(icons.values.first(), size = ICON_SIZE),
+                )
             // An overlay's icons mark specific places, so a crowded import should show all of them rather than let
             // MapLibre thin them out to keep labels tidy.
-            iconAllowOverlap = const(true),
-            iconOpacity = const(opacity),
-        )
+            iconAllowOverlap = const(true)
+            iconOpacity = const(layerOpacity)
+        }
     }
 }
 
@@ -179,7 +170,7 @@ private fun ImportedLayer(layer: CustomLayer, opacity: Float) {
 @Composable
 private fun rememberLayerIcons(urls: Set<String>): Map<String, Painter> {
     if (urls.isEmpty()) return emptyMap()
-    // Sorted so the `switch` arms and the fallback stay in the same order across recompositions.
+    // Sorted so the `match` arms and the fallback stay in the same order across recompositions.
     val ordered = remember(urls) { urls.sorted() }
     val loaded = mutableMapOf<String, Painter>()
     ordered.forEach { url ->
@@ -203,7 +194,7 @@ private fun rememberLayerIcons(urls: Set<String>): Map<String, Painter> {
  * nothing and logs; the vector half of its layer still renders.
  */
 @Composable
-private fun GroundOverlayLayer(layerId: String, index: Int, overlay: LayerGroundOverlay, opacity: Float) {
+private fun GroundOverlayLayer(layerId: String, index: Int, overlay: LayerGroundOverlay, layerOpacity: Float) {
     // Decoded off the composition thread: an ESRI export's tile is routinely multi-megapixel, and a synchronous
     // decode in `remember` would hitch the map for every overlay on every first composition.
     val image by
@@ -237,7 +228,7 @@ private fun GroundOverlayLayer(layerId: String, index: Int, overlay: LayerGround
         }
 
     val source = rememberImageSource(quad, decoded)
-    RasterLayer(id = "custom-$layerId-ground-$index", source = source, opacity = const(opacity))
+    RasterLayer(id = "custom-$layerId-ground-$index", source = source) { opacity = const(layerOpacity) }
 }
 
 /** What an import with no colours of its own is drawn in. */

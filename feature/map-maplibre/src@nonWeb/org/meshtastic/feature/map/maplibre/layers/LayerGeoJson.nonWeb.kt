@@ -18,7 +18,7 @@ package org.meshtastic.feature.map.maplibre.layers
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import org.maplibre.compose.sources.GeoJsonData
+import org.maplibre.compose.source.GeoJsonData
 
 /** Native MapLibre reads `file://` and network URIs itself. */
 @Composable internal actual fun rememberLayerGeoJson(uri: String): GeoJsonData = remember(uri) { GeoJsonData.Uri(uri) }

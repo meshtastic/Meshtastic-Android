@@ -20,15 +20,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import kotlinx.coroutines.withContext
-import org.maplibre.compose.sources.GeoJsonData
+import org.maplibre.compose.source.GeoJsonData
 import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.feature.map.layers.mapLayerFileSystem
 import org.meshtastic.feature.map.layers.toLocalPath
 
 /**
- * MapLibre GL JS fetches a URI itself, and a `file://` layer lives in the tab's in-memory store where no fetch reaches,
- * so a local layer is read here and handed over as text. A network layer keeps its URI.
+ * MapLibre fetches a URI itself, and a `file://` layer lives in the tab's in-memory store where no fetch reaches, so a
+ * local layer is read here and handed over as text. A network layer keeps its URI.
  */
 @Composable
 internal actual fun rememberLayerGeoJson(uri: String): GeoJsonData {

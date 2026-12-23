@@ -23,10 +23,10 @@ import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.expressions.dsl.convertToColor
-import org.maplibre.compose.expressions.dsl.feature
-import org.maplibre.compose.layers.LineLayer
+import org.maplibre.compose.expression.dsl.const
+import org.maplibre.compose.expression.dsl.convertToColor
+import org.maplibre.compose.expression.dsl.feature
+import org.maplibre.compose.layer.LineLayer
 import org.maplibre.spatialk.geojson.Feature
 import org.maplibre.spatialk.geojson.FeatureCollection
 import org.maplibre.spatialk.geojson.LineString
@@ -66,11 +66,12 @@ internal fun SignalSurveyLinkLayer(links: List<SurveyLink>, colors: Map<Quality,
             )
         }
     // A dark casing under each line keeps it readable over the squares, which use the same colors.
-    LineLayer(id = "signal-survey-link-casing", source = source, color = const(Color.Black), width = const(5.dp))
-    LineLayer(
-        id = "signal-survey-link",
-        source = source,
-        color = feature[KEY_COLOR].convertToColor(const(Color.Gray)),
-        width = const(3.dp),
-    )
+    LineLayer(id = "signal-survey-link-casing", source = source) {
+        color = const(Color.Black)
+        width = const(5.dp)
+    }
+    LineLayer(id = "signal-survey-link", source = source) {
+        color = feature[KEY_COLOR].convertToColor(const(Color.Gray))
+        width = const(3.dp)
+    }
 }

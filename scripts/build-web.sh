@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Build the web app (webApp), the one way every path builds it: the Toolchain build, its npm .bin retry, the merge of
-# webApp/import-map.json into the site's import map, and the skiko.mjs patch Safari 27.2 needs. A release build also
-# optimizes the wasm module. The site is left in build/tasks/_webApp_buildWasmJsAppWasmJs<Release|Debug>, which this
-# script prints on its last line.
+# Build the web app (webApp), the one way every path builds it: the Toolchain build, its npm .bin retry, MapLibre's
+# WebAssembly engine (scripts/unpack-web-map-engine.sh), the merge of webApp/import-map.json into the site's import map,
+# and the skiko.mjs patch Safari 27.2 needs. A release build also optimizes the wasm module. The site is left in
+# build/tasks/_webApp_buildWasmJsAppWasmJs<Release|Debug>, which this script prints on its last line.
 #
 #   scripts/build-web.sh [--debug]      release (Binaryen, Linux x64 only) unless --debug
 #
@@ -23,6 +23,7 @@ binaryen_sha256=2dc9c7813f5375db93d96ead4b78222fcc3e2677bbb832297af4797782a37489
 tmp=${RUNNER_TEMP:-$(mktemp -d)}
 
 scripts/kotlin-wasm.sh build -m webApp -p wasmJs -v "$variant"
+"$root/scripts/unpack-web-map-engine.sh" "$site" >&2
 "$root/scripts/merge-web-import-map.py" "$site" >&2
 "$root/scripts/patch-skiko-safari.py" "$site" >&2
 

@@ -42,13 +42,9 @@ internal fun rendererMismatch(osName: String, actual: GraphicsApi): String? {
     return if (actual == expected) null else "Skiko renderApi=$actual; the map host on $os needs $expected"
 }
 
-/** The renderer maplibre-compose's AWT host requires, with the OS matched the way its `HostOperatingSystem` does. */
-private fun mapHostRenderer(osName: String): Pair<String, GraphicsApi>? {
-    val os = osName.lowercase()
-    return when {
-        "linux" in os -> "Linux" to GraphicsApi.OPENGL
-        "mac" in os -> "macOS" to GraphicsApi.METAL
-        "windows" in os -> "Windows" to GraphicsApi.DIRECT3D
-        else -> null
-    }
-}
+/**
+ * The renderer maplibre-compose's AWT host can't draw without, with the OS matched the way its `HostOperatingSystem`
+ * does. Only its Metal host needs one: on Linux and Windows it copies frames through system memory instead.
+ */
+private fun mapHostRenderer(osName: String): Pair<String, GraphicsApi>? =
+    if ("mac" in osName.lowercase()) "macOS" to GraphicsApi.METAL else null

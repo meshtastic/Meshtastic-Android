@@ -18,13 +18,13 @@ package org.meshtastic.feature.map.maplibre.layers
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.layers.HillshadeLayer
-import org.maplibre.compose.layers.RasterLayer
-import org.maplibre.compose.sources.RasterDemEncoding
-import org.maplibre.compose.sources.TileSetOptions
-import org.maplibre.compose.sources.rememberRasterDemTileSource
-import org.maplibre.compose.sources.rememberRasterTileSource
+import org.maplibre.compose.expression.dsl.const
+import org.maplibre.compose.layer.HillshadeLayer
+import org.maplibre.compose.layer.RasterLayer
+import org.maplibre.compose.source.RasterDemEncoding
+import org.maplibre.compose.source.TileSetOptions
+import org.maplibre.compose.source.rememberRasterDemTileSource
+import org.maplibre.compose.source.rememberRasterTileSource
 import org.meshtastic.feature.map.layers.opacityOf
 import org.meshtastic.feature.map.maplibre.style.Basemap
 import org.meshtastic.feature.map.maplibre.style.MapOverlay
@@ -55,20 +55,20 @@ internal fun RasterBasemapLayer(basemap: Basemap.Raster) {
 /**
  * Renders the toggled overlays, in registry order, above the basemap and below the mesh data.
  *
- * @param opacity per-overlay opacity, keyed by [MapOverlay.id]. See
+ * @param layerOpacities per-overlay opacity, keyed by [MapOverlay.id]. See
  *   [org.meshtastic.core.repository.MapPrefs.layerOpacity].
  */
 @Composable
-internal fun MapOverlayLayers(overlays: List<MapOverlay>, opacity: Map<String, Float>) {
+internal fun MapOverlayLayers(overlays: List<MapOverlay>, layerOpacities: Map<String, Float>) {
     overlays.forEach { overlay ->
-        val layerOpacity = opacity.opacityOf(overlay.id)
+        val layerOpacity = layerOpacities.opacityOf(overlay.id)
         when (overlay) {
             is MapOverlay.Hillshade -> HillshadeOverlayLayer(overlay, layerOpacity)
 
             is MapOverlay.Raster -> {
                 val source =
                     rememberRasterTileSource(tiles = overlay.spec.tiles, from = overlay.spec.toTileSetOptions())
-                RasterLayer(id = "overlay-${overlay.id}", source = source, opacity = const(layerOpacity))
+                RasterLayer(id = "overlay-${overlay.id}", source = source) { opacity = const(layerOpacity) }
             }
         }
     }
@@ -95,11 +95,9 @@ private fun HillshadeOverlayLayer(overlay: MapOverlay.Hillshade, opacity: Float)
                 DemEncoding.MAPBOX -> RasterDemEncoding.Mapbox
             },
         )
-    HillshadeLayer(
-        id = "overlay-${overlay.id}",
-        source = source,
-        shadowColor = const(Color.Black.copy(alpha = opacity)),
-        highlightColor = const(Color.White.copy(alpha = opacity)),
-        accentColor = const(Color.Black.copy(alpha = opacity)),
-    )
+    HillshadeLayer(id = "overlay-${overlay.id}", source = source) {
+        shadowColor = const(Color.Black.copy(alpha = opacity))
+        highlightColor = const(Color.White.copy(alpha = opacity))
+        accentColor = const(Color.Black.copy(alpha = opacity))
+    }
 }

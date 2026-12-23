@@ -24,20 +24,20 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
-import org.maplibre.compose.expressions.dsl.and
-import org.maplibre.compose.expressions.dsl.asNumber
-import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.expressions.dsl.convertToColor
-import org.maplibre.compose.expressions.dsl.convertToString
-import org.maplibre.compose.expressions.dsl.feature
-import org.maplibre.compose.expressions.dsl.not
-import org.maplibre.compose.expressions.dsl.step
+import org.maplibre.compose.expression.dsl.and
+import org.maplibre.compose.expression.dsl.asNumber
+import org.maplibre.compose.expression.dsl.const
+import org.maplibre.compose.expression.dsl.convertToColor
+import org.maplibre.compose.expression.dsl.convertToString
+import org.maplibre.compose.expression.dsl.feature
+import org.maplibre.compose.expression.dsl.not
+import org.maplibre.compose.expression.dsl.step
 import org.maplibre.compose.interaction.ClickResult
-import org.maplibre.compose.layers.CircleLayer
-import org.maplibre.compose.layers.FillLayer
-import org.maplibre.compose.layers.SymbolLayer
+import org.maplibre.compose.layer.CircleLayer
+import org.maplibre.compose.layer.FillLayer
+import org.maplibre.compose.layer.SymbolLayer
 import org.maplibre.compose.map.LocalMapState
-import org.maplibre.compose.sources.GeoJsonOptions
+import org.maplibre.compose.source.GeoJsonOptions
 import org.maplibre.spatialk.geojson.BoundingBox
 import org.maplibre.spatialk.geojson.Point
 import org.maplibre.spatialk.geojson.Position
@@ -150,61 +150,60 @@ fun NodeLayers(
             stacksToFeatureCollection(stacks, myNodeNum)
         }
 
-    CircleLayer(
-        id = "node-clusters",
-        source = nodeSource,
-        filter = feature.has("point_count"),
-        color = const(MapColors.Slate),
-        opacity = const(CLUSTER_OPACITY),
-        strokeColor = const(Color.White),
-        strokeWidth = const(2.dp),
+    CircleLayer(id = "node-clusters", source = nodeSource) {
+        filter = feature.has("point_count")
+        color = const(MapColors.Slate)
+        opacity = const(CLUSTER_OPACITY)
+        strokeColor = const(Color.White)
+        strokeWidth = const(2.dp)
         radius =
-        step(
-            input = feature["point_count"].asNumber(),
-            fallback = const(16.dp),
-            CLUSTER_STEP_SMALL to const(20.dp),
-            CLUSTER_STEP_MEDIUM to const(26.dp),
-            CLUSTER_STEP_LARGE to const(32.dp),
-        ),
-        onClick = { features ->
-            features
-                .firstOrNull { nodeSource.isCluster(it) }
-                ?.let { clusterFeature ->
-                    val centre = (clusterFeature.geometry as? Point)?.coordinates
-                    if (centre != null) {
-                        clusterScope.launch {
-                            // A handle belongs to the style generation it was read from, so it is resolved per
-                            // click rather than remembered: switching basemap replaces the style and any handle
-                            // held across that switch is stale. Null while no style is loaded.
-                            val handle = mapState.style.sources[nodeSource] ?: return@launch
-                            // A cluster that can still be broken apart is worth zooming into. One that cannot is
-                            // nodes sitting on the same spot, so zooming would do nothing — list them instead.
-                            // Null is a query that lost a race with a style change; the handle is stale, so stop.
-                            val expansionZoom = handle.getClusterExpansionZoom(clusterFeature) ?: return@launch
-                            if (clusterCannotSplit(expansionZoom)) {
-                                val leaves =
-                                    handle.getClusterLeaves(clusterFeature, CLUSTER_LEAF_LIMIT, CLUSTER_LEAF_OFFSET)
-                                        ?: return@launch
-                                onClusterMembers(leaves.toClusterMembers())
-                            } else {
-                                onClusterZoom(centre, expansionZoom)
+            step(
+                input = feature["point_count"].asNumber(),
+                fallback = const(16.dp),
+                CLUSTER_STEP_SMALL to const(20.dp),
+                CLUSTER_STEP_MEDIUM to const(26.dp),
+                CLUSTER_STEP_LARGE to const(32.dp),
+            )
+        interactions {
+            onClick { event ->
+                event.hits
+                    .map { it.feature }
+                    .firstOrNull { nodeSource.isCluster(it) }
+                    ?.let { clusterFeature ->
+                        val centre = (clusterFeature.geometry as? Point)?.coordinates
+                        if (centre != null) {
+                            clusterScope.launch {
+                                // A handle belongs to the style generation it was read from, so it is resolved per
+                                // click rather than remembered: switching basemap replaces the style and any handle
+                                // held across that switch is stale. Null while no style is loaded.
+                                val handle = mapState.style.sources[nodeSource] ?: return@launch
+                                // A cluster that can still be broken apart is worth zooming into. One that cannot is
+                                // nodes sitting on the same spot, so zooming would do nothing — list them instead.
+                                // Null is a query that lost a race with a style change; the handle is stale, so stop.
+                                val expansionZoom = handle.getClusterExpansionZoom(clusterFeature) ?: return@launch
+                                if (clusterCannotSplit(expansionZoom)) {
+                                    val leaves =
+                                        handle.getClusterLeaves(clusterFeature, CLUSTER_LEAF_LIMIT, CLUSTER_LEAF_OFFSET)
+                                            ?: return@launch
+                                    onClusterMembers(leaves.toClusterMembers())
+                                } else {
+                                    onClusterZoom(centre, expansionZoom)
+                                }
                             }
                         }
-                    }
-                    ClickResult.Consume
-                } ?: ClickResult.Pass
-        },
-    )
+                        ClickResult.Consume
+                    } ?: ClickResult.Pass
+            }
+        }
+    }
 
-    SymbolLayer(
-        id = "node-cluster-count",
-        source = nodeSource,
-        filter = feature.has("point_count"),
-        // MapLibre GL JS abbreviates counts under 1000 as numbers, so a `string` assertion blanks them on web.
-        textField = feature["point_count_abbreviated"].convertToString(),
-        textColor = const(Color.White),
-        textFont = const(listOf("Noto Sans Regular")),
-    )
+    SymbolLayer(id = "node-cluster-count", source = nodeSource) {
+        filter = feature.has("point_count")
+        // Counts under 1000 abbreviate to numbers, so a `string` assertion would blank them.
+        textField = feature["point_count_abbreviated"].convertToString()
+        textColor = const(Color.White)
+        textFont = const(listOf("Noto Sans Regular"))
+    }
 
     // Under the chips, so a pulse reads as a halo around the node rather than covering it.
     NodePulseLayer(nodes = tops, source = nodeSource)
@@ -212,28 +211,28 @@ fun NodeLayers(
     // Under the chips, and normally invisible behind them: a chip is 64x28dp and covers this entirely. It exists for
     // the node whose chip image did not fit under NodeChipLayer's ceiling — without it such a node resolves to a
     // transparent sprite and is both unseeable and untappable, which is worse than the plain dot chips replaced.
-    CircleLayer(
-        id = "node-dot",
-        source = nodeSource,
-        filter = !feature.has("point_count"),
-        color = feature[NodeFeatureKeys.BACKGROUND].convertToColor(const(Color.Gray)),
-        radius = const(NODE_DOT_RADIUS.dp),
-        strokeColor = const(Color.White),
-        strokeWidth = const(2.dp),
-        onClick = { features ->
-            val tapped = features.firstOrNull()?.properties
-            val stack = tapped?.stackMembers().orEmpty()
-            if (stack.size > 1) {
-                onClusterMembers(stack)
-                ClickResult.Consume
-            } else {
-                tapped?.get(NodeFeatureKeys.NODE_NUM)?.let { nodeNum ->
-                    onNodeClick(nodeNum.jsonPrimitive.int)
+    CircleLayer(id = "node-dot", source = nodeSource) {
+        filter = !feature.has("point_count")
+        color = feature[NodeFeatureKeys.BACKGROUND].convertToColor(const(Color.Gray))
+        radius = const(NODE_DOT_RADIUS.dp)
+        strokeColor = const(Color.White)
+        strokeWidth = const(2.dp)
+        interactions {
+            onClick { event ->
+                val tapped = event.hits.first().feature.properties
+                val stack = tapped?.stackMembers().orEmpty()
+                if (stack.size > 1) {
+                    onClusterMembers(stack)
                     ClickResult.Consume
-                } ?: ClickResult.Pass
+                } else {
+                    tapped?.get(NodeFeatureKeys.NODE_NUM)?.let { nodeNum ->
+                        onNodeClick(nodeNum.jsonPrimitive.int)
+                        ClickResult.Consume
+                    } ?: ClickResult.Pass
+                }
             }
-        },
-    )
+        }
+    }
 
     NodeChipLayer(
         id = "node-chip",
@@ -249,7 +248,7 @@ fun NodeLayers(
         id = "node-stack-badge",
         source = nodeSource,
         labels = badgeLabels,
-        filter = feature.has(NodeFeatureKeys.STACK_COUNT) and !feature.has("point_count"),
+        badgeFilter = feature.has(NodeFeatureKeys.STACK_COUNT) and !feature.has("point_count"),
     )
 }
 
@@ -280,11 +279,9 @@ private const val CLUSTER_STEP_LARGE = 200
 @Composable
 internal fun NodePrecisionLayer(id: String, nodes: List<Node>) {
     val source = rememberFeatureSource(nodes) { precisionCirclesToFeatureCollection(nodes) }
-    FillLayer(
-        id = "$id-fill",
-        source = source,
-        color = feature[NodeFeatureKeys.BACKGROUND].convertToColor(const(Color.Gray)),
-        opacity = const(PRECISION_FILL_OPACITY),
-        outlineColor = feature[NodeFeatureKeys.BACKGROUND].convertToColor(const(Color.Gray)),
-    )
+    FillLayer(id = "$id-fill", source = source) {
+        color = feature[NodeFeatureKeys.BACKGROUND].convertToColor(const(Color.Gray))
+        opacity = const(PRECISION_FILL_OPACITY)
+        outlineColor = feature[NodeFeatureKeys.BACKGROUND].convertToColor(const(Color.Gray))
+    }
 }
