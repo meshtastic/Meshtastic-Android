@@ -17,12 +17,13 @@
 package org.meshtastic.feature.widget
 
 import androidx.datastore.preferences.core.mutablePreferencesOf
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.common.di.ApplicationCoroutineScope
 import org.meshtastic.core.di.CoroutineDispatchers
@@ -37,6 +38,7 @@ import org.meshtastic.core.testing.node.FakeNodeRepository
 import org.meshtastic.core.testing.packet.FakeMeshLogRepository
 import org.meshtastic.core.testing.platform.FakeLocaleUnitsProvider
 import org.meshtastic.proto.Telemetry
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -210,12 +212,29 @@ class TelemetryWidgetStateTest {
     }
 
     @Test
-    fun `the log is summed up on the default dispatcher and not where the widget collects it`() = runTest {
-        val collector = UnconfinedTestDispatcher(testScheduler)
+    fun `the log is walked on the default dispatcher and not where the widget collects it`() = runTest {
+        val queue = StandardTestDispatcher(testScheduler)
+        var onDefault = false
+        val default =
+            object : CoroutineDispatcher() {
+                override fun dispatch(context: CoroutineContext, block: Runnable) = queue.dispatch(
+                    context,
+                    Runnable {
+                        onDefault = true
+                        block.run()
+                        onDefault = false
+                    },
+                )
+            }
+        val walks = mutableListOf<Boolean>()
+        val rows = listOf(row(NOW, environment = weather))
+        val history =
+            object : List<Telemetry> by rows {
+                override fun iterator(): Iterator<Telemetry> = rows.iterator().also { walks += onDefault }
+            }
         val logs =
             object : MeshLogRepository by FakeMeshLogRepository() {
-                override fun getTelemetryFrom(nodeNum: Int): Flow<List<Telemetry>> =
-                    flowOf(listOf(row(NOW, environment = weather)))
+                override fun getTelemetryFrom(nodeNum: Int): Flow<List<Telemetry>> = flowOf(history)
             }
         val dataSource =
             TelemetryWidgetDataSource(
@@ -223,12 +242,9 @@ class TelemetryWidgetStateTest {
                 logs,
                 FakeLocaleUnitsProvider(),
                 object : ApplicationCoroutineScope, CoroutineScope by backgroundScope {},
-                CoroutineDispatchers(io = collector, main = collector, default = StandardTestDispatcher(testScheduler)),
+                CoroutineDispatchers(io = queue, main = queue, default = default),
             )
-        val seen = mutableListOf<TelemetryLog>()
-        backgroundScope.launch(collector) { dataSource.log(1).collect(seen::add) }
-        assertEquals(emptyList(), seen)
-        testScheduler.runCurrent()
-        assertTrue(TelemetryReading.Temperature in seen.single().reported)
+        assertTrue(TelemetryReading.Temperature in dataSource.log(1).first().reported)
+        assertEquals(setOf(true), walks.toSet())
     }
 }
