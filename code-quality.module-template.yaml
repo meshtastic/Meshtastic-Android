@@ -13,4 +13,5 @@ plugins:
   lint:
     enabled: true
     ktfmt: kotlinlang
+    ktrs: true
     licenseHeader: config/spotless/copyright.kt

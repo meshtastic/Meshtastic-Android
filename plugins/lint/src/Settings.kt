@@ -14,4 +14,7 @@ interface Settings {
 
     /** `kotlinlang`, `google` or `meta`: format with ktfmt in that style before ktlint, as Spotless chains them. */
     val ktfmt: String?
+
+    /** Run ktlint and ktfmt through ktrs, their native port, instead of on the JVM. */
+    val ktrs: Boolean get() = false
 }

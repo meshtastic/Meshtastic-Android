@@ -51,5 +51,6 @@ fun BootloaderOtaQuirksResponse.asEntity() =
 // path: the quirks are advisory and fail open.
 fun BootloaderOtaQuirksCacheEntity.asExternalModel() = BootloaderOtaQuirksResponse(
     devices =
-    runCatching { entityJson.decodeFromString<List<BootloaderOtaQuirk>>(devicesJson) }.getOrDefault(emptyList()),
+    runCatching { entityJson.decodeFromString<List<BootloaderOtaQuirk>>(devicesJson) }
+        .getOrDefault(emptyList()),
 )

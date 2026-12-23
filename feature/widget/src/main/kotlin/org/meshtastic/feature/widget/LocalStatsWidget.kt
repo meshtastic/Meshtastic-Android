@@ -110,7 +110,8 @@ class LocalStatsWidget : GlanceAppWidget() {
                         .clickable(
                             actionStartActivity(
                                 context.packageManager.getLaunchIntentForPackage(context.packageName)
-                                    ?: Intent().setClassName(context.packageName, "org.meshtastic.app.MainActivity"),
+                                    ?: Intent()
+                                        .setClassName(context.packageName, "org.meshtastic.app.MainActivity"),
                             ),
                         ),
                 ) {
