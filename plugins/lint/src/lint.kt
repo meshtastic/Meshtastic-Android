@@ -111,7 +111,7 @@ private interface Tools {
 }
 
 private class JvmTools(ktlintClasspath: Classpath, private val ktfmtClasspath: Classpath) : Tools {
-    override val ktlint = java(ktlintClasspath, "com.pinterest.ktlint.Main")
+    override val ktlint = java(ktlintClasspath, "io.github.ktlint.core.Main")
 
     // The arguments go in an @argfile, as argv on Windows is capped near 32k characters; ktfmt takes one only as its
     // sole argument.
@@ -129,8 +129,7 @@ private class JvmTools(ktlintClasspath: Classpath, private val ktfmtClasspath: C
 }
 
 private class Ktrs(private val binary: Path) : Tools {
-    // The version whose rules and messages the JVM's ktlint has; ktrs follows 2.0 by default.
-    override val ktlint = listOf(binary.toString(), "ktlint", "--ktlint-version=1.8")
+    override val ktlint = listOf(binary.toString(), "ktlint")
 
     // ktrs reads no argfile, so the files are split to keep each command under Windows' cap.
     override fun ktfmt(style: String, files: List<Path>, workDir: Path): List<List<String>> {

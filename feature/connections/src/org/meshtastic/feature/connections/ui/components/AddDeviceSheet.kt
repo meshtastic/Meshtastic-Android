@@ -168,18 +168,17 @@ internal fun AddDeviceForm(onCancel: () -> Unit, onClickAdd: (address: String, f
 
 private val VALID_PORTS = 1..65535
 
-@Composable
 // A browser can reach a radio only over WebSocket and accepts its certificate; the apps also have raw TCP.
-private fun WebSocketPortProblem.message(browser: Boolean): String =
-    stringResource(
-        when (this) {
-            WebSocketPortProblem.RawTcpApi ->
-                if (browser) Res.string.websocket_raw_tcp_port_browser else Res.string.websocket_raw_tcp_port_native
+@Composable
+private fun WebSocketPortProblem.message(browser: Boolean): String = stringResource(
+    when (this) {
+        WebSocketPortProblem.RawTcpApi ->
+            if (browser) Res.string.websocket_raw_tcp_port_browser else Res.string.websocket_raw_tcp_port_native
 
-            WebSocketPortProblem.NeedsTls ->
-                if (browser) Res.string.websocket_needs_tls_browser else Res.string.websocket_needs_tls_native
-        },
-    )
+        WebSocketPortProblem.NeedsTls ->
+            if (browser) Res.string.websocket_needs_tls_browser else Res.string.websocket_needs_tls_native
+    },
+)
 
 /**
  * Why a manual entry's WebSocket can never reach firmware, or null when it can or the entry is no WebSocket: a TCP host

@@ -4,13 +4,13 @@ tasks:
       settings: ${pluginSettings}
       moduleDirPath: ${module.rootDir}
       ktlintClasspath:
-        - com.pinterest.ktlint:ktlint-cli:1.8.0
+        - io.github.ktlint.core:ktlint-cli:2.0.0
       ktfmtClasspath:
         - org.jetbrains.kotlinx:ktfmt:0.65.1
         # ktfmt prints through google-java-format, which needs the javac API (com.sun.source); the Toolchain runs
         # plugins on a JRE without jdk.compiler.
         - com.google.errorprone:javac:9-dev-r4023-3
-      # One jar with a native binary for each platform; it formats as the ktfmt above does, so the two move together.
+      # One jar with a native binary for each platform; it follows the ktlint and ktfmt above, so they move together.
       ktrsClasspath:
         - io.github.hexay:ktrs:0.6.0
       ktrsDirPath: ${project.rootDir}/build/ktrs

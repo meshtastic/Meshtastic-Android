@@ -49,7 +49,6 @@ enum class UsbFileSaveStep {
 
     /** An OTAFIX bootloader self-update image. */
     BootloaderUpgrade,
-
     ;
 
     /**

@@ -1,6 +1,6 @@
 # Vendored from meshtastic/kmp-toolchain by scripts/sync-toolchain-plugins.sh; check with `scripts/sync-toolchain-plugins.sh --check`.
-ref b3ba010c469ca91e6dc4e64dd7dee26a23146db0
-commit b3ba010c469ca91e6dc4e64dd7dee26a23146db0
+ref v0.3.6
+commit 540e8ecc7059a4478955b07ed2e0905c04839ad1
 plugin detekt
 plugin lint
 plugin flatpak-sources
@@ -37,7 +37,7 @@ f128a355c384c5fa3a4b5e8ef1a0eabd672055a159bc33d2c27d7d3b80d9c6c5  plugins/flatpa
 3466da7f66f72d4d6cd74d0361fc903ca333a7a0e6dec5082535f38d4435051e  plugins/flatpak-sources/test/GeneratorTest.kt
 2791f47db3de608376b57b45a7a2602833e083f360a3e374f70d9675f3b5b4d0  plugins/lint/.gitattributes
 ef3227e28e8bebf1c9de9927de8bda5dff3996a970b4d95cf1b00089487376c0  plugins/lint/module.yaml
-e20f0615796bfdc9a46acab41283d008e4ced98d50f27ea4bc2f10327d8bee75  plugins/lint/plugin.yaml
+7ea08a603e0278f9462bb3da58702e55767ae5cf5f0ead72b108888599ed8015  plugins/lint/plugin.yaml
 3b3d89aedd41cfb43f1a5778d438c1dbec6a6256854d9eaf6aca635d224243ac  plugins/lint/src/Settings.kt
-76f8237c8283ca75d0fae83a1359cb9d47e03384fbf93ad1ec81c41ab655ac1c  plugins/lint/src/lint.kt
+d1b80d9a162345a248d772ffe4febceadddacf71fa3b5f8b3f39ed6294d14513  plugins/lint/src/lint.kt
 8100e2acdc52e457b5af8b8f985058b1f20676a558b5410e0c0c7f6dc9cfa2df  scripts/sync-toolchain-plugins.sh
