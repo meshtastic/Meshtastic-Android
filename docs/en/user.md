@@ -25,7 +25,7 @@ Keep the last 5–8 entries and archive older ones by removing them.
 
 **December 2026** — [Messages & Channels](user/messages-and-channels) — **Mute on radio** in the channel editor silences a channel on the radio and in every app connected to it, except for critical alerts and messages that mention you. The radio also still sounds its bell alerts.
 
-**December 2026** — [Map & Waypoints](user/map-and-waypoints) — **View on your desk** puts the terrain table on a phone's camera, with line of sight between two nodes and a relay planner; the web app has the map, map layers and the Site Planner.
+**December 2026** — [Map & Waypoints](user/map-and-waypoints) — the map's AR button opens the camera mesh view and, on phones that support it, **View on a table**, which puts the terrain table on the camera, with line of sight between two nodes and a relay planner; the web app has the map, map layers and the Site Planner.
 
 **December 2026** — [Getting Started](user/onboarding) — The app works on Google TV with only the remote.
 

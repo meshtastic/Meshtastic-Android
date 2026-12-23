@@ -133,6 +133,7 @@ class MapLibreMapViewProvider(
     override fun MapView(
         modifier: Modifier,
         navigateToNodeDetails: (Int) -> Unit,
+        onOpenMeshHud: (() -> Unit)?,
         waypointId: Int?,
         sitePlannerNodeNum: Int?,
     ) {
@@ -195,6 +196,7 @@ class MapLibreMapViewProvider(
                 basemapMenuExtra = basemapMenuExtra,
                 layersSheetExtra = layersSheetExtra,
                 offlineMapsSupported = offlineMapsSupported,
+                onOpenMeshHud = onOpenMeshHud,
                 onSitePlannerClick = sitePlanner?.let { { screen.plannerOpen = true } },
             )
 
@@ -407,6 +409,7 @@ private fun BoxScope.MapToolbar(
     basemapMenuExtra: @Composable () -> Unit,
     layersSheetExtra: @Composable () -> Unit,
     offlineMapsSupported: Boolean,
+    onOpenMeshHud: (() -> Unit)?,
     onSitePlannerClick: (() -> Unit)?,
     filterViewModel: SharedMapViewModel = metroViewModel(),
 ) {
@@ -456,6 +459,7 @@ private fun BoxScope.MapToolbar(
                 extra = layersSheetExtra,
             )
         },
+        onOpenMeshHud = onOpenMeshHud,
         onSitePlannerClick = onSitePlannerClick,
         isLocationTrackingEnabled = location.following,
         onToggleLocationTracking = location.onToggleFollow,

@@ -29,6 +29,7 @@ interface MapViewProvider {
     fun MapView(
         modifier: Modifier,
         navigateToNodeDetails: (Int) -> Unit,
+        onOpenMeshHud: (() -> Unit)? = null,
         waypointId: Int? = null,
         sitePlannerNodeNum: Int? = null,
     )
