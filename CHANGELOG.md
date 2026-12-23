@@ -8,9 +8,30 @@ See [GitHub Releases](https://github.com/meshtastic/Meshtastic-Android/releases)
 <!-- UNRELEASED_START -->
 ## [Unreleased]
 
-### Unreleased (not yet in any build)
+### Internal (v2.8.6-internal.6)
+Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releases/tag/v2.8.5):
 
 #### 🏗️ Features
+* feat(share): print name tags and channel labels on a Niimbot label printer by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8298
+* feat(connections): warn when the connected node is in transparent mode by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8300
+* refactor: run the radio session on the Meshtastic SDK by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8224
+* feat(settings): support opt-in custom numeric duration entry by @tylerpieper in https://github.com/meshtastic/Meshtastic-Android/pull/8331
+* feat(firmware): offer nightly and Chirpy Hop without the hidden-features unlock by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8345
+* feat(tv): make the app usable on Google TV with a remote by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8368
+* feat(tv): open lists on their first row and send Back to the active tab by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8378
+* feat(web): render the MapLibre map on Kotlin/Wasm by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8385
+* feat(xr): keep the terrain table's nodes live and show waypoints with their geofences by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8453
+* feat(settings): show Edit radio settings once the radio has a region by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8486
+* feat(map): adopt maps-compose 10 keyed clustering and marker descriptions by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8499
+* feat(node): VOC and NOx index, index bars and saved chart choices by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8498
+* feat(label): print on the Niimbot B1 by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8506
+* feat(node): band the VOC and NOx indexes to design#53 by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8507
+* feat(firmware): read a BLE bootloader package's stock models from the manifest by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8514
+* feat(ui): use the Expressive LoadingIndicator for indeterminate spinners by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8537
+* feat(settings): explain callsign binding and signing limits in licensed mode by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8535
+* feat(share): attach the QR image to contact and channel link shares by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8538
+* refactor(ui): take Material component defaults for shape, padding and size by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8626
+* feat(channels): honor and expose the radio's channel mute by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8628
 * feat(notifications): coalesce new-node notifications by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8650
 * fix: app-too-old prompt and Wi-Fi deep links on desktop and web by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8645
 * feat(web): Site Planner, map layers and traceroute map on web by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8647
@@ -67,52 +88,6 @@ See [GitHub Releases](https://github.com/meshtastic/Meshtastic-Android/releases)
 * perf(models): bundle lighter Chirpy and banana models by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8756
 * feat(xr): read cinema rooms from the newest release by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8758
 #### 🖥️ Desktop
-* refactor(di): one binding per job across the desktop, web and Android shells by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8649
-* refactor: one copy of each shared feature rule by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8651
-* refactor(core): collapse duplicate expect/actuals into shared code by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8652
-* refactor(map): one KML importer, terrain planner and geodesy for every map by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8696
-#### 🛠️ Fixes
-* fix(notifications): attribute own messages to the MessagingStyle user by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8643
-* fix(ui): platform-neutral copy - select instead of tap, device instead of phone by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8648
-* fix(xr): give R8 the XR extensions API and keep MainActivity across panel resizes by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8644
-* fix(widget): keep full widget layouts in a 2x2 a launcher shortens by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8653
-* fix(data): a refresh that starts after another landed reuses it by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8697
-* fix(xr): keep the main window inside the cinema room by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8708
-* fix(xr): line cinema rooms, screens and Chirpy up with the room by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8734
-* fix(firmware): name the older version when the selected release is a downgrade by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8736
-* fix(map): draw imported layers on the track and traceroute maps, fix discovery freeze and blank maps on rotate by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8745
-* fix(service): stop on a TV when the app is left, claim location only in use by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8749
-* fix(messaging): open a chat with the first unread message in view by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8754
-* fix(messaging): keep messages in the order they arrive by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8755
-#### 📝 Other Changes
-* refactor(xr): split the shell and the terrain table by responsibility by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8689
-* refactor(xr): module boundaries, injected feeds and named constants by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8725
-
-### Internal (v2.8.6-internal.5)
-Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releases/tag/v2.8.5):
-
-#### 🏗️ Features
-* feat(share): print name tags and channel labels on a Niimbot label printer by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8298
-* feat(connections): warn when the connected node is in transparent mode by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8300
-* refactor: run the radio session on the Meshtastic SDK by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8224
-* feat(settings): support opt-in custom numeric duration entry by @tylerpieper in https://github.com/meshtastic/Meshtastic-Android/pull/8331
-* feat(firmware): offer nightly and Chirpy Hop without the hidden-features unlock by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8345
-* feat(tv): make the app usable on Google TV with a remote by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8368
-* feat(tv): open lists on their first row and send Back to the active tab by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8378
-* feat(web): render the MapLibre map on Kotlin/Wasm by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8385
-* feat(xr): keep the terrain table's nodes live and show waypoints with their geofences by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8453
-* feat(settings): show Edit radio settings once the radio has a region by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8486
-* feat(map): adopt maps-compose 10 keyed clustering and marker descriptions by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8499
-* feat(node): VOC and NOx index, index bars and saved chart choices by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8498
-* feat(label): print on the Niimbot B1 by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8506
-* feat(node): band the VOC and NOx indexes to design#53 by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8507
-* feat(firmware): read a BLE bootloader package's stock models from the manifest by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8514
-* feat(ui): use the Expressive LoadingIndicator for indeterminate spinners by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8537
-* feat(settings): explain callsign binding and signing limits in licensed mode by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8535
-* feat(share): attach the QR image to contact and channel link shares by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8538
-* refactor(ui): take Material component defaults for shape, padding and size by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8626
-* feat(channels): honor and expose the radio's channel mute by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8628
-#### 🖥️ Desktop
 * fix(desktop): visible scrollbars on node details, settings and lists by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8317
 * refactor(di): read composable dependencies through ViewModels by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8379
 * fix(desktop): refresh cached hardware images by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8421
@@ -121,6 +96,10 @@ Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releas
 * refactor(map): provide the renderer check as a composition local by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8518
 * fix(desktop): restore saved window bounds on launch by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8526
 * fix(desktop): MCP messages tool reports why a send failed before the mesh by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8625
+* refactor(di): one binding per job across the desktop, web and Android shells by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8649
+* refactor: one copy of each shared feature rule by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8651
+* refactor(core): collapse duplicate expect/actuals into shared code by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8652
+* refactor(map): one KML importer, terrain planner and geodesy for every map by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8696
 #### 🛠️ Fixes
 * fix(messaging): put channel-encrypted replies in same dm as pki by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8241
 * fix(service): blink the send light for every outbound packet by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8314
@@ -149,6 +128,19 @@ Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releas
 * fix(messaging): name the cause of a send that failed before the mesh by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8624
 * fix(messaging): a stale ACK timeout no longer fails a resent message by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8627
 * fix(messaging): a resent message keeps its full ACK window across a reconnect by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8630
+* fix(notifications): attribute own messages to the MessagingStyle user by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8643
+* fix(ui): platform-neutral copy - select instead of tap, device instead of phone by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8648
+* fix(xr): give R8 the XR extensions API and keep MainActivity across panel resizes by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8644
+* fix(widget): keep full widget layouts in a 2x2 a launcher shortens by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8653
+* fix(data): a refresh that starts after another landed reuses it by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8697
+* fix(xr): keep the main window inside the cinema room by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8708
+* fix(xr): line cinema rooms, screens and Chirpy up with the room by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8734
+* fix(firmware): name the older version when the selected release is a downgrade by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8736
+* fix(map): draw imported layers on the track and traceroute maps, fix discovery freeze and blank maps on rotate by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8745
+* fix(service): stop on a TV when the app is left, claim location only in use by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8749
+* fix(messaging): open a chat with the first unread message in view by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8754
+* fix(messaging): keep messages in the order they arrive by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8755
+* fix(widget): stop the Telemetry widget freezing the app on a long log by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8761
 #### 📝 Other Changes
 * refactor(display): use the SDK display image in the mirror by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8312
 * refactor: drop the config handler, session status and TXT byte copies by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8313
@@ -200,6 +192,8 @@ Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releas
 * refactor(ui): use emphasized type styles instead of FontWeight overrides by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8536
 * refactor(resources): drop the Unconfined hop from suspending string lookups by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8556
 * refactor(appfunctions): add AppFunctionManager seam and sync-path tests by @RanjithRagavan in https://github.com/meshtastic/Meshtastic-Android/pull/8589
+* refactor(xr): split the shell and the terrain table by responsibility by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8689
+* refactor(xr): module boundaries, injected feeds and named constants by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8725
 
 ## New Contributors
 * @joroses made their first contribution in https://github.com/meshtastic/Meshtastic-Android/pull/8398
