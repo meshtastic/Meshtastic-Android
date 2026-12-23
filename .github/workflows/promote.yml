@@ -184,7 +184,7 @@ jobs:
         env:
           VALIDATE_ONLY: ${{ inputs.channel != 'production' && 'true' || 'false' }}
         run: |
-          python3 .workflow-ref/scripts/check-store-metadata.py
+          python3 scripts/check-store-metadata.py
           bundle exec fastlane play_listing validate_only:"$VALIDATE_ONLY"
 
       - name: Clean up credentials

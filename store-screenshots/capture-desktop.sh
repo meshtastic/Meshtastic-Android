@@ -46,7 +46,7 @@ PID=
 WID=
 
 launch() {
-    java -jar "$JAR" "$@" >>"$LOG" 2>&1 &
+    java -jar "$JAR" "$@" --skip-onboarding >>"$LOG" 2>&1 &
     PID=$!
     WID=
     for _ in $(seq 1 90); do
