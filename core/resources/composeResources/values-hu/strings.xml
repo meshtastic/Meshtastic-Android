@@ -259,7 +259,6 @@
     <string name="gas_resistance">Gázellenállás</string>
     <!-- GEOFENCE -->
     <string name="get_started">Kezdjük el</string>
-    <!-- GLASSES -->
     <string name="good">Jó</string>
     <string name="gpio">GPIO</string>
     <string name="gpio_pin">GPIO láb</string>

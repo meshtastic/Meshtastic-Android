@@ -559,8 +559,6 @@
     <string name="geofence_set_area">Задаване на област на картата</string>
     <string name="get_started">Започнете</string>
     <string name="github_repository">GitHub хранилище</string>
-    <!-- GLASSES -->
-    <string name="glasses_status_sentence">%1$s, %2$s</string>
     <string name="good">Добър</string>
     <string name="gpio">GPIO</string>
     <string name="gpio_pin">GPIO пин</string>

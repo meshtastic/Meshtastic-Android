@@ -181,7 +181,6 @@
     <string name="generate_qr_code">Генерисање QR кода</string>
     <!-- GEOFENCE -->
     <string name="geofence_off">Искључен</string>
-    <!-- GLASSES -->
     <string name="good">Добро</string>
     <string name="hardware">Хардвер</string>
     <string name="heading">Смер</string>

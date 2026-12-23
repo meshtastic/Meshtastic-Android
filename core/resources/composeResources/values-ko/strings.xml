@@ -177,7 +177,6 @@
     <!-- GAS -->
     <string name="gas_resistance">가스 저항</string>
     <!-- GEOFENCE -->
-    <!-- GLASSES -->
     <string name="good">좋음</string>
     <string name="gpio_pin">GPIO 핀</string>
     <string name="hardware">하드웨어</string>

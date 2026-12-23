@@ -968,8 +968,6 @@
     <string name="geofence_set_area">マップ上でエリアを設定</string>
     <string name="get_started">開始する</string>
     <string name="github_repository">GitHub リポジトリ</string>
-    <!-- GLASSES -->
-    <string name="glasses_status_sentence">%1$s、%2$s</string>
     <string name="good">良</string>
     <string name="gpio">GPIO</string>
     <string name="gpio_pin">GPIO端子</string>

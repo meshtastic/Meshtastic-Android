@@ -274,7 +274,6 @@
     <string name="generate_qr_code">Generuj Kod QR</string>
     <!-- GEOFENCE -->
     <string name="geofence_off">Wyłączony</string>
-    <!-- GLASSES -->
     <string name="good">dobry</string>
     <string name="gpio">GPIO</string>
     <string name="gpio_pin">Pin GPIO</string>

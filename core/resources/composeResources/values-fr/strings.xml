@@ -615,7 +615,6 @@
     <string name="geofence_remove_area">Supprimer la zone</string>
     <string name="get_started">Commencer</string>
     <string name="github_repository">Dépôt GitHub</string>
-    <!-- GLASSES -->
     <string name="good">Bon</string>
     <string name="gpio">GPIO</string>
     <string name="gpio_pin">Broche GPIO</string>

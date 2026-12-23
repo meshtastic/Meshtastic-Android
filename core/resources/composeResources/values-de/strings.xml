@@ -595,7 +595,6 @@
     <string name="geofence_left_title">%1$s verlassen</string>
     <string name="geofence_off">Aus</string>
     <string name="get_started">Erste Schritte</string>
-    <!-- GLASSES -->
     <string name="good">Gut</string>
     <string name="gpio">GPIO</string>
     <string name="gpio_pin">GPIO Pin</string>
