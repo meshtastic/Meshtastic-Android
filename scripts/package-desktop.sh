@@ -86,7 +86,8 @@ jvm_args=(--enable-native-access=ALL-UNNAMED
   "-Dcom.apple.mrj.application.apple.menu.about.name=$name"
   "-Dcom.apple.bundle.identifier=$bundle_id")
 java_opts=()
-for a in "${jvm_args[@]}"; do java_opts+=(--java-options "$a"); done
+# jpackage splits each value on spaces unless it is quoted inside, and the app name has one.
+for a in "${jvm_args[@]}"; do java_opts+=(--java-options "'$a'"); done
 
 case $id in
   linux-*) icon=$res/icon.png ;;
