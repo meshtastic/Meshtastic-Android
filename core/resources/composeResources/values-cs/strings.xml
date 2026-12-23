@@ -735,7 +735,6 @@
     <string name="geofence_set_area">Nastavit oblast na mapě</string>
     <string name="get_started">Začněte hned</string>
     <string name="github_repository">GitHub repozitář</string>
-    <!-- GLASSES -->
     <string name="good">Silný</string>
     <string name="gpio">GPIO</string>
     <string name="gpio_pin">GPIO pin</string>

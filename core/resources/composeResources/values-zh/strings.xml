@@ -646,7 +646,6 @@
     <string name="geofence_remove_area">删除区域</string>
     <string name="geofence_set_area">在地图上划定范围</string>
     <string name="get_started">开始</string>
-    <!-- GLASSES -->
     <string name="good">良好</string>
     <string name="gpio">GPIO</string>
     <string name="gpio_pin">GPIO 引脚</string>

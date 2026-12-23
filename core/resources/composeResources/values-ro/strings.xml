@@ -354,7 +354,6 @@
     <string name="generate_qr_code">Generați codul QR</string>
     <!-- GEOFENCE -->
     <string name="get_started">Să începem</string>
-    <!-- GLASSES -->
     <string name="good">Bun</string>
     <string name="gpio">GPIO</string>
     <string name="gpio_pin">Pin GPIO</string>

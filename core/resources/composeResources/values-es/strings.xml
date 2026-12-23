@@ -269,7 +269,6 @@
     <string name="gas_resistance">Resistencia del Gas</string>
     <!-- GEOFENCE -->
     <string name="get_started">Empezar</string>
-    <!-- GLASSES -->
     <string name="good">Bien</string>
     <string name="gpio">GPIO</string>
     <string name="gpio_pin">Pin GPIO</string>

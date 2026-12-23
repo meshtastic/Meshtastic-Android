@@ -1022,23 +1022,6 @@
     <string name="geofence_set_area">Задати область на мапі</string>
     <string name="get_started">З чого почати</string>
     <string name="github_repository">Репозиторій GitHub</string>
-    <!-- GLASSES -->
-    <plurals name="glasses_status_new_messages">
-        <item quantity="one">%1$d нове повідомлення</item>
-        <item quantity="few">%1$d нові повідомлення</item>
-        <item quantity="many">%1$d нових повідомлень</item>
-        <item quantity="other">%1$d нового повідомлення</item>
-    </plurals>
-    <string name="glasses_status_no_new_messages">Нових повідомлень немає</string>
-    <string name="glasses_status_no_nodes_heard">вузлів не почуто</string>
-    <plurals name="glasses_status_nodes_heard">
-        <item quantity="one">Почуто %1$d вузол</item>
-        <item quantity="few">Почуто %1$d вузли</item>
-        <item quantity="many">Почуто %1$d вузлів</item>
-        <item quantity="other">Почуто %1$d вузла</item>
-    </plurals>
-    <string name="glasses_status_not_connected">Не підключено до радіопристрою. Відкрийте Meshtastic на телефоні, щоб підключитися.</string>
-    <string name="glasses_status_sentence">%1$s, %2$s</string>
     <string name="good">Хороший</string>
     <string name="gpio">GPIO</string>
     <string name="gpio_pin">GPIO контакт</string>

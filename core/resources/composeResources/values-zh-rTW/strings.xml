@@ -531,7 +531,6 @@ You can find detailed instructions and documentation on the official Meshtastic 
     <string name="generate_qr_code">產生 QR Code</string>
     <!-- GEOFENCE -->
     <string name="get_started">開始使用</string>
-    <!-- GLASSES -->
     <string name="good">良好</string>
     <string name="gpio">腳位</string>
     <string name="gpio_pin">GPIO 引脚</string>

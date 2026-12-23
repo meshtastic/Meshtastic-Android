@@ -97,7 +97,6 @@
     <!-- FORMAT -->
     <!-- GAS -->
     <!-- GEOFENCE -->
-    <!-- GLASSES -->
     <!-- IAQ -->
     <string name="ignore">Ignoriraj</string>
     <string name="ignore_add">Dodati '%1$s' na popis ignoriranih? Vaš radio će se ponovno pokrenuti nakon ove promjene.</string>

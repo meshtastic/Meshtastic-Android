@@ -89,7 +89,6 @@
     <!-- FORMAT -->
     <!-- GAS -->
     <!-- GEOFENCE -->
-    <!-- GLASSES -->
     <!-- IAQ -->
     <string name="ignore">התעלם</string>
     <string name="ignore_add">הוסף '%1$s' לרשימת ההתעלמות? המכשיר יתחיל מחדש.</string>

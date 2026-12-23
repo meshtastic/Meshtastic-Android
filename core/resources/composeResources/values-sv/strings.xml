@@ -456,7 +456,6 @@
     <string name="geofence_remove_area">Ta bort område</string>
     <string name="geofence_set_area">Sätt område på karta</string>
     <string name="get_started">Kom igång</string>
-    <!-- GLASSES -->
     <string name="good">Bra</string>
     <string name="gpio">GPIO</string>
     <string name="gpio_pin">GPIO pin</string>

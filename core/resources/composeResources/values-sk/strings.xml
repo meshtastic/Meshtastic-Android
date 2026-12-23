@@ -162,7 +162,6 @@
     <!-- FORMAT -->
     <!-- GAS -->
     <!-- GEOFENCE -->
-    <!-- GLASSES -->
     <string name="good">Dobrý</string>
     <string name="gpio">GPIO</string>
     <string name="gpio_pin">GPIO konektor</string>

@@ -965,8 +965,6 @@
     <string name="geofence_set_area">Задать область на карте</string>
     <string name="get_started">Начать работу</string>
     <string name="github_repository">Репозиторий GitHub</string>
-    <!-- GLASSES -->
-    <string name="glasses_status_sentence">%1$s, %2$s</string>
     <string name="good">Хороший</string>
     <string name="gpio">GPIO</string>
     <string name="gpio_pin">Контакт GPIO</string>

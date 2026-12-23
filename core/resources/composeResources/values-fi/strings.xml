@@ -731,7 +731,6 @@
     <string name="geofence_set_area">Aseta alue kartalla</string>
     <string name="get_started">Näin pääset alkuun</string>
     <string name="github_repository">GitHub-repositorio</string>
-    <!-- GLASSES -->
     <string name="good">Hyvä</string>
     <string name="gpio">GPIO</string>
     <string name="gpio_pin">GPIO pinni</string>
