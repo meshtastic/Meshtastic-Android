@@ -5,5 +5,13 @@
   "dependencies": {
     "@datadog/datadog-ci": "6.0.0",
     "firebase-tools": "16.0.1"
+  },
+  "overrides": {
+    "archiver-utils": {
+      "glob": "^14.0.9"
+    },
+    "exegesis": {
+      "glob": "^14.0.9"
+    }
   }
 }
