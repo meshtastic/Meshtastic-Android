@@ -8,6 +8,13 @@ See [GitHub Releases](https://github.com/meshtastic/Meshtastic-Android/releases)
 <!-- UNRELEASED_START -->
 ## [Unreleased]
 
+### Internal (v2.8.6-internal.11)
+Changes since [`v2.8.6-closed.3`](https://github.com/meshtastic/Meshtastic-Android/releases/tag/v2.8.6-closed.3):
+
+#### 🛠️ Fixes
+* fix(android): refresh the licenses lists for navigationevent 1.2.0 by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8798
+* fix(settings): scroll the channel and profile dialogs by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8801
+
 ### Closed Beta (v2.8.6-closed.3)
 Changes since [`v2.8.6-open.1`](https://github.com/meshtastic/Meshtastic-Android/releases/tag/v2.8.6-open.1):
 
