@@ -89,7 +89,7 @@ Choosing a cinema room asks for head tracking, and the palm card needs hand trac
 - nodes as chips like the 2D map's, with routers and other infrastructure nodes standing as towers
 - a thin straight line between each pair of nodes that Neighbor Info reports from the last day say hear each other, colored by the weaker direction's signal quality and dashed when only one of the two reports the other
 - comets that fly along the links from each node your node hears, colored by signal quality, and along both directions of a traceroute: the last one that had a route, or the one you pick under **Trace routes**
-- a pulse from each node your node hears, as its packets arrive, while **Traffic** is on
+- a pulse from each node your node hears, as its packets arrive, and rings rippling out from the light of a tower that is heard, while **Traffic** is on
 - waypoints as pins with their icon and name, and their geofences outlined on the ground; the 2D map's **Show Waypoints** filter hides them here too
 
 Nodes stay live while the table is open: one that moves or first reports a position gets its marker without the ground being rebuilt.
