@@ -28,7 +28,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.xr.compose.platform.LocalSession
-import androidx.xr.compose.platform.LocalSpatialCapabilities
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -73,7 +72,7 @@ class XrSpace {
 @Composable
 fun TrackXrSpace() {
     val session = LocalSession.current != null
-    val fullSpace = LocalSpatialCapabilities.current.isSpatialUiEnabled
+    val fullSpace = isInFullSpace()
     val space = rememberXrAccessors().xrSpace
     SideEffect {
         space.session.value = session

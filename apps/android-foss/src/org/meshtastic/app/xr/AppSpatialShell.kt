@@ -18,7 +18,12 @@ package org.meshtastic.app.xr
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
+import androidx.compose.runtime.ReadOnlyComposable
 
 /** Jetpack XR depends on ARCore, which is proprietary, so the foss flavor runs as a plain 2D app on XR. */
 @Composable @NonRestartableComposable
 fun AppSpatialShell(content: @Composable () -> Unit) = content()
+
+/** Whether the app draws dark given the theme [setting]'s answer: the same here, where the app has no Full Space. */
+@Composable @ReadOnlyComposable
+fun xrDarkTheme(setting: Boolean): Boolean = setting
