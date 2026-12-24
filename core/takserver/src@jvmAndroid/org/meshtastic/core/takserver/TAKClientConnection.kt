@@ -25,11 +25,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.meshtastic.core.common.util.safeCatching
 import java.io.BufferedOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.Socket
@@ -52,7 +53,7 @@ import kotlinx.coroutines.isActive as coroutineIsActive
  * - TAK protocol negotiation handshake (`t-x-takp-v` / `-q` / `-r`)
  * - Read loop that frames `<event>` elements off the stream via [CoTXmlFrameBuffer]
  * - Keepalive loop that emits a `t-x-c-t-r` pong every [TAK_KEEPALIVE_INTERVAL_MS]
- * - Serializing writes under a mutex so interleaved broadcasts never corrupt the XML stream
+ * - Writing every event from one coroutine, so events reach the client whole and in the order they were sent
  * - Lifecycle reporting up to [TAKServerJvm] via [onEvent] (`Connected`, `Disconnected`, `Error`, `ClientInfoUpdated`,
  *   `Message`)
  */
@@ -62,6 +63,7 @@ internal class TAKClientConnection(
     private val onEvent: (TAKConnectionEvent) -> Unit,
     scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher,
+    maxQueuedEvents: Int = TAK_MAX_QUEUED_EVENTS,
 ) {
     private var currentClientInfo = clientInfo
     private val frameBuffer = CoTXmlFrameBuffer()
@@ -72,20 +74,14 @@ internal class TAKClientConnection(
     // (we emit a full XML event per write) coalesce into one syscall; flush() after
     // each event to push the bytes through TLS immediately.
     private val outputStream: OutputStream = BufferedOutputStream(socket.getOutputStream())
-    private val writeMutex = Mutex()
+
+    /** Events waiting for [writeLoop]. A client that lets it fill up is dropped, so it never blocks a broadcast. */
+    private val outgoing = Channel<String>(maxQueuedEvents)
 
     /**
-     * Per-connection child scope. Every coroutine this class launches — the read loop, the keepalive loop, and every
-     * single send — is attached to [connectionScope] so that [emitDisconnected] can tear the whole connection down with
-     * one `connectionScope.cancel()`.
-     *
-     * Why this is critical: [broadcast] in [TAKServerJvm] fires `connection.send()` on **every** connected client for
-     * **every** CoT event coming off the mesh (and with a 56-node nodeDB each `nodeDBbyNum` emission fans out to ~56
-     * broadcasts). If [sendXml] launched those writes on the server-level [scope] — as the previous implementation did
-     * — a single dead connection could accumulate hundreds of in-flight write coroutines before it was removed from
-     * [TAKServerJvm.connections], and every one of them would spin up, hit the closed TLS socket, and log
-     * `SocketException: Socket closed` from `BufferedOutputStream.flush()`. Scoping writes to [connectionScope] means
-     * cancelling the scope wipes the entire backlog.
+     * Per-connection child scope. The read, write and keepalive loops are attached to [connectionScope] so that
+     * [emitDisconnected] can tear the whole connection down with one `connectionScope.cancel()`, which also drops
+     * whatever a dead client still had queued.
      *
      * Uses a [SupervisorJob] child of [scope]'s job so a single write failure doesn't cascade-cancel other connections
      * on the same server.
@@ -97,20 +93,20 @@ internal class TAKClientConnection(
     private val disconnectedEmitted = AtomicBoolean(false)
 
     /**
-     * Fail-fast flag checked at the top of [sendXml] so racing broadcasts against a dead connection don't even allocate
-     * a coroutine.
+     * Fail-fast flag checked at the top of [sendXmlInternal] so racing broadcasts against a dead connection queue
+     * nothing.
      */
     @Volatile private var closed = false
 
     fun start() {
         onEvent(TAKConnectionEvent.Connected(currentClientInfo))
-        sendProtocolSupport()
 
+        connectionScope.launch { writeLoop() }
         connectionScope.launch { readLoop() }
         connectionScope.launch { keepaliveLoop() }
     }
 
-    private fun sendProtocolSupport() {
+    private fun protocolSupportXml(): String {
         val serverUid = "Meshtastic-TAK-Server-${Random.nextInt().toString(TAK_HEX_RADIX)}"
         val now = Clock.System.now()
         val stale = now + TAK_KEEPALIVE_INTERVAL_MS.milliseconds
@@ -121,7 +117,7 @@ internal class TAKClientConnection(
             </TakControl>
             """
                 .trimIndent()
-        sendXmlInternal(buildEventXml(uid = serverUid, type = "t-x-takp-v", now = now, stale = stale, detail = detail))
+        return buildEventXml(uid = serverUid, type = "t-x-takp-v", now = now, stale = stale, detail = detail)
     }
 
     private suspend fun readLoop() {
@@ -266,32 +262,40 @@ internal class TAKClientConnection(
     }
 
     private fun sendXmlInternal(xml: String) {
-        // Fail-fast synchronous check BEFORE allocating a coroutine. This is the hot path
-        // for broadcasts — see the scope doc above for why it matters.
         if (closed) return
-        connectionScope.launch {
-            // Re-check inside the coroutine: we may have been cancelled or marked closed
-            // between the launch and the dispatcher picking this up.
-            if (closed) return@launch
-            try {
-                writeMutex.withLock {
-                    if (closed || socket.isClosed) return@withLock
-                    val bytes = xml.toByteArray(Charsets.UTF_8)
-                    // Blocking write on TLS output must run on the IO dispatcher
-                    withContext(ioDispatcher) {
-                        outputStream.write(bytes)
-                        outputStream.flush()
-                    }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // Don't spam on writes that raced a disconnect we already observed.
-                if (!closed) {
-                    Logger.w(e) { "TAK client send error: ${currentClientInfo.id}" }
-                    emitDisconnected(TAKConnectionEvent.Error(e))
-                }
+        if (outgoing.trySend(xml).isFailure) dropStalledClient()
+    }
+
+    private fun dropStalledClient() {
+        if (closed) return
+        // Without this, closing a TLS socket waits for the write that is stuck on the stalled client.
+        safeCatching { socket.setSoLinger(true, 0) }
+        emitDisconnected(TAKConnectionEvent.Error(IOException("TAK client stopped reading")))
+    }
+
+    /** The only writer. The protocol announcement goes first, ahead of any broadcast queued before [start]. */
+    private suspend fun writeLoop() {
+        try {
+            writeEvent(protocolSupportXml())
+            for (xml in outgoing) writeEvent(xml)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Don't spam on writes that raced a disconnect we already observed.
+            if (!closed) {
+                Logger.w(e) { "TAK client send error: ${currentClientInfo.id}" }
+                emitDisconnected(TAKConnectionEvent.Error(e))
             }
+        }
+    }
+
+    private suspend fun writeEvent(xml: String) {
+        if (closed || socket.isClosed) return
+        val bytes = xml.toByteArray(Charsets.UTF_8)
+        // Blocking write on TLS output must run on the IO dispatcher
+        withContext(ioDispatcher) {
+            outputStream.write(bytes)
+            outputStream.flush()
         }
     }
 
@@ -304,26 +308,21 @@ internal class TAKClientConnection(
      * Emits [event] (expected to be [TAKConnectionEvent.Disconnected] or [TAKConnectionEvent.Error]) at most once
      * across all code paths, then tears down the per-connection coroutines and socket.
      *
-     * This is the ONLY place the connection's entire coroutine scope — keepalive loop, read loop, and any in-flight
-     * send coroutines — gets cancelled when the *remote* peer closes the TLS stream. Without this, Java's
-     * [Socket.isClosed] only reports whether *our* side called close(), so the keepalive loop's `!socket.isClosed`
-     * guard never fires, the broadcast fanout keeps launching writes onto the dead socket via [sendXml], and every
-     * iteration logs `SSLOutputStream / Socket closed`. Before [closed] + [connectionScope.cancel] were added, a single
-     * session with a few reconnects accumulated hundreds of zombie write coroutines each spamming errors in parallel.
+     * This is the ONLY place the connection's coroutine scope (read, write and keepalive loops) gets cancelled when the
+     * *remote* peer closes the TLS stream. Java's [Socket.isClosed] only reports whether *our* side called close(), so
+     * the loops' `!socket.isClosed` guards never fire on their own.
      *
-     * Idempotent via [AtomicBoolean.compareAndSet], so racing calls from [readLoop], [keepaliveLoop], and [sendXml] all
-     * converge on a single teardown.
+     * Idempotent via [AtomicBoolean.compareAndSet], so racing calls from the three loops converge on one teardown.
      */
     private fun emitDisconnected(event: TAKConnectionEvent) {
         if (disconnectedEmitted.compareAndSet(false, true)) {
             // Set the fail-fast flag BEFORE emitting the event. [TAKServerJvm] will
             // schedule an async map removal on receipt, and any broadcast racing the
-            // removal must see `closed = true` when it hits [send] / [sendXml].
+            // removal must see `closed = true` when it hits [send] / [sendXmlInternal].
             closed = true
             onEvent(event)
-            // Cancel the whole scope — readLoop, keepaliveLoop, and every queued or
-            // in-flight sendXml coroutine. Any write blocked in the syscall will throw
-            // on the next iteration because we close the socket next.
+            // Cancel all three loops. A write blocked in the syscall throws because we
+            // close the socket next.
             connectionScope.cancel()
             try {
                 socket.close()
