@@ -1350,12 +1350,10 @@
     <string name="mesh_hud_inside_geofence">Внутри %1$s</string>
     <string name="mesh_hud_inside_unnamed_geofence">Внутри геозоны</string>
     <string name="mesh_hud_joined">%1$s · %2$s</string>
-    <string name="mesh_hud_location_rationale">При просмотре сети ноды размещаются вокруг тебя в соответствии с твоим местоположением.</string>
     <string name="mesh_hud_more">+%1$d</string>
     <string name="mesh_hud_nearby">Поблизости</string>
     <string name="mesh_hud_no_nodes">Нет узлов с позицией</string>
     <string name="mesh_hud_on_target">На цель</string>
-    <string name="mesh_hud_open">Открыть вид сети</string>
     <string name="mesh_hud_open_node">Открыть ноду</string>
     <string name="mesh_hud_open_waypoint">Открыть путевую точку</string>
     <string name="mesh_hud_own_accuracy">Ты ± %1$s</string>

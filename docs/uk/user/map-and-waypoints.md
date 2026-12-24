@@ -57,7 +57,7 @@ In the web app the map, node maps, tracks, the traceroute map and the discovery 
 
 Перегляд mesh-мережі відображає вузли та дорожні точки поверх камери телефону — кожен у напрямку та на висоті його розташування, із відстанню та віком його позиції. Для цього потрібні тилова камера та датчик орієнтації, тому функція з'являється лише на телефонах Android, які мають обидва, як у збірках Google Play, так і в FOSS. Вона недоступна в настільному додатку. Під час відкриття запитується доступ до камери, а потім до геолокації.
 
-Торкніться кнопки перегляду mesh-мережі (**Відкрити перегляд mesh-мережі**) на верхній панелі мапи, щоб побачити всю мережу, відфільтровану тими самими налаштуваннями **Фільтр мапи**, що й мапа. Меню довгого натискання у списку вузлів, сторінка деталей вузла, його екран компаса, журнал позицій і мапа traceroute також відкривають цей перегляд. Якщо відкрити з вузла, відображається лише цей вузол, а також трек або маршрут, із якого ви перейшли.
+Tap the AR button in the map's toolbar to see the whole mesh; if a menu opens, pick **Look around**. The view is filtered by the same **Filter map** settings as the map. The node list's touch & hold menu, a node's detail page, its compass sheet, its position log, and a traceroute map open the view too, as **Find with camera** or **Look around**. Якщо відкрити з вузла, відображається лише цей вузол, а також трек або маршрут, із якого ви перейшли.
 
 - **Торкніться** вузла, щоб відкрити його сторінку деталей, або дорожньої точки, щоб переглянути інформацію про неї.
 - **Торкніться й утримуйте** вузол або дорожню точку, щоб знайти їх. Перегляд підказує, наскільки повернутися й нахилити пристрій, телефон подає легкі віброімпульси при наближенні до напрямку та пульсує, коли ви точно на цілі.
@@ -109,7 +109,7 @@ The control panel also has:
 
 ## Terrain table on a phone
 
-On a phone that supports Google Play Services for AR, the Google Play build adds **View on your desk** to the main map's toolbar. It opens the same terrain table over the camera: tap a surface to place it, pinch to resize, and drag to turn.
+On a phone that supports Google Play Services for AR, the AR button in the Google Play build's main map toolbar offers **View on a table**. It opens the same terrain table over the camera: tap a surface to place it, pinch to resize, and drag to turn.
 
 - **Check a link.** Tap two node labels. The link between them is colored stretch by stretch as **Clear**, **Fresnel zone partly blocked** or **No line of sight**, with a side profile above it. Antenna heights and the frequency are estimates, so treat the result as a guide. Waypoints are not link endpoints.
 - **Plan a relay.** Touch & hold the ground to try a relay on a 10 m mast there. A card says how many of the table's nodes it would see; touch & hold elsewhere to move it.

@@ -1029,7 +1029,6 @@
     <string name="mesh_hud_finding">Vyhledávání %1$s · %2$s</string>
     <string name="mesh_hud_heading">Směr %1$s</string>
     <string name="mesh_hud_heading_accuracy">Směr %1$s ± %2$s</string>
-    <string name="mesh_hud_open">Otevřít zobrazení mesh sítě</string>
     <string name="mesh_hud_turn_left">Otočte se doleva o %1$d°</string>
     <string name="mesh_hud_turn_right">Otočte se doprava o %1$d°</string>
     <string name="mesh_hud_waiting_sensor">Čekání na snímač orientace</string>

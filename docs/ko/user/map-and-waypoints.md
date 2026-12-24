@@ -57,7 +57,7 @@ A dot on the filter button means at least one filter is hiding nodes — check i
 
 The mesh view draws nodes and waypoints over the phone's camera, each in the direction and at the height where it stands, with its distance and the age of its position. It needs a back camera and an orientation sensor, so it appears only on Android phones that have both, on Google Play and FOSS builds alike. It isn't available on Desktop. On opening, it asks for camera access and then location.
 
-Tap the mesh view button (**Open mesh view**) in the map's top bar to see the whole mesh, filtered by the same **Filter map** settings as the map. The node list's touch & hold menu, a node's detail page, its compass sheet, its position log, and a traceroute map open the view too. Opened from a node, it shows only that node, plus the track or route you came from.
+Tap the AR button in the map's toolbar to see the whole mesh; if a menu opens, pick **Look around**. The view is filtered by the same **Filter map** settings as the map. The node list's touch & hold menu, a node's detail page, its compass sheet, its position log, and a traceroute map open the view too, as **Find with camera** or **Look around**. Opened from a node, it shows only that node, plus the track or route you came from.
 
 - **Tap** a node to open its detail page, or a waypoint to open its info.
 - **Touch & hold** a node or waypoint to find it. The view says how far to turn and tilt, the phone ticks as you turn closer, and it pulses once you are on target.
@@ -109,7 +109,7 @@ The control panel also has:
 
 ## Terrain table on a phone
 
-On a phone that supports Google Play Services for AR, the Google Play build adds **View on your desk** to the main map's toolbar. It opens the same terrain table over the camera: tap a surface to place it, pinch to resize, and drag to turn.
+On a phone that supports Google Play Services for AR, the AR button in the Google Play build's main map toolbar offers **View on a table**. It opens the same terrain table over the camera: tap a surface to place it, pinch to resize, and drag to turn.
 
 - **Check a link.** Tap two node labels. The link between them is colored stretch by stretch as **Clear**, **Fresnel zone partly blocked** or **No line of sight**, with a side profile above it. Antenna heights and the frequency are estimates, so treat the result as a guide. Waypoints are not link endpoints.
 - **Plan a relay.** Touch & hold the ground to try a relay on a 10 m mast there. A card says how many of the table's nodes it would see; touch & hold elsewhere to move it.
