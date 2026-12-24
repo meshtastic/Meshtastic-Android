@@ -116,8 +116,17 @@ class NiimbotEncodingTest {
     @Test
     fun `a B1 is offered as a B1 and a B18 is not taken for one`() {
         assertEquals(
-            listOf(NiimbotModel.B1, NiimbotModel.B1, NiimbotModel.D110, null, null),
-            listOf("B1-H123456789", "B1", "D110-H12345678", "B18-1234", null).map { NiimbotModel.ofName(it) },
+            listOf(LabelPrinterModel.B1, LabelPrinterModel.B1, LabelPrinterModel.D110, null, null),
+            listOf("B1-H123456789", "B1", "D110-H12345678", "B18-1234", null).map { LabelPrinterModel.ofName(it) },
+        )
+    }
+
+    // A "Mini Printer" speaks the 51 78 protocol: offered, it would take the job and print nothing.
+    @Test
+    fun `a CTP-500 is known by its case names and a Mini Printer is not offered`() {
+        assertEquals(
+            listOf(LabelPrinterModel.CTP500, LabelPrinterModel.CTP500, null),
+            listOf("CorePrint-85A8", "Stone Printer", "Mini Printer").map { LabelPrinterModel.ofName(it) },
         )
     }
 

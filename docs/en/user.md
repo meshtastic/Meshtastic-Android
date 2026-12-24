@@ -33,5 +33,7 @@ Keep the last 5–8 entries and archive older ones by removing them.
 
 **December 2026** — [Node Metrics](user/node-metrics) — VOC and NOx index readings from Sensirion sensors show as cards and chart series, and the AQI, VOC, NOx and IAQ tiles draw the value on a gradient bar.
 
+**December 2026** — [Nodes](user/nodes) — **Print label** also prints on a Core Innovations CTP-500, as a card 30 or 80 mm long on a continuous roll.
+
 <!-- WHATS_NEW_END -->
 

@@ -39,9 +39,9 @@ import org.meshtastic.core.ble.BleDevice
 import org.meshtastic.core.ble.BleScanStartException
 import org.meshtastic.core.ble.BleScanStartFailureReason
 import org.meshtastic.core.ble.niimbot.LabelBitmap
+import org.meshtastic.core.ble.niimbot.LabelPrinterModel
 import org.meshtastic.core.ble.niimbot.NiimbotException
 import org.meshtastic.core.ble.niimbot.NiimbotFault
-import org.meshtastic.core.ble.niimbot.NiimbotModel
 import org.meshtastic.core.ble.niimbot.NiimbotPrinterFactory
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.di.CoroutineDispatchers
@@ -82,7 +82,7 @@ data class LabelPrintState(
 )
 
 /**
- * Finds a Niimbot printer, reconnects to the one used last as soon as it is seen, and prints. The printer has its own
+ * Finds a label printer, reconnects to the one used last as soon as it is seen, and prints. The printer has its own
  * Bluetooth connection, so the radio's is not involved.
  */
 @ViewModelKey
@@ -101,7 +101,7 @@ class LabelPrintViewModel(
      * The model the label is laid out for: the printer being connected or in use, else the one used last, else the
      * D110. The saved name is written in the background, so it may lag a printer that is already ready.
      */
-    val printerModel: StateFlow<NiimbotModel> =
+    val printerModel: StateFlow<LabelPrinterModel> =
         combine(_state, prefs.printerName) { state, saved ->
             val current = state.printerName.takeIf { state.status in LINKED }
             (current ?: saved).toModel()
@@ -258,7 +258,7 @@ class LabelPrintViewModel(
     }
 }
 
-private fun String?.toModel(): NiimbotModel = NiimbotModel.ofName(this) ?: NiimbotModel.D110
+private fun String?.toModel(): LabelPrinterModel = LabelPrinterModel.ofName(this) ?: LabelPrinterModel.D110
 
 /** States in which [LabelPrintState.printerName] is the printer a print goes to. */
 private val LINKED = setOf(LabelPrinterStatus.CONNECTING, LabelPrinterStatus.READY, LabelPrinterStatus.PRINTING)

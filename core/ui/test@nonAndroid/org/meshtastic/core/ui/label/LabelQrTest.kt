@@ -17,7 +17,7 @@
 package org.meshtastic.core.ui.label
 
 import okio.ByteString.Companion.toByteString
-import org.meshtastic.core.ble.niimbot.NiimbotModel
+import org.meshtastic.core.ble.niimbot.LabelPrinterModel
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.model.util.getChannelUrl
 import org.meshtastic.core.model.util.toSharedContact
@@ -151,7 +151,8 @@ class LabelQrTest {
     // labeltastic's `render_card` gives the code the 188 dots under the band: (45 + 2) modules x 4 dots fit, x 5 don't.
     @Test
     fun `a keyed contact prints on the B1 as the one-size card with 4 dots per module`() {
-        val layout = assertNotNull(nameTag("Wandering Packet Goblin").layout(NiimbotModel.B1, 40, FixedWidthMeasurer))
+        val layout =
+            assertNotNull(nameTag("Wandering Packet Goblin").layout(LabelPrinterModel.B1, 40, FixedWidthMeasurer))
 
         val qr = layout.ops.filterIsInstance<LabelOp.Qr>().single()
         assertEquals(listOf(384, 236, 45, 4), listOf(layout.width, layout.height, qr.modules.size, qr.dotsPerModule))

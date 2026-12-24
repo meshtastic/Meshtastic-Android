@@ -16,7 +16,7 @@
  */
 package org.meshtastic.core.ui.label
 
-import org.meshtastic.core.ble.niimbot.NiimbotModel
+import org.meshtastic.core.ble.niimbot.LabelPrinterModel
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -51,7 +51,7 @@ private const val ROUND_BOTTOM_Y = 366
  */
 private class RoundBuilder(qr: FittedQr, bandText: String, val type: LabelTypesetter) {
     val ops = mutableListOf<LabelOp>()
-    val width = NiimbotModel.B1.headDots
+    val width = LabelPrinterModel.B1.headDots
     val height = labelLengthDots(ROUND_LABEL_MM)
     val radius = ROUND_LABEL_MM * DOTS_PER_MM / 2 - ROUND_MARGIN_DOTS
 

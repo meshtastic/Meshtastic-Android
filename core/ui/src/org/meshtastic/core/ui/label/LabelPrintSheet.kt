@@ -65,8 +65,8 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.ble.BleDevice
 import org.meshtastic.core.ble.BleScanStartFailureReason
+import org.meshtastic.core.ble.niimbot.LabelPrinterModel
 import org.meshtastic.core.ble.niimbot.NiimbotFault
-import org.meshtastic.core.ble.niimbot.NiimbotModel
 import org.meshtastic.core.resources.NotoEmoji_Regular
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.bluetooth_scan_location_services_disabled
@@ -111,6 +111,7 @@ import org.meshtastic.core.resources.label_print_search_again
 import org.meshtastic.core.resources.label_print_searching
 import org.meshtastic.core.resources.label_print_stock_hint
 import org.meshtastic.core.resources.label_print_stock_hint_b1
+import org.meshtastic.core.resources.label_print_stock_hint_ctp500
 import org.meshtastic.core.resources.open_settings
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Print
@@ -121,8 +122,9 @@ import org.meshtastic.core.ui.util.rememberBluetoothPermissionState
 import org.meshtastic.core.ui.util.rememberOpenBluetoothSettings
 
 /**
- * Prints [spec] on a Niimbot D110 or B1: a preview, the label length, the printer, and Print. The length and the
- * printer are remembered, the printer used last reconnects when it is seen, and the label is laid out for its model.
+ * Prints [spec] on a Niimbot D110 or B1 or a CTP-500: a preview, the label length, the printer, and Print. The length
+ * and the printer are remembered, the printer used last reconnects when it is seen, and the label is laid out for its
+ * model.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -256,7 +258,7 @@ private val LabelPrintState.printLabel: StringResource
 
 /** The label [model] prints at [lengthMm], or null when its QR is too dense to print. */
 @Composable
-private fun rememberRenderedLabel(spec: LabelSpec, model: NiimbotModel, lengthMm: Int): RenderedLabel? {
+private fun rememberRenderedLabel(spec: LabelSpec, model: LabelPrinterModel, lengthMm: Int): RenderedLabel? {
     val textMeasurer = rememberTextMeasurer()
     val emojiFont = FontFamily(Font(Res.font.NotoEmoji_Regular))
     val rasterizer =
@@ -299,12 +301,13 @@ private fun LabelPreview(spec: LabelSpec, rendered: RenderedLabel?) {
 
 /** The lengths [model] prints, with [lengthMm] picked, over the stock they are for. */
 @Composable
-private fun LabelLengthPicker(model: NiimbotModel, lengthMm: Int, onSelect: (Int) -> Unit) {
+private fun LabelLengthPicker(model: LabelPrinterModel, lengthMm: Int, onSelect: (Int) -> Unit) {
     val lengths = model.labelLengthsMm
     val hint =
         when (model) {
-            NiimbotModel.D110 -> Res.string.label_print_stock_hint
-            NiimbotModel.B1 -> Res.string.label_print_stock_hint_b1
+            LabelPrinterModel.D110 -> Res.string.label_print_stock_hint
+            LabelPrinterModel.B1 -> Res.string.label_print_stock_hint_b1
+            LabelPrinterModel.CTP500 -> Res.string.label_print_stock_hint_ctp500
         }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle(Res.string.label_print_length)
@@ -312,7 +315,7 @@ private fun LabelLengthPicker(model: NiimbotModel, lengthMm: Int, onSelect: (Int
             lengths.forEachIndexed { index, length ->
                 SegmentedButton(
                     label = {
-                        val round = model == NiimbotModel.B1 && length == ROUND_LABEL_MM
+                        val round = model == LabelPrinterModel.B1 && length == ROUND_LABEL_MM
                         val name = if (round) Res.string.label_print_length_round else Res.string.label_print_length_mm
                         Text(text = stringResource(name, length))
                     },
