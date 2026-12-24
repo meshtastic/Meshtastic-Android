@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import com.google.android.filament.Engine
 import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneView
+import io.github.sceneview.SurfaceType
 import io.github.sceneview.createDefaultCameraManipulator
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.gesture.CameraGestureDetector
@@ -127,6 +128,8 @@ private fun OrbitScene(
     if (instance == null) return
     SceneView(
         modifier = modifier,
+        // A translucent SurfaceView is its own layer, shown only when the window next draws: the model can stay hidden.
+        surfaceType = SurfaceType.TextureSurface,
         engine = engine,
         modelLoader = modelLoader,
         environmentLoader = environmentLoader,
