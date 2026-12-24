@@ -8,10 +8,12 @@ See [GitHub Releases](https://github.com/meshtastic/Meshtastic-Android/releases)
 <!-- UNRELEASED_START -->
 ## [Unreleased]
 
-### Unreleased (not yet in any build)
+### Internal (v2.8.6-internal.10)
+Changes since [`v2.8.6-open.1`](https://github.com/meshtastic/Meshtastic-Android/releases/tag/v2.8.6-open.1):
 
 #### 🛠️ Fixes
 * fix(tak): send messages to TAK clients in order by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8790
+* fix(ui): stop a back swipe over an open menu from crashing by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8796
 
 ### Open Beta (v2.8.6-open.1)
 Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releases/tag/v2.8.5):
