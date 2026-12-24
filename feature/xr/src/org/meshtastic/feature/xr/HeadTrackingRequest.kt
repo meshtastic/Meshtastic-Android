@@ -27,8 +27,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 
 /**
- * Asks for head tracking once each time Full Space opens without it, so the room frame can stand under the head;
- * [onGrant] runs when the user allows it. Refused, the frame keeps standing at the session's origin.
+ * Asks for head tracking on entering the composition without it, so the room frame can stand under the head; [onGrant]
+ * runs when the user allows it. Refused, the frame keeps standing at the session's origin.
  */
 @Composable
 internal fun HeadTrackingRequest(onGrant: () -> Unit) {
@@ -37,7 +37,7 @@ internal fun HeadTrackingRequest(onGrant: () -> Unit) {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) granted() }
     LaunchedEffect(context) {
         val held = ContextCompat.checkSelfPermission(context, HEAD_TRACKING) == PackageManager.PERMISSION_GRANTED
-        roomLog.i { "Head tracking held on entering Full Space: $held" }
+        roomLog.i { "Head tracking held on choosing a room: $held" }
         if (!held) launcher.launch(HEAD_TRACKING)
     }
 }

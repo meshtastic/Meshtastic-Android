@@ -41,13 +41,13 @@
     <!-- Lets the XR terrain table find a real table to sit on; asked for when the table opens. -->
     <uses-permission android:name="android.permission.SCENE_UNDERSTANDING_COARSE" />
 
-    <!-- The XR palm card reads the hand's joints; asked for when the card is first shown. -->
+    <!-- The XR palm card reads the hand's joints; asked for from the Full Space controls. -->
     <uses-permission android:name="android.permission.HAND_TRACKING" />
     <uses-feature
         android:name="android.hardware.xr.input.hand_tracking"
         android:required="false" />
 
-    <!-- The XR cinema stands its room under the head; asked for on entering Full Space. -->
+    <!-- The XR cinema stands its room under the head; asked for when a room is chosen. -->
     <uses-permission android:name="android.permission.HEAD_TRACKING" />
 
     <application
