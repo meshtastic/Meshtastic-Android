@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.xr.runtime.PlaneTrackingMode
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.math.Pose
 import androidx.xr.runtime.math.Quaternion
@@ -141,8 +142,7 @@ private fun stand(
     val entity =
         GltfModelEntity.create(session, loaded.model, Pose(Vector3(spot.x, spot.y + lift, spot.z), facing), root)
     entity.contentDescription = loaded.item.title
-    val onDesks = AnchorPlacement.createForPlanes(setOf(PlaneOrientation.HORIZONTAL), setOf(PlaneSemanticType.TABLE))
-    entity.addComponent(MovableComponent.createAnchorable(session, setOf(onDesks)))
+    entity.addComponent(carried(session))
     var down: Vector3? = null
     entity.addComponent(
         InteractableComponent.create(session, executor) { event ->
@@ -155,6 +155,19 @@ private fun stand(
     )
     return entity
 }
+
+/**
+ * Lets a piece be picked up and carried, and set down on a desk where the session tracks planes. An anchorable
+ * component subscribes to planes as it attaches, which throws while plane tracking is off.
+ */
+private fun carried(session: Session): MovableComponent =
+    if (session.config.planeTracking == PlaneTrackingMode.DISABLED) {
+        MovableComponent.createSystemMovable(session, scaleInZ = false)
+    } else {
+        val desks = setOf(PlaneSemanticType.TABLE)
+        val onDesks = AnchorPlacement.createForPlanes(setOf(PlaneOrientation.HORIZONTAL), desks)
+        MovableComponent.createAnchorable(session, setOf(onDesks))
+    }
 
 private fun cardFor(item: ShowcaseItem, hardware: List<DeviceHardware>, source: ShowcaseSource) =
     ShowcaseModelCardState.of(
