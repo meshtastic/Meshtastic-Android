@@ -113,7 +113,7 @@ internal object TablePhotorealOverlay : TableOverlay {
                 if (apiKey != null && session != null && stage != null && ground != null) {
                     DisposableEffect(ground) {
                         ground.surface?.setEnabled(false)
-                        onDispose { ground.surface?.setEnabled(true) }
+                        onDispose { ground.surface?.takeUnless { it.isDisposed }?.setEnabled(true) }
                     }
                     PhotorealTiles(session, apiKey, stage.wheel, ground, { credits = it }) {
                         failed = true

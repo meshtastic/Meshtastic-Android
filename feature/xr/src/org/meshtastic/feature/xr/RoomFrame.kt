@@ -163,7 +163,8 @@ private fun SeatFrame(frame: RoomFrame, appliedRoom: CinemaRoom?, recenter: Int,
         }
         place(applied, if (recenter == 0) "room apply" else "recenter $recenter")
         activity.addOriginChangedListener(mainExecutor, moved)
-        onDispose { activity.removeOriginChangedListener(moved) }
+        // A destroyed activity's scene disposes its spaces before the composition leaves, and they throw from then on.
+        onDispose { if (!activity.isDisposed) activity.removeOriginChangedListener(moved) }
     }
 }
 

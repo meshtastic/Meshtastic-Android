@@ -132,8 +132,9 @@ private fun ShowcaseWindowAndLight(session: Session, room: ShowcaseRoom, choices
     val passthrough = rememberXrAccessors().passthroughStep.step
     LaunchedEffect(room.onRealSurfaces) { choices.dim = if (room.onRealSurfaces) 0f else 1f }
     DisposableEffect(session, choices.appShown) {
-        session.scene.mainPanelEntity.setEnabled(choices.appShown)
-        onDispose { session.scene.mainPanelEntity.setEnabled(true) }
+        val panel = session.scene.mainPanelEntity
+        panel.setEnabled(choices.appShown)
+        onDispose { if (!panel.isDisposed) panel.setEnabled(true) }
     }
     DisposableEffect(session, choices.dim) {
         val environment = session.scene.spatialEnvironment

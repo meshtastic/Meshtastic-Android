@@ -137,7 +137,7 @@ private fun DeskBinding(stage: TableStage, desk: DeskState, grant: SceneUndersta
             stage.grab.onDown = null
             stage.grab.onUp = null
             // A live root goes back under the panel first: disposing its anchor space would take the root with it.
-            if (!stage.isGone) anchor.lift()
+            if (!stage.isGone && !stage.root.isDisposed) anchor.lift()
             anchor.dispose()
             desk.anchor = null
             desk.started = false
