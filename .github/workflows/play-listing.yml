@@ -32,6 +32,7 @@ concurrency:
 jobs:
   upload:
     runs-on: ubuntu-slim
+    environment: Release
     timeout-minutes: 15
     steps:
       - name: Checkout code

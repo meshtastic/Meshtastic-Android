@@ -28,8 +28,9 @@ on:
         required: true
         type: string
     secrets:
+      # From the Release environment, so the caller may not have it.
       GOOGLE_PLAY_JSON_KEY:
-        required: true
+        required: false
       DISCORD_WEBHOOK_ANDROID:
         required: false
       HOMEBREW_TAP_TOKEN:
@@ -58,6 +59,7 @@ permissions:
 jobs:
   promote-release:
     runs-on: ubuntu-26.04-arm
+    environment: Release
     timeout-minutes: 30
     outputs:
       already_on_track: ${{ steps.preflight.outputs.already_on_track }}

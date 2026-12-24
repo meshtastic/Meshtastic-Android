@@ -44,6 +44,7 @@ jobs:
   rollout:
     if: github.repository == 'meshtastic/Meshtastic-Android'
     runs-on: ubuntu-26.04-arm
+    environment: Release
     timeout-minutes: 15
     env:
       TRACK: ${{ inputs.track }}

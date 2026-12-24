@@ -26,12 +26,13 @@ on:
     secrets:
       GSERVICES:
         required: true
+      # KEYSTORE* and GOOGLE_PLAY_JSON_KEY come from the Release environment, so the caller may not have them.
       KEYSTORE:
-        required: true
+        required: false
       KEYSTORE_FILENAME:
-        required: true
+        required: false
       KEYSTORE_PROPERTIES:
-        required: true
+        required: false
       DATADOG_APPLICATION_ID:
         required: true
       DATADOG_CLIENT_TOKEN:
@@ -41,7 +42,7 @@ on:
       GOOGLE_MAPS_API_KEY:
         required: true
       GOOGLE_PLAY_JSON_KEY:
-        required: true
+        required: false
       APPLE_SIGNING_IDENTITY:
         required: false
       APPLE_ID:
@@ -82,6 +83,7 @@ env:
 jobs:
   release-google:
     runs-on: ubuntu-26.04
+    environment: Release
     timeout-minutes: 60
     steps:
       - name: Checkout code
@@ -333,6 +335,7 @@ jobs:
 
   release-foss:
     runs-on: ubuntu-26.04
+    environment: Release
     timeout-minutes: 60
     steps:
       - name: Checkout code
@@ -702,6 +705,7 @@ jobs:
   publish-play:
     if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-26.04-arm
+    environment: Release
     timeout-minutes: 15
     needs: [release-google, upload-mapping, release-foss, release-desktop, release-flatpak-src]
     steps:

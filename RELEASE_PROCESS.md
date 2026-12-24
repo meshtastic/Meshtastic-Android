@@ -28,6 +28,16 @@ The entire release process is managed by a single GitHub Action: **`Create or Pr
 -   **Web app** *(internal releases)*: `release-web` builds the production distribution and `release-web-assets` attaches it to the draft as `meshtastic-web-<version>.zip`, plus `meshtastic-web-<version>.tar` (each file gzipped, for the meshtasticd packages); promotions reuse it. Both run soft, like the screenshots: a failed build or upload fails neither the release nor its tag, so check the draft has the zip before promoting. A production promotion dispatches `web-stable.yml` with the new tag, which deploys that zip to app.meshtastic.org through the `web-stable` environment's Vercel project; the checklist row says whether the dispatch went out, and the run itself fails when the release has no zip. Dispatching `Web Stable` by hand with a tag is the retry, and with an older tag the rollback. `web-snapshot.yml` builds and deploys `main` to app-snapshot.meshtastic.org on every push (`webApp/README.md`).
 -   **Not part of this workflow:** Firmware/hardware/device-links lists and Crowdin translations are kept current by a separate scheduled workflow, `scheduled-updates.yml` ("Scheduled Updates (Firmware, Hardware, Translations)"), which opens its own PR rather than committing directly and enables auto-merge on it, so it lands through the merge queue once its checks pass. A promotion dispatches it (above) without waiting on it. `VERSION_NAME_BASE` in `config.properties` moves to the next patch version after each production release: `promote.yml` dispatches `version-bump.yml`, which runs `scripts/bump-version-name.py` and opens a self-merging PR carrying the new `<release>` entry in `desktopApp/packaging/linux/org.meshtastic.MeshtasticDesktop.metainfo.xml`, its five `<image>` URLs moved to `releases/download/v<version>/`, and `fastlane/metadata/android/en-US/changelogs/default.txt` rendered from that entry. `pull-request.yml` fails a bump PR missing any of them; the bot PR is opened with `CROWDIN_GITHUB_TOKEN`, so those checks run on it and the merge queue takes it. The entry's paragraph is a placeholder; replace it and re-run `scripts/sync-play-changelog.py` before the next internal cut, because it becomes the release Highlights and Play's "What's new". A minor or major line is a hand PR running the same script, and the workflow skips when `main` is already past the shipped version. `Create or Promote Release` only *reads* `config.properties` at the commit being released: `VERSION_NAME_BASE` must match `base_version`, and `VERSION_CODE_OFFSET` plus that commit's count gives the build's version code.
 
+## Approval
+
+The signing keystore and the Play key are secrets of the `Release` environment, and every job that reads them waits for one of its reviewers (Actions run page → **Review deployments**):
+
+- An internal cut waits twice: before the two Android builds, which one approval covers, and before the Play upload.
+- A promotion, a `Play Rollout` and a `Play Store Listing` run each wait once.
+- Rejecting an internal cut fails it, and its tag is deleted like any failed cut's.
+
+A cut or promotion runs only from `main` or a `release/*` branch. `dry_run` runs from any branch, and signs, so it needs the approval too.
+
 ## Release Steps
 
 ### 1. Start an Internal Release

@@ -45,6 +45,12 @@ jobs:
       version_name: ${{ steps.version.outputs.version_name }}
       version_code: ${{ steps.version.outputs.version_code }}
     steps:
+      - name: Releases come from main or a release branch
+        if: ${{ !inputs.dry_run && github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/heads/release/') }}
+        run: |
+          echo "::error::Dispatched from $GITHUB_REF. Run it from main or a release/* branch; dry_run works from any branch."
+          exit 1
+
       - name: A dry run is an internal cut
         if: ${{ inputs.dry_run && inputs.channel != 'internal' }}
         run: |
