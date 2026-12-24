@@ -28,7 +28,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.meshtastic.core.common.util.safeCatching
 import java.io.BufferedOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.Socket
@@ -61,6 +63,7 @@ internal class TAKClientConnection(
     private val onEvent: (TAKConnectionEvent) -> Unit,
     scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher,
+    maxQueuedEvents: Int = TAK_MAX_QUEUED_EVENTS,
 ) {
     private var currentClientInfo = clientInfo
     private val frameBuffer = CoTXmlFrameBuffer()
@@ -72,8 +75,8 @@ internal class TAKClientConnection(
     // each event to push the bytes through TLS immediately.
     private val outputStream: OutputStream = BufferedOutputStream(socket.getOutputStream())
 
-    /** Events waiting for [writeLoop]. Unlimited, so a slow client never blocks a broadcast to the others. */
-    private val outgoing = Channel<String>(Channel.UNLIMITED)
+    /** Events waiting for [writeLoop]. A client that lets it fill up is dropped, so it never blocks a broadcast. */
+    private val outgoing = Channel<String>(maxQueuedEvents)
 
     /**
      * Per-connection child scope. The read, write and keepalive loops are attached to [connectionScope] so that
@@ -260,7 +263,14 @@ internal class TAKClientConnection(
 
     private fun sendXmlInternal(xml: String) {
         if (closed) return
-        outgoing.trySend(xml)
+        if (outgoing.trySend(xml).isFailure) dropStalledClient()
+    }
+
+    private fun dropStalledClient() {
+        if (closed) return
+        // Without this, closing a TLS socket waits for the write that is stuck on the stalled client.
+        safeCatching { socket.setSoLinger(true, 0) }
+        emitDisconnected(TAKConnectionEvent.Error(IOException("TAK client stopped reading")))
     }
 
     /** The only writer. The protocol announcement goes first, ahead of any broadcast queued before [start]. */

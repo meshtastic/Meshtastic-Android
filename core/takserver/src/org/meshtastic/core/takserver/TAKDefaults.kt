@@ -50,6 +50,9 @@ internal const val TAK_XML_READ_BUFFER_SIZE = 4_096
 // sending t-x-c-t pings at 15 seconds (RX_STALE_SECONDS). Send keepalives
 // well under the 15-second threshold so ATAK never enters its stale phase.
 internal const val TAK_KEEPALIVE_INTERVAL_MS = 10_000L
+
+// Events queued for one client before it counts as stalled and is dropped. Room for several full node lists.
+internal const val TAK_MAX_QUEUED_EVENTS = 5_000
 internal val TAK_ACCEPT_LOOP_DELAY = 100.milliseconds
 internal const val TAK_COORDINATE_SCALE = 1e7
 internal const val TAK_UNKNOWN_POINT_VALUE = 9_999_999.0

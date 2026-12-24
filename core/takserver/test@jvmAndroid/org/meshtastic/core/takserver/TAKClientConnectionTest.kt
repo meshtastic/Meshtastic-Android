@@ -16,18 +16,28 @@
  */
 package org.meshtastic.core.takserver
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeout
+import org.meshtastic.core.repository.TakCertificateMaterial
+import org.meshtastic.core.repository.TakCertificateStore
 import org.meshtastic.core.testing.support.runRealTimeTest
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import javax.net.ssl.SSLSocket
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 class TAKClientConnectionTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -56,6 +66,50 @@ class TAKClientConnectionTest {
                 assertContains(input.readEvent(), "t-x-takp-v")
                 assertEquals(List(EVENTS) { event(it) }, List(EVENTS) { input.readEvent() })
                 connection.close()
+            }
+        }
+    }
+
+    @Test
+    fun clientThatStopsReadingIsDroppedWithoutBlockingTheSender() = runRealTimeTest(1.minutes) {
+        val material = TakCertificateGenerator.generate()
+        val store =
+            object : TakCertificateStore {
+                override fun load() = material
+
+                override fun save(material: TakCertificateMaterial) = Unit
+
+                override fun clear() = Unit
+            }
+        val tls = TakCertificateManager(store).getOrCreate().sslContext
+        tls.serverSocketFactory.createServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { listener ->
+            (tls.socketFactory.createSocket(listener.inetAddress, listener.localPort) as SSLSocket).use { client ->
+                val accepted = listener.accept()
+                val handshake = async(Dispatchers.IO) { client.startHandshake() }
+                (accepted as SSLSocket).startHandshake()
+                handshake.await()
+
+                val dropped = CompletableDeferred<TAKConnectionEvent>()
+                val connection =
+                    TAKClientConnection(
+                        socket = accepted,
+                        clientInfo = TAKClientInfo(id = "stalled", endpoint = "loopback"),
+                        onEvent = { if (it is TAKConnectionEvent.Error) dropped.complete(it) },
+                        scope = scope,
+                        ioDispatcher = Dispatchers.IO,
+                        maxQueuedEvents = 4,
+                    )
+                connection.start()
+                val xml = event(0).padEnd(256 * 1024)
+                val sender = scope.async {
+                    while (!dropped.isCompleted) {
+                        connection.sendRawXml(xml)
+                        delay(5)
+                    }
+                }
+
+                withTimeout(20.seconds) { sender.await() }
+                assertTrue(accepted.isClosed)
             }
         }
     }
