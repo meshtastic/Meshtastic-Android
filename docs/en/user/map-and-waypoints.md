@@ -42,7 +42,7 @@ Nodes within 5 m of each other, which is common when they share a reduced positi
 - **Center** — tap the location button to follow your position
 - **Node tap** — tap a node marker to view details
 
-The floating toolbar provides quick access to the compass, the map type and layers pickers, node filters, Site Planner, and location tracking. Tap the compass to reorient north-up, or tap the location button to follow your current position. While the map follows you, the compass instead turns heading lock on and off, so the map rotates with the phone. On **Google Play** builds a refresh button joins them while a network layer is showing; on **FOSS** and **Desktop**, refresh a network layer from its own row in the layers sheet instead.
+The floating toolbar provides quick access to the compass, the map type and layers pickers, node filters, the planning tools (Site Planner and Line of sight), and location tracking. Tap the compass to reorient north-up, or tap the location button to follow your current position. While the map follows you, the compass instead turns heading lock on and off, so the map rotates with the phone. On **Google Play** builds a refresh button joins them while a network layer is showing; on **FOSS** and **Desktop**, refresh a network layer from its own row in the layers sheet instead.
 
 ![Map floating toolbar with compass, filter, refresh, and location controls](../../assets/screenshots/map_controls_overlay.png)
 
@@ -184,6 +184,14 @@ Imported layers are listed with a toggle to show/hide each one and an option to 
 - **Display**: **Color palette**.
 
 Tap **Estimate coverage** to run it. The app computes the estimate itself, using the ITU-R P.1812 propagation model over Mapterhorn terrain, on Google Play, FOSS, Desktop, and the web app alike. The terrain downloads the first time an area is estimated, so that step needs a network connection; if it fails, the form comes back with a note to check your connection. The finished estimate is added under **Manage Map Layers** as a coverage estimate layer, and the map moves to it.
+
+### Line of sight
+
+**Line of sight** checks whether two nodes can see each other over the terrain between them. Open it from the planning tools button in the map toolbar, then choose a **From** and a **To** node; only nodes with a position are listed, and **From** starts on your connected node.
+
+The sheet reads the ground along the path from the same terrain data as Site Planner, and draws the link from the side: the ground, the straight line between the two antennas, and the first Fresnel zone around that line. The verdict is **Clear** when the ground leaves at least 60% of the zone free, **Fresnel zone partly blocked** when the line clears the ground but the zone does not, and **No line of sight** when the ground reaches the line, with the offending ground marked on the chart. **Elevation unavailable** means the terrain could not be read.
+
+The check uses your primary channel's frequency and estimated antenna heights, as nodes report none: 10 m for routers and base stations, 2 m for every other node. It accounts for terrain and the curve of the earth, not for buildings or trees.
 
 ### Signal Survey
 

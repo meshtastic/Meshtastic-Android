@@ -17,9 +17,7 @@
 package org.meshtastic.app.map.component
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import dev.zacsweers.metrox.viewmodel.metroViewModel
@@ -30,8 +28,7 @@ import org.meshtastic.feature.map.SharedMapViewModel
 import org.meshtastic.feature.map.component.SitePlannerHost
 import org.meshtastic.feature.map.component.toSitePlannerParams
 import org.meshtastic.feature.map.maplibre.SitePlannerSession
-import org.meshtastic.feature.map.maplibre.terrain.OfflineTerrainRepository
-import org.meshtastic.feature.map.terrain.RegionTerrain
+import org.meshtastic.feature.map.maplibre.terrain.rememberDownloadedTerrain
 
 /**
  * Runs the Site Planner for the FOSS map. The estimate becomes a GeoJSON map layer and the map moves to the transmitter
@@ -53,11 +50,7 @@ fun SitePlannerSlot(
     // A deep link names the node to plan for; a toolbar launch plans for whatever we are connected to.
     val subject = session.nodeNum?.let { num -> nodes.firstOrNull { it.num == num } } ?: ourNode
 
-    val terrain = OfflineTerrainRepository.default
-    LaunchedEffect(terrain) { terrain.refresh() }
-    val terrainRegion by terrain.region.collectAsStateWithLifecycle()
-    val offlineTerrain =
-        remember(terrainRegion) { listOfNotNull(terrainRegion?.let { RegionTerrain(terrain.tileStore, it.bounds) }) }
+    val offlineTerrain = rememberDownloadedTerrain()
 
     SitePlannerHost(
         initialParams = subject.toSitePlannerParams(channelSet),

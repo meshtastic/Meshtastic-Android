@@ -33,9 +33,7 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.map_filter
 import org.meshtastic.core.resources.orient_north
 import org.meshtastic.core.resources.refresh
-import org.meshtastic.core.resources.site_planner
 import org.meshtastic.core.resources.toggle_my_position
-import org.meshtastic.core.ui.icon.CellTower
 import org.meshtastic.core.ui.icon.LocationDisabled
 import org.meshtastic.core.ui.icon.MapCompass
 import org.meshtastic.core.ui.icon.MeshtasticIcons
@@ -80,7 +78,9 @@ fun MapControlsOverlay(
     /** The AR views this map can open; null leaves one out, and the button goes when both are. See [MapArButton]. */
     onOpenMeshHud: (() -> Unit)? = null,
     onOpenTerrainTable: (() -> Unit)? = null,
+    /** The planning tools this map can open; null leaves one out. See [MapPlanningButton]. */
     onSitePlannerClick: (() -> Unit)? = null,
+    onLinkProfileClick: (() -> Unit)? = null,
     isLocationTrackingEnabled: Boolean = false,
     /** Null hides the button, for maps with no location plumbing behind it — the node-track map. */
     onToggleLocationTracking: (() -> Unit)? = null,
@@ -114,14 +114,7 @@ fun MapControlsOverlay(
 
         MapArButton(onOpenMeshHud = onOpenMeshHud, onOpenTerrainTable = onOpenTerrainTable)
 
-        // Site Planner coverage estimate (optional; provided by the Google flavor)
-        onSitePlannerClick?.let { onClick ->
-            MapButton(
-                icon = MeshtasticIcons.CellTower,
-                contentDescription = stringResource(Res.string.site_planner),
-                onClick = onClick,
-            )
-        }
+        MapPlanningButton(onSitePlannerClick = onSitePlannerClick, onLinkProfileClick = onLinkProfileClick)
 
         // Refresh button (optional)
         if (showRefresh) {

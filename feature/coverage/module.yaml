@@ -20,6 +20,10 @@ dependencies:
   - //feature/map
   - //feature/map-terrain: exported
   - //core/common
+  - //core/model
+  - //core/resources
+  - //core/ui
+  - $libs.meshtastic.protobufs
   - $libs.okio
   - $libs.ktor.client.core
 

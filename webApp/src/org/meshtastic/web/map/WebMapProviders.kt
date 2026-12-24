@@ -17,6 +17,7 @@
 package org.meshtastic.web.map
 
 import androidx.compose.runtime.ProvidedValue
+import org.meshtastic.feature.coverage.SharedMapLinkProfile
 import org.meshtastic.feature.map.maplibre.MapLibreMapViewProvider
 import org.meshtastic.feature.map.maplibre.layers.rememberImportedRenderableLayers
 import org.meshtastic.feature.map.maplibre.mapLibreProviders
@@ -26,5 +27,6 @@ fun webMapProviders(): Array<ProvidedValue<*>> = mapLibreProviders(
     MapLibreMapViewProvider(
         customLayers = { rememberImportedRenderableLayers() },
         sitePlanner = { session -> WebSitePlannerSlot(session) },
+        linkProfile = { onDismiss -> SharedMapLinkProfile(offlineTerrain = emptyList(), onDismiss) },
     ),
 )
