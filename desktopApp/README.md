@@ -29,7 +29,7 @@ The packaged app sets no `-Xmx`, so the JVM's default maximum heap applies, a qu
 
 ## Distribution
 
-Releases ship the installers on [GitHub Releases](https://github.com/meshtastic/Meshtastic-Android/releases). The [Flathub](https://flathub.org/apps/org.meshtastic.MeshtasticDesktop) listing builds from a Gradle manifest and is not updated from Toolchain releases (`RELEASE_PROCESS.md` → Flatpak). `RELEASE_PROCESS.md` covers signing and the store workflows.
+Releases ship the installers on [GitHub Releases](https://github.com/meshtastic/Meshtastic-Android/releases). The [Flathub](https://flathub.org/apps/org.meshtastic.MeshtasticDesktop) listing is updated by a PR that each production release opens when `FLATHUB_TOKEN` is set (`RELEASE_PROCESS.md` → Flatpak). `RELEASE_PROCESS.md` covers signing and the store workflows.
 
 A Homebrew cask is rendered from `.github/homebrew/meshtastic-desktop.rb` by the `update-homebrew-cask` job in `promote.yml`, which opens a PR against [meshtastic/homebrew-tap](https://github.com/meshtastic/homebrew-tap) on each production release when `HOMEBREW_TAP_TOKEN` is set. `brew install --cask meshtastic/tap/meshtastic-desktop` works once one of those PRs has merged. The cask is Apple silicon only.
 
