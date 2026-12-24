@@ -29,6 +29,7 @@ import io.github.sceneview.node.Node
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import org.meshtastic.feature.map.terrain.spatial.LatLon
+import org.meshtastic.feature.map.terrain.spatial.LinkEnd
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
 import org.meshtastic.feature.map.terrain.spatial.Vec3
 import org.meshtastic.feature.map.terrain.spatial.terrainHit
@@ -50,15 +51,15 @@ internal fun linkFor(
     val markers = picked.mapNotNull(parts.markers::get)
     if (picked.size != 2 || markers.size != 2) return null
     val (a, b) = markers
-    val profile =
-        linkProfile(
+    val link =
+        placedLink(
             ground.geometry,
             LinkEnd(a.node.coordinate, mastOf(a)),
             LinkEnd(b.node.coordinate, mastOf(b)),
             frequencyMHz,
         )
-    val glb = linkMeshData(profile)?.let { terrainGlb(it, whitePng(), "image/png") }
-    val panel = LinkPanel.draw(a.node.shortName, b.node.shortName, profile, labels)
+    val glb = linkMeshData(link)?.let { terrainGlb(it, whitePng(), "image/png") }
+    val panel = LinkPanel.draw(a.node.shortName, b.node.shortName, link.profile, labels)
     val above = Vec3((a.top.x + b.top.x) / 2, max(a.top.y, b.top.y) + PANEL_LIFT, (a.top.z + b.top.z) / 2)
     return TableLink(glb, panel, above)
 }
@@ -145,7 +146,7 @@ private fun viewProjection(frame: Frame): FloatArray {
 }
 
 /** Towers and routers stand higher than a radio in a pocket; the snapshot carries no antenna height of its own. */
-private fun mastOf(marker: NodeMarker): Double = if (marker.node.isInfrastructure) TOWER_MAST_METERS else MAST_METERS
+private fun mastOf(marker: NodeMarker): Double = LinkEnd.mastMeters(marker.node.isInfrastructure)
 
 /** The connected radio and the node farthest from it: the link the debug switch below starts with. */
 internal fun defaultLink(parts: TableNodes): List<Long> {
@@ -185,8 +186,6 @@ internal fun chipAt(
     return nearestChip(distances, picked, TAP_REACH_PX * TAP_REACH_PX)
 }
 
-private const val MAST_METERS = 2.0
-private const val TOWER_MAST_METERS = 10.0
 private const val PANEL_LIFT = 0.16f
 private const val RELAY_MAST_METERS = 10.0
 private const val RELAY_PANEL_LIFT = 0.14f

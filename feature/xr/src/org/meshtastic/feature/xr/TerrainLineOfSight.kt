@@ -17,93 +17,43 @@
 
 package org.meshtastic.feature.xr
 
-import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.feature.map.terrain.spatial.LatLon
+import org.meshtastic.feature.map.terrain.spatial.LinkEnd
+import org.meshtastic.feature.map.terrain.spatial.LinkProfile
+import org.meshtastic.feature.map.terrain.spatial.LinkSpan
+import org.meshtastic.feature.map.terrain.spatial.LinkVerdict
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
 import org.meshtastic.feature.map.terrain.spatial.Vec3
+import org.meshtastic.feature.map.terrain.spatial.linkProfile
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.sqrt
 
-/** How much of the first Fresnel zone a link keeps free: the 60% rule of thumb, then any at all. */
-internal enum class LinkVerdict {
-    Clear,
-    Marginal,
-    Blocked,
-    Unknown,
-}
+/** A link over the table's ground: its profile, and its antennas in the same vertical transform as the ground. */
+internal class PlacedLink(val profile: LinkProfile, val from: Vec3, val to: Vec3)
 
 /**
- * One step along a link: the ground under it raised by the Earth's bulge, the straight line between the antennas, and
- * the first Fresnel zone's radius there, all in meters.
- */
-internal class ProfileSample(val t: Double, val ground: Double, val line: Double, val radius: Double) {
-    val clearance: Double
-        get() = line - ground
-
-    /** The clearance in zone radii: 1 is the whole zone free, 0 the line grazing the ground, below 0 the line in it. */
-    val fraction: Double
-        get() =
-            if (radius > 0) {
-                clearance / radius
-            } else if (clearance < 0) {
-                Double.NEGATIVE_INFINITY
-            } else {
-                1.0
-            }
-
-    val verdict: LinkVerdict
-        get() =
-            when {
-                fraction >= CLEAR_FRACTION -> LinkVerdict.Clear
-                fraction >= 0 -> LinkVerdict.Marginal
-                else -> LinkVerdict.Blocked
-            }
-}
-
-/** The ground between two antennas as a radio link sees it. */
-internal class LinkProfile(
-    val distanceMeters: Double,
-    val frequencyMHz: Double,
-    val samples: List<ProfileSample>,
-    val from: Vec3,
-    val to: Vec3,
-    val hasTerrain: Boolean,
-) {
-    /** The tightest point between the ends: the antennas themselves always stand clear. */
-    val worst: ProfileSample = samples.drop(1).dropLast(1).minByOrNull { it.fraction } ?: samples.first()
-
-    val verdict: LinkVerdict
-        get() = if (hasTerrain) worst.verdict else LinkVerdict.Unknown
-}
-
-/**
- * The link between [from] and [to] over [geometry]'s ground: the line between their antennas, each its mast above it,
- * checked against the ground plus the Earth's bulge (k = 4/3, the usual allowance for radio bending) and the first
- * Fresnel zone at [frequencyMHz].
+ * The link between [from] and [to] over [geometry]'s ground, as [linkProfile] checks it at [frequencyMHz].
  *
  * Elevation is sampled once per terrain grid cell (about 50 m on a 10 km table). A ridge narrower than one cell can be
  * missed, so a link may be reported as [LinkVerdict.Clear] even when that ridge obstructs it.
  */
-internal fun linkProfile(
+internal fun placedLink(
     geometry: SpatialTerrainGeometry,
     from: LinkEnd,
     to: LinkEnd,
     frequencyMHz: Double,
     count: Int = PROFILE_SAMPLES,
-): LinkProfile {
+): PlacedLink {
     val (a, mastA) = from
     val (b, mastB) = to
-    require(frequencyMHz.isFinite() && frequencyMHz > 0)
     require(count >= 2)
-    require(mastA.isFinite() && mastA >= 0 && mastB.isFinite() && mastB >= 0)
     val transform = geometry.transform
     val frame = transform.frame
     val pa = frame.localPosition(a, 0.0)
     val pb = frame.localPosition(b, 0.0)
     val dx = (pb.x - pa.x).toDouble()
     val dz = (pb.z - pa.z).toDouble()
-    val distance = sqrt(dx * dx + dz * dz)
     // At least two samples per crossed height-field cell: a fixed count can skip a narrow ridge entirely.
     val crossedCells =
         maxOf(
@@ -111,45 +61,33 @@ internal fun linkProfile(
             abs(dz) / frame.depthMeters.coerceAtLeast(1.0) * (geometry.rows - 1),
         )
     val steps = maxOf(count, 2 * ceil(crossedCells).toInt())
-    fun groundAt(t: Double): Double {
-        val here = frame.coordinate((pa.x + dx * t).toFloat(), (pa.z + dz * t).toFloat())
-        return transform.altitude(geometry.groundHeight(here))
-    }
-    val start = groundAt(0.0) + mastA
-    val end = groundAt(1.0) + mastB
-    val wavelength = SPEED_OF_LIGHT / (frequencyMHz * HZ_PER_MHZ)
     var hasTerrain = true
-    val samples =
+    val ground =
         (0..steps).map { i ->
             val t = i.toDouble() / steps
             val here = frame.coordinate((pa.x + dx * t).toFloat(), (pa.z + dz * t).toFloat())
             if (!geometry.covers(here)) hasTerrain = false
-            val d1 = distance * t
-            val d2 = distance - d1
-            val bulge = d1 * d2 / (2 * Geodesy.EFFECTIVE_EARTH_RADIUS_M)
-            val radius = if (distance > 0) sqrt(wavelength * d1 * d2 / distance) else 0.0
-            ProfileSample(t, groundAt(t) + bulge, start + (end - start) * t, radius)
+            transform.altitude(geometry.groundHeight(here))
         }
-    return LinkProfile(
-        distance,
-        frequencyMHz,
-        samples,
-        transform.position(a, start),
-        transform.position(b, end),
-        hasTerrain,
+    val profile = linkProfile(LinkSpan(sqrt(dx * dx + dz * dz), mastA, mastB, frequencyMHz), ground, hasTerrain)
+    return PlacedLink(
+        profile,
+        transform.position(a, ground.first() + mastA),
+        transform.position(b, ground.last() + mastB),
     )
 }
 
 /** The analyzed antennas, in the same vertical transform as the ground; coincident endpoints need no model. */
-internal fun linkMeshData(profile: LinkProfile): TerrainMeshData? {
+internal fun linkMeshData(link: PlacedLink): TerrainMeshData? {
     val acc = MeshAccumulator()
-    acc.link(profile)
+    acc.link(link)
     return acc.build().takeIf { it.vertexCount > 0 }
 }
 
-internal fun MeshAccumulator.link(profile: LinkProfile) {
-    val from = profile.from
-    val to = profile.to
+internal fun MeshAccumulator.link(link: PlacedLink) {
+    val profile = link.profile
+    val from = link.from
+    val to = link.to
     val acc = this
     val samples = profile.samples
     fun at(t: Float) = Vec3(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t, from.z + (to.z - from.z) * t)
@@ -168,9 +106,9 @@ internal fun MeshAccumulator.link(profile: LinkProfile) {
 }
 
 /** A relay that is only being considered: where it would stand, and what each node would make of it. */
-internal class RelayPlan(val foot: Vec3, val top: Vec3, val links: List<Pair<NodeMarker, LinkProfile>>) {
+internal class RelayPlan(val foot: Vec3, val top: Vec3, val links: List<Pair<NodeMarker, PlacedLink>>) {
     val seen: Int
-        get() = links.count { it.second.verdict == LinkVerdict.Clear || it.second.verdict == LinkVerdict.Marginal }
+        get() = links.count { it.second.profile.verdict in SEEN }
 }
 
 /**
@@ -188,7 +126,7 @@ internal fun relayPlan(
     val foot = geometry.surfacePosition(at)
     val top = geometry.transform.position(at, geometry.transform.altitude(foot.y) + mastMeters)
     val links = markers.map {
-        it to linkProfile(geometry, LinkEnd(at, mastMeters), LinkEnd(it.node.coordinate, mastOf(it)), frequencyMHz)
+        it to placedLink(geometry, LinkEnd(at, mastMeters), LinkEnd(it.node.coordinate, mastOf(it)), frequencyMHz)
     }
     return RelayPlan(foot, top, links)
 }
@@ -199,7 +137,7 @@ internal fun relayMeshData(plan: RelayPlan): TerrainMeshData {
     val white = Rgb(RELAY_RED, RELAY_GREEN, 1f)
     acc.rod(plan.foot, plan.top, RELAY_HALF, white)
     acc.sphere(plan.top.x, plan.top.y, plan.top.z, RELAY_HALF * RELAY_TOP_SCALE, white)
-    for ((_, profile) in plan.links) acc.link(profile)
+    for ((_, link) in plan.links) acc.link(link)
     return acc.build()
 }
 
@@ -228,14 +166,12 @@ private fun SpatialTerrainGeometry.covers(at: LatLon): Boolean {
         covered[bottom * columns + right]
 }
 
-/** The share of the first zone a link should keep free. */
-private const val CLEAR_FRACTION = 0.6
-private const val SPEED_OF_LIGHT = 299_792_458.0
+/** A relay reaches a node it can see, with the Fresnel zone free or not. */
+private val SEEN = setOf(LinkVerdict.Clear, LinkVerdict.Marginal)
 
 private const val PROFILE_SAMPLES = 96
 private const val LINK_HALF = 0.0022f
 private const val RELAY_HALF = 0.003f
-private const val HZ_PER_MHZ = 1e6
 private const val RELAY_RED = 0.96f
 private const val RELAY_GREEN = 0.97f
 private const val RELAY_TOP_SCALE = 2.4f
@@ -251,6 +187,3 @@ private const val BLOCKED_BLUE = 0.28f
 private const val UNKNOWN_RED = 0.65f
 private const val UNKNOWN_GREEN = 0.68f
 private const val UNKNOWN_BLUE = 0.72f
-
-/** One end of a link: where it is and how high its antenna stands above the ground, in meters. */
-internal data class LinkEnd(val coordinate: LatLon, val mastMeters: Double)
