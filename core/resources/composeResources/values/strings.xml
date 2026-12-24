@@ -2864,7 +2864,13 @@
     <string name="xr_showcase_surfaces_denied">Without room access the showcase brings its own tables and wall.</string>
     <string name="xr_showcase_title">Meshtastic Hardware Showcase</string>
     <string name="xr_table_anchor_desk">On desk</string>
-    <string name="xr_table_coverage_chip">My coverage</string>
+    <string name="xr_table_coverage_all">All estimates</string>
+    <string name="xr_table_coverage_chip">Coverage</string>
+    <string name="xr_table_coverage_light">Light</string>
+    <string name="xr_table_coverage_medium">Medium</string>
+    <string name="xr_table_coverage_off">Off</string>
+    <string name="xr_table_coverage_selected">Selected node</string>
+    <string name="xr_table_coverage_strong">Strong</string>
     <string name="xr_table_download_done">Area downloaded</string>
     <string name="xr_table_download_failed">Download failed, retry</string>
     <string name="xr_table_download_offer">Download this area</string>

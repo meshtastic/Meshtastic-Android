@@ -391,6 +391,20 @@ interface SpatialAnchorPrefs {
     fun setTableAnchor(record: SpatialAnchorRecord?)
 }
 
+/**
+ * How the XR terrain table drapes Site Planner coverage, kept between sessions as the stored keys of the map's coverage
+ * mode and opacity. A key is null until its choice is first made.
+ */
+interface SpatialCoveragePrefs {
+    val mode: StateFlow<String?>
+
+    val opacity: StateFlow<String?>
+
+    fun setMode(key: String)
+
+    fun setOpacity(key: String)
+}
+
 /** Reactive interface for map consent. */
 interface MapConsentPrefs {
     fun shouldReportLocation(nodeNum: Int?): StateFlow<Boolean>

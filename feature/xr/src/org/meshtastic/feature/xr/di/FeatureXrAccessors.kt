@@ -27,6 +27,7 @@ import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.core.repository.SpatialAnchorPrefs
+import org.meshtastic.core.repository.SpatialCoveragePrefs
 import org.meshtastic.feature.xr.CinemaBoardsSource
 import org.meshtastic.feature.xr.CinemaModelStand
 import org.meshtastic.feature.xr.CinemaOrbitChoice
@@ -44,6 +45,7 @@ import org.meshtastic.feature.xr.XrSpace
 @ContributesTo(AppScope::class)
 interface FeatureXrAccessors {
     val spatialAnchorPrefs: SpatialAnchorPrefs
+    val spatialCoveragePrefs: SpatialCoveragePrefs
     val dispatchers: CoroutineDispatchers
     val applicationScope: ApplicationCoroutineScope
     val tableTrafficSource: TableTrafficSource

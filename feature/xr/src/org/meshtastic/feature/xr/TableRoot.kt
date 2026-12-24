@@ -310,7 +310,8 @@ private fun rememberTableInput(
             }
         }
     val control = remember(zoom) { TableZoomBridge(zoom) { latest } }
-    return TableInput(nodes, control, taps, pointers, cards, station)
+    val selection = remember { TableSelection() }
+    return TableInput(nodes, control, taps, pointers, cards, station, selection)
 }
 
 @Composable

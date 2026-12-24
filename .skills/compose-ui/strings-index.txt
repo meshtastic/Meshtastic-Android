@@ -2762,7 +2762,13 @@ xr_showcase_standing
 xr_showcase_surfaces_denied
 xr_showcase_title
 xr_table_anchor_desk
+xr_table_coverage_all
 xr_table_coverage_chip
+xr_table_coverage_light
+xr_table_coverage_medium
+xr_table_coverage_off
+xr_table_coverage_selected
+xr_table_coverage_strong
 xr_table_download_done
 xr_table_download_failed
 xr_table_download_offer

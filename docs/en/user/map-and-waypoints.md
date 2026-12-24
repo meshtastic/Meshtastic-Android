@@ -103,7 +103,7 @@ The control panel also has:
 
 - **On desk** — sets the table on a real desk within 3 m, where it returns the next time you open it.
 - **Download this area** — downloads the offline region that supplies buildings and place names. It goes away once a downloaded region covers the table.
-- **My coverage** — lays your connected node's newest saved [Site Planner](#site-planner) estimate over the ground.
+- **Coverage** — lays saved [Site Planner](#site-planner) estimates over the ground, and appears once one is saved. **Selected node** shows the estimates of the node whose card is open, or your connected node's with no card open; **All estimates** shows every estimate that reaches the table; **Off** hides them. **Light**, **Medium** and **Strong** set how see-through they are. An estimate hidden in the 2D map's layers is hidden here too, and the choices are kept between sessions.
 - **Rain radar** — shows NOAA radar over the contiguous United States, refreshed every five minutes. It appears only when the headset's region setting is the United States.
 - **Bearings** and **Room markers** — mark each node's direction from your node, on the table's rim or out in the room. Room markers point the right way only after you turn the table to match north.
 - **Scan QR codes in view** — watches for a channel or connect code in the room and offers to join or connect.

@@ -35,6 +35,7 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.xr_table_radar_chip
 import org.meshtastic.feature.map.terrain.spatial.RadarRaster
 import org.meshtastic.feature.map.terrain.spatial.SpatialCoverageEstimate
+import org.meshtastic.feature.map.terrain.spatial.SpatialCoverageFile
 import org.meshtastic.feature.map.terrain.spatial.SpatialFrame
 import org.meshtastic.feature.map.terrain.spatial.SpatialRainClouds
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
@@ -53,8 +54,11 @@ interface TableWeatherSource {
     /** The radar over [frame], again every refresh period, for as long as it is collected. */
     fun radar(frame: SpatialFrame): Flow<RadarRaster?>
 
-    /** The newest saved coverage estimate for [nodeNum], or null with none. */
-    fun coverage(nodeNum: Int): Flow<SpatialCoverageEstimate?>
+    /** Every saved coverage estimate, hidden ones too, as it is saved, shown, hidden or removed. */
+    val coverageFiles: Flow<List<SpatialCoverageFile>>
+
+    /** The estimate [file] holds, or null when it cannot be read. */
+    suspend fun coverageEstimate(file: SpatialCoverageFile): SpatialCoverageEstimate?
 }
 
 /** Where the app hands the table its [TableWeatherSource]; empty in a build without one. */

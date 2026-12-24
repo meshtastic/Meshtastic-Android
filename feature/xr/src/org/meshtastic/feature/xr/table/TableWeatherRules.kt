@@ -33,8 +33,12 @@ object TableWeatherRules {
             SpatialWeatherRadar.shouldFetch(on, offered, online, LatLon(it.centerLatitude, it.centerLongitude))
         }
 
-    /** The node whose coverage the table drapes: the connected radio's, as its stored node number. */
-    fun coverageNode(nodes: List<SpatialNodeSnapshot>): Int? = nodes.firstOrNull { it.isConnectedRadio }?.id?.toInt()
+    /**
+     * The node whose coverage the table drapes in Selected mode, as its stored node number: the node whose card is
+     * open, [picked], else the connected radio.
+     */
+    fun coverageNode(picked: Long?, nodes: List<SpatialNodeSnapshot>): Int? =
+        (picked ?: nodes.firstOrNull { it.isConnectedRadio }?.id)?.toInt()
 }
 
 /** Draws radar cells smooth: bilinear over premultiplied color, the padding read only at the edge. */
