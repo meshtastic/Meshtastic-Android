@@ -8,21 +8,7 @@ See [GitHub Releases](https://github.com/meshtastic/Meshtastic-Android/releases)
 <!-- UNRELEASED_START -->
 ## [Unreleased]
 
-### Internal (v2.8.6-internal.11)
-Changes since [`v2.8.6-closed.3`](https://github.com/meshtastic/Meshtastic-Android/releases/tag/v2.8.6-closed.3):
-
-#### 🛠️ Fixes
-* fix(android): refresh the licenses lists for navigationevent 1.2.0 by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8798
-* fix(settings): scroll the channel and profile dialogs by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8801
-
-### Closed Beta (v2.8.6-closed.3)
-Changes since [`v2.8.6-open.1`](https://github.com/meshtastic/Meshtastic-Android/releases/tag/v2.8.6-open.1):
-
-#### 🛠️ Fixes
-* fix(tak): send messages to TAK clients in order by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8790
-* fix(ui): stop a back swipe over an open menu from crashing by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8796
-
-### Open Beta (v2.8.6-open.1)
+### Open Beta (v2.8.6-open.2)
 Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releases/tag/v2.8.5):
 
 #### 🏗️ Features
@@ -163,6 +149,10 @@ Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releas
 * fix(web): save packets faster on slow or busy computers by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8775
 * fix(xr): let taps through on the AR terrain table by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8787
 * fix(node): show the device model as soon as it is ready by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8788
+* fix(tak): send messages to TAK clients in order by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8790
+* fix(ui): stop a back swipe over an open menu from crashing by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8796
+* fix(android): refresh the licenses lists for navigationevent 1.2.0 by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8798
+* fix(settings): scroll the channel and profile dialogs by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8801
 #### 📝 Other Changes
 * refactor(display): use the SDK display image in the mirror by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8312
 * refactor: drop the config handler, session status and TXT byte copies by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8313
