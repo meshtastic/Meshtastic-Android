@@ -8,7 +8,7 @@ See [GitHub Releases](https://github.com/meshtastic/Meshtastic-Android/releases)
 <!-- UNRELEASED_START -->
 ## [Unreleased]
 
-### Internal (v2.8.6-internal.8)
+### Internal (v2.8.6-internal.9)
 Changes since [`v2.8.6-closed.1`](https://github.com/meshtastic/Meshtastic-Android/releases/tag/v2.8.6-closed.1):
 
 #### 🏗️ Features
@@ -20,6 +20,8 @@ Changes since [`v2.8.6-closed.1`](https://github.com/meshtastic/Meshtastic-Andro
 * fix(web): keep Safari 27.2 from drawing a blank page by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8766
 * fix(xr): remove the glasses status readout by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8771
 * fix(web): save packets faster on slow or busy computers by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8775
+* fix(xr): let taps through on the AR terrain table by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8787
+* fix(node): show the device model as soon as it is ready by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8788
 #### 📝 Other Changes
 * chore: clean up what the Gradle build left behind by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8773
 
