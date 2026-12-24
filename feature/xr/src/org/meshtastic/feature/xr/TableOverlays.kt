@@ -48,11 +48,12 @@ internal val tableOverlays: List<TableOverlay> =
         TablePhotorealOverlay,
         PassthroughQrOverlay,
         TableBearingMarkers,
+        TableStation,
     )
 
 /**
  * What the table tells overlays that take input: the [nodes] on it, its [zoom], [taps] resolved to the ground, each
- * hand's [pointers], and the [cards] the shell hands the node card.
+ * hand's [pointers], the [cards] the shell hands the node card, and whether the room is the space [station].
  */
 internal class TableInput(
     val nodes: List<SpatialNodeSnapshot>,
@@ -60,6 +61,7 @@ internal class TableInput(
     val taps: Flow<LatLon>,
     val pointers: Flow<TablePointer>,
     val cards: TableCardSource?,
+    val station: Boolean = false,
 )
 
 /** The table's zoom as overlays may drive it: the [zoom] shown over the full circle of [fullRadiusMeters]. */

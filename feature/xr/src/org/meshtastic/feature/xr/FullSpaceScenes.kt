@@ -85,5 +85,6 @@ private fun TerrainMapScene(inputs: SpatialShellInputs, state: FullSpaceState) {
         focusPoint = rooftop,
         onFocusPoint = { rooftopFeed.focus.value = null },
         host = state.screenPanel,
+        station = state.room?.let { cinemaRoomKind(it.name) } == CinemaRoomKind.SPACE_STATION,
     )
 }
