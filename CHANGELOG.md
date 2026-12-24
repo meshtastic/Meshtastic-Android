@@ -8,24 +8,7 @@ See [GitHub Releases](https://github.com/meshtastic/Meshtastic-Android/releases)
 <!-- UNRELEASED_START -->
 ## [Unreleased]
 
-### Internal (v2.8.6-internal.9)
-Changes since [`v2.8.6-closed.1`](https://github.com/meshtastic/Meshtastic-Android/releases/tag/v2.8.6-closed.1):
-
-#### 🏗️ Features
-* feat(map): put both AR views behind one map button by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8783
-#### 🖥️ Desktop
-* fix(desktop): make installed apps start and draw maps, and fix the store pipeline by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8765
-* fix(desktop): leave unpacked .kar files out of the Flatpak sources by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8778
-#### 🛠️ Fixes
-* fix(web): keep Safari 27.2 from drawing a blank page by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8766
-* fix(xr): remove the glasses status readout by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8771
-* fix(web): save packets faster on slow or busy computers by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8775
-* fix(xr): let taps through on the AR terrain table by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8787
-* fix(node): show the device model as soon as it is ready by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8788
-#### 📝 Other Changes
-* chore: clean up what the Gradle build left behind by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8773
-
-### Closed Beta (v2.8.6-closed.1)
+### Closed Beta (v2.8.6-closed.2)
 Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releases/tag/v2.8.5):
 
 #### 🏗️ Features
@@ -104,6 +87,7 @@ Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releas
 * feat(takserver): add local Marti HTTPS API for Android and desktop by @kd2var in https://github.com/meshtastic/Meshtastic-Android/pull/8715
 * perf(models): bundle lighter Chirpy and banana models by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8756
 * feat(xr): read cinema rooms from the newest release by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8758
+* feat(map): put both AR views behind one map button by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8783
 #### 🖥️ Desktop
 * fix(desktop): visible scrollbars on node details, settings and lists by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8317
 * refactor(di): read composable dependencies through ViewModels by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8379
@@ -117,6 +101,8 @@ Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releas
 * refactor: one copy of each shared feature rule by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8651
 * refactor(core): collapse duplicate expect/actuals into shared code by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8652
 * refactor(map): one KML importer, terrain planner and geodesy for every map by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8696
+* fix(desktop): make installed apps start and draw maps, and fix the store pipeline by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8765
+* fix(desktop): leave unpacked .kar files out of the Flatpak sources by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8778
 #### 🛠️ Fixes
 * fix(messaging): put channel-encrypted replies in same dm as pki by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8241
 * fix(service): blink the send light for every outbound packet by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8314
@@ -158,6 +144,11 @@ Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releas
 * fix(messaging): open a chat with the first unread message in view by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8754
 * fix(messaging): keep messages in the order they arrive by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8755
 * fix(widget): stop the Telemetry widget freezing the app on a long log by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8761
+* fix(web): keep Safari 27.2 from drawing a blank page by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8766
+* fix(xr): remove the glasses status readout by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8771
+* fix(web): save packets faster on slow or busy computers by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8775
+* fix(xr): let taps through on the AR terrain table by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8787
+* fix(node): show the device model as soon as it is ready by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8788
 #### 📝 Other Changes
 * refactor(display): use the SDK display image in the mirror by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8312
 * refactor: drop the config handler, session status and TXT byte copies by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8313
@@ -211,6 +202,7 @@ Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releas
 * refactor(appfunctions): add AppFunctionManager seam and sync-path tests by @RanjithRagavan in https://github.com/meshtastic/Meshtastic-Android/pull/8589
 * refactor(xr): split the shell and the terrain table by responsibility by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8689
 * refactor(xr): module boundaries, injected feeds and named constants by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8725
+* chore: clean up what the Gradle build left behind by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8773
 
 ## New Contributors
 * @joroses made their first contribution in https://github.com/meshtastic/Meshtastic-Android/pull/8398
