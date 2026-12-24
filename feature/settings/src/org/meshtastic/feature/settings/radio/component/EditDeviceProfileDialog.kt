@@ -19,6 +19,8 @@ package org.meshtastic.feature.settings.radio.component
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
@@ -119,7 +121,7 @@ fun EditDeviceProfileDialog(
         },
         modifier = modifier,
         text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 HorizontalDivider()
                 ProfileField.entries.forEach { field ->
                     val isAvailable =
