@@ -8,7 +8,12 @@ See [GitHub Releases](https://github.com/meshtastic/Meshtastic-Android/releases)
 <!-- UNRELEASED_START -->
 ## [Unreleased]
 
-### Closed Beta (v2.8.6-closed.2)
+### Unreleased (not yet in any build)
+
+#### 🛠️ Fixes
+* fix(tak): send messages to TAK clients in order by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8790
+
+### Open Beta (v2.8.6-open.1)
 Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releases/tag/v2.8.5):
 
 #### 🏗️ Features
