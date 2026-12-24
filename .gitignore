@@ -54,8 +54,9 @@ firebase-debug.log
 .agent_plans/
 .agent_refs/
 .agent_artifacts/
-# Firebase Studio / Antigravity auto-provisioned skills — not used by this project
-.agents/
+# Firebase Studio / Antigravity provision skills here; only our link to .claude/skills is tracked
+.agents/*
+!.agents/skills
 
 # JVM crash dumps (desktopApp test runs) — regenerable, and untracked paths leak into public Build Scans
 hs_err_pid*.log

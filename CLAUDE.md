@@ -27,14 +27,7 @@ The build is the Kotlin Toolchain: `./kotlin` (no Gradle script, no `./gradlew`)
 ```
 No secrets step is needed: both Android apps build with no secrets file. `secrets.properties` overrides the Datadog tokens in `secrets.defaults.properties` for the google app only. The Maps key lives in the committed generated manifest: for real tiles in a local google build, replace `DEFAULT_API_KEY` in `apps/android-google/src/AndroidManifest.xml` and don't commit it. `local.properties` is not read for secrets.
 
-**Baseline verification: run before every push** (CI has failed on skipped local checks):
-```bash
-./kotlin do lintFormat
-./kotlin check detekt lint
-./kotlin build -p jvm -p android
-./kotlin test -p jvm -p android
-```
-`./kotlin check` with no names also runs the tests, so name the checks you want. The web target is a separate pass: for a change to `webApp` or a module that targets `wasmJs`, also run `./kotlin test -p wasmJs` and `./kotlin build -m webApp` (`webApp/README.md`). After adding string resources, run `python3 scripts/sort-strings.py`. Change-type matrix and CI architecture: `.skills/testing-ci/SKILL.md`.
+The baseline to run before a push is in `AGENTS.md` (Baseline and Web Verification). `./kotlin check` with no names also runs the tests, so name the checks you want. Change-type matrix and CI architecture: `.skills/testing-ci/SKILL.md`.
 
 **Single module or app:**
 ```bash
