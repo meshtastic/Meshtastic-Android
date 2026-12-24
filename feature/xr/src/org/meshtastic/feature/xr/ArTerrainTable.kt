@@ -24,7 +24,6 @@ import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -47,7 +46,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -68,6 +66,7 @@ import org.meshtastic.core.resources.xr_terrain_empty
 import org.meshtastic.core.resources.xr_terrain_flat
 import org.meshtastic.core.resources.xr_terrain_loading
 import org.meshtastic.core.resources.xr_terrain_unavailable
+import org.meshtastic.core.ui.component.TouchBlockingBox
 import org.meshtastic.core.ui.icon.Close
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.feature.map.terrain.RegionTerrain
@@ -123,14 +122,7 @@ fun ArTerrainTable(
     val layer = imagery.firstOrNull()
     val layers = TerrainLayers(layer, buildings, contourUnits, buildings?.places)
     val built by rememberTableBuild(nodes, waypoints, layers, route, meshLinks, buildDispatcher, terrainRegions)
-    Box(
-        modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) {
-            // Own the whole overlay, including when there is no AR view to handle the gesture.
-            awaitPointerEventScope {
-                while (true) awaitPointerEvent().changes.forEach { it.consume() }
-            }
-        },
-    ) {
+    TouchBlockingBox(modifier.fillMaxSize().background(Color.Black)) {
         val ready = built as? TableBuild.Ready
         if (cameraGranted && ready != null && !arFailed) {
             TableScene(
