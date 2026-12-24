@@ -55,6 +55,7 @@ import org.meshtastic.feature.xr.SceneUnderstandingGrant
 import org.meshtastic.feature.xr.createMesh
 import org.meshtastic.feature.xr.destroy
 import org.meshtastic.feature.xr.di.rememberXrAccessors
+import org.meshtastic.feature.xr.rememberReduceMotion
 import org.meshtastic.feature.xr.scene.releaseEntity
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
@@ -173,8 +174,9 @@ internal fun ShowcaseRackPanel(
         }
     val pose = room.anchors.poses.getValue(ShowcaseAnchor.WALL_RACK)
     val glow = rememberRackGlow(nodes)
+    val reduceMotion = rememberReduceMotion()
     ShowcasePanel(session, room.root, "showcase rack", pose, RACK_SIZE) {
-        ShowcaseRackFace(layout.grid, cells, page, layout.rackPageCount, glow) { num ->
+        ShowcaseRackFace(layout.grid, cells, page, layout.rackPageCount, glow, reduceMotion) { num ->
             choices.model = null
             choices.node = byNum[num]?.id
         }

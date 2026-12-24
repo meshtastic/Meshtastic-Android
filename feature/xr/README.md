@@ -4,7 +4,7 @@
 
 The `:feature:xr` module holds the Android XR support on Jetpack XR (`androidx.xr.compose`, `scenecore`, `runtime`).
 
-- `SpatialShell` wraps `MainScreen`. In Home Space it draws the app as is, plus a button at the bottom start of the window that enters Full Space. In Full Space it keeps the app as the main panel at its Home Space size and adds an orbiter below it with a button to go back, one for the terrain map, and, where the system allows it, one that steps passthrough from the system's choice to dimmed to hidden. A cinema room shows only in Full Space; Home Space returns the system environment and keeps the loaded rooms. In a room with a screen anchor the main panel is resized to 1500 dp wide with the anchor's aspect and scaled onto the anchor, so the app's dialogs and sheets open over it, with the orbiter's buttons on a strip under it; docked panels stand on an arc right of the screen. Entering Full Space asks for `android.permission.HEAD_TRACKING` so the room stands under the head.
+- `SpatialShell` wraps `MainScreen`. In Home Space it draws the app as is, plus a button at the bottom start of the window that enters Full Space. In Full Space it keeps the app as the main panel at its Home Space size and adds an orbiter below it with a button to go back, one for the terrain map, and, where the system allows it, one that steps passthrough from the system's choice to dimmed to hidden. A cinema room shows only in Full Space; Home Space returns the system environment and keeps the loaded rooms. In a room with a screen anchor the main panel is resized to 1500 dp wide with the anchor's aspect and scaled onto the anchor, so the app's dialogs and sheets open over it, with the orbiter's buttons on a strip under it; docked panels stand on an arc right of the screen. Choosing a room asks for `android.permission.HEAD_TRACKING` so the room stands under the head.
 - The orbiter's sofa button opens `CinemaRoomPicker`: the rooms on disk joined with those in `:core:cinema-catalog`'s manifest (`cinemaPickerRows`), which it reads each time it opens. An installed room opens on a tap; the others offer their download, and one that is not shown can be updated or deleted. With no manifest it lists the rooms on disk alone. The catalog writes to `CinemaRoomFiles.dir`, where `InstalledRooms` lists from.
 - Off XR, `SpatialShell` provides `LocalOpenDeskTable` when ARCore supports the device, and the Google map's toolbar uses it to open the same terrain table on the camera ([View on your desk](#view-on-your-desk-google-flavor)). Everything spatial is gated on `LocalSpatialCapabilities` and `LocalSession`.
 
@@ -28,11 +28,11 @@ The orbiter's map button shows the mesh's ground as a turning table in front of 
 
 ## Palm status card
 
-`PalmStatusCard` shows the connected radio's name, link, battery and the unread total on a small panel over an upturned palm, from the `PALM` joint of `androidx.xr.arcore`'s `Hand`. `SpatialShell` does not call it yet. The google app declares `android.permission.HAND_TRACKING` and the hand-tracking input feature as not required.
+`PalmStatusCard` shows the connected radio's name, link, battery and the unread total on a small panel over an upturned palm, from the `PALM` joint of `androidx.xr.arcore`'s `Hand`. Full Space shows it through `FullSpacePalmCard`. The google app declares `android.permission.HAND_TRACKING` and the hand-tracking input feature as not required.
 
 - `PalmPose` decides when the card shows: a hidden card needs the palm within 35 degrees of up and within 70 degrees of the eyes, and a shown one stays to 50 and 85. The palm's normal is the joint's -Y.
 - The card floats 10 cm above the palm, turned and tipped to the eyes. The eyes come from `ArDevice` when the session tracks the device, and otherwise are taken to be 35 cm up and 35 cm back along the forearm.
-- It asks for hand tracking once per install and draws nothing while that is refused. `HandTrackingNotice`, given the same `rememberHandTrackingPermission()`, then says why and asks again, through the app's settings once the system stops prompting. It uses the head only when the session already tracks it.
+- It draws nothing without hand tracking and never asks for it unprompted. `HandTrackingNotice`, given the same `rememberHandTrackingPermission()`, sits in the Full Space controls until it is granted: it says why and asks, through the app's settings once the system stops prompting. It uses the head only when the session already tracks it.
 - The secondary hand is tried first, then the primary.
 
 ## Wall boards

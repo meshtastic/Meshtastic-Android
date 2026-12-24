@@ -94,7 +94,7 @@ internal fun ShowcasePose.toPose(): Pose = Pose(
 
 /**
  * One rack page: [cells] maps each cell on the page to its node's color, already lit or dimmed, and [glow] haloes the
- * nodes just heard. Tapping a cell picks the node in it.
+ * nodes just heard; with [reduceMotion] a halo fades without swelling. Tapping a cell picks the node in it.
  */
 @Composable
 internal fun ShowcaseRackFace(
@@ -103,6 +103,7 @@ internal fun ShowcaseRackFace(
     page: Int,
     pageCount: Int,
     glow: Map<Int, Float>,
+    reduceMotion: Boolean,
     onPick: (Int) -> Unit,
 ) {
     val description = stringResource(Res.string.xr_showcase_rack_description, page + 1, pageCount, cells.size)
@@ -114,7 +115,7 @@ internal fun ShowcaseRackFace(
             val x = perMeter * (center.x + ShowcaseRoomGeometry.RACK_WIDTH / 2)
             val y = perMeter * (ShowcaseRoomGeometry.RACK_HEIGHT / 2 - center.y)
             glow[node.num]?.let { boost ->
-                val halo = side * NodeActivityGlow.scale(boost) * HALO_SHARE
+                val halo = side * (if (reduceMotion) 1f else NodeActivityGlow.scale(boost)) * HALO_SHARE
                 Box(
                     Modifier.offset(x - halo / 2, y - halo / 2)
                         .size(halo)
