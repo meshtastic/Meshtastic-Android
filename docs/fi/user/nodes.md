@@ -116,7 +116,7 @@ Radioluettelosta voit:
   - **Mute notifications** or **Unmute**, shown only once your own node has reported firmware 2.7.18 or newer
   - **Trace Route**, which reads **Trace Route in** _N_ **s** and stays disabled for 30 seconds after any traceroute request
   - **Open Compass**, for a node with a position
-  - **Open mesh view**, for a node with a position on a phone that supports the [AR mesh view](map-and-waypoints#ar-mesh-view)
+  - **Find with camera**, for a node with a position on a phone that supports the [AR mesh view](map-and-waypoints#ar-mesh-view)
   - **Ignore** or **Remove from ignored**
   - **Remove**
 

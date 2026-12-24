@@ -1403,12 +1403,10 @@
     <string name="mesh_hud_inside_geofence">%1$s の内側</string>
     <string name="mesh_hud_inside_unnamed_geofence">ジオフェンスの内側</string>
     <string name="mesh_hud_joined">%1$s · %2$s</string>
-    <string name="mesh_hud_location_rationale">メッシュビューは、あなたの位置を使って周囲にノードを配置します。</string>
     <string name="mesh_hud_more">+%1$d</string>
     <string name="mesh_hud_nearby">近く</string>
     <string name="mesh_hud_no_nodes">位置情報のあるノードがありません</string>
     <string name="mesh_hud_on_target">目標の方向です</string>
-    <string name="mesh_hud_open">メッシュビューを開く</string>
     <string name="mesh_hud_open_node">ノードを開く</string>
     <string name="mesh_hud_open_waypoint">ウェイポイントを開く</string>
     <string name="mesh_hud_own_accuracy">現在地 ± %1$s</string>
@@ -2659,7 +2657,6 @@
     <string name="xr_terrain_layer_elevation">標高</string>
     <string name="xr_terrain_loading">地形を作成しています…</string>
     <string name="xr_terrain_map">3D マップ</string>
-    <string name="xr_terrain_on_desk">机の上に表示</string>
     <string name="xr_terrain_unavailable">地形を読み込めませんでした。接続を確認して、もう一度お試しください。</string>
     <string name="xr_terrain_zoom">ズーム</string>
     <string name="you">あなた</string>

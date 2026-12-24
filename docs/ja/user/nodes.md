@@ -113,7 +113,7 @@ aliases:
   - 「**通知をミュート**」または「**ミュート解除**」：自分のノードがファームウェア 2.7.18 以降を報告している場合にのみ表示されます
   - 「**ルート追跡**」：ルート追跡の要求の後 30 秒間は使えず、「**N 秒後にルート追跡できます**」と表示されます
   - 「**コンパスを開く**」：位置情報のあるノードの場合
-  - 「**メッシュビューを開く**」：位置情報のあるノードで、スマートフォンが [AR メッシュビュー](map-and-waypoints#ar-mesh-view)に対応している場合
+  - **Find with camera**, for a node with a position on a phone that supports the [AR mesh view](map-and-waypoints#ar-mesh-view)
   - 「**無視**」または「**無視リストから削除**」
   - 「**削除**」
 

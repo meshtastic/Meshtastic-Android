@@ -1478,12 +1478,10 @@
     <string name="mesh_hud_inside_geofence">Усередині %1$s</string>
     <string name="mesh_hud_inside_unnamed_geofence">Усередині геозони</string>
     <string name="mesh_hud_joined">%1$s · %2$s</string>
-    <string name="mesh_hud_location_rationale">Перегляд mesh-мережі використовує ваше розташування, щоб показати вузли навколо вас.</string>
     <string name="mesh_hud_more">+%1$d</string>
     <string name="mesh_hud_nearby">Поблизу</string>
     <string name="mesh_hud_no_nodes">Немає вузлів із координатами</string>
     <string name="mesh_hud_on_target">На цілі</string>
-    <string name="mesh_hud_open">Відкрити перегляд mesh-мережі</string>
     <string name="mesh_hud_open_node">Відкрити вузол</string>
     <string name="mesh_hud_open_waypoint">Відкрити дорожню точку</string>
     <string name="mesh_hud_own_accuracy">Ви ± %1$s</string>
@@ -2907,7 +2905,6 @@
     <string name="xr_terrain_links">Звʼязки</string>
     <string name="xr_terrain_loading">Побудова рельєфу…</string>
     <string name="xr_terrain_map">3D-мапа</string>
-    <string name="xr_terrain_on_desk">Переглянути на столі</string>
     <string name="xr_terrain_places">Місця</string>
     <string name="xr_terrain_unavailable">Не вдалося завантажити рельєф. Перевірте підключення та спробуйте знову.</string>
     <string name="xr_terrain_zoom">Масштаб</string>

@@ -57,7 +57,7 @@ In the web app the map, node maps, tracks, the traceroute map and the discovery 
 
 メッシュビューは、スマートフォンのカメラの映像の上に、ノードとウェイポイントをそれぞれの方向と高さに、距離と位置の経過時間とともに表示します。 It needs a back camera and an orientation sensor, so it appears only on Android phones that have both, on Google Play and FOSS builds alike. デスクトップ版では使えません。開くと、カメラへのアクセスを求め、続いて位置情報を求めます。
 
-マップの上部バーにあるメッシュビューのボタン（「**メッシュビューを開く**」）をタップすると、メッシュ全体を表示します。マップと同じ「**マップを絞り込む**」の設定で絞り込まれます。ノードリストの長押しメニュー、ノードの詳細ページ、そのコンパスのシート、位置の履歴、ルート追跡のマップからも開けます。ノードから開いた場合は、そのノードと、たどってきた軌跡またはルートだけが表示されます。
+Tap the AR button in the map's toolbar to see the whole mesh; if a menu opens, pick **Look around**. The view is filtered by the same **Filter map** settings as the map. The node list's touch & hold menu, a node's detail page, its compass sheet, its position log, and a traceroute map open the view too, as **Find with camera** or **Look around**. ノードから開いた場合は、そのノードと、たどってきた軌跡またはルートだけが表示されます。
 
 - ノードを**タップ**すると詳細ページが、ウェイポイントをタップするとその情報が開きます。
 - ノードやウェイポイントを**長押し**すると、その場所を探せます。どれだけ向きを変えて傾ければよいかが表示され、近づくとスマートフォンが小さく振動し、目標に合うと脈打つように振動します。
@@ -109,7 +109,7 @@ The control panel also has:
 
 ## Terrain table on a phone
 
-On a phone that supports Google Play Services for AR, the Google Play build adds **View on your desk** to the main map's toolbar. It opens the same terrain table over the camera: tap a surface to place it, pinch to resize, and drag to turn.
+On a phone that supports Google Play Services for AR, the AR button in the Google Play build's main map toolbar offers **View on a table**. It opens the same terrain table over the camera: tap a surface to place it, pinch to resize, and drag to turn.
 
 - **Check a link.** Tap two node labels. The link between them is colored stretch by stretch as **Clear**, **Fresnel zone partly blocked** or **No line of sight**, with a side profile above it. Antenna heights and the frequency are estimates, so treat the result as a guide. Waypoints are not link endpoints.
 - **Plan a relay.** Touch & hold the ground to try a relay on a 10 m mast there. A card says how many of the table's nodes it would see; touch & hold elsewhere to move it.
