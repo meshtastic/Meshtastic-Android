@@ -219,24 +219,16 @@ private fun PalmCardPanel(session: Session, status: PalmStatus, onLeaveRoom: (()
                 }
         } finally {
             releaseEntity(panel)
+            // The card is the hands' only reader, so nothing is left to track them for.
+            val stopped = configureHands(session, HandTrackingMode.DISABLED)
+            Logger.i { "Hand tracking off with the palm card: $stopped" }
         }
     }
 }
 
 /** Both hands with hand tracking switched on, the secondary hand first; null where the session refuses it. */
 private fun trackedHands(session: Session, context: Context): List<Hand>? {
-    val wanted = session.config.copy(handTracking = HandTrackingMode.BOTH)
-    val configured =
-        try {
-            session.configure(wanted) is SessionConfigureSuccess
-        } catch (e: SecurityException) {
-            Logger.w(e) { "Hand tracking refused" }
-            false
-        } catch (e: UnsupportedOperationException) {
-            Logger.w(e) { "Hand tracking unsupported" }
-            false
-        }
-    if (!configured) return null
+    if (!configureHands(session, HandTrackingMode.BOTH)) return null
     val left = Hand.left(session)
     val right = Hand.right(session)
     return if (Hand.getPrimaryHandSide(context.contentResolver) == HandSide.LEFT) {
@@ -244,6 +236,20 @@ private fun trackedHands(session: Session, context: Context): List<Hand>? {
     } else {
         listOf(left, right)
     }
+}
+
+/** Sets hand tracking to [mode] on the session's config as it is now; false where the session refuses or has ended. */
+private fun configureHands(session: Session, mode: HandTrackingMode): Boolean = try {
+    session.configure(session.config.copy(handTracking = mode)) is SessionConfigureSuccess
+} catch (e: SecurityException) {
+    Logger.w(e) { "Hand tracking refused" }
+    false
+} catch (e: IllegalStateException) {
+    Logger.w(e) { "Hand tracking could not be set to $mode" }
+    false
+} catch (e: UnsupportedOperationException) {
+    Logger.w(e) { "Hand tracking unsupported" }
+    false
 }
 
 /**
