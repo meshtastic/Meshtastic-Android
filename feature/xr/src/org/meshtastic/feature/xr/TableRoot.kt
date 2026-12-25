@@ -96,6 +96,7 @@ internal fun SpatialTerrainMap(
     onFocusPoint: () -> Unit = {},
     host: WallScreen? = null,
     station: Boolean = false,
+    frequencyMHz: Double = DEFAULT_TERRAIN_FREQUENCY_MHZ,
 ) {
     // Null until the source says it has some, so the chip is only offered when it does something.
     val buildings by
@@ -146,7 +147,7 @@ internal fun SpatialTerrainMap(
         onGround = { ground = it },
         onStatus = { status = it },
     )
-    val input = rememberTableInput(stage, ground, nodes, zoom, cards, station)
+    val input = rememberTableInput(stage, ground, nodes, zoom, cards, station, LinkSetup(frequencyMHz, contourUnits))
     val overlays = tableOverlays.map { it.parts(input) }
     overlays.forEach { it.entities(stage, ground) }
     NodeEntities(stage, session, ground, nodes, waypoints, lines, motion, buildDispatcher, onLayer = { nodeLayer = it })
@@ -285,6 +286,9 @@ private fun rememberTableZoom(
     return zoom
 }
 
+/** What a line of sight check on the table is given in. */
+private class LinkSetup(val frequencyMHz: Double, val units: ContourUnits)
+
 /** What the overlays are told: taps on the plate resolved to the ground under them, and each hand's pointer. */
 @Composable
 private fun rememberTableInput(
@@ -294,6 +298,7 @@ private fun rememberTableInput(
     zoom: TableZoom,
     cards: TableCardSource?,
     station: Boolean,
+    link: LinkSetup,
 ): TableInput {
     val shown by rememberUpdatedState(ground)
     val latest by rememberUpdatedState(nodes)
@@ -311,7 +316,7 @@ private fun rememberTableInput(
         }
     val control = remember(zoom) { TableZoomBridge(zoom) { latest } }
     val selection = remember { TableSelection() }
-    return TableInput(nodes, control, taps, pointers, cards, station, selection)
+    return TableInput(nodes, control, taps, pointers, cards, station, selection, link.frequencyMHz, link.units)
 }
 
 @Composable

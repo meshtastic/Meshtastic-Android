@@ -79,7 +79,7 @@ internal object TableNodeCardOverlay : TableOverlay {
             },
             entities = { _, ground ->
                 if (input != null && ground != null) {
-                    TapPicks(input, ground) { input.selection.nodeId = it }
+                    TapPicks(input, ground, input.selection::pick)
                     PinchZoom(input)
                 }
             },
@@ -129,7 +129,7 @@ private fun CardPopups(
     }
 }
 
-/** A tap picks the node under it, as apple's nearest pin does; a tap on open ground closes the card. */
+/** A tap picks the node under it, as apple's nearest pin does; a tap on open ground picks none. */
 @Composable
 private fun TapPicks(input: TableInput, ground: Ground, onPick: (Long?) -> Unit) {
     val pick by rememberUpdatedState(onPick)
@@ -179,7 +179,7 @@ private fun PinchZoom(input: TableInput) {
     }
 }
 
-private val CARD_WIDTH = 420.dp
+internal val CARD_WIDTH = 420.dp
 
 // A tap within this share of the shown circle's radius of a node picks it.
 private const val TAP_REACH_FRACTION = 0.04

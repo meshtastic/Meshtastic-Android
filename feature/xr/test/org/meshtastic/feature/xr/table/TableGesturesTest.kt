@@ -40,6 +40,14 @@ class TableGesturesTest {
     }
 
     @Test
+    fun `a second node completes a line of sight check and any other pick starts over`() {
+        assertEquals(listOf(1L, 2L), nextLinkPicks(listOf(1L), 2L))
+        assertEquals(listOf(3L), nextLinkPicks(listOf(1L, 2L), 3L))
+        // The same node twice is one end, not a link from a node to itself.
+        assertEquals(listOf(1L), nextLinkPicks(listOf(1L), 1L))
+    }
+
+    @Test
     fun `a pinch zooms by the start zoom times its magnification up to the full circle's limit`() {
         assertEquals(3.0, pinchedZoom(start = 1.5, magnification = 2.0, fullRadiusMeters = 4_000.0), 1e-9)
         // A 4 km circle zooms at most to 1 km, a zoom of 4.
