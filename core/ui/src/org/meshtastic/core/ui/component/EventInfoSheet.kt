@@ -174,16 +174,23 @@ private fun EventThemeToggleRow() {
 
 /**
  * Accent-colored header band with the event icon, display name, and theme name ("Agency" for DEF CON 34), closed by a
- * gradient edge of the edition's full [palette]. The band stays a single flat color so the title keeps a predictable
- * contrast ratio; the palette gets its own strip rather than running under the text.
+ * gradient edge of the edition's full [palette]. The band is foil held to the luminance the title needs; the palette at
+ * full strength gets its own strip rather than running under the text.
  */
 @Composable
 private fun EventHeader(edition: EventFirmwareEdition, accent: Color?, palette: List<Color>) {
     val background = accent ?: MaterialTheme.colorScheme.surfaceVariant
     val foreground = accent?.contentColorFor() ?: MaterialTheme.colorScheme.onSurfaceVariant
+    // The foil's contrast limits assume black or white text, which only an accent guarantees.
+    val band =
+        if (accent != null) {
+            Modifier.eventFoil(accent, palette, legibleUnder = foreground)
+        } else {
+            Modifier.background(background)
+        }
     Column(Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth().background(background).padding(24.dp),
+            modifier = Modifier.fillMaxWidth().then(band).padding(24.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
