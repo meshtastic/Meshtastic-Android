@@ -17,9 +17,7 @@
 package org.meshtastic.desktop.map
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.maplibre.spatialk.geojson.Position
@@ -29,8 +27,7 @@ import org.meshtastic.feature.map.component.SitePlannerHost
 import org.meshtastic.feature.map.component.toSitePlannerParams
 import org.meshtastic.feature.map.layers.MapLayersViewModel
 import org.meshtastic.feature.map.maplibre.SitePlannerSession
-import org.meshtastic.feature.map.maplibre.terrain.OfflineTerrainRepository
-import org.meshtastic.feature.map.terrain.RegionTerrain
+import org.meshtastic.feature.map.maplibre.terrain.rememberDownloadedTerrain
 
 /** Runs the Site Planner for the desktop map; the estimate becomes a GeoJSON map layer and the map moves to it. */
 @Composable
@@ -46,11 +43,7 @@ fun DesktopSitePlannerSlot(
     // A deep link names the node to plan for; a toolbar launch plans for whatever we are connected to.
     val subject = session.nodeNum?.let { num -> nodes.firstOrNull { it.num == num } } ?: ourNode
 
-    val terrain = OfflineTerrainRepository.default
-    LaunchedEffect(terrain) { terrain.refresh() }
-    val terrainRegion by terrain.region.collectAsStateWithLifecycle()
-    val offlineTerrain =
-        remember(terrainRegion) { listOfNotNull(terrainRegion?.let { RegionTerrain(terrain.tileStore, it.bounds) }) }
+    val offlineTerrain = rememberDownloadedTerrain()
 
     SitePlannerHost(
         initialParams = subject.toSitePlannerParams(channelSet),

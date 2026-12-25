@@ -16,8 +16,10 @@
  */
 package org.meshtastic.desktop.map
 
+import org.meshtastic.feature.coverage.SharedMapLinkProfile
 import org.meshtastic.feature.map.maplibre.MapLibreMapViewProvider
 import org.meshtastic.feature.map.maplibre.layers.rememberImportedRenderableLayers
+import org.meshtastic.feature.map.maplibre.terrain.rememberDownloadedTerrain
 
 /**
  * The desktop map provider: the shared MapLibre surfaces, the on-device Site Planner, and — through the same
@@ -27,4 +29,5 @@ import org.meshtastic.feature.map.maplibre.layers.rememberImportedRenderableLaye
 internal fun desktopMapViewProvider(): MapLibreMapViewProvider = MapLibreMapViewProvider(
     customLayers = { rememberImportedRenderableLayers() },
     sitePlanner = { session -> DesktopSitePlannerSlot(session) },
+    linkProfile = { onDismiss -> SharedMapLinkProfile(rememberDownloadedTerrain(), onDismiss) },
 )

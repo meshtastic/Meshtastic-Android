@@ -1288,6 +1288,10 @@ map_layer_open_failed
 map_layer_stored_too_large
 map_layer_too_detailed
 map_layer_too_large
+map_line_of_sight
+map_line_of_sight_from
+map_line_of_sight_hint
+map_line_of_sight_to
 map_node_popup_details
 map_offline_banner
 map_offline_create_failed
@@ -1315,6 +1319,7 @@ map_offline_unavailable
 map_overlay_hillshade
 map_overlay_precipitation
 map_overlay_weather_radar
+map_planning_tools
 map_purge_fail
 map_purge_success
 map_render_failed

@@ -122,6 +122,8 @@ class MapLibreMapViewProvider(
      * draw it on this map. See [SitePlannerSession].
      */
     private val sitePlanner: (@Composable (SitePlannerSession) -> Unit)? = null,
+    /** Shows the line of sight sheet until it is dismissed. Null hides the tool: the terrain client is the host's. */
+    private val linkProfile: (@Composable (onDismiss: () -> Unit) -> Unit)? = null,
     /**
      * Extra content for the foot of the layers sheet. Both hosts mount the shared imported-layer manager there — the
      * picker behind its Add button is the platform-specific part, which is why the slot is the host's to fill.
@@ -198,6 +200,7 @@ class MapLibreMapViewProvider(
                 offlineMapsSupported = offlineMapsSupported,
                 onOpenMeshHud = onOpenMeshHud,
                 onSitePlannerClick = sitePlanner?.let { { screen.plannerOpen = true } },
+                onLinkProfileClick = linkProfile?.let { { screen.linkProfileOpen = true } },
             )
 
             ClusterMembersSlot(screen.clusterMembers, navigateToNodeDetails) { screen.clusterMembers = emptyList() }
@@ -209,6 +212,8 @@ class MapLibreMapViewProvider(
                 planner = sitePlanner,
                 onDismiss = { screen.plannerOpen = false },
             )
+
+            if (screen.linkProfileOpen) linkProfile?.invoke { screen.linkProfileOpen = false }
 
             BoxAuthoringSlot(editing = waypoints, mapState = mapState)
 
@@ -296,6 +301,7 @@ private class MapScreenState {
     var infoWaypointId by mutableStateOf<Int?>(null)
     var clusterMembers by mutableStateOf(emptyList<ClusterMember>())
     var plannerOpen by mutableStateOf(false)
+    var linkProfileOpen by mutableStateOf(false)
     var overlays by mutableStateOf(emptyList<MapOverlay>())
 }
 
@@ -411,6 +417,7 @@ private fun BoxScope.MapToolbar(
     offlineMapsSupported: Boolean,
     onOpenMeshHud: (() -> Unit)?,
     onSitePlannerClick: (() -> Unit)?,
+    onLinkProfileClick: (() -> Unit)?,
     filterViewModel: SharedMapViewModel = metroViewModel(),
 ) {
     var filterMenuExpanded by remember { mutableStateOf(false) }
@@ -461,6 +468,7 @@ private fun BoxScope.MapToolbar(
         },
         onOpenMeshHud = onOpenMeshHud,
         onSitePlannerClick = onSitePlannerClick,
+        onLinkProfileClick = onLinkProfileClick,
         isLocationTrackingEnabled = location.following,
         onToggleLocationTracking = location.onToggleFollow,
     )

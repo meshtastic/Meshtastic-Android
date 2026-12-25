@@ -138,6 +138,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.app.map.component.CustomTileProviderManagerSheet
+import org.meshtastic.app.map.component.LinkProfileNodes
+import org.meshtastic.app.map.component.LinkProfileSlot
 import org.meshtastic.app.map.component.MapTypeDropdown
 import org.meshtastic.app.map.component.NodeClusterMarkers
 import org.meshtastic.app.map.component.WaypointMarkers
@@ -734,6 +736,7 @@ fun MapView(
     var showLayersBottomSheet by rememberSaveable { mutableStateOf(false) }
     // Non-null while the Site Planner estimate dialog/runner is open, retaining its node-location source.
     var sitePlannerLaunch by remember { mutableStateOf<SitePlannerLaunch?>(null) }
+    var showLinkProfile by rememberSaveable { mutableStateOf(false) }
 
     val effectiveGoogleMapType = if (currentRasterBasemap != null) MapType.NONE else selectedGoogleMapType
 
@@ -1198,6 +1201,7 @@ fun MapView(
             onSitePlannerClick = {
                 sitePlannerLaunch = SitePlannerLaunch(initialParams = ourNodeInfo.toSitePlannerParams(channelSet))
             },
+            onLinkProfileClick = { showLinkProfile = true },
             isLocationTrackingEnabled = isLocationTrackingEnabled,
             onToggleLocationTracking = {
                 when {
@@ -1308,6 +1312,15 @@ fun MapView(
             }
             mapViewModel.consumeSitePlannerRequest(node.num)
         }
+    }
+    if (showLinkProfile) {
+        val regions by mapViewModel.offlineRegions.collectAsStateWithLifecycle()
+        LinkProfileSlot(
+            link = LinkProfileNodes(allNodes, ourNodeInfo, channelSet),
+            regions = regions,
+            terrainStore = mapViewModel::terrainStoreForRegion,
+            onDismiss = { showLinkProfile = false },
+        )
     }
     sitePlannerLaunch?.let { launch ->
         // Phone GPS: only when permission is already granted; otherwise the field stays manual.

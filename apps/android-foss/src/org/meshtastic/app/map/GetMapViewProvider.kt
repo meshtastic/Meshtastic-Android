@@ -19,9 +19,11 @@ package org.meshtastic.app.map
 import androidx.compose.material3.HorizontalDivider
 import org.meshtastic.app.map.component.SitePlannerSlot
 import org.meshtastic.core.ui.util.MapViewProvider
+import org.meshtastic.feature.coverage.SharedMapLinkProfile
 import org.meshtastic.feature.map.maplibre.MapLibreMapViewProvider
 import org.meshtastic.feature.map.maplibre.component.CustomTileSourcesMenuItem
 import org.meshtastic.feature.map.maplibre.layers.rememberImportedRenderableLayers
+import org.meshtastic.feature.map.maplibre.terrain.rememberDownloadedTerrain
 import org.meshtastic.feature.map.survey.SignalSurveySection
 
 fun getMapViewProvider(): MapViewProvider = MapLibreMapViewProvider(
@@ -34,6 +36,7 @@ fun getMapViewProvider(): MapViewProvider = MapLibreMapViewProvider(
     // MapLibre's offline packs actually download here; on desktop they never do, so the default is off.
     offlineMapsSupported = true,
     sitePlanner = { session -> SitePlannerSlot(session) },
+    linkProfile = { onDismiss -> SharedMapLinkProfile(rememberDownloadedTerrain(), onDismiss) },
     // The survey is Android's alone: desktop and web have no location provider to log against.
     layersSheetExtra = {
         HorizontalDivider()
