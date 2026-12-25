@@ -75,9 +75,10 @@ enum class LogLevel(val code: Char) {
 
 private val KNOWN_LEVEL_CODES = LogLevel.entries.map { it.code }.toSet()
 
-// `logcat -v time` (`MM-DD HH:MM:SS.mmm D/Tag(  123): msg`) and the desktop ring buffer (`D/tag: msg`) both carry
-// the priority before a `/`.
-private val TIME_FORMAT_LEVEL = Regex("(?:^|\\s)([VDIWEFA])/")
+// `logcat -v time` (`MM-DD HH:MM:SS.mmm D/Tag(  123): msg`) and the desktop ring buffer (`D/tag: msg`) carry the
+// priority at the line start, before a `/` — optionally behind the `-v time` timestamp. Anchoring keeps a message's
+// mid-line ` E/`-shaped text from reading as the line's priority.
+private val TIME_FORMAT_LEVEL = Regex("^(?:\\d{2}-\\d{2}\\s+\\d{2}:\\d{2}:\\d{2}\\.\\d{3}\\s+)?([VDIWEFA])/")
 
 // `logcat -v threadtime` (`MM-DD HH:MM:SS.mmm  4321  4321 D Tag: msg`, optionally year-prefixed) has the priority as
 // a standalone letter after the pid and tid columns, no `/`.

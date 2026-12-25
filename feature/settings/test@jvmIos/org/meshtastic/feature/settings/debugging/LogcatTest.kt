@@ -54,6 +54,23 @@ class LogcatTest {
     }
 
     @Test
+    fun `logcatLineLevel ignores a priority-shaped fragment in a continuation line`() {
+        assertNull(logcatLineLevel("    E/Foo: continuation"))
+        assertNull(logcatLineLevel("    I/O error opening socket"))
+    }
+
+    @Test
+    fun `logcatLineLevel reads a header's own priority even when its message names another level`() {
+        assertEquals('E', logcatLineLevel("01-02 03:04:05.679 E/Boom( 123): saw  E/stuff in the pipe"))
+        assertEquals('D', logcatLineLevel("D/tag: message about  I/O"))
+    }
+
+    @Test
+    fun `logcatLineLevel keeps the desktop ring buffer shape`() {
+        assertEquals('D', logcatLineLevel("D/tag: msg"))
+    }
+
+    @Test
     fun `filterLogcat levels work on threadtime captures`() {
         assertEquals(
             listOf(
