@@ -149,9 +149,9 @@ internal fun DpadRing(
         if (enabled) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant
     val pressedColor = MaterialTheme.colorScheme.primaryContainer
 
-    // Left and right are physical on a remote, so the arrows stay where the presses are hit-tested in RTL locales.
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Box(modifier = modifier.size(RING_DIAMETER), contentAlignment = Alignment.Center) {
+    Box(modifier = modifier.size(RING_DIAMETER), contentAlignment = Alignment.Center) {
+        // Left and right are physical on a remote, so the arrows stay where the presses are hit-tested in RTL locales.
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Canvas(
                 modifier =
                 Modifier.size(RING_DIAMETER)
