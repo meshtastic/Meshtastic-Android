@@ -48,8 +48,8 @@ What those two channels point at right now:
 
 | Channel | Currently | Released |
 |---|---|---|
-| **Latest release** | `v2.8.5` | 2026-11-27 |
-| **Open beta** | `v2.8.6-open.3` | 2026-12-25 |
+| **Latest release** | `v2.8.6` | 2026-12-25 |
+| **Open beta** | `v2.8.6-open.2` | 2026-12-24 |
 
 <!-- END GENERATED STATUS -->
 
