@@ -73,6 +73,12 @@ class MessagingScreenshotTests {
         capture("MessagingScreenshotTests/ScreenshotMessageInput", LightDark) { MessageInputPreview() }
 
     @Test
+    fun screenshotMessageInputRtl() =
+        capture("MessagingScreenshotTests/ScreenshotMessageInputRtl", listOf(Variant("Rtl", rtl = true))) {
+            MessageInputPreview()
+        }
+
+    @Test
     fun screenshotRetiredChannelNotice() =
         capture("MessagingScreenshotTests/ScreenshotRetiredChannelNotice", LightDark) { RetiredChannelNoticePreview() }
 

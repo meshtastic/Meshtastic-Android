@@ -24,7 +24,7 @@ import android.net.Uri
 import android.nfc.NdefMessage
 import android.nfc.NfcAdapter
 import android.os.Bundle
-import androidx.activity.compose.ReportDrawnWhen
+import androidx.activity.compose.ReportDrawn
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
@@ -203,15 +203,13 @@ class MainActivity : AppCompatActivity() {
                     AppTheme(dynamicColor = dynamic, darkTheme = dark) {
                         val appIntroCompleted by model.appIntroCompleted.collectAsStateWithLifecycle()
 
-                        // Signal to the system that the initial UI is "fully drawn"
-                        // once we've decided whether to show the intro or the main screen.
-                        ReportDrawnWhen { true }
-
                         // Shows test tags, such as each screen's `screen:` tag, to UI Automator as resource ids.
                         Box(Modifier.semantics { testTagsAsResourceId = true }, propagateMinConstraints = true) {
                             if (appIntroCompleted || launchOptions.skipOnboarding) {
                                 AppSpatialShell { MainScreen() }
                             } else {
+                                // The intro waits on nothing; MainScreen reports for itself.
+                                ReportDrawn()
                                 val introViewModel = metroViewModel<IntroViewModel>()
                                 AppIntroductionScreen(
                                     onDone = { model.onAppIntroCompleted() },
