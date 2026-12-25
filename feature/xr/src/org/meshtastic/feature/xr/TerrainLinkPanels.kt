@@ -41,6 +41,8 @@ import org.meshtastic.core.resources.xr_link_title
 import org.meshtastic.core.resources.xr_link_unknown
 import org.meshtastic.core.resources.xr_relay_details
 import org.meshtastic.core.resources.xr_relay_title
+import org.meshtastic.feature.map.terrain.spatial.LinkProfile
+import org.meshtastic.feature.map.terrain.spatial.LinkVerdict
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -86,7 +88,8 @@ internal object RelayPanel {
     const val WIDTH = 760
 
     fun draw(plan: RelayPlan, mastMeters: Double, frequencyMHz: Double, labels: LinkPanelText): Bitmap {
-        val rows = plan.links.sortedBy { it.second.verdict.ordinal }.take(MAX_ROWS)
+        val links = plan.links.map { it.first to it.second.profile }
+        val rows = links.sortedBy { it.second.verdict.ordinal }.take(MAX_ROWS)
         val width = WIDTH
         val height = CardLayout.ROWS_TOP + rows.size * CardLayout.ROW_HEIGHT + CardLayout.BOTTOM_PADDING
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
