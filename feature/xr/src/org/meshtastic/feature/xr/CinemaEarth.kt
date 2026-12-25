@@ -45,6 +45,7 @@ import org.meshtastic.feature.xr.scene.releaseEntity
 import org.meshtastic.feature.xr.scene.toQuaternion
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import kotlin.math.sqrt
 
 /**
@@ -61,7 +62,7 @@ internal fun CinemaEarth(frame: RoomFrame, dir: File, settings: CinemaOrbitSetti
         val side = settings.side
         val parts = withContext(ioDispatcher) { earthParts(dir, side) }
         if (parts == null) {
-            roomLog.w { "No space_cupola_earth_$GROUND.png in the cinema rooms, so no Earth turns outside the cupola" }
+            roomLog.w { "No readable space_cupola_earth_$GROUND.png, so no Earth turns outside the cupola" }
             return@LaunchedEffect
         }
         roomLog.i { "Earth outside the cupola: $side side, scale $EARTH_SCALE" }
@@ -133,10 +134,21 @@ private class EarthParts(
     val air: ByteArray?,
 )
 
+/** The Earth image [part] in [dir], or null when it is absent or cannot be read. */
+internal fun earthImage(dir: File, part: String): ByteArray? {
+    val file = CinemaRoomFiles.earth(dir, part).takeIf { it.isFile } ?: return null
+    return try {
+        file.readBytes()
+    } catch (e: IOException) {
+        roomLog.w(e) { "Cinema Earth image ${file.name} unreadable" }
+        null
+    }
+}
+
 private fun earthParts(dir: File, side: CinemaEarthSide): EarthParts? {
-    val ground = CinemaRoomFiles.earth(dir, GROUND).takeIf { it.isFile }?.readBytes() ?: return null
-    val lights = CinemaRoomFiles.earth(dir, LIGHTS).takeIf { side == CinemaEarthSide.NIGHT && it.isFile }?.readBytes()
-    val cover = CinemaRoomFiles.earth(dir, CLOUDS).takeIf { it.isFile }?.readBytes()
+    val ground = earthImage(dir, GROUND) ?: return null
+    val lights = if (side == CinemaEarthSide.NIGHT) earthImage(dir, LIGHTS) else null
+    val cover = earthImage(dir, CLOUDS)
     val globe = sphereMesh(CinemaOrbit.globeRadius)
     val groundGlb = roomGlb(globe, RoomMaterial(base = GlbImage(ground, PNG)))
     val gap = CinemaOrbit.cloudRadius - CinemaOrbit.globeRadius
