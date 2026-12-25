@@ -175,14 +175,6 @@ private fun Throwable.scanStartFailureReasonOrNull(): BleScanStartFailureReason?
     else -> null
 }
 
-// Kable exposes Android scan-start registration failure as an IllegalStateException message,
-// so keep this matcher narrow and local to the scanner adapter.
-private fun Throwable.isApplicationRegistrationFailure(): Boolean = this is IllegalStateException &&
-    message?.let { failureMessage ->
-        failureMessage.contains("app cannot be registered", ignoreCase = true) ||
-            failureMessage.contains("SCAN_FAILED_APPLICATION_REGISTRATION_FAILED", ignoreCase = true)
-    } == true
-
 private fun Throwable.isScanningTooFrequentlyFailure(): Boolean = this is IllegalStateException &&
     message?.let { failureMessage ->
         failureMessage.contains("scanning too frequently", ignoreCase = true) ||

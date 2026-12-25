@@ -70,8 +70,8 @@ enum class TransportDisconnectReason {
     SerialPermissionDenied,
 
     /**
-     * Android refused to register the app's BLE scanner (`SCAN_FAILED_APPLICATION_REGISTRATION_FAILED`), so no scan can
-     * start; toggling Bluetooth or restarting the app clears it.
+     * Android refused to register the app's BLE scanner (`SCAN_FAILED_APPLICATION_REGISTRATION_FAILED`), so scans
+     * cannot start.
      */
     BleScanRegistrationFailed,
 }

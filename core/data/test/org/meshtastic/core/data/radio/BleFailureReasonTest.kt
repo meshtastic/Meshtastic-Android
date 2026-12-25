@@ -23,9 +23,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-// Android refuses to register the app's BLE scanner with one fixed sentence, and the SDK surfaces it as the cause of
-// the session's failure, so the classifier matches that sentence and nothing else: a reconnect loop whose every
-// attempt dies before a scan starts must still name something the user can act on.
+// Kable distinguishes a scan-start registration refusal only by message text, so the classifier applies the same
+// anchors the scanner itself applies — the platform sentence and the raw error code, case-insensitively, on an
+// IllegalStateException — rather than one byte-exact sentence: a reconnect loop whose every attempt dies before a scan
+// starts must still name something the user can act on.
 class BleFailureReasonTest {
 
     private val refusal = "Failed to start scan as app cannot be registered"
@@ -36,11 +37,28 @@ class BleFailureReasonTest {
             TransportDisconnectReason.BleScanRegistrationFailed,
             bleFailureReason(MeshtasticException.Transport("scan failed", IllegalStateException(refusal))),
         )
-        // The sentence on the failure itself reads the same to the user as the sentence on one of its causes.
-        assertEquals(
-            TransportDisconnectReason.BleScanRegistrationFailed,
-            bleFailureReason(MeshtasticException.Transport(refusal)),
+    }
+
+    @Test
+    fun `the scanner matcher's looser wording names the reason`() {
+        // The refusal's anchors match recased and padded copies, prefix variants, and Android's raw error code, just
+        // as they do in the scanner that surfaces the failure.
+        listOf(
+            "7: SCAN_FAILED_APPLICATION_REGISTRATION_FAILED",
+            "Failed to start scan as APP CANNOT BE REGISTERED",
+            refusal.lowercase(),
+            "  $refusal  ",
+            "Failed to start scan as app cannot be registered.",
+            "Bluetooth scan failed: app cannot be registered by another app",
+            "Failed to start scan as app cannot be registered by the system",
         )
+            .forEach { text ->
+                assertEquals(
+                    TransportDisconnectReason.BleScanRegistrationFailed,
+                    bleFailureReason(MeshtasticException.Transport("scan failed", IllegalStateException(text))),
+                    text,
+                )
+            }
     }
 
     @Test
@@ -68,16 +86,18 @@ class BleFailureReasonTest {
     }
 
     @Test
-    fun `anything but the exact refusal sentence stays unclassified`() {
-        // No normalization: a recased or whitespace-padded copy of the sentence is not the sentence.
+    fun `a refusal on another throwable type stays unclassified`() {
+        // The matcher trusts IllegalStateException alone, so the same sentence on any other throwable — a plain
+        // RuntimeException, or the transport failure carrying it as its own message — is not evidence of the refusal.
+        assertNull(bleFailureReason(MeshtasticException.Transport("scan failed", RuntimeException(refusal))))
+        assertNull(bleFailureReason(MeshtasticException.Transport(refusal)))
+    }
+
+    @Test
+    fun `anything without a registration anchor stays unclassified`() {
         listOf(
-            "Failed to start scan as app cannot be registered by the system",
-            "Bluetooth scan failed: app cannot be registered by another app",
-            "app cannot be registered",
-            "Failed to start scan as app cannot be registered.",
             "Failed to start scan as BT is not enabled",
-            refusal.lowercase(),
-            "  $refusal  ",
+            "Bluetooth could not start",
         )
             .forEach { text ->
                 assertNull(bleFailureReason(MeshtasticException.Transport("scan failed", IllegalStateException(text))))

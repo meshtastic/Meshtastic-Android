@@ -16,27 +16,24 @@
  */
 package org.meshtastic.core.data.radio
 
+import org.meshtastic.core.ble.isApplicationRegistrationFailure
 import org.meshtastic.core.repository.TransportDisconnectReason
 import org.meshtastic.sdk.MeshtasticException
-
-// Kable translates Android's registration-failed scan code into one fixed sentence; matching that sentence byte for
-// byte, with no case or whitespace slack, keeps look-alike scan failures out of the user-facing reason.
-private const val SCAN_REGISTRATION_FAILED = "Failed to start scan as app cannot be registered"
 
 /** Mirrors the cause-walk depth of the BLE scanner's own failure classifier. */
 private const val MAX_CAUSE_DEPTH = 10
 
 /**
  * What a failed BLE session means to the user, or null when nothing actionable is known — the silent default every
- * other BLE failure keeps. Android's refusal to register the app's BLE scanner leaves a reconnect loop that can never
- * start a scan, and only toggling Bluetooth or restarting the app clears it, so this failure alone names a reason on
- * the reconnect path. The sentence sits on the platform exception the SDK wrapped, so the cause chain gets walked.
+ * other BLE failure keeps. Without it, a scanner registration refusal gives the reconnect loop's repeated failures no
+ * explanation, so this failure alone names a reason on the reconnect path. The refusal sits on the platform exception
+ * the SDK wrapped, so the cause chain gets walked with the same matcher the scanner classifies by.
  */
 internal fun bleFailureReason(cause: MeshtasticException): TransportDisconnectReason? {
     var current: Throwable? = cause
     var depth = 0
     while (current != null && depth < MAX_CAUSE_DEPTH) {
-        if (current.message == SCAN_REGISTRATION_FAILED) {
+        if (current.isApplicationRegistrationFailure()) {
             return TransportDisconnectReason.BleScanRegistrationFailed
         }
         current = current.cause
