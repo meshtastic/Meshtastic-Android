@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.settings.debugging
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +30,7 @@ import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.repository.DeviceModelRepository
 import org.meshtastic.core.repository.DisplayMirrorManager
 import org.meshtastic.core.testing.device.FakeDeviceHardwareRepository
 import org.meshtastic.core.testing.device.FakeDeviceModelRepository
@@ -74,14 +76,14 @@ class DisplayMirrorViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel() = DisplayMirrorViewModel(
+    private fun viewModel(models: DeviceModelRepository = deviceModelRepository) = DisplayMirrorViewModel(
         displayMirrorManager = mirrorManager,
         connectionStateProvider = radioController,
         nodeRepository = nodeRepository,
         adminController = radioController,
         radioConfigRepository = radioConfigRepository,
         deviceHardwareRepository = deviceHardwareRepository,
-        deviceModelRepository = deviceModelRepository,
+        deviceModelRepository = models,
         dispatchers = CoroutineDispatchers(testDispatcher, testDispatcher, testDispatcher),
     )
 
@@ -123,6 +125,37 @@ class DisplayMirrorViewModelTest {
 
         assertEquals(0xFF000000.toInt(), pixels[0])
         assertEquals(0xFFCBCCCB.toInt(), pixels[8])
+    }
+
+    @Test
+    fun `a frame is drawn while the model is still downloading`() = runTest(testDispatcher) {
+        deviceHardwareRepository.setHardwareForModel(
+            HardwareModel.TBEAM.value,
+            DeviceHardware(images = listOf("tbeam.svg", "tbeam-case.svg")),
+        )
+        nodeRepository.setOurNode(
+            Node(num = 1, user = User.Builder().also { it.hw_model = HardwareModel.TBEAM }.build()),
+        )
+        val download = CompletableDeferred<ByteArray?>()
+        val viewModel =
+            viewModel(
+                object : DeviceModelRepository {
+                    override suspend fun hasModel(imageFile: String) = true
+
+                    override suspend fun getModel(imageFile: String) = download.await()
+                },
+            )
+        backgroundScope.launch { viewModel.renderedFrame.collect {} }
+        mirrorManager.frames.value =
+            DisplayImage(8, 8, DisplayFrame.Format.MONO_VLSB, 1, 0, ByteArray(8) { 0x01 }.toByteString())
+
+        val pixels = IntArray(64)
+        assertNotNull(viewModel.renderedFrame.value).readPixels(pixels, width = 8, height = 8)
+        assertEquals(0xFFFFFFFF.toInt(), pixels[0])
+
+        download.complete(glbWithScreen("panel=eink on=#000000 off=#cbcccb"))
+        assertNotNull(viewModel.renderedFrame.value).readPixels(pixels, width = 8, height = 8)
+        assertEquals(0xFF000000.toInt(), pixels[0])
     }
 
     private fun ourNode(display: DisplayInfo?) =

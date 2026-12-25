@@ -21,15 +21,19 @@ import org.meshtastic.core.model.ScreenColors
 import org.meshtastic.proto.DisplayFrame
 import org.meshtastic.sdk.DisplayImage
 
-/** MONO_VLSB only: byte `(y / 8) * width + x`, bit `y % 8`; [colors] replace the default ink when given. */
+/**
+ * MONO_VLSB only: byte `(y / 8) * width + x`, bit `y % 8`; [colors] replace the default ink of a frame that references
+ * no palette.
+ */
 fun DisplayImage.toBitmap(colors: ScreenColors? = null): Bitmap? {
     if (
         format == DisplayFrame.Format.RGB565 || pixels.size < (height + PIXELS_PER_PAGE - 1) / PIXELS_PER_PAGE * width
     ) {
         return null
     }
-    val on = colors?.on ?: PIXEL_ON
-    val off = colors?.off ?: PIXEL_OFF
+    val panel = colors?.takeIf { paletteSignature == 0 }
+    val on = panel?.on ?: PIXEL_ON
+    val off = panel?.off ?: PIXEL_OFF
     val argb =
         IntArray(width * height) { i ->
             val x = i % width

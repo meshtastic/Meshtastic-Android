@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -81,14 +82,18 @@ class DisplayMirrorViewModel(
                 if (key == null) {
                     flowOf(null)
                 } else {
-                    deviceHardwareRepository.observeDeviceHardware(key.first, key.second).map { hardware ->
-                        hardware
-                            ?.heroImageFile
-                            ?.let { deviceModelRepository.getModel(it) }
-                            ?.let { glb ->
-                                withContext(dispatchers.default) { ScreenColors.fromGlb(glb) }
-                            }
-                    }
+                    deviceHardwareRepository
+                        .observeDeviceHardware(key.first, key.second)
+                        .map { hardware ->
+                            hardware
+                                ?.heroImageFile
+                                ?.let { deviceModelRepository.getModel(it) }
+                                ?.let { glb ->
+                                    withContext(dispatchers.default) { ScreenColors.fromGlb(glb) }
+                                }
+                        }
+                        // Frames must not wait for the model download.
+                        .onStart { emit(null) }
                 }
             }
 
