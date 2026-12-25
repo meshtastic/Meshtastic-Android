@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +49,10 @@ import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import org.meshtastic.feature.map.terrain.spatial.SpatialSignal
 
+/** Whether the app is in Full Space on Android XR. */
+@Composable @ReadOnlyComposable
+fun isInFullSpace(): Boolean = LocalSpatialCapabilities.current.isSpatialUiEnabled
+
 /**
  * Hosts the app on Android XR. In Full Space the activity's window is the main panel, with an orbiter below it to go
  * back, and a message that arrives sounds a cue; in Home Space it draws as usual with a button to enter Full Space. Off
@@ -55,7 +60,7 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialSignal
  */
 @Composable
 fun SpatialShell(inputs: SpatialShellInputs, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val spatial = LocalSpatialCapabilities.current.isSpatialUiEnabled
+    val spatial = isInFullSpace()
     val context = LocalContext.current
     val session = LocalSession.current
     val openAtLaunch = remember(context) { opensMapAtLaunch(context) }

@@ -63,6 +63,7 @@ import org.meshtastic.app.node.deviceModelArViewer
 import org.meshtastic.app.node.metrics.getTracerouteMapOverlayInsets
 import org.meshtastic.app.ui.MainScreen
 import org.meshtastic.app.xr.AppSpatialShell
+import org.meshtastic.app.xr.xrDarkTheme
 import org.meshtastic.core.barcode.analyzer.createBarcodeAnalyzer
 import org.meshtastic.core.barcode.rememberBarcodeScanner
 import org.meshtastic.core.common.util.CommonUri
@@ -182,11 +183,13 @@ class MainActivity : AppCompatActivity() {
                 val theme by model.theme.collectAsStateWithLifecycle()
                 val dynamic = theme == MODE_DYNAMIC
                 val dark =
-                    when (theme) {
-                        AppCompatDelegate.MODE_NIGHT_YES -> true
-                        AppCompatDelegate.MODE_NIGHT_NO -> false
-                        else -> isSystemInDarkTheme()
-                    }
+                    xrDarkTheme(
+                        when (theme) {
+                            AppCompatDelegate.MODE_NIGHT_YES -> true
+                            AppCompatDelegate.MODE_NIGHT_NO -> false
+                            else -> isSystemInDarkTheme()
+                        },
+                    )
 
                 // Update system bar style when theme changes
                 androidx.compose.runtime.SideEffect {

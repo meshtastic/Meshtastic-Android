@@ -16,7 +16,6 @@
  */
 package org.meshtastic.app.node.component
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
@@ -26,7 +25,6 @@ import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.Circle
-import com.google.maps.android.compose.ComposeMapColorScheme
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.MapsComposeExperimentalApi
@@ -34,6 +32,7 @@ import com.google.maps.android.compose.MarkerComposable
 import com.google.maps.android.compose.rememberCameraPositionState
 import com.google.maps.android.compose.rememberUpdatedMarkerState
 import org.meshtastic.app.map.ActivityLifecycle
+import org.meshtastic.app.map.appliedMapColorScheme
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.util.precisionRadiusMetersOrNull
 import org.meshtastic.core.ui.component.NodeChip
@@ -49,12 +48,7 @@ fun InlineMap(node: Node, modifier: Modifier = Modifier) {
 @OptIn(MapsComposeExperimentalApi::class)
 @Composable
 private fun InlineGoogleMap(node: Node, modifier: Modifier = Modifier) {
-    val dark = isSystemInDarkTheme()
-    val mapColorScheme =
-        when (dark) {
-            true -> ComposeMapColorScheme.DARK
-            else -> ComposeMapColorScheme.LIGHT
-        }
+    val mapColorScheme = appliedMapColorScheme()
     key(node.num) {
         val location = LatLng(node.latitude, node.longitude)
         val cameraState = rememberCameraPositionState {

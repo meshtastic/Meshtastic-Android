@@ -18,7 +18,6 @@
 
 package org.meshtastic.app.map.discovery
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -26,7 +25,6 @@ import androidx.compose.ui.Modifier
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.LatLngBounds
-import com.google.maps.android.compose.ComposeMapColorScheme
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.MapsComposeExperimentalApi
@@ -34,6 +32,7 @@ import com.google.maps.android.compose.MarkerComposable
 import com.google.maps.android.compose.Polyline
 import com.google.maps.android.compose.rememberCameraPositionState
 import com.google.maps.android.compose.rememberUpdatedMarkerState
+import org.meshtastic.app.map.appliedMapColorScheme
 import org.meshtastic.app.map.awaitFirstReport
 import org.meshtastic.core.common.util.MetricFormatter
 import org.meshtastic.core.ui.icon.MeshtasticIcons
@@ -58,8 +57,7 @@ fun DiscoveryGoogleMap(
     nodes: List<DiscoveryMapNode>,
     modifier: Modifier = Modifier,
 ) {
-    val dark = isSystemInDarkTheme()
-    val mapColorScheme = if (dark) ComposeMapColorScheme.DARK else ComposeMapColorScheme.LIGHT
+    val mapColorScheme = appliedMapColorScheme()
 
     val userLatLng = remember(userLatitude, userLongitude) { LatLng(userLatitude, userLongitude) }
     val hasValidUserPosition = userLatitude != 0.0 || userLongitude != 0.0

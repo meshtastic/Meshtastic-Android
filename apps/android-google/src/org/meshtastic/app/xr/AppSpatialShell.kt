@@ -17,6 +17,7 @@
 package org.meshtastic.app.xr
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -32,6 +33,7 @@ import org.meshtastic.feature.xr.SpatialShell
 import org.meshtastic.feature.xr.SpatialShellInputs
 import org.meshtastic.feature.xr.TableCardSource
 import org.meshtastic.feature.xr.TerrainImagery
+import org.meshtastic.feature.xr.isInFullSpace
 
 /** The 2D map's raster basemaps, satellite first: it reads best on a relief model. */
 private val terrainImagery: List<TerrainImagery> =
@@ -46,6 +48,13 @@ private val terrainImagery: List<TerrainImagery> =
                 attribution = it.spec.attributionHtml.orEmpty().attributionPlainText(),
             )
         }
+
+/**
+ * Whether the app draws dark given the theme [setting]'s answer: always in Full Space on Android XR, where a light
+ * panel glares against a room or passthrough. Home Space follows the setting.
+ */
+@Composable @ReadOnlyComposable
+fun xrDarkTheme(setting: Boolean): Boolean = setting || isInFullSpace()
 
 @Composable
 fun AppSpatialShell(
