@@ -43,7 +43,7 @@ class TableWeatherRulesTest {
     }
 
     // Regression: coverage ignores the node whose card is open, drapes for a node other than the connected radio with
-    // none open, or a high node number loses its sign.
+    // none open, stays with a node that is gone, or a high node number loses its sign.
     @Test
     fun `coverage follows the open card then the connected radio as a signed node number`() {
         val nodes =
@@ -54,6 +54,7 @@ class TableWeatherRulesTest {
         // 0xDEADBEEF - 2^32 = 3735928559 - 4294967296
         assertEquals(-559038737, TableWeatherRules.coverageNode(picked = null, nodes))
         assertEquals(0x12345678, TableWeatherRules.coverageNode(picked = 0x12345678L, nodes))
+        assertEquals(-559038737, TableWeatherRules.coverageNode(picked = 0x12345678L, nodes.drop(1)))
         assertNull(TableWeatherRules.coverageNode(picked = null, nodes.take(1)))
     }
 

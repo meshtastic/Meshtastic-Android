@@ -47,8 +47,8 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.xr_table_coverage
 import org.meshtastic.core.resources.xr_table_coverage_all
-import org.meshtastic.core.resources.xr_table_coverage_chip
 import org.meshtastic.core.resources.xr_table_coverage_light
 import org.meshtastic.core.resources.xr_table_coverage_medium
 import org.meshtastic.core.resources.xr_table_coverage_off
@@ -95,7 +95,7 @@ internal object TableCoverageOverlay : TableOverlay {
             chip = {
                 if (files.isNotEmpty()) {
                     val on = setting.mode != SpatialCoverageMode.OFF
-                    ToggleChip(stringResource(Res.string.xr_table_coverage_chip), on) { open = !open }
+                    ToggleChip(stringResource(Res.string.xr_table_coverage), on) { open = !open }
                     if (open) {
                         CoverageChoices(setting, { prefs.setMode(it.key) }, { prefs.setOpacity(it.key) }) {
                             open = false

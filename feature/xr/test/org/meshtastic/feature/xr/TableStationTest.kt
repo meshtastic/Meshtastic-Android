@@ -22,7 +22,12 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialHeightGrid
 import org.meshtastic.feature.map.terrain.spatial.SpatialModelTransform
 import org.meshtastic.feature.map.terrain.spatial.SpatialStation
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -40,6 +45,26 @@ class TableStationTest {
         val reach = (1 until positions.size step 3).maxOf { abs(positions[it]) }
 
         assertTrue(reach <= SpatialStation.HALF_HEIGHT, "reaches $reach")
+    }
+
+    // Regression: the windows lie flat across the cupola, half of each inside it, instead of on its sloping sides.
+    @Test
+    fun `the cupola's side windows lie on its sides`() {
+        val positions = MeshAccumulator().apply { stationWindows() }.build().positions
+        val side = 2 * PI / STATION_CUPOLA_SIDES
+        val offSide =
+            (positions.indices step 3).mapNotNull { at ->
+                val x = positions[at] - STATION_CUPOLA_X
+                val up = positions[at + 1] - STATION_CUPOLA_BOTTOM
+                val z = positions[at + 2] - STATION_UNITY_Z
+                val middle = (floor(atan2(z.toDouble(), x.toDouble()) / side) + 0.5) * side
+                // The sides widen from a radius of 1.2 mm to 1.7 mm over the cupola's 2 mm.
+                val wall = (0.0012 + 0.0005 * up / 0.002) * cos(side / 2)
+                (x * cos(middle) + z * sin(middle) - wall).takeIf { up > 1e-5f }
+            }
+
+        assertEquals(STATION_CUPOLA_SIDES * 24, offSide.size)
+        assertTrue(offSide.all { abs(it) < 1e-4 }, "up to ${offSide.maxOf { abs(it) }} m off")
     }
 
     @Test

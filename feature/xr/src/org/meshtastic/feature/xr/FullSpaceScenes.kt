@@ -85,7 +85,10 @@ private fun TerrainMapScene(inputs: SpatialShellInputs, state: FullSpaceState) {
         focusPoint = rooftop,
         onFocusPoint = { rooftopFeed.focus.value = null },
         host = state.screenPanel,
-        station = state.room?.let { cinemaRoomKind(it.name) } == CinemaRoomKind.SPACE_STATION,
+        // Chosen is not enough: a room that failed to load leaves the table in passthrough.
+        station =
+        state.room.takeIf { it == state.appliedRoom }?.let { cinemaRoomKind(it.name) } ==
+            CinemaRoomKind.SPACE_STATION,
         frequencyMHz = inputs.frequencyMHz,
     )
 }

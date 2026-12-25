@@ -28,7 +28,6 @@ import androidx.xr.scenecore.CustomMesh
 import androidx.xr.scenecore.Entity
 import androidx.xr.scenecore.KhronosUnlitMaterial
 import androidx.xr.scenecore.MeshEntity
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
 import org.meshtastic.feature.map.terrain.spatial.SpatialCircle
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
@@ -129,18 +128,16 @@ private constructor(
         suspend fun create(session: Session, table: TableStage): SignalRings? {
             // Every material before any entity: a cancel while one is made leaves no entity that nothing lets go.
             val materials = ArrayList<KhronosUnlitMaterial>()
+            var ready = false
             try {
                 repeat(SpatialTraffic.MAX_BURSTS * SpatialSignalRings.COUNT) {
                     materials += KhronosUnlitMaterial.create(session, AlphaMode.BLEND)
                 }
-            } catch (e: CancellationException) {
-                materials.forEach { it.close() }
-                throw e
+                ready = !table.isGone
+            } finally {
+                if (!ready) materials.forEach { it.close() }
             }
-            if (table.isGone) {
-                materials.forEach { it.close() }
-                return null
-            }
+            if (!ready) return null
             val mesh = createMesh(session, signalRingMeshData())
             val rings = materials.map { material ->
                 val entity = MeshEntity.create(session, mesh, listOf(material), 0, Pose.Identity, table.wheel)

@@ -2767,8 +2767,8 @@ xr_showcase_standing
 xr_showcase_surfaces_denied
 xr_showcase_title
 xr_table_anchor_desk
+xr_table_coverage
 xr_table_coverage_all
-xr_table_coverage_chip
 xr_table_coverage_light
 xr_table_coverage_medium
 xr_table_coverage_off
@@ -2780,6 +2780,7 @@ xr_table_download_offer
 xr_table_download_progress
 xr_table_gestures
 xr_table_link_hint
+xr_table_link_hint_second
 xr_table_radar_chip
 xr_table_traffic
 xr_terrain_buildings

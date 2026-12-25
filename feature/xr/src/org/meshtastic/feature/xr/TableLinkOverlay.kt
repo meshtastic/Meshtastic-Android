@@ -54,6 +54,7 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.close
 import org.meshtastic.core.resources.map_line_of_sight
 import org.meshtastic.core.resources.xr_table_link_hint
+import org.meshtastic.core.resources.xr_table_link_hint_second
 import org.meshtastic.core.ui.icon.Close
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.feature.map.terrain.spatial.LinkChartColors
@@ -62,6 +63,7 @@ import org.meshtastic.feature.map.terrain.spatial.LinkEnd
 import org.meshtastic.feature.map.terrain.spatial.LinkProfile
 import org.meshtastic.feature.map.terrain.spatial.LinkProfileChart
 import org.meshtastic.feature.map.terrain.spatial.LinkVerdict
+import org.meshtastic.feature.map.terrain.spatial.SpatialCircle
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import org.meshtastic.feature.xr.di.rememberXrDispatchers
 
@@ -74,8 +76,10 @@ internal object TableLinkOverlay : TableOverlay {
 
     @Composable
     override fun parts(input: TableInput?): TableOverlayParts {
-        var checked by remember { mutableStateOf<PlacedLink?>(null) }
         val picks = input?.selection?.linkPicks
+        // A new pair starts with no result. The same pair keeps its last one until it is read again, so the card does
+        // not blink each time a node moves.
+        var checked by remember(picks) { mutableStateOf<PlacedLink?>(null) }
         val nodes = input?.nodes.orEmpty()
         val ends = remember(picks, nodes) { linkEnds(picks, nodes) }
         val first = picks?.singleOrNull()?.let { id -> nodes.firstOrNull { it.id == id } }
@@ -88,15 +92,20 @@ internal object TableLinkOverlay : TableOverlay {
             },
             entities = { stage, ground ->
                 if (stage != null && ground != null && input != null) {
-                    LinkRod(stage, ground, ends, input.frequencyMHz) { checked = it }
+                    LinkRod(stage, ground, ends?.takeIf { it.standOn(ground.circle) }, input.frequencyMHz) {
+                        checked = it
+                    }
                 }
             },
         )
     }
 }
 
-/** The two picked nodes, while both are on the table. */
-internal class LinkEnds(val from: SpatialNodeSnapshot, val to: SpatialNodeSnapshot)
+/** The two picked nodes. */
+internal class LinkEnds(val from: SpatialNodeSnapshot, val to: SpatialNodeSnapshot) {
+    /** Whether both are inside [circle], the part of the map the table shows. */
+    fun standOn(circle: SpatialCircle): Boolean = circle.contains(from.coordinate) && circle.contains(to.coordinate)
+}
 
 internal fun linkEnds(picks: List<Long>?, nodes: List<SpatialNodeSnapshot>): LinkEnds? {
     val found = picks.orEmpty().mapNotNull { id -> nodes.firstOrNull { it.id == id } }
@@ -148,8 +157,9 @@ private fun LinkRod(
 }
 
 /**
- * The check's card over the controls: what is left to pick after [first], then the verdict and the side view. That one
- * covers the chip the check was started with, so it brings its own way to [onClose] it.
+ * The check's card over the controls: what is left to pick after [first], then the verdict and the side view, which
+ * wait while either end is off the table. That one covers the chip the check was started with, so it brings its own way
+ * to [onClose] it.
  */
 @Composable
 private fun LinkPopup(
@@ -163,13 +173,17 @@ private fun LinkPopup(
         Surface(Modifier.widthIn(max = CARD_WIDTH), shape = MaterialTheme.shapes.extraLarge, tonalElevation = 3.dp) {
             Column(Modifier.padding(CARD_PADDING), verticalArrangement = Arrangement.spacedBy(CARD_SPACING)) {
                 if (ends == null || link == null) {
-                    if (first != null) {
+                    val from = ends?.from ?: first
+                    if (from != null) {
+                        val to = ends?.to?.shortName ?: UNPICKED
                         Text(
-                            formatString(linkPanelText(units).linkTitle, first.shortName, UNPICKED),
+                            formatString(linkPanelText(units).linkTitle, from.shortName, to),
                             style = MaterialTheme.typography.titleMedium,
                         )
                     }
-                    Text(stringResource(Res.string.xr_table_link_hint))
+                    val hint =
+                        if (first == null) Res.string.xr_table_link_hint else Res.string.xr_table_link_hint_second
+                    Text(stringResource(hint))
                 } else {
                     LinkCard(ends, link.profile, linkPanelText(units), onClose)
                 }

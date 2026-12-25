@@ -26,8 +26,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class SpatialLinkGroundTest {
-    /** A ridge running north to south along [RIDGE_LONGITUDE], [RIDGE_METERS] high, over sea. */
-    private class RidgeSource : ElevationTileSource {
+    /** A ridge running north to south along [ridge], [RIDGE_METERS] high, over sea. */
+    private class RidgeSource(private val ridge: Double = RIDGE_LONGITUDE) : ElevationTileSource {
         val asked = mutableSetOf<Triple<Int, Int, Int>>()
 
         override suspend fun elevationTile(z: Int, x: Int, y: Int): ElevationTile {
@@ -38,7 +38,7 @@ class SpatialLinkGroundTest {
                 edge,
                 FloatArray(edge * edge) {
                     val longitude = TerrainTileMath.lonLatAt(z, x + (it % edge + 0.5) / edge, y + 0.5).longitude
-                    (RIDGE_METERS - abs(longitude - RIDGE_LONGITUDE) * RIDGE_FALL).coerceAtLeast(0.0).toFloat()
+                    (RIDGE_METERS - abs(longitude - ridge) * RIDGE_FALL).coerceAtLeast(0.0).toFloat()
                 },
             )
         }
@@ -62,6 +62,16 @@ class SpatialLinkGroundTest {
         assertEquals(0.0, ground.last(), 1e-6)
         val back = SpatialLinkGround.heights(RidgeSource(), east, west)
         assertEquals(1 - RIDGE_LONGITUDE, back.indices.maxBy { back[it] }.toDouble() / (back.size - 1), 1e-3)
+    }
+
+    // Regression: past the antimeridian the longitude runs on over 180 and every point there reads the map's last
+    // column.
+    @Test
+    fun `a link across the antimeridian reads the ground on its far side`() = runTest {
+        val ground = SpatialLinkGround.heights(RidgeSource(ridge = -179.8), LatLon(0.0, 179.5), LatLon(0.0, -179.5))
+        val peak = ground.indices.maxBy { ground[it] }
+        assertEquals(0.7, peak.toDouble() / (ground.size - 1), 1e-3)
+        assertEquals(RIDGE_METERS, ground[peak], 2.0)
     }
 
     // Regression: a long link is read at the finest zoom, which is hundreds of megabyte-sized tiles on a phone.

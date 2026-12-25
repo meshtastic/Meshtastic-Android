@@ -123,10 +123,11 @@ internal fun NodeEntities(
                     // Nothing suspends from here to the hand-over: a cancel in between would leave entities with
                     // nothing to dispose them. The new layer is up before the old one comes off.
                     val layer = createNodeLayer(session, table, built, motion.shown, fontScale)
-                    val shown = table.showNodes {
-                        layer.retire()
-                        destroy(layer.entities, layer.meshes)
-                    }
+                    val shown =
+                        table.showNodes(target.key) {
+                            layer.retire()
+                            destroy(layer.entities, layer.meshes)
+                        }
                     models.keepOnly(built.chips.map { it.first.key }.toSet())
                     DrawnNodes(target, layer, shown)
                 },
