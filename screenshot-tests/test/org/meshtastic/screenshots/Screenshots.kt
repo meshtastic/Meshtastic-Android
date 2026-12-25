@@ -48,6 +48,7 @@ import androidx.compose.ui.SystemTheme
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
@@ -59,14 +60,15 @@ import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.tooling.preview.PreviewWrapperProvider
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import org.meshtastic.core.ui.theme.LocalEventTheme
 import org.meshtastic.core.ui.theme.LocalMonospaceFontFamily
 import java.awt.image.BufferedImage
 
 /**
- * One rendering of a preview: a named window size (dp; null width is the phone width, null height wraps), theme and
- * font scale.
+ * One rendering of a preview: a named window size (dp; null width is the phone width, null height wraps), theme, font
+ * scale and layout direction.
  */
 data class Variant(
     val name: String,
@@ -74,6 +76,7 @@ data class Variant(
     val heightDp: Int? = null,
     val dark: Boolean = false,
     val fontScale: Float = 1f,
+    val rtl: Boolean = false,
 )
 
 /** The `@PreviewLightDark` pair: the default phone-width, content-height window in each theme. */
@@ -115,6 +118,7 @@ fun capture(
                 CompositionLocalProvider(
                     systemTheme(variant.dark),
                     LocalDensity provides density,
+                    LocalLayoutDirection provides if (variant.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
                     LocalEventTheme provides Hermetic.eventTheme,
                     LocalMonospaceFontFamily provides Hermetic.robotoMono,
                 ) {

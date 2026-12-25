@@ -26,8 +26,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 
 private const val GLOW_MAX_ELEVATION_DP = 8
@@ -58,15 +58,12 @@ fun Modifier.nodeCardGlow(lastHeard: Int, nodeColor: Color): Modifier {
         previousLastHeard.intValue = lastHeard
     }
 
-    val alpha = glowAlpha.value
-    return if (alpha > 0f) {
-        this.shadow(
-            elevation = GLOW_MAX_ELEVATION_DP.dp * alpha,
-            shape = cardShape,
-            ambientColor = nodeColor.copy(alpha = alpha),
-            spotColor = nodeColor.copy(alpha = alpha),
-        )
-    } else {
-        this
+    // Read inside the layer block: a read in composition would recompose the whole card on every frame of the glow.
+    return graphicsLayer {
+        val alpha = glowAlpha.value
+        shadowElevation = GLOW_MAX_ELEVATION_DP.dp.toPx() * alpha
+        shape = cardShape
+        ambientShadowColor = nodeColor.copy(alpha = alpha)
+        spotShadowColor = nodeColor.copy(alpha = alpha)
     }
 }

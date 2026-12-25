@@ -30,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,12 +47,14 @@ import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -146,16 +149,25 @@ internal fun DpadRing(
         if (enabled) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant
     val pressedColor = MaterialTheme.colorScheme.primaryContainer
 
-    Box(modifier = modifier.size(RING_DIAMETER), contentAlignment = Alignment.Center) {
-        Canvas(
-            modifier =
-            Modifier.size(RING_DIAMETER)
-                .ringPresses(enabled, wedges, haptics, onPressChange = { pressedWedge = it }, onEvent = onEvent),
-        ) {
-            drawRing(ringColor, pressedColor, wedges, pressedWedge)
+    // Left and right are physical on a remote, so the arrows stay where the presses are hit-tested in RTL locales.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Box(modifier = modifier.size(RING_DIAMETER), contentAlignment = Alignment.Center) {
+            Canvas(
+                modifier =
+                Modifier.size(RING_DIAMETER)
+                    .ringPresses(
+                        enabled,
+                        wedges,
+                        haptics,
+                        onPressChange = { pressedWedge = it },
+                        onEvent = onEvent,
+                    ),
+            ) {
+                drawRing(ringColor, pressedColor, wedges, pressedWedge)
+            }
+            WedgeDecorations(wedges = wedges, enabled = enabled, onEvent = onEvent)
+            OkDisc(enabled = enabled, haptics = haptics, onSelect = onSelect, onSelectLong = onSelectLong)
         }
-        WedgeDecorations(wedges = wedges, enabled = enabled, onEvent = onEvent)
-        OkDisc(enabled = enabled, haptics = haptics, onSelect = onSelect, onSelectLong = onSelectLong)
     }
 }
 

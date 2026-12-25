@@ -396,6 +396,9 @@ class UIViewModel(
         serviceRepository.clearNeighborInfoResponse()
     }
 
+    /** False until the node table's first load, which an empty table also completes. */
+    val nodesLoaded: StateFlow<Boolean> = nodeDB.getNodes().map { true }.stateInWhileSubscribed(initialValue = false)
+
     val appIntroCompleted: StateFlow<Boolean> = uiPrefs.appIntroCompleted
 
     fun onAppIntroCompleted() {

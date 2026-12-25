@@ -18,6 +18,7 @@
 
 package org.meshtastic.app.ui
 
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
@@ -25,12 +26,15 @@ import androidx.compose.foundation.layout.recalculateWindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.meshtastic.app.di.AndroidAppMainAccessors
 import org.meshtastic.appshell.MeshtasticMainScreen
 import org.meshtastic.core.common.di.graphAccessor
+import org.meshtastic.core.navigation.TopLevelDestination
 import org.meshtastic.core.navigation.rememberMultiBackstack
 import org.meshtastic.core.ui.navigation.startDestination
 import org.meshtastic.core.ui.viewmodel.UIViewModel
@@ -41,6 +45,11 @@ fun MainScreen(viewModel: UIViewModel = metroViewModel()) {
     // Land on Connections for first-run / no-device-selected; otherwise on Nodes (seeded from prefs).
     val initialTab = remember { startDestination(viewModel.currentDeviceAddressFlow.value) }
     val multiBackstack = rememberMultiBackstack(initialTab)
+    val nodesLoaded by viewModel.nodesLoaded.collectAsStateWithLifecycle()
+
+    // Only the node list waits on a load. Any other screen counts at once, so a launch into a conversation does not
+    // hold the report until the user reaches Nodes.
+    ReportDrawnWhen { nodesLoaded || multiBackstack.activeBackStack.lastOrNull() != TopLevelDestination.Nodes.route }
 
     MeshtasticMainScreen(
         multiBackstack = multiBackstack,
