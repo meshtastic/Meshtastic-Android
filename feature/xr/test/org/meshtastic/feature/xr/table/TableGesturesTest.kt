@@ -16,29 +16,12 @@
  */
 package org.meshtastic.feature.xr.table
 
-import org.meshtastic.feature.map.terrain.spatial.LatLon
-import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import org.meshtastic.feature.xr.TablePointer
 import org.meshtastic.feature.xr.TablePointer.Action
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 class TableGesturesTest {
-    // On the equator 0.001 degrees of longitude is about 111 m.
-    private val near = SpatialNodeSnapshot(id = 1, coordinate = LatLon(0.0, 0.001))
-    private val far = SpatialNodeSnapshot(id = 2, coordinate = LatLon(0.0, 0.003))
-
-    @Test
-    fun `a tap picks the nearest node within reach`() {
-        assertEquals(1L, nodeAtTap(listOf(far, near), LatLon(0.0, 0.0), reachMeters = 500.0)?.id)
-    }
-
-    @Test
-    fun `a tap on open ground picks no node`() {
-        assertNull(nodeAtTap(listOf(near, far), LatLon(0.0, 0.0), reachMeters = 100.0))
-    }
-
     @Test
     fun `a second node completes a line of sight check and any other pick starts over`() {
         assertEquals(listOf(1L, 2L), nextLinkPicks(listOf(1L), 2L))

@@ -54,6 +54,8 @@ import org.meshtastic.feature.map.terrain.spatial.Vec3
 import org.meshtastic.feature.xr.scene.mainExecutor
 import org.meshtastic.feature.xr.scene.releaseEntity
 import org.meshtastic.feature.xr.scene.unlitMaterialOrNull
+import org.meshtastic.feature.xr.scene.toVec3
+import org.meshtastic.feature.xr.table.TableRay
 import java.util.concurrent.Executor
 import kotlin.math.PI
 
@@ -310,6 +312,7 @@ private fun createPlate(session: Session, root: Entity, spec: PlateSpec, mainExe
             val seen = event.hitInfoList.firstOrNull()?.hitPosition ?: return@create
             // SceneCore reports the hit in activity space; the wheel and the ground read the plate's own frame.
             val hit = session.scene.activitySpace.transformPositionTo(seen, entity)
+            val from = session.scene.activitySpace.transformPositionTo(event.origin, entity)
             val seconds = event.timestamp / MILLIS_PER_SECOND
             when (event.action) {
                 InputEvent.Action.DOWN -> drag = SpatialWheelDrag(motion.grab(), hit.x, hit.z)
@@ -326,7 +329,8 @@ private fun createPlate(session: Session, root: Entity, spec: PlateSpec, mainExe
                 else -> Unit
             }
             pointerAction(event.action)?.let { action ->
-                hits.tryEmit(PlateHit(TablePointer(handOf(event.pointerType), action, hit.x, hit.z), motion.shown))
+                val pointer = TablePointer(handOf(event.pointerType), action, hit.x, hit.z)
+                hits.tryEmit(PlateHit(pointer, TableRay(from.toVec3(), hit.toVec3()), motion.shown))
             }
         },
     )
@@ -350,8 +354,8 @@ private fun handOf(pointer: InputEvent.Pointer): Int = when (pointer) {
     else -> HAND_OTHER
 }
 
-/** One hand's [pointer] on the plate, and the wheel's [yaw] in radians when it fell. */
-internal class PlateHit(val pointer: TablePointer, val yaw: Float)
+/** One hand's [pointer] on the plate, its [ray] in the plate's frame, and the wheel's [yaw] in radians when it fell. */
+internal class PlateHit(val pointer: TablePointer, val ray: TableRay, val yaw: Float)
 
 /** The plate's entity, the mesh it borrows, which is released after it, and the rays that hit it. */
 internal class Plate(val entity: Entity, val mesh: CustomMesh, val hits: MutableSharedFlow<PlateHit>)

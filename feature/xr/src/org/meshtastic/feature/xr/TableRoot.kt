@@ -68,7 +68,6 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialWaypointSnapshot
 import org.meshtastic.feature.map.terrain.spatial.SpatialWheelMotion
 import org.meshtastic.feature.map.terrain.spatial.SpatialZoom
 import org.meshtastic.feature.xr.table.TableTaps
-import org.meshtastic.feature.xr.table.groundAt
 
 /**
  * The mesh's ground as a round table beside the app panel: a [CustomMesh] heightfield on a turning wheel with compass
@@ -147,7 +146,7 @@ internal fun SpatialTerrainMap(
         onGround = { ground = it },
         onStatus = { status = it },
     )
-    val input = rememberTableInput(stage, ground, nodes, zoom, cards, station, LinkSetup(frequencyMHz, contourUnits))
+    val input = rememberTableInput(stage, nodes, zoom, cards, station, LinkSetup(frequencyMHz, contourUnits))
     val overlays = tableOverlays.map { it.parts(input) }
     overlays.forEach { it.entities(stage, ground) }
     NodeEntities(stage, session, ground, nodes, waypoints, lines, motion, buildDispatcher, onLayer = { nodeLayer = it })
@@ -289,18 +288,16 @@ private fun rememberTableZoom(
 /** What a line of sight check on the table is given in. */
 private class LinkSetup(val frequencyMHz: Double, val units: ContourUnits)
 
-/** What the overlays are told: taps on the plate resolved to the ground under them, and each hand's pointer. */
+/** What the overlays are told: the ray of each tap on the plate, and each hand's pointer. */
 @Composable
 private fun rememberTableInput(
     stage: TableStage?,
-    ground: Ground?,
     nodes: List<SpatialNodeSnapshot>,
     zoom: TableZoom,
     cards: TableCardSource?,
     station: Boolean,
     link: LinkSetup,
 ): TableInput {
-    val shown by rememberUpdatedState(ground)
     val latest by rememberUpdatedState(nodes)
     val hits = stage?.plateHits ?: emptyFlow()
     val pointers = remember(hits) { hits.map { it.pointer } }
@@ -308,10 +305,7 @@ private fun rememberTableInput(
         remember(hits) {
             flow {
                 val detector = TableTaps(TAP_SLOP)
-                hits.collect { hit ->
-                    val (x, z) = detector.on(hit.pointer) ?: return@collect
-                    shown?.let { groundAt(it.geometry.transform, x, z, hit.yaw) }?.let { emit(it) }
-                }
+                hits.collect { if (detector.on(it.pointer)) emit(it.ray.onWheel(it.yaw)) }
             }
         }
     val control = remember(zoom) { TableZoomBridge(zoom) { latest } }

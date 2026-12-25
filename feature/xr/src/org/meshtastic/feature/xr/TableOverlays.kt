@@ -21,8 +21,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.flow.Flow
-import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
+import org.meshtastic.feature.xr.table.TableRay
 import org.meshtastic.feature.xr.table.nextLinkPicks
 
 /** A layer drawn over the table that brings its own control-panel chip and its own entities on the stage. */
@@ -57,14 +57,15 @@ internal val tableOverlays: List<TableOverlay> =
     )
 
 /**
- * What the table tells overlays that take input: the [nodes] on it, its [zoom], [taps] resolved to the ground, each
- * hand's [pointers], the [cards] the shell hands the node card, whether the room is the space [station], the
- * [selection] the overlays share, and the radio's [frequencyMHz] and the [units] a line of sight check is given in.
+ * What the table tells overlays that take input: the [nodes] on it, its [zoom], each of the [taps] as its ray in the
+ * ground's frame, each hand's [pointers], the [cards] the shell hands the node card, whether the room is the space
+ * [station], the [selection] the overlays share, and the radio's [frequencyMHz] and the [units] a line of sight check
+ * is given in.
  */
 internal class TableInput(
     val nodes: List<SpatialNodeSnapshot>,
     val zoom: TableZoomControl,
-    val taps: Flow<LatLon>,
+    val taps: Flow<TableRay>,
     val pointers: Flow<TablePointer>,
     val cards: TableCardSource?,
     val station: Boolean = false,
@@ -91,9 +92,9 @@ internal class TableSelection {
         }
     }
 
-    /** Starts a line of sight check from the node whose card is open, or ends the one under way. */
+    /** Starts a line of sight check in place of the open card, or ends the one under way. */
     fun toggleLink() {
-        linkPicks = if (linkPicks == null) listOfNotNull(nodeId) else null
+        linkPicks = if (linkPicks == null) emptyList() else null
         nodeId = null
     }
 }
