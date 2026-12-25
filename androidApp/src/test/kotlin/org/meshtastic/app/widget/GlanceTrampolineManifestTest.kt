@@ -18,54 +18,24 @@ package org.meshtastic.app.widget
 
 import org.meshtastic.app.manifest.MergedManifest
 import kotlin.test.Test
-import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
-/**
- * Guards the `tools:node="remove"` of `androidx.glance.appwidget.action.ActionTrampolineActivity` in
- * `androidApp/src/main/AndroidManifest.xml`.
- *
- * That activity's `onCreate` unconditionally `require()`s an `"ACTION_INTENT"` Intent extra, so any launch without it
- * is a FATAL `IllegalArgumentException` ("List adapter activity trampoline invoked without specifying target intent")
- * raised before any of our code runs. Nothing can supply the extra, because nothing in Glance ever creates the intent:
- * `applyTrampolineIntent()` selects this component only for `ActionTrampolineType.ACTIVITY`, and no call site passes
- * `ACTIVITY` — the lazy-collection call sites all pass `BROADCAST`/`SERVICE`/`FOREGROUND_SERVICE`, which route to
- * [androidx.glance.appwidget.action.InvisibleActionTrampolineActivity] instead. It is dead-but-launchable library code,
- * so we take it out of the merged manifest entirely.
- *
- * These assertions run against the *merged* manifest (the AGP merged manifest, which is why the AAR-declared invisible
- * trampoline resolves), so they fail if the removal is dropped or if a Glance bump reshuffles these components.
- */
+/** Glance's trampoline activities crash on any launch without their intent extra, and no widget here uses them. */
 class GlanceTrampolineManifestTest {
 
-    private val manifest = MergedManifest.load()
+    private val glanceActions =
+        MergedManifest.load().components.map { it.name }.filter { it.startsWith(ACTION_PACKAGE) }
 
     @Test
-    fun `crash-on-launch activity trampoline is absent from the merged manifest`() {
-        assertNull(
-            manifest.activity(ACTION_TRAMPOLINE),
-            "$ACTION_TRAMPOLINE is declared in the merged manifest. Glance never targets it, and its onCreate " +
-                "require()s an ACTION_INTENT extra, so every launch is a FATAL IllegalArgumentException. Restore " +
-                "the tools:node=\"remove\" entry in androidApp/src/main/AndroidManifest.xml.",
-        )
-    }
+    fun `crash-on-launch trampolines are absent from the merged manifest`() {
+        // The receiver proves Glance's own manifest was merged, so a missing trampoline was really removed.
+        assertTrue("$ACTION_PACKAGE.ActionCallbackBroadcastReceiver" in glanceActions, "Glance is not merged")
 
-    @Test
-    fun `invisible trampoline Glance actually uses is still declared and not exported`() {
-        // Positive control: proves the merged manifest under test really does include glance-appwidget's own
-        // components, so the assertion above is a genuine absence rather than a manifest that was never merged.
-        val activityInfo =
-            assertNotNull(manifest.activity(INVISIBLE_TRAMPOLINE), "$INVISIBLE_TRAMPOLINE is not declared")
-
-        assertFalse(
-            activityInfo.exported,
-            "$INVISIBLE_TRAMPOLINE must stay unexported — it launches intents handed to it verbatim.",
-        )
+        assertEquals(emptyList(), glanceActions.filter { "Trampoline" in it })
     }
 
     private companion object {
-        const val ACTION_TRAMPOLINE = "androidx.glance.appwidget.action.ActionTrampolineActivity"
-        const val INVISIBLE_TRAMPOLINE = "androidx.glance.appwidget.action.InvisibleActionTrampolineActivity"
+        const val ACTION_PACKAGE = "androidx.glance.appwidget.action"
     }
 }
