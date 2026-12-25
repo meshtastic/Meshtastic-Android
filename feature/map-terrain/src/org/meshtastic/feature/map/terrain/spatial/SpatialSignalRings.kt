@@ -33,6 +33,9 @@ object SpatialSignalRings {
     const val END_RADIUS = 0.026f
     const val PEAK_OPACITY = 1f
 
+    /** A ring's inner edge as a share of its outer edge. */
+    const val INNER_SHARE = 0.8f
+
     /** How long a burst lasts, from the first ring starting to the last one fading. */
     const val BURST_DURATION_SECONDS = STAGGER_SECONDS * (COUNT - 1) + DURATION_SECONDS
 
