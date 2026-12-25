@@ -178,9 +178,14 @@ internal class Ground(
     val circle: SpatialCircle,
     /** The ground's surface, draped or in its elevation colors, which the photoreal tiles stand in for. */
     val surface: Entity? = null,
+    /** The highest roof standing on it, with buildings drawn. */
+    val roofTop: Float? = null,
 ) {
     /** One cell of the ground grid in meters: a node moves the table only by more than this. */
     val cellMeters: Double = cellMeters(geometry)
+
+    /** The highest ground on the table. */
+    val terrainTop: Float = geometry.groundHeights.maxOrNull() ?: 0f
 }
 
 private fun createGround(
@@ -203,7 +208,7 @@ private fun createGround(
     val drawn = meshes.map { MeshEntity.create(session, it, listOf(material), 0, Pose.Identity, table.wheel) }
     val modeled = models.map { GltfModelEntity.create(session, it, Pose.Identity, table.wheel) }
     val surface = if (built.image != null) modeled.firstOrNull() else drawn.firstOrNull()
-    return Ground(drawn + modeled, meshes, built.geometry, circle, surface)
+    return Ground(drawn + modeled, meshes, built.geometry, circle, surface, built.buildings?.let(::highestPoint))
 }
 
 /** What to draw on the ground: the image over it, the buildings, the contour lines and the place names. */

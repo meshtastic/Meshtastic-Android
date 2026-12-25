@@ -91,6 +91,7 @@ Choosing a cinema room asks for head tracking, and the palm card needs hand trac
 - comets that fly along the links from each node your node hears, colored by signal quality, and along both directions of a traceroute: the last one that had a route, or the one you pick under **Trace routes**
 - a pulse from each node your node hears, as its packets arrive, and rings rippling out from the light of a tower that is heard, while **Traffic** is on
 - waypoints as pins with their icon and name, and their geofences outlined on the ground; the 2D map's **Show Waypoints** filter hides them here too
+- the space station turning slowly over the table, while the space station is the cinema room; it holds still with the headset's Reduce Motion on
 
 Nodes stay live while the table is open: one that moves or first reports a position gets its marker without the ground being rebuilt.
 

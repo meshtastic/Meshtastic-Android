@@ -95,6 +95,7 @@ internal fun SpatialTerrainMap(
     focusPoint: RooftopFocus? = null,
     onFocusPoint: () -> Unit = {},
     host: WallScreen? = null,
+    station: Boolean = false,
 ) {
     // Null until the source says it has some, so the chip is only offered when it does something.
     val buildings by
@@ -145,7 +146,7 @@ internal fun SpatialTerrainMap(
         onGround = { ground = it },
         onStatus = { status = it },
     )
-    val input = rememberTableInput(stage, ground, nodes, zoom, cards)
+    val input = rememberTableInput(stage, ground, nodes, zoom, cards, station)
     val overlays = tableOverlays.map { it.parts(input) }
     overlays.forEach { it.entities(stage, ground) }
     NodeEntities(stage, session, ground, nodes, waypoints, lines, motion, buildDispatcher, onLayer = { nodeLayer = it })
@@ -292,6 +293,7 @@ private fun rememberTableInput(
     nodes: List<SpatialNodeSnapshot>,
     zoom: TableZoom,
     cards: TableCardSource?,
+    station: Boolean,
 ): TableInput {
     val shown by rememberUpdatedState(ground)
     val latest by rememberUpdatedState(nodes)
@@ -308,7 +310,7 @@ private fun rememberTableInput(
             }
         }
     val control = remember(zoom) { TableZoomBridge(zoom) { latest } }
-    return TableInput(nodes, control, taps, pointers, cards)
+    return TableInput(nodes, control, taps, pointers, cards, station)
 }
 
 @Composable
