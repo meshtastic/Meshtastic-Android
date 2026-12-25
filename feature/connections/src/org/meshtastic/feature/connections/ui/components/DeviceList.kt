@@ -248,7 +248,6 @@ private fun LazyListScope.bluetoothSection(
             connectionState = connectionState,
             selectedDevice = selectedDevice,
             onSelect = onSelectDevice,
-            modifier = Modifier.animateItem(),
         )
     }
     if (bleDevices.isEmpty()) {
