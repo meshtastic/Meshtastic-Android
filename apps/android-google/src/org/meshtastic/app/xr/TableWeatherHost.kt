@@ -32,6 +32,7 @@ import kotlinx.coroutines.withContext
 import org.meshtastic.core.common.di.ApplicationCoroutineScope
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.network.repository.NetworkRepository
+import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.feature.coverage.spatialCoverageEstimate
 import org.meshtastic.feature.map.layers.LayerType
 import org.meshtastic.feature.map.layers.MapLayerItem
@@ -53,6 +54,7 @@ import java.util.Locale
 class TableWeatherHost(
     client: HttpClient,
     networkRepository: NetworkRepository,
+    nodeRepository: NodeRepository,
     private val layers: MapLayersManager,
     private val dispatchers: CoroutineDispatchers,
     private val weatherFeed: TableWeatherFeed,
@@ -72,6 +74,8 @@ class TableWeatherHost(
     }
 
     override fun radar(frame: SpatialFrame): Flow<RadarRaster?> = radarSource.radarUpdates(frame).flowOn(dispatchers.io)
+
+    override val connectedRadio: Flow<Int?> = nodeRepository.ourNodeInfo.map { it?.num }.distinctUntilChanged()
 
     override val coverageFiles: Flow<List<SpatialCoverageFile>> =
         layers.mapLayers

@@ -46,6 +46,7 @@ import androidx.xr.scenecore.scene
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import org.meshtastic.feature.map.terrain.spatial.SpatialVolumeFit
 import org.meshtastic.feature.map.terrain.spatial.SpatialWheelDrag
 import org.meshtastic.feature.map.terrain.spatial.SpatialWheelLayout
@@ -94,6 +95,10 @@ internal class TableStage(
     private var ground: (() -> Unit)? = null
     private var nodes: (() -> Unit)? = null
 
+    /** The nodes as the layer on the table draws them, up to a ground cell behind where they are now. */
+    var shownNodes: List<SpatialNodeSnapshot> = emptyList()
+        private set
+
     /** Set once the table is out of the scene: the frame loop can hold it a frame longer and must not turn it. */
     var isGone = false
         private set
@@ -127,12 +132,13 @@ internal class TableStage(
     }
 
     /**
-     * Puts a new node layer on the table, and takes the one it replaces off once the new one is there, so the table is
-     * never without. [remove] takes it off again.
+     * Puts a new node layer on the table, drawn from [shown], and takes the one it replaces off once the new one is
+     * there, so the table is never without. [remove] takes it off again.
      */
-    fun showNodes(remove: () -> Unit): Any {
+    fun showNodes(shown: List<SpatialNodeSnapshot>, remove: () -> Unit): Any {
         val replaced = nodes
         nodes = remove
+        shownNodes = shown
         replaced?.invoke()
         return remove
     }
@@ -142,6 +148,7 @@ internal class TableStage(
         val remove = nodes ?: return
         if (shown != null && shown !== remove) return
         nodes = null
+        shownNodes = emptyList()
         remove()
     }
 

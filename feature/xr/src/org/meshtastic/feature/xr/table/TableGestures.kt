@@ -28,7 +28,6 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -40,12 +39,12 @@ import kotlin.math.sqrt
 internal fun nodeOnRay(markers: List<NodeMarker>, ray: TableRay, grow: Float, reach: Float): Long? {
     val labels = terrainChips(markers).associate { it.id to grownChip(it.at, grow) }
     return markers
-        .map { marker ->
-            val label = labels[marker.node.id]?.let { ray.distanceToLabel(it, grow) } ?: Float.MAX_VALUE
-            marker to min(ray.distanceTo(marker.foot, marker.top), label)
+        .flatMap { marker ->
+            val label = labels[marker.node.id]?.let { ray.passLabel(it, grow) }
+            listOfNotNull(ray.passPin(marker.foot, marker.top), label).map { marker to it }
         }
-        .filter { (_, distance) -> distance <= reach }
-        .minWithOrNull(compareBy({ (_, distance) -> distance }, { (marker, _) -> ray.reachTo(marker.foot) }))
+        .filter { (_, pass) -> pass.distance <= reach }
+        .minWithOrNull(compareBy({ (_, pass) -> pass.distance }, { (_, pass) -> pass.along }))
         ?.first
         ?.node
         ?.id
@@ -110,6 +109,9 @@ internal class TablePinch {
     }
 }
 
+/** How near a ray passes to something, and how far [along] the ray that is: 0 where it starts, 1 where it ends. */
+internal data class RayPass(val distance: Float, val along: Float)
+
 /** A hand's ray, [from] where it starts [to] where it met the plate; labels run left to right along [across]. */
 internal data class TableRay(val from: Vec3, val to: Vec3, val across: Vec3 = Vec3(1f, 0f, 0f)) {
     /** This ray, given in the plate's frame, in that of the wheel the ground sits on, turned [yaw] radians. */
@@ -124,26 +126,25 @@ internal data class TableRay(val from: Vec3, val to: Vec3, val across: Vec3 = Ve
     /** Whether it met the plate within [radius] of the middle. */
     fun landsWithin(radius: Float): Boolean = hypot(to.x, to.z) <= radius
 
-    /** How far over the ground [foot] is from where it starts. */
-    fun reachTo(foot: Vec3): Float = hypot(foot.x - from.x, foot.z - from.z)
-
-    /** How far off a label [grow] times its own size about [middle] it crosses the label's plane. */
-    fun distanceToLabel(middle: Vec3, grow: Float): Float {
+    /**
+     * How far off a label [grow] times its own size about [middle] it crosses the label's plane, null if it does not.
+     */
+    fun passLabel(middle: Vec3, grow: Float): RayPass? {
         // The label stands upright, so the way it faces is level and square to [across].
         val along = (to.z - from.z) * across.x - (to.x - from.x) * across.z
         val away = (middle.z - from.z) * across.x - (middle.x - from.x) * across.z
         val t = away / along
         // Edge on, or behind where it starts.
-        if (t !in 0f..1f) return Float.MAX_VALUE
+        if (t !in 0f..1f) return null
         val x = from.x + t * (to.x - from.x) - middle.x
         val y = from.y + t * (to.y - from.y) - middle.y
         val z = from.z + t * (to.z - from.z) - middle.z
         val aside = abs(x * across.x + z * across.z) - CHIP_HALF_WIDTH * grow
-        return hypot(max(aside, 0f), max(abs(y) - CHIP_HALF_HEIGHT * grow, 0f))
+        return RayPass(hypot(max(aside, 0f), max(abs(y) - CHIP_HALF_HEIGHT * grow, 0f)), t)
     }
 
     /** How near it passes to the upright from [foot] to [top]. */
-    fun distanceTo(foot: Vec3, top: Vec3): Float {
+    fun passPin(foot: Vec3, top: Vec3): RayPass {
         val height = top.y - foot.y
         val along = Vec3(to.x - from.x, to.y - from.y, to.z - from.z)
         val start = Vec3(from.x - foot.x, from.y - foot.y, from.z - foot.z)
@@ -162,7 +163,7 @@ internal data class TableRay(val from: Vec3, val to: Vec3, val across: Vec3 = Ve
         val x = start.x + t * along.x
         val y = start.y + t * along.y - up
         val z = start.z + t * along.z
-        return sqrt(x * x + y * y + z * z)
+        return RayPass(sqrt(x * x + y * y + z * z), t)
     }
 }
 

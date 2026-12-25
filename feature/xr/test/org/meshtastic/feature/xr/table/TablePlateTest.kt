@@ -47,6 +47,14 @@ class TablePlateTest {
     }
 
     @Test
+    fun `a tap through two labels picks the one in front though its node stands further aside`() {
+        val front = marker(id = 3, x = 0.04f, z = 0f)
+        val back = marker(id = 4, x = 0f, z = -0.0005f)
+
+        assertEquals(3L, pick(listOf(back, front), aimAt(x = 0f, z = 0f)))
+    }
+
+    @Test
     fun `a tap near the end of a label on a wheel turned a quarter picks the node the turn carried there`() {
         // A quarter turn about +y carries a ground point at (x, z) to (z, -x) on the plate.
         val carried = marker(id = 3, x = 0.3f, z = 0f)

@@ -49,7 +49,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -191,19 +190,19 @@ private sealed interface LinkState {
 
 @Composable
 private fun LinkResult(ends: Pair<LinkEnd, LinkEnd>?, frequencyMHz: Double, profiler: LinkProfiler) {
-    val work by rememberUpdatedState(profiler)
     val state by
-        produceState<LinkState>(LinkState.Idle, ends, frequencyMHz) {
+        produceState<LinkState>(LinkState.Idle, ends, frequencyMHz, profiler) {
             value = if (ends == null) LinkState.Idle else LinkState.Loading
             if (ends != null) {
                 value =
                     try {
-                        LinkState.Ready(work(ends.first, ends.second, frequencyMHz))
+                        LinkState.Ready(profiler(ends.first, ends.second, frequencyMHz))
                     } catch (e: CancellationException) {
                         throw e
                     } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                        // Whatever the terrain fetch threw, the sheet says elevation is unavailable.
-                        Logger.withTag("LinkProfile").w(e) { "Link profile failed" }
+                        // Whatever the terrain fetch threw, the sheet says elevation is unavailable. Its message can
+                        // name the tile, which is where the nodes are, so only its type is logged.
+                        Logger.withTag("LinkProfile").w { "Link profile failed: ${e::class.simpleName}" }
                         LinkState.Failed
                     }
             }

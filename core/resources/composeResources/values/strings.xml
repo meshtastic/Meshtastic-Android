@@ -2869,8 +2869,8 @@
     <string name="xr_showcase_surfaces_denied">Without room access the showcase brings its own tables and wall.</string>
     <string name="xr_showcase_title">Meshtastic Hardware Showcase</string>
     <string name="xr_table_anchor_desk">On desk</string>
+    <string name="xr_table_coverage">Coverage</string>
     <string name="xr_table_coverage_all">All estimates</string>
-    <string name="xr_table_coverage_chip">Coverage</string>
     <string name="xr_table_coverage_light">Light</string>
     <string name="xr_table_coverage_medium">Medium</string>
     <string name="xr_table_coverage_off">Off</string>
@@ -2882,6 +2882,8 @@
     <string name="xr_table_download_progress">Downloading %1$d%%</string>
     <string name="xr_table_gestures">Tap a surface to place. Pinch to resize, drag to turn. Tap two node labels to check a link; long-press the terrain to plan a relay.</string>
     <string name="xr_table_link_hint">Tap two nodes on the table.</string>
+    <string name="xr_table_link_hint_off_table">Zoom out until both nodes are on the table.</string>
+    <string name="xr_table_link_hint_second">Tap the second node.</string>
     <string name="xr_table_radar_chip">Rain radar</string>
     <string name="xr_table_traffic">Traffic</string>
     <string name="xr_terrain_buildings">Buildings</string>

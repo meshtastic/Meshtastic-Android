@@ -46,7 +46,6 @@ import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.xr_table_traffic
 import org.meshtastic.feature.map.terrain.spatial.LatLon
-import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import org.meshtastic.feature.map.terrain.spatial.SpatialPacketEvent
 import org.meshtastic.feature.map.terrain.spatial.SpatialPulse
 import org.meshtastic.feature.map.terrain.spatial.SpatialTraffic
@@ -132,22 +131,15 @@ internal object TableTraffic : TableOverlay {
                 }
             },
             entities = { stage, ground ->
-                if (feed != null && shown) TrafficEntities(feed, stage, ground, input?.nodes.orEmpty())
+                if (feed != null && shown) TrafficEntities(feed, stage, ground)
             },
         )
     }
 }
 
 @Composable
-private fun TrafficEntities(
-    feed: TableTrafficFeed,
-    stage: TableStage?,
-    ground: Ground?,
-    nodes: List<SpatialNodeSnapshot>,
-) {
+private fun TrafficEntities(feed: TableTrafficFeed, stage: TableStage?, ground: Ground?) {
     val session = LocalSession.current ?: return
-    // The newest nodes are read as each packet arrives: a node that came or went must not restart the pulses.
-    val onTable by rememberUpdatedState(nodes)
     val cacheDir = LocalContext.current.cacheDir
     val audioEnabled by rememberUpdatedState(LocalSpatialCapabilities.current.isSpatialAudioEnabled)
     val ripples = rememberSignalRingPool(session, stage)
@@ -158,7 +150,7 @@ private fun TrafficEntities(
         var shared: SpatialAudioEngine? = null
         try {
             val engine = SessionAudio.acquire(session, cacheDir, ioDispatcher).also { shared = it }
-            val light = { nodeNum: Int -> towerLight(onTable, nodeNum, land.geometry, land.circle) }
+            val light = { nodeNum: Int -> towerLight(table.shownNodes, nodeNum, land.geometry, land.circle) }
             val tint = { nodeNum: Int -> light(nodeNum)?.tint }
             val pins =
                 TrafficPins(light = { light(it)?.at }) {

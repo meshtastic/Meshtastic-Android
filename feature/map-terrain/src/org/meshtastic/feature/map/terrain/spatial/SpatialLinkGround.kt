@@ -28,12 +28,12 @@ import kotlin.math.log2
 
 /** The ground under a link between two coordinates, read from elevation tiles along the great circle between them. */
 object SpatialLinkGround {
-    /** The point [t] of the way from [from] to [to]. */
+    /** The point [t] of the way from [from] to [to], its longitude wrapped where the way crosses the antimeridian. */
     fun along(from: LatLon, to: LatLon, t: Double): LatLon {
         val distance = Geodesy.distanceMeters(from.latitude, from.longitude, to.latitude, to.longitude)
         val bearing = Geodesy.bearingDegrees(from.latitude, from.longitude, to.latitude, to.longitude)
         val (latitude, longitude) = Geodesy.destination(from.latitude, from.longitude, bearing, distance * t)
-        return LatLon(latitude, longitude)
+        return LatLon(latitude, (longitude + HALF_TURN).mod(2 * HALF_TURN) - HALF_TURN)
     }
 
     /**
@@ -96,4 +96,5 @@ object SpatialLinkGround {
     private const val MAX_STEPS = 8192
     private const val MIN_COSINE = 0.01
     private const val DEGREES_PER_RADIAN = 57.29577951308232
+    private const val HALF_TURN = 180.0
 }

@@ -47,8 +47,8 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.xr_table_coverage
 import org.meshtastic.core.resources.xr_table_coverage_all
-import org.meshtastic.core.resources.xr_table_coverage_chip
 import org.meshtastic.core.resources.xr_table_coverage_light
 import org.meshtastic.core.resources.xr_table_coverage_medium
 import org.meshtastic.core.resources.xr_table_coverage_off
@@ -85,17 +85,19 @@ internal object TableCoverageOverlay : TableOverlay {
         val setting = SpatialCoverageSetting(SpatialCoverageMode.fromKey(mode), SpatialCoverageOpacity.fromKey(opacity))
         val saved = remember(source) { source?.coverageFiles ?: flowOf(emptyList()) }
         val files by saved.collectAsStateWithLifecycle(emptyList())
+        val connected = remember(source) { source?.connectedRadio ?: flowOf(null) }
+        val radio by connected.collectAsStateWithLifecycle(null)
         var open by rememberSaveable { mutableStateOf(false) }
         // The node counts only in Selected: in All a tap would clear the drape to draw the same one again.
         val selected =
             input
                 ?.takeIf { setting.mode == SpatialCoverageMode.SELECTED }
-                ?.let { TableWeatherRules.coverageNode(it.selection.nodeId, it.nodes) }
+                ?.let { TableWeatherRules.coverageNode(it.selection.nodeId, it.nodes, radio) }
         return TableOverlayParts(
             chip = {
                 if (files.isNotEmpty()) {
                     val on = setting.mode != SpatialCoverageMode.OFF
-                    ToggleChip(stringResource(Res.string.xr_table_coverage_chip), on) { open = !open }
+                    ToggleChip(stringResource(Res.string.xr_table_coverage), on) { open = !open }
                     if (open) {
                         CoverageChoices(setting, { prefs.setMode(it.key) }, { prefs.setOpacity(it.key) }) {
                             open = false

@@ -66,9 +66,12 @@ internal suspend fun loadGltfOrNull(session: Session, glb: ByteArray, name: Stri
     .onFailure { refused(it, "Model $name") }
     .getOrNull()
 
-/** An opaque unlit material, or null, logged, when SceneCore refuses it. A cancel still cancels. */
-internal suspend fun unlitMaterialOrNull(session: Session): KhronosUnlitMaterial? = runCatching {
-    KhronosUnlitMaterial.create(session, AlphaMode.OPAQUE)
+/** An unlit material, or null, logged, when SceneCore refuses it. A cancel still cancels. */
+internal suspend fun unlitMaterialOrNull(
+    session: Session,
+    alphaMode: AlphaMode = AlphaMode.OPAQUE,
+): KhronosUnlitMaterial? = runCatching {
+    KhronosUnlitMaterial.create(session, alphaMode)
 }
     .onFailure { refused(it, "Unlit material") }
     .getOrNull()

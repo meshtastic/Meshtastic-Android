@@ -35,10 +35,11 @@ object TableWeatherRules {
 
     /**
      * The node whose coverage the table drapes in Selected mode, as its stored node number: the node whose card is
-     * open, [picked], else the connected radio.
+     * open, [picked], while it is still among [nodes], else the connected [radio], which is not among them while it has
+     * no position.
      */
-    fun coverageNode(picked: Long?, nodes: List<SpatialNodeSnapshot>): Int? =
-        (picked ?: nodes.firstOrNull { it.isConnectedRadio }?.id)?.toInt()
+    fun coverageNode(picked: Long?, nodes: List<SpatialNodeSnapshot>, radio: Int?): Int? =
+        nodes.firstOrNull { it.id == picked }?.id?.toInt() ?: radio
 }
 
 /** Draws radar cells smooth: bilinear over premultiplied color, the padding read only at the edge. */
