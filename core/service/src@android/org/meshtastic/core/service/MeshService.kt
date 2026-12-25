@@ -30,6 +30,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -113,6 +116,15 @@ class MeshService : Service() {
     /** Keeps the CPU up for exactly as long as a long radio operation is in flight. See [OperationWakeLock]. */
     private val operationWakeLock by lazy { OperationWakeLock(this, serviceScope) }
 
+    /**
+     * Keeps the CPU up while the MQTT proxy holds a broker connection. Once the CPU suspends the client's keepalive
+     * timer stops with it, and the broker drops a client it has not heard from. Released per
+     * [proxyWakeLockReleaseDelayMs].
+     */
+    private val mqttProxyWakeLock by lazy {
+        OperationWakeLock(this, serviceScope, tag = "Meshtastic::MeshServiceMqttProxy", purpose = "the MQTT proxy")
+    }
+
     companion object {
         fun createIntent(context: Context) = Intent(context, MeshService::class.java)
 
@@ -152,6 +164,20 @@ class MeshService : Service() {
             radioOperationLock.holders.collect { holders ->
                 if (holders.isEmpty()) operationWakeLock.stop() else operationWakeLock.start()
             }
+        }
+        serviceScope.launch {
+            accessors.mqttManager.mqttConnectionState
+                .map { it.proxyWakeLockReleaseDelayMs() }
+                .distinctUntilChanged()
+                .collectLatest { releaseDelayMs ->
+                    if (releaseDelayMs == null) {
+                        mqttProxyWakeLock.start()
+                    } else {
+                        if (releaseDelayMs > 0) mqttProxyWakeLock.start()
+                        delay(releaseDelayMs)
+                        mqttProxyWakeLock.stop()
+                    }
+                }
         }
 
         serviceScope.launch {
@@ -276,6 +302,7 @@ class MeshService : Service() {
     private fun stopServiceCleanly() {
         releaseWakeLock()
         operationWakeLock.stop()
+        mqttProxyWakeLock.stop()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -328,6 +355,7 @@ class MeshService : Service() {
         serviceScope.cancel()
         releaseWakeLock()
         operationWakeLock.stop()
+        mqttProxyWakeLock.stop()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         if (isServiceInitialized) {
             orchestrator.stop()

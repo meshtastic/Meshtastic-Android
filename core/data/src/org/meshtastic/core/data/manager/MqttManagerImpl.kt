@@ -173,7 +173,7 @@ class MqttManagerImpl(
                 // including its scoped private-CA trust hook — otherwise a probe would fail where a connect succeeds.
                 val tls = mqttTlsConfig()
                 transportFactory = mqttTransportFactory(tls)
-                // Mirror the live client's keepalive too: the library default is 0 (no keepalive),
+                // Set a keepalive as the live client does: the library default is 0 (no keepalive),
                 // which some brokers reject — misleadingly, as CLIENT_IDENTIFIER_NOT_VALID.
                 keepAliveSeconds = MQTT_KEEPALIVE_SECONDS
                 // Per-connection random suffix: myId identifies the node (and is null →

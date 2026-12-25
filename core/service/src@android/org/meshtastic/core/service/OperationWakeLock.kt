@@ -27,7 +27,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * The partial wake lock held while a long radio operation — a firmware flash, a discovery sweep — is in flight.
+ * The partial wake lock held while a long radio operation — a firmware flash, a discovery sweep — is in flight, and a
+ * second instance of it for as long as the MQTT proxy holds a broker connection, which can be hours.
  *
  * A foreground service keeps the process alive but does not keep the CPU awake, so without this a screen-off flash or
  * sweep is left to whatever the OEM's battery optimizations allow. Separate from the mesh service's own connection wake
@@ -38,7 +39,12 @@ import kotlinx.coroutines.launch
  * continues, so a USB maintenance sequence waiting on the user's file picker, or a long user-configured sweep, would
  * otherwise lose the CPU partway through.
  */
-internal class OperationWakeLock(private val context: Context, private val scope: CoroutineScope) {
+internal class OperationWakeLock(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val tag: String = RADIO_OPERATION_TAG,
+    private val purpose: String = "a radio operation",
+) {
 
     private var wakeLock: PowerManager.WakeLock? = null
     private var renewal: Job? = null
@@ -74,23 +80,23 @@ internal class OperationWakeLock(private val context: Context, private val scope
             try {
                 existing.acquire(TIMEOUT_MS)
             } catch (e: Exception) {
-                Logger.w(e) { "Failed to re-arm the radio operation wake lock" }
+                Logger.w(e) { "Failed to re-arm the wake lock for $purpose" }
             }
             return
         }
         try {
             val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
             val lock =
-                powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKE_LOCK_TAG).apply {
+                powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, tag).apply {
                     setReferenceCounted(false)
                 }
             lock.acquire(TIMEOUT_MS)
             wakeLock = lock
-            Logger.i { "Acquired partial wake lock for a radio operation" }
+            Logger.i { "Acquired partial wake lock for $purpose" }
         } catch (e: SecurityException) {
-            Logger.w(e) { "Failed to acquire the radio operation wake lock — WAKE_LOCK permission missing?" }
+            Logger.w(e) { "Failed to acquire the wake lock for $purpose — WAKE_LOCK permission missing?" }
         } catch (e: Exception) {
-            Logger.w(e) { "Failed to acquire the radio operation wake lock" }
+            Logger.w(e) { "Failed to acquire the wake lock for $purpose" }
         }
     }
 
@@ -99,17 +105,17 @@ internal class OperationWakeLock(private val context: Context, private val scope
         try {
             if (lock.isHeld) {
                 lock.release()
-                Logger.i { "Released the radio operation wake lock" }
+                Logger.i { "Released the wake lock for $purpose" }
             }
         } catch (e: Exception) {
-            Logger.w(e) { "Failed to release the radio operation wake lock" }
+            Logger.w(e) { "Failed to release the wake lock for $purpose" }
         } finally {
             wakeLock = null
         }
     }
 
     private companion object {
-        private const val WAKE_LOCK_TAG = "Meshtastic::MeshServiceRadioOperation"
+        private const val RADIO_OPERATION_TAG = "Meshtastic::MeshServiceRadioOperation"
 
         /** Safety net, not the mechanism that ends the lock: [stop] is what normally releases it. */
         private const val TIMEOUT_MS = 60L * 60L * 1_000L // 1 hour

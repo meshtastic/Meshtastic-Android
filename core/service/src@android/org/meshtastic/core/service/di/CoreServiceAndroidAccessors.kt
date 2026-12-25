@@ -27,6 +27,7 @@ import org.meshtastic.core.repository.LiveUpdatePrefs
 import org.meshtastic.core.repository.MeshConnectionManager
 import org.meshtastic.core.repository.MeshNotificationManager
 import org.meshtastic.core.repository.MeshPrefs
+import org.meshtastic.core.repository.MqttManager
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.repository.RadioInterfaceService
@@ -54,6 +55,7 @@ interface CoreServiceAndroidAccessors {
     val meshServiceOrchestrator: MeshServiceOrchestrator
     val conversationShortcutPublisher: ConversationShortcutPublisher
     val radioOperationLock: RadioOperationLock
+    val mqttManager: MqttManager
     val backgroundLocationUse: BackgroundLocationUse
 
     @Named(PROCESS_LIFECYCLE)
