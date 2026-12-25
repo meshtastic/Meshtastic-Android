@@ -8,10 +8,14 @@ See [GitHub Releases](https://github.com/meshtastic/Meshtastic-Android/releases)
 <!-- UNRELEASED_START -->
 ## [Unreleased]
 
-### Open Beta (v2.8.6-open.3)
-Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releases/tag/v2.8.5):
+*No changes yet.*
+<!-- UNRELEASED_END -->
 
-#### 🏗️ Features
+<!-- RELEASED_START -->
+
+## [2.8.6] - 2026-12-25
+
+### 🏗️ Features
 * feat(share): print name tags and channel labels on a Niimbot label printer by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8298
 * feat(connections): warn when the connected node is in transparent mode by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8300
 * refactor: run the radio session on the Meshtastic SDK by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8224
@@ -96,7 +100,7 @@ Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releas
 * perf(xr): stop switching idle traffic dots every frame by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8820
 * feat(node): draw the device screen in its 3D model's panel colors by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8724
 * feat(ui): holographic foil on the event sheet header by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8833
-#### 🖥️ Desktop
+### 🖥️ Desktop
 * fix(desktop): visible scrollbars on node details, settings and lists by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8317
 * refactor(di): read composable dependencies through ViewModels by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8379
 * fix(desktop): refresh cached hardware images by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8421
@@ -111,7 +115,7 @@ Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releas
 * refactor(map): one KML importer, terrain planner and geodesy for every map by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8696
 * fix(desktop): make installed apps start and draw maps, and fix the store pipeline by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8765
 * fix(desktop): leave unpacked .kar files out of the Flatpak sources by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8778
-#### 🛠️ Fixes
+### 🛠️ Fixes
 * fix(messaging): put channel-encrypted replies in same dm as pki by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8241
 * fix(service): blink the send light for every outbound packet by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8314
 * fix(app): close the gap between the keyboard and the message composer by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8320
@@ -173,7 +177,7 @@ Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releas
 * fix(node): share one loaded node list across screens by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8829
 * fix(connections): keep Bluetooth cards in place while scrolling by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8830
 * fix(ui): mirror the send arrow in RTL, stop the node glow recomposing, report drawn after nodes load by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8832
-#### 📝 Other Changes
+### 📝 Other Changes
 * refactor(display): use the SDK display image in the mirror by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8312
 * refactor: drop the config handler, session status and TXT byte copies by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8313
 * refactor(app): let app bars draw under the status bar by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8321
@@ -234,9 +238,7 @@ Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releas
 * @RanjithRagavan made their first contribution in https://github.com/meshtastic/Meshtastic-Android/pull/8520
 * @SleepyMoz made their first contribution in https://github.com/meshtastic/Meshtastic-Android/pull/8733
 * @kd2var made their first contribution in https://github.com/meshtastic/Meshtastic-Android/pull/8715
-<!-- UNRELEASED_END -->
 
-<!-- RELEASED_START -->
 
 ## [2.8.5] - 2026-11-27
 
