@@ -25,6 +25,7 @@ import dev.zacsweers.metro.Named
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -35,6 +36,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -100,6 +102,20 @@ class NodeRepositoryImpl(
     }
 
     /**
+     * The whole node table, our node first and then most recently heard. The one observed copy: every full-list reader
+     * shares it, because a second query rebuilds every [Node] again on each write.
+     *
+     * Not a StateFlow: it holds nothing until the first load, and it re-emits when only the order changed.
+     */
+    private val allNodes: SharedFlow<List<Node>> =
+        nodeInfoReadDataSource
+            .nodeDBbyNumFlow()
+            .mapLatest { map -> map.values.map { it.toModel() } }
+            .flowOn(dispatchers.io)
+            .conflate()
+            .shareIn(processLifecycle.coroutineScope, SharingStarted.Eagerly, replay = 1)
+
+    /**
      * A reactive map from nodeNum to [Node] objects, representing the entire mesh.
      *
      * `SharingStarted.Eagerly` over the process lifecycle means a terminal upstream failure is unrecoverable for the
@@ -107,11 +123,9 @@ class NodeRepositoryImpl(
      * flows after a recoverable Room pool failure, so this upstream never terminates on a pool wedge (#6608).
      */
     override val nodeDBbyNum: StateFlow<Map<Int, Node>> =
-        nodeInfoReadDataSource
-            .nodeDBbyNumFlow()
-            .mapLatest { map -> map.mapValues { (_, it) -> it.toModel() } }
+        allNodes
+            .map { nodes -> nodes.associateBy { it.num } }
             .flowOn(dispatchers.io)
-            .conflate()
             .stateIn(processLifecycle.coroutineScope, SharingStarted.Eagerly, emptyMap())
 
     init {
@@ -197,16 +211,27 @@ class NodeRepositoryImpl(
         includeUnknown: Boolean,
         onlyOnline: Boolean,
         onlyDirect: Boolean,
-    ): Flow<List<Node>> = nodeInfoReadDataSource
-        .getNodesFlow(
-            sort = sort.sqlValue,
-            includeUnknown = includeUnknown,
-            onlyDirect = onlyDirect,
-            lastHeardMin = if (onlyOnline) onlineTimeThreshold() else -1,
-        )
-        .mapLatest { list -> list.map { it.toModel() }.filter { node -> node.matchesSearch(filter) } }
-        .flowOn(dispatchers.io)
-        .conflate()
+    ): Flow<List<Node>> {
+        val isWholeTable = sort == NodeSortOption.LAST_HEARD && includeUnknown && !onlyOnline && !onlyDirect
+        if (isWholeTable && filter.isBlank()) return allNodes
+        val nodes =
+            if (isWholeTable) {
+                allNodes
+            } else {
+                nodeInfoReadDataSource
+                    .getNodesFlow(
+                        sort = sort.sqlValue,
+                        includeUnknown = includeUnknown,
+                        onlyDirect = onlyDirect,
+                        lastHeardMin = if (onlyOnline) onlineTimeThreshold() else -1,
+                    )
+                    .mapLatest { list -> list.map { it.toModel() } }
+            }
+        return nodes
+            .mapLatest { list -> list.filter { node -> node.matchesSearch(filter) } }
+            .flowOn(dispatchers.io)
+            .conflate()
+    }
 
     /** Upserts a [Node] to the database. */
     override suspend fun upsert(node: Node) =

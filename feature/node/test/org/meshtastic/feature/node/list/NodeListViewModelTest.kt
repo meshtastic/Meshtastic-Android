@@ -115,6 +115,16 @@ class NodeListViewModelTest {
         }
     }
 
+    @Test
+    fun `the filtered list is not queried while no screen shows it`() = runTest {
+        val nodesFlow = MutableStateFlow<List<Node>>(emptyList())
+        getFilteredNodesUseCase.nodes = nodesFlow
+
+        createViewModel()
+
+        assertEquals(0, nodesFlow.subscriptionCount.value)
+    }
+
     /**
      * The regression this guards: units used to be snapshotted at construction, so a user changing their regional
      * preferences kept seeing the old ones until the screen was rebuilt.

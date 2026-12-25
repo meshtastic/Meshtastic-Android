@@ -30,6 +30,10 @@ class FakeNodeInfoReadDataSource : NodeInfoReadDataSource {
     val myNodeInfo = MutableStateFlow<MyNodeEntity?>(null)
     val nodeDb = MutableStateFlow<Map<Int, NodeWithRelations>>(emptyMap())
 
+    /** How many times a filtered or sorted node query was requested. */
+    var getNodesQueries = 0
+        private set
+
     override fun myNodeInfoFlow(): Flow<MyNodeEntity?> = myNodeInfo
 
     override fun nodeDBbyNumFlow(): Flow<Map<Int, NodeWithRelations>> = nodeDb
@@ -39,7 +43,10 @@ class FakeNodeInfoReadDataSource : NodeInfoReadDataSource {
         includeUnknown: Boolean,
         onlyDirect: Boolean,
         lastHeardMin: Int,
-    ): Flow<List<NodeWithRelations>> = MutableStateFlow(emptyList())
+    ): Flow<List<NodeWithRelations>> {
+        getNodesQueries++
+        return MutableStateFlow(emptyList())
+    }
 
     override suspend fun getNodesOlderThan(lastHeard: Int): List<NodeEntity> = emptyList()
 
