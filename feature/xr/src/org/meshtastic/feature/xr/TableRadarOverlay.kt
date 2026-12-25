@@ -54,6 +54,12 @@ interface TableWeatherSource {
     /** The radar over [frame], again every refresh period, for as long as it is collected. */
     fun radar(frame: SpatialFrame): Flow<RadarRaster?>
 
+    /**
+     * The number of the radio that the table's nodes mark as connected, whether or not it has a position. Like that
+     * mark, it stays after the radio disconnects.
+     */
+    val connectedRadio: Flow<Int?>
+
     /** Every saved coverage estimate, hidden ones too, as it is saved, shown, hidden or removed. */
     val coverageFiles: Flow<List<SpatialCoverageFile>>
 

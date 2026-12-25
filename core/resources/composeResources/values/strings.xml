@@ -2882,6 +2882,7 @@
     <string name="xr_table_download_progress">Downloading %1$d%%</string>
     <string name="xr_table_gestures">Tap a surface to place. Pinch to resize, drag to turn. Tap two node labels to check a link; long-press the terrain to plan a relay.</string>
     <string name="xr_table_link_hint">Tap two nodes on the table.</string>
+    <string name="xr_table_link_hint_off_table">Zoom out until both nodes are on the table.</string>
     <string name="xr_table_link_hint_second">Tap the second node.</string>
     <string name="xr_table_radar_chip">Rain radar</string>
     <string name="xr_table_traffic">Traffic</string>

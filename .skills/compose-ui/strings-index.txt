@@ -2780,6 +2780,7 @@ xr_table_download_offer
 xr_table_download_progress
 xr_table_gestures
 xr_table_link_hint
+xr_table_link_hint_off_table
 xr_table_link_hint_second
 xr_table_radar_chip
 xr_table_traffic

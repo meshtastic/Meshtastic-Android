@@ -47,6 +47,7 @@ import androidx.xr.runtime.math.Pose
 import androidx.xr.scenecore.MeshEntity
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.NumberFormatter
 import org.meshtastic.core.common.util.formatString
@@ -54,6 +55,7 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.close
 import org.meshtastic.core.resources.map_line_of_sight
 import org.meshtastic.core.resources.xr_table_link_hint
+import org.meshtastic.core.resources.xr_table_link_hint_off_table
 import org.meshtastic.core.resources.xr_table_link_hint_second
 import org.meshtastic.core.ui.icon.Close
 import org.meshtastic.core.ui.icon.MeshtasticIcons
@@ -79,7 +81,7 @@ internal object TableLinkOverlay : TableOverlay {
         val picks = input?.selection?.linkPicks
         // A new pair starts with no result. The same pair keeps its last one until it is read again, so the card does
         // not blink each time a node moves.
-        var checked by remember(picks) { mutableStateOf<PlacedLink?>(null) }
+        var checked by remember(picks) { mutableStateOf<LinkCheck?>(null) }
         val nodes = input?.nodes.orEmpty()
         val ends = remember(picks, nodes) { linkEnds(picks, nodes) }
         val first = picks?.singleOrNull()?.let { id -> nodes.firstOrNull { it.id == id } }
@@ -92,9 +94,7 @@ internal object TableLinkOverlay : TableOverlay {
             },
             entities = { stage, ground ->
                 if (stage != null && ground != null && input != null) {
-                    LinkRod(stage, ground, ends?.takeIf { it.standOn(ground.circle) }, input.frequencyMHz) {
-                        checked = it
-                    }
+                    LinkRod(stage, ground, ends, input.frequencyMHz) { checked = it }
                 }
             },
         )
@@ -114,22 +114,43 @@ internal fun linkEnds(picks: List<Long>?, nodes: List<SpatialNodeSnapshot>): Lin
 
 private fun SpatialNodeSnapshot.linkEnd() = LinkEnd(coordinate, LinkEnd.mastMeters(isInfrastructure))
 
-/** The rod between [ends] over [ground], rebuilt when an end moves or the ground is; [onLink] is told what it found. */
+/** What a check of two picked nodes came to. */
+internal sealed interface LinkCheck {
+    /** An end is outside the part of the map the table shows, so there is no ground to check over. */
+    data object OffTable : LinkCheck
+
+    class Placed(val link: PlacedLink) : LinkCheck
+}
+
+/** What the check's card asks for: the end still to pick or a wider table; null while two picked are being checked. */
+internal fun linkHint(first: SpatialNodeSnapshot?, ends: LinkEnds?, check: LinkCheck?): StringResource? = when {
+    first != null -> Res.string.xr_table_link_hint_second
+    ends == null -> Res.string.xr_table_link_hint
+    check == LinkCheck.OffTable -> Res.string.xr_table_link_hint_off_table
+    else -> null
+}
+
+/**
+ * The rod between [ends] over [ground] while both stand on it, rebuilt when an end moves or the ground is; [onLink] is
+ * told what the check came to.
+ */
 @Composable
 private fun LinkRod(
     stage: TableStage,
     ground: Ground,
     ends: LinkEnds?,
     frequencyMHz: Double,
-    onLink: (PlacedLink?) -> Unit,
+    onLink: (LinkCheck?) -> Unit,
 ) {
     val session = LocalSession.current ?: return
     val compute = rememberXrDispatchers().default
     val report by rememberUpdatedState(onLink)
     // Keyed on where the ends stand, not on the snapshots: a node heard again does not rebuild the rod.
-    val from = ends?.from?.linkEnd()
-    val to = ends?.to?.linkEnd()
-    LaunchedEffect(session, stage, ground, from, to, frequencyMHz) {
+    val standing = ends?.takeIf { it.standOn(ground.circle) }
+    val from = standing?.from?.linkEnd()
+    val to = standing?.to?.linkEnd()
+    val offTable = ends != null && standing == null
+    LaunchedEffect(session, stage, ground, from, to, offTable, frequencyMHz) {
         val built =
             if (from != null && to != null) {
                 withContext(compute) {
@@ -139,7 +160,7 @@ private fun LinkRod(
             } else {
                 null
             }
-        report(built?.first)
+        report(built?.let { LinkCheck.Placed(it.first) } ?: LinkCheck.OffTable.takeIf { offTable })
         val data = built?.second
         if (data != null && !stage.isGone) {
             // Nothing suspends between the mesh and the try: a cancel in between would leave nothing to close it.
@@ -157,22 +178,23 @@ private fun LinkRod(
 }
 
 /**
- * The check's card over the controls: what is left to pick after [first], then the verdict and the side view, which
- * wait while either end is off the table. That one covers the chip the check was started with, so it brings its own way
- * to [onClose] it.
+ * The check's card over the controls: what [linkHint] asks for, then the verdict and the side view. That one covers the
+ * chip the check was started with, so it brings its own way to [onClose] it.
  */
 @Composable
 private fun LinkPopup(
     first: SpatialNodeSnapshot?,
     ends: LinkEnds?,
-    link: PlacedLink?,
+    check: LinkCheck?,
     units: ContourUnits,
     onClose: () -> Unit,
 ) {
     Popup(alignment = Alignment.BottomCenter) {
         Surface(Modifier.widthIn(max = CARD_WIDTH), shape = MaterialTheme.shapes.extraLarge, tonalElevation = 3.dp) {
             Column(Modifier.padding(CARD_PADDING), verticalArrangement = Arrangement.spacedBy(CARD_SPACING)) {
-                if (ends == null || link == null) {
+                if (ends != null && check is LinkCheck.Placed) {
+                    LinkCard(ends, check.link.profile, linkPanelText(units), onClose)
+                } else {
                     val from = ends?.from ?: first
                     if (from != null) {
                         val to = ends?.to?.shortName ?: UNPICKED
@@ -181,11 +203,7 @@ private fun LinkPopup(
                             style = MaterialTheme.typography.titleMedium,
                         )
                     }
-                    val hint =
-                        if (first == null) Res.string.xr_table_link_hint else Res.string.xr_table_link_hint_second
-                    Text(stringResource(hint))
-                } else {
-                    LinkCard(ends, link.profile, linkPanelText(units), onClose)
+                    linkHint(first, ends, check)?.let { Text(stringResource(it)) }
                 }
             }
         }

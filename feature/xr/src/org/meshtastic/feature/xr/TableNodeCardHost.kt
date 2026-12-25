@@ -134,13 +134,13 @@ private fun CardPopups(
 @Composable
 private fun TapPicks(input: TableInput, stage: TableStage, ground: Ground, onPick: (Long?) -> Unit) {
     val pick by rememberUpdatedState(onPick)
-    val nodes by rememberUpdatedState(input.nodes)
     val fontScale by rememberUpdatedState(LocalDensity.current.fontScale)
     LaunchedEffect(input.taps, stage, ground) {
         val radius = ground.geometry.transform.diskRadius
         input.taps.collect { ray ->
             if (stage.isGone) return@collect
-            val markers = nodeMarkers(ground.geometry, nodes, ground.circle)
+            // The nodes as drawn: a tap must not find a label that is not up yet, or miss one that still is.
+            val markers = nodeMarkers(ground.geometry, stage.shownNodes, ground.circle)
             val id = nodeOnRay(markers, ray, chipGrowth(stage.wheel, fontScale), radius * TAP_REACH_FRACTION)
             // A tap on the ring around the map is no tap on open ground.
             if (id != null || ray.landsWithin(radius)) pick(id)
