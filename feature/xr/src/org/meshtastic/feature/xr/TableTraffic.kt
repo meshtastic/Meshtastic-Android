@@ -207,15 +207,19 @@ private class TrafficDots(
     private val dots: List<Entity>,
     private val ear: Entity,
 ) {
+    private val lit = BooleanArray(dots.size)
+
+    /** Moves a dot to each of [pulses]. A dot is switched only when it changes, so a quiet table writes nothing. */
     fun show(pulses: List<SpatialPulse>) {
         dots.forEachIndexed { index, dot ->
             val pulse = pulses.getOrNull(index)
-            if (pulse == null) {
-                dot.setEnabled(false)
-            } else {
+            if (pulse != null) {
                 dot.setPose(Pose(pulse.position.toVector()))
                 dot.setScale(pulse.size)
-                dot.setEnabled(true)
+            }
+            if (lit[index] != (pulse != null)) {
+                lit[index] = pulse != null
+                dot.setEnabled(pulse != null)
             }
         }
     }
