@@ -230,5 +230,6 @@
     <!-- XR -->
     <string name="xr_link_clear">Hreinsa</string>
     <string name="xr_panel_close">Loka</string>
+    <string name="xr_table_coverage_light">Ljóst</string>
     <string name="you">Þú</string>
 </resources>

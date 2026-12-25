@@ -305,5 +305,6 @@
     <!-- XR -->
     <string name="xr_link_clear">Pastro</string>
     <string name="xr_panel_close">Mbylle</string>
+    <string name="xr_table_coverage_light">Dritë</string>
     <string name="you">Ju</string>
 </resources>

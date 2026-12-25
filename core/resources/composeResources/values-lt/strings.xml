@@ -318,5 +318,6 @@
     <!-- XR -->
     <string name="xr_link_clear">Išvalyti</string>
     <string name="xr_panel_close">Uždaryti</string>
+    <string name="xr_table_coverage_light">Šviesi</string>
     <string name="you">Tu</string>
 </resources>

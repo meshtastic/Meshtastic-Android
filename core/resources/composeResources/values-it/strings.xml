@@ -1579,6 +1579,9 @@
     <string name="xr_node_details">Dettagli del nodo</string>
     <string name="xr_panel_back">Indietro</string>
     <string name="xr_panel_close">Chiudi</string>
+    <string name="xr_table_coverage_light">Chiaro</string>
+    <string name="xr_table_coverage_medium">Medium</string>
+    <string name="xr_table_coverage_off">Disattivato</string>
     <string name="xr_terrain_layer_elevation">Altezza</string>
     <string name="you">Tu</string>
     <string name="zoom_in">Aumenta zoom</string>

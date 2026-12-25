@@ -2535,6 +2535,9 @@
     <string name="xr_panel_back">Назад</string>
     <string name="xr_panel_close">Закрыть</string>
     <string name="xr_route_row">%1$s · %2$s</string>
+    <string name="xr_table_coverage_light">Светлая</string>
+    <string name="xr_table_coverage_medium">Средний</string>
+    <string name="xr_table_coverage_off">Выкл</string>
     <string name="xr_table_download_offer">Загрузить этот регион</string>
     <string name="xr_terrain_buildings">Здания</string>
     <string name="xr_terrain_empty">Нет нод с позицией, поэтому области для отображения нет.</string>

@@ -742,6 +742,8 @@
     <string name="xr_link_clear">Czyść</string>
     <string name="xr_panel_back">Wstecz</string>
     <string name="xr_panel_close">Zamknij</string>
+    <string name="xr_table_coverage_light">Jasny</string>
+    <string name="xr_table_coverage_off">Wyłączony</string>
     <string name="xr_terrain_layer_elevation">Elewacja</string>
     <string name="you">Ty</string>
     <string name="zoom_in">Powiększ</string>

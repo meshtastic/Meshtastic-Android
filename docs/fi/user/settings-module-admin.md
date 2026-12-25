@@ -358,7 +358,8 @@ appears only when your own node is selected. It holds, in order:
   While the phone lies still its GPS rests: after three fixes in a row in the same area, at the precision your node shares its position at, the app stops asking for location until the phone moves, and the node keeps broadcasting the last position. The GPS stays on when no channel shares a position, at full precision, on the Lost and Found role, or on a phone with no motion sensor.
 - **Compact encoding for Cyrillic** — how look-alike characters in names are handled.
 - **Language**, **Theme**, and **Units**. **Units** is metric, imperial, or follow the system, and
-  is the entry [Units & Locale](units-and-locale) sends you to.
+  is the entry [Units & Locale](units-and-locale) sends you to. On an Android XR headset the app
+  is dark in Full Space whatever **Theme** is set to.
 - **Show full message timestamps**.
 - **Device DB cache limit**, which sets how much history is kept.
 - **Export rangetest packets**, **Export all packets** and **Export node database**.

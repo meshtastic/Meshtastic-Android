@@ -1589,6 +1589,9 @@
     <string name="xr_node_details">节点详细信息</string>
     <string name="xr_panel_back">后退</string>
     <string name="xr_panel_close">关闭</string>
+    <string name="xr_table_coverage_light">浅色</string>
+    <string name="xr_table_coverage_medium">中等</string>
+    <string name="xr_table_coverage_off">关闭</string>
     <string name="xr_terrain_layer_elevation">高度</string>
     <string name="you">你</string>
     <string name="zoom_in">放大</string>

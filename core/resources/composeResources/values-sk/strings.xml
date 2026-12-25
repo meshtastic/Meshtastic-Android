@@ -481,5 +481,6 @@
     <!-- XR -->
     <string name="xr_link_clear">Zmazať</string>
     <string name="xr_panel_close">Zavrieť</string>
+    <string name="xr_table_coverage_light">Svetlá</string>
     <string name="you">Vy</string>
 </resources>

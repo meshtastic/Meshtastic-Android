@@ -1391,6 +1391,9 @@
     <string name="xr_link_clear">Effacer</string>
     <string name="xr_panel_back">Retour</string>
     <string name="xr_panel_close">Fermer</string>
+    <string name="xr_table_coverage_light">Clair</string>
+    <string name="xr_table_coverage_medium">Milieu</string>
+    <string name="xr_table_coverage_off">Éteint</string>
     <string name="xr_terrain_layer_elevation">Altitude</string>
     <string name="you">Vous</string>
     <string name="zoom_in">Zoom +</string>

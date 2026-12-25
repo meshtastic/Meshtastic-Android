@@ -270,5 +270,6 @@
     <!-- XR -->
     <string name="xr_link_clear">Očisti</string>
     <string name="xr_panel_close">Zatvori</string>
+    <string name="xr_table_coverage_light">Svijetla</string>
     <string name="you">Vi</string>
 </resources>

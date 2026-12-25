@@ -1832,6 +1832,9 @@
     <string name="xr_node_details">Radion tiedot</string>
     <string name="xr_panel_back">Edellinen</string>
     <string name="xr_panel_close">Sulje</string>
+    <string name="xr_table_coverage_light">Vaalea</string>
+    <string name="xr_table_coverage_medium">Keskitaso</string>
+    <string name="xr_table_coverage_off">Pois</string>
     <string name="xr_table_download_offer">Lataa tämä alue</string>
     <string name="xr_terrain_layer_elevation">Korkeus</string>
     <string name="xr_terrain_links">Linkit</string>

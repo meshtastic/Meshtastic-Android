@@ -2890,7 +2890,9 @@
     <string name="xr_showcase_surfaces_denied">Без доступу до кімнати вітрина створює власні столи та стіну.</string>
     <string name="xr_showcase_title">Вітрина обладнання Meshtastic</string>
     <string name="xr_table_anchor_desk">На столі</string>
-    <string name="xr_table_coverage_chip">Моє покриття</string>
+    <string name="xr_table_coverage_light">Освітленість</string>
+    <string name="xr_table_coverage_medium">Середній</string>
+    <string name="xr_table_coverage_off">Вимкнено</string>
     <string name="xr_table_download_done">Область завантажено</string>
     <string name="xr_table_download_failed">Помилка завантаження, повторити</string>
     <string name="xr_table_download_offer">Завантажити цю область</string>
