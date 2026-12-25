@@ -8,7 +8,7 @@ See [GitHub Releases](https://github.com/meshtastic/Meshtastic-Android/releases)
 <!-- UNRELEASED_START -->
 ## [Unreleased]
 
-### Internal (v2.8.6-internal.12)
+### Internal (v2.8.6-internal.13)
 Changes since [`v2.8.6-open.2`](https://github.com/meshtastic/Meshtastic-Android/releases/tag/v2.8.6-open.2):
 
 #### 🏗️ Features
@@ -18,6 +18,8 @@ Changes since [`v2.8.6-open.2`](https://github.com/meshtastic/Meshtastic-Android
 * feat(map): check line of sight between two nodes by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8818
 * feat(xr): check line of sight between two nodes on the table by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8819
 * perf(xr): stop switching idle traffic dots every frame by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8820
+* feat(node): draw the device screen in its 3D model's panel colors by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8724
+* feat(ui): holographic foil on the event sheet header by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8833
 #### 🛠️ Fixes
 * fix(xr): ask for head and hand tracking in context by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8808
 * fix(xr): stop hand tracking when the palm card closes by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8810
@@ -30,6 +32,7 @@ Changes since [`v2.8.6-open.2`](https://github.com/meshtastic/Meshtastic-Android
 * fix(xr): leave Chirpy out when his model cannot be read by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8828
 * fix(node): share one loaded node list across screens by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8829
 * fix(connections): keep Bluetooth cards in place while scrolling by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8830
+* fix(ui): mirror the send arrow in RTL, stop the node glow recomposing, report drawn after nodes load by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8832
 #### 📝 Other Changes
 * refactor(map): move the line of sight math to shared code by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8817
 
