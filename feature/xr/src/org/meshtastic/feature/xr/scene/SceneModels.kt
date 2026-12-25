@@ -52,10 +52,16 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicInteger
 
-/** [glb] as a model, or null, logged, when SceneCore refuses it. A cancel still cancels. */
+private val loads = AtomicInteger()
+
+/**
+ * [glb] as a model of its own, or null, logged, when SceneCore refuses it. A cancel still cancels. SceneCore gives back
+ * the model it still holds under a key instead of loading the new bytes, so each load gets a key no other has.
+ */
 internal suspend fun loadGltfOrNull(session: Session, glb: ByteArray, name: String): GltfModel? = runCatching {
-    GltfModel.create(session, glb, name)
+    GltfModel.create(session, glb, "$name-${loads.incrementAndGet()}")
 }
     .onFailure { refused(it, "Model $name") }
     .getOrNull()
