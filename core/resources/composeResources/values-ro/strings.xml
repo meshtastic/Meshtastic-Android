@@ -997,5 +997,6 @@
     <string name="xr_link_clear">Șterge</string>
     <string name="xr_panel_back">Înapoi</string>
     <string name="xr_panel_close">Închide</string>
+    <string name="xr_table_coverage_light">Luminos</string>
     <string name="you">Tu</string>
 </resources>

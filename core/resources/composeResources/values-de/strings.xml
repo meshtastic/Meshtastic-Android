@@ -1494,6 +1494,9 @@
     <string name="xr_node_details">Knotendetails</string>
     <string name="xr_panel_back">Zurück</string>
     <string name="xr_panel_close">Schließen</string>
+    <string name="xr_table_coverage_light">Hell</string>
+    <string name="xr_table_coverage_medium">Medium Fast</string>
+    <string name="xr_table_coverage_off">Aus</string>
     <string name="xr_table_traffic">Verkehr</string>
     <string name="xr_terrain_layer_elevation">Höhe</string>
     <string name="xr_terrain_links">Links</string>

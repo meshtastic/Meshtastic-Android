@@ -449,5 +449,6 @@
     <!-- XR -->
     <string name="xr_link_clear">Wis</string>
     <string name="xr_panel_close">Sluit</string>
+    <string name="xr_table_coverage_light">Licht</string>
     <string name="you">Jij</string>
 </resources>

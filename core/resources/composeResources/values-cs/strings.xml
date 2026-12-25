@@ -1861,6 +1861,9 @@
     <string name="xr_node_details">Detaily uzlu</string>
     <string name="xr_panel_back">Zpět</string>
     <string name="xr_panel_close">Zavřít</string>
+    <string name="xr_table_coverage_light">Světlý</string>
+    <string name="xr_table_coverage_medium">Střední</string>
+    <string name="xr_table_coverage_off">Vypnuto</string>
     <string name="xr_table_download_offer">Stáhnout tuto oblast</string>
     <string name="you">Vy</string>
     <string name="zoom_in">Přiblížit</string>

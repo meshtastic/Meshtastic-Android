@@ -298,5 +298,6 @@
     <!-- XR -->
     <string name="xr_link_clear">Netwaye</string>
     <string name="xr_panel_close">Fèmen</string>
+    <string name="xr_table_coverage_light">Limen</string>
     <string name="you">Ou</string>
 </resources>

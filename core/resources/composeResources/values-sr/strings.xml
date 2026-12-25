@@ -508,6 +508,8 @@
     <string name="xr_panel_back">Назад</string>
     <string name="xr_panel_close">Затвори</string>
     <string name="xr_showcase_online">На мрежи</string>
+    <string name="xr_table_coverage_light">Светла</string>
+    <string name="xr_table_coverage_off">Искључен</string>
     <string name="xr_table_traffic">Саобраћај</string>
     <string name="you">Ти</string>
 </resources>

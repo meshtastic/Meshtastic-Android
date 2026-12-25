@@ -43,7 +43,7 @@ In the web app the map, node maps, tracks, the traceroute map and the discovery 
 - **Центрування** — торкніться кнопки геолокації, щоб стежити за вашою позицією
 - **Торкання вузла** — торкніться маркера вузла, щоб переглянути деталі
 
-Плаваюча панель інструментів надає швидкий доступ до компаса, вибору типу мапи й шарів, фільтрів вузлів, Планувальника покриття та відстеження розташування. Торкніться компаса, щоб повернути орієнтацію на північ, або кнопки геолокації, щоб стежити за поточною позицією. Поки мапа стежить за вами, компас натомість вмикає та вимикає прив'язку до курсу, щоб мапа оберталася разом із телефоном. У збірках **Google Play** поруч з'являється кнопка оновлення, коли відображається мережевий шар; у **FOSS** та **Настільному додатку** оновлюйте мережевий шар із його власного рядка в панелі шарів.
+The floating toolbar provides quick access to the compass, the map type and layers pickers, node filters, the planning tools (Site Planner and Line of sight), and location tracking. Торкніться компаса, щоб повернути орієнтацію на північ, або кнопки геолокації, щоб стежити за поточною позицією. Поки мапа стежить за вами, компас натомість вмикає та вимикає прив'язку до курсу, щоб мапа оберталася разом із телефоном. У збірках **Google Play** поруч з'являється кнопка оновлення, коли відображається мережевий шар; у **FOSS** та **Настільному додатку** оновлюйте мережевий шар із його власного рядка в панелі шарів.
 
 ![Плаваюча панель керування мапою з компасом, фільтром, оновленням і геолокацією](../../assets/screenshots/map_controls_overlay.png)
 
@@ -90,8 +90,9 @@ Choosing a cinema room asks for head tracking, and the palm card needs hand trac
 - вузли у вигляді позначок, як на 2D-мапі, а маршрутизатори та інші інфраструктурні вузли — у вигляді веж
 - тонка пряма лінія між кожною парою вузлів, які, згідно з даними Neighbor Info за останню добу, чують один одного. Колір лінії відповідає якості сигналу в напрямку зі слабшим сигналом, а пунктирна лінія використовується, якщо лише один із двох вузлів повідомляє про виявлення іншого
 - comets that fly along the links from each node your node hears, colored by signal quality, and along both directions of a traceroute: the last one that had a route, or the one you pick under **Trace routes**
-- a pulse from each node your node hears, as its packets arrive, while **Traffic** is on
+- a pulse from each node your node hears, as its packets arrive, and rings rippling out from the light of a tower that is heard, while **Traffic** is on
 - waypoints as pins with their icon and name, and their geofences outlined on the ground; the 2D map's **Show Waypoints** filter hides them here too
+- the space station turning slowly over the table, while the space station is the cinema room; it holds still with the headset's Reduce Motion on
 
 Nodes stay live while the table is open: one that moves or first reports a position gets its marker without the ground being rebuilt.
 
@@ -103,7 +104,8 @@ The control panel also has:
 
 - **On desk** — sets the table on a real desk within 3 m, where it returns the next time you open it.
 - **Download this area** — downloads the offline region that supplies buildings and place names. It goes away once a downloaded region covers the table.
-- **My coverage** — lays your connected node's newest saved [Site Planner](#site-planner) estimate over the ground.
+- **Coverage** — lays saved [Site Planner](#site-planner) estimates over the ground, and appears once one is saved. **Selected node** shows the estimates of the node whose card is open, or your connected node's with no card open; **All estimates** shows every estimate that reaches the table; **Off** hides them. **Light**, **Medium** and **Strong** set how see-through they are. An estimate hidden in the 2D map's layers is hidden here too, and the choices are kept between sessions.
+- **Line of sight** — checks the link between two nodes: tap one node, then the other. A rod joins their antennas, colored stretch by stretch as **Clear**, **Fresnel zone partly blocked** or **No line of sight**, and a card shows the verdict over a side view of the ground between them, as [Line of sight](#line-of-sight) on the 2D map does. While it is on, a tap picks an end of the link instead of opening a card. Close the card or tap **Line of sight** again to end the check.
 - **Rain radar** — shows NOAA radar over the contiguous United States, refreshed every five minutes. It appears only when the headset's region setting is the United States.
 - **Bearings** and **Room markers** — mark each node's direction from your node, on the table's rim or out in the room. Room markers point the right way only after you turn the table to match north.
 - **Scan QR codes in view** — watches for a channel or connect code in the room and offers to join or connect.
@@ -184,6 +186,14 @@ The table needs camera access, and a network connection for any terrain that isn
 - **Відображення**: **Палітра кольорів**.
 
 Торкніться **Оцінити покриття**, щоб запустити розрахунок. The app computes the estimate itself, using the ITU-R P.1812 propagation model over Mapterhorn terrain, on Google Play, FOSS, Desktop, and the web app alike. Рельєф завантажується під час першої оцінки області, тому на цьому етапі потрібне мережеве підключення; у разі збою форма повертається з підказкою перевірити підключення. Готова оцінка додається в **Керування шарами мапи** як шар оцінки покриття, а мапа переміщується до неї.
+
+### Line of sight
+
+**Line of sight** checks whether two nodes can see each other over the terrain between them. Open it from the planning tools button in the map toolbar, then choose a **From** and a **To** node; only nodes with a position are listed, and **From** starts on your connected node.
+
+The sheet reads the ground along the path from the same terrain data as Site Planner, and draws the link from the side: the ground, the straight line between the two antennas, and the first Fresnel zone around that line. The verdict is **Clear** when the ground leaves at least 60% of the zone free, **Fresnel zone partly blocked** when the line clears the ground but the zone does not, and **No line of sight** when the ground reaches the line, with the offending ground marked on the chart. **Elevation unavailable** means the terrain could not be read.
+
+The check uses your primary channel's frequency and estimated antenna heights, as nodes report none: 10 m for routers and base stations, 2 m for every other node. It accounts for terrain and the curve of the earth, not for buildings or trees.
 
 ### Обстеження сигналу
 

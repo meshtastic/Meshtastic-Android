@@ -1207,6 +1207,9 @@
     <string name="xr_link_clear">Rensa</string>
     <string name="xr_panel_back">Tillbaka</string>
     <string name="xr_panel_close">Stäng</string>
+    <string name="xr_table_coverage_light">Ljust</string>
+    <string name="xr_table_coverage_medium">Medel</string>
+    <string name="xr_table_coverage_off">Av</string>
     <string name="xr_terrain_layer_elevation">Höjd</string>
     <string name="you">Du</string>
     <string name="zoom_in">Zooma in</string>

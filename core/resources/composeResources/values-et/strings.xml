@@ -1758,6 +1758,9 @@
     <string name="xr_node_details">Sõlme üksikasjad</string>
     <string name="xr_panel_back">Tagasi</string>
     <string name="xr_panel_close">Sulge</string>
+    <string name="xr_table_coverage_light">Hele</string>
+    <string name="xr_table_coverage_medium">Keskmine</string>
+    <string name="xr_table_coverage_off">Väljas</string>
     <string name="xr_terrain_links">Lingid</string>
     <string name="you">Sina</string>
     <string name="zoom_in">Zoomi sisse</string>

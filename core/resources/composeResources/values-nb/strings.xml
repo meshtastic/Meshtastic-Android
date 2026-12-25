@@ -317,5 +317,6 @@
     <!-- XR -->
     <string name="xr_link_clear">Tøm</string>
     <string name="xr_panel_close">Lukk</string>
+    <string name="xr_table_coverage_light">Lys</string>
     <string name="you">Deg</string>
 </resources>
