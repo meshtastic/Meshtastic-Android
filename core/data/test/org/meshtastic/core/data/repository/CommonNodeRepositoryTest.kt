@@ -20,8 +20,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -29,10 +32,14 @@ import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.common.util.Exceptions
 import org.meshtastic.core.data.datasource.FakeNodeInfoReadDataSource
 import org.meshtastic.core.data.datasource.FakeNodeInfoWriteDataSource
+import org.meshtastic.core.data.datasource.NodeInfoReadDataSource
 import org.meshtastic.core.database.entity.MyNodeEntity
+import org.meshtastic.core.database.entity.NodeEntity
+import org.meshtastic.core.database.entity.NodeWithRelations
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.MeshLog
 import org.meshtastic.core.testing.node.FakeLocalStatsDataSource
+import org.meshtastic.proto.User
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -106,6 +113,37 @@ abstract class CommonNodeRepositoryTest {
         val result = repository.effectiveLogNodeId(remoteNodeNum).first()
 
         assertEquals(remoteNodeNum, result)
+    }
+
+    private fun nodeTable(vararg names: Pair<Int, String>) = names.associate { (num, name) ->
+        num to NodeWithRelations(NodeEntity(num, User.Builder().also { it.long_name = name }.build()), null)
+    }
+
+    @Test
+    fun `readers of the whole node list do not each query the database`() = runTest(testDispatcher) {
+        readDataSource.nodeDb.value = nodeTable(2 to "Ours", 7 to "Ridge", 5 to "Valley")
+
+        assertEquals(listOf(2, 7, 5), repository.getNodes().first().map { it.num })
+        assertEquals(listOf(7), repository.getNodes(filter = "ridge").first().map { it.num })
+        assertEquals(0, readDataSource.getNodesQueries)
+    }
+
+    @Test
+    fun `the whole node list waits for the first load and follows a change of order alone`() = runTest(testDispatcher) {
+        val table = MutableSharedFlow<Map<Int, NodeWithRelations>>()
+        val source =
+            object : NodeInfoReadDataSource by readDataSource {
+                override fun nodeDBbyNumFlow(): Flow<Map<Int, NodeWithRelations>> = table
+            }
+        val repository =
+            NodeRepositoryImpl(lifecycleOwner.lifecycle, source, writeDataSource, dispatchers, localStatsDataSource)
+        val seen = mutableListOf<List<Int>>()
+        backgroundScope.launch { repository.getNodes().collect { nodes -> seen += nodes.map { it.num } } }
+
+        table.emit(nodeTable(1 to "One", 2 to "Two"))
+        table.emit(nodeTable(2 to "Two", 1 to "One"))
+
+        assertEquals(listOf(listOf(1, 2), listOf(2, 1)), seen)
     }
 
     @Test
