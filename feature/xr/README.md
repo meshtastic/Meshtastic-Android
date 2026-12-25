@@ -32,6 +32,7 @@ The orbiter's map button shows the mesh's ground as a turning table in front of 
 
 - `PalmPose` decides when the card shows: a hidden card needs the palm within 35 degrees of up and within 70 degrees of the eyes, and a shown one stays to 50 and 85. The palm's normal is the joint's -Y.
 - The card floats 10 cm above the palm, turned and tipped to the eyes. The eyes come from `ArDevice` when the session tracks the device, and otherwise are taken to be 35 cm up and 35 cm back along the forearm.
+- Hand tracking is on only while the card's panel is up: leaving Full Space sets the session's `handTracking` back to `DISABLED`.
 - It draws nothing without hand tracking and never asks for it unprompted. `HandTrackingNotice`, given the same `rememberHandTrackingPermission()`, sits in the Full Space controls until it is granted: it says why and asks, through the app's settings once the system stops prompting. It uses the head only when the session already tracks it.
 - The secondary hand is tried first, then the primary.
 
