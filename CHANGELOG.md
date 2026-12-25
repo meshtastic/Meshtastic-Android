@@ -8,6 +8,31 @@ See [GitHub Releases](https://github.com/meshtastic/Meshtastic-Android/releases)
 <!-- UNRELEASED_START -->
 ## [Unreleased]
 
+### Internal (v2.8.6-internal.12)
+Changes since [`v2.8.6-open.2`](https://github.com/meshtastic/Meshtastic-Android/releases/tag/v2.8.6-open.2):
+
+#### 🏗️ Features
+* feat(xr): ripple signal rings from a tower that was heard by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8814
+* feat(xr): float the space station over the table in its room by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8815
+* feat(xr): choose which coverage the table drapes and how strongly by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8816
+* feat(map): check line of sight between two nodes by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8818
+* feat(xr): check line of sight between two nodes on the table by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8819
+* perf(xr): stop switching idle traffic dots every frame by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8820
+#### 🛠️ Fixes
+* fix(xr): ask for head and hand tracking in context by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8808
+* fix(xr): stop hand tracking when the palm card closes by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8810
+* fix(xr): dark theme in Full Space by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8812
+* fix(xr): Showcase crash when surface detection is refused by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8813
+* fix(xr): crash when the app closes or relaunches on a headset by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8822
+* fix(xr): give every model on the table its own key by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8823
+* fix(xr): pick the node a tap on the table is aimed at by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8824
+* fix(map): Review fixes for line of sight and the XR table by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8826
+* fix(xr): leave Chirpy out when his model cannot be read by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8828
+* fix(node): share one loaded node list across screens by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8829
+* fix(connections): keep Bluetooth cards in place while scrolling by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8830
+#### 📝 Other Changes
+* refactor(map): move the line of sight math to shared code by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8817
+
 ### Open Beta (v2.8.6-open.2)
 Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releases/tag/v2.8.5):
 
