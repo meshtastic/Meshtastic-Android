@@ -8,7 +8,7 @@ See [GitHub Releases](https://github.com/meshtastic/Meshtastic-Android/releases)
 <!-- UNRELEASED_START -->
 ## [Unreleased]
 
-### Internal (v2.8.6-internal.13)
+### Closed Beta (v2.8.6-closed.5)
 Changes since [`v2.8.6-open.2`](https://github.com/meshtastic/Meshtastic-Android/releases/tag/v2.8.6-open.2):
 
 #### 🏗️ Features
