@@ -88,11 +88,12 @@ class LabelCardTest {
     @Test
     fun `a remembered length the printer does not print falls back to one it does`() {
         assertEquals(
-            listOf(30, 80, 50, 40, 30),
+            listOf(30, 80, 50, 70, 40, 30),
             listOf(
                 NiimbotModel.B1.lengthOrDefault(40),
                 NiimbotModel.B1.lengthOrDefault(80),
                 NiimbotModel.B1.lengthOrDefault(50),
+                NiimbotModel.B1.lengthOrDefault(70),
                 NiimbotModel.D110.lengthOrDefault(80),
                 NiimbotModel.D110.lengthOrDefault(30),
             ),

@@ -96,6 +96,9 @@ class LabelLayoutTest {
                         is LabelOp.Band ->
                             op.x >= 3 && op.x + op.width <= layout.width - 3 && op.y >= 2 && op.y + op.height <= 94
 
+                        is LabelOp.Block ->
+                            op.x >= 3 && op.x + op.width <= layout.width - 3 && op.y >= 2 && op.y + op.height <= 94
+
                         is LabelOp.Text ->
                             op.x >= 3 &&
                                 op.x + type.width(op.text, op.size) <= layout.width - 3 &&

@@ -68,8 +68,11 @@ sealed interface LabelOp {
         val condensed: Boolean = true,
     ) : LabelOp
 
-    /** Text starting at [x] with its vertical middle at [yCenter]. */
-    data class Text(val text: String, val x: Int, val yCenter: Int, val size: Int) : LabelOp
+    /** A black rectangle with its corners rounded to [radius], for [white] text and a white mark to sit on. */
+    data class Block(val x: Int, val y: Int, val width: Int, val height: Int, val radius: Int) : LabelOp
+
+    /** Text starting at [x] with its vertical middle at [yCenter], [white] where it sits on black. */
+    data class Text(val text: String, val x: Int, val yCenter: Int, val size: Int, val white: Boolean = false) : LabelOp
 
     /** The M-PWRD mark's Ms, [height] dots tall, with its right and bottom edges at the given dots. */
     data class Mark(val right: Int, val bottom: Int, val height: Int, val white: Boolean = false) : LabelOp

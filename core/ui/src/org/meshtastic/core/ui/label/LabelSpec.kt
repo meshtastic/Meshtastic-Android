@@ -112,17 +112,21 @@ fun LabelSpec.layout(lengthDots: Int, measurer: LabelTextMeasurer, encoder: QrEn
     }
 
 /**
- * The card the B1 prints on 50 mm wide labels [lengthMm] long, or null when the QR is too dense for it. A contact's
- * long name is cut in the QR before that, as on the D110's labels.
+ * What the B1 prints on 50 mm wide labels [lengthMm] long: the card, the round label or the badge. Null when the QR is
+ * too dense for it. A contact's long name is cut in the QR before that, as on the D110's labels.
  */
 fun LabelSpec.cardLayout(
     measurer: LabelTextMeasurer,
     lengthMm: Int = CARD_LENGTH_MM,
     encoder: QrEncoder = LabelQrEncoder,
-): LabelLayout? {
-    if (lengthMm == ROUND_LABEL_MM) return roundLayout(measurer, encoder)
-    val size = CardSize.of(lengthMm)
-    return when (this) {
+): LabelLayout? = when (lengthMm) {
+    ROUND_LABEL_MM -> roundLayout(measurer, encoder)
+    BADGE_LENGTH_MM -> badgeLayout(measurer, encoder)
+    else -> sizedCardLayout(measurer, CardSize.of(lengthMm), encoder)
+}
+
+private fun LabelSpec.sizedCardLayout(measurer: LabelTextMeasurer, size: CardSize, encoder: QrEncoder): LabelLayout? =
+    when (this) {
         is LabelSpec.NameTag ->
             fitQr(contactQrPayloads(contact), encoder, size.qrSide, CARD_MIN_DOTS_PER_MODULE)?.let {
                 nameCardLayout(content, it, band, measurer, size = size)
@@ -136,6 +140,27 @@ fun LabelSpec.cardLayout(
                 nameCardLayout(content, it, band, measurer, cardFooters, size)
             }
     }
+
+/**
+ * labeltastic's `render_badge` cuts a contact's long name for 4 dots per module and prints what the last cut leaves at
+ * fewer. Here a contact that no cut gets to 4 prints as it does on the card: at 3, or not at all.
+ */
+private fun LabelSpec.badgeLayout(measurer: LabelTextMeasurer, encoder: QrEncoder): LabelLayout? = when (this) {
+    is LabelSpec.NameTag -> {
+        val payloads = contactQrPayloads(contact)
+        val qr =
+            fitQr(payloads, encoder, BADGE_QR_SIDE, BADGE_MIN_DOTS_PER_MODULE)
+                ?: fitQr(payloads, encoder, BADGE_QR_SIDE, CARD_MIN_DOTS_PER_MODULE)
+        qr?.let { nameBadgeLayout(content, it, band, measurer) }
+    }
+
+    is LabelSpec.Channels ->
+        fitQr(sequenceOf(url), encoder, BADGE_QR_SIDE)?.let { channelBadgeLayout(content, it, band, measurer) }
+
+    is LabelSpec.Connect ->
+        fitQr(sequenceOf(link), encoder, BADGE_QR_SIDE, CARD_MIN_DOTS_PER_MODULE)?.let {
+            nameBadgeLayout(content, it, band, measurer, cardFooters)
+        }
 }
 
 private fun LabelSpec.roundLayout(measurer: LabelTextMeasurer, encoder: QrEncoder): LabelLayout? = when (this) {
@@ -154,13 +179,14 @@ private fun LabelSpec.roundLayout(measurer: LabelTextMeasurer, encoder: QrEncode
 }
 
 /**
- * Die-cut lengths along the feed that the sheet offers for this model, in millimeters. A B1's 50 is the round label.
+ * Die-cut lengths along the feed that the sheet offers for this model, in millimeters. A B1's 50 is the round label and
+ * its 70 the badge.
  */
 val NiimbotModel.labelLengthsMm: List<Int>
     get() =
         when (this) {
             NiimbotModel.D110 -> D110_LENGTHS_MM
-            NiimbotModel.B1 -> listOf(CARD_LENGTH_MM, ROUND_LABEL_MM, CARD_LONG_LENGTH_MM)
+            NiimbotModel.B1 -> listOf(CARD_LENGTH_MM, ROUND_LABEL_MM, BADGE_LENGTH_MM, CARD_LONG_LENGTH_MM)
         }
 
 private val D110_LENGTHS_MM = listOf(30, 40)

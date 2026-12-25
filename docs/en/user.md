@@ -29,7 +29,7 @@ Keep the last 5–8 entries and archive older ones by removing them.
 
 **December 2026** — [Getting Started](user/onboarding) — The app works on Google TV with only the remote.
 
-**December 2026** — [Nodes](user/nodes) — **Print label** also prints on a Niimbot B1, as a card on 50 mm wide labels 30 or 80 mm long, or on 50 mm round labels.
+**December 2026** — [Nodes](user/nodes) — **Print label** also prints on a Niimbot B1, as a card on 50 mm wide labels 30 or 80 mm long, as a stick-on name tag on 70 mm ones, or on 50 mm round labels.
 
 **December 2026** — [Node Metrics](user/node-metrics) — VOC and NOx index readings from Sensirion sensors show as cards and chart series, and the AQI, VOC, NOx and IAQ tiles draw the value on a gradient bar.
 

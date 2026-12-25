@@ -126,6 +126,31 @@ class LabelRasterizerTest {
         )
     }
 
+    // labeltastic's `_Badge` draws its band and strip with `rounded_rectangle` and the words on them in white. A corner
+    // of radius 14 leaves the block's corner dots white, and its arcs end 14 dots in from each side.
+    @Test
+    fun `a block prints black with its corners rounded and white text shows on it`() {
+        val layout =
+            LabelLayout(
+                width = 120,
+                height = 96,
+                ops =
+                listOf(
+                    LabelOp.Block(x = 10, y = 20, width = 100, height = 56, radius = 14),
+                    LabelOp.Text("MM", x = 40, yCenter = 48, size = 30, white = true),
+                ),
+                inkToEdge = true,
+            )
+
+        val bitmap = assertNotNull(rasterizer.render(layout)).bitmap
+
+        val corners = listOf(10 to 20, 109 to 20, 10 to 75, 109 to 75)
+        val sides = listOf(60 to 20, 60 to 75, 10 to 48, 109 to 48)
+        assertEquals(List(4) { false } + List(4) { true }, (corners + sides).map { (x, y) -> bitmap.inkAt(x, y) })
+        val betweenCorners = (24 until 96).flatMap { x -> (20 until 76).map { y -> x to y } }
+        assertEquals(true, betweenCorners.any { (x, y) -> !bitmap.inkAt(x, y) }, "the words are white on the block")
+    }
+
     // design#185 item 4 and item 7: whole dots per module, and the QR may use the full head height.
     @Test
     fun `a QR module prints as a square of whole dots and may reach the edge of the head`() {

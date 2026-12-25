@@ -172,6 +172,55 @@ class LabelQrTest {
         assertEquals(61 to 2, qr.modules.size to qr.dotsPerModule)
     }
 
+    // labeltastic's `render_badge` asks 4 dots per module of the same 188 dots (`min_module_px=4`), which the 49
+    // modules of this name's 158-byte link miss: (49 + 2) x 4 is 204. The cut to 32 bytes is back in 45 modules.
+    @Test
+    fun `a long name is cut in the QR for a badge to keep 4 dots per module where a card prints it whole at 3`() {
+        val tag = nameTag("Wandering Packet Goblin Extraordinaire")
+
+        val badge = assertNotNull(tag.cardLayout(FixedWidthMeasurer, 70))
+        val card = assertNotNull(tag.cardLayout(FixedWidthMeasurer, 30))
+
+        assertEquals(
+            listOf(556 to 384, 45 to 4, 384 to 236, 49 to 3),
+            listOf(badge, card).flatMap { layout ->
+                val qr = layout.ops.filterIsInstance<LabelOp.Qr>().single()
+                listOf(layout.width to layout.height, qr.modules.size to qr.dotsPerModule)
+            },
+        )
+    }
+
+    // `qr_image` never refuses a contact: past its last cut it prints what fits, and 188 dots hold (49 + 2) x 3.
+    // `render_connect_badge` asks 3 of a connect code.
+    @Test
+    fun `a code of 49 modules prints at 3 dots per module on a name badge and on a connect badge`() {
+        val dense = QrEncoder { QrModules(49, BooleanArray(49 * 49)) }
+        val content = NameTagContent("WPG", "Wandering Packet Goblin", "!deadbeef")
+        val connect = LabelSpec.Connect(content, "meshtastic://x", null, "SCAN TO CONNECT", "Bluetooth", "PIN")
+
+        val printed =
+            listOf(nameTag("Wandering Packet Goblin"), connect).map { spec ->
+                spec.cardLayout(FixedWidthMeasurer, 70, dense)?.ops?.filterIsInstance<LabelOp.Qr>()?.single()
+            }
+
+        assertEquals(listOf(49 to 3, 49 to 3), printed.map { qr -> qr?.let { it.modules.size to it.dotsPerModule } })
+    }
+
+    // The badge's floors past the contact's: `render_connect_badge` refuses under 3 dots per module and
+    // `render_channel_badge` under 2. 300 bytes need 61 modules, and (61 + 2) x 3 is one dot more than the 188.
+    @Test
+    fun `a link too dense for 3 dots per module is refused on a connect badge and printed at 2 on a channel badge`() {
+        val link = "meshtastic://meshtastic/connections?address=t" + "a".repeat(255)
+        val content = NameTagContent("WPG", "Wandering Packet Goblin", "!deadbeef")
+        val connect = LabelSpec.Connect(content, link, null, "SCAN TO CONNECT", "Network", "PIN")
+        val channels = LabelSpec.Channels(ChannelLabelContent("Hiking", "US", "Adds 1 channel"), link, "JOIN MY MESH")
+
+        assertNull(connect.cardLayout(FixedWidthMeasurer, 70))
+        val layout = assertNotNull(channels.cardLayout(FixedWidthMeasurer, 70))
+        val qr = layout.ops.filterIsInstance<LabelOp.Qr>().single()
+        assertEquals(listOf(556, 384, 61, 2), listOf(layout.width, layout.height, qr.modules.size, qr.dotsPerModule))
+    }
+
     @Test
     fun `a connect label printed without the PIN encodes the link that has none`() {
         val content = NameTagContent("WPG", "Wandering Packet Goblin", "!deadbeef")
