@@ -36,6 +36,7 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialSignalRings
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
 import org.meshtastic.feature.map.terrain.spatial.SpatialTraffic
 import org.meshtastic.feature.map.terrain.spatial.Vec3
+import org.meshtastic.feature.xr.scene.unlitMaterialOrNull
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
@@ -124,16 +125,16 @@ private constructor(
     }
 
     companion object {
-        /** A pool on [table], or null when the table went while its materials were made. */
+        /** A pool on [table], or null when a material was refused or the table went while they were made. */
         suspend fun create(session: Session, table: TableStage): SignalRings? {
             // Every material before any entity: a cancel while one is made leaves no entity that nothing lets go.
             val materials = ArrayList<KhronosUnlitMaterial>()
             var ready = false
             try {
-                repeat(SpatialTraffic.MAX_BURSTS * SpatialSignalRings.COUNT) {
-                    materials += KhronosUnlitMaterial.create(session, AlphaMode.BLEND)
+                while (materials.size < POOL_SIZE) {
+                    materials += unlitMaterialOrNull(session, AlphaMode.BLEND) ?: break
                 }
-                ready = !table.isGone
+                ready = materials.size == POOL_SIZE && !table.isGone
             } finally {
                 if (!ready) materials.forEach { it.close() }
             }
@@ -173,6 +174,8 @@ internal fun rememberSignalRingPool(session: Session, stage: TableStage?): Signa
     return pool
 }
 
+/** Enough rings for every tower that can ripple at once. */
+private const val POOL_SIZE = SpatialTraffic.MAX_BURSTS * SpatialSignalRings.COUNT
 private const val RING_SEGMENTS = 48
 private const val RING_LIGHTEN = 0.35f
 private val RING_WHITE = Rgb(1f, 1f, 1f)
