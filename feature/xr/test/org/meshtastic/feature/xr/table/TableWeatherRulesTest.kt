@@ -42,17 +42,19 @@ class TableWeatherRulesTest {
         assertNull(TableWeatherRules.radarFrame(true, true, true, null))
     }
 
-    // Regression: coverage drapes for a node other than the connected radio, or a high node number loses its sign.
+    // Regression: coverage ignores the node whose card is open, drapes for a node other than the connected radio with
+    // none open, or a high node number loses its sign.
     @Test
-    fun `coverage follows the connected radio as a signed node number`() {
+    fun `coverage follows the open card then the connected radio as a signed node number`() {
         val nodes =
             listOf(
                 SpatialNodeSnapshot(0x12345678L, LatLon(47.6, -122.3)),
                 SpatialNodeSnapshot(0xDEADBEEFL, LatLon(47.6, -122.3), isConnectedRadio = true),
             )
         // 0xDEADBEEF - 2^32 = 3735928559 - 4294967296
-        assertEquals(-559038737, TableWeatherRules.coverageNode(nodes))
-        assertNull(TableWeatherRules.coverageNode(nodes.take(1)))
+        assertEquals(-559038737, TableWeatherRules.coverageNode(picked = null, nodes))
+        assertEquals(0x12345678, TableWeatherRules.coverageNode(picked = 0x12345678L, nodes))
+        assertNull(TableWeatherRules.coverageNode(picked = null, nodes.take(1)))
     }
 
     // Regression: the smoothing reads the padding as rain inside the box, or drops the cells' color.

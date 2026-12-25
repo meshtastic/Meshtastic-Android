@@ -17,6 +17,9 @@
 package org.meshtastic.feature.xr
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.flow.Flow
 import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
@@ -53,7 +56,8 @@ internal val tableOverlays: List<TableOverlay> =
 
 /**
  * What the table tells overlays that take input: the [nodes] on it, its [zoom], [taps] resolved to the ground, each
- * hand's [pointers], the [cards] the shell hands the node card, and whether the room is the space [station].
+ * hand's [pointers], the [cards] the shell hands the node card, whether the room is the space [station], and the
+ * [selection] the overlays share.
  */
 internal class TableInput(
     val nodes: List<SpatialNodeSnapshot>,
@@ -62,7 +66,13 @@ internal class TableInput(
     val pointers: Flow<TablePointer>,
     val cards: TableCardSource?,
     val station: Boolean = false,
+    val selection: TableSelection = TableSelection(),
 )
+
+/** The node whose card is open on the table, which the other overlays follow. */
+internal class TableSelection {
+    var nodeId by mutableStateOf<Long?>(null)
+}
 
 /** The table's zoom as overlays may drive it: the [zoom] shown over the full circle of [fullRadiusMeters]. */
 internal interface TableZoomControl {

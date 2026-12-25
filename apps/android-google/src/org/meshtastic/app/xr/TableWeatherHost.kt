@@ -21,17 +21,20 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import io.ktor.client.HttpClient
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.withContext
 import org.meshtastic.core.common.di.ApplicationCoroutineScope
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.network.repository.NetworkRepository
 import org.meshtastic.feature.coverage.spatialCoverageEstimate
+import org.meshtastic.feature.map.layers.LayerType
+import org.meshtastic.feature.map.layers.MapLayerItem
 import org.meshtastic.feature.map.layers.MapLayersManager
 import org.meshtastic.feature.map.terrain.spatial.RadarRaster
 import org.meshtastic.feature.map.terrain.spatial.SpatialCoverageEstimate
@@ -70,17 +73,22 @@ class TableWeatherHost(
 
     override fun radar(frame: SpatialFrame): Flow<RadarRaster?> = radarSource.radarUpdates(frame).flowOn(dispatchers.io)
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    override fun coverage(nodeNum: Int): Flow<SpatialCoverageEstimate?> = layers
-        .latestCoverageFor(nodeNum)
-        .mapLatest { item ->
-            item ?: return@mapLatest null
-            val bytes = layers.readLayerBytes(item) ?: return@mapLatest null
-            val file = SpatialCoverageFile(item.id, item.nodeNum, item.isVisible, item.createdAt ?: 0L)
-            spatialCoverageEstimate(bytes.decodeToString(), file)
+    override val coverageFiles: Flow<List<SpatialCoverageFile>> =
+        layers.mapLayers
+            .map { items -> items.filter { it.layerType == LayerType.COVERAGE }.map(::coverageFile) }
+            .distinctUntilChanged()
+
+    override suspend fun coverageEstimate(file: SpatialCoverageFile): SpatialCoverageEstimate? =
+        withContext(dispatchers.io) {
+            layers.mapLayers.value
+                .firstOrNull { it.id == file.id }
+                ?.let { layers.readLayerBytes(it) }
+                ?.let { spatialCoverageEstimate(it.decodeToString(), file) }
         }
-        .flowOn(dispatchers.io)
 }
+
+private fun coverageFile(item: MapLayerItem) =
+    SpatialCoverageFile(item.id, item.nodeNum, item.isVisible, item.createdAt ?: 0L)
 
 private fun decodePng(bytes: ByteArray): RadarRaster? {
     val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null

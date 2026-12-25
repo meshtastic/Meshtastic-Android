@@ -24,7 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -67,18 +66,20 @@ internal object TableNodeCardOverlay : TableOverlay {
     @Composable
     override fun parts(input: TableInput?): TableOverlayParts {
         val source = input?.cards
-        var picked by remember { mutableStateOf<Long?>(null) }
+        val selection = input?.selection
         var routesOpen by rememberSaveable { mutableStateOf(false) }
         return TableOverlayParts(
             chip = {
                 if (source != null) {
                     ToggleChip(stringResource(Res.string.xr_routes), routesOpen) { routesOpen = !routesOpen }
-                    CardPopups(source, input, picked, routesOpen, { picked = null }, { routesOpen = false })
+                    CardPopups(source, input, selection?.nodeId, routesOpen, { selection?.nodeId = null }) {
+                        routesOpen = false
+                    }
                 }
             },
             entities = { _, ground ->
                 if (input != null && ground != null) {
-                    TapPicks(input, ground) { picked = it }
+                    TapPicks(input, ground) { input.selection.nodeId = it }
                     PinchZoom(input)
                 }
             },
