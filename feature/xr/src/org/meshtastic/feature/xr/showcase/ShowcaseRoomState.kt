@@ -33,7 +33,6 @@ import androidx.xr.runtime.math.IntSize2d
 import androidx.xr.runtime.math.Pose
 import androidx.xr.runtime.math.Vector3
 import androidx.xr.runtime.math.Vector4
-import androidx.xr.scenecore.AlphaMode
 import androidx.xr.scenecore.CustomMesh
 import androidx.xr.scenecore.Entity
 import androidx.xr.scenecore.KhronosUnlitMaterial
@@ -57,6 +56,7 @@ import org.meshtastic.feature.xr.destroy
 import org.meshtastic.feature.xr.di.rememberXrAccessors
 import org.meshtastic.feature.xr.rememberReduceMotion
 import org.meshtastic.feature.xr.scene.releaseEntity
+import org.meshtastic.feature.xr.scene.unlitMaterialOrNull
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
@@ -121,11 +121,11 @@ private class Fallback(val entity: MeshEntity, val mesh: CustomMesh, val materia
 
 private suspend fun buildFallback(session: Session, root: Entity, anchors: ShowcaseAnchors): Fallback? {
     val data = showcaseRoomMesh(anchors) ?: return null
-    val material = KhronosUnlitMaterial.create(session, AlphaMode.OPAQUE)
-    material.setBaseColorFactor(Vector4(1f, 1f, 1f, 1f))
-    val mesh = createMesh(session, data)
-    val entity = MeshEntity.create(session, mesh, listOf(material), 0, Pose.Identity, root)
-    return Fallback(entity, mesh, material)
+    return unlitMaterialOrNull(session)?.let { material ->
+        material.setBaseColorFactor(Vector4(1f, 1f, 1f, 1f))
+        val mesh = createMesh(session, data)
+        Fallback(MeshEntity.create(session, mesh, listOf(material), 0, Pose.Identity, root), mesh, material)
+    }
 }
 
 /** The rack's layout and a count that moves on each time it is updated, so readers recompose. */

@@ -278,8 +278,9 @@ class DeskAnchor(
         space = made
     }
 
+    /** A destroyed activity's scene has disposed the anchor space already, and it throws from then on. */
     private fun release(made: AnchorSpace) {
-        made.anchor?.detach()
+        if (!made.isDisposed) made.anchor?.detach()
     }
 }
 
