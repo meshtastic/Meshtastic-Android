@@ -1095,6 +1095,7 @@ label_print_search_again
 label_print_searching
 label_print_stock_hint
 label_print_stock_hint_b1
+label_print_stock_hint_ctp500
 label_print_wifi
 label_with_unit
 last_heard_filter_label

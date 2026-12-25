@@ -37,8 +37,8 @@ import org.meshtastic.core.ble.BleScanStartFailureReason
 import org.meshtastic.core.ble.BleScanner
 import org.meshtastic.core.ble.BleServiceInfo
 import org.meshtastic.core.ble.niimbot.LabelBitmap
+import org.meshtastic.core.ble.niimbot.LabelPrinterModel
 import org.meshtastic.core.ble.niimbot.NiimbotFault
-import org.meshtastic.core.ble.niimbot.NiimbotModel
 import org.meshtastic.core.ble.niimbot.NiimbotPacket
 import org.meshtastic.core.ble.niimbot.NiimbotPrinterFactory
 import org.meshtastic.core.di.CoroutineDispatchers
@@ -140,9 +140,9 @@ class LabelPrintViewModelTest {
 
             first.connect(b1)
 
-            assertEquals(NiimbotModel.D110 to NiimbotModel.B1, before to first.printerModel.value)
+            assertEquals(LabelPrinterModel.D110 to LabelPrinterModel.B1, before to first.printerModel.value)
             first.stop()
-            assertEquals(NiimbotModel.B1, viewModel().printerModel.value)
+            assertEquals(LabelPrinterModel.B1, viewModel().printerModel.value)
         }
 
     // The saved name is written in the background on a device: here it never lands, and Print is already enabled.
@@ -162,7 +162,7 @@ class LabelPrintViewModelTest {
         viewModel.connect(b1)
 
         assertEquals(
-            LabelPrinterStatus.READY to NiimbotModel.B1,
+            LabelPrinterStatus.READY to LabelPrinterModel.B1,
             viewModel.state.value.status to viewModel.printerModel.value,
         )
     }

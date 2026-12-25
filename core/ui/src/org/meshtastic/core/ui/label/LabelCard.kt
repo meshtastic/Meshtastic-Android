@@ -16,7 +16,7 @@
  */
 package org.meshtastic.core.ui.label
 
-import org.meshtastic.core.ble.niimbot.NiimbotModel
+import org.meshtastic.core.ble.niimbot.LabelPrinterModel
 import kotlin.math.roundToInt
 
 /** The card labeltastic lays out: 30 mm of feed on 50 mm wide stock, read across the head. */
@@ -81,7 +81,7 @@ internal class CardSize private constructor(val width: Int, val height: Int, val
 
         /** The card for labels [lengthMm] long: the 80 mm one from that length up, else the 30 mm one. */
         fun of(lengthMm: Int): CardSize {
-            val head = NiimbotModel.B1.headDots
+            val head = LabelPrinterModel.B1.headDots
             return if (lengthMm >= CARD_LONG_LENGTH_MM) {
                 CardSize(width = labelLengthDots(CARD_LONG_LENGTH_MM), height = head, acrossHead = false)
             } else {
@@ -133,7 +133,7 @@ private class CardBuilder(val size: CardSize, qr: FittedQr, bandText: String, va
         width = size.width,
         height = size.height,
         ops = ops,
-        headDots = NiimbotModel.B1.headDots,
+        headDots = LabelPrinterModel.B1.headDots,
         acrossHead = size.acrossHead,
         inkToEdge = true,
     )

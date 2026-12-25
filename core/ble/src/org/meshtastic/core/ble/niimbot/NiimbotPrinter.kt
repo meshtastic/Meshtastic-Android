@@ -52,7 +52,7 @@ import kotlin.uuid.Uuid
 private const val STANDARD_UUID_SUFFIX = "-0000-1000-8000-00805f9b34fb"
 
 /** Only the models the label layouts are drawn for are offered. */
-fun isNiimbotPrinterName(name: String?): Boolean = NiimbotModel.ofName(name) != null
+fun isLabelPrinterName(name: String?): Boolean = LabelPrinterModel.ofName(name) != null
 
 /** The service and characteristic the printer talks on. */
 data class NiimbotChannel(val service: Uuid, val characteristic: Uuid)
@@ -77,25 +77,26 @@ class NiimbotPrinterFactory(private val scanner: BleScanner, private val connect
 }
 
 /**
- * A Niimbot label printer over Bluetooth LE, on a connection of its own: nothing here reads or changes the radio's
- * connection.
+ * A Niimbot label printer or a CTP-500 over Bluetooth LE, on a connection of its own: nothing here reads or changes the
+ * radio's connection.
  */
 class NiimbotPrinter(private val scanner: BleScanner, connectionFactory: BleConnectionFactory, scope: CoroutineScope) {
     private val connection: BleConnection = connectionFactory.createAuxiliary(scope, TAG)
-    private var link: NiimbotLink? = null
-    private var model: NiimbotModel? = null
+
+    /** Prints on the connected printer in its own protocol. Null while there is none. */
+    private var printOn: (suspend (LabelBitmap) -> Unit)? = null
 
     val connectionState: StateFlow<BleConnectionState>
         get() = connection.connectionState
 
     /** Printers advertising nearby. Ends after [timeout]. */
     fun scan(timeout: Duration = SCAN_TIMEOUT): Flow<BleDevice> =
-        scanner.scan(timeout).filter { isNiimbotPrinterName(it.name) }
+        scanner.scan(timeout).filter { isLabelPrinterName(it.name) }
 
     /** Connects and opens the print channel, or throws the [NiimbotException] that says why not. */
     suspend fun connect(device: BleDevice) {
-        link = null
-        var opened: NiimbotLink? = null
+        printOn = null
+        var opened: (suspend (LabelBitmap) -> Unit)? = null
         try {
             opened =
                 try {
@@ -108,27 +109,41 @@ class NiimbotPrinter(private val scanner: BleScanner, connectionFactory: BleConn
             // A printer left connected stops advertising, so the next search would never find it.
             if (opened == null) withContext(NonCancellable) { connection.disconnect() }
         }
-        link = opened ?: throw NiimbotException.NoResponse(NiimbotRequest.CONNECT)
-        model = NiimbotModel.ofName(device.name)
+        printOn = opened ?: throw NiimbotException.NoResponse(NiimbotRequest.CONNECT)
     }
 
-    private suspend fun openLink(device: BleDevice): NiimbotLink? {
+    private suspend fun openLink(device: BleDevice): (suspend (LabelBitmap) -> Unit)? {
         if (connection.connectAndAwait(device, CONNECT_TIMEOUT) !is BleConnectionState.Connected) return null
+        val model = LabelPrinterModel.ofName(device.name)
+        val services = connection.discoveredServices(DISCOVERY_TIMEOUT)
         val channel =
-            niimbotChannel(connection.discoveredServices(DISCOVERY_TIMEOUT))
-                ?: throw NiimbotException.Unsupported(NiimbotRequest.CONNECT)
+            if (model == LabelPrinterModel.CTP500) {
+                CTP500_CHANNEL.takeIf { channel -> services.any { it.uuid == channel.service } }
+            } else {
+                niimbotChannel(services)
+            } ?: throw NiimbotException.Unsupported(NiimbotRequest.CONNECT)
+        val characteristic = BleCharacteristic(channel.characteristic)
         return connection.profile(channel.service, DISCOVERY_TIMEOUT) { service ->
-            open(service, BleCharacteristic(channel.characteristic))
+            if (model == LabelPrinterModel.CTP500) {
+                { bitmap ->
+                    printOnCtp500(bitmap, connection.writeLength()) {
+                        service.send(characteristic, it, NiimbotRequest.START_PRINT)
+                    }
+                }
+            } else {
+                val link = open(service, characteristic);
+                { NiimbotProtocol(link).print(it, minimumVersion = model?.minimumProtocolVersion ?: 0) }
+            }
         }
     }
 
     suspend fun print(bitmap: LabelBitmap) {
-        val open = link ?: throw NiimbotException.NoResponse(NiimbotRequest.CONNECT)
-        NiimbotProtocol(open).print(bitmap, minimumVersion = model?.minimumProtocolVersion ?: 0)
+        val print = printOn ?: throw NiimbotException.NoResponse(NiimbotRequest.CONNECT)
+        print(bitmap)
     }
 
     suspend fun disconnect() {
-        link = null
+        printOn = null
         connection.disconnect()
     }
 
@@ -154,18 +169,11 @@ class NiimbotPrinter(private val scanner: BleScanner, connectionFactory: BleConn
     ) : NiimbotLink {
         override suspend fun send(packet: NiimbotPacket) {
             val bytes = packet.toBytes()
-            val chunk =
-                maxOf(
-                    DEFAULT_BLE_WRITE_VALUE_LENGTH,
-                    connection.maximumWriteValueLength(BleWriteType.WITHOUT_RESPONSE) ?: 0,
-                )
+            val chunk = connection.writeLength()
             var offset = 0
             while (offset < bytes.size) {
                 val end = minOf(offset + chunk, bytes.size)
-                safeCatching {
-                    service.write(characteristic, bytes.copyOfRange(offset, end), BleWriteType.WITHOUT_RESPONSE)
-                }
-                    .getOrElse { throw NiimbotException.LinkLost(packet.type) }
+                service.send(characteristic, bytes.copyOfRange(offset, end), packet.type)
                 offset = end
             }
         }
@@ -177,4 +185,13 @@ class NiimbotPrinter(private val scanner: BleScanner, connectionFactory: BleConn
         val CONNECT_TIMEOUT = 10.seconds
         val DISCOVERY_TIMEOUT = 10.seconds
     }
+}
+
+/** The most bytes one write can carry on this link. */
+private fun BleConnection.writeLength(): Int =
+    maxOf(DEFAULT_BLE_WRITE_VALUE_LENGTH, maximumWriteValueLength(BleWriteType.WITHOUT_RESPONSE) ?: 0)
+
+private suspend fun BleService.send(characteristic: BleCharacteristic, bytes: ByteArray, request: Int) {
+    safeCatching { write(characteristic, bytes, BleWriteType.WITHOUT_RESPONSE) }
+        .getOrElse { throw NiimbotException.LinkLost(request) }
 }

@@ -16,7 +16,7 @@
  */
 package org.meshtastic.core.ui.label
 
-import org.meshtastic.core.ble.niimbot.NiimbotModel
+import org.meshtastic.core.ble.niimbot.LabelPrinterModel
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -88,13 +88,15 @@ class LabelCardTest {
     @Test
     fun `a remembered length the printer does not print falls back to one it does`() {
         assertEquals(
-            listOf(30, 80, 50, 40, 30),
+            listOf(30, 80, 50, 40, 30, 30),
             listOf(
-                NiimbotModel.B1.lengthOrDefault(40),
-                NiimbotModel.B1.lengthOrDefault(80),
-                NiimbotModel.B1.lengthOrDefault(50),
-                NiimbotModel.D110.lengthOrDefault(80),
-                NiimbotModel.D110.lengthOrDefault(30),
+                LabelPrinterModel.B1.lengthOrDefault(40),
+                LabelPrinterModel.B1.lengthOrDefault(80),
+                LabelPrinterModel.B1.lengthOrDefault(50),
+                LabelPrinterModel.D110.lengthOrDefault(80),
+                LabelPrinterModel.D110.lengthOrDefault(30),
+                // The CTP-500 has no round labels.
+                LabelPrinterModel.CTP500.lengthOrDefault(50),
             ),
         )
     }
