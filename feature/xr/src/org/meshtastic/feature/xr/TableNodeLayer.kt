@@ -46,6 +46,7 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialUnits.NANOS_PER_SECOND
 import org.meshtastic.feature.map.terrain.spatial.SpatialWaypointSnapshot
 import org.meshtastic.feature.map.terrain.spatial.SpatialWheelMotion
 import org.meshtastic.feature.map.terrain.spatial.Vec3
+import org.meshtastic.feature.xr.scene.loadGltfOrNull
 
 /**
  * Once per frame, steps the wheel's ease and coast and turns the entity to match, and moves the comets. A node whose
@@ -155,7 +156,7 @@ private suspend fun buildNodes(
     val specs =
         layers.chips.map { ChipSpec(it.name, it.color, it.at) } +
             pins.chips.map { ChipSpec(it.label, WAYPOINT_COLOR, it.at) }
-    val chips = specs.map { it to models.get(it.label, it.color) }
+    val chips = specs.mapNotNull { spec -> models.get(spec.label, spec.color)?.let { spec to it } }
     // The last suspension before the hand-over, so a comet sent while the layer was made lands.
     var last = 0L
     awaitNoFlight({ comets?.isFlying == true }, comets?.longestFlight ?: 0.0) {
@@ -182,10 +183,11 @@ private class ChipModels(private val session: Session, private val dispatcher: C
     private val models = HashMap<Pair<String, Rgb>, GltfModel>()
     private val quad by lazy { chipMeshData() }
 
-    suspend fun get(label: String, color: Rgb): GltfModel = models[label to color]
+    /** The chip's model, or null when SceneCore refuses it; the chip is then left off the table. */
+    suspend fun get(label: String, color: Rgb): GltfModel? = models[label to color]
         ?: run {
             val png = withContext(dispatcher) { ChipImage.draw(label, color) }
-            GltfModel.create(session, terrainGlb(quad, png, "image/png", cutout = true), "chip").also {
+            loadGltfOrNull(session, terrainGlb(quad, png, "image/png", cutout = true), "chip")?.also {
                 models[label to color] = it
             }
         }

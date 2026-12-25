@@ -30,7 +30,6 @@ import androidx.xr.runtime.math.Pose
 import androidx.xr.runtime.math.Quaternion
 import androidx.xr.runtime.math.Vector3
 import androidx.xr.runtime.math.Vector4
-import androidx.xr.scenecore.AlphaMode
 import androidx.xr.scenecore.CustomMesh
 import androidx.xr.scenecore.Entity
 import androidx.xr.scenecore.InputEvent
@@ -54,6 +53,7 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialWheelMotion
 import org.meshtastic.feature.map.terrain.spatial.Vec3
 import org.meshtastic.feature.xr.scene.mainExecutor
 import org.meshtastic.feature.xr.scene.releaseEntity
+import org.meshtastic.feature.xr.scene.unlitMaterialOrNull
 import java.util.concurrent.Executor
 import kotlin.math.PI
 
@@ -173,7 +173,7 @@ internal fun rememberTableStage(
     // The wheel's input callbacks and its per-frame steps share one state, so both run on the main thread.
     LaunchedEffect(session, tipped, host) {
         // Before any entity: a cancel while this suspends would leave them in the scene with nothing to dispose them.
-        val material = KhronosUnlitMaterial.create(session, AlphaMode.OPAQUE)
+        val material = unlitMaterialOrNull(session) ?: return@LaunchedEffect
         material.setBaseColorFactor(Vector4(1f, 1f, 1f, 1f))
         val handle = createMesh(session, handleMeshData(TABLE_DISK_RADIUS))
         val grab = TableGrab()
