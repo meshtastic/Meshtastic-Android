@@ -11,6 +11,9 @@ name: Play Store Listing
 # overlength text, bad image dimensions) and discards it; tick `publish` to
 # commit the edit instead. Even then it is held as "changes not sent for
 # review" - send it from the Play Console when no release review is running.
+#
+# The committed screenshots are the foss-flavor set. Name a release in
+# `screenshots_tag` to upload the google-flavor ones attached to it instead.
 
 on:
   workflow_dispatch:
@@ -19,6 +22,10 @@ on:
         description: "Commit the listing to Play (unticked = validate only, nothing changes)"
         type: boolean
         default: false
+      screenshots_tag:
+        description: "Release tag whose attached google screenshots to upload (empty = the committed set)"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -36,6 +43,15 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Fetch the release's google screenshots
+        if: ${{ inputs.screenshots_tag != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.screenshots_tag }}
+        run: |
+          gh release download "$TAG" --pattern 'store-listing-screenshots-google-*.zip' --dir "$RUNNER_TEMP/shots"
+          unzip -qo "$RUNNER_TEMP"/shots/*.zip -d fastlane/metadata/android/en-US/images
 
       # Fails before any credential is written: a bad locale directory is
       # rejected by the Play API mid-upload, after earlier locales have already
