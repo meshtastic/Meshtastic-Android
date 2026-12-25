@@ -30,6 +30,9 @@ class FakeDatabaseManager :
     private val _cacheLimit = mutableStateFlow(DEFAULT_CACHE_LIMIT)
     override val cacheLimit: StateFlow<Int> = _cacheLimit
 
+    private val _readyAddress = mutableStateFlow<String?>(null)
+    override val readyAddress: StateFlow<String?> = _readyAddress
+
     var lastSwitchedAddress: String? = null
     var lastAssociatedAddress: String? = null
     var lastAssociatedNode: Int? = null
@@ -41,6 +44,9 @@ class FakeDatabaseManager :
 
     /** Every [switchActiveDatabase] address, in call order. */
     val switchedAddresses = mutableListOf<String?>()
+
+    /** Every ready-address write in assignment order: a null entry clears, an address entry publishes. */
+    val readyAddressWrites = mutableListOf<String?>()
 
     /** Every [associateDevice] call, including those the session guard then drops. */
     val associations = mutableListOf<Association>()
@@ -58,12 +64,14 @@ class FakeDatabaseManager :
     init {
         registerResetAction {
             _cacheLimit.value = DEFAULT_CACHE_LIMIT
+            _readyAddress.value = null
             lastSwitchedAddress = null
             lastAssociatedAddress = null
             lastAssociatedNode = null
             lastAssociatedDeviceId = null
             existingDatabases.clear()
             switchedAddresses.clear()
+            readyAddressWrites.clear()
             associations.clear()
             onSwitchActiveDatabase = {}
             onAssociateDevice = { _, _, _, _ -> }
@@ -76,10 +84,19 @@ class FakeDatabaseManager :
         _cacheLimit.value = limit.coerceIn(MIN_CACHE_LIMIT, MAX_CACHE_LIMIT)
     }
 
+    /** Test hook: sets the successfully activated address without recording a switch. */
+    fun setReadyAddress(address: String?) {
+        _readyAddress.value = address
+    }
+
     override suspend fun switchActiveDatabase(address: String?) {
+        _readyAddress.value = null
+        readyAddressWrites += null
         switchedAddresses += address
         onSwitchActiveDatabase(address)
         lastSwitchedAddress = address
+        _readyAddress.value = address
+        readyAddressWrites += address
     }
 
     override suspend fun associateDevice(

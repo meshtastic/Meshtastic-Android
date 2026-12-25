@@ -25,12 +25,14 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.database.entity.MyNodeEntity
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -322,6 +324,13 @@ class DatabaseManagerAssociationRecoveryTest : DatabaseManagerTestFixture() {
         assertTrue(sourceName in prefs[retiredDbNamesKey].orEmpty())
     }
 
+    private suspend fun armPendingSwitch(address: String, destination: String) {
+        armableDs.edit {
+            it[stringPreferencesKey("pending_source_db_for:${address.uppercase()}")] = buildDbName(address)
+            it[stringPreferencesKey("pending_destination_db_for:${address.uppercase()}")] = buildDbName(destination)
+        }
+    }
+
     @Test
     fun markerVerificationFailureDoesNotPublishFallback() = runTest(testDispatcher) {
         val original = manager.currentDb.value
@@ -341,6 +350,201 @@ class DatabaseManagerAssociationRecoveryTest : DatabaseManagerTestFixture() {
         assertNotNull(caught)
         assertEquals(original, manager.currentDb.value, "fallback source must never publish without marker proof")
         assertNull(manager.currentAddress.value)
+        assertNull(manager.readyAddress.value)
+    }
+
+    @Test
+    fun failedSwitchClearsPreviouslyReadyAddress() = runTest(testDispatcher) {
+        manager.switchActiveDatabase("addrA")
+        assertEquals("addrA", manager.readyAddress.value)
+        armableDs.edit {
+            it[stringPreferencesKey("pending_source_db_for:ADDRB")] = buildDbName("addrB")
+            it[stringPreferencesKey("pending_destination_db_for:ADDRB")] = buildDbName("addrA")
+        }
+        manager.markerVerification = { _, _ -> throw TestError("marker read failed") }
+
+        var caught: TestError? = null
+        try {
+            manager.switchActiveDatabase("addrB")
+        } catch (error: TestError) {
+            caught = error
+        }
+
+        assertNotNull(caught)
+        assertNull(manager.readyAddress.value)
+    }
+
+    @Test
+    fun queuedSwitchWithholdsReadyAddressUntilItsOwnCompletion() = runTest(testDispatcher) {
+        armPendingSwitch("addrA", "destA")
+        armPendingSwitch("addrB", "destB")
+        val aStarted = CompletableDeferred<Unit>()
+        val releaseA = CompletableDeferred<Unit>()
+        val bStarted = CompletableDeferred<Unit>()
+        val releaseB = CompletableDeferred<Unit>()
+        manager.markerVerification = { _, source ->
+            when (source) {
+                buildDbName("addrA") -> {
+                    aStarted.complete(Unit)
+                    releaseA.await()
+                    true
+                }
+
+                buildDbName("addrB") -> {
+                    bStarted.complete(Unit)
+                    releaseB.await()
+                    true
+                }
+
+                else -> true
+            }
+        }
+
+        val first = launch { manager.switchActiveDatabase("addrA") }
+        aStarted.await()
+        assertNull(manager.readyAddress.value, "ready stays closed while the first switch is in flight")
+        val second = launch { manager.switchActiveDatabase("addrB") }
+        runCurrent()
+        releaseA.complete(Unit)
+        bStarted.await()
+
+        assertNull(
+            manager.readyAddress.value,
+            "the completed first switch cannot publish while a newer switch is pending",
+        )
+        releaseB.complete(Unit)
+        first.join()
+        second.join()
+        assertEquals("addrB", manager.readyAddress.value)
+    }
+
+    @Test
+    fun queuedCancellationRevealsCompletedReadyAddress() = runTest(testDispatcher) {
+        armPendingSwitch("addrA", "destA")
+        val aStarted = CompletableDeferred<Unit>()
+        val releaseA = CompletableDeferred<Unit>()
+        manager.markerVerification = { _, source ->
+            if (source == buildDbName("addrA")) {
+                aStarted.complete(Unit)
+                releaseA.await()
+            }
+            true
+        }
+        var queued: Job? = null
+        manager.afterReadyPublished = { queued?.cancel() }
+
+        val first = launch { manager.switchActiveDatabase("addrA") }
+        aStarted.await()
+        val queuedJob = launch { manager.switchActiveDatabase("addrB") }
+        queued = queuedJob
+        runCurrent()
+        assertFalse(queuedJob.isCompleted, "the second switch stays queued behind the first")
+        releaseA.complete(Unit)
+        first.join()
+        queuedJob.join()
+
+        assertEquals(
+            "addrA",
+            manager.readyAddress.value,
+            "cancelling the queued switch leaves the completed switch's address ready",
+        )
+    }
+
+    @Test
+    fun cancellationAfterEnteringSwitchClearsPreviouslyReadyAddress() = runTest(testDispatcher) {
+        manager.switchActiveDatabase("addr0")
+        assertEquals("addr0", manager.readyAddress.value)
+        armPendingSwitch("addrA", "destA")
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        manager.markerVerification = { _, source ->
+            if (source == buildDbName("addrA")) {
+                started.complete(Unit)
+                release.await()
+            }
+            true
+        }
+
+        val switching = launch { manager.switchActiveDatabase("addrA") }
+        started.await()
+        assertNull(manager.readyAddress.value, "the pending switch clears the previous ready address")
+        switching.cancelAndJoin()
+
+        assertNull(manager.readyAddress.value, "a cancelled started switch leaves no stale ready address")
+    }
+
+    @Test
+    fun earlierSwitchOutcomeCannotEraseNewerReadyAddress() = runTest(testDispatcher) {
+        val earlier = manager.debugBeginReadySwitch()
+        val newer = manager.debugBeginReadySwitch()
+        manager.debugFinishReadySwitch(newer, address = "addrB", failed = false)
+        manager.debugFinishReadySwitch(earlier, address = null, failed = true)
+
+        assertEquals(
+            "addrB",
+            manager.readyAddress.value,
+            "an earlier switch failing after the newer switch completed cannot erase its ready address",
+        )
+
+        val earlierSecond = manager.debugBeginReadySwitch()
+        val newerSecond = manager.debugBeginReadySwitch()
+        manager.debugFinishReadySwitch(newerSecond, address = null, failed = true)
+        manager.debugFinishReadySwitch(earlierSecond, address = "addrC", failed = false)
+
+        assertNull(manager.readyAddress.value, "an earlier completion cannot replace a newer failed switch")
+    }
+
+    @Test
+    fun failedStartedSwitchClearsReadyAddressEvenWhenQueuedSwitchCancels() = runTest(testDispatcher) {
+        manager.switchActiveDatabase("addr0")
+        armPendingSwitch("addrA", "destA")
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        manager.markerVerification = { _, source ->
+            if (source == buildDbName("addrA")) {
+                started.complete(Unit)
+                release.await()
+                throw TestError("switch failed")
+            }
+            true
+        }
+        val first = launch { assertFailsWith<TestError> { manager.switchActiveDatabase("addrA") } }
+        started.await()
+        val queued = launch { manager.switchActiveDatabase("addrB") }
+        runCurrent()
+        queued.cancelAndJoin()
+        release.complete(Unit)
+        first.join()
+
+        assertNull(manager.readyAddress.value)
+    }
+
+    @Test
+    fun closeDuringAdmittedSwitchDoesNotPublishReadyAddress() = runTest(testDispatcher) {
+        manager.switchActiveDatabase("addrA")
+        assertEquals("addrA", manager.readyAddress.value)
+        armableDs.edit {
+            it[stringPreferencesKey("pending_source_db_for:ADDRB")] = buildDbName("addrB")
+            it[stringPreferencesKey("pending_destination_db_for:ADDRB")] = buildDbName("addrA")
+        }
+        val verificationStarted = CompletableDeferred<Unit>()
+        val allowVerification = CompletableDeferred<Unit>()
+        manager.markerVerification = { _, _ ->
+            verificationStarted.complete(Unit)
+            allowVerification.await()
+            true
+        }
+        val switchJob = launch { manager.switchActiveDatabase("addrB") }
+        verificationStarted.await()
+        val closeJob = launch { manager.close() }
+        runCurrent()
+
+        assertNull(manager.readyAddress.value)
+        allowVerification.complete(Unit)
+        switchJob.join()
+        closeJob.join()
+
+        assertNull(manager.readyAddress.value)
     }
 
     /**

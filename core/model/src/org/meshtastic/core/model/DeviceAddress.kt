@@ -54,3 +54,7 @@ class DeviceAddress private constructor(val raw: String, val interfaceId: Interf
         }
     }
 }
+
+/** True when this string is the stored form of a selected Bluetooth radio, including the legacy `!` prefix. */
+val String?.isBluetoothAddress: Boolean
+    get() = DeviceAddress.parse(this)?.interfaceId == InterfaceId.BLUETOOTH

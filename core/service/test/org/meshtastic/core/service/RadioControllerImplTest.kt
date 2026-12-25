@@ -42,6 +42,7 @@ import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.Position
 import org.meshtastic.core.repository.ConnectionIdentity
 import org.meshtastic.core.repository.EditSettingsTransactionException
+import org.meshtastic.core.repository.LinkAdmissionState
 import org.meshtastic.core.repository.LocalNodeUnavailableException
 import org.meshtastic.core.repository.REMOTE_READ_TIMEOUT
 import org.meshtastic.core.repository.RadioRequestRejectedException
@@ -139,6 +140,8 @@ class RadioControllerImplTest {
         connectionIdentity: ConnectionIdentity? = null,
         sessionGeneration: Long = 0L,
         activeSession: RadioSessionContext? = DERIVED_SESSION,
+        readyDatabaseAddress: String? = deviceAddress,
+        linkAdmissionAddress: String? = deviceAddress,
         onDeviceAddressChanged: (() -> Unit)? = null,
         scope: CoroutineScope,
         sessionScope: CoroutineScope = scope,
@@ -159,6 +162,8 @@ class RadioControllerImplTest {
         }
         meshPrefs.deviceAddress.value = deviceAddress
         selectTransportAddress(deviceAddress)
+        databaseManager.setReadyAddress(readyDatabaseAddress)
+        if (linkAdmissionAddress != null) radioInterfaceService.completeLinkAdmission(linkAdmissionAddress)
         radioInterfaceService.setDeviceAddressResult = { false }
         return RadioControllerImpl(
             serviceRepository = serviceRepository,
@@ -181,6 +186,7 @@ class RadioControllerImplTest {
             radioConfigRepository = radioConfigRepository,
             scope = scope.asServiceScope(),
             deviceAddressChangeHook = { onDeviceAddressChanged?.invoke() },
+            deviceSwitchLock = DeviceSwitchMutex(),
         )
     }
 
@@ -589,6 +595,166 @@ class RadioControllerImplTest {
         assertTrue("old:addr" in meshPrefs.deviceAddressWrites)
         assertTrue("old:addr" in radioInterfaceService.deviceAddressRequests)
         assertEquals("old:addr", selectedAddress.value)
+        assertEquals("old:addr", databaseManager.readyAddress.value)
+        assertEquals(LinkAdmissionState.Ready("old:addr"), radioInterfaceService.linkAdmission.value)
+    }
+
+    @Test
+    fun setDeviceAddressRestoresEachOrdinaryAdmissionStateWhenTransportRejectsNewAddress() = runTest {
+        val previousStates =
+            listOf(
+                LinkAdmissionState.Pending("ble:A"),
+                LinkAdmissionState.Ready("ble:A"),
+                LinkAdmissionState.Failed("ble:A"),
+                LinkAdmissionState.Stopped,
+            )
+        for (previous in previousStates) {
+            databaseManager.onSwitchActiveDatabase = {}
+            val controller = createController(scope = backgroundScope, deviceAddress = "ble:A")
+            radioInterfaceService.setLinkAdmission(previous)
+            radioInterfaceService.setDeviceAddressResult = { it == "ble:A" }
+
+            assertFailsWith<IllegalStateException> { controller.setDeviceAddress("ble:B") }
+
+            assertEquals(previous, radioInterfaceService.linkAdmission.value)
+        }
+    }
+
+    @Test
+    fun stopDuringDeviceSwitchWinsOverTentativeAdmission() = runTest {
+        val controller = createController(scope = backgroundScope, deviceAddress = "ble:A")
+        val switchEntered = CompletableDeferred<Unit>()
+        val releaseSwitch = CompletableDeferred<Unit>()
+        databaseManager.onSwitchActiveDatabase = { address ->
+            if (address == "ble:B") {
+                switchEntered.complete(Unit)
+                releaseSwitch.await()
+            }
+        }
+        radioInterfaceService.setDeviceAddressResult = { it == "ble:B" }
+
+        val switching = launch { controller.setDeviceAddress("ble:B") }
+        switchEntered.await()
+        radioInterfaceService.stopLinkAdmission()
+        releaseSwitch.complete(Unit)
+        switching.join()
+
+        assertEquals("ble:B", radioInterfaceService.getDeviceAddress())
+        assertEquals(LinkAdmissionState.Stopped, radioInterfaceService.linkAdmission.value)
+    }
+
+    @Test
+    fun startupCompletionDuringPausedSwitchDoesNotStrandNewSelection() = runTest {
+        val controller = createController(scope = backgroundScope, deviceAddress = "ble:A", activeSession = null)
+        radioInterfaceService.setLinkAdmission(LinkAdmissionState.Pending("ble:A"))
+        val switchEntered = CompletableDeferred<Unit>()
+        val releaseSwitch = CompletableDeferred<Unit>()
+        databaseManager.onSwitchActiveDatabase = { address ->
+            if (address == "ble:B") {
+                switchEntered.complete(Unit)
+                releaseSwitch.await()
+            }
+        }
+        radioInterfaceService.setDeviceAddressResult = { it == "ble:B" }
+
+        val switching = launch { controller.setDeviceAddress("ble:B") }
+        switchEntered.await()
+        // The startup for the previous selection completes while the switch waits for its database activation.
+        radioInterfaceService.completeLinkAdmission("ble:A")
+        releaseSwitch.complete(Unit)
+        switching.join()
+
+        assertEquals(LinkAdmissionState.Ready("ble:B"), radioInterfaceService.linkAdmission.value)
+        assertEquals("ble:B", radioInterfaceService.getDeviceAddress())
+        controller.connectSelected("ble:B")
+        assertEquals(1, radioInterfaceService.connectSelectedCalls)
+        assertEquals(1, radioInterfaceService.connectCount)
+    }
+
+    @Test
+    fun failedSwitchAfterStartupCompletionRestoresCompletedAdmission() = runTest {
+        val controller = createController(scope = backgroundScope, deviceAddress = "ble:A", activeSession = null)
+        radioInterfaceService.setLinkAdmission(LinkAdmissionState.Pending("ble:A"))
+        val switchEntered = CompletableDeferred<Unit>()
+        val releaseSwitch = CompletableDeferred<Unit>()
+        databaseManager.onSwitchActiveDatabase = { address ->
+            if (address == "ble:B") {
+                switchEntered.complete(Unit)
+                releaseSwitch.await()
+            }
+        }
+        radioInterfaceService.setDeviceAddressResult = { it == "ble:A" }
+
+        val switching = launch { assertFailsWith<IllegalStateException> { controller.setDeviceAddress("ble:B") } }
+        switchEntered.await()
+        radioInterfaceService.completeLinkAdmission("ble:A")
+        releaseSwitch.complete(Unit)
+        switching.join()
+
+        assertEquals(LinkAdmissionState.Ready("ble:A"), radioInterfaceService.linkAdmission.value)
+        assertEquals("ble:A", radioInterfaceService.getDeviceAddress())
+    }
+
+    @Test
+    fun stopDuringFailedDeviceSwitchAndRollbackLeavesAdmissionStopped() = runTest {
+        val controller = createController(scope = backgroundScope, deviceAddress = "ble:A")
+        val switchEntered = CompletableDeferred<Unit>()
+        val releaseSwitch = CompletableDeferred<Unit>()
+        databaseManager.onSwitchActiveDatabase = { address ->
+            when (address) {
+                "ble:B" -> {
+                    switchEntered.complete(Unit)
+                    releaseSwitch.await()
+                    throw IllegalStateException("switch failed")
+                }
+
+                "ble:A" -> throw IllegalStateException("rollback failed")
+
+                else -> Unit
+            }
+        }
+        radioInterfaceService.setDeviceAddressResult = { it == null }
+
+        val switching = launch { assertFailsWith<IllegalStateException> { controller.setDeviceAddress("ble:B") } }
+        switchEntered.await()
+        radioInterfaceService.stopLinkAdmission()
+        releaseSwitch.complete(Unit)
+        switching.join()
+
+        assertTrue(
+            null in radioInterfaceService.deviceAddressRequests,
+            "the fail-closed transport deselection must run before assertion",
+        )
+        assertEquals(LinkAdmissionState.Stopped, radioInterfaceService.linkAdmission.value)
+    }
+
+    @Test
+    fun stopDuringTransportRejectionDoesNotRestorePreviousAdmission() = runTest {
+        val controller = createController(scope = backgroundScope, deviceAddress = "ble:A")
+        radioInterfaceService.setDeviceAddressResult = { address ->
+            if (address == "ble:B") {
+                radioInterfaceService.stopLinkAdmission()
+                false
+            } else {
+                address == "ble:A"
+            }
+        }
+
+        assertFailsWith<IllegalStateException> { controller.setDeviceAddress("ble:B") }
+
+        assertEquals(LinkAdmissionState.Stopped, radioInterfaceService.linkAdmission.value)
+    }
+
+    @Test
+    fun setDeviceAddressRestoresStoppedAdmissionWhenTransportRejectsNewAddress() = runTest {
+        val controller = createController(scope = backgroundScope, deviceAddress = "ble:A")
+        radioInterfaceService.stopLinkAdmission()
+        radioInterfaceService.setDeviceAddressResult = { it == "ble:A" }
+
+        assertFailsWith<IllegalStateException> { controller.setDeviceAddress("ble:B") }
+
+        assertEquals("ble:A", radioInterfaceService.getDeviceAddress())
+        assertEquals(LinkAdmissionState.Stopped, radioInterfaceService.linkAdmission.value)
     }
 
     @Test
@@ -611,6 +777,8 @@ class RadioControllerImplTest {
         assertTrue(null in radioInterfaceService.deviceAddressRequests)
         assertFalse("old:addr" in radioInterfaceService.deviceAddressRequests)
         assertFalse("old:addr" in meshPrefs.deviceAddressWrites)
+        assertNull(databaseManager.readyAddress.value)
+        assertEquals(LinkAdmissionState.Pending(null), radioInterfaceService.linkAdmission.value)
     }
 
     @Test
@@ -675,6 +843,234 @@ class RadioControllerImplTest {
         assertEquals(1, databaseManager.switchedAddresses.count { it == "tcp:first" })
         assertEquals(1, databaseManager.switchedAddresses.count { it == "tcp:second" })
         assertEquals("tcp:second", selectedAddress.value)
+    }
+
+    @Test
+    fun retryingPreviousRadioWhileDeviceSwitchIsPausedNeverConnects() = runTest {
+        val controller = createController(scope = backgroundScope, deviceAddress = "ble:A")
+        val switchEntered = CompletableDeferred<Unit>()
+        val releaseSwitch = CompletableDeferred<Unit>()
+        databaseManager.onSwitchActiveDatabase = { address ->
+            if (address == "ble:B") {
+                switchEntered.complete(Unit)
+                releaseSwitch.await()
+            }
+        }
+        radioInterfaceService.setDeviceAddressResult = { it == "ble:B" }
+
+        val switching = launch { controller.setDeviceAddress("ble:B") }
+        switchEntered.await()
+
+        assertTrue(radioInterfaceService.disconnectCount > 0)
+        assertEquals("ble:A", radioInterfaceService.getDeviceAddress())
+        assertEquals("ble:B", databaseManager.switchedAddresses.single())
+        assertNull(radioInterfaceService.activeSession.value)
+
+        val retry = launch { controller.connectSelected("ble:A") }
+        runCurrent()
+
+        assertTrue(retry.isActive, "the retry must wait for the in-flight switch")
+        assertEquals(0, radioInterfaceService.connectCount)
+        assertNull(radioInterfaceService.activeSession.value)
+
+        releaseSwitch.complete(Unit)
+        advanceUntilIdle()
+        switching.join()
+        retry.join()
+
+        assertEquals("ble:B", radioInterfaceService.getDeviceAddress())
+        assertEquals("ble:B", meshPrefs.deviceAddress.value)
+        assertEquals(0, radioInterfaceService.connectSelectedCalls)
+        assertEquals(0, radioInterfaceService.connectCount)
+        assertNull(radioInterfaceService.activeSession.value)
+    }
+
+    @Test
+    fun deviceSwitchWaitsWhileRetryAdmissionIsSuspended() = runTest {
+        val controller = createController(scope = backgroundScope, deviceAddress = "ble:A", activeSession = null)
+        radioInterfaceService.setDeviceAddressResult = { it == "ble:B" }
+        val retryEntered = CompletableDeferred<Unit>()
+        val releaseRetry = CompletableDeferred<Unit>()
+        radioInterfaceService.onConnectSelected = {
+            retryEntered.complete(Unit)
+            releaseRetry.await()
+        }
+
+        val retry = launch { controller.connectSelected("ble:A") }
+        retryEntered.await()
+        val switching = launch { controller.setDeviceAddress("ble:B") }
+        runCurrent()
+
+        assertTrue(switching.isActive, "the switch must wait for the in-flight retry admission")
+        assertEquals(0, radioInterfaceService.disconnectCount)
+        assertTrue(databaseManager.switchedAddresses.isEmpty())
+        assertEquals("ble:A", radioInterfaceService.getDeviceAddress())
+        assertEquals(0, radioInterfaceService.connectCount)
+        assertNull(radioInterfaceService.activeSession.value)
+
+        releaseRetry.complete(Unit)
+        advanceUntilIdle()
+        retry.join()
+        switching.join()
+
+        assertEquals("ble:B", radioInterfaceService.getDeviceAddress())
+        assertEquals("ble:B", databaseManager.switchedAddresses.single())
+        assertEquals(1, radioInterfaceService.connectCount)
+        assertNull(radioInterfaceService.activeSession.value)
+    }
+
+    @Test
+    fun connectSelectedReopensStillSelectedRadioWithoutChangingSelection() = runTest {
+        val controller = createController(scope = backgroundScope, deviceAddress = "ble:A", activeSession = null)
+        meshPrefs.deviceAddress.value = "ble:stale-preference"
+
+        controller.connectSelected("ble:A")
+
+        assertEquals(1, radioInterfaceService.connectCount)
+        val session = assertNotNull(radioInterfaceService.activeSession.value)
+        assertEquals("ble:A", session.address)
+        assertEquals("ble:A", radioInterfaceService.getDeviceAddress())
+        assertTrue(radioInterfaceService.deviceAddressRequests.isEmpty())
+        assertTrue(databaseManager.switchedAddresses.isEmpty())
+        assertTrue(meshPrefs.deviceAddressWrites.isEmpty())
+        assertEquals(0, radioInterfaceService.disconnectCount)
+    }
+
+    @Test
+    fun connectSelectedRestartsStoppedServiceOnlyForTheCurrentSelection() = runTest {
+        var starts = 0
+        val controller =
+            createController(
+                scope = backgroundScope,
+                deviceAddress = "ble:A",
+                activeSession = null,
+                onDeviceAddressChanged = { starts++ },
+            )
+        radioInterfaceService.stopLinkAdmission()
+        meshPrefs.deviceAddress.value = "ble:B"
+
+        controller.connectSelected("ble:B")
+        assertEquals(0, starts)
+        controller.connectSelected("ble:A")
+
+        assertEquals(1, starts)
+        assertEquals(0, radioInterfaceService.connectSelectedCalls)
+        assertEquals(0, radioInterfaceService.connectCount)
+        assertTrue(radioInterfaceService.deviceAddressRequests.isEmpty())
+        assertTrue(meshPrefs.deviceAddressWrites.isEmpty())
+        assertTrue(databaseManager.switchedAddresses.isEmpty())
+
+        radioInterfaceService.beginLinkAdmission("ble:A")
+        controller.connectSelected("ble:A")
+        assertEquals(1, starts)
+        assertEquals(0, radioInterfaceService.connectCount)
+    }
+
+    @Test
+    fun connectSelectedFailsClosedWhileStartupLinkAdmissionIsPending() = runTest {
+        val controller = createController(scope = backgroundScope, deviceAddress = "ble:A", activeSession = null)
+        assertEquals("ble:A", databaseManager.readyAddress.value)
+        radioInterfaceService.beginLinkAdmission("ble:A")
+
+        controller.connectSelected("ble:A")
+
+        assertEquals(LinkAdmissionState.Pending("ble:A"), radioInterfaceService.linkAdmission.value)
+        assertTrue(databaseManager.switchedAddresses.isEmpty())
+        assertEquals(0, nodeManager.loadCachedNodeDbCount)
+        assertEquals(0, radioInterfaceService.connectSelectedCalls)
+        assertEquals(0, radioInterfaceService.connectCount)
+        assertNull(radioInterfaceService.activeSession.value)
+
+        radioInterfaceService.completeLinkAdmission("ble:A")
+        controller.connectSelected("ble:A")
+
+        assertEquals(1, radioInterfaceService.connectSelectedCalls)
+        assertEquals(1, radioInterfaceService.connectCount)
+        assertEquals("ble:A", assertNotNull(radioInterfaceService.activeSession.value).address)
+    }
+
+    @Test
+    fun connectSelectedFailsClosedAfterFailedStartupLinkAdmission() = runTest {
+        val controller = createController(scope = backgroundScope, deviceAddress = "ble:A", activeSession = null)
+        assertEquals("ble:A", databaseManager.readyAddress.value)
+        radioInterfaceService.failLinkAdmission("ble:A")
+
+        controller.connectSelected("ble:A")
+
+        assertEquals(LinkAdmissionState.Failed("ble:A"), radioInterfaceService.linkAdmission.value)
+        assertTrue(databaseManager.switchedAddresses.isEmpty())
+        assertEquals(0, nodeManager.loadCachedNodeDbCount)
+        assertEquals(0, radioInterfaceService.connectSelectedCalls)
+        assertEquals(0, radioInterfaceService.connectCount)
+        assertNull(radioInterfaceService.activeSession.value)
+    }
+
+    @Test
+    fun connectSelectedFailsClosedWhenLinkAdmissionBelongsToAnotherSelection() = runTest {
+        val controller =
+            createController(
+                scope = backgroundScope,
+                deviceAddress = "ble:A",
+                activeSession = null,
+                readyDatabaseAddress = "ble:other",
+                linkAdmissionAddress = "ble:other",
+            )
+
+        controller.connectSelected("ble:A")
+
+        assertTrue(databaseManager.switchedAddresses.isEmpty())
+        assertEquals(0, nodeManager.loadCachedNodeDbCount)
+        assertEquals(0, radioInterfaceService.connectSelectedCalls)
+        assertEquals(0, radioInterfaceService.connectCount)
+        assertNull(radioInterfaceService.activeSession.value)
+        assertEquals("ble:other", databaseManager.readyAddress.value)
+        assertEquals(LinkAdmissionState.Ready("ble:other"), radioInterfaceService.linkAdmission.value)
+    }
+
+    @Test
+    fun connectSelectedConnectsAfterSuccessfulDeviceSwitch() = runTest {
+        val controller = createController(scope = backgroundScope, deviceAddress = "ble:A", activeSession = null)
+        radioInterfaceService.setDeviceAddressResult = { it == "ble:B" }
+
+        controller.setDeviceAddress("ble:B")
+        advanceUntilIdle()
+
+        assertEquals("ble:B", databaseManager.readyAddress.value)
+        assertEquals(LinkAdmissionState.Ready("ble:B"), radioInterfaceService.linkAdmission.value)
+        assertEquals("ble:B", radioInterfaceService.getDeviceAddress())
+        assertEquals(1, databaseManager.switchedAddresses.count { it == "ble:B" })
+
+        controller.connectSelected("ble:B")
+
+        assertEquals(1, radioInterfaceService.connectSelectedCalls)
+        assertEquals(1, radioInterfaceService.connectCount)
+        assertEquals("ble:B", assertNotNull(radioInterfaceService.activeSession.value).address)
+    }
+
+    @Test
+    fun connectSelectedDoesNotRetryPersistedAddressWhenTransportHasNoSelection() = runTest {
+        val controller = createController(scope = backgroundScope, deviceAddress = null)
+        meshPrefs.deviceAddress.value = "ble:A"
+
+        controller.connectSelected("ble:A")
+
+        assertEquals(0, radioInterfaceService.connectSelectedCalls)
+        assertEquals(0, radioInterfaceService.connectCount)
+        assertNull(radioInterfaceService.activeSession.value)
+    }
+
+    @Test
+    fun connectSelectedDoesNotReopenRadioAfterDeselect() = runTest {
+        val controller = createController(scope = backgroundScope, deviceAddress = "ble:A", activeSession = null)
+        radioInterfaceService.setDeviceAddressResult = { it == "n" }
+        controller.setDeviceAddress("n")
+
+        controller.connectSelected("ble:A")
+
+        assertEquals(0, radioInterfaceService.connectSelectedCalls)
+        assertEquals(0, radioInterfaceService.connectCount)
+        assertNull(radioInterfaceService.activeSession.value)
+        assertEquals("n", radioInterfaceService.getDeviceAddress())
     }
 
     @Test

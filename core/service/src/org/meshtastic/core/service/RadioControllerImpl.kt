@@ -30,15 +30,16 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.meshtastic.core.common.database.DatabaseManager
 import org.meshtastic.core.common.di.ServiceScope
 import org.meshtastic.core.common.state.RadioOperationLock
+import org.meshtastic.core.common.util.isValidDeviceAddress
 import org.meshtastic.core.repository.AdminController
 import org.meshtastic.core.repository.AdminEditScope
 import org.meshtastic.core.repository.ConnectionIdentity
+import org.meshtastic.core.repository.LinkAdmissionState
 import org.meshtastic.core.repository.MeshDataHandler
 import org.meshtastic.core.repository.MeshLocationManager
 import org.meshtastic.core.repository.MeshNotificationManager
@@ -59,6 +60,7 @@ import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.core.repository.TracerouteHandler
 import org.meshtastic.core.repository.UiPrefs
+import org.meshtastic.core.repository.isReadyFor
 import org.meshtastic.core.repository.runInSession
 import org.meshtastic.proto.Channel
 import org.meshtastic.proto.ClientNotification
@@ -128,6 +130,7 @@ class RadioControllerImpl(
     radioConfigRepository: RadioConfigRepository,
     scope: ServiceScope,
     private val deviceAddressChangeHook: DeviceAddressChangeHook,
+    deviceSwitchLock: DeviceSwitchMutex,
 ) : RadioController,
     AdminController by AdminControllerImpl(
         nodeManager = nodeManager,
@@ -169,7 +172,8 @@ class RadioControllerImpl(
         scope,
     ) {
 
-    private val deviceSwitchMutex = Mutex()
+    // The device-activation serialization shared with the service startup and database sync (see [DeviceSwitchMutex]).
+    private val deviceSwitchMutex = deviceSwitchLock.mutex
 
     override val sessionGeneration: StateFlow<Long> = radioInterfaceService.sessionGeneration
 
@@ -299,6 +303,24 @@ class RadioControllerImpl(
 
     // ── Device Address ──────────────────────────────────────────────────────
 
+    override suspend fun connectSelected(expectedDeviceAddress: String) {
+        deviceSwitchMutex.withLock {
+            if (radioInterfaceService.getDeviceAddress() != expectedDeviceAddress) return
+            val admission = radioInterfaceService.linkAdmission.value
+            if (admission != LinkAdmissionState.Stopped) {
+                if (
+                    admission.isReadyFor(expectedDeviceAddress) &&
+                    databaseManager.readyAddress.value == expectedDeviceAddress
+                ) {
+                    radioInterfaceService.connectSelected(expectedDeviceAddress)
+                }
+                return
+            }
+        }
+        // As on reselect, start the platform service outside the switch lock. Its cold start owns admission.
+        deviceAddressChangeHook.onDeviceAddressChanged()
+    }
+
     @Suppress("TooGenericExceptionCaught")
     override suspend fun setDeviceAddress(address: String) {
         deviceSwitchMutex.withLock {
@@ -323,13 +345,45 @@ class RadioControllerImpl(
                 // can deliver one last frame after switchDevice() has moved currentDb, writing stale-session data into
                 // the new device's database.
                 radioInterfaceService.disconnect()
+                var writtenAdmission: LinkAdmissionState? = null
+                var replacedAdmission: LinkAdmissionState? = null
                 try {
                     switchDevice(address)
+                    val tentativeAdmission =
+                        if (isValidDeviceAddress(address)) {
+                            LinkAdmissionState.Ready(address)
+                        } else {
+                            LinkAdmissionState.Pending(null)
+                        }
+                    val replaced = radioInterfaceService.claimLinkAdmission(tentativeAdmission)
+                    if (replaced != null) {
+                        replacedAdmission = replaced
+                        writtenAdmission = tentativeAdmission
+                    }
                     check(radioInterfaceService.setDeviceAddress(address)) {
                         "Transport rejected the new device address"
                     }
                 } catch (failure: Exception) {
+                    val expectedWritten = writtenAdmission
+                    val restored = replacedAdmission
+                    val ownedAdmission =
+                        if (expectedWritten != null && restored != null) {
+                            if (radioInterfaceService.transitionLinkAdmission(expectedWritten, restored)) {
+                                restored
+                            } else {
+                                null
+                            }
+                        } else {
+                            null
+                        }
                     withContext(NonCancellable) { rollbackDeviceSwitch(previousAddress, failure) }
+                    if (
+                        ownedAdmission != null &&
+                        ownedAdmission != LinkAdmissionState.Stopped &&
+                        radioInterfaceService.getDeviceAddress() != previousAddress
+                    ) {
+                        radioInterfaceService.transitionLinkAdmission(ownedAdmission, LinkAdmissionState.Pending(null))
+                    }
                     throw failure
                 }
             }

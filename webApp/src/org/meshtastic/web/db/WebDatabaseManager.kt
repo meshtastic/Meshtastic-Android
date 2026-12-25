@@ -28,13 +28,19 @@ class WebDatabaseManager : DatabaseManager {
     // The one database is the whole cache, which is the smallest limit the preference offers.
     override val cacheLimit: StateFlow<Int> = MutableStateFlow(DatabaseConstants.MIN_CACHE_LIMIT)
 
+    private val readyAddressState = MutableStateFlow<String?>(null)
+    override val readyAddress: StateFlow<String?> = readyAddressState
+
     override fun getCurrentCacheLimit(): Int = DatabaseConstants.MIN_CACHE_LIMIT
 
     override fun setCacheLimit(limit: Int) = Unit
 
     override suspend fun cachedDeviceDbCount(): Int = 1
 
-    override suspend fun switchActiveDatabase(address: String?) = Unit
+    override suspend fun switchActiveDatabase(address: String?) {
+        readyAddressState.value = null
+        readyAddressState.value = address
+    }
 
     override suspend fun associateDevice(
         address: String,

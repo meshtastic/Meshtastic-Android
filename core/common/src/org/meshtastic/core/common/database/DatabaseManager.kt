@@ -25,6 +25,15 @@ interface DatabaseManager {
     /** Reactive stream of the current database cache limit. */
     val cacheLimit: StateFlow<Int>
 
+    /**
+     * The device address whose database activation last completed successfully, or null while a switch is in flight,
+     * after a failed switch, or before any activation.
+     *
+     * Cleared before a switch starts and set only after the new database is published, so connection admission can fail
+     * closed until the selected radio's database is actually usable.
+     */
+    val readyAddress: StateFlow<String?>
+
     /** Returns the current database cache limit from storage. */
     fun getCurrentCacheLimit(): Int
 

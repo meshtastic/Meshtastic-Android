@@ -16,7 +16,7 @@
  */
 package org.meshtastic.core.service
 
-/** Platform work to run after [RadioControllerImpl] commits a new device address. */
+/** Starts the platform service after a selection, or when the user retries a retained selection after service stop. */
 fun interface DeviceAddressChangeHook {
     fun onDeviceAddressChanged()
 }

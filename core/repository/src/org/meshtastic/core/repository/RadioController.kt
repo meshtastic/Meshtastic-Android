@@ -87,6 +87,17 @@ interface RadioController :
     fun stopProvideLocation()
 
     /**
+     * Retries only the still-selected [expectedDeviceAddress]. A stopped service is asked to start normally; a running
+     * service may reopen the link only after link admission and database activation have completed.
+     *
+     * Serialized with [setDeviceAddress] so a retry cannot reopen a radio once a switch or deselection has begun. A
+     * retry fails closed while startup activation is pending, after it fails, or when link admission or the active
+     * database belongs to another selection; it never switches databases or queues itself to connect later. The check
+     * uses the transport's current selection, not persisted preferences, and leaves selection untouched.
+     */
+    suspend fun connectSelected(expectedDeviceAddress: String)
+
+    /**
      * Changes the device address (e.g., BLE MAC, IP address) we are communicating with.
      *
      * Suspends until the database has been switched, the in-memory node DB cleared, and the transport reconfigured.

@@ -18,12 +18,17 @@ package org.meshtastic.core.service
 
 import co.touchlab.kermit.Severity
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.runTest
+import org.meshtastic.core.repository.LinkAdmissionState
 import org.meshtastic.core.testing.radio.FakeServiceRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class MeshServiceOrchestratorTest : MeshServiceOrchestratorTestFixture() {
@@ -179,7 +184,268 @@ class MeshServiceOrchestratorTest : MeshServiceOrchestratorTestFixture() {
         // redundant "switchDb"; assert only the first three to lock the order without
         // coupling to the redundant replay.
         assertEquals(listOf("switchDb", "loadCachedNodeDb", "connect"), events.take(3))
+        assertEquals(LinkAdmissionState.Ready("tcp:192.168.1.100"), radioInterfaceService.linkAdmission.value)
 
+        orchestrator.stop()
+    }
+
+    @Test
+    fun testStartKeepsLinkAdmissionPendingAfterDatabaseSwitchUntilDisconnectFinishes() {
+        val disconnectStarted = CompletableDeferred<Unit>()
+        val releaseDisconnect = CompletableDeferred<Unit>()
+        val orchestrator = createOrchestrator()
+        radioInterfaceService.onDisconnect = {
+            disconnectStarted.complete(Unit)
+            releaseDisconnect.await()
+        }
+        orchestrator.stop()
+        assertTrue(disconnectStarted.isCompleted)
+        assertEquals(LinkAdmissionState.Stopped, radioInterfaceService.linkAdmission.value)
+
+        orchestrator.start()
+
+        assertTrue(DEFAULT_ADDRESS in databaseManager.switchedAddresses)
+        assertEquals(LinkAdmissionState.Pending(DEFAULT_ADDRESS), radioInterfaceService.linkAdmission.value)
+        assertEquals(0, radioInterfaceService.connectSelectedCalls)
+        assertEquals(0, radioInterfaceService.connectCount)
+
+        releaseDisconnect.complete(Unit)
+
+        assertEquals(LinkAdmissionState.Ready(DEFAULT_ADDRESS), radioInterfaceService.linkAdmission.value)
+        assertEquals(1, radioInterfaceService.connectCount)
+        orchestrator.stop()
+    }
+
+    @Test
+    fun testFailedStartupClosesLinkAdmission() {
+        databaseManager.onSwitchActiveDatabase = { throw IllegalStateException("database activation failed") }
+        val orchestrator = createOrchestrator()
+
+        orchestrator.start()
+
+        assertEquals(LinkAdmissionState.Failed(DEFAULT_ADDRESS), radioInterfaceService.linkAdmission.value)
+        assertEquals(0, radioInterfaceService.connectSelectedCalls)
+        assertEquals(0, radioInterfaceService.connectCount)
+        orchestrator.stop()
+    }
+
+    @Test
+    fun stopWhileStartupWaitsForTheSwitchLockPreventsDatabaseActivation() = runTest {
+        val orchestrator = createOrchestrator()
+        deviceSwitchMutex.withLock {
+            orchestrator.start()
+            assertEquals(LinkAdmissionState.Pending(DEFAULT_ADDRESS), radioInterfaceService.linkAdmission.value)
+            // Keep the collectors alive so cancellation cannot mask a stale startup or address-sync write.
+            radioInterfaceService.stopLinkAdmission()
+        }
+
+        assertEquals(LinkAdmissionState.Stopped, radioInterfaceService.linkAdmission.value)
+        assertTrue(databaseManager.readyAddressWrites.isEmpty())
+        assertEquals(0, nodeManager.loadCachedNodeDbCount)
+        assertEquals(0, radioInterfaceService.connectCount)
+
+        orchestrator.stop()
+        orchestrator.start()
+        assertEquals(DEFAULT_ADDRESS, databaseManager.readyAddress.value)
+        assertEquals(1, radioInterfaceService.connectCount)
+        orchestrator.stop()
+    }
+
+    @Test
+    fun testStopDuringPausedStartupNeverPublishesAdmission() {
+        val switchStarted = CompletableDeferred<Unit>()
+        val releaseSwitch = CompletableDeferred<Unit>()
+        databaseManager.onSwitchActiveDatabase = {
+            switchStarted.complete(Unit)
+            releaseSwitch.await()
+        }
+        val orchestrator = createOrchestrator()
+
+        orchestrator.start()
+        assertTrue(switchStarted.isCompleted)
+        assertEquals(LinkAdmissionState.Pending(DEFAULT_ADDRESS), radioInterfaceService.linkAdmission.value)
+
+        orchestrator.stop()
+        assertEquals(LinkAdmissionState.Stopped, radioInterfaceService.linkAdmission.value)
+        releaseSwitch.complete(Unit)
+
+        assertEquals(LinkAdmissionState.Stopped, radioInterfaceService.linkAdmission.value)
+        assertEquals(0, radioInterfaceService.connectCount)
+    }
+
+    @Test
+    fun testStartupCompletionDoesNotOverwriteNewerAdmission() {
+        val switchStarted = CompletableDeferred<Unit>()
+        val releaseSwitch = CompletableDeferred<Unit>()
+        databaseManager.onSwitchActiveDatabase = {
+            switchStarted.complete(Unit)
+            releaseSwitch.await()
+        }
+        val orchestrator = createOrchestrator()
+        orchestrator.start()
+        assertTrue(switchStarted.isCompleted)
+        assertEquals(LinkAdmissionState.Pending(DEFAULT_ADDRESS), radioInterfaceService.linkAdmission.value)
+
+        radioInterfaceService.claimLinkAdmission(LinkAdmissionState.Ready("x:NEW"))
+        releaseSwitch.complete(Unit)
+
+        assertEquals(LinkAdmissionState.Ready("x:NEW"), radioInterfaceService.linkAdmission.value)
+        assertEquals(0, radioInterfaceService.connectCount)
+        orchestrator.stop()
+    }
+
+    /**
+     * A startup paused while an explicit switch to another radio completes must perform no further side effect once it
+     * resumes: admission, the ready address, the selection and the transport all stay with the newer selection, and the
+     * resumed startup neither writes the ready address again nor opens anything.
+     *
+     * The startup pauses before its database switch: it parks acquiring the device-switch serialization this test holds
+     * while the explicit switch runs. A startup that ignores that serialization runs straight through and its resumed
+     * switch writes the ready address after the newer selection's write, which is what this test catches.
+     */
+    @Test
+    fun supersededStartupPerformsNoSideEffectAfterAnExplicitSwitchCompletes() = runTest {
+        // The switch hook parks only the startup's own database switch, in case it reaches one without holding the
+        // device-switch serialization.
+        val releaseStartupSwitch = CompletableDeferred<Unit>()
+        var parkNextSwitch = true
+        databaseManager.onSwitchActiveDatabase = {
+            if (parkNextSwitch) {
+                parkNextSwitch = false
+                releaseStartupSwitch.await()
+            }
+        }
+        val orchestrator = createOrchestrator()
+        val addressB = "x:BB:BB:BB:BB:BB:BB"
+        deviceSwitchMutex.withLock {
+            orchestrator.start()
+            // The startup holds its captured selection and is parked before its database switch.
+            assertEquals(0, radioInterfaceService.connectCount)
+
+            // The explicit switch's own database switch must not park.
+            parkNextSwitch = false
+            radioInterfaceService.claimLinkAdmission(LinkAdmissionState.Ready(addressB))
+            databaseManager.switchActiveDatabase(addressB)
+            radioInterfaceService.setDeviceAddress(addressB)
+            radioInterfaceService.connect()
+        }
+        releaseStartupSwitch.complete(Unit)
+
+        assertEquals(LinkAdmissionState.Ready(addressB), radioInterfaceService.linkAdmission.value)
+        assertEquals(addressB, radioInterfaceService.getDeviceAddress())
+        assertEquals(addressB, databaseManager.lastSwitchedAddress)
+        assertEquals(addressB, databaseManager.readyAddress.value)
+        val writes = databaseManager.readyAddressWrites
+        val lastA = writes.lastIndexOf(DEFAULT_ADDRESS)
+        val firstB = writes.indexOf(addressB)
+        assertTrue(lastA == -1 || lastA < firstB, "a superseded startup wrote the ready address after B: $writes")
+        assertEquals(1, radioInterfaceService.connectCount)
+        assertEquals(0, radioInterfaceService.connectSelectedCalls)
+        orchestrator.stop()
+    }
+
+    /**
+     * A stop that lands before the startup's admission write wins: when the selection arrives afterwards, the startup
+     * performs nothing — admission stays Stopped and nothing opens.
+     *
+     * The stop is driven through the service-stop admission signal directly, and the startup's selection is delivered
+     * only after the stop: the orchestrator's stop() also cancels the startup's scope, which makes the resumed-startup
+     * half of this contract unobservable, and that cancellation path is pinned by
+     * [testStopDuringPausedStartupNeverPublishesAdmission]. Staged the other way round (selection first, stop during
+     * the parked startup), the resumed database switch completes without reopening or re-beginning anything — the
+     * completion CAS refuses Stopped — and that ordering adds no discriminating assertion.
+     */
+    @Test
+    fun stoppedServiceStartupBeginsNothingWhenTheSelectionArrivesAfterTheStop() = runTest {
+        // An invalid selection parks the startup's wait for a valid address before any admission write.
+        val orchestrator = createOrchestrator(deviceAddress = "")
+        orchestrator.start()
+        // The startup parks waiting for a valid selection; admission is untouched.
+
+        radioInterfaceService.stopLinkAdmission()
+        assertEquals(LinkAdmissionState.Stopped, radioInterfaceService.linkAdmission.value)
+
+        radioInterfaceService.setDeviceAddress(DEFAULT_ADDRESS)
+
+        assertEquals(LinkAdmissionState.Stopped, radioInterfaceService.linkAdmission.value)
+        assertEquals(0, radioInterfaceService.connectCount)
+        assertEquals(0, radioInterfaceService.connectSelectedCalls)
+        orchestrator.stop()
+    }
+
+    /**
+     * The mid-session database-sync collector must not let one emission's switch write behind a newer selection: an
+     * in-flight collector switch orders before a newer explicit switch completes, so nothing reverts the active
+     * database or the ready address after the newer selection has committed.
+     */
+    @Test
+    fun collectorEmissionDoesNotWriteTheReadyAddressAfterANewerSelectionCompletes() = runTest {
+        val orchestrator = createOrchestrator()
+        orchestrator.start()
+        assertEquals(LinkAdmissionState.Ready(DEFAULT_ADDRESS), radioInterfaceService.linkAdmission.value)
+
+        // Park the collector's switch for an intermediate selection X; it holds the device-switch serialization.
+        val releaseCollectorSwitch = CompletableDeferred<Unit>()
+        var parked = false
+        databaseManager.onSwitchActiveDatabase = {
+            if (!parked) {
+                parked = true
+                releaseCollectorSwitch.await()
+            }
+        }
+        val addressX = "x:XX:XX:XX:XX:XX:XX"
+        radioInterfaceService.setDeviceAddress(addressX)
+
+        // A newer selection Y runs while X's collector switch is parked mid-switch, through the same serialization.
+        // UNDISPATCHED makes Y park on the device-switch mutex the parked X switch holds before this body continues:
+        // the mid assertions prove X holds the lock (its ready publication is parked at null) and Y cannot complete
+        // behind it, so a collector that did not hold the serialization fails here instead of at the final assertions.
+        val addressY = "x:YY:YY:YY:YY:YY:YY"
+        val explicitSwitchDone = CompletableDeferred<Unit>()
+        launch(start = CoroutineStart.UNDISPATCHED) {
+            deviceSwitchMutex.withLock {
+                radioInterfaceService.claimLinkAdmission(LinkAdmissionState.Ready(addressY))
+                databaseManager.switchActiveDatabase(addressY)
+                radioInterfaceService.setDeviceAddress(addressY)
+                radioInterfaceService.connect()
+            }
+            explicitSwitchDone.complete(Unit)
+        }
+        assertNull(databaseManager.readyAddress.value, "X never reached its parked mid-switch pause")
+        assertFalse(explicitSwitchDone.isCompleted, "Y completed while X still held the device-switch lock")
+        releaseCollectorSwitch.complete(Unit)
+        explicitSwitchDone.await()
+
+        assertEquals(addressY, radioInterfaceService.getDeviceAddress())
+        assertEquals(addressY, databaseManager.lastSwitchedAddress)
+        assertEquals(addressY, databaseManager.readyAddress.value)
+        assertEquals(LinkAdmissionState.Ready(addressY), radioInterfaceService.linkAdmission.value)
+        val writes = databaseManager.readyAddressWrites
+        val lastX = writes.lastIndexOf(addressX)
+        val firstY = writes.indexOf(addressY)
+        assertTrue(lastX == -1 || lastX < firstY, "an in-flight collector switch wrote after Y completed: $writes")
+        assertEquals(0, radioInterfaceService.connectSelectedCalls)
+        orchestrator.stop()
+    }
+
+    @Test
+    fun testStartupFailureDoesNotOverwriteNewerAdmission() {
+        val switchStarted = CompletableDeferred<Unit>()
+        val releaseSwitch = CompletableDeferred<Unit>()
+        databaseManager.onSwitchActiveDatabase = {
+            switchStarted.complete(Unit)
+            releaseSwitch.await()
+            throw IllegalStateException("database activation failed")
+        }
+        val orchestrator = createOrchestrator()
+        orchestrator.start()
+        assertTrue(switchStarted.isCompleted)
+
+        radioInterfaceService.claimLinkAdmission(LinkAdmissionState.Ready("x:NEW"))
+        releaseSwitch.complete(Unit)
+
+        assertEquals(LinkAdmissionState.Ready("x:NEW"), radioInterfaceService.linkAdmission.value)
+        assertEquals(0, radioInterfaceService.connectCount)
         orchestrator.stop()
     }
 
