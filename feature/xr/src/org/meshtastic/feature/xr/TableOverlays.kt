@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.flow.Flow
 import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
+import org.meshtastic.feature.xr.table.nextLinkPicks
 
 /** A layer drawn over the table that brings its own control-panel chip and its own entities on the stage. */
 internal fun interface TableOverlay {
@@ -43,6 +44,7 @@ internal class TableOverlayParts(
 internal val tableOverlays: List<TableOverlay> =
     listOf(
         TableNodeCardOverlay,
+        TableLinkOverlay,
         TableTraffic,
         TableDownloadOverlay,
         TableAnchorOverlay,
@@ -56,8 +58,8 @@ internal val tableOverlays: List<TableOverlay> =
 
 /**
  * What the table tells overlays that take input: the [nodes] on it, its [zoom], [taps] resolved to the ground, each
- * hand's [pointers], the [cards] the shell hands the node card, whether the room is the space [station], and the
- * [selection] the overlays share.
+ * hand's [pointers], the [cards] the shell hands the node card, whether the room is the space [station], the
+ * [selection] the overlays share, and the radio's [frequencyMHz] and the [units] a line of sight check is given in.
  */
 internal class TableInput(
     val nodes: List<SpatialNodeSnapshot>,
@@ -67,11 +69,33 @@ internal class TableInput(
     val cards: TableCardSource?,
     val station: Boolean = false,
     val selection: TableSelection = TableSelection(),
+    val frequencyMHz: Double = DEFAULT_TERRAIN_FREQUENCY_MHZ,
+    val units: ContourUnits = ContourUnits.Metric,
 )
 
-/** The node whose card is open on the table, which the other overlays follow. */
+/** The node whose card is open on the table, which the other overlays follow, and a line of sight check's ends. */
 internal class TableSelection {
     var nodeId by mutableStateOf<Long?>(null)
+
+    /** The nodes picked for a line of sight check, two at most; null while a tap opens a card. */
+    var linkPicks by mutableStateOf<List<Long>?>(null)
+        private set
+
+    /** A tap on the node [id], or on open ground: the check's next end while one is under way, else the card. */
+    fun pick(id: Long?) {
+        val picks = linkPicks
+        if (picks == null) {
+            nodeId = id
+        } else if (id != null) {
+            linkPicks = nextLinkPicks(picks, id)
+        }
+    }
+
+    /** Starts a line of sight check from the node whose card is open, or ends the one under way. */
+    fun toggleLink() {
+        linkPicks = if (linkPicks == null) listOfNotNull(nodeId) else null
+        nodeId = null
+    }
 }
 
 /** The table's zoom as overlays may drive it: the [zoom] shown over the full circle of [fullRadiusMeters]. */

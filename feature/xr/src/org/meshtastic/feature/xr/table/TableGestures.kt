@@ -33,6 +33,10 @@ internal fun nodeAtTap(nodes: List<SpatialNodeSnapshot>, at: LatLon, reachMeters
     .minByOrNull { (_, meters) -> meters }
     ?.first
 
+/** The ends of a line of sight check after [id] is picked: a second node completes it, any other pick starts over. */
+internal fun nextLinkPicks(picks: List<Long>, id: Long): List<Long> =
+    if (picks.size == 1 && picks[0] != id) picks + id else listOf(id)
+
 /** The zoom a pinch reached: the zoom it started from times its [magnification], within what the full circle allows. */
 internal fun pinchedZoom(start: Double, magnification: Double, fullRadiusMeters: Double): Double =
     SpatialZoom.clamp(start * magnification, fullRadiusMeters)

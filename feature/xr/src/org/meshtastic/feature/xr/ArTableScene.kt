@@ -78,6 +78,7 @@ import org.meshtastic.core.resources.xr_table_gestures
 import org.meshtastic.feature.map.terrain.spatial.HeardTracker
 import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
+import org.meshtastic.feature.xr.table.nextLinkPicks
 
 /** The camera, the reticle until the table is down, then the table on its anchor. */
 @Composable
@@ -204,7 +205,7 @@ private fun rememberTableGestures(
                     }
             val picks = now.livePicked
             if (chip != null) {
-                pick(if (picks.size == 1 && picks[0] != chip) picks + chip else listOf(chip))
+                pick(nextLinkPicks(picks, chip))
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             } else if (frame != null) {
                 deskPlacementHit(frame, event.x, event.y)?.let { hit ->
