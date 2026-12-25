@@ -2,7 +2,7 @@
 title: Kaart ja teekonnapunktid
 parent: Kasutusjuhend
 nav_order: 6
-last_updated: 2026-12-22
+last_updated: 2026-12-24
 description: View node positions on the map, create and share waypoints, manage map layers, Site Planner and signal surveys, and control position sharing and privacy.
 aliases:
   - kaart
@@ -74,11 +74,12 @@ On an Android XR headset, the Google Play build adds a **Full Space** button. Fu
 - **Home Space** leaves Full Space, and **3D map** opens or closes the terrain table.
 - **Map panel** docks the 2D map beside the app. **Open in panel**, at the top of a conversation or a node's details, docks that screen too, up to three at once. In Home Space it opens a separate window instead.
 - **Meshtastic Hardware Showcase** puts your mesh's nodes on a wall rack and device models on a table, at real size.
+- **Cinema rooms** lists rooms to download and open, such as a lighthouse or a space station, and **Leave room** returns to the headset's own surroundings.
 - **Passthrough** steps between the headset's own setting, a dimmed room and a hidden room, on headsets that let apps change it.
 
 Turn a palm up to see a card with your node's name, connection, battery level and unread messages. Chirpy stands beside the app and reacts to messages, alerts and lost connections, and a new message plays a sound.
 
-Full Space asks for head tracking, and for hand tracking for the palm card. The showcase, setting the table on a desk and scanning QR codes ask for access to the room's surfaces. Everything else works if you refuse. FOSS builds run on a headset as the flat app only.
+Choosing a cinema room asks for head tracking, and the palm card needs hand tracking, which **Allow hand tracking** in the controls asks for. The showcase, setting the table on a desk and scanning QR codes ask for access to the room's surfaces. Everything else works if you refuse. FOSS builds run on a headset as the flat app only.
 
 **3D map** stands a terrain table beside the app, built from the positions your nodes have shared and centered on your connected node when it has a position. **Show in 3D** in a node's details opens the table centered on that node. The table shows:
 
