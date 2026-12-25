@@ -36,22 +36,22 @@ internal class TerrainChip(val id: Long, val name: String, val color: Rgb, val a
 /**
  * The 2D map's node chip for each marker that has a short name, the connected radio, favorites and towers first, at
  * most [MAX_CHIPS], and then the named nodes in [keep] that are past that cut. Each stands upright just above its pin.
- * A chip is an entity of its own, so it can be turned to face the front whichever way the wheel is.
+ * The cut is the same whatever order [markers] come in, so a tap finds the chips that were drawn. A chip is an entity
+ * of its own, so it can be turned to face the front whichever way the wheel is.
  */
 internal fun terrainChips(markers: List<NodeMarker>, keep: Set<Long> = emptySet()): List<TerrainChip> {
     val named = markers.filter { it.node.shortName.isNotBlank() }
-    val cut =
-        named
-            .sortedBy {
-                when {
-                    it.node.isConnectedRadio -> 0
-                    it.node.isFavorite -> 1
-                    it.node.isInfrastructure -> 2
-                    it.node.isOnline -> ONLINE_RANK
-                    else -> OFFLINE_RANK
-                }
+    val rank =
+        compareBy<NodeMarker> {
+            when {
+                it.node.isConnectedRadio -> 0
+                it.node.isFavorite -> 1
+                it.node.isInfrastructure -> 2
+                it.node.isOnline -> ONLINE_RANK
+                else -> OFFLINE_RANK
             }
-            .take(MAX_CHIPS)
+        }
+    val cut = named.sortedWith(rank.thenBy { it.node.id }).take(MAX_CHIPS)
     return (cut + named.filter { it.node.id in keep && it !in cut }).map {
         TerrainChip(
             it.node.id,
@@ -71,6 +71,9 @@ internal fun picksOutsideCut(picked: List<Long>, markers: List<NodeMarker>): Set
 
 /** The picks that still have a node on the table: one whose node left is dropped. */
 internal fun livePicks(picked: List<Long>, markerIds: Set<Long>): List<Long> = picked.filter { it in markerIds }
+
+/** The middle of a chip grown [grow] times from [at]: raised by the growth, so its bottom stays clear of the pin. */
+internal fun grownChip(at: Vec3, grow: Float): Vec3 = Vec3(at.x, at.y + CHIP_HALF_HEIGHT * (grow - 1f), at.z)
 
 /** One upright quad about its own middle, facing +z, with the whole of an image on it: every chip is this shape. */
 internal fun chipMeshData(): TerrainMeshData {
@@ -137,7 +140,7 @@ internal object ChipImage {
     const val TEXT_SHARE = 0.55f
 }
 
-private const val CHIP_HALF_WIDTH = 0.017f
+internal const val CHIP_HALF_WIDTH = 0.017f
 internal const val CHIP_HALF_HEIGHT = CHIP_HALF_WIDTH * ChipImage.HEIGHT / ChipImage.WIDTH
 
 /** The most chips on the table: each is an entity and an image of its own. */

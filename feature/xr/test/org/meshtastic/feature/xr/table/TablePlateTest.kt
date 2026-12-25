@@ -16,55 +16,55 @@
  */
 package org.meshtastic.feature.xr.table
 
-import org.meshtastic.feature.map.terrain.GeoBounds
 import org.meshtastic.feature.map.terrain.spatial.LatLon
-import org.meshtastic.feature.map.terrain.spatial.SpatialFrame
-import org.meshtastic.feature.map.terrain.spatial.SpatialModelTransform
+import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
+import org.meshtastic.feature.map.terrain.spatial.Vec3
+import org.meshtastic.feature.xr.NodeMarker
 import org.meshtastic.feature.xr.TablePointer
 import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class TablePlateTest {
-    private val transform =
-        SpatialModelTransform(SpatialFrame(GeoBounds(45.0, -122.0, 45.1, -121.9)), 0.0, maxElevation = 100.0)
+    // At three times its size a label is 0.10 wide and stands from 0.041 to 0.077 over its node's foot.
+    private val aimed = marker(id = 1, x = 0f, z = 0f)
+    private val behind = marker(id = 2, x = 0.04f, z = -0.015f)
 
-    // Northeast of the middle, inside the round map.
-    private val place = LatLon(45.07, -121.93)
+    private fun marker(id: Long, x: Float, z: Float) =
+        NodeMarker(SpatialNodeSnapshot(id, LatLon(0.0, 0.0), shortName = "N$id"), foot = Vec3(x, 0f, z))
+
+    /** A ray from in front and above at 45 degrees, 0.06 up as it passes over [z], landing 0.08 behind it. */
+    private fun aimAt(x: Float, z: Float) = TableRay(from = Vec3(x, 0.96f, z + 0.9f), to = Vec3(x, -0.02f, z - 0.08f))
+
+    private fun pick(markers: List<NodeMarker>, ray: TableRay) = nodeOnRay(markers, ray, grow = 3f, reach = 0.02f)
 
     @Test
-    fun `a tap on an unturned wheel lands on the place drawn under it`() {
-        val drawn = transform.position(place, 0.0)
-
-        val hit = assertNotNull(groundAt(transform, drawn.x, drawn.z, yaw = 0f))
-
-        assertEquals(place.latitude, hit.latitude, 1e-6)
-        assertEquals(place.longitude, hit.longitude, 1e-6)
+    fun `a tap near the end of a label picks its node and not the one whose label is behind it`() {
+        assertEquals(1L, pick(listOf(behind, aimed), aimAt(x = 0.04f, z = 0f)))
     }
 
     @Test
-    fun `a tap on a wheel turned a quarter lands on the place the turn carried there`() {
-        val drawn = transform.position(place, 0.0)
+    fun `a tap near the end of a label on a wheel turned a quarter picks the node the turn carried there`() {
         // A quarter turn about +y carries a ground point at (x, z) to (z, -x) on the plate.
-        val hit = assertNotNull(groundAt(transform, drawn.z, -drawn.x, yaw = (PI / 2).toFloat()))
+        val carried = marker(id = 3, x = 0.3f, z = 0f)
 
-        assertEquals(place.latitude, hit.latitude, 1e-6)
-        assertEquals(place.longitude, hit.longitude, 1e-6)
+        assertEquals(3L, pick(listOf(aimed, carried), aimAt(x = 0.04f, z = -0.3f).onWheel((PI / 2).toFloat())))
     }
 
     @Test
-    fun `a tap on the ring past the round map finds no place`() {
-        assertNull(groundAt(transform, transform.diskRadius + 0.01f, 0f, yaw = 0f))
+    fun `a tap past every pin's reach picks no node`() {
+        assertNull(pick(listOf(aimed, behind), aimAt(x = 0.12f, z = 0f)))
     }
 
     @Test
-    fun `a pinch let go where it went down is a tap at that point`() {
+    fun `a pinch let go where it went down is a tap`() {
         val taps = TableTaps(slop = 0.02f)
         taps.on(TablePointer(hand = 1, TablePointer.Action.Down, x = 0.1f, z = 0.2f))
 
-        assertEquals(0.1f to 0.2f, taps.on(TablePointer(hand = 1, TablePointer.Action.Up, x = 0.11f, z = 0.2f)))
+        assertTrue(taps.on(TablePointer(hand = 1, TablePointer.Action.Up, x = 0.11f, z = 0.2f)))
     }
 
     @Test
@@ -73,7 +73,7 @@ class TablePlateTest {
         taps.on(TablePointer(hand = 0, TablePointer.Action.Down, x = 0f, z = 0f))
         taps.on(TablePointer(hand = 0, TablePointer.Action.Move, x = 0.2f, z = 0f))
 
-        assertNull(taps.on(TablePointer(hand = 0, TablePointer.Action.Up, x = 0f, z = 0f)))
+        assertFalse(taps.on(TablePointer(hand = 0, TablePointer.Action.Up, x = 0f, z = 0f)))
     }
 
     @Test
@@ -81,7 +81,7 @@ class TablePlateTest {
         val taps = TableTaps(slop = 0.02f)
         taps.on(TablePointer(hand = 1, TablePointer.Action.Down, x = 0.1f, z = 0.2f))
 
-        assertNull(taps.on(TablePointer(hand = 1, TablePointer.Action.Cancel, x = 0.1f, z = 0.2f)))
-        assertNull(taps.on(TablePointer(hand = 1, TablePointer.Action.Up, x = 0.1f, z = 0.2f)))
+        assertFalse(taps.on(TablePointer(hand = 1, TablePointer.Action.Cancel, x = 0.1f, z = 0.2f)))
+        assertFalse(taps.on(TablePointer(hand = 1, TablePointer.Action.Up, x = 0.1f, z = 0.2f)))
     }
 }

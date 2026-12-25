@@ -257,6 +257,12 @@ internal class NodeLayer(
     }
 }
 
+/** How many times its own size a chip on [wheel] is drawn, so its name can be read from the panel. */
+internal fun chipGrowth(wheel: Entity, fontScale: Float): Float {
+    val glyph = CHIP_HALF_HEIGHT * 2f * ChipImage.TEXT_SHARE * wheel.getScale(Space.ACTIVITY)
+    return labelScale(glyph, TABLE_VIEWING_METERS, fontScale)
+}
+
 private fun createNodeLayer(
     session: Session,
     table: TableStage,
@@ -270,12 +276,10 @@ private fun createNodeLayer(
     val meshes = listOfNotNull(nodes.mesh, waypoints.mesh, waypoints.fences).map { createMesh(session, it) }
     val drawn = meshes.map { MeshEntity.create(session, it, listOf(material), 0, Pose.Identity, table.wheel) }
     val against = yawRotation(-yaw)
-    val glyph = CHIP_HALF_HEIGHT * 2f * ChipImage.TEXT_SHARE * table.wheel.getScale(Space.ACTIVITY)
-    val grow = labelScale(glyph, TABLE_VIEWING_METERS, fontScale)
+    val grow = chipGrowth(table.wheel, fontScale)
     val chips =
         built.chips.map { (chip, model) ->
-            // Grown about its middle, so raised by the growth to keep its bottom clear of the pin.
-            val at = Vector3(chip.at.x, chip.at.y + CHIP_HALF_HEIGHT * (grow - 1f), chip.at.z)
+            val at = grownChip(chip.at, grow).let { Vector3(it.x, it.y, it.z) }
             val entity = GltfModelEntity.create(session, model, Pose(at, against), table.wheel)
             entity.setScale(grow)
             ChipEntity(entity, at)

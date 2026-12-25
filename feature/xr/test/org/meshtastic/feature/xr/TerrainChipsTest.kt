@@ -80,6 +80,13 @@ class TerrainChipsTest {
     }
 
     @Test
+    fun `the same nodes get a chip whatever order they come in`() {
+        val markers = List(40) { marker(it + 1L) }
+
+        assertEquals(terrainChips(markers).map { it.id }, terrainChips(markers.reversed()).map { it.id })
+    }
+
+    @Test
     fun `a picked node past the cut still gets a chip and one inside it gets no second`() {
         val markers = List(40) { marker(it + 1L) }
 

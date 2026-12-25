@@ -19,10 +19,14 @@ package org.meshtastic.feature.xr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -47,8 +51,11 @@ import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.NumberFormatter
 import org.meshtastic.core.common.util.formatString
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.close
 import org.meshtastic.core.resources.map_line_of_sight
 import org.meshtastic.core.resources.xr_table_link_hint
+import org.meshtastic.core.ui.icon.Close
+import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.feature.map.terrain.spatial.LinkChartColors
 import org.meshtastic.feature.map.terrain.spatial.LinkChartLabels
 import org.meshtastic.feature.map.terrain.spatial.LinkEnd
@@ -71,11 +78,12 @@ internal object TableLinkOverlay : TableOverlay {
         val picks = input?.selection?.linkPicks
         val nodes = input?.nodes.orEmpty()
         val ends = remember(picks, nodes) { linkEnds(picks, nodes) }
+        val first = picks?.singleOrNull()?.let { id -> nodes.firstOrNull { it.id == id } }
         return TableOverlayParts(
             chip = {
                 if (input != null) {
                     ToggleChip(stringResource(Res.string.map_line_of_sight), picks != null, input.selection::toggleLink)
-                    if (picks != null) LinkPopup(ends, checked, input.units)
+                    if (picks != null) LinkPopup(first, ends, checked, input.units, input.selection::toggleLink)
                 }
             },
             entities = { stage, ground ->
@@ -139,16 +147,31 @@ private fun LinkRod(
     }
 }
 
-/** The check's card over the controls: what to pick until two nodes are, then the verdict and the side view. */
+/**
+ * The check's card over the controls: what is left to pick after [first], then the verdict and the side view. That one
+ * covers the chip the check was started with, so it brings its own way to [onClose] it.
+ */
 @Composable
-private fun LinkPopup(ends: LinkEnds?, link: PlacedLink?, units: ContourUnits) {
+private fun LinkPopup(
+    first: SpatialNodeSnapshot?,
+    ends: LinkEnds?,
+    link: PlacedLink?,
+    units: ContourUnits,
+    onClose: () -> Unit,
+) {
     Popup(alignment = Alignment.BottomCenter) {
         Surface(Modifier.widthIn(max = CARD_WIDTH), shape = MaterialTheme.shapes.extraLarge, tonalElevation = 3.dp) {
             Column(Modifier.padding(CARD_PADDING), verticalArrangement = Arrangement.spacedBy(CARD_SPACING)) {
                 if (ends == null || link == null) {
+                    if (first != null) {
+                        Text(
+                            formatString(linkPanelText(units).linkTitle, first.shortName, UNPICKED),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
                     Text(stringResource(Res.string.xr_table_link_hint))
                 } else {
-                    LinkCard(ends, link.profile, linkPanelText(units))
+                    LinkCard(ends, link.profile, linkPanelText(units), onClose)
                 }
             }
         }
@@ -156,17 +179,24 @@ private fun LinkPopup(ends: LinkEnds?, link: PlacedLink?, units: ContourUnits) {
 }
 
 @Composable
-private fun ColumnScope.LinkCard(ends: LinkEnds, profile: LinkProfile, labels: LinkPanelText) {
+private fun ColumnScope.LinkCard(ends: LinkEnds, profile: LinkProfile, labels: LinkPanelText, onClose: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Text(
-        formatString(labels.linkTitle, ends.from.shortName, ends.to.shortName),
-        style = MaterialTheme.typography.titleMedium,
-    )
-    Text(
-        labels.verdicts[profile.verdict.ordinal],
-        style = MaterialTheme.typography.titleSmall,
-        color = verdictColor(profile.verdict).toColor(),
-    )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(CARD_SPACING)) {
+            Text(
+                formatString(labels.linkTitle, ends.from.shortName, ends.to.shortName),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                labels.verdicts[profile.verdict.ordinal],
+                style = MaterialTheme.typography.titleSmall,
+                color = verdictColor(profile.verdict).toColor(),
+            )
+        }
+        FilledTonalIconButton(onClick = onClose, modifier = Modifier.size(XrTargetSize)) {
+            Icon(MeshtasticIcons.Close, contentDescription = stringResource(Res.string.close))
+        }
+    }
     Text(
         formatString(
             labels.linkDetails,
@@ -195,6 +225,9 @@ private fun ColumnScope.LinkCard(ends: LinkEnds, profile: LinkProfile, labels: L
 }
 
 private fun Rgb.toColor() = Color(r, g, b)
+
+/** Stands in for the end still to pick. */
+private const val UNPICKED = "…"
 
 private val CARD_PADDING = 16.dp
 private val CARD_SPACING = 8.dp

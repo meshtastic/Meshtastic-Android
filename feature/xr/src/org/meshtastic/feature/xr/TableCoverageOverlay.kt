@@ -86,7 +86,11 @@ internal object TableCoverageOverlay : TableOverlay {
         val saved = remember(source) { source?.coverageFiles ?: flowOf(emptyList()) }
         val files by saved.collectAsStateWithLifecycle(emptyList())
         var open by rememberSaveable { mutableStateOf(false) }
-        val selected = input?.let { TableWeatherRules.coverageNode(it.selection.nodeId, it.nodes) }
+        // The node counts only in Selected: in All a tap would clear the drape to draw the same one again.
+        val selected =
+            input
+                ?.takeIf { setting.mode == SpatialCoverageMode.SELECTED }
+                ?.let { TableWeatherRules.coverageNode(it.selection.nodeId, it.nodes) }
         return TableOverlayParts(
             chip = {
                 if (files.isNotEmpty()) {
