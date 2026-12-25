@@ -24,6 +24,8 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.meshtastic.core.model.glbJsonChunk
+import org.meshtastic.core.model.readIntLe
 import kotlin.math.abs
 
 /** Axis-aligned bounds of a model in its own units (meters for the flasher's models), Y up. */
@@ -44,8 +46,6 @@ data class GlbBounds(val min: FloatArray, val max: FloatArray) {
         private const val HEADER_BYTES = 12
         private const val CHUNK_TYPE_OFFSET = 4
         private const val CHUNK_HEADER_BYTES = 8
-        private const val GLB_MAGIC = 0x46546C67 // "glTF"
-        private const val JSON_CHUNK = 0x4E4F534A // "JSON"
         private val json = Json { ignoreUnknownKeys = true }
 
         /**
@@ -72,17 +72,7 @@ data class GlbBounds(val min: FloatArray, val max: FloatArray) {
                 ?.takeIf { it.isNotBlank() }
         }
 
-        private fun jsonChunk(glb: ByteArray): String? {
-            val start = HEADER_BYTES + CHUNK_HEADER_BYTES
-            if (glb.size < start) return null
-            val length = glb.readIntLe(HEADER_BYTES)
-            val valid =
-                glb.readIntLe(0) == GLB_MAGIC &&
-                    glb.readIntLe(HEADER_BYTES + CHUNK_TYPE_OFFSET) == JSON_CHUNK &&
-                    length >= 0 &&
-                    length <= glb.size - start
-            return if (valid) glb.decodeToString(start, start + length) else null
-        }
+        private fun jsonChunk(glb: ByteArray): String? = glbJsonChunk(glb)
 
         /**
          * Bounds of the display glass: primitives of a mesh named `screen`, or using a material named `screen`, else
@@ -294,10 +284,5 @@ private constructor(
     }
 }
 
-private const val INT_BYTES = 4
 private const val BYTE_BITS = 8
 private const val BYTE_MASK = 0xFF
-
-internal fun ByteArray.readIntLe(offset: Int): Int = (0 until INT_BYTES).fold(0) { acc, i ->
-    acc or ((this[offset + i].toInt() and BYTE_MASK) shl (BYTE_BITS * i))
-}

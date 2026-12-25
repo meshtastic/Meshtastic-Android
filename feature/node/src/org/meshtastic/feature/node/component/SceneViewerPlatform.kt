@@ -18,6 +18,7 @@ package org.meshtastic.feature.node.component
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import org.meshtastic.core.model.ScreenColors
 import org.meshtastic.core.ui.devicemodel.GlbBounds
 import org.meshtastic.sdk.DisplayImage
 import kotlin.math.PI
@@ -47,7 +48,8 @@ internal expect val deviceModelDrawsScreen: Boolean
 
 /**
  * The orbitable model, lit by the studio probe over a transparent backdrop so the theme shows behind it. When both
- * [screen] and [screenFrame] are present, the frame is drawn on the model's display glass.
+ * [screen] and [screenFrame] are present, the frame is drawn on the model's display glass, in [screenColors] when the
+ * model declares them.
  */
 @Composable
 internal expect fun DeviceModelScene(
@@ -58,4 +60,5 @@ internal expect fun DeviceModelScene(
     visible: Boolean = true,
     screen: GlbBounds? = null,
     screenFrame: DisplayImage? = null,
+    screenColors: ScreenColors? = null,
 )

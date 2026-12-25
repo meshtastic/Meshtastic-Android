@@ -113,6 +113,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.ioDispatcher
+import org.meshtastic.core.model.ScreenColors
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.close
 import org.meshtastic.core.resources.device_model_ar_camera_unavailable
@@ -170,6 +171,7 @@ private object GoogleDeviceModelArViewer : DeviceModelArViewer {
         screenMin: FloatArray?,
         screenMax: FloatArray?,
         screenFrame: DisplayImage?,
+        screenColors: ScreenColors?,
         banana: ByteArray?,
         bananaShown: Boolean,
         onBananaShownChange: (Boolean) -> Unit,
@@ -180,7 +182,7 @@ private object GoogleDeviceModelArViewer : DeviceModelArViewer {
         title,
         notice,
         onDismiss,
-        ArScreen(screenMin, screenMax, screenFrame),
+        ArScreen(screenMin, screenMax, screenFrame, screenColors),
         ArBanana(banana?.takeIf { bananaShown }, bananaShown, onBananaShownChange),
     )
 }
@@ -338,7 +340,7 @@ private fun DeviceModelArScene(glb: ByteArray, screen: ArScreen, banana: ByteArr
                                     val glassMax = screen.glassMax
                                     val frame = screen.frame
                                     if (glassMin != null && glassMax != null && frame != null) {
-                                        DeviceScreenNode(glassMin, glassMax, frame)
+                                        DeviceScreenNode(glassMin, glassMax, frame, screen.colors)
                                     }
                                 }
                             }
@@ -570,7 +572,12 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 }
 
 /** The display glass in model coordinates and the live frame to draw on it; all null when there is nothing to show. */
-private class ArScreen(val glassMin: FloatArray?, val glassMax: FloatArray?, val frame: DisplayImage?)
+private class ArScreen(
+    val glassMin: FloatArray?,
+    val glassMax: FloatArray?,
+    val frame: DisplayImage?,
+    val colors: ScreenColors?,
+)
 
 /** The banana's GLB while it is shown and loaded, whether it was asked for, and the toggle that shows or hides it. */
 private class ArBanana(val glb: ByteArray?, val shown: Boolean, val onShownChange: (Boolean) -> Unit)

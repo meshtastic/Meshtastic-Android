@@ -43,6 +43,7 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberModelLoader
 import org.meshtastic.core.common.util.safeCatching
+import org.meshtastic.core.model.ScreenColors
 import org.meshtastic.core.ui.devicemodel.GlbBounds
 import org.meshtastic.core.ui.devicemodel.toBitmap
 import org.meshtastic.sdk.DisplayImage
@@ -65,6 +66,7 @@ internal actual fun DeviceModelScene(
     visible: Boolean,
     screen: GlbBounds?,
     screenFrame: DisplayImage?,
+    screenColors: ScreenColors?,
 ) {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
@@ -97,7 +99,9 @@ internal actual fun DeviceModelScene(
             onError,
             modifier,
         ) {
-            if (screen != null && screenFrame != null) DeviceScreenNode(screen.min, screen.max, screenFrame)
+            if (screen != null && screenFrame != null) {
+                DeviceScreenNode(screen.min, screen.max, screenFrame, screenColors)
+            }
         }
     }
 }
@@ -147,9 +151,14 @@ private fun OrbitScene(
  * and fed new bitmaps: replacing it would make SceneView re-center the whole scene on every frame.
  */
 @Composable
-fun SceneScope.DeviceScreenNode(screenMin: FloatArray, screenMax: FloatArray, frame: DisplayImage) {
+fun SceneScope.DeviceScreenNode(
+    screenMin: FloatArray,
+    screenMax: FloatArray,
+    frame: DisplayImage,
+    colors: ScreenColors? = null,
+) {
     val screen = GlbBounds(screenMin, screenMax)
-    val bitmap = remember(frame) { frame.toBitmap() } ?: return
+    val bitmap = remember(frame, colors) { frame.toBitmap(colors) } ?: return
     var node by remember { mutableStateOf<ImageNodeImpl?>(null) }
     val first = remember { bitmap }
     ImageNode(
