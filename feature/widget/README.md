@@ -59,7 +59,7 @@ Each instance stores its node number under `TRACKED_NODE_NUM_KEY` in its Glance 
 
 `nodeTrackerState()` maps the node DB to what one instance renders. A node not heard within the app's online window keeps its chip colors and greys its values; the provider's 30-minute `updatePeriodMillis` re-renders a node that has gone quiet. Tapping opens the node's details through the `nodes/<num>` deep link. The picker lists favorites first, then the most recently heard, leaving out our own node and ignored nodes.
 
-The widget holds no lazy collection, which the `ActionTrampolineActivity` removal in `androidApp/src/main/AndroidManifest.xml` relies on.
+No widget here holds a lazy collection, which the removal of Glance's trampoline activities in `androidApp/src/main/AndroidManifest.xml` relies on.
 
 ## Telemetry
 

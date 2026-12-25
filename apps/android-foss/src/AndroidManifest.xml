@@ -277,6 +277,7 @@
 
         
         <activity android:name="androidx.glance.appwidget.action.ActionTrampolineActivity" tools:node="remove" />
+        <activity android:name="androidx.glance.appwidget.action.InvisibleActionTrampolineActivity" tools:node="remove" />
 
         
         <activity android:name="org.jetbrains.androidx.compose.ui.tooling.PreviewActivity" tools:node="remove" />
