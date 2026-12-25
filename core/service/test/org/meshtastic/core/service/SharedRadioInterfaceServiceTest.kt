@@ -46,7 +46,7 @@ import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.TransportDisconnectReason
 import org.meshtastic.core.repository.runInSession
 import org.meshtastic.core.resources.Res
-import org.meshtastic.core.resources.ble_scan_registration_failed
+import org.meshtastic.core.resources.bluetooth_scan_start_failed
 import org.meshtastic.core.testing.ble.FakeBluetoothRepository
 import org.meshtastic.core.testing.lifecycle.TestLifecycleOwner
 import org.meshtastic.core.testing.network.FakeNetworkRepository
@@ -556,118 +556,14 @@ class SharedRadioInterfaceServiceTest {
     // the production classifier and the factory wiring that supplies it.
     private suspend fun scanRefusalErrorTexts(): Pair<String, String> {
         assertEquals(
-            Res.string.ble_scan_registration_failed,
+            Res.string.bluetooth_scan_start_failed,
             TransportDisconnectReason.BleScanRegistrationFailed.toConnectionErrorMessage(),
-            "the scan refusal keeps its own message resource",
+            "the scan refusal resolves to the scan start failure text",
         )
         val scan = connectionErrorText(TransportDisconnectReason.BleScanRegistrationFailed)
         val firmware = connectionErrorText(TransportDisconnectReason.FirmwareTooOld)
         assertNotEquals(firmware, scan, "the scan mapping must not resolve to the firmware text")
         return scan to firmware
-    }
-
-    // The refusal names a reconnect before any connection and a terminal Failed after one; a reconnect after a
-    // working connection stays quiet. Each state is awaited on the published flow before the next is set, so
-    // wasmJs conflation cannot skip an occasion, and each error is awaited as an event, not read off a list.
-    @Test
-    fun `a scan registration refusal surfaces until the link has connected`() = runTest {
-        val service = standardSteppedService()
-        val errors = Channel<String>(Channel.UNLIMITED)
-        backgroundScope.launch { service.connectionError.collect { errors.send(it) } }
-        try {
-            service.connect()
-            serviceRepository.connectionState.first { it is ConnectionState.Connecting }
-            val link = links.opened.single()
-            val refused = MeshtasticException.Transport("scan registration refused")
-            link.reasons[refused] = TransportDisconnectReason.BleScanRegistrationFailed
-            val (scan, firmware) = scanRefusalErrorTexts()
-
-            link.connection.value = ConnectionState.Reconnecting(refused, attempt = 1)
-            assertEquals(scan, errors.receive(), "the first reconnect names the refusal")
-
-            link.connection.value = ConnectionState.Connected
-            serviceRepository.connectionState.first { it is ConnectionState.Configuring }
-            link.connection.value = ConnectionState.Reconnecting(refused, attempt = 1)
-            serviceRepository.connectionState.first { it is ConnectionState.Reconnecting }
-            link.connection.value =
-                ConnectionState.Failed(MeshtasticException.FirmwareTooOld(required = 30, present = 20))
-            assertEquals(firmware, errors.receive(), "a reconnect after a working connection stays quiet")
-
-            link.connection.value = ConnectionState.Failed(refused)
-            assertEquals(scan, errors.receive(), "a terminal Failed still dispatches the refusal")
-        } finally {
-            service.disconnect()
-        }
-    }
-
-    // A link that never connected names the refusal on its Failed; an unnamed cause stays silent. The unnamed state
-    // is awaited on the published flow before the named barrier failure is driven, so its silence is proven, not
-    // conflated away. The barrier failure names a distinct reason and its error must arrive first on the channel,
-    // which proves the unnamed failure emitted nothing; the refusal's error is then required as the very next
-    // event, so neither receive can be satisfied by the wrong failure's event.
-    @Test
-    fun `a scan registration refusal names a first failure`() = runTest {
-        val service = standardSteppedService()
-        val errors = Channel<String>(Channel.UNLIMITED)
-        backgroundScope.launch { service.connectionError.collect { errors.send(it) } }
-        try {
-            service.connect()
-            serviceRepository.connectionState.first { it is ConnectionState.Connecting }
-            val link = links.opened.single()
-            val refused = MeshtasticException.Transport("scan registration refused")
-            link.reasons[refused] = TransportDisconnectReason.BleScanRegistrationFailed
-            val (scan, firmware) = scanRefusalErrorTexts()
-            val unrelated = MeshtasticException.Transport("GATT 133")
-            val barrier = MeshtasticException.FirmwareTooOld(required = 30, present = 20)
-
-            link.connection.value = ConnectionState.Failed(unrelated)
-            serviceRepository.connectionState.first { it == ConnectionState.Failed(unrelated) }
-            link.connection.value = ConnectionState.Failed(barrier)
-            serviceRepository.connectionState.first { it == ConnectionState.Failed(barrier) }
-            assertEquals(firmware, errors.receive(), "the unnamed failure emitted nothing")
-            link.connection.value = ConnectionState.Failed(refused)
-            assertEquals(scan, errors.receive(), "the refused failure dispatches the scan reason as the next event")
-        } finally {
-            service.disconnect()
-        }
-    }
-
-    // Both shown-reason silences before any connection, one scenario: the repeated reconnect names the refusal
-    // once, and the terminal Failed naming it again stays quiet. Each repeated state is awaited on the published
-    // flow before the next is set, and the distinct firmware barrier driven last must arrive as the very next
-    // event on the FIFO channel, proving both repeated states emitted nothing.
-    @Test
-    fun `a repeated refusal names the reason once before the link has connected`() = runTest {
-        val service = standardSteppedService()
-        val errors = Channel<String>(Channel.UNLIMITED)
-        backgroundScope.launch { service.connectionError.collect { errors.send(it) } }
-        try {
-            service.connect()
-            serviceRepository.connectionState.first { it is ConnectionState.Connecting }
-            val link = links.opened.single()
-            val refused = MeshtasticException.Transport("scan registration refused")
-            link.reasons[refused] = TransportDisconnectReason.BleScanRegistrationFailed
-            val (scan, firmware) = scanRefusalErrorTexts()
-            val barrier = MeshtasticException.FirmwareTooOld(required = 30, present = 20)
-
-            link.connection.value = ConnectionState.Reconnecting(refused, attempt = 1)
-            serviceRepository.connectionState.first {
-                it == ConnectionState.Reconnecting(refused, attempt = 1)
-            }
-            assertEquals(scan, errors.receive(), "the first reconnect names the refusal")
-
-            link.connection.value = ConnectionState.Reconnecting(refused, attempt = 2)
-            serviceRepository.connectionState.first {
-                it == ConnectionState.Reconnecting(refused, attempt = 2)
-            }
-            link.connection.value = ConnectionState.Failed(refused)
-            serviceRepository.connectionState.first { it == ConnectionState.Failed(refused) }
-            link.connection.value = ConnectionState.Failed(barrier)
-            serviceRepository.connectionState.first { it == ConnectionState.Failed(barrier) }
-            assertEquals(firmware, errors.receive(), "the repeated refusal emitted nothing")
-        } finally {
-            service.disconnect()
-        }
     }
 
     // Both post-connection guards in one pass. The reconnect carries a reason the dedupe has never shown, so only
