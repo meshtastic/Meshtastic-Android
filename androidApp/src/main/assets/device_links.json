@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-09T18:24:24.000Z",
+  "generatedAt": "2026-12-25T17:19:33.000Z",
   "source": "https://msh.to/api/urls",
   "links": [
     {
@@ -4238,6 +4238,20 @@
       ],
       "hwModels": [
         130
+      ],
+      "marketplace": null,
+      "regions": null
+    },
+    {
+      "shortCode": "seeed_wio_tracker_l1_pro_1w",
+      "url": "https://msh.to/seeed_wio_tracker_l1_pro_1w",
+      "description": "L1 Pro 1W",
+      "type": "vendor",
+      "targets": [
+        "seeed_wio_tracker_L1_Pro_1W"
+      ],
+      "hwModels": [
+        144
       ],
       "marketplace": null,
       "regions": null
