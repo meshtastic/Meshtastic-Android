@@ -53,8 +53,8 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialWheelMotion
 import org.meshtastic.feature.map.terrain.spatial.Vec3
 import org.meshtastic.feature.xr.scene.mainExecutor
 import org.meshtastic.feature.xr.scene.releaseEntity
-import org.meshtastic.feature.xr.scene.unlitMaterialOrNull
 import org.meshtastic.feature.xr.scene.toVec3
+import org.meshtastic.feature.xr.scene.unlitMaterialOrNull
 import org.meshtastic.feature.xr.table.TableRay
 import java.util.concurrent.Executor
 import kotlin.math.PI
