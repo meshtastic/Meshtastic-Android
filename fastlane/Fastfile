@@ -30,9 +30,9 @@ platform :android do
     validate_only = options[:validate_only].to_s != 'false'
 
     upload_to_play_store(
-      # Only changelogs are per-track, and those are skipped below; the track
-      # is named so supply has a release to resolve, nothing on it changes.
-      track: 'production',
+      # supply only looks a release up here, nothing on the track changes. It has
+      # to be a track with one release, and production holds two in a staged rollout.
+      track: 'internal',
       skip_upload_apk: true,
       skip_upload_aab: true,
       skip_upload_metadata: false,
