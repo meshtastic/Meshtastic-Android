@@ -140,7 +140,6 @@ battery
 biochemical_oxygen_demand
 ble_devices
 ble_scan_needs_location_services
-ble_scan_registration_failed
 ### BLUETOOTH ###
 bluetooth
 bluetooth_available_devices

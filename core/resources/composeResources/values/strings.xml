@@ -161,7 +161,6 @@
     <string name="biochemical_oxygen_demand">BOD</string>
     <string name="ble_devices">Bluetooth Devices</string>
     <string name="ble_scan_needs_location_services">Bluetooth scanning also needs location services switched on for this version of Android. Your position is not used.</string>
-    <string name="ble_scan_registration_failed">The radio's Bluetooth scan couldn't start. Toggle Bluetooth off and on, or restart the app, to clear it.</string>
     <!-- BLUETOOTH -->
     <string name="bluetooth">Bluetooth</string>
     <string name="bluetooth_available_devices">Available Bluetooth Devices</string>
