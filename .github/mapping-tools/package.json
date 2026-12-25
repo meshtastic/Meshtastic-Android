@@ -8,10 +8,10 @@
   },
   "overrides": {
     "archiver-utils": {
-      "glob": "^14.0.9"
+      "glob": "^15.0.0"
     },
     "exegesis": {
-      "glob": "^14.0.9"
+      "glob": "^15.0.0"
     }
   }
 }
