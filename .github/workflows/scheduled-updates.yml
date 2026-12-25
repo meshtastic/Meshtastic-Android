@@ -183,6 +183,13 @@ jobs:
           CROWDIN_PROJECT_ID: ${{ secrets.CROWDIN_PROJECT_ID }}
           CROWDIN_PERSONAL_TOKEN: ${{ secrets.CROWDIN_PERSONAL_TOKEN }}
 
+      # crowdin.yml keeps the app name out of translation, so a locale Crowdin adds arrives without a title.
+      - name: Give every store locale the app name
+        run: |
+          for dir in fastlane/metadata/android/*/; do
+            [[ "$dir" == */en-US/ ]] || cp fastlane/metadata/android/en-US/title.txt "$dir"
+          done
+
       # The in-app docs bundle links a translated page only while it differs enough from English,
       # so a Crowdin download can add or drop links; pull-request.yml fails the PR on a stale bundle.
       - name: Sync the in-app docs bundle

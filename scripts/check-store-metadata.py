@@ -14,6 +14,8 @@ straight from git. Each check below is one way a store rejects it:
   Unicode code points, which is what Play, F-Droid and IzzyOnDroid count -- a byte count
   badly over-reports Cyrillic and CJK.
 - **HTML.** fdroidserver's lint rejects a fixed list of tags in a description.
+- **Titles.** The app name is not translated, and Play takes no listing without one, so
+  every locale carries the English title.
 
 Exit status is non-zero on any violation, so it can gate CI. Under GitHub Actions each
 violation is also a ``::error`` annotation on the offending file.
@@ -76,6 +78,7 @@ CROWDIN_HINT = (
     "mirror here is overwritten on the next sync."
 )
 LOCALE_HINT = "Map the locale in crowdin.yml languages_mapping, or exclude it there."
+TITLE_HINT = "The app name is not translated: copy en-US/title.txt into the locale."
 
 
 @dataclass(frozen=True, slots=True)
@@ -124,7 +127,17 @@ def check_html() -> Iterator[Violation]:
             )
 
 
-CHECKS = (check_locales, check_lengths, check_html)
+def check_titles() -> Iterator[Violation]:
+    name = (METADATA_DIR / "en-US" / "title.txt").read_text(encoding="utf-8").strip()
+    for directory in locale_dirs():
+        path = directory / "title.txt"
+        title = path.read_text(encoding="utf-8").strip() if path.is_file() else None
+        if title != name:
+            problem = "is missing" if title is None else f"is '{title}', not '{name}'"
+            yield Violation(path.relative_to(REPO_ROOT), problem, TITLE_HINT)
+
+
+CHECKS = (check_locales, check_lengths, check_html, check_titles)
 
 
 def main() -> int:

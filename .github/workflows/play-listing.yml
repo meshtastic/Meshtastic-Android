@@ -55,6 +55,10 @@ jobs:
           git fetch --depth 1 origin "refs/tags/${TAG}:refs/tags/${TAG}"
           git rm -rq fastlane/metadata/android
           git checkout "refs/tags/$TAG" -- fastlane/metadata/android
+          # A tag cut while Crowdin still translated the app name can carry a translated one.
+          for dir in fastlane/metadata/android/*/; do
+            [[ "$dir" == */en-US/ ]] || cp fastlane/metadata/android/en-US/title.txt "$dir"
+          done
           ASSET=$(gh release view "$TAG" --json assets --jq '.assets[].name | select(startswith("store-listing-screenshots-google-"))' | head -1)
           if [[ -z "$ASSET" ]]; then
             echo "::warning::No rendered screenshots attached to $TAG; the listing keeps the tag's committed set."

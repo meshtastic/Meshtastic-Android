@@ -48,6 +48,10 @@ files:
   # after earlier locales have already been written.
   - source: /fastlane/metadata/android/en-US/*.txt
     translation: /fastlane/metadata/android/%locale%/%original_file_name%
+    # The app name is not translated. Every locale carries a copy of the English title,
+    # which scheduled-updates.yml writes and scripts/check-store-metadata.py requires.
+    ignore:
+      - /fastlane/metadata/android/en-US/title.txt
     languages_mapping: &play_locales
       locale:
         # Keys are Crowdin language ids, not the locale %locale% renders. Play takes the
