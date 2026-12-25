@@ -44,7 +44,7 @@ dependencies:
 settings:
   android:
     applicationId: com.geeksville.mesh.google.debug
-    versionName: 2.8.6 (29323487) google
+    versionName: 2.8.7 (29323487) google
   kotlin:
     ksp:
       version: 2.3.15
@@ -82,4 +82,4 @@ plugins:
     flavor: google
     applicationId: com.geeksville.mesh.google.debug
     versionCode: 29323487
-    versionName: 2.8.6 (29323487) google
+    versionName: 2.8.7 (29323487) google

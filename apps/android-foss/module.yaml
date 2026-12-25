@@ -16,7 +16,7 @@ dependencies:
 settings:
   android:
     applicationId: com.geeksville.mesh.foss.debug
-    versionName: 2.8.6 (29323487) foss
+    versionName: 2.8.7 (29323487) foss
 
 test-settings:
   jvm:
@@ -47,4 +47,4 @@ plugins:
     flavor: foss
     applicationId: com.geeksville.mesh.foss.debug
     versionCode: 29323487
-    versionName: 2.8.6 (29323487) foss
+    versionName: 2.8.7 (29323487) foss
