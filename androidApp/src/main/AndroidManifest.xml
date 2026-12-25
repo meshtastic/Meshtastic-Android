@@ -450,8 +450,8 @@
         <!--
             Both Glance trampoline activities crash on any launch without their "ACTION_INTENT" extra. In Glance 1.2.0
             only taps inside a lazy collection go through them, and none of our widgets has one. Before adding a lazy
-            collection to a widget, restore InvisibleActionTrampolineActivity here and in both apps/android-* manifests,
-            or its taps do nothing. Recheck on a Glance bump.
+            collection to a widget, restore InvisibleActionTrampolineActivity here and rerun
+            scripts/spike-gen-android-apps.py, or its taps do nothing. Recheck on a Glance bump.
         -->
         <activity
             android:name="androidx.glance.appwidget.action.ActionTrampolineActivity"
