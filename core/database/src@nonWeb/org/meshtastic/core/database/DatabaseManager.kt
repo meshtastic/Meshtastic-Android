@@ -1926,7 +1926,6 @@ open class DatabaseManager(private val datastore: DatabaseDataStore, private val
                 ("closed" in msg && hasDbContext) || SQLITE_BUSY_PHRASE in msg || "sqlite_busy" in msg
             }
 
-        private val SQLITE_ERROR_CODE = Regex("""error code: (\d+)\b""")
         private const val SQLITE_CORRUPT = 11
         private const val SQLITE_NOTADB = 26
         private const val SQLITE_CORRUPT_SEQUENCE = 523
@@ -1949,11 +1948,8 @@ open class DatabaseManager(private val datastore: DatabaseDataStore, private val
          * A damaged or non-SQLite file. Matches codes exactly, so `SQLITE_CORRUPT_VTAB` (267) and
          * `SQLITE_CORRUPT_INDEX` (779), which an FTS rebuild or `REINDEX` heals, never count.
          */
-        fun isDbCorruptException(e: Throwable): Boolean = generateSequence(e) { it.cause }
-            .any { throwable ->
-                val code = throwable.message?.lowercase()?.let { SQLITE_ERROR_CODE.find(it) }?.groupValues?.get(1)
-                code?.toIntOrNull() in setOf(SQLITE_CORRUPT, SQLITE_NOTADB, SQLITE_CORRUPT_SEQUENCE)
-            }
+        fun isDbCorruptException(e: Throwable): Boolean =
+            sqliteErrorCodes(e).any { it in setOf(SQLITE_CORRUPT, SQLITE_NOTADB, SQLITE_CORRUPT_SEQUENCE) }
 
         private fun isDbLockedException(e: Throwable): Boolean =
             e.message?.contains(SQLITE_BUSY_PHRASE, ignoreCase = true) == true

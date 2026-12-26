@@ -18,6 +18,7 @@
 
 package org.meshtastic.core.database
 
+import androidx.room3.useReaderConnection
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.async.prepare
 import androidx.sqlite.async.step
@@ -31,3 +32,11 @@ import androidx.sqlite.async.step
  */
 @Suppress("RedundantSuspendModifier")
 internal suspend fun SQLiteConnection.returnsRows(sql: String): Boolean = prepare(sql).use { it.step() }
+
+/** The names of every index on [tables], the automatic ones included. */
+suspend fun MeshtasticDatabase.indexNames(vararg tables: String): List<String> = useReaderConnection { connection ->
+    val quoted = tables.joinToString { "'$it'" }
+    connection.usePrepared("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name IN ($quoted)") {
+        buildList { while (it.step()) add(it.getText(0)) }
+    }
+}
