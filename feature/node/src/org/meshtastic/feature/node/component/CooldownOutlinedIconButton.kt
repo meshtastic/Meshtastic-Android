@@ -34,23 +34,32 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.pluralStringResource
 import org.meshtastic.core.common.util.nowMillis
+import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.plurals_seconds
+import org.meshtastic.core.ui.component.LabelTooltipBox
 
 internal const val COOL_DOWN_TIME_MS = 30000L
 internal const val REQUEST_NEIGHBORS_COOL_DOWN_TIME_MS = 180000L // 3 minutes
 
+/** An icon button that counts down after a request. [label] names it while the countdown stands in for [content]. */
 @Composable
 @NonRestartableComposable
 fun CooldownIconButton(
     onClick: () -> Unit,
+    label: String,
     cooldownTimestamp: Long?,
     modifier: Modifier = Modifier,
     cooldownDuration: Long = COOL_DOWN_TIME_MS,
     content: @Composable () -> Unit,
 ) = CooldownBaseButton(
     onClick = onClick,
+    label = label,
     cooldownTimestamp = cooldownTimestamp,
     cooldownDuration = cooldownDuration,
     modifier = modifier,
@@ -62,6 +71,7 @@ fun CooldownIconButton(
 @NonRestartableComposable
 fun CooldownOutlinedIconButton(
     onClick: () -> Unit,
+    label: String,
     cooldownTimestamp: Long?,
     modifier: Modifier = Modifier,
     cooldownDuration: Long = COOL_DOWN_TIME_MS,
@@ -69,6 +79,7 @@ fun CooldownOutlinedIconButton(
 ) {
     CooldownBaseButton(
         onClick = onClick,
+        label = label,
         cooldownTimestamp = cooldownTimestamp,
         cooldownDuration = cooldownDuration,
         modifier = modifier,
@@ -87,6 +98,7 @@ internal fun cooldownSecondsLeft(endTime: Long): Long =
 @Composable
 private fun CooldownBaseButton(
     onClick: () -> Unit,
+    label: String,
     cooldownTimestamp: Long?,
     cooldownDuration: Long,
     modifier: Modifier = Modifier,
@@ -116,14 +128,20 @@ private fun CooldownBaseButton(
     val buttonContent: @Composable () -> Unit = {
         if (isCoolingDown) {
             // The seconds left say when the radio will take the next request, before it would refuse one.
-            Box(contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(
-                    progress = { progress },
-                    // 28dp: the ring encloses the countdown digits inside the icon button.
-                    modifier = Modifier.size(28.dp),
-                    strokeCap = StrokeCap.Round,
-                )
-                Text(text = remainingSeconds.toString(), style = MaterialTheme.typography.labelSmall)
+            val seconds = remainingSeconds.toInt()
+            val description = "$label, ${pluralStringResource(Res.plurals.plurals_seconds, seconds, seconds)}"
+            Box(modifier = Modifier.clearAndSetSemantics { contentDescription = description }) {
+                LabelTooltipBox(text = label) {
+                    Box(contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(
+                            progress = { progress },
+                            // 28dp: the ring encloses the countdown digits inside the icon button.
+                            modifier = Modifier.size(28.dp),
+                            strokeCap = StrokeCap.Round,
+                        )
+                        Text(text = seconds.toString(), style = MaterialTheme.typography.labelSmall)
+                    }
+                }
             }
         } else {
             content()

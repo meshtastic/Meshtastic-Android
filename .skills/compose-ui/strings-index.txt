@@ -9,6 +9,7 @@ a11y_node_distance_away
 a11y_node_favorite
 a11y_node_hops_count
 a11y_node_last_heard
+a11y_node_muted
 a11y_node_offline
 a11y_node_online
 a11y_node_role

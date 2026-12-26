@@ -21,20 +21,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -59,6 +52,7 @@ import org.meshtastic.core.resources.request_telemetry
 import org.meshtastic.core.resources.soil_water_metrics
 import org.meshtastic.core.resources.telemetry
 import org.meshtastic.core.resources.userinfo
+import org.meshtastic.core.ui.component.LabelTooltipIcon
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Refresh
 import org.meshtastic.feature.node.model.LogsType
@@ -239,7 +233,6 @@ private fun rememberTelemetricFeatures(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Suppress("LongMethod")
 @Composable
 private fun FeatureRow(node: Node, feature: TelemetricFeature, hasLogs: Boolean, onAction: (NodeDetailAction) -> Unit) {
@@ -268,51 +261,37 @@ private fun FeatureRow(node: Node, feature: TelemetricFeature, hasLogs: Boolean,
             trailingContent = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     AnimatedVisibility(visible = hasLogs) {
-                        TooltipBox(
-                            positionProvider =
-                            TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                            tooltip = { PlainTooltip { Text(logsDescription) } },
-                            state = rememberTooltipState(),
+                        FilledTonalIconButton(
+                            onClick = {
+                                feature.logsType?.let {
+                                    onAction(NodeDetailAction.Navigate(it.routeFactory(node.num)))
+                                }
+                            },
                         ) {
-                            FilledTonalIconButton(
-                                onClick = {
-                                    feature.logsType?.let {
-                                        onAction(NodeDetailAction.Navigate(it.routeFactory(node.num)))
-                                    }
-                                },
-                            ) {
-                                Icon(
-                                    imageVector = vectorResource(feature.logsType?.icon ?: feature.icon),
-                                    modifier = Modifier.size(24.dp),
-                                    contentDescription = logsDescription,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                )
-                            }
+                            LabelTooltipIcon(
+                                imageVector = vectorResource(feature.logsType?.icon ?: feature.icon),
+                                text = logsDescription,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
                         }
                     }
 
                     if (feature.requestAction != null) {
                         if (hasLogs) Spacer(modifier = Modifier.width(8.dp))
-                        TooltipBox(
-                            positionProvider =
-                            TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                            tooltip = { PlainTooltip { Text(requestDescription) } },
-                            state = rememberTooltipState(),
+                        CooldownOutlinedIconButton(
+                            onClick = {
+                                val menuAction = feature.requestAction.invoke(node)
+                                onAction(NodeDetailAction.HandleNodeMenuAction(menuAction))
+                            },
+                            label = requestDescription,
+                            cooldownTimestamp = feature.cooldownTimestamp,
+                            cooldownDuration = feature.cooldownDuration,
                         ) {
-                            CooldownOutlinedIconButton(
-                                onClick = {
-                                    val menuAction = feature.requestAction.invoke(node)
-                                    onAction(NodeDetailAction.HandleNodeMenuAction(menuAction))
-                                },
-                                cooldownTimestamp = feature.cooldownTimestamp,
-                                cooldownDuration = feature.cooldownDuration,
-                            ) {
-                                Icon(
-                                    imageVector = MeshtasticIcons.Refresh,
-                                    contentDescription = requestDescription,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                )
-                            }
+                            LabelTooltipIcon(
+                                imageVector = MeshtasticIcons.Refresh,
+                                text = requestDescription,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
                         }
                     }
                 }

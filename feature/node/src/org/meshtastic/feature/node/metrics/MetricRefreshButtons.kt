@@ -44,15 +44,17 @@ internal fun RequestPositionButton(onClick: () -> Unit) {
 
 @Composable
 internal fun RequestNeighborInfoButton(onClick: () -> Unit, cooldownTimestamp: Long?) {
-    CooldownIconButton(onClick = onClick, cooldownTimestamp = cooldownTimestamp) {
-        RefreshIcon(contentDescription = stringResource(Res.string.request_neighbor_info))
+    val label = stringResource(Res.string.request_neighbor_info)
+    CooldownIconButton(onClick = onClick, label = label, cooldownTimestamp = cooldownTimestamp) {
+        RefreshIcon(contentDescription = label)
     }
 }
 
 @Composable
 internal fun RequestTracerouteButton(onClick: () -> Unit, cooldownTimestamp: Long?) {
-    CooldownIconButton(onClick = onClick, cooldownTimestamp = cooldownTimestamp) {
-        RefreshIcon(contentDescription = stringResource(Res.string.request_traceroute))
+    val label = stringResource(Res.string.request_traceroute)
+    CooldownIconButton(onClick = onClick, label = label, cooldownTimestamp = cooldownTimestamp) {
+        RefreshIcon(contentDescription = label)
     }
 }
 

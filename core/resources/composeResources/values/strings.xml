@@ -30,6 +30,7 @@
         <item quantity="other">%1$d hops away</item>
     </plurals>
     <string name="a11y_node_last_heard">last heard %1$s</string>
+    <string name="a11y_node_muted">muted</string>
     <string name="a11y_node_offline">offline</string>
     <string name="a11y_node_online">online</string>
     <string name="a11y_node_role">role %1$s</string>
