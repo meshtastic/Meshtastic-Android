@@ -46,6 +46,7 @@ import org.meshtastic.core.resources.discovery_stat_messages
 import org.meshtastic.core.resources.discovery_stat_sensor_pkts
 import org.meshtastic.core.resources.discovery_stat_unique_nodes
 import org.meshtastic.core.resources.formatDuration
+import org.meshtastic.core.ui.theme.primaryText
 import org.meshtastic.feature.discovery.ui.StatRow
 import kotlin.time.DurationUnit
 
@@ -103,7 +104,7 @@ private fun PresetHeader(result: DiscoveryPresetResultEntity, rank: Int?, isTied
                 val rankLabel = if (isTied) "#$rank (tied)" else "#$rank"
                 val rankColor =
                     if (rank == 1 && !isTied) {
-                        MaterialTheme.colorScheme.primary
+                        MaterialTheme.colorScheme.primaryText
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     }

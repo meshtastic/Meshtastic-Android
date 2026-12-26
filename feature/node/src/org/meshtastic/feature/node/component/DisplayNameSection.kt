@@ -49,6 +49,7 @@ import org.meshtastic.core.resources.display_name_hint
 import org.meshtastic.core.resources.save
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Save
+import org.meshtastic.core.ui.theme.primaryText
 
 /** Edits the local-only display name. The broadcast long name is the placeholder, so the user sees what is replaced. */
 @Composable
@@ -61,7 +62,7 @@ fun DisplayNameSection(node: Node, onSaveDisplayName: (Int, String) -> Unit, mod
             Text(
                 text = stringResource(Res.string.display_name),
                 style = MaterialTheme.typography.titleMediumEmphasized,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.primaryText,
             )
 
             Spacer(Modifier.height(16.dp))

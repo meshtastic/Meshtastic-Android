@@ -76,6 +76,7 @@ import org.meshtastic.core.ui.icon.CenterFocusStrong
 import org.meshtastic.core.ui.icon.ErrorOutline
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.MyLocation
+import org.meshtastic.core.ui.theme.primaryText
 import org.meshtastic.feature.node.compass.CompassUiState
 import org.meshtastic.feature.node.compass.CompassWarning
 import kotlin.math.PI
@@ -257,7 +258,7 @@ private fun CompassDial(
 ) {
     val compassRoseColor = MaterialTheme.colorScheme.primary
     val tickColor = MaterialTheme.colorScheme.onSurface
-    val cardinalColor = MaterialTheme.colorScheme.primary
+    val cardinalColor = MaterialTheme.colorScheme.primaryText
     val degreeTextColor = MaterialTheme.colorScheme.onSurfaceVariant
     val northPointerColor = Color.Red
     val headingIndicatorColor = MaterialTheme.colorScheme.secondary

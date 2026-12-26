@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import org.meshtastic.core.ui.theme.AppTheme
+import org.meshtastic.core.ui.theme.primaryText
 
 /**
  * A channel row: its index, [title] and the trailing [content], with optional [supportingContent] under them inside the
@@ -64,7 +65,7 @@ fun ChannelItem(
     supportingContent: (@Composable () -> Unit)? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val fontColor = if (index == 0) MaterialTheme.colorScheme.primary else Color.Unspecified
+    val fontColor = if (index == 0) MaterialTheme.colorScheme.primaryText else Color.Unspecified
     val colors = CardDefaults.cardColors()
     val cardModifier = modifier.fillMaxWidth().padding(vertical = 2.dp)
     val body: @Composable () -> Unit = {

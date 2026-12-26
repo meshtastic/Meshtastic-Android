@@ -29,13 +29,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import org.meshtastic.core.ui.theme.primaryText
 
 /** A styled section container for settings screens. */
 @Composable
 fun ExpressiveSection(
     title: String,
     modifier: Modifier = Modifier,
-    titleColor: Color = MaterialTheme.colorScheme.primary,
+    titleColor: Color = MaterialTheme.colorScheme.primaryText,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -102,6 +102,7 @@ import org.meshtastic.core.ui.theme.StatusColors.StatusGreen
 import org.meshtastic.core.ui.theme.StatusColors.StatusOrange
 import org.meshtastic.core.ui.theme.StatusColors.StatusRed
 import org.meshtastic.core.ui.theme.StatusColors.StatusYellow
+import org.meshtastic.core.ui.theme.primaryText
 import org.meshtastic.core.ui.util.LocalSnrLimit
 import org.meshtastic.core.ui.util.annotateTraceroute
 import org.meshtastic.core.ui.util.rememberSaveFileLauncher
@@ -355,7 +356,7 @@ private fun TracerouteCardContent(
             Icon(imageVector = icon, contentDescription = label, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         label?.let {
-            Text(text = it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Text(text = it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primaryText)
         }
         Spacer(modifier = Modifier.height(4.dp))
         Text(

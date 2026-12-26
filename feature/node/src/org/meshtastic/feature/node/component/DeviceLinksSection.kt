@@ -57,6 +57,7 @@ import org.meshtastic.core.ui.icon.ExpandLess
 import org.meshtastic.core.ui.icon.ExpandMore
 import org.meshtastic.core.ui.icon.Language
 import org.meshtastic.core.ui.icon.MeshtasticIcons
+import org.meshtastic.core.ui.theme.primaryText
 
 /**
  * Collapsible "I want one" section listing msh.to vendor/variant and marketplace links for the viewed device. Renders
@@ -86,7 +87,7 @@ fun DeviceLinksSection(links: List<DeviceLink>, modifier: Modifier = Modifier) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleLargeEmphasized,
-                    color = colorScheme.primary,
+                    color = colorScheme.primaryText,
                     modifier = Modifier.weight(1f).semantics { heading() },
                 )
                 Icon(

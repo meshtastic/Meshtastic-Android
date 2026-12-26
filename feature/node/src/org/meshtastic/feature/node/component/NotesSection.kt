@@ -47,6 +47,7 @@ import org.meshtastic.core.resources.notes
 import org.meshtastic.core.resources.save
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Save
+import org.meshtastic.core.ui.theme.primaryText
 
 @Composable
 fun NotesSection(node: Node, onSaveNotes: (Int, String) -> Unit, modifier: Modifier = Modifier) {
@@ -59,7 +60,7 @@ fun NotesSection(node: Node, onSaveNotes: (Int, String) -> Unit, modifier: Modif
                 Text(
                     text = stringResource(Res.string.notes),
                     style = MaterialTheme.typography.titleMediumEmphasized,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.primaryText,
                 )
 
                 Spacer(Modifier.height(16.dp))

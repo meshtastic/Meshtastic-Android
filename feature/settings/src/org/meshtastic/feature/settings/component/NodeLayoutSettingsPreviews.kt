@@ -33,6 +33,7 @@ import org.meshtastic.core.model.NodeListDensity
 import org.meshtastic.core.ui.component.NodeItem
 import org.meshtastic.core.ui.component.NodeItemCompact
 import org.meshtastic.core.ui.theme.AppTheme
+import org.meshtastic.core.ui.theme.primaryText
 import org.meshtastic.feature.settings.NodeListSettingsState
 import org.meshtastic.sdk.ConnectionState
 
@@ -370,7 +371,7 @@ private fun MatrixRow(label: String, content: @Composable () -> Unit) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.primary,
+            color = MaterialTheme.colorScheme.primaryText,
             modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
         )
         content()

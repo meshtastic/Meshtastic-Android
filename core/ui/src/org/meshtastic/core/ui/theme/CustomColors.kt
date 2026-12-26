@@ -121,6 +121,13 @@ object SemanticColors {
 val ColorScheme.link: Color
     get() = if (surface.luminance() < DARK_SURFACE_LUMINANCE) BluePalette.B300 else BluePalette.B800
 
+/**
+ * [ColorScheme.primary] as a text color. The brand scheme's light primary, Green 700, is under 4.5:1 on every light
+ * surface, so text takes Green 800 there. A dynamic or event scheme brings its own primary and keeps it.
+ */
+val ColorScheme.primaryText: Color
+    get() = if (primary == primaryLight) GreenPalette.G800 else primary
+
 /** Midpoint luminance separating a light surface from a dark one; both static schemes sit near the extremes. */
 private const val DARK_SURFACE_LUMINANCE = 0.5f
 
@@ -193,15 +200,9 @@ object GraphColors {
 }
 
 object StatusColors {
+    /** Green 600 is under 3:1 on a light surface, so text and icons take Green 800 there. */
     val ColorScheme.StatusGreen: Color
-        @Composable
-        @ReadOnlyComposable
-        get() =
-            if (isSystemInDarkTheme()) {
-                Color(0xFF3FB86D) // Green 600
-            } else {
-                Color(0xFF3FB86D) // Green 600 (Success)
-            }
+        get() = if (surface.luminance() < DARK_SURFACE_LUMINANCE) GreenPalette.G600 else GreenPalette.G800
 
     val ColorScheme.StatusYellow: Color
         @Composable
