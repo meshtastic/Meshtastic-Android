@@ -52,6 +52,8 @@ import org.meshtastic.core.resources.bottom_nav_settings
 import org.meshtastic.core.resources.device_links
 import org.meshtastic.core.resources.filter_settings
 import org.meshtastic.core.resources.fr_HT
+import org.meshtastic.core.resources.glasses_status_speak
+import org.meshtastic.core.resources.glasses_status_speak_summary
 import org.meshtastic.core.resources.help_and_documentation
 import org.meshtastic.core.resources.location_precise_blocked_toast
 import org.meshtastic.core.resources.node_layout_section_title
@@ -78,7 +80,9 @@ import org.meshtastic.core.ui.icon.Language
 import org.meshtastic.core.ui.icon.List
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.SettingsRemote
+import org.meshtastic.core.ui.icon.VolumeUp
 import org.meshtastic.core.ui.icon.Wifi
+import org.meshtastic.core.ui.util.LocalGlassesStatusLauncher
 import org.meshtastic.core.ui.util.isBluetoothSupported
 import org.meshtastic.core.ui.util.rememberNotificationPermissionState
 import org.meshtastic.feature.settings.component.AppInfoSection
@@ -457,6 +461,15 @@ private fun ColumnScope.AppScreenLinks(appFunctionsAvailable: Boolean, onNavigat
         ) {
             onNavigate(SettingsRoute.AppFunctionsSettings)
         }
+    }
+    LocalGlassesStatusLauncher.current()?.let { speakOnGlasses ->
+        ListItem(
+            text = stringResource(Res.string.glasses_status_speak),
+            supportingText = stringResource(Res.string.glasses_status_speak_summary),
+            leadingIcon = MeshtasticIcons.VolumeUp,
+            trailingIcon = null,
+            onClick = speakOnGlasses,
+        )
     }
 }
 
