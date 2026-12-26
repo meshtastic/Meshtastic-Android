@@ -49,14 +49,6 @@ class ConnectLabelUiTest {
                 .build(),
         )
 
-    private val text =
-        CurrentlyConnectedText(
-            unknownLabel = "Unknown",
-            rssiLabel = "RSSI",
-            disconnectLabel = "Disconnect",
-            firmwareVersion = null,
-        )
-
     @Test
     fun `the connected card offers Print label when it is given a label to print`() = runComposeUiTest {
         var clicks = 0
@@ -64,7 +56,6 @@ class ConnectLabelUiTest {
             MaterialTheme {
                 CurrentlyConnectedInfo(
                     node = node,
-                    text = text,
                     onNavigateToNodeDetails = {},
                     onClickDisconnect = {},
                     onPrintLabel = { clicks++ },
@@ -82,7 +73,7 @@ class ConnectLabelUiTest {
     fun `the connected card offers no Print label without a label to print`() = runComposeUiTest {
         setContent {
             MaterialTheme {
-                CurrentlyConnectedInfo(node = node, text = text, onNavigateToNodeDetails = {}, onClickDisconnect = {})
+                CurrentlyConnectedInfo(node = node, onNavigateToNodeDetails = {}, onClickDisconnect = {})
             }
         }
 
