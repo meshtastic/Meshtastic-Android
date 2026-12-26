@@ -25,6 +25,7 @@ import java.lang.ProcessBuilder
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.Volatile
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -720,39 +721,82 @@ private class NaturalExpiryProcess : Process() {
     override fun getErrorStream(): InputStream = error("unused by the capture")
 }
 
+/** Bound on the fake watcher's wait for the capture's waiting thread to park in its drain join. */
+private const val EOF_WATCHER_BOUND_MILLIS = 30_000L
+
+/** Poll cadence of the fake watcher; the release condition is the observed thread state, not this interval. */
+private const val EOF_WATCHER_POLL_MILLIS = 1L
+
 /**
  * A child that exits normally and drains to the end of the stream: the capture must complete its drain without any
  * termination request — every [destroyForcibly] on this path is post-classification cleanup, which the fake proves by
- * recording whether the reader had already delivered the end of the stream when the first request arrived.
+ * recording whether the reader had already delivered the end of the stream when the first request arrived. A later end
+ * of stream does not change the recorded state, so a capture that destroys before joining the drain cannot pass by
+ * delivering the end of stream afterwards.
  */
 private class DrainBeforeCleanupProcess(outputText: String) : Process() {
 
     private val body = ByteArrayInputStream(outputText.toByteArray())
     private val eofDelivered = AtomicBoolean(false)
-    private var destroyed = false
+
+    /** Holds the stream's end until the capture's waiting thread is parked in its drain join. */
+    private val eofGate = CountDownLatch(1)
+
+    /** The reader's end-of-stream state when the first termination request arrived; null while none has. */
+    private var eofAtFirstTerminationRequest: Boolean? = null
+
+    /** The capture's waiting thread, recorded where the capture waits. */
+    @Volatile private var waitingThread: Thread? = null
 
     /** True when the reader reached the end of the stream before the first termination request, or none ever came. */
     val readerFinishedBeforeAnyTerminationRequest: Boolean
-        get() = synchronized(this) { !destroyed || eofDelivered.get() }
+        get() = synchronized(this) { eofAtFirstTerminationRequest ?: true }
 
     override fun getInputStream(): InputStream = object : InputStream() {
         override fun read(): Int {
             val value = body.read()
-            if (value < 0) eofDelivered.set(true)
-            return value
+            if (value >= 0) return value
+            // The end of the stream stays held until the capture's waiting thread is parked in its drain join: it
+            // then precedes the join's return under correct code, and a destroy that precedes the join finds it
+            // held.
+            eofGate.await()
+            eofDelivered.set(true)
+            return -1
+        }
+
+        override fun close() {
+            eofGate.countDown()
         }
     }
 
     override fun isAlive(): Boolean = false
 
-    override fun waitFor(timeout: Long, unit: TimeUnit): Boolean = true
+    override fun waitFor(timeout: Long, unit: TimeUnit): Boolean {
+        waitingThread = Thread.currentThread()
+        // A daemon watcher with a bound, in the file's hang-guard style: it releases the held end of stream once the
+        // waiting thread is parked in the drain join, so the release is driven by the capture's own sequence. The
+        // poll cadence carries no evidence; the bound only keeps a pathological run from hanging the test.
+        thread(isDaemon = true) {
+            val giveUpAt = System.currentTimeMillis() + EOF_WATCHER_BOUND_MILLIS
+            while (System.currentTimeMillis() < giveUpAt) {
+                val state = waitingThread?.state
+                if (state == Thread.State.WAITING || state == Thread.State.TIMED_WAITING) break
+                Thread.sleep(EOF_WATCHER_POLL_MILLIS)
+            }
+            eofGate.countDown()
+        }
+        return true
+    }
 
     override fun waitFor(): Int = 0
 
     override fun exitValue(): Int = 0
 
     override fun destroyForcibly(): Process = synchronized(this) {
-        destroyed = true
+        if (eofAtFirstTerminationRequest == null) eofAtFirstTerminationRequest = eofDelivered.get()
+        // A request arriving before the drain joined opens the gate on the cleanup path too, so the reader never
+        // leaks parked after the capture has returned or thrown.
+        eofGate.countDown()
         this
     }
 
