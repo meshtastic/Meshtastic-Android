@@ -105,9 +105,9 @@ class ChannelMuteTest {
         val edited = listOf(channel("Twin"), channel("Twin").newBuilder().also { it.uplink_enabled = true }.build())
         val read = mutableListOf<Int>()
 
-        edited.withFreshRadioMutes(baseline, lora, legacyPrimary = false) { slot ->
+        edited.withFreshRadioMutes(baseline, lora) { slot ->
             read += slot
-            false
+            baseline[slot]
         }
 
         assertEquals(listOf(1), read)
@@ -127,7 +127,7 @@ class ChannelMuteTest {
                     .build(),
             )
 
-        val result = edited.withFreshRadioMutes(baseline, lora, legacyPrimary = false) { true }
+        val result = edited.withFreshRadioMutes(baseline, lora) { channel("Radio", muted = true) }
 
         assertTrue(result[0].isRadioMuted)
     }
@@ -138,7 +138,7 @@ class ChannelMuteTest {
         val committed = listOf(channel("Home"), channel("Noisy", muted = true))
         val edited = listOf(channel("Home"), channel("Noisy").newBuilder().also { it.uplink_enabled = true }.build())
 
-        val result = edited.withFreshRadioMutes(committed, lora, legacyPrimary = false, shown = shown) { it == 1 }
+        val result = edited.withFreshRadioMutes(committed, lora, shown = shown) { committed[it] }
 
         assertTrue(result[1].isRadioMuted)
     }
@@ -151,13 +151,18 @@ class ChannelMuteTest {
     }
 
     @Test
-    fun `an untouched mute on an edited channel adopts the radio's current value`() = runTest {
+    fun `an adopted radio mute brings its precision only to a channel without module settings`() = runTest {
         val baseline = listOf(channel("Home"), channel("Noisy"))
-        val edited = listOf(channel("Home"), channel("Noisy").newBuilder().also { it.uplink_enabled = true }.build())
+        val edited =
+            listOf(
+                channel("Home", precision = 13),
+                channel("Noisy").newBuilder().also { it.uplink_enabled = true }.build(),
+            )
 
-        val result = edited.withFreshRadioMutes(baseline, lora, legacyPrimary = false) { slot -> slot == 1 }
+        val result = edited.withFreshRadioMutes(baseline, lora) { channel("Radio", muted = true, precision = 32) }
 
-        assertTrue(result[1].isRadioMuted)
+        assertEquals(listOf(true, true), result.map { it.isRadioMuted })
+        assertEquals(listOf(13, 32), result.map { it.module_settings?.position_precision })
     }
 
     @Test
@@ -165,7 +170,7 @@ class ChannelMuteTest {
         val baseline = listOf(channel("Home"), channel("Noisy"))
         val edited = listOf(channel("Home"), channel("Noisy", muted = true))
 
-        val result = edited.withFreshRadioMutes(baseline, lora, legacyPrimary = false) { fail("read slot $it") }
+        val result = edited.withFreshRadioMutes(baseline, lora) { fail("read slot $it") }
 
         assertTrue(result[1].isRadioMuted)
     }
@@ -177,9 +182,9 @@ class ChannelMuteTest {
         val read = mutableListOf<Int>()
 
         val result =
-            edited.withFreshRadioMutes(baseline, lora, legacyPrimary = false) { slot ->
+            edited.withFreshRadioMutes(baseline, lora) { slot ->
                 read += slot
-                slot == 2
+                channel("Radio", muted = slot == 2)
             }
 
         assertEquals(listOf(2), read)
