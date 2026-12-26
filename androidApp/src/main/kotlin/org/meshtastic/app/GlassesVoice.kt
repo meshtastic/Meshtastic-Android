@@ -19,14 +19,18 @@ package org.meshtastic.app
 import android.os.Build
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.view.textclassifier.TextClassificationManager
+import android.view.textclassifier.TextLanguage
 import androidx.activity.ComponentActivity
 import androidx.annotation.RequiresApi
 import androidx.lifecycle.lifecycleScope
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.meshtastic.core.common.util.safeCatching
 import java.util.Locale
 import kotlin.time.Duration.Companion.seconds
@@ -55,15 +59,24 @@ class GlassesVoice(private val activity: ComponentActivity, private val onEnded:
                 }
     }
 
-    /** Waits for the engine. False when it has no voice for the app's language. */
-    suspend fun isUsable(): Boolean {
-        // The strings resolved in the default locale, so the voice must read that language or not speak.
+    /** Waits for the engine. False when it has no voice for the language of [text]. */
+    suspend fun isUsable(text: String): Boolean {
+        val language = languageOf(text)
         val usable = engine?.takeIf {
-            started.await() == TextToSpeech.SUCCESS &&
-                it.setLanguage(Locale.getDefault()) >= TextToSpeech.LANG_AVAILABLE
+            started.await() == TextToSpeech.SUCCESS && it.setLanguage(language) >= TextToSpeech.LANG_AVAILABLE
         }
         usable?.useOfflineVoice()
         return usable != null
+    }
+
+    /** The app's language, or English for a string that has no translation yet. */
+    private suspend fun languageOf(text: String): Locale {
+        val appLanguage = Locale.getDefault()
+        val classifier = activity.getSystemService(TextClassificationManager::class.java).textClassifier
+        val detected =
+            withContext(Dispatchers.Default) { classifier.detectLanguage(TextLanguage.Request.Builder(text).build()) }
+        val isEnglish = detected.localeHypothesisCount > 0 && detected.getLocale(0).language == Locale.ENGLISH.language
+        return if (isEnglish && appLanguage.language != Locale.ENGLISH.language) Locale.ENGLISH else appLanguage
     }
 
     override fun speak(text: String, utteranceId: String): Boolean {

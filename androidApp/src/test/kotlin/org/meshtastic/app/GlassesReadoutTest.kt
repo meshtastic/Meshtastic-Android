@@ -122,6 +122,16 @@ class GlassesReadoutTest {
     }
 
     @Test
+    fun `a new launch has said nothing until its own message starts`() {
+        readout.say("3 new messages")
+        voice.finish(readout)
+
+        readout.begin()
+
+        assertFalse(readout.hasSpoken)
+    }
+
+    @Test
     fun `a voice that cannot speak does not keep audio focus`() {
         voice.works = false
 

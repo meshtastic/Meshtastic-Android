@@ -48,13 +48,14 @@ class GlassesReadout(private val voice: Voice, private val focus: Focus) {
     private var preparing = false
     private var utteranceCount = 0
 
-    /** Whether anything has been said yet. */
+    /** Whether anything has been said since [begin]. */
     val hasSpoken: Boolean
         get() = lastMessage != null
 
-    /** Announces a message that is still loading. False when the phone refuses audio focus. */
+    /** Announces a new message that is still loading. False when the phone refuses audio focus. */
     fun begin(): Boolean {
         stop()
+        lastMessage = null
         preparing = focus.request()
         if (preparing) voice.playStartCue()
         return preparing

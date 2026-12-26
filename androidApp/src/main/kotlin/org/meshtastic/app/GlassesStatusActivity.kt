@@ -150,7 +150,7 @@ class GlassesStatusActivity : ComponentActivity() {
     private suspend fun speakStatus(): Boolean {
         val graph = (application as MeshUtilApplication).graph ?: return false
         val sentence = meshStatusSentence(graph.meshStatusSnapshot())
-        return voice.isUsable() && !isFinishing && readout.say(sentence)
+        return voice.isUsable(sentence) && !isFinishing && readout.say(sentence)
     }
 
     private companion object {
@@ -159,13 +159,15 @@ class GlassesStatusActivity : ComponentActivity() {
 }
 
 private suspend fun AndroidAppGraph.meshStatusSnapshot(): MeshStatusSnapshot {
+    // The query suspends, and the radio can change meanwhile, so everything else is read after it.
+    val unreadMessages = packetRepository.getUnreadCountTotal().first().coerceAtLeast(0)
     if (serviceRepository.connectionState.value !is ConnectionState.Connected) {
         return MeshStatusSnapshot(connected = false, unreadMessages = 0, nodesHeard = 0)
     }
     val ourNodeNum = nodeRepository.ourNodeInfo.value?.num
     return MeshStatusSnapshot(
         connected = true,
-        unreadMessages = packetRepository.getUnreadCountTotal().first().coerceAtLeast(0),
+        unreadMessages = unreadMessages,
         nodesHeard = nodeRepository.nodeDBbyNum.value.values.count { it.isOnline && it.num != ourNodeNum },
     )
 }
