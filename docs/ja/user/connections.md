@@ -2,7 +2,7 @@
 title: コネクション
 parent: User Guide
 nav_order: 2
-last_updated: 2026-12-18
+last_updated: 2026-12-25
 description: スマートフォン、デスクトップ、ブラウザを、Bluetooth、USB、TCP/IP、WebSocket で Meshtastic ノードに接続します。
 aliases:
   - bluetooth
@@ -36,7 +36,7 @@ Bluetooth Low Energy は、Android で標準的かつ最も一般的な接続方
 
 スキャンしたコードが Meshtastic の接続コードでない場合や、アプリが使えないアドレスのコードの場合は、「Meshtastic の接続コードではありません。」と表示され、どこにも接続しません。ネットワークのアドレスにはホストが、USB のアドレスにはポート名が必要です。コード内の PIN が 100000〜999999 の 6 桁（先頭が 0 でない）でない場合は無視され、ペアリング時に通常どおり PIN を求められます。
 
-接続中のノードの接続コードを作るには、接続カードの「**ラベルを印刷**」をタップします。[連絡先を名札として印刷する](nodes#printing-a-name-tag)のと同じように、Niimbot D110 または B1 のラベルプリンターで接続ラベルを印刷します。どのラベルの長さでも、「スキャンして接続」の帯の下で、コードの横にノードの名前が入ります。一番下の行には、スキャンでどう接続するか（Bluetooth、Wi-Fi、Ethernet。コードに PIN が含まれる場合は「PIN」）が表示され、収まる場合はノード ID も入ります。B1 のカードでは、ノード ID が独立した行に入ります。このボタンは、Bluetooth を備えた Android スマートフォンで、Bluetooth またはネットワークで接続したノードに対して表示されます。USB 接続には共有できるコードはありません。
+接続中のノードの接続コードを作るには、接続カードの「**ラベルを印刷**」をタップします。[連絡先を名札として印刷する](nodes#printing-a-name-tag)のと同じように、Niimbot D110 または B1 のラベルプリンターで接続ラベルを印刷します。どのラベルの長さでも、「スキャンして接続」の帯の下で、コードの横にノードの名前が入ります。 The bottom line says how scanning connects (Bluetooth, Wi-Fi or Ethernet, with "PIN" when the code carries one) and adds the node ID where it fits; a B1's card has the node ID on a line of its own, and its 70 mm label says how scanning connects under the short name, with the node ID in the strip along the bottom. このボタンは、Bluetooth を備えた Android スマートフォンで、Bluetooth またはネットワークで接続したノードに対して表示されます。USB 接続には共有できるコードはありません。
 
 > 🔒 **セキュリティ：** ノードが Bluetooth で接続され、100000〜999999 の固定 PIN でペアリングする場合、コードにはその PIN が含まれ、ラベルをスキャンした人は誰でもノードとペアリングできます。アドレスだけを印刷するには、印刷シートで「**ペアリング PIN を含める**」をオフにします。 PIN が文字として印刷されることはなく、アプリが PIN を設定したり変更したりすることもありません。ネットワークで接続したノードや、ランダム PIN または PIN なしでペアリングするノードには、PIN を含まないコードが作られます。
 
