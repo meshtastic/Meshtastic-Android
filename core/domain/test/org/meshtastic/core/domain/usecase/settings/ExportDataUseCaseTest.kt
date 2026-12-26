@@ -34,6 +34,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import org.meshtastic.proto.Position as ProtoPosition
 
 class ExportDataUseCaseTest {
 
@@ -363,5 +364,49 @@ class ExportDataUseCaseTest {
         assertTrue(row.contains(",\"-12.34567"), row)
         assertTrue(row.contains(",\"-98.76543"), row)
         assertFalse(row.contains("'-"))
+    }
+
+    @Test
+    fun `a stored node position fills rows received since it and yields to a logged one`() = runTest {
+        fun position(degrees: Int, time: Int) = ProtoPosition.Builder()
+            .also {
+                it.latitude_i = degrees * 10_000_000
+                it.longitude_i = 10_000_000
+                it.time = time
+            }
+            .build()
+        nodeRepository.setNodes(
+            listOf(Node(num = 1, position = position(10, 2_000)), Node(num = 1234, position = position(20, 2_000))),
+        )
+        val logged =
+            textLog(1234, "")
+                .copy(
+                    received_date = 3_000_000L,
+                    fromRadio =
+                    FromRadio.Builder()
+                        .also {
+                            it.node_info =
+                                NodeInfo.Builder()
+                                    .also { n ->
+                                        n.num = 1234
+                                        n.position = position(30, 2_500)
+                                    }
+                                    .build()
+                        }
+                        .build(),
+                )
+        meshLogRepository.setLogs(
+            listOf(1_000_000L, 2_000_000L, 4_000_000L).map { textLog(1234, "Hi").copy(received_date = it) } + logged,
+        )
+
+        val buffer = Buffer()
+        useCase(buffer, 1)
+
+        val latitudes =
+            buffer.readUtf8().lines().drop(1).filter { it.isNotEmpty() }.map { it.split(",").slice(listOf(4, 6)) }
+        assertEquals(
+            listOf("\"\"" to "\"\"", "\"20.0\"" to "\"10.0\"", "\"30.0\"" to "\"10.0\""),
+            latitudes.map { it[0] to it[1] },
+        )
     }
 }
