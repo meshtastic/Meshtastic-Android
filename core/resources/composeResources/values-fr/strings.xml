@@ -1119,19 +1119,6 @@
     <string name="ringtone_imported">Sonnerie importée</string>
     <!-- ROLE -->
     <string name="role">Rôle de l'appareil</string>
-    <string name="role_client">Client</string>
-    <string name="role_client_base">Base Client</string>
-    <string name="role_client_hidden">Client masqué</string>
-    <string name="role_client_mute">Client muet</string>
-    <string name="role_lost_and_found">Objets trouvés</string>
-    <string name="role_repeater">Répéteur</string>
-    <string name="role_router">Routeur</string>
-    <string name="role_router_client">Routeur Client</string>
-    <string name="role_router_late">Routeur avec retard</string>
-    <string name="role_sensor">Capteur</string>
-    <string name="role_tak">TAK</string>
-    <string name="role_tak_tracker">Traqueur TAK</string>
-    <string name="role_tracker">Traqueur</string>
     <string name="router_role_confirmation_text">J'ai lu la &lt;a href="https://meshtastic.org/docs/configuration/radio/device/#roles"&gt;Documentation du rôle de l'appareil&lt;/a&gt; et le billet de blog sur comment &lt;a href="http://meshtastic.org/blog/choosing-the-right-device-role"&gt;Choisir le rôle de l'appareil approprié&lt;/a&gt;.</string>
     <!-- ROUTING -->
     <string name="routing_error_got_nak">Accusé de réception négatif</string>

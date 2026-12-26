@@ -582,13 +582,6 @@
     <string name="ringtone">Dzwonek</string>
     <!-- ROLE -->
     <string name="role">Rola urządzenia</string>
-    <string name="role_client">Klient</string>
-    <string name="role_client_mute">Klient pasywny</string>
-    <string name="role_repeater">Repeater</string>
-    <string name="role_router">Router</string>
-    <string name="role_router_client">Router Klienta</string>
-    <string name="role_sensor">Czujnik</string>
-    <string name="role_tak">TAK</string>
     <!-- ROUTING -->
     <string name="routing_error_got_nak">Otrzymano negatywne potwierdzenie</string>
     <string name="routing_error_no_route">Brak trasy</string>

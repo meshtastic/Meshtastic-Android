@@ -1374,19 +1374,6 @@
     <string name="ringtone_imported">Imporditud helin</string>
     <!-- ROLE -->
     <string name="role">Seadme roll</string>
-    <string name="role_client">Klient</string>
-    <string name="role_client_base">Klient-baas</string>
-    <string name="role_client_hidden">Peidetud klient</string>
-    <string name="role_client_mute">Vaikne klient</string>
-    <string name="role_lost_and_found">Kaotud ja leitud</string>
-    <string name="role_repeater">Repiiter</string>
-    <string name="role_router">Ruuter</string>
-    <string name="role_router_client">Ruuteri klient</string>
-    <string name="role_router_late">Hiline ruuter</string>
-    <string name="role_sensor">Andur</string>
-    <string name="role_tak">TAK</string>
-    <string name="role_tak_tracker">Jälgitav TAK</string>
-    <string name="role_tracker">Jälgitav</string>
     <string name="router_role_confirmation_text">Olen lugenud &lt;a href="https://meshtastic.org/docs/configuration/radio/device/#roles"&gt;Seadme rolli dokumenti&lt;/a&gt; ja blogi postitust &lt;a href="http://meshtastic.org/blog/choosing-the-right-device-role"&gt; Kuidas valida seadmele õige roll&lt;/a&gt;.</string>
     <!-- ROUTING -->
     <string name="routing_error_admin_bad_session_key">Admin sessioon aegunud</string>

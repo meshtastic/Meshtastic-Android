@@ -1432,19 +1432,6 @@
     <string name="ringtone_imported">Tuotu soittoääni</string>
     <!-- ROLE -->
     <string name="role">Laitteen rooli</string>
-    <string name="role_client">Client</string>
-    <string name="role_client_base">Client Base</string>
-    <string name="role_client_hidden">Client Hidden</string>
-    <string name="role_client_mute">Client Mute</string>
-    <string name="role_lost_and_found">Lost and Found</string>
-    <string name="role_repeater">Repeater</string>
-    <string name="role_router">Router</string>
-    <string name="role_router_client">Router Client</string>
-    <string name="role_router_late">Router Late</string>
-    <string name="role_sensor">Sensor</string>
-    <string name="role_tak">TAK</string>
-    <string name="role_tak_tracker">TAK Tracker</string>
-    <string name="role_tracker">Tracker</string>
     <string name="router_role_confirmation_text">Olen lukenut &lt;a href="https://meshtastic.org/docs/configuration/radio/device/#roles"&gt;dokumentaation&lt;/a&gt; sekä blogikirjoituksen &lt;a href="http://meshtastic.org/blog/choosing-the-right-device-role"&gt;Choosing The Right Device Role&lt;/a&gt;.</string>
     <!-- ROUTING -->
     <string name="routing_error_admin_bad_session_key">Ylläpitoistunto on vanhentunut</string>

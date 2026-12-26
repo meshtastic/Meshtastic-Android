@@ -1130,15 +1130,6 @@
     <string name="ringtone_imported">Импортирана мелодия</string>
     <!-- ROLE -->
     <string name="role">Роля на устройството</string>
-    <string name="role_client">Клиент</string>
-    <string name="role_client_hidden">Скрит клиент</string>
-    <string name="role_lost_and_found">Загубено и намерено</string>
-    <string name="role_repeater">Ретранслатор</string>
-    <string name="role_router">Рутер</string>
-    <string name="role_router_client">Рутер клиент</string>
-    <string name="role_sensor">Сензор</string>
-    <string name="role_tak">TAK</string>
-    <string name="role_tracker">Тракер</string>
     <!-- ROUTING -->
     <string name="routing_error_admin_bad_session_key">Администраторската сесия е изтекла</string>
     <string name="routing_error_admin_public_key_unauthorized">Администраторският ключ не е оторизиран</string>

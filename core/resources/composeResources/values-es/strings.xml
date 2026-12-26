@@ -602,18 +602,6 @@ Estos datos de ubicación pueden ser utilizados para fines como aparecer en un m
     <string name="ringtone">Tono de notificación</string>
     <!-- ROLE -->
     <string name="role">Rol del dispositivo</string>
-    <string name="role_client">Cliente</string>
-    <string name="role_client_base">Base cliente</string>
-    <string name="role_client_hidden">Cliente oculto</string>
-    <string name="role_client_mute">Cliente silenciado</string>
-    <string name="role_lost_and_found">Perdido y encontrado</string>
-    <string name="role_repeater">Repetidor</string>
-    <string name="role_router">Router</string>
-    <string name="role_router_client">Cliente de router</string>
-    <string name="role_sensor">Sensor</string>
-    <string name="role_tak">TAK</string>
-    <string name="role_tak_tracker">Rastreador TAK</string>
-    <string name="role_tracker">Rastreador</string>
     <!-- ROUTING -->
     <string name="routing_error_got_nak">Recibido un reconocimiento negativo</string>
     <string name="routing_error_no_route">Sin ruta</string>

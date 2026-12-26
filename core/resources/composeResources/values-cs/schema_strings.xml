@@ -55,9 +55,7 @@
     <string name="schema_device_role_client_hidden_description">Zařízení, které vysílá pouze podle potřeby pro utajení nebo úsporu energie.</string>
     <string name="schema_device_role_client_mute_description">Zařízení, které nepřeposílá pakety ostatních zařízení.</string>
     <string name="schema_device_role_lost_and_found_description">Pravidelně vysílá polohu jako zprávu na výchozí kanál, aby usnadnila nalezení zařízení.</string>
-    <string name="schema_device_role_sensor">Senzor</string>
     <string name="schema_device_role_sensor_description">Prioritně vysílá pakety s telemetrií.</string>
-    <string name="schema_device_role_tak">TAK</string>
     <string name="schema_device_role_tak_description">Optimalizované pro systémy komunikace ATAK, snižuje rutinní vysílání.</string>
     <string name="schema_device_role_tak_tracker_description">Povolí automatické vysílání TAK PLI a snižuje běžné vysílání.</string>
     <string name="schema_device_role_tracker_description">Prioritně vysílá pakety s pozicí GPS.</string>

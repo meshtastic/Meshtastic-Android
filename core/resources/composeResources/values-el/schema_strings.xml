@@ -22,7 +22,6 @@
     <string name="schema_ambientlighting_red">Κόκκινο</string>
     <string name="schema_cannedmessage_inputeventchar_cancel">Ακύρωση</string>
     <string name="schema_detectionsensor_name">Ονομα</string>
-    <string name="schema_device_role_client_base">Πελάτης Βάση</string>
     <string name="schema_lora_region">Περιφέρεια</string>
     <string name="schema_meshbeacon_broadcast_message">Μήνυμα</string>
     <string name="schema_mqtt_address">Διεύθυνση</string>

@@ -1477,8 +1477,6 @@
     <string name="ringtone_imported">Importované vyzvánění</string>
     <!-- ROLE -->
     <string name="role">Role zařízení</string>
-    <string name="role_sensor">Senzor</string>
-    <string name="role_tak">TAK</string>
     <string name="router_role_confirmation_text">Seznámil jsem se s &lt;a href="https://meshtastic.org/docs/configuration/radio/device/#roles"&gt;dokumentací k rolím zařízení&lt;/a&gt; a příspěvkem na blogu o &lt;a href="http://meshtastic.org/blog/choosing-the-right-device-role"&gt;výběru správné role zařízení&lt;/a&gt;.</string>
     <!-- ROUTING -->
     <string name="routing_error_admin_bad_session_key">Relace správce vypršela</string>

@@ -51,6 +51,7 @@ class SchemaStringsSync(private val rootDir: File) {
         header = StringsXml.header(englishStrings.readText()),
         bodies = SchemaCatalog.all().mapValues { (_, text) -> StringsXml.escape(text) },
         notice = notice(catalogPin),
+        untranslated = SchemaCatalog.untranslated(),
     )
 
     /**
@@ -76,6 +77,19 @@ class SchemaStringsSync(private val rootDir: File) {
     fun strays(): Map<File, Set<String>> = handWrittenFiles
         .associateWith { file -> schemaKeys(StringsXml.bodies(file.readText()).keys) }
         .filterValues { it.isNotEmpty() }
+
+    /**
+     * Translations of a string the English files mark untranslatable, by file. The app would show them all the same.
+     */
+    fun unwantedTranslations(): Map<File, Set<String>> {
+        val untranslated =
+            listOf(englishStrings, englishSchemaStrings).flatMapTo(HashSet()) { StringsXml.untranslated(it.readText()) }
+        return valuesRoot
+            .walk()
+            .filter { it.extension == "xml" && it.parentFile.name.startsWith("values-") }
+            .associateWith { file -> StringsXml.bodies(file.readText()).keys.intersect(untranslated) }
+            .filterValues { it.isNotEmpty() }
+    }
 
     fun apply(): String {
         val text = expectedEnglish()
