@@ -51,6 +51,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
@@ -100,12 +102,13 @@ private const val STACKED_CHART_FRACTION = 0.45f
  * selection synchronization.
  *
  * Uses [FadingEdges] to indicate scrollable content beyond the visible area, and accepts optional [Decoration]s for
- * reference threshold lines/bands.
+ * reference threshold lines/bands. The chart is one canvas, so [summary] is all a screen reader gets from it.
  */
 @Composable
 fun GenericMetricChart(
     modelProducer: CartesianChartModelProducer,
     layers: List<LineCartesianLayer>,
+    summary: List<ChartSeriesSummary>,
     modifier: Modifier = Modifier,
     startAxis: VerticalAxis<Axis.Position.Vertical.Start>? = null,
     endAxis: VerticalAxis<Axis.Position.Vertical.End>? = null,
@@ -116,6 +119,7 @@ fun GenericMetricChart(
     onPointSelected: ((Double) -> Unit)? = null,
     vicoScrollState: VicoScrollState = rememberVicoScrollState(),
 ) {
+    val description = chartDescription(summary)
     // Key on layer count so Compose rebuilds the entire subtree when legend chip toggles
     // add/remove layers. rememberCartesianChart uses vararg internally, so changing the
     // argument count without a key corrupts the slot table.
@@ -155,7 +159,7 @@ fun GenericMetricChart(
                 getXStep = { model, _, _ -> maxOf(model.getXDeltaGcd(), MIN_X_STEP_SECONDS) },
             ),
             modelProducer = modelProducer,
-            modifier = modifier,
+            modifier = modifier.semantics { contentDescription = description },
             scrollState = vicoScrollState,
             zoomState = zoomState,
         )

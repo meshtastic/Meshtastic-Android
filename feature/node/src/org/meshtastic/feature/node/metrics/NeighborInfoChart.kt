@@ -25,6 +25,7 @@ import com.patrykandpatrick.vico.compose.cartesian.axis.Axis
 import com.patrykandpatrick.vico.compose.cartesian.axis.VerticalAxis
 import com.patrykandpatrick.vico.compose.cartesian.data.CartesianLayerRangeProvider
 import com.patrykandpatrick.vico.compose.cartesian.data.lineModel
+import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.MetricFormatter
 import org.meshtastic.core.common.util.formatString
 import org.meshtastic.core.model.neighborInfo
@@ -90,6 +91,8 @@ internal fun NeighborInfoChart(
             chartModifier,
         ->
         val snrPoints = remember(points) { points.filter { it.meanSnr != null } }
+        val countLabel = stringResource(Res.string.neighbor_count)
+        val snrLabel = stringResource(Res.string.neighbor_mean_snr)
 
         LaunchedEffect(points) {
             modelProducer.runTransaction {
@@ -135,6 +138,15 @@ internal fun NeighborInfoChart(
                 modelProducer = modelProducer,
                 modifier = chartModifier,
                 layers = layers,
+                summary =
+                listOfNotNull(
+                    rememberSeriesSummary(countLabel, points, { it.timeSeconds }, { it.neighborCount }) {
+                        formatString("%.0f", it)
+                    },
+                    rememberSeriesSummary(snrLabel, snrPoints, { it.timeSeconds }, { it.meanSnr ?: 0.0 }) {
+                        MetricFormatter.snr(it.toFloat())
+                    },
+                ),
                 startAxis =
                 VerticalAxis.rememberStart(
                     label = ChartStyling.rememberAxisLabel(color = NEIGHBOR_COUNT_COLOR),

@@ -270,6 +270,7 @@
     <string name="channel_url">Channel URL</string>
     <string name="channel_utilization">ChUtil</string>
     <string name="channels">Channels</string>
+    <string name="chart_series_summary">%1$s: latest %2$s, lowest %3$s, highest %4$s</string>
     <string name="chemical_oxygen_demand">COD</string>
     <!-- CHIRPY -->
     <string name="chirpy">Chirpy</string>

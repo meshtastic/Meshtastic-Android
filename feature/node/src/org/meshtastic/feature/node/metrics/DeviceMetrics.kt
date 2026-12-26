@@ -330,6 +330,41 @@ private fun DeviceMetricsChart(
                 modelProducer = modelProducer,
                 modifier = chartModifier,
                 layers = layers,
+                summary =
+                listOfNotNull(
+                    rememberSeriesSummary(
+                        batteryLabel,
+                        batteryData,
+                        { it.time },
+                        { it.device_metrics?.battery_level ?: 0 },
+                    ) {
+                        MetricFormatter.percent(it.toFloat(), 1)
+                    },
+                    rememberSeriesSummary(
+                        channelUtilizationLabel,
+                        chUtilData,
+                        { it.time },
+                        { it.device_metrics?.channel_utilization ?: 0f },
+                    ) {
+                        MetricFormatter.percent(it.toFloat(), 1)
+                    },
+                    rememberSeriesSummary(
+                        airUtilizationLabel,
+                        airUtilData,
+                        { it.time },
+                        { it.device_metrics?.air_util_tx ?: 0f },
+                    ) {
+                        MetricFormatter.percent(it.toFloat(), 1)
+                    },
+                    rememberSeriesSummary(
+                        voltageLabel,
+                        voltageData,
+                        { it.time },
+                        { it.device_metrics?.voltage ?: 0f },
+                    ) {
+                        MetricFormatter.voltage(it.toFloat(), 2)
+                    },
+                ),
                 startAxis =
                 if (leftLayer != null) {
                     VerticalAxis.rememberStart(

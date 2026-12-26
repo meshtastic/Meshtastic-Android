@@ -102,6 +102,9 @@ private fun PaxMetricsChart(
         val paxColor = PaxSeries.PAX.color
         val bleColor = PaxSeries.BLE.color
         val wifiColor = PaxSeries.WIFI.color
+        val paxLabel = stringResource(PaxSeries.PAX.legendRes)
+        val bleLabel = stringResource(PaxSeries.BLE.legendRes)
+        val wifiLabel = stringResource(PaxSeries.WIFI.legendRes)
 
         LaunchedEffect(totalSeries, bleSeries, wifiSeries) {
             modelProducer.runTransaction {
@@ -134,6 +137,18 @@ private fun PaxMetricsChart(
         GenericMetricChart(
             modelProducer = modelProducer,
             modifier = chartModifier,
+            summary =
+            listOfNotNull(
+                rememberSeriesSummary(paxLabel, totalSeries, { it.first }, { it.second }) {
+                    formatString("%.0f", it)
+                },
+                rememberSeriesSummary(bleLabel, bleSeries, { it.first }, { it.second }) {
+                    formatString("%.0f", it)
+                },
+                rememberSeriesSummary(wifiLabel, wifiSeries, { it.first }, { it.second }) {
+                    formatString("%.0f", it)
+                },
+            ),
             layers =
             listOf(
                 rememberLineCartesianLayer(
