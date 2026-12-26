@@ -16,13 +16,14 @@
  */
 package org.meshtastic.desktop
 
-import androidx.compose.runtime.staticCompositionLocalOf
 import co.touchlab.kermit.Logger
 import org.meshtastic.core.common.util.createMissingOwnerOnlyDirectories
+import org.meshtastic.core.common.util.desktopDataDir
 import org.meshtastic.core.common.util.ensureOwnerOnlyFile
 import java.io.File
 import java.io.IOException
 import javax.swing.JOptionPane
+import kotlin.system.exitProcess
 import kotlin.time.TimeSource
 
 internal const val STARTUP_LOG_NAME = "startup.log"
@@ -32,8 +33,6 @@ private const val MAX_LOG_BYTES = 1L shl 20
 
 /** Cause chains can loop. */
 private const val MAX_CAUSES = 20
-
-internal val LocalStartupLog = staticCompositionLocalOf<StartupLog> { error("No StartupLog provided") }
 
 /**
  * The steps this launch reached, rewritten in [file] on every launch. Each step is on disk before the next one runs, so
@@ -45,9 +44,11 @@ internal class StartupLog(val file: File) {
     fun start() {
         val os = listOf("os.name", "os.version", "os.arch").joinToString(" ") { System.getProperty(it).orEmpty() }
         val app = "${DesktopBuildConfig.VERSION_NAME} (${DesktopBuildConfig.VERSION_CODE})"
-        createMissingOwnerOnlyDirectories(file.absoluteFile.parentFile)
-        ensureOwnerOnlyFile(file)
-        write { file.writeText("Meshtastic Desktop $app, $os, Java ${Runtime.version()}\n") }
+        write {
+            createMissingOwnerOnlyDirectories(file.absoluteFile.parentFile)
+            ensureOwnerOnlyFile(file)
+            file.writeText("Meshtastic Desktop $app, $os, Java ${Runtime.version()}\n")
+        }
     }
 
     fun step(name: String) = append("${started.elapsedNow().inWholeMilliseconds} ms: $name")
@@ -67,8 +68,28 @@ internal class StartupLog(val file: File) {
     }
 }
 
+/** Runs the app with every uncaught exception logged; one that ends [app] is shown before the process exits. */
+internal fun runWithStartupLog(app: (StartupLog) -> Unit) {
+    // Resolving the data directory first restricts the default location before any store writes into it.
+    val startupLog = StartupLog(File(desktopDataDir(), STARTUP_LOG_NAME))
+    // The packaged app has no console, so what these print there reaches nobody.
+    Thread.setDefaultUncaughtExceptionHandler { _, e ->
+        startupLog.fail(e)
+        Logger.e(e) { "Uncaught exception" }
+    }
+    try {
+        startupLog.start()
+        app(startupLog)
+    } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
+        startupLog.fail(e)
+        Logger.e(e) { "Meshtastic Desktop — Failed" }
+        showFatalError(e, startupLog.file)
+        exitProcess(1)
+    }
+}
+
 /** Swing and plain English: Compose's windows and its string resources both need Skiko, which may be what failed. */
-internal fun showFatalError(cause: Throwable, log: File) {
+private fun showFatalError(cause: Throwable, log: File) {
     val root = generateSequence(cause) { it.cause }.take(MAX_CAUSES).last()
     val message = "Meshtastic Desktop stopped because of an error. The details are in\n${log.path}\n\n$root"
     // The version keeps scripts that wait for the main window's exact title from taking this for it.
