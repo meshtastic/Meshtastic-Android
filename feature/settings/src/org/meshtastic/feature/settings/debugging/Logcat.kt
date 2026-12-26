@@ -38,6 +38,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,7 +49,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.ioDispatcher
@@ -125,7 +125,14 @@ private fun logcatLineColor(line: String): Color = when (logcatLineLevel(line)) 
 @Composable
 fun LogcatContent(modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
-    var capture by remember { mutableStateOf<LogcatCapture?>(null) }
+    val snapshots = remember {
+        LogcatSnapshots(scope) {
+            withContext(ioDispatcher) {
+                captureAppLogcat()
+            }
+        }
+    }
+    val capture by snapshots.snapshot.collectAsState()
     var query by remember { mutableStateOf("") }
     var levels by remember { mutableStateOf(LogLevel.entries.toSet()) }
     val listState = rememberLazyListState()
@@ -145,8 +152,7 @@ fun LogcatContent(modifier: Modifier = Modifier) {
         )
     }
 
-    fun refresh() = scope.launch { capture = withContext(ioDispatcher) { captureAppLogcat() } }
-    LaunchedEffect(Unit) { refresh() }
+    LaunchedEffect(Unit) { snapshots.refresh() }
 
     // Redact sensitive keys before display, matching the export path (appendLogcat) so the on-screen view is safe too.
     val lines = remember(capture, levels, query) { filterLogcat(redactText(capture?.entries.orEmpty()), levels, query) }
@@ -176,7 +182,7 @@ fun LogcatContent(modifier: Modifier = Modifier) {
             label = { Text(stringResource(Res.string.debug_default_search)) },
             singleLine = true,
             trailingIcon = {
-                IconButton(onClick = { refresh() }) {
+                IconButton(onClick = { snapshots.refresh() }) {
                     Icon(MeshtasticIcons.Refresh, contentDescription = stringResource(Res.string.debug_logcat_refresh))
                 }
             },
