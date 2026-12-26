@@ -62,7 +62,7 @@ class ChannelMuteTest {
         assertFalse(set.isRadioMuted("~0123456789abcdef^all"))
     }
 
-    // Before firmware 2.8.0 a primary with no module_settings sent full precision (firmware#10513).
+    // Before firmware 2.7.24 a primary with no module_settings sent full precision (firmware#10513).
     @Test
     fun `muting a legacy primary with no module settings keeps full precision`() {
         val muted = channel("Home").withRadioMute(true, legacyPrimary = true)
@@ -88,7 +88,7 @@ class ChannelMuteTest {
         assertEquals(listOf(true, false, false), result.map { it.isRadioMuted })
     }
 
-    // Before firmware 2.8.0 a primary with no module_settings sent full precision (firmware#10513).
+    // Before firmware 2.7.24 a primary with no module_settings sent full precision (firmware#10513).
     @Test
     fun `an import that mutes a channel without module settings keeps the radio's precision`() {
         val current = listOf(channel("Home", muted = true, precision = 32))

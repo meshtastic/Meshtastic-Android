@@ -41,8 +41,8 @@ fun onWirePrecisionBits(precisionBits: Int, usesPublicKey: Boolean): Int =
 /**
  * These settings with the public-key ceiling written into them, for whoever stores or sends them.
  *
- * Absent module settings become an explicit zero on a public key: firmware before 2.8 reads their absence on a primary
- * channel as full precision.
+ * Absent module settings become an explicit zero on a public key: firmware before 2.7.24 reads their absence on a
+ * primary channel as full precision.
  */
 fun ChannelSettings.withOnWirePrecision(usesPublicKey: Boolean): ChannelSettings {
     val module = module_settings

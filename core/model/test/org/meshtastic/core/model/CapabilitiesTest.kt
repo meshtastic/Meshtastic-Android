@@ -41,6 +41,14 @@ class CapabilitiesTest {
     }
 
     @Test
+    fun failsClosedWithoutModuleSettings_from_V2_7_24() {
+        assertFalse(caps("2.7.23").failsClosedWithoutModuleSettings)
+        assertTrue(caps("2.7.24").failsClosedWithoutModuleSettings)
+        assertTrue(caps("2.7.26").failsClosedWithoutModuleSettings)
+        assertTrue(caps("2.8.0").failsClosedWithoutModuleSettings)
+    }
+
+    @Test
     fun canPlayRingtone_waits_for_a_firmware_release() {
         assertFalse(caps("2.8.2").canPlayRingtone)
         assertFalse(caps("3.0.0").canPlayRingtone)

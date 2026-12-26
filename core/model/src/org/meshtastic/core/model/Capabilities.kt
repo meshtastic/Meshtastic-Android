@@ -59,10 +59,10 @@ data class Capabilities(val firmwareVersion: String?, internal val forceEnableAl
     val canMuteChannel = atLeast(V2_7_13)
 
     /**
-     * Whether a channel with no `module_settings` shares no position. Before 2.8.0 a primary without them sent full
-     * precision (firmware#10513), so creating them must not silently turn its position sharing off.
+     * Whether a channel with no `module_settings` shares no position, as from firmware 2.7.24. Older firmware sends
+     * full precision for a primary without them (firmware#10513), so creating them must not turn its sharing off.
      */
-    val failsClosedWithoutModuleSettings = atLeast(V2_8_0)
+    val failsClosedWithoutModuleSettings = atLeast(V2_7_24)
 
     /**
      * Ability to play the saved ringtone on the node via `AdminMessage.play_ringtone_request`. Gated to [UNRELEASED]
@@ -190,6 +190,7 @@ data class Capabilities(val firmwareVersion: String?, internal val forceEnableAl
         private val V2_7_12 = DeviceVersion("2.7.12")
         private val V2_7_13 = DeviceVersion("2.7.13")
         private val V2_7_18 = DeviceVersion("2.7.18")
+        private val V2_7_24 = DeviceVersion("2.7.24")
         private val V2_8_0 = DeviceVersion("2.8.0")
         private val V2_8_1 = DeviceVersion("2.8.1")
         private val V2_8_2 = DeviceVersion("2.8.2")

@@ -66,7 +66,7 @@ class PhoneGpsSleepTest {
 
     @Test
     fun aPrimaryWithNoModuleSettingsMeansNoSleep() {
-        // Firmware before 2.8 sends such a primary at full precision, so a later channel's cell must not be used.
+        // Firmware before 2.7.24 sends such a primary at full precision, so a later channel's cell must not be used.
         val bare = ChannelSettings.Builder().also { it.psk = ByteArray(32) { 7 }.toByteString() }.build()
         assertEquals(0, stillnessCellBits(listOf(bare, channel(16)), Role.CLIENT))
     }
