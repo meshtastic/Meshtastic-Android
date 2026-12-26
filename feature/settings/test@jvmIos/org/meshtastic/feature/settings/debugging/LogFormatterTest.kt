@@ -28,6 +28,7 @@ import org.meshtastic.proto.KeyVerificationNumberInform
 import org.meshtastic.proto.LockdownAuth
 import org.meshtastic.proto.ModuleConfig
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -100,6 +101,19 @@ class LogFormatterTest {
             assertFalse(result.contains(pskHex), "key survived for '$field'")
             assertTrue(result.contains("name=X"))
         }
+    }
+
+    @Test
+    fun `formatLogsTo starts each entry on a new line and ends with a newline`() {
+        val result = export(log("first"), log("second", decodedPayload = "decoded"), log("third"))
+
+        assertEquals(3, result.lines().count { it == "2026-03-25 [Admin]" }, result)
+        assertTrue(result.endsWith("\n"))
+        assertTrue(result.contains("first\n2026-03-25 [Admin]\nsecond"), result)
+        assertTrue(
+            result.contains("second\n\nDecoded Payload:\n{\ndecoded\n}\n\n2026-03-25 [Admin]\nthird\n"),
+            result,
+        )
     }
 
     @Test
