@@ -338,9 +338,10 @@ abstract class CommonPacketRepositoryTest {
                 id = id,
                 status = MessageStatus.RECEIVED,
             )
-            repository.savePacket(0, contact, text("older", 1), 1L)
-            repository.savePacket(0, contact, text("newer", 2), 2L)
-            repository.savePacket(0, contact, text("filtered", 3), 3L, filtered = true)
+            repository.savePacket(0, contact, text("oldest", 1), 1L)
+            repository.savePacket(0, contact, text("older", 2), 2L)
+            repository.savePacket(0, contact, text("newer", 3), 3L)
+            repository.savePacket(0, contact, text("filtered", 4), 4L, filtered = true)
 
             val messages =
                 repository.getMessagesFrom(contact, limit = 2, includeFiltered = false, getNode = ::testNode).first()
