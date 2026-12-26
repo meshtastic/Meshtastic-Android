@@ -42,9 +42,9 @@ platform :android do
       # sha256-compare images and screenshots so an unchanged asset is not
       # re-uploaded, and a run with nothing to change produces no edit.
       sync_image_upload: true,
-      # A committed listing that is sent for review cancels and restarts any
-      # release review in flight (see promote.yml). Hold it; a human sends it
-      # for review from the Play Console.
+      # Play accepts the hold only when it requires a manual send, as after a
+      # rejection. Otherwise supply recommits without it and the listing goes to
+      # review at once, restarting any release review in flight (see promote.yml).
       changes_not_sent_for_review: true,
       validate_only: validate_only,
     )
