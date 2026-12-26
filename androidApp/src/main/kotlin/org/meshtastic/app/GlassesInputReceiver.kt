@@ -25,6 +25,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.xr.projected.ProjectedActivityCompat
 import androidx.xr.projected.experimental.ExperimentalProjectedApi
 import co.touchlab.kermit.Logger
+import org.meshtastic.core.common.util.PendingIntents
 import org.meshtastic.core.common.util.safeCatching
 
 /**
@@ -58,14 +59,13 @@ class GlassesInputReceiver(private val activity: ComponentActivity) {
         receiver = null
     }
 
-    private fun inputIntent(): PendingIntent = PendingIntent.getActivity(
-        activity,
-        0,
-        Intent(activity, activity.javaClass)
-            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            .putExtra(EXTRA_INPUT_ONLY, true),
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-    )
+    private fun inputIntent(): PendingIntent {
+        val intent =
+            Intent(activity, activity.javaClass)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(EXTRA_INPUT_ONLY, true)
+        return PendingIntents.activity(activity, 0, intent)
+    }
 
     companion object {
         private const val EXTRA_INPUT_ONLY = "org.meshtastic.app.GLASSES_INPUT_ONLY"
