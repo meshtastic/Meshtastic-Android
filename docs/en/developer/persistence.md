@@ -76,7 +76,7 @@ The primary structured data store:
 
 `MeshPacketEntity`, `PacketReceptionEntity`, and `RxSessionEntity` are written in the same transaction as the packet's `MeshLog` row. No screen reads them yet, so `MeshLog` is still the source for every log and chart.
 
-- A packet with the same sender, ID, and payload as a stored one adds a reception, not a second packet.
+- A packet with the same sender, ID, port, and payload as a stored one adds a reception, not a second packet.
 - Turning logging off, retention, and deleting an entry or a node's logs remove the same data from these tables as from `MeshLog`. A packet stays until its last reception is gone.
 - If these tables refuse a packet, its `MeshLog` row is still stored.
 
