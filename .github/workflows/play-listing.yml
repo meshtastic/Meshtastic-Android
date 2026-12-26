@@ -4,13 +4,14 @@ name: Play Store Listing
 # feature graphic, icon and screenshots - to the Google Play listing from the
 # committed tree. Every promotion does this from the tag (promote.yml), so this
 # is the hand path for a listing change between releases. A listing commit is a
-# Play submission, and a submission sent for review cancels and restarts any
-# release review in flight. Nothing here touches a build or a track.
+# Play submission, and Play sends it for review at once, which cancels and
+# restarts any release review in flight. Nothing here touches a build or a track.
 #
 # The default is a dry run. Play validates the whole edit (unknown locales,
 # overlength text, bad image dimensions) and discards it; tick `publish` to
-# commit the edit instead. Even then it is held as "changes not sent for
-# review" - send it from the Play Console when no release review is running.
+# commit the edit instead, when no release review is running. Play holds the
+# edit as "changes not sent for review" only when it requires a manual send, as
+# after a rejection; it then waits under Publishing overview in the Play Console.
 #
 # Name a release in `release_tag` to resend that release's listing: its text
 # for every locale and the google-flavor screenshots attached to it. Without
@@ -20,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: "Commit the listing to Play (unticked = validate only, nothing changes)"
+        description: "Commit the listing to Play, which sends it for review and cancels a review in flight (unticked = validate only, nothing changes)"
         type: boolean
         default: false
       release_tag:

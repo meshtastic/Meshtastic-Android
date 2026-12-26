@@ -174,9 +174,9 @@ jobs:
           echo "found=true" >> "$GITHUB_OUTPUT"
 
       # A dry run on the testing tracks, so a bad locale or image dimension fails
-      # here and not on production, where the edit is committed. Held as "changes
-      # not sent for review" either way; Play does not restart a release review
-      # for it. Soft-fail: the track promotion above already happened.
+      # here and not on production, where the edit is committed. Play sends it
+      # for review at once, as one new submission with the promotion above.
+      # Soft-fail: the track promotion above already happened.
       - name: Publish the Play listing
         id: listing
         if: ${{ steps.screenshots.outcome == 'success' }}
