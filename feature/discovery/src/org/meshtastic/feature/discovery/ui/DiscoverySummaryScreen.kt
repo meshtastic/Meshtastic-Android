@@ -42,10 +42,12 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import co.touchlab.kermit.Logger
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.DateFormatter
 import org.meshtastic.core.common.util.NumberFormatter
@@ -54,6 +56,7 @@ import org.meshtastic.core.database.entity.DiscoveryPresetResultEntity
 import org.meshtastic.core.database.entity.DiscoverySessionEntity
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.back
+import org.meshtastic.core.resources.discovery_export_failed
 import org.meshtastic.core.resources.discovery_export_report
 import org.meshtastic.core.resources.discovery_rerun_analysis
 import org.meshtastic.core.resources.discovery_scan_summary
@@ -72,6 +75,7 @@ import org.meshtastic.core.ui.icon.Map
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Refresh
 import org.meshtastic.core.ui.icon.Share
+import org.meshtastic.core.ui.util.rememberShowToastResource
 import org.meshtastic.feature.discovery.DiscoverySummaryViewModel
 import org.meshtastic.feature.discovery.export.ExportResult
 import org.meshtastic.feature.discovery.export.rememberExportSaver
@@ -96,23 +100,7 @@ fun DiscoverySummaryScreen(
     val exportResult by viewModel.exportResult.collectAsStateWithLifecycle()
     val exportSaver = rememberExportSaver()
 
-    LaunchedEffect(exportResult) {
-        when (val result = exportResult) {
-            is ExportResult.Success -> {
-                exportSaver.save(result)
-                viewModel.clearExportResult()
-            }
-
-            is ExportResult.Error -> {
-                // TODO: Show snackbar with error message
-                viewModel.clearExportResult()
-            }
-
-            null -> {
-                /* no-op */
-            }
-        }
-    }
+    ExportResultEffect(exportResult, onSave = exportSaver::save, onConsume = viewModel::clearExportResult)
 
     DiscoverySummaryContent(
         session = session,
@@ -128,6 +116,31 @@ fun DiscoverySummaryScreen(
         onExport = viewModel::exportReport,
         onRerunAnalysis = viewModel::rerunAnalysis,
     )
+}
+
+@Composable
+internal fun ExportResultEffect(
+    exportResult: ExportResult?,
+    onSave: (ExportResult.Success) -> Unit,
+    onConsume: () -> Unit,
+) {
+    val showToast = rememberShowToastResource()
+    val currentOnSave by rememberUpdatedState(onSave)
+    val currentOnConsume by rememberUpdatedState(onConsume)
+    LaunchedEffect(exportResult) {
+        when (exportResult) {
+            null -> return@LaunchedEffect
+
+            is ExportResult.Success -> currentOnSave(exportResult)
+
+            is ExportResult.Error -> {
+                Logger.w { "Discovery report export failed: ${exportResult.message}" }
+                showToast(Res.string.discovery_export_failed)
+            }
+        }
+        // Last, because clearing the result restarts this effect and cancels whatever is still running in it.
+        currentOnConsume()
+    }
 }
 
 @Composable
