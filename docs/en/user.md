@@ -17,6 +17,8 @@ Documentation for using the Meshtastic Android, Desktop and web app.
 Keep the last 5–8 entries and archive older ones by removing them.
 -->
 
+**December 2026** — [Node Metrics](user/node-metrics) — Charts leave a gap where a node went quiet and shade severity bands, gas resistance is in kΩ, and every metrics screen exports all the readings it charts.
+
 **December 2026** — [Map & Waypoints](user/map-and-waypoints#3d-map-on-android-xr) — On an Android XR headset, tap a node on the terrain table for its card, set the table on a desk, and dock the map, a conversation or a node beside the app.
 
 **December 2026** — [Desktop App](user/desktop) — The map, a conversation or a node opens in its own window, and boards can be pinned on top of other apps.
@@ -30,8 +32,6 @@ Keep the last 5–8 entries and archive older ones by removing them.
 **December 2026** — [Getting Started](user/onboarding) — The app works on Google TV with only the remote.
 
 **December 2026** — [Nodes](user/nodes) — **Print label** also prints on a Niimbot B1, as a card on 50 mm wide labels 30 or 80 mm long, as a stick-on name tag on 70 mm ones, or on 50 mm round labels.
-
-**December 2026** — [Node Metrics](user/node-metrics) — VOC and NOx index readings from Sensirion sensors show as cards and chart series, and the AQI, VOC, NOx and IAQ tiles draw the value on a gradient bar.
 
 <!-- WHATS_NEW_END -->
 
