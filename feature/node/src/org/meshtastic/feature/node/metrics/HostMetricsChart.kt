@@ -42,6 +42,7 @@ import org.meshtastic.core.resources.load_1_min_description
 import org.meshtastic.core.resources.load_5_min
 import org.meshtastic.core.resources.load_5_min_description
 import org.meshtastic.core.ui.theme.GraphColors
+import org.meshtastic.proto.HostMetrics
 import org.meshtastic.proto.Telemetry
 
 /** Chart series colours for the four host metrics. */
@@ -99,27 +100,9 @@ internal data class HostMetricsChartData(
 }
 
 internal fun buildHostMetricsChartData(data: List<Telemetry>): HostMetricsChartData = HostMetricsChartData(
-    load1 =
-    data.mapNotNull { telemetry ->
-        telemetry.host_metrics
-            ?.load1
-            ?.takeIf { it > 0 }
-            ?.let { HostMetricsChartPoint(time = telemetry.time, value = it / 100.0) }
-    },
-    load5 =
-    data.mapNotNull { telemetry ->
-        telemetry.host_metrics
-            ?.load5
-            ?.takeIf { it > 0 }
-            ?.let { HostMetricsChartPoint(time = telemetry.time, value = it / 100.0) }
-    },
-    load15 =
-    data.mapNotNull { telemetry ->
-        telemetry.host_metrics
-            ?.load15
-            ?.takeIf { it > 0 }
-            ?.let { HostMetricsChartPoint(time = telemetry.time, value = it / 100.0) }
-    },
+    load1 = data.loadPoints { it.load1 },
+    load5 = data.loadPoints { it.load5 },
+    load15 = data.loadPoints { it.load15 },
     freeMemoryMb =
     data.mapNotNull { telemetry ->
         telemetry.host_metrics
@@ -252,3 +235,9 @@ internal fun HostMetricsChart(
         }
     }
 }
+
+/** Loads have no presence on the wire, so an idle host's 0 is a reading. */
+private fun List<Telemetry>.loadPoints(load: (HostMetrics) -> Int): List<HostMetricsChartPoint> =
+    mapNotNull { telemetry ->
+        telemetry.host_metrics?.let { HostMetricsChartPoint(time = telemetry.time, value = load(it) / 100.0) }
+    }

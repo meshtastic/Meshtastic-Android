@@ -139,7 +139,7 @@ fun telemetryReadingText(reading: TelemetryReading, state: TelemetryWidgetState.
         TelemetryReading.GasResistance ->
             tile(
                 Res.string.gas_resistance,
-                env?.gas_resistance.finite()?.let { "${NumberFormatter.format(it, 2)} MΩ" },
+                env?.gas_resistance.finite()?.let { "${NumberFormatter.format(it, 2)} kΩ" },
             )
 
         TelemetryReading.Iaq -> {

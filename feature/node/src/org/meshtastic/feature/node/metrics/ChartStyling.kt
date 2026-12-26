@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -266,19 +267,24 @@ object ChartStyling {
     fun createColoredMarkerValueFormatter(
         format: (value: Double, color: Color) -> String,
     ): DefaultCartesianMarker.ValueFormatter = DefaultCartesianMarker.ValueFormatter { _, targets ->
-        buildAnnotatedString {
-            targets.forEachIndexed { index, target ->
-                if (index > 0) append(", ")
-                if (target is LineCartesianLayerMarkerTarget) {
-                    target.points.forEachIndexed { pointIndex, point ->
-                        if (pointIndex > 0) append(", ")
-                        // Pass the opaque color to the format lambda so callers can match without alpha gymnastics.
-                        // Apply 0.8 alpha only on the rendered text for readability.
-                        val opaqueColor = point.color.copy(alpha = 1f)
-                        val text = format(point.entry.y, opaqueColor)
-                        withStyle(SpanStyle(color = opaqueColor.copy(alpha = .8f), fontWeight = FontWeight.Bold)) {
-                            append(text)
-                        }
+        coloredMarkerText(targets, format)
+    }
+
+    internal fun coloredMarkerText(
+        targets: List<CartesianMarker.Target>,
+        format: (value: Double, color: Color) -> String,
+    ): AnnotatedString = buildAnnotatedString {
+        targets.forEachIndexed { index, target ->
+            if (index > 0) append(", ")
+            if (target is LineCartesianLayerMarkerTarget) {
+                target.points.forEachIndexed { pointIndex, point ->
+                    if (pointIndex > 0) append(", ")
+                    // Pass the opaque color to the format lambda so callers can match without alpha gymnastics.
+                    // Apply 0.8 alpha only on the rendered text for readability.
+                    val opaqueColor = point.color.copy(alpha = 1f)
+                    val text = format(point.entry.y, opaqueColor)
+                    withStyle(SpanStyle(color = opaqueColor.copy(alpha = .8f), fontWeight = FontWeight.Bold)) {
+                        append(text)
                     }
                 }
             }

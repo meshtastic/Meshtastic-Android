@@ -501,19 +501,15 @@ class EnvironmentMetricsForGraphingTest {
 
     // ---- Gas resistance ----
 
-    // ---- Gas resistance (not currently graphed by environmentMetricsForGraphing) ----
-
     @Test
-    fun gasResistance_notPlottedByGraphingFunction() {
-        // Note: GAS_RESISTANCE is defined in the Environment enum but environmentMetricsForGraphing()
-        // does not have explicit handling for it. This test documents that current behavior.
+    fun gasResistance_isPlotted() {
         val metrics =
             listOf(
                 telemetry(env = EnvironmentMetrics.Builder().also { wb -> wb.gas_resistance = 100f }.build()),
-                telemetry(env = EnvironmentMetrics.Builder().also { wb -> wb.gas_resistance = 500f }.build()),
+                telemetry(env = EnvironmentMetrics.Builder().also { wb -> wb.gas_resistance = Float.NaN }.build()),
             )
         val result = EnvironmentMetricsState(metrics).environmentMetricsForGraphing()
 
-        assertFalse(result.shouldPlot[Environment.GAS_RESISTANCE.ordinal])
+        assertTrue(result.shouldPlot[Environment.GAS_RESISTANCE.ordinal])
     }
 }

@@ -126,15 +126,36 @@ fun MeshPacket.snrOrNull(): Float? = rx_snr
 fun MeshPacket.isDirectSignal(): Boolean =
     rxTimeOrNull() != null && hop_start == hop_limit && via_mqtt != true && isLora()
 
-/**
- * Returns true if this telemetry packet carries environment metrics worth listing: a temperature and humidity pair, or
- * a lightning reading. An AS3935 on its own reports only lightning, so it is admitted without the climate pair.
- */
+/** Whether this carries any reading the environment log shows. An absent one is null, NaN or [Int.MIN_VALUE]. */
 fun Telemetry.hasValidEnvironmentMetrics(): Boolean {
     val metrics = this.environment_metrics ?: return false
-    val hasClimate = metrics.relative_humidity != null && metrics.temperature?.isNaN() == false
-    val hasLightning = metrics.lightning_strike_count_1h != null || metrics.lightning_distance_km?.isNaN() == false
-    return hasClimate || hasLightning
+    val scalars =
+        with(metrics) {
+            listOf(
+                temperature,
+                relative_humidity,
+                barometric_pressure?.takeIf { it > 0 },
+                soil_temperature,
+                gas_resistance,
+                lux,
+                uv_lux,
+                voltage,
+                current,
+                radiation,
+                wind_speed,
+                wind_gust,
+                wind_lull,
+                rainfall_1h,
+                rainfall_24h,
+                lightning_distance_km,
+            )
+        }
+    val counts = listOf(metrics.soil_moisture, metrics.iaq, metrics.lightning_strike_count_1h)
+    return scalars.any { it?.isNaN() == false } ||
+        counts.any { it != null && it != Int.MIN_VALUE } ||
+        (0 until TELEMETRY_CHANNEL_COUNT).any {
+            metrics.oneWireTemperature(it)?.isNaN() == false || metrics.adcVoltage(it)?.isNaN() == false
+        }
 }
 
 /**

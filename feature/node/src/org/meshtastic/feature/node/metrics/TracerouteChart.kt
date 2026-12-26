@@ -250,6 +250,13 @@ private fun responsePoint(
     )
 }
 
+/** [color] is a line's color made opaque, as [ChartStyling.createColoredMarkerValueFormatter] passes it. */
+internal fun tracerouteMarkerText(value: Double, color: Color): String = when (color) {
+    TracerouteMetric.FORWARD_HOPS.color.copy(alpha = 1f) -> formatString("Fwd: %.0f hops", value)
+    TracerouteMetric.RETURN_HOPS.color.copy(alpha = 1f) -> formatString("Ret: %.0f hops", value)
+    else -> formatString("RTT: %.1f s", value)
+}
+
 /**
  * Vico chart composable that renders forward hops, return hops, and round-trip duration as separate line series with
  * dual Y-axes: hops on the start axis (fixed min 0) and RTT seconds on the end axis.
@@ -305,14 +312,7 @@ internal fun TracerouteMetricsChart(
 
         val marker =
             ChartStyling.rememberMarker(
-                valueFormatter =
-                ChartStyling.createColoredMarkerValueFormatter { value, color ->
-                    when (color) {
-                        forwardColor -> formatString("Fwd: %.0f hops", value)
-                        returnColor -> formatString("Ret: %.0f hops", value)
-                        else -> formatString("RTT: %.1f s", value)
-                    }
-                },
+                valueFormatter = ChartStyling.createColoredMarkerValueFormatter(::tracerouteMarkerText),
             )
 
         val forwardLayer =

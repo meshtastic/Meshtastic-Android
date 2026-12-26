@@ -53,6 +53,7 @@ import org.meshtastic.core.model.util.UnitConversions
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.adc_voltage
 import org.meshtastic.core.resources.baro_pressure
+import org.meshtastic.core.resources.gas_resistance
 import org.meshtastic.core.resources.humidity
 import org.meshtastic.core.resources.iaq
 import org.meshtastic.core.resources.lux
@@ -84,6 +85,12 @@ private val LEGEND_DATA_1 =
 private val LEGEND_DATA_2 =
     listOf(
         LegendData(nameRes = Res.string.iaq, color = Environment.IAQ.color, isLine = true, metricKey = Environment.IAQ),
+        LegendData(
+            nameRes = Res.string.gas_resistance,
+            color = Environment.GAS_RESISTANCE.color,
+            isLine = true,
+            metricKey = Environment.GAS_RESISTANCE,
+        ),
         LegendData(
             nameRes = Res.string.baro_pressure,
             color = Environment.BAROMETRIC_PRESSURE.color,
@@ -185,7 +192,8 @@ internal fun unitSuffix(metric: Environment, isFahrenheit: Boolean, isImperial: 
 
     metric == Environment.RADIATION -> " µR/h"
 
-    metric == Environment.GAS_RESISTANCE -> " MΩ"
+    // Firmware sends the sensor's ohms / 1000; the proto comment's "MOhm" is wrong.
+    metric == Environment.GAS_RESISTANCE -> " kΩ"
 
     // Taken from the same source the cards format with, so an axis and its readings cannot drift apart.
     metric == Environment.WIND_SPEED ->
@@ -231,11 +239,14 @@ fun EnvironmentMetricsChart(
                 graphData.shouldPlot[(it.metricKey as? Environment)?.ordinal ?: 0]
             }
 
-        // Every series shows unless the user hid it; tracked by key, not index, so a choice survives legend changes.
+        // Gas resistance starts off beside IAQ, which is derived from it; every other series starts on. Tracked by key,
+        // not index, so a choice survives legend changes.
         val legendMetrics = allLegendData.mapNotNull { it.metricKey as? Environment }
         val hiddenMetrics =
             remember(legendMetrics, seriesChoices) {
-                legendMetrics.toSet() - shownSeries(legendMetrics, legendMetrics.toSet(), seriesChoices) { it.name }
+                val all = legendMetrics.toSet()
+                val defaults = if (Environment.IAQ in all) all - Environment.GAS_RESISTANCE else all
+                all - shownSeries(legendMetrics, defaults, seriesChoices) { it.name }
             }
         val hiddenIndices =
             remember(hiddenMetrics, allLegendData) {
