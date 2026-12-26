@@ -21,8 +21,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -57,6 +60,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.zacsweers.metrox.viewmodel.metroViewModel
@@ -308,13 +312,15 @@ private fun LabelLengthPicker(model: NiimbotModel, lengthMm: Int, onSelect: (Int
         }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle(Res.string.label_print_length)
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+        // A B1's four lengths wrap the round one's name on a phone, so every segment takes the tallest one's height.
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
             lengths.forEachIndexed { index, length ->
                 SegmentedButton(
+                    modifier = Modifier.fillMaxHeight(),
                     label = {
                         val round = model == NiimbotModel.B1 && length == ROUND_LABEL_MM
                         val name = if (round) Res.string.label_print_length_round else Res.string.label_print_length_mm
-                        Text(text = stringResource(name, length))
+                        Text(text = stringResource(name, length), textAlign = TextAlign.Center)
                     },
                     onClick = { onSelect(length) },
                     selected = lengthMm == length,
