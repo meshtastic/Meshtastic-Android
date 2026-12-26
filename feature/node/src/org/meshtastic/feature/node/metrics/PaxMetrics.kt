@@ -106,9 +106,9 @@ private fun PaxMetricsChart(
         LaunchedEffect(totalSeries, bleSeries, wifiSeries) {
             modelProducer.runTransaction {
                 lineModel {
-                    series(x = bleSeries.map { it.first }, y = bleSeries.map { it.second })
-                    series(x = wifiSeries.map { it.first }, y = wifiSeries.map { it.second })
-                    series(x = totalSeries.map { it.first }, y = totalSeries.map { it.second })
+                    gapSeries(bleSeries, { it.first }, line = 0) { it.second }
+                    gapSeries(wifiSeries, { it.first }, line = 1) { it.second }
+                    gapSeries(totalSeries, { it.first }, line = 2) { it.second }
                 }
             }
         }
@@ -138,7 +138,7 @@ private fun PaxMetricsChart(
             listOf(
                 rememberLineCartesianLayer(
                     lineProvider =
-                    LineCartesianLayer.LineProvider.series(
+                    gapLineProvider(
                         ChartStyling.createGradientLine(
                             lineColor = bleColor,
                             interpolator = LineCartesianLayer.Interpolator.Sharp,

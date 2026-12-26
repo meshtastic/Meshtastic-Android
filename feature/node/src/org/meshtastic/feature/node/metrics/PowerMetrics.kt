@@ -55,7 +55,6 @@ import com.patrykandpatrick.vico.compose.cartesian.VicoScrollState
 import com.patrykandpatrick.vico.compose.cartesian.axis.Axis
 import com.patrykandpatrick.vico.compose.cartesian.axis.VerticalAxis
 import com.patrykandpatrick.vico.compose.cartesian.data.lineModel
-import com.patrykandpatrick.vico.compose.cartesian.layer.LineCartesianLayer
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.DateFormatter
@@ -324,18 +323,12 @@ private fun PowerMetricsChart(
             modelProducer.runTransaction {
                 if (currentData.isNotEmpty()) {
                     lineModel {
-                        splitAtGaps(currentData) { it.time }
-                            .forEach { run ->
-                                series(x = run.map { it.time }, y = run.map { retrieveCurrent(selectedChannel, it) })
-                            }
+                        gapSeries(currentData, { it.time }) { retrieveCurrent(selectedChannel, it) }
                     }
                 }
                 if (voltageData.isNotEmpty()) {
                     lineModel {
-                        splitAtGaps(voltageData) { it.time }
-                            .forEach { run ->
-                                series(x = run.map { it.time }, y = run.map { retrieveVoltage(selectedChannel, it) })
-                            }
+                        gapSeries(voltageData, { it.time }) { retrieveVoltage(selectedChannel, it) }
                     }
                 }
             }
@@ -344,14 +337,14 @@ private fun PowerMetricsChart(
         val currentLayer =
             rememberConditionalLayer(
                 hasData = currentData.isNotEmpty(),
-                lineProvider = LineCartesianLayer.LineProvider.series(ChartStyling.createBoldLine(currentColor)),
+                lineProvider = gapLineProvider(ChartStyling.createBoldLine(currentColor)),
                 verticalAxisPosition = Axis.Position.Vertical.Start,
             )
 
         val voltageLayer =
             rememberConditionalLayer(
                 hasData = voltageData.isNotEmpty(),
-                lineProvider = LineCartesianLayer.LineProvider.series(ChartStyling.createGradientLine(voltageColor)),
+                lineProvider = gapLineProvider(ChartStyling.createGradientLine(voltageColor)),
                 verticalAxisPosition = Axis.Position.Vertical.End,
             )
 

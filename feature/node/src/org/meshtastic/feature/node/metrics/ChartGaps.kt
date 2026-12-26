@@ -16,6 +16,9 @@
  */
 package org.meshtastic.feature.node.metrics
 
+import com.patrykandpatrick.vico.compose.cartesian.data.LineCartesianLayerModel
+import com.patrykandpatrick.vico.compose.cartesian.layer.LineCartesianLayer
+import com.patrykandpatrick.vico.compose.common.data.ExtraStore
 import kotlin.time.Duration.Companion.minutes
 
 private const val GAP_MEDIAN_MULTIPLIER = 3
@@ -40,4 +43,41 @@ internal fun <T> splitAtGaps(items: List<T>, timeSeconds: (T) -> Int): List<List
         if (deltas[index] > threshold) runs.add(mutableListOf(next)) else runs.last().add(next)
     }
     return runs
+}
+
+/**
+ * The key of one run of a line cut at outages. [line] is its index in the layer; [isLone] marks a run of one reading.
+ */
+internal data class GapRun(val line: Int, val run: Int, val isLone: Boolean)
+
+/** Adds [items] as line number [line] of the layer, cut at outages. Draw the layer with [gapLineProvider]. */
+internal fun <T> LineCartesianLayerModel.BuilderScope.gapSeries(
+    items: List<T>,
+    timeSeconds: (T) -> Int,
+    line: Int = 0,
+    value: (T) -> Number,
+) {
+    splitAtGaps(items.sortedBy(timeSeconds), timeSeconds).forEachIndexed { run, readings ->
+        series(x = readings.map(timeSeconds), y = readings.map(value), key = GapRun(line, run, readings.size == 1))
+    }
+}
+
+/** Styles every run a [gapSeries] added with the line it belongs to. */
+internal fun gapLineProvider(vararg lines: LineCartesianLayer.Line): LineCartesianLayer.LineProvider =
+    GapLineProvider(lines.toList())
+
+private data class GapLineProvider(val lines: List<LineCartesianLayer.Line>) : LineCartesianLayer.LineProvider {
+    // The model updates after the layers do, so for a frame a layer can be asked about another layer's series.
+    override fun getLine(seriesKey: Any, seriesIndex: Int, extraStore: ExtraStore): LineCartesianLayer.Line =
+        lines.getOrNull((seriesKey as? GapRun)?.line ?: 0) ?: lines.first()
+}
+
+/** Draws [dot] on a reading with an outage on both sides, which no line reaches. */
+internal data class LoneReadingPointProvider(val dot: LineCartesianLayer.Point) : LineCartesianLayer.PointProvider {
+    override fun getPoint(entry: LineCartesianLayerModel.Entry, extraStore: ExtraStore): LineCartesianLayer.Point? =
+        dot.takeIf {
+            (entry.seriesKey as? GapRun)?.isLone == true
+        }
+
+    override fun getLargestPoint(extraStore: ExtraStore): LineCartesianLayer.Point = dot
 }

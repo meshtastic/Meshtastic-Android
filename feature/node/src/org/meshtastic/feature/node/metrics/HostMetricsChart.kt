@@ -28,7 +28,6 @@ import com.patrykandpatrick.vico.compose.cartesian.axis.Axis
 import com.patrykandpatrick.vico.compose.cartesian.axis.VerticalAxis
 import com.patrykandpatrick.vico.compose.cartesian.data.CartesianLayerRangeProvider
 import com.patrykandpatrick.vico.compose.cartesian.data.lineModel
-import com.patrykandpatrick.vico.compose.cartesian.layer.LineCartesianLayer
 import org.meshtastic.core.common.util.BYTES_PER_MEGABYTE
 import org.meshtastic.core.common.util.formatMegabytes
 import org.meshtastic.core.common.util.formatString
@@ -144,19 +143,13 @@ internal fun HostMetricsChart(
             modelProducer.runTransaction {
                 if (chartData.hasLoad) {
                     lineModel {
-                        if (load1Data.isNotEmpty()) {
-                            series(x = load1Data.map { it.time }, y = load1Data.map { it.value })
-                        }
-                        if (load5Data.isNotEmpty()) {
-                            series(x = load5Data.map { it.time }, y = load5Data.map { it.value })
-                        }
-                        if (load15Data.isNotEmpty()) {
-                            series(x = load15Data.map { it.time }, y = load15Data.map { it.value })
-                        }
+                        gapSeries(load1Data, { it.time }, line = 0) { it.value }
+                        gapSeries(load5Data, { it.time }, line = 1) { it.value }
+                        gapSeries(load15Data, { it.time }, line = 2) { it.value }
                     }
                 }
                 if (memData.isNotEmpty()) {
-                    lineModel { series(x = memData.map { it.time }, y = memData.map { it.value }) }
+                    lineModel { gapSeries(memData, { it.time }) { it.value } }
                 }
             }
         }
@@ -180,15 +173,15 @@ internal fun HostMetricsChart(
             )
 
         val hasLoad = chartData.hasLoad
-        val load1Style = if (load1Data.isNotEmpty()) ChartStyling.createStyledLine(load1Color) else null
-        val load5Style = if (load5Data.isNotEmpty()) ChartStyling.createDashedLine(load5Color) else null
-        val load15Style = if (load15Data.isNotEmpty()) ChartStyling.createSubtleLine(load15Color) else null
-        val loadStyles = listOfNotNull(load1Style, load5Style, load15Style)
-
         val loadLayer =
             rememberConditionalLayer(
                 hasData = hasLoad,
-                lineProvider = LineCartesianLayer.LineProvider.series(loadStyles),
+                lineProvider =
+                gapLineProvider(
+                    ChartStyling.createStyledLine(load1Color),
+                    ChartStyling.createDashedLine(load5Color),
+                    ChartStyling.createSubtleLine(load15Color),
+                ),
                 verticalAxisPosition = Axis.Position.Vertical.Start,
                 rangeProvider = CartesianLayerRangeProvider.fixed(minY = 0.0),
             )
@@ -196,7 +189,7 @@ internal fun HostMetricsChart(
         val memLayer =
             rememberConditionalLayer(
                 hasData = memData.isNotEmpty(),
-                lineProvider = LineCartesianLayer.LineProvider.series(ChartStyling.createGradientLine(memColor)),
+                lineProvider = gapLineProvider(ChartStyling.createGradientLine(memColor)),
                 verticalAxisPosition = Axis.Position.Vertical.End,
                 rangeProvider = CartesianLayerRangeProvider.fixed(minY = 0.0),
             )
