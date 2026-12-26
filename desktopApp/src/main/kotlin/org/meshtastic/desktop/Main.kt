@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.key.Key
@@ -153,51 +154,54 @@ internal fun svgPainterResource(path: String, density: Density): Painter = remem
 
 @OptIn(ExperimentalCoilApi::class)
 fun main(args: Array<String>) {
-    // Resolving the data directory first restricts the default location before any store writes into it.
-    desktopDataDir()
-    installQuitHandler()
-    val forcedWindowSize = if (DesktopBuildConfig.IS_DEBUG) windowSizeArg(args) else null
-    // exitProcessOnExit = false is what makes the shutdown block below reachable at all: with the default (true),
-    // application() calls System.exit(0) itself as soon as the Compose loop ends, and control never returns here.
-    // Do not "simplify" this back to a bare application {} — that silently disables every teardown that follows.
-    //
-    // MapLibre is not configured here: InstallMapRuntime does it before the first map.
-    application(exitProcessOnExit = false) {
-        val appGraph = remember {
-            installDesktopLogging(isDebug = DesktopBuildConfig.IS_DEBUG)
-            RoomPoolTimeoutLog.install()
-            Logger.i { "Meshtastic Desktop — Starting" }
-            createGraph<DesktopAppGraph>().also { AppGraphHolder.graph = it }
-        }
-        val accessors = remember {
-            graphAccessor<DesktopAppAccessors>().also { graph ->
-                if (DesktopBuildConfig.IS_DEBUG) {
-                    if (SKIP_CONNECT_CONFIRM_ARG in args) graph.launchOptions.skipDeepLinkConfirmation = true
-                    if (SKIP_ONBOARDING_ARG in args) graph.launchOptions.skipOnboarding = true
+    runWithStartupLog { startupLog ->
+        installQuitHandler()
+        val forcedWindowSize = if (DesktopBuildConfig.IS_DEBUG) windowSizeArg(args) else null
+        // exitProcessOnExit = false is what makes the shutdown block below reachable at all: with the default (true),
+        // application() calls System.exit(0) itself as soon as the Compose loop ends, and control never returns here.
+        // Do not "simplify" this back to a bare application {} — that silently disables every teardown that follows.
+        //
+        // MapLibre is not configured here: InstallMapRuntime does it before the first map.
+        application(exitProcessOnExit = false) {
+            val appGraph = remember {
+                installDesktopLogging(isDebug = DesktopBuildConfig.IS_DEBUG)
+                RoomPoolTimeoutLog.install()
+                Logger.i { "Meshtastic Desktop — Starting" }
+                createGraph<DesktopAppGraph>().also {
+                    AppGraphHolder.graph = it
+                    startupLog.step("services created")
+                }
+            }
+            val accessors = remember {
+                graphAccessor<DesktopAppAccessors>().also { graph ->
+                    if (DesktopBuildConfig.IS_DEBUG) {
+                        if (SKIP_CONNECT_CONFIRM_ARG in args) graph.launchOptions.skipDeepLinkConfirmation = true
+                        if (SKIP_ONBOARDING_ARG in args) graph.launchOptions.skipOnboarding = true
+                    }
+                }
+            }
+            LaunchedEffect(Unit) { publishExitApplication(::exitApplication) }
+
+            // Windows each own a ViewModelStore; app-wide ViewModels outlive them, so they get a root store cleared
+            // when application() leaves the composition.
+            val appViewModelStoreOwner = remember { AppViewModelStoreOwner() }
+            DisposableEffect(appViewModelStoreOwner) { onDispose(appViewModelStoreOwner::clear) }
+            CompositionLocalProvider(LocalViewModelStoreOwner provides appViewModelStoreOwner) {
+                MeshtasticDiRoot(appGraph.metroViewModelFactory) {
+                    DesktopShell(args, forcedWindowSize, accessors, startupLog)
                 }
             }
         }
-        LaunchedEffect(Unit) { publishExitApplication(::exitApplication) }
 
-        // Windows each own a ViewModelStore; app-wide ViewModels outlive them, so they get a root store cleared
-        // when application() leaves the composition.
-        val appViewModelStoreOwner = remember { AppViewModelStoreOwner() }
-        DisposableEffect(appViewModelStoreOwner) { onDispose(appViewModelStoreOwner::clear) }
-        CompositionLocalProvider(LocalViewModelStoreOwner provides appViewModelStoreOwner) {
-            MeshtasticDiRoot(appGraph.metroViewModelFactory) {
-                DesktopShell(args, forcedWindowSize, accessors)
-            }
-        }
+        // Runs on the main thread with the UI already gone. The native sender must be closed before the graph is
+        // released, because it owns libnotify's process-wide handle on Linux. Both guarded: a teardown failure must not
+        // turn a clean quit into a non-zero exit.
+        runCatching { (graphAccessor<DesktopAppAccessors>().nativeNotificationSender as? AutoCloseable)?.close() }
+            .onFailure { Logger.w(it) { "Closing the native notification sender failed during shutdown" } }
+        runCatching { AppGraphHolder.graph = null }
+            .onFailure { Logger.w(it) { "Releasing the app graph failed during shutdown" } }
+        Logger.i { "Meshtastic Desktop — Stopped" }
     }
-
-    // Runs on the main thread with the UI already gone. The native sender must be closed before the graph is released,
-    // because it owns libnotify's process-wide handle on Linux. Both guarded: a teardown failure must not turn a
-    // clean quit into a non-zero exit.
-    runCatching { (graphAccessor<DesktopAppAccessors>().nativeNotificationSender as? AutoCloseable)?.close() }
-        .onFailure { Logger.w(it) { "Closing the native notification sender failed during shutdown" } }
-    runCatching { AppGraphHolder.graph = null }
-        .onFailure { Logger.w(it) { "Releasing the app graph failed during shutdown" } }
-    Logger.i { "Meshtastic Desktop — Stopped" }
 
     // Restores the exit application() no longer performs. Not optional: lingering non-daemon threads (coroutine
     // dispatchers, ktor pools, AWT stragglers) would otherwise keep the JVM alive after the last window closes,
@@ -229,6 +233,7 @@ private fun ApplicationScope.DesktopShell(
     args: Array<String>,
     forcedWindowSize: DpSize?,
     accessors: DesktopAppAccessors,
+    startupLog: StartupLog,
     uiViewModel: UIViewModel = metroViewModel(),
 ) {
     val themePref by uiViewModel.theme.collectAsState()
@@ -249,6 +254,7 @@ private fun ApplicationScope.DesktopShell(
         startAddress = { uiViewModel.currentDeviceAddressFlow.value },
         forcedWindowSize = forcedWindowSize,
         accessors = accessors,
+        startupLog = startupLog,
     )
 }
 
@@ -302,11 +308,12 @@ private fun ApplicationScope.ThemeAndLocaleProvider(
     startAddress: () -> String?,
     forcedWindowSize: DpSize?,
     accessors: DesktopAppAccessors,
+    startupLog: StartupLog,
 ) {
     val systemLocale = remember { Locale.getDefault() }
     Locale.setDefault(resolveLocale(localePref, systemLocale))
 
-    MeshtasticDesktopApp(theme, intro, startAddress, forcedWindowSize, accessors)
+    MeshtasticDesktopApp(theme, intro, startAddress, forcedWindowSize, accessors, startupLog)
 }
 
 // ----- Application chrome (tray, window, navigation) -----
@@ -320,6 +327,7 @@ private fun ApplicationScope.MeshtasticDesktopApp(
     startAddress: () -> String?,
     forcedWindowSize: DpSize?,
     accessors: DesktopAppAccessors,
+    startupLog: StartupLog,
 ) {
     var isAppVisible by remember { mutableStateOf(true) }
     var isWindowReady by remember { mutableStateOf(false) }
@@ -367,6 +375,7 @@ private fun ApplicationScope.MeshtasticDesktopApp(
             windowState,
             visible = isAppVisible,
             accessors = accessors,
+            startupLog = startupLog,
             onPinBoard = sideWindows::pin,
         ) {
             // Minimize to the tray on close — but only where the tray icon can actually be clicked
@@ -446,10 +455,12 @@ private fun ApplicationScope.MeshtasticWindow(
     windowState: WindowState,
     visible: Boolean,
     accessors: DesktopAppAccessors,
+    startupLog: StartupLog,
     onPinBoard: (BoardKind) -> Unit,
     onCloseRequest: () -> Unit,
 ) {
     val multiBackstack = rememberMultiBackstack(startDestination(startAddress()))
+    remember { startupLog.step("opening the window") }
 
     Window(
         onCloseRequest = onCloseRequest,
@@ -459,6 +470,12 @@ private fun ApplicationScope.MeshtasticWindow(
         visible = visible,
         onPreviewKeyEvent = { event -> handleKeyboardShortcut(event, multiBackstack, ::exitApplication) },
     ) {
+        LaunchedEffect(Unit) {
+            startupLog.step("window open, renderer ${window.renderApi}")
+            // The graphics driver is first used by a drawn frame: the second callback means one has been.
+            repeat(2) { withFrameNanos {} }
+            startupLog.step("window drawn, renderer ${window.renderApi}")
+        }
         WindowMenu(onPin = onPinBoard)
         MeshtasticWindowContent(theme, accessors) {
             DesktopMainScreen(multiBackstack, intro.completed, intro.onCompleted)
