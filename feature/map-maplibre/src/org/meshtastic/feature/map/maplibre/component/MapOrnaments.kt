@@ -89,7 +89,8 @@ internal fun meshMapOrnaments(extraCredits: List<String>): MaplibreOverlay = Map
         BasicDisappearingScaleBar(
             metersPerDp = { mapState.viewport?.metersPerDpAtCenter() ?: 0.0 },
             zoom = { mapState.cameraPosition.zoom },
-            modifier = Modifier.align(Alignment.TopStart),
+            // The toolbar spans the top edge on a phone, so the bar goes above the logo, as on the Google map.
+            modifier = Modifier.align(Alignment.BottomStart).padding(bottom = SCALE_BAR_BOTTOM_INSET),
         )
         if (extraCredits.isNotEmpty()) {
             // Ours rather than the library's button, which draws nothing when the style itself credits nobody, as a
@@ -130,6 +131,9 @@ internal val CollapsedAttributionOrnaments: MaplibreOverlay = MaplibreOverlay {
         CreditButton(Modifier.align(Alignment.BottomEnd))
     }
 }
+
+/** Lifts the scale bar over the 23dp MapLibre logo in the same corner. */
+private val SCALE_BAR_BOTTOM_INSET = 32.dp
 
 /**
  * How much of the map's width the expanded credit may take, the rest going to the toggle. Under half, so the strip
