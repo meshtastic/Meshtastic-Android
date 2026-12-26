@@ -24,6 +24,7 @@ import kotlinx.datetime.format.char
 import kotlinx.datetime.toLocalDateTime
 import okio.BufferedSink
 import org.meshtastic.core.common.util.nowMillis
+import org.meshtastic.core.common.util.safeCatching
 import kotlin.time.Instant.Companion.fromEpochMilliseconds
 
 // Credential-bearing proto fields, matched as a suffix of the rendered field name (`psk` also covers `wifi_psk`).
@@ -117,15 +118,21 @@ internal const val EXPORT_CUT_SHORT = "\n--- Export stopped early: older entries
 
 /**
  * Writes [logs] to this sink as they arrive, each rendered by [formatLogsTo]. If [logs] fails or the export is
- * canceled, the file keeps what was written and ends with [EXPORT_CUT_SHORT].
+ * canceled, the file keeps what was written and ends with [EXPORT_CUT_SHORT]. Fails when [logs] is empty.
  */
 internal suspend fun BufferedSink.writeLogs(logs: Flow<DebugViewModel.UiMeshLog>) {
+    var written = 0
     var finished = false
     try {
-        logs.collect { log -> writeUtf8(buildString { formatLogsTo(this, listOf(log)) }) }
+        logs.collect { log ->
+            writeUtf8(buildString { formatLogsTo(this, listOf(log)) })
+            written++
+        }
+        check(written > 0) { "The logs were deleted before they could be exported" }
         finished = true
     } finally {
-        if (!finished) writeUtf8(EXPORT_CUT_SHORT)
+        // A sink that already failed fails here too, and must not replace the first error.
+        if (!finished) safeCatching { writeUtf8(EXPORT_CUT_SHORT) }
     }
 }
 
