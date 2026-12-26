@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import okio.BufferedSink
 import okio.ByteString.Companion.decodeBase64
 import org.jetbrains.compose.resources.StringResource
 import org.meshtastic.core.common.util.CommonUri
@@ -76,6 +77,8 @@ import org.meshtastic.core.repository.TracerouteResponseProvider
 import org.meshtastic.core.repository.TracerouteSnapshotRepository
 import org.meshtastic.core.repository.UiPrefs
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.metrics_export_failed
+import org.meshtastic.core.resources.metrics_export_failed_detail
 import org.meshtastic.core.resources.okay
 import org.meshtastic.core.resources.traceroute
 import org.meshtastic.core.resources.view_on_map
@@ -427,14 +430,22 @@ open class MetricsViewModel(
         epochSeconds: (T) -> Long,
         rowMapper: (T) -> String,
     ) {
-        safeLaunch(context = dispatchers.io, tag = "exportCsv") {
-            fileService.write(uri) { sink ->
-                sink.writeUtf8(header)
-                rows.forEach { item ->
-                    val dt =
-                        Instant.fromEpochSeconds(epochSeconds(item)).toLocalDateTime(TimeZone.currentSystemDefault())
-                    sink.writeUtf8("${csvRow(dt.date, dt.time)},${rowMapper(item)}\n")
-                }
+        export(uri, tag = "exportCsv") { sink ->
+            sink.writeUtf8(header)
+            rows.forEach { item ->
+                val dt = Instant.fromEpochSeconds(epochSeconds(item)).toLocalDateTime(TimeZone.currentSystemDefault())
+                sink.writeUtf8("${csvRow(dt.date, dt.time)},${rowMapper(item)}\n")
+            }
+        }
+    }
+
+    private fun export(uri: CommonUri, tag: String, write: suspend (BufferedSink) -> Unit) {
+        safeLaunch(context = dispatchers.io, tag = tag) {
+            if (!fileService.write(uri, write)) {
+                alertManager.showAlert(
+                    titleRes = Res.string.metrics_export_failed,
+                    messageRes = Res.string.metrics_export_failed_detail,
+                )
             }
         }
     }
@@ -450,9 +461,7 @@ open class MetricsViewModel(
     }
 
     fun savePositionGpx(uri: CommonUri, data: List<org.meshtastic.proto.Position>, trackName: String) {
-        safeLaunch(context = dispatchers.io, tag = "exportGpx") {
-            fileService.write(uri) { sink -> sink.writeUtf8(buildGpx(data, trackName)) }
-        }
+        export(uri, tag = "exportGpx") { sink -> sink.writeUtf8(buildGpx(data, trackName)) }
     }
 
     fun saveLocalStatsCSV(uri: CommonUri, data: List<Telemetry>) {

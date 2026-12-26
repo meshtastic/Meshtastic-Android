@@ -26,9 +26,12 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import org.jetbrains.compose.resources.StringResource
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.MeshLog
+import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.metrics_export_failed
 import org.meshtastic.core.testing.node.FakeNodeRepository
 import org.meshtastic.core.testing.node.FakeTracerouteSnapshotRepository
 import org.meshtastic.core.testing.packet.FakeMeshLogRepository
@@ -85,7 +88,7 @@ class MetricsViewModelTest {
         viewModel = createViewModel()
     }
 
-    private fun createViewModel(destNum: Int = 1234) = MetricsViewModel(
+    private fun createViewModel(destNum: Int = 1234, files: FakeFileService = fileService) = MetricsViewModel(
         destNum = destNum,
         dispatchers = dispatchers,
         meshLogRepository = meshLogRepository,
@@ -95,7 +98,7 @@ class MetricsViewModelTest {
         nodeRequestActions = nodeRequestActions,
         alertManager = alertManager,
         getNodeDetailsUseCase = getNodeDetailsUseCase,
-        fileService = fileService,
+        fileService = files,
         uiPrefs = FakeUiPrefs(),
     )
 
@@ -572,6 +575,29 @@ class MetricsViewModelTest {
         viewModel.save(uri)
         testDispatcher.scheduler.runCurrent()
         return fileService.readText(uri).trimEnd('\n').lines()
+    }
+
+    @Test
+    fun `an export that could not be written is reported`() = runTest(testDispatcher) {
+        val failing = createViewModel(files = FakeFileService(writeSucceeds = false))
+        val uri = CommonUri.parse("content://test")
+
+        val reported =
+            listOf<MetricsViewModel.() -> Unit>(
+                { savePositionCSV(uri, emptyList()) },
+                { savePositionGpx(uri, emptyList(), "track") },
+            )
+                .map { export ->
+                    alertManager.dismissAlert()
+                    failing.export()
+                    runCurrent()
+                    alertManager.currentAlert.value?.titleRes
+                }
+
+        assertEquals(
+            listOf<StringResource?>(Res.string.metrics_export_failed, Res.string.metrics_export_failed),
+            reported,
+        )
     }
 
     /** The log repository hands the export these sentinels for readings the node never sent. */

@@ -1534,6 +1534,8 @@ message_status_unknown
 message_translated_label
 messages
 metric_channel_label
+metrics_export_failed
+metrics_export_failed_detail
 micrograms_per_cubic_meter
 min
 ### MIRROR ###
