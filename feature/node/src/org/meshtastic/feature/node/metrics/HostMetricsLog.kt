@@ -67,6 +67,7 @@ import org.meshtastic.core.resources.load_indexed
 import org.meshtastic.core.resources.uptime
 import org.meshtastic.core.resources.user_string
 import org.meshtastic.core.ui.theme.GraphColors
+import org.meshtastic.core.ui.util.rememberSaveFileLauncher
 import org.meshtastic.proto.Telemetry
 
 /**
@@ -83,6 +84,7 @@ fun HostMetricsLogScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Unit, 
     val threshold = timeFrame.timeThreshold()
     val filteredData =
         remember(state.hostMetrics, threshold) { state.hostMetrics.filter { it.time.toLong() >= threshold } }
+    val exportLauncher = rememberSaveFileLauncher { uri -> viewModel.saveHostMetricsCSV(uri, filteredData) }
 
     BaseMetricScreen(
         modifier = modifier,
@@ -94,6 +96,7 @@ fun HostMetricsLogScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Unit, 
         timeProvider = { it.time.toDouble() },
         infoData = HOST_METRICS_INFO_DATA,
         onRequestTelemetry = { viewModel.requestTelemetry(TelemetryType.HOST) },
+        onExportCsv = { exportLauncher("host_metrics.csv", "text/csv") },
         controlPart = {
             TimeFrameSelector(
                 selectedTimeFrame = timeFrame,
@@ -214,7 +217,7 @@ internal fun HostMetricsCardContent(time: String, hostMetrics: org.meshtastic.pr
 /** Loads arrive in 1/100ths. */
 private const val LOAD_SCALE = 100f
 
-/** A load average row. Hosts don't report how many cores they have, so the bar is full at one core's worth, 1.00. */
+/** A load average row. Hosts don't report how many cores they have, so the bar is full at 1.00 on any of them. */
 @Composable
 private fun LoadRow(label: String, value: Int, color: androidx.compose.ui.graphics.Color) {
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {

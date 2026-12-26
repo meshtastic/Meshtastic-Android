@@ -62,6 +62,7 @@ import org.meshtastic.core.model.fixOrNull
 import org.meshtastic.core.model.noiseFloorOrNull
 import org.meshtastic.core.model.util.GeoConstants
 import org.meshtastic.core.model.util.TELEMETRY_CHANNEL_COUNT
+import org.meshtastic.core.model.util.TimeConstants.MS_PER_SEC
 import org.meshtastic.core.model.util.UnitConversions
 import org.meshtastic.core.model.util.adcVoltage
 import org.meshtastic.core.model.util.oneWireTemperature
@@ -505,29 +506,40 @@ open class MetricsViewModel(
             "\"date\",\"time\",\"temperature\",\"relativeHumidity\",\"barometricPressure\"," +
                 "\"gasResistance\",\"iaq\",\"windSpeed\",\"windDirection\",\"soilTemperature\"," +
                 "\"soilMoisture\",$oneWireHeaders,$adcHeaders," +
-                "\"lightningStrikeCount1h\",\"lightningDistanceKm\"\n",
+                "\"lightningStrikeCount1h\",\"lightningDistanceKm\",\"lux\",\"uvLux\",\"radiation\"," +
+                "\"voltage\",\"current\",\"windGust\",\"windLull\",\"rainfall1h\",\"rainfall24h\"\n",
             rows = data,
             epochSeconds = { it.time.toLong() },
         ) { t ->
             val em = t.environment_metrics
-            // An absent channel exports as an empty field, keeping it distinguishable from a measured 0°C / 0 V.
+            // An absent reading exports as an empty field, keeping it distinguishable from a measured 0. The log
+            // repository marks most absent readings with NaN or Int.MIN_VALUE.
             val oneWireValues =
-                (0 until TELEMETRY_CHANNEL_COUNT).map { i -> em?.oneWireTemperature(i)?.takeIf { !it.isNaN() } }
-            val adcValues = (0 until TELEMETRY_CHANNEL_COUNT).map { i -> em?.adcVoltage(i)?.takeIf { !it.isNaN() } }
+                (0 until TELEMETRY_CHANNEL_COUNT).map { i -> em?.oneWireTemperature(i).unlessSentinel() }
+            val adcValues = (0 until TELEMETRY_CHANNEL_COUNT).map { i -> em?.adcVoltage(i).unlessSentinel() }
             csvRow(
-                em?.temperature,
-                em?.relative_humidity,
-                em?.barometric_pressure,
-                em?.gas_resistance,
-                em?.iaq,
-                em?.wind_speed,
+                em?.temperature.unlessSentinel(),
+                em?.relative_humidity.unlessSentinel(),
+                em?.barometric_pressure.unlessSentinel(),
+                em?.gas_resistance.unlessSentinel(),
+                em?.iaq.unlessSentinel(),
+                em?.wind_speed.unlessSentinel(),
                 em?.wind_direction,
-                em?.soil_temperature,
-                em?.soil_moisture,
+                em?.soil_temperature.unlessSentinel(),
+                em?.soil_moisture.unlessSentinel(),
                 *oneWireValues.toTypedArray(),
                 *adcValues.toTypedArray(),
                 em?.lightning_strike_count_1h,
                 em?.lightning_distance_km,
+                em?.lux.unlessSentinel(),
+                em?.uv_lux.unlessSentinel(),
+                em?.radiation.unlessSentinel(),
+                em?.voltage.unlessSentinel(),
+                em?.current.unlessSentinel(),
+                em?.wind_gust.unlessSentinel(),
+                em?.wind_lull.unlessSentinel(),
+                em?.rainfall_1h.unlessSentinel(),
+                em?.rainfall_24h.unlessSentinel(),
             )
         }
     }
@@ -546,23 +558,76 @@ open class MetricsViewModel(
     }
 
     fun savePowerMetricsCSV(uri: CommonUri, data: List<Telemetry>) {
+        val channelHeaders =
+            PowerChannel.entries.joinToString(",") { channel ->
+                val number = channel.ordinal + 1
+                "\"ch${number}Voltage\",\"ch${number}Current\""
+            }
         exportCsv(
             uri = uri,
-            header =
-            "\"date\",\"time\",\"ch1Voltage\",\"ch1Current\",\"ch2Voltage\",\"ch2Current\"," +
-                "\"ch3Voltage\",\"ch3Current\"\n",
+            header = "\"date\",\"time\",$channelHeaders\n",
             rows = data,
             epochSeconds = { it.time.toLong() },
         ) { t ->
             val pm = t.power_metrics
+            val values = PowerChannel.entries.flatMap { listOf(pm?.let(it::voltage), pm?.let(it::current)) }
+            csvRow(*values.toTypedArray())
+        }
+    }
+
+    fun saveHostMetricsCSV(uri: CommonUri, data: List<Telemetry>) {
+        exportCsv(
+            uri = uri,
+            header =
+            "\"date\",\"time\",\"load1\",\"load5\",\"load15\",\"freeMemoryBytes\"," +
+                "\"diskFree1Bytes\",\"diskFree2Bytes\",\"diskFree3Bytes\",\"uptimeSeconds\"\n",
+            rows = data,
+            epochSeconds = { it.time.toLong() },
+        ) { t ->
+            val hm = t.host_metrics
             csvRow(
-                pm?.ch1_voltage,
-                pm?.ch1_current,
-                pm?.ch2_voltage,
-                pm?.ch2_current,
-                pm?.ch3_voltage,
-                pm?.ch3_current,
+                hm?.load1?.div(HOST_LOAD_SCALE),
+                hm?.load5?.div(HOST_LOAD_SCALE),
+                hm?.load15?.div(HOST_LOAD_SCALE),
+                hm?.freemem_bytes,
+                hm?.diskfree1_bytes,
+                hm?.diskfree2_bytes,
+                hm?.diskfree3_bytes,
+                hm?.uptime_seconds,
             )
+        }
+    }
+
+    fun savePaxMetricsCSV(uri: CommonUri, data: List<Pair<MeshLog, ProtoPaxcount>>) {
+        exportCsv(
+            uri = uri,
+            header = "\"date\",\"time\",\"total\",\"ble\",\"wifi\",\"uptimeSeconds\"\n",
+            rows = data,
+            epochSeconds = { (log, _) -> log.received_date / MS_PER_SEC },
+        ) { (_, pax) ->
+            csvRow(pax.ble + pax.wifi, pax.ble, pax.wifi, pax.uptime)
+        }
+    }
+
+    internal fun saveNeighborInfoCSV(uri: CommonUri, data: List<NeighborInfoChartPoint>) {
+        exportCsv(
+            uri = uri,
+            header = "\"date\",\"time\",\"neighborCount\",\"meanSnr\"\n",
+            rows = data,
+            epochSeconds = { it.timeSeconds.toLong() },
+        ) { point ->
+            csvRow(point.neighborCount, point.meanSnr)
+        }
+    }
+
+    internal fun saveTracerouteCSV(uri: CommonUri, data: List<TraceroutePoint>) {
+        exportCsv(
+            uri = uri,
+            header = "\"date\",\"time\",\"kind\",\"forwardHops\",\"returnHops\",\"roundTripSeconds\"\n",
+            rows = data,
+            epochSeconds = { it.timeSeconds.toLong() },
+        ) { point ->
+            csvRow(point.kind.name.lowercase(), point.forwardHops, point.returnHops, point.roundTripSeconds)
         }
     }
 
@@ -704,3 +769,10 @@ $trkpts    </trkseg>
 private const val COORDINATE_DECIMALS = 7
 
 private const val HEADING_DECIMALS = 2
+
+/** Host loads arrive in 1/100ths. */
+private const val HOST_LOAD_SCALE = 100.0
+
+private fun Float?.unlessSentinel(): Float? = this?.takeIf { !it.isNaN() }
+
+private fun Int?.unlessSentinel(): Int? = this?.takeIf { it != Int.MIN_VALUE }

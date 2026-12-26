@@ -97,8 +97,9 @@ data class MetricsState(
             (deviceMetrics + localStats + powerMetrics + hostMetrics + airQualityMetrics).map { it.time.toLong() }
         // Unstamped packets carry no timestamp to compare — dropping them beats letting the epoch win the min.
         val signalTimes = signalMetrics.mapNotNull { it.rxTimeOrNull()?.toLong() }
+        val tracerouteLogs = tracerouteRequests + tracerouteResults + tracerouteObserved + tracerouteTracedBy
         val logTimes =
-            (tracerouteRequests + tracerouteResults + neighborInfoRequests + neighborInfoResults + paxMetrics).map {
+            (tracerouteLogs + neighborInfoRequests + neighborInfoResults + paxMetrics).map {
                 it.received_date / 1000L
             }
         val positionTimes = positionLogs.map { it.time.toLong() }
