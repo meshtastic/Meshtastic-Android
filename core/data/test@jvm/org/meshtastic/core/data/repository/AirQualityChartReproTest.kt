@@ -50,8 +50,8 @@ import kotlin.test.assertTrue
  * carrying non-zero PM (pm10_standard=1, pm25_standard=2, pm100_standard=2).
  *
  * The chart reads [MeshLogRepositoryImpl.getTelemetryFrom], which resolves the viewed node through `effectiveLogId` to
- * [MeshLog.NODE_NUM_LOCAL] and filters `WHERE from_num = :fromNum`. The Debug screen reads the unfiltered
- * `getAllLogsUnbounded`. So the chart is sensitive to the stored `from_num` column; the Debug log is not.
+ * [MeshLog.NODE_NUM_LOCAL] and filters `WHERE from_num = :fromNum`. The Debug screen reads the unfiltered `getAllLogs`.
+ * So the chart is sensitive to the stored `from_num` column; the Debug log is not.
  *
  * `RadioSessionProjection` stores `fromNum = if (packet.from == myNodeNum) NODE_NUM_LOCAL else packet.from`, so a local
  * packet stored under its raw `from_num` would be orphaned from the chart while still visible in the Debug log.
@@ -170,7 +170,7 @@ class AirQualityChartReproTest {
         // Debug screen (unfiltered) sees it:
         assertEquals(
             1,
-            repository.getAllLogsUnbounded().first().size,
+            repository.getAllLogs().first().size,
             "Debug log shows rows regardless of from_num",
         )
 

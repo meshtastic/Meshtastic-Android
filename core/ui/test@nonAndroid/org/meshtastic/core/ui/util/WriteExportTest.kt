@@ -32,7 +32,7 @@ class WriteExportTest {
     fun `produced bytes are written and reported as exported`() = runTest {
         val fileService = FakeFileService()
 
-        val exported = writeExport(fileService, uri) { "log line".encodeToByteArray() }
+        val exported = writeExport(fileService, uri) { { sink -> sink.writeUtf8("log line") } }
 
         assertTrue(exported)
         assertEquals("log line", fileService.written.readUtf8())
@@ -62,7 +62,7 @@ class WriteExportTest {
     fun `a failed write is reported as a failure`() = runTest {
         val fileService = FakeFileService(writeSucceeds = false)
 
-        val exported = writeExport(fileService, uri) { "log line".encodeToByteArray() }
+        val exported = writeExport(fileService, uri) { { sink -> sink.writeUtf8("log line") } }
 
         assertFalse(exported)
         assertEquals(1, fileService.writes)

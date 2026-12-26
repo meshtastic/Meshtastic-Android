@@ -22,11 +22,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import okio.BufferedSink
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.debug_export_failed
 import org.meshtastic.core.resources.debug_logs_exported
 import org.meshtastic.core.resources.getStringSuspend
-import org.meshtastic.core.ui.util.rememberFileExporter
+import org.meshtastic.core.ui.util.rememberFileStreamExporter
 import org.meshtastic.core.ui.util.rememberShowToast
 
 /**
@@ -34,12 +35,20 @@ import org.meshtastic.core.ui.util.rememberShowToast
  * reported as a failure rather than written as an empty file.
  */
 @Composable
-fun rememberLogExporter(contentProvider: suspend () -> String): (fileName: String) -> Unit {
+fun rememberLogExporter(contentProvider: suspend () -> String): (fileName: String) -> Unit = rememberLogStreamExporter {
+    contentProvider().takeIf { it.isNotBlank() }?.let { text -> { sink -> sink.writeUtf8(text) } }
+}
+
+/** [rememberLogExporter] for text written straight to the file. A null [content] is reported as a failure. */
+@Composable
+internal fun rememberLogStreamExporter(
+    content: suspend () -> (suspend (BufferedSink) -> Unit)?,
+): (fileName: String) -> Unit {
     val showToast = rememberShowToast()
     var requestedFileName by rememberSaveable { mutableStateOf("") }
     val export =
-        rememberFileExporter(
-            content = { contentProvider().takeIf { it.isNotBlank() }?.encodeToByteArray() },
+        rememberFileStreamExporter(
+            content = content,
             onResult = { exported ->
                 showToast(
                     if (exported) {

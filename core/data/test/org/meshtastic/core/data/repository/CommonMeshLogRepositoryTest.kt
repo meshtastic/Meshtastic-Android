@@ -194,11 +194,11 @@ abstract class CommonMeshLogRepositoryTest {
         repository.insert(log)
 
         // Verify it's there
-        assertEquals(1, repository.getAllLogsUnbounded().first().size)
+        assertEquals(1, repository.getAllLogs().first().size)
 
         repository.deleteLogs(localNodeNum, port)
 
-        val logs = repository.getAllLogsUnbounded().first()
+        val logs = repository.getAllLogs().first()
         assertTrue(logs.isEmpty())
     }
 
@@ -245,7 +245,7 @@ abstract class CommonMeshLogRepositoryTest {
 
         repository.deleteTelemetryLog(localNodeNum, shown)
 
-        assertEquals(listOf("newer"), repository.getAllLogsUnbounded().first().map { it.uuid })
+        assertEquals(listOf("newer"), repository.getAllLogs().first().map { it.uuid })
     }
 
     @Test
@@ -261,10 +261,10 @@ abstract class CommonMeshLogRepositoryTest {
         val unstored = shown.newBuilder().also { wb -> wb.time = shown.time - 1 }.build()
 
         repository.deleteTelemetryLog(remoteNodeNum, unstored)
-        assertEquals(setOf("target", "other"), repository.getAllLogsUnbounded().first().map { it.uuid }.toSet())
+        assertEquals(setOf("target", "other"), repository.getAllLogs().first().map { it.uuid }.toSet())
 
         repository.deleteTelemetryLog(remoteNodeNum, shown)
-        assertEquals(listOf("other"), repository.getAllLogsUnbounded().first().map { it.uuid })
+        assertEquals(listOf("other"), repository.getAllLogs().first().map { it.uuid })
     }
 
     private fun hostLog(uuid: String, nodeNum: Int, uptime: Int, secondsAgo: Int) = telemetryLog(
@@ -334,7 +334,7 @@ abstract class CommonMeshLogRepositoryTest {
 
         repository.deleteLocalStatsLogs(nodeNum)
 
-        val remainingIds = repository.getAllLogsUnbounded().first().map { it.uuid }.toSet()
+        val remainingIds = repository.getAllLogs().first().map { it.uuid }.toSet()
         assertEquals(setOf("device", "environment", "local-stats-request"), remainingIds)
     }
 
@@ -347,7 +347,7 @@ abstract class CommonMeshLogRepositoryTest {
 
             repository.deleteLogsOlderThan(MeshLogRetention.ONE_HOUR)
 
-            assertEquals(setOf("recent"), repository.getAllLogsUnbounded().first().map { it.uuid }.toSet())
+            assertEquals(setOf("recent"), repository.getAllLogs().first().map { it.uuid }.toSet())
         }
 
     @Test
@@ -358,7 +358,7 @@ abstract class CommonMeshLogRepositoryTest {
 
         repository.deleteLogsOlderThan(MeshLogRetention.KEEP_FOREVER)
 
-        assertEquals(setOf("ancient", "recent"), repository.getAllLogsUnbounded().first().map { it.uuid }.toSet())
+        assertEquals(setOf("ancient", "recent"), repository.getAllLogs().first().map { it.uuid }.toSet())
     }
 
     @Test
@@ -369,7 +369,7 @@ abstract class CommonMeshLogRepositoryTest {
 
         repository.deleteLogsOlderThan(7)
 
-        assertEquals(setOf("within"), repository.getAllLogsUnbounded().first().map { it.uuid }.toSet())
+        assertEquals(setOf("within"), repository.getAllLogs().first().map { it.uuid }.toSet())
     }
 
     @Test
@@ -389,7 +389,7 @@ abstract class CommonMeshLogRepositoryTest {
 
         val deletedPerWrite = (rowsBeforeEachWrite + dao.getAllLogsSnapshot().size).zipWithNext { a, b -> a - b }
         assertEquals(listOf(batch, batch, batch / 2), deletedPerWrite)
-        assertEquals(recent, repository.getAllLogsUnbounded().first().map { it.uuid }.toSet())
+        assertEquals(recent, repository.getAllLogs().first().map { it.uuid }.toSet())
     }
 
     @Test
@@ -781,7 +781,7 @@ abstract class CommonMeshLogRepositoryTest {
 
         repository.deleteLogsOlderThan(7)
 
-        assertEquals(setOf("within"), repository.getAllLogsUnbounded().first().map { it.uuid }.toSet())
+        assertEquals(setOf("within"), repository.getAllLogs().first().map { it.uuid }.toSet())
     }
 
     /** Deleting a traceroute log also deletes its node positions, so their indices can fail the pass the same way. */
@@ -877,26 +877,29 @@ abstract class CommonMeshLogRepositoryTest {
         MeshLog(uuid = uuid, message_type = "TEXT", received_date = receivedDate, raw_message = "")
 
     @Test
-    fun `readAllLogsInReceiveOrder returns every log across pages oldest first and ties in insertion order`() =
-        runTest(testDispatcher) {
-            val count = MeshLogRepositoryImpl.RECEIVE_ORDER_PAGE_SIZE * 5 / 2
-            // Seven logs share most received dates, so tie groups straddle both page boundaries, and uuids run
-            // against insertion order so ordering ties by uuid would reverse every group.
-            val logs =
-                List(count) { i ->
-                    MeshLog(
-                        uuid = (count - i).toString().padStart(5, '0'),
-                        message_type = "TEXT",
-                        received_date = (i % 179).toLong(),
-                        raw_message = "",
-                    )
-                }
-            dbProvider.currentDb.value.meshLogDao().insertIgnore(logs.map { it.asEntity() })
+    fun `paged reads return every log across pages in receive order and in its reverse`() = runTest(testDispatcher) {
+        val count = MeshLogRepositoryImpl.RECEIVE_ORDER_PAGE_SIZE * 5 / 2
+        // Seven logs share most received dates, so tie groups straddle both page boundaries, and uuids run
+        // against insertion order so ordering ties by uuid would reverse every group.
+        val logs =
+            List(count) { i ->
+                MeshLog(
+                    uuid = (count - i).toString().padStart(5, '0'),
+                    message_type = "TEXT",
+                    received_date = (i % 179).toLong(),
+                    raw_message = "",
+                )
+            }
+        dbProvider.currentDb.value.meshLogDao().insertIgnore(logs.map { it.asEntity() })
 
-            val read = repository.readAllLogsInReceiveOrder().toList()
+        val read = repository.readAllLogsInReceiveOrder().toList()
 
-            assertEquals(logs.sortedBy { it.received_date }.map { it.uuid }, read.map { it.uuid })
-        }
+        assertEquals(logs.sortedBy { it.received_date }.map { it.uuid }, read.map { it.uuid })
+
+        val newestFirst = repository.readAllLogsNewestFirst().toList()
+
+        assertEquals(read.map { it.uuid }.asReversed(), newestFirst.map { it.uuid })
+    }
 
     @Test
     fun `an insert waiting on the database when logging is turned off leaves no row behind the clear`() =

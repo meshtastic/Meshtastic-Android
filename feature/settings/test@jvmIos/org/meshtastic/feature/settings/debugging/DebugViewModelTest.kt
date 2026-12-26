@@ -21,6 +21,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -355,7 +356,7 @@ class DebugViewModelTest {
             ),
         )
 
-        val logs = viewModel.loadLogsForExport()
+        val logs = viewModel.logsForExport().toList()
 
         assertEquals(1, logs.size)
         assertContains(logs[0].logMessage, "(!deadbeef)")
@@ -386,7 +387,7 @@ class DebugViewModelTest {
             ),
         )
 
-        val logs = viewModel.loadLogsForExport()
+        val logs = viewModel.logsForExport().toList()
 
         assertContains(logs[0].logMessage, "relay_node=Relay Node (!000001aa)")
     }
@@ -405,7 +406,7 @@ class DebugViewModelTest {
             ),
         )
 
-        val logs = viewModel.loadLogsForExport()
+        val logs = viewModel.logsForExport().toList()
 
         assertContains(logs[0].logMessage, "(!000000f5)")
     }
@@ -430,7 +431,7 @@ class DebugViewModelTest {
             ),
         )
 
-        val logs = viewModel.loadLogsForExport()
+        val logs = viewModel.logsForExport().toList()
 
         assertContains(logs[0].logMessage, "num: 3735928559 (!deadbeef)")
     }

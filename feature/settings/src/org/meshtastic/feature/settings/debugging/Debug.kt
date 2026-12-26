@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.flow.firstOrNull
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.repository.MeshLogRetention
@@ -134,7 +135,10 @@ fun DebugScreen(onNavigateUp: () -> Unit, viewModel: DebugViewModel) {
         }
     }
     // Prepare a document creator for exporting logs
-    val exportLogsLauncher = rememberLogExporter { buildString { formatLogsTo(this, viewModel.loadLogsForExport()) } }
+    val exportLogsLauncher = rememberLogStreamExporter {
+        val logs = viewModel.logsForExport()
+        if (logs.firstOrNull() == null) null else { sink -> sink.writeLogs(logs) }
+    }
     // The export exists so users can attach it to a public issue, so state what it contains before writing it.
     var showExportWarning by rememberSaveable { mutableStateOf(false) }
     if (showExportWarning) {
