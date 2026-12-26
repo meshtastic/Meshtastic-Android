@@ -2,7 +2,7 @@
 title: MQTT
 parent: User Guide
 nav_order: 11
-last_updated: 2026-12-22
+last_updated: 2026-12-26
 description: メッシュをインターネットに橋渡しします。MQTT サーバーの設定、暗号化の各レイヤー、マップ報告について説明します。
 aliases:
   - mqtt
@@ -84,6 +84,8 @@ authority is trusted by the operating system. Restart the app after adding the a
 ノード自体がインターネットにアクセスできない場合は、アプリを MQTT のゲートウェイとして使えます。モジュールの設定で、「**MQTTを有効化**」と「**クライアントへのプロキシの有効化**」をオンにします。すると、アプリがスマートフォンまたはパソコンのインターネット接続を使って、ノードとサーバーの間の MQTT のトラフィックを中継します。
 
 MQTT の設定画面の上部にある「**このアプリの MQTT プロキシ**」のトグルは、この中継が動作しているかどうかを表示し、ノードの MQTT の設定を編集・保存し直さずに、すぐに止めたり再開したりできます。 `+` または `#` を含むルートトピックでは、中継が「**MQTT が停止しました：ルートトピックに + または # が含まれています。 MQTT の設定で削除してください。**」と表示して止まります。その文字を削除して MQTT の設定を保存し、ノードが再接続したら中継をオンに戻してください。
+
+On Android, the app keeps the phone awake while the relay is connected to the broker, so messages keep bridging with the screen off. This uses more battery. Turn the toggle off when you don't need the relay.
 
 ### デフォルトの Meshtastic サーバー
 

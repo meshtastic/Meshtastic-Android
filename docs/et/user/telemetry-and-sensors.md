@@ -140,7 +140,7 @@ CO₂ näit on värvikoodiga märgitud vastavalt raskusastmele (Hea → Umbne �
 
 1. Mine **Seadmed** ja vali seade.
 2. The **Telemetry** section lists a row for each metric type — Device, Environment, Air Quality, Power, Host, PAX, and the rest — whether or not this node has reported it. A row fills in with readings, and grows a chart button, once that node has sent that kind of telemetry. An empty row means nothing has arrived, not that the sensor is missing. **Soil & Water** is the exception: its row appears only after the node reports soil or water readings.
-3. Use the chart button on a row to open that metric's history, where you can pick a time frame. The Device, Environment, Air Quality, Power, Signal Quality, and Position screens also export their readings as CSV.
+3. Use the chart button on a row to open that metric's history, where you can pick a time frame. Each of these screens also exports its history as CSV.
 
 ![Node detail screen with the telemetry chart action menu open](../../assets/screenshots/node-metrics_telemetric_actions.png)
 

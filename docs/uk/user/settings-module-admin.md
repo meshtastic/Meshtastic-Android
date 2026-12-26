@@ -370,6 +370,9 @@ aliases:
 - **Налаштування Wi-Fi для mPWRD-OS** — див. [Підключення](connections).
 - **Фільтр повідомлень** — приховує вхідні повідомлення зі словами з вашого списку. Якщо жодного слова не
   налаштовано, він нічого не робить.
+- **Speak mesh status on glasses** — speaks your new message and node counts on connected
+  glasses. Tap the glasses to stop it or hear it again, and swipe back to close. Shown only while
+  glasses are connected, on Android 16 or later.
 - **Системний ШІ** — відображається лише там, де доступні функції додатка; див.
   [Функції додатка](app-functions).
 

@@ -58,7 +58,7 @@ aliases:
 | Сопротивление газа                        | BME680                |
 | IAQ (Качества воздуха) | BME680                |
 
-Метрики окружающей среды отображаются на графике с течением времени, по одному графику на единицу измерения, в виде совокупности: температура, влажность, давление, и каждый другой пользователь, читающий отчеты ноды, получает свой собственный график с единицей измерения по оси Y. Влажность воздуха и почвы колеблется от 0 до 100%. Объект без данных не получает диаграммы.
+Метрики окружающей среды отображаются на графике с течением времени, по одному графику на единицу измерения, в виде совокупности: температура, влажность, давление, и каждый другой пользователь, читающий отчеты ноды, получает свой собственный график с единицей измерения по оси Y. Влажность воздуха и почвы колеблется от 0 до 100%. Объект без данных не получает диаграммы. Gas resistance is in kΩ, and starts off while the node reports IAQ, which is derived from it. Tap its chip to show it.
 
 BME680 **IAQ (качество воздуха в помещении)** представляет собой единое значение от 0 до 500+, полученное на основе сопротивления газа, показанное по семидиапазонной шкале. Каждый диапазон имеет свой цвет и этикетку:
 
@@ -198,7 +198,7 @@ The chart button on the **Position** row opens the node's position history: its 
 
 ## Метрики хоста
 
-Nodes that run Meshtastic on a Linux host, such as a Raspberry Pi, report the host's own health — free memory, free disk space, one-, five-, and fifteen-minute load averages, and how long the host has been up. The **Host Metrics** row is always listed; its chart button appears once a node has reported them.
+Nodes that run Meshtastic on a Linux host, such as a Raspberry Pi, report the host's own health — free memory, free disk space, one-, five-, and fifteen-minute load averages, and how long the host has been up. A load bar is full at a load of 1.00. The **Host Metrics** row is always listed; its chart button appears once a node has reported them.
 
 ## Метрика прохожих
 
