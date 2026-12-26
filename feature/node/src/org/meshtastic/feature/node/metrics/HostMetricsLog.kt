@@ -217,7 +217,7 @@ internal fun HostMetricsCardContent(time: String, hostMetrics: org.meshtastic.pr
 /** Loads arrive in 1/100ths. */
 private const val LOAD_SCALE = 100f
 
-/** A load average row. Hosts don't report how many cores they have, so the bar is full at one core's worth, 1.00. */
+/** A load average row. Hosts don't report how many cores they have, so the bar is full at 1.00 on any of them. */
 @Composable
 private fun LoadRow(label: String, value: Int, color: androidx.compose.ui.graphics.Color) {
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {

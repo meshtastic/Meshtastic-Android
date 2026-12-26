@@ -47,6 +47,22 @@ class MetricsStateTest {
         assertEquals(100L, state.oldestTimestampSeconds())
     }
 
+    /** The time ranges on offer come from this, so a log it misses can sit behind a range filter that reads as All. */
+    @Test
+    fun oldestTimestampCountsEveryTracerouteTheLogShows() {
+        val recent = listOf(Telemetry.Builder().also { wb -> wb.time = 200 }.build())
+        val old = listOf(neighborLog(uuid = "trace", packetId = 1, receivedDate = 100_000))
+
+        assertEquals(
+            listOf<Long?>(100L, 100L),
+            listOf(
+                MetricsState(deviceMetrics = recent, tracerouteObserved = old),
+                MetricsState(deviceMetrics = recent, tracerouteTracedBy = old),
+            )
+                .map { it.oldestTimestampSeconds() },
+        )
+    }
+
     @Test
     fun neighborInfoEntriesPairRequestsWithRepliesAndListUnaskedNeighborInfo() {
         val request = neighborLog(uuid = "request", packetId = 10, receivedDate = 1_000)

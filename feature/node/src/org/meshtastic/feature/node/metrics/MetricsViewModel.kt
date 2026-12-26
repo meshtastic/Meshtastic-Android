@@ -506,7 +506,8 @@ open class MetricsViewModel(
             "\"date\",\"time\",\"temperature\",\"relativeHumidity\",\"barometricPressure\"," +
                 "\"gasResistance\",\"iaq\",\"windSpeed\",\"windDirection\",\"soilTemperature\"," +
                 "\"soilMoisture\",$oneWireHeaders,$adcHeaders," +
-                "\"lightningStrikeCount1h\",\"lightningDistanceKm\",\"lux\",\"uvLux\",\"radiation\"\n",
+                "\"lightningStrikeCount1h\",\"lightningDistanceKm\",\"lux\",\"uvLux\",\"radiation\"," +
+                "\"voltage\",\"current\",\"windGust\",\"windLull\",\"rainfall1h\",\"rainfall24h\"\n",
             rows = data,
             epochSeconds = { it.time.toLong() },
         ) { t ->
@@ -533,6 +534,12 @@ open class MetricsViewModel(
                 em?.lux.unlessSentinel(),
                 em?.uv_lux.unlessSentinel(),
                 em?.radiation.unlessSentinel(),
+                em?.voltage.unlessSentinel(),
+                em?.current.unlessSentinel(),
+                em?.wind_gust.unlessSentinel(),
+                em?.wind_lull.unlessSentinel(),
+                em?.rainfall_1h.unlessSentinel(),
+                em?.rainfall_24h.unlessSentinel(),
             )
         }
     }
