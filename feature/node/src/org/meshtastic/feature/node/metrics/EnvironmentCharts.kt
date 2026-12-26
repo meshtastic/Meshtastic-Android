@@ -393,6 +393,12 @@ private fun EnvironmentGroupChart(
         ),
         bottomAxis = CommonCharts.rememberBottomTimeAxis(),
         marker = marker,
+        decorations =
+        if (group == EnvironmentChartGroup.IAQ) {
+            listOf(rememberSeverityBands(iaqBands(), Axis.Position.Vertical.Start))
+        } else {
+            emptyList()
+        },
         selectedX = selectedX,
         onPointSelected = onPointSelected,
         vicoScrollState = vicoScrollState,

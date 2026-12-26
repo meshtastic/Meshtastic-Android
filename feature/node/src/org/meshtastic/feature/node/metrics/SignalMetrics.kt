@@ -92,6 +92,7 @@ import org.meshtastic.core.ui.theme.GraphColors.Gold
 import org.meshtastic.core.ui.theme.GraphColors.Green
 import org.meshtastic.core.ui.theme.GraphColors.Orange
 import org.meshtastic.core.ui.theme.GraphColors.Red
+import org.meshtastic.core.ui.util.LocalSnrLimit
 import org.meshtastic.core.ui.util.rememberSaveFileLauncher
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.Telemetry
@@ -450,6 +451,13 @@ private fun SignalMetricsChart(
                 },
                 bottomAxis = CommonCharts.rememberBottomTimeAxis(),
                 marker = marker,
+                decorations =
+                if (snrData.isNotEmpty()) {
+                    val bands = snrBands(LocalSnrLimit.current)
+                    listOf(rememberSeverityBands(bands, Axis.Position.Vertical.End, filled = false))
+                } else {
+                    emptyList()
+                },
                 selectedX = selectedX,
                 onPointSelected = onPointSelected,
                 vicoScrollState = vicoScrollState,

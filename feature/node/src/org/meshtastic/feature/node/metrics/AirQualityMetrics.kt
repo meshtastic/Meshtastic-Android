@@ -369,6 +369,13 @@ private fun AirQualityChart(
         val hasCo2Axis = layers.any { (metric, _) -> metric == AirQuality.CO2 }
         val startAxisUnit = startAxisUnit(layers.map { (metric, _) -> metric })
 
+        // The indexes have different limits and share an axis, so bands show only for a metric charted alone.
+        val decorations =
+            layers.singleOrNull()?.let { (metric, _) ->
+                val bands = airQualityBands(metric)
+                if (bands.isEmpty()) null else listOf(rememberSeverityBands(bands, metric.axisPosition))
+            }
+
         if (nonNullLayers.isNotEmpty()) {
             GenericMetricChart(
                 modelProducer = modelProducer,
@@ -398,6 +405,7 @@ private fun AirQualityChart(
                 },
                 bottomAxis = CommonCharts.rememberBottomTimeAxis(),
                 marker = marker,
+                decorations = decorations.orEmpty(),
                 selectedX = selectedX,
                 onPointSelected = onSelectPoint,
                 vicoScrollState = vicoScrollState,

@@ -18,34 +18,18 @@ package org.meshtastic.core.ui.component
 
 import androidx.compose.ui.graphics.Color
 
-/**
- * CO₂ severity levels based on concentration thresholds (ppm).
- *
- * Thresholds per design/issues/53:
- * - Good: 0–1000 ppm
- * - Stuffy: 1000–2000 ppm
- * - Poor: 2000–5000 ppm
- * - Unsafe: 5000–30000 ppm
- * - Evacuate: 30000+ ppm
- */
+/** CO₂ severity bands, each from [minPpm] up to the next one's, per meshtastic/design#53. */
 @Suppress("MagicNumber")
-enum class Co2Severity(val color: Color, val label: String) {
-    GOOD(Color(0xFF4CAF50), "Good"),
-    STUFFY(Color(0xFFFFC107), "Stuffy"),
-    POOR(Color(0xFFFF9800), "Poor"),
-    UNSAFE(Color(0xFFF44336), "Unsafe"),
-    EVACUATE(Color(0xFFB71C1C), "Evacuate"),
+enum class Co2Severity(val color: Color, val label: String, val minPpm: Int) {
+    GOOD(Color(0xFF4CAF50), "Good", 0),
+    STUFFY(Color(0xFFFFC107), "Stuffy", 1000),
+    POOR(Color(0xFFFF9800), "Poor", 2000),
+    UNSAFE(Color(0xFFF44336), "Unsafe", 5000),
+    EVACUATE(Color(0xFFB71C1C), "Evacuate", 30000),
     ;
 
     companion object {
         /** Returns the [Co2Severity] for the given [ppm] value, or null if ppm is 0 or negative. */
-        fun fromPpm(ppm: Int): Co2Severity? = when {
-            ppm <= 0 -> null
-            ppm < 1000 -> GOOD
-            ppm < 2000 -> STUFFY
-            ppm < 5000 -> POOR
-            ppm < 30000 -> UNSAFE
-            else -> EVACUATE
-        }
+        fun fromPpm(ppm: Int): Co2Severity? = if (ppm <= 0) null else entries.last { ppm >= it.minPpm }
     }
 }
