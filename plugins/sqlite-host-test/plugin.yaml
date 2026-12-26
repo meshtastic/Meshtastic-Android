@@ -6,7 +6,7 @@ tasks:
     action: !org.meshtastic.toolchain.sqlite.extractSqliteNatives
       # Keep the version in step with androidx-sqlite-bundled in gradle/libs.versions.toml.
       sqliteJvm:
-        - androidx.sqlite:sqlite-bundled-jvm:2.8.0-alpha04
+        - androidx.sqlite:sqlite-bundled-jvm:2.8.0-rc01
       outputDir: ${taskOutputDir}
 
 generated:
