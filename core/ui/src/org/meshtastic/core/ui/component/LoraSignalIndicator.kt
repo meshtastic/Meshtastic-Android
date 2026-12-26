@@ -171,6 +171,14 @@ fun determineSignalQuality(snr: Float, snrLimit: Float, rssi: Int? = null, noise
     return qualityForMargin(margin)
 }
 
+/** The lowest SNR rated this quality on a preset with this [snrLimit], or null for [Quality.NONE]. */
+fun Quality.minSnr(snrLimit: Float): Float? = when (this) {
+    Quality.GOOD -> snrLimit
+    Quality.FAIR -> snrLimit - SNR_FAIR_OFFSET
+    Quality.BAD -> snrLimit - SNR_BAD_OFFSET
+    Quality.NONE -> null
+}
+
 /** Classifies a demodulation-floor margin (dB above the floor) into a [Quality] band. */
 private fun qualityForMargin(margin: Float): Quality = when {
     margin > 0f -> Quality.GOOD

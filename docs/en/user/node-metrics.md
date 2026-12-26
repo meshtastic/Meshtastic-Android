@@ -72,6 +72,8 @@ The BME680 **IAQ (Indoor Air Quality)** index is a single 0–500+ value derived
 | 251–350 | Severely Polluted |
 | 351 and up | Extremely Polluted |
 
+The IAQ chart shades these bands behind the line.
+
 On a node's detail screen the **IAQ** tile leads the environment readings. It shows the value with its band label, such as **120 (Lightly Polluted)**, in the band's color, with a gradient bar marking where the value falls on the scale. Tap it to open the legend.
 
 ![IAQ legend listing the seven bands with their colors](../../assets/screenshots/node-metrics_iaq_scale.png)
@@ -111,7 +113,7 @@ CO₂ readings are color-coded by severity so you can read air quality at a glan
 The **Air-Quality Metrics** row is always listed on the node detail screen; its chart button appears once the node has reported air-quality telemetry. From the Air Quality view you can:
 
 - Select a **time frame** for the charts. Particulate readings share one axis scaled so zero readings stay visible, and CO₂ has its own axis on the right so it can't flatten them.
-- Filter with **metric chips** — only metrics that have data are shown. While the log has an AQI, the chart starts on the indexes and CO₂, and the particulate readings stay off the chart and out of the log entries that have an AQI. A chip you turn on or off stays that way the next time you open the view; the Environment chart's legend chips work the same way.
+- Filter with **metric chips** — only metrics that have data are shown. While the log has an AQI, the chart starts on the indexes and CO₂, and the particulate readings stay off the chart and out of the log entries that have an AQI. With AQI, VOC, NOx, or CO₂ charted alone, its severity bands shade the background. A chip you turn on or off stays that way the next time you open the view; the Environment chart's legend chips work the same way.
 - Tap the **AQI**, **VOC Index** or **NOx Index** tile on the node's detail screen to open its legend.
 - **Refresh / request** the latest air-quality telemetry.
 - **Export to CSV** for analysis in a spreadsheet.
@@ -141,7 +143,7 @@ Signal quality is rated from **SNR relative to your radio's demodulation floor**
 
 See [Understanding the Signal Meter](signal-meter) for the full explanation.
 
-Local Stats from your connected node are also shown in Signal Quality when available. These logs include noise floor, traffic counters, relay counters, online node counts, and uptime. The noise floor chart uses a dashed reference line at −85 dBm to help identify a busy RF environment.
+Local Stats from your connected node are also shown in Signal Quality when available. These logs include noise floor, traffic counters, relay counters, online node counts, and uptime. The noise floor chart uses a dashed reference line at −85 dBm to help identify a busy RF environment. Where SNR is charted, labeled lines mark where the Good, Fair, and Bad ratings start for your LoRa preset.
 
 - **Request** — ask the connected node for a fresh Local Stats telemetry report
 - **Clear** — remove Local Stats logs for that node
