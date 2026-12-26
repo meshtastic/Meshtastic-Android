@@ -1,0 +1,27 @@
+// Applied by the Kotlin Toolchain's generated AGP project when GRADLE_USER_HOME points at config/gradle-init: the
+// Toolchain has no settings for these, and Gradle reads init.d from the user home.
+// - Every app keeps native debug symbols, so F-Droid's rebuild with another NDK strips nothing and still matches.
+// - The foss app ships its APKs as-is: deflated native libs, plus arm64-v8a and armeabi-v7a APKs beside the universal.
+allprojects {
+    plugins.withId('com.android.application') {
+        def foss = project.name.contains('android-foss')
+        androidComponents.finalizeDsl { android ->
+            android.packaging.jniLibs.keepDebugSymbols.add('**/*.so')
+            if (foss) {
+                android.packaging.jniLibs.useLegacyPackaging = true
+                def abis = new ArrayList<String>(android.defaultConfig.ndk.abiFilters)
+                // AGP rejects ndk.abiFilters beside ABI splits; the splits take over the Toolchain's abiFilters, and
+                // the universal APK, which splits leave unfiltered, drops the other ABIs' libraries.
+                android.defaultConfig.ndk.abiFilters.clear()
+                ['armeabi', 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64', 'riscv64'].findAll { !abis.contains(it) }.each {
+                    android.packaging.jniLibs.excludes.add("lib/${it}/**")
+                }
+                android.splits.abi.enable = true
+                android.splits.abi.reset()
+                android.splits.abi.include(*abis)
+                android.splits.abi.universalApk = true
+            }
+        }
+        logger.lifecycle("android-packaging init script applied to ${project.path} (foss: ${foss})")
+    }
+}
