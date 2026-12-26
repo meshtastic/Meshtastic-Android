@@ -18,12 +18,16 @@ package org.meshtastic.feature.map.maplibre.layers
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
@@ -39,7 +43,10 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.int
@@ -63,6 +70,7 @@ import org.meshtastic.core.model.Node
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Person
 import org.meshtastic.core.ui.icon.Temperature
+import org.meshtastic.core.ui.util.LocalEmojiFontReady
 import org.meshtastic.feature.map.MapNodePolicy
 import org.meshtastic.feature.map.maplibre.geojson.ClusterMember
 import org.meshtastic.feature.map.maplibre.geojson.MapChipGlyph
@@ -172,7 +180,7 @@ internal fun MapChipLayer(
         iconImage =
             match(
                 input = feature[NodeFeatureKeys.CHIP].asString(),
-                branches = images.map { (key, chip) -> branch(key, image(chip.painter, size = chip.size)) },
+                branches = images.map { (key, chip) -> branch(key, image(chip)) },
                 // Nothing at all for a node past the image ceiling, rather than someone else's chip.
                 fallback = image(blank, size = DpSize(1.dp, 1.dp)),
             )
@@ -182,19 +190,17 @@ internal fun MapChipLayer(
     }
 }
 
-/** A rasterized chip and the size MapLibre should draw it at. */
-private class ChipImage(val painter: Painter, val size: DpSize)
-
 /**
- * Rasterizes every distinct chip once.
+ * Rasterizes every distinct chip once, and keeps it while the set of chips on the map changes around it.
  *
- * One `remember` over the whole set rather than a `remember` per chip: [Painter] identity is part of the key
- * maplibre-compose reference-counts style images by, so a painter rebuilt on recomposition would drop and re-upload
- * every chip on the map each time the node list emits.
+ * A zoom changes that set on most frames. Bitmaps rather than painters, because maplibre-compose renders a painter
+ * through a layer capture that on Android blocks the main thread for each one, and again whenever a chip comes back
+ * into view.
  */
 @Composable
-private fun rememberChipImages(chips: List<MapChipKey>): Map<String, ChipImage> {
-    val measurer = rememberTextMeasurer()
+internal fun rememberChipImages(chips: List<MapChipKey>): Map<String, ImageBitmap> {
+    val emojiFontReady = LocalEmojiFontReady.current
+    val measurer = key(emojiFontReady) { rememberTextMeasurer() }
     val density = LocalDensity.current
     val textStyle = MaterialTheme.typography.labelLarge
 
@@ -206,8 +212,13 @@ private fun rememberChipImages(chips: List<MapChipKey>): Map<String, ChipImage> 
             MapChipGlyph.SOCIAL to rememberVectorPainter(MeshtasticIcons.Person),
         )
 
-    return remember(chips, measurer, density, textStyle, glyphs) {
-        chips.associate { chip -> chip.featureValue() to chip.rasterize(measurer, textStyle, density, glyphs) }
+    val drawn = remember(measurer, density, textStyle, glyphs) { mutableMapOf<MapChipKey, ImageBitmap>() }
+    return remember(chips, drawn) {
+        val images = chips.associate { chip ->
+            chip.featureValue() to drawn.getOrPut(chip) { chip.rasterize(measurer, textStyle, density, glyphs) }
+        }
+        if (drawn.size > MAX_KEPT_CHIP_IMAGES) drawn.keys.retainAll(chips.toSet())
+        images
     }
 }
 
@@ -216,7 +227,7 @@ private fun MapChipKey.rasterize(
     textStyle: TextStyle,
     density: Density,
     glyphs: Map<MapChipGlyph, Painter>,
-): ChipImage {
+): ImageBitmap {
     val style =
         textStyle.copy(textDecoration = TextDecoration.LineThrough.takeIf { struckThrough }, color = Color(foreground))
     // A chip carrying a glyph shows the icon instead of the name, so it measures no text.
@@ -232,8 +243,7 @@ private fun MapChipKey.rasterize(
     val cornerRadiusPx = with(density) { CORNER_RADIUS_DP.dp.toPx() }
     val borderPx = if (outlined) with(density) { BORDER_DP.dp.toPx() } else 0f
 
-    return ChipImage(
-        painter =
+    val painter =
         ChipPainter(
             chip = this,
             layout = layout,
@@ -241,9 +251,13 @@ private fun MapChipKey.rasterize(
             borderPx = borderPx,
             glyphPainter = glyph?.let(glyphs::get),
             glyphSizePx = with(density) { GLYPH_DP.dp.toPx() },
-        ),
-        size = DpSize(width, HEIGHT_DP.dp),
-    )
+        )
+    val pixels = with(density) { IntSize(width.roundToPx(), HEIGHT_DP.dp.roundToPx()) }
+    val bitmap = ImageBitmap(pixels.width, pixels.height)
+    CanvasDrawScope().draw(density, LayoutDirection.Ltr, Canvas(bitmap), pixels.toSize()) {
+        with(painter) { draw(size) }
+    }
+    return bitmap
 }
 
 /** Draws the chip: the marker's colour behind, and its name or its icon centred in the foreground colour. */
@@ -311,10 +325,14 @@ private const val BORDER_DP = 1
 private const val GLYPH_DP = 16
 
 /**
- * A ceiling on how many chip images one layer will hold.
+ * A ceiling on how many chip images one layer will show.
  *
- * Each distinct chip is a bitmap uploaded to the style, so this bounds both the memory and the size of the `match`
- * expression. Far above any real mesh in view; it exists so a pathological node list degrades instead of stalling — and
- * what it degrades to is the plain coloured dot `NodeLayers` draws underneath, which stays visible and tappable.
+ * Each distinct chip is a bitmap uploaded to the style, so this bounds both the style's memory and the size of the
+ * `match` expression. Far above any real mesh in view; it exists so a pathological node list degrades instead of
+ * stalling — and what it degrades to is the plain coloured dot `NodeLayers` draws underneath, which stays visible and
+ * tappable.
  */
 private const val MAX_CHIP_IMAGES = 250
+
+/** How many drawn chips are kept before those off the map are dropped. */
+private const val MAX_KEPT_CHIP_IMAGES = MAX_CHIP_IMAGES * 2

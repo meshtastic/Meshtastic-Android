@@ -18,6 +18,10 @@ package org.meshtastic.web.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.platform.Font
@@ -33,10 +37,11 @@ import org.w3c.fetch.Response
 /**
  * Compose draws text with Skia and never sees the browser's fonts, so emoji need a font of their own: a preloaded
  * family is the fallback for glyphs the theme's typeface lacks. It loads after the first frame, and the service worker
- * keeps it with the app shell.
+ * keeps it with the app shell. True once it has loaded.
  */
 @Composable
-internal fun PreloadEmojiFont() {
+internal fun rememberEmojiFontReady(): Boolean {
+    var ready by remember { mutableStateOf(false) }
     val resolver = LocalFontFamilyResolver.current
     LaunchedEffect(resolver) {
         try {
@@ -44,12 +49,14 @@ internal fun PreloadEmojiFont() {
             check(response.ok) { "HTTP ${response.status}" }
             val bytes = Int8Array(response.arrayBuffer().await<ArrayBuffer>()).toByteArray()
             resolver.preload(FontFamily(Font(EMOJI_FONT, bytes)))
+            ready = true
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             Logger.w(e) { "Emoji font did not load; emoji draw as boxes" }
         }
     }
+    return ready
 }
 
 // Noto Color Emoji's COLRv1 build from googlefonts/noto-emoji, under the SIL Open Font License beside it.
