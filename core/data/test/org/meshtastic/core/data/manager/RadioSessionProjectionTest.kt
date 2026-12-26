@@ -32,6 +32,7 @@ import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.model.MeshLog
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.MeshDataHandler
+import org.meshtastic.core.repository.PacketCapture
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.testing.node.FakeNodeRepository
 import org.meshtastic.core.testing.packet.FakeMeshDataHandler
@@ -550,6 +551,56 @@ class RadioSessionProjectionTest {
             AdminMessage.ADAPTER.decode(checkNotNull(logged.decoded).payload).session_passkey,
         )
         assertEquals("", row.raw_message)
+    }
+
+    @Test
+    fun `a packet is captured under its own handshake with the radio's clock and never under a later one`() = runTest {
+        val harness = Harness(backgroundScope)
+        suspend fun ready(sdkSession: Long) = harness.projection.installReady(
+            RadioSessionEvent.Ready(
+                sdkSession,
+                MyNodeInfo.Builder().also { it.my_node_num = LOCAL }.build(),
+                configBundle = null,
+                channels = emptyList(),
+                nodes = emptyMap(),
+            ),
+            harness.session,
+        )
+        suspend fun packet(sdkSession: Long, id: Int, rxTime: Int?) = harness.projection.project(
+            RadioSessionEvent.Packet(
+                sdkSession,
+                sequence = id.toLong(),
+                packet =
+                loraPacket(hopStart = 3, hopLimit = 3)
+                    .newBuilder()
+                    .also {
+                        it.id = id
+                        it.rx_time = rxTime
+                    }
+                    .build(),
+            ),
+            harness.session,
+        )
+
+        ready(SDK_SESSION)
+        packet(SDK_SESSION, id = 1, rxTime = 1_800_000_000)
+        packet(SDK_SESSION, id = 2, rxTime = null)
+        ready(SDK_SESSION + 1)
+        packet(SDK_SESSION, id = 3, rxTime = null)
+        packet(SDK_SESSION + 1, id = 4, rxTime = null)
+        harness.projection.onOutboundPacket(loraPacket(hopStart = 3, hopLimit = 3), harness.session)
+        runCurrent()
+
+        val rows = harness.logs.currentLogs.filter { it.message_type == "Packet" }
+        assertEquals(5, rows.size)
+        val captures = rows.map { harness.logs.captures[it.uuid] }
+        val received = captures.take(4).map { it as PacketCapture.Received? }
+        assertEquals(listOf(1L, 2L, null, 4L), received.map { it?.sequence })
+        // The log row's rx_time falls back to the phone's clock; the packet log keeps that the radio had none.
+        assertEquals(listOf(1_800_000_000, null), received.take(2).map { it?.rxTime })
+        assertEquals(received[0]?.session, received[1]?.session)
+        assertEquals(LOCAL, received[3]?.session?.myNodeNum)
+        assertEquals(PacketCapture.Sent(received[3]?.session), captures[4])
     }
 
     @Test
