@@ -56,6 +56,19 @@ class LogcatProcessCaptureTest {
     }
 
     @Test
+    fun `a finished capture is not asked to terminate before its reader reaches the end of the stream`() {
+        val process = DrainBeforeCleanupProcess("entry\n")
+
+        val result = runBoundedLogcatCapture(process, 10) as LogcatProcessResult.Finished
+
+        assertEquals(0, result.exitCode)
+        assertTrue(
+            process.readerFinishedBeforeAnyTerminationRequest,
+            "a running capture must not receive a termination request; only final cleanup may send one",
+        )
+    }
+
+    @Test
     fun `a stalled capture returns within the deadline with the partial output it produced`() {
         val startedAt = System.nanoTime()
         val process = StalledProcess("partial-entry\n")
@@ -80,6 +93,21 @@ class LogcatProcessCaptureTest {
 
         assertTrue(result is LogcatProcessResult.TimedOut)
         assertFalse(process.isAlive, "a terminated capture's child must not outlive the capture")
+    }
+
+    @Test
+    fun `a naturally expired capture requests termination before its reap wait`() {
+        val process = NaturalExpiryProcess()
+
+        val result = runBoundedLogcatCapture(process, 1)
+
+        assertTrue(result is LogcatProcessResult.TimedOut)
+        assertEquals(
+            listOf("wait expired", "destroy requested", "reap wait"),
+            process.events.take(3),
+            "the deadline path must request termination itself; cleanup after the result cannot stand in for it",
+        )
+        assertFalse(process.isAlive, "the termination request ended the capture's child")
     }
 
     @Test
@@ -210,28 +238,35 @@ class LogcatProcessCaptureTest {
 
     @Test
     fun `the capture wiring runs the plan's argv at the requested timeout`() {
-        val (argv, text) = exportThroughWiring(4321, 5, LogcatProcessResult.Finished(exitCode = 0, output = ""))
+        // 7, not the 5 s default: a wiring that ignored its parameter and delivered the default would still pass 5.
+        val (argv, timeout, text) =
+            exportThroughWiring(4321, 7, LogcatProcessResult.Finished(exitCode = 0, output = ""))
 
         assertEquals(
             LogcatCapturePlan.argv(pid = 4321, lineCap = 5000),
             argv,
             "the capture must execute the plan's explicit buffer set, format, pid scope and cap",
         )
-        assertTrue(text.isNotEmpty(), "the wiring maps the result to its export text")
+        assertEquals(7L, timeout, "the wiring must run the capture at the caller's wait bound")
+        assertEquals(
+            "logcat capture failed: pid=4321 exit=0: no entries for this process (restarted or rotated)",
+            text,
+            "the wiring maps the empty capture to its exact loud marker",
+        )
     }
 
     @Test
     fun `a finished capture exports logcat's output verbatim`() {
         val output = "12-13 10:00:00.123  4321  4321 D NodeDb: hello\n"
 
-        val (_, text) = exportThroughWiring(4321, 5, LogcatProcessResult.Finished(exitCode = 0, output = output))
+        val (_, _, text) = exportThroughWiring(4321, 5, LogcatProcessResult.Finished(exitCode = 0, output = output))
 
         assertEquals(output, text, "a successful capture exports the merged stream untouched")
     }
 
     @Test
     fun `an empty finished capture exports the empty marker`() {
-        val (_, text) = exportThroughWiring(4321, 5, LogcatProcessResult.Finished(exitCode = 0, output = " \n"))
+        val (_, _, text) = exportThroughWiring(4321, 5, LogcatProcessResult.Finished(exitCode = 0, output = " \n"))
 
         assertEquals(
             "logcat capture failed: pid=4321 exit=0: no entries for this process (restarted or rotated)",
@@ -241,7 +276,7 @@ class LogcatProcessCaptureTest {
 
     @Test
     fun `a failed capture exports its marker with logcat's diagnostics after it`() {
-        val (_, text) =
+        val (_, _, text) =
             exportThroughWiring(4321, 5, LogcatProcessResult.Finished(exitCode = 1, output = "logcat: bad flag\n"))
 
         assertEquals(
@@ -252,7 +287,8 @@ class LogcatProcessCaptureTest {
 
     @Test
     fun `a launch failure exports the pid and the launcher's message`() {
-        val (_, text) = exportThroughWiring(4321, 5, LogcatProcessResult.LaunchFailed(IOException("logcat not found")))
+        val (_, _, text) =
+            exportThroughWiring(4321, 5, LogcatProcessResult.LaunchFailed(IOException("logcat not found")))
 
         assertEquals("logcat capture failed: pid=4321: logcat not found", text)
     }
@@ -261,7 +297,7 @@ class LogcatProcessCaptureTest {
     fun `a timed-out capture exports the termination marker and the partial output`() {
         val output = "12-13 10:00:00.123  4321  4321 D NodeDb: stalled entry\n"
 
-        val (_, text) = exportThroughWiring(4321, 5, LogcatProcessResult.TimedOut(output))
+        val (_, _, text) = exportThroughWiring(4321, 5, LogcatProcessResult.TimedOut(output))
 
         assertEquals(
             "logcat capture failed: pid=4321: logcat did not finish; its 5s wait expired or was interrupted, " +
@@ -271,7 +307,7 @@ class LogcatProcessCaptureTest {
         assertEquals(
             "logcat capture failed: pid=4321: logcat did not finish; its 5s wait expired or was interrupted, " +
                 "and termination was requested",
-            exportThroughWiring(4321, 5, LogcatProcessResult.TimedOut(" \n")).second,
+            exportThroughWiring(4321, 5, LogcatProcessResult.TimedOut(" \n")).third,
             "a blank output exports the marker alone",
         )
     }
@@ -280,7 +316,7 @@ class LogcatProcessCaptureTest {
     fun `an incomplete capture exports the truncation marker and the collected output`() {
         val output = "12-13 10:00:00.123  4321  4321 D NodeDb: collected entry\n"
 
-        val (_, text) = exportThroughWiring(4321, 5, LogcatProcessResult.Incomplete(output))
+        val (_, _, text) = exportThroughWiring(4321, 5, LogcatProcessResult.Incomplete(output))
 
         assertEquals(
             "logcat capture failed: pid=4321: the capture's reader did not finish; the entries below may be truncated\n$output",
@@ -288,7 +324,7 @@ class LogcatProcessCaptureTest {
         )
         assertEquals(
             "logcat capture failed: pid=4321: the capture's reader did not finish; the entries below may be truncated",
-            exportThroughWiring(4321, 5, LogcatProcessResult.Incomplete(" \n")).second,
+            exportThroughWiring(4321, 5, LogcatProcessResult.Incomplete(" \n")).third,
             "a blank output exports the marker alone",
         )
     }
@@ -302,14 +338,20 @@ private fun exportThroughWiring(
     pid: Int,
     timeoutSeconds: Long,
     result: LogcatProcessResult,
-): Pair<List<String>, String> {
+): Triple<List<String>, Long, String> {
     var executedArgv: List<String>? = null
+    var requestedTimeout: Long? = null
     val text =
-        captureLogcatExport(pid = pid, timeoutSeconds = timeoutSeconds, lineCap = 5000) { argv, _ ->
+        captureLogcatExport(pid = pid, timeoutSeconds = timeoutSeconds, lineCap = 5000) { argv, timeout ->
             executedArgv = argv
+            requestedTimeout = timeout
             result
         }
-    return requireNotNull(executedArgv) { "the wiring never launched a capture" } to text
+    return Triple(
+        requireNotNull(executedArgv) { "the wiring never launched a capture" },
+        requireNotNull(requestedTimeout) { "the wiring never passed its wait bound to the launch" },
+        text,
+    )
 }
 
 /** A child that has already exited, whose merged stream is fully available. */
@@ -626,6 +668,95 @@ private class SlowToDieProcess(private val outputText: String) : Process() {
     /** True once the reader has seen the end of the stream, i.e. the drain joined before the capture returned. */
     val drainCompleted: Boolean
         get() = eofDelivered.count == 0L
+
+    override fun getOutputStream(): OutputStream = error("unused by the capture")
+
+    override fun getErrorStream(): InputStream = error("unused by the capture")
+}
+
+/**
+ * A child whose primary wait expires naturally while the child is alive: the explicit deadline path must request the
+ * child's termination itself, before its bounded reap wait. The fake answers the reap wait only once that request
+ * exists, so a capture that skips its own termination request fails the ordering assertion immediately instead of
+ * passing on the final cleanup's destroy.
+ */
+private class NaturalExpiryProcess : Process() {
+
+    /** The ordered record of the deadline-path events; every entry is appended from the waiting thread. */
+    val events = ArrayList<String>()
+
+    private var destroyRequested = false
+    private var reapEntered = false
+
+    override fun isAlive(): Boolean = !destroyRequested
+
+    override fun waitFor(timeout: Long, unit: TimeUnit): Boolean {
+        if (reapEntered) {
+            events.add("reap wait")
+            reapEntered = false
+            return destroyRequested
+        }
+        events.add("wait expired")
+        reapEntered = true
+        return false
+    }
+
+    override fun waitFor(): Int = 0
+
+    override fun exitValue(): Int = 0
+
+    override fun destroyForcibly(): Process {
+        events.add("destroy requested")
+        destroyRequested = true
+        return this
+    }
+
+    override fun destroy() {}
+
+    override fun getInputStream(): InputStream = ByteArrayInputStream(ByteArray(0))
+
+    override fun getOutputStream(): OutputStream = error("unused by the capture")
+
+    override fun getErrorStream(): InputStream = error("unused by the capture")
+}
+
+/**
+ * A child that exits normally and drains to the end of the stream: the capture must complete its drain without any
+ * termination request — every [destroyForcibly] on this path is post-classification cleanup, which the fake proves by
+ * recording whether the reader had already delivered the end of the stream when the first request arrived.
+ */
+private class DrainBeforeCleanupProcess(outputText: String) : Process() {
+
+    private val body = ByteArrayInputStream(outputText.toByteArray())
+    private val eofDelivered = AtomicBoolean(false)
+    private var destroyed = false
+
+    /** True when the reader reached the end of the stream before the first termination request, or none ever came. */
+    val readerFinishedBeforeAnyTerminationRequest: Boolean
+        get() = synchronized(this) { !destroyed || eofDelivered.get() }
+
+    override fun getInputStream(): InputStream = object : InputStream() {
+        override fun read(): Int {
+            val value = body.read()
+            if (value < 0) eofDelivered.set(true)
+            return value
+        }
+    }
+
+    override fun isAlive(): Boolean = false
+
+    override fun waitFor(timeout: Long, unit: TimeUnit): Boolean = true
+
+    override fun waitFor(): Int = 0
+
+    override fun exitValue(): Int = 0
+
+    override fun destroyForcibly(): Process = synchronized(this) {
+        destroyed = true
+        this
+    }
+
+    override fun destroy() {}
 
     override fun getOutputStream(): OutputStream = error("unused by the capture")
 
