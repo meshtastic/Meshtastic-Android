@@ -40,6 +40,7 @@ import org.meshtastic.core.database.dao.MeshLogDao
 import org.meshtastic.core.database.dao.MqttRootsDao
 import org.meshtastic.core.database.dao.NodeInfoDao
 import org.meshtastic.core.database.dao.PacketDao
+import org.meshtastic.core.database.dao.PacketLogDao
 import org.meshtastic.core.database.dao.QuickChatActionDao
 import org.meshtastic.core.database.dao.SignalSampleDao
 import org.meshtastic.core.database.dao.TracerouteNodePositionDao
@@ -56,14 +57,17 @@ import org.meshtastic.core.database.entity.FirmwareReleaseEntity
 import org.meshtastic.core.database.entity.MaintenanceUf2CacheEntity
 import org.meshtastic.core.database.entity.MergeMarkerEntity
 import org.meshtastic.core.database.entity.MeshLog
+import org.meshtastic.core.database.entity.MeshPacketEntity
 import org.meshtastic.core.database.entity.MetadataEntity
 import org.meshtastic.core.database.entity.MqttRootsCacheEntity
 import org.meshtastic.core.database.entity.MyNodeEntity
 import org.meshtastic.core.database.entity.NodeEntity
 import org.meshtastic.core.database.entity.Packet
 import org.meshtastic.core.database.entity.PacketFts
+import org.meshtastic.core.database.entity.PacketReceptionEntity
 import org.meshtastic.core.database.entity.QuickChatAction
 import org.meshtastic.core.database.entity.ReactionEntity
+import org.meshtastic.core.database.entity.RxSessionEntity
 import org.meshtastic.core.database.entity.SignalSampleEntity
 import org.meshtastic.core.database.entity.SignalSurveySessionEntity
 import org.meshtastic.core.database.entity.TracerouteNodePositionEntity
@@ -95,6 +99,9 @@ import org.meshtastic.core.database.entity.TracerouteNodePositionEntity
         MqttRootsCacheEntity::class,
         SignalSurveySessionEntity::class,
         SignalSampleEntity::class,
+        RxSessionEntity::class,
+        MeshPacketEntity::class,
+        PacketReceptionEntity::class,
     ],
     autoMigrations =
     [
@@ -166,8 +173,9 @@ import org.meshtastic.core.database.entity.TracerouteNodePositionEntity
         AutoMigration(from = 68, to = 69),
         AutoMigration(from = 69, to = 70, spec = AutoMigration69to70::class),
         AutoMigration(from = 70, to = 71, spec = AutoMigration70to71::class),
+        AutoMigration(from = 71, to = 72),
     ],
-    version = 71,
+    version = 72,
     exportSchema = true,
 )
 @androidx.room3.ConstructedBy(MeshtasticDatabaseConstructor::class)
@@ -180,6 +188,8 @@ abstract class MeshtasticDatabase : RoomDatabase() {
     abstract fun packetDao(): PacketDao
 
     abstract fun meshLogDao(): MeshLogDao
+
+    abstract fun packetLogDao(): PacketLogDao
 
     abstract fun quickChatActionDao(): QuickChatActionDao
 

@@ -118,9 +118,6 @@ interface MeshLogDao {
     @Query("DELETE FROM log")
     suspend fun deleteAll()
 
-    @Query("DELETE FROM log WHERE uuid = :uuid")
-    suspend fun deleteLog(uuid: String)
-
     @Query("DELETE FROM log WHERE uuid IN (:uuids)")
     suspend fun deleteLogsByUuid(uuids: List<String>)
 

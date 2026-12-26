@@ -23,16 +23,20 @@ import org.meshtastic.core.database.entity.DiscoveredNodeEntity
 import org.meshtastic.core.database.entity.DiscoveryPresetResultEntity
 import org.meshtastic.core.database.entity.DiscoverySessionEntity
 import org.meshtastic.core.database.entity.MeshLog
+import org.meshtastic.core.database.entity.MeshPacketEntity
 import org.meshtastic.core.database.entity.MetadataEntity
 import org.meshtastic.core.database.entity.MyNodeEntity
 import org.meshtastic.core.database.entity.NodeEntity
 import org.meshtastic.core.database.entity.Packet
+import org.meshtastic.core.database.entity.PacketReceptionEntity
 import org.meshtastic.core.database.entity.ReactionEntity
+import org.meshtastic.core.database.entity.RxSessionEntity
 import org.meshtastic.core.database.entity.SignalSampleEntity
 import org.meshtastic.core.database.entity.SignalSurveySessionEntity
 import org.meshtastic.core.database.entity.TracerouteNodePositionEntity
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.NodeAddress
+import org.meshtastic.proto.Data
 import org.meshtastic.proto.DeviceMetadata
 import org.meshtastic.proto.HardwareModel
 import org.meshtastic.proto.PortNum
@@ -349,5 +353,88 @@ class DatabaseMergerTest {
             dest.discoveryDao().getAllSessionsSnapshot().size,
             "discovery sessions not duplicated on retry",
         )
+    }
+
+    /** Both databases number their packet log from 1, so a merge that kept or reused ids would cross the links. */
+    @Test
+    fun mergeKeepsEachPacketWithItsOwnReceptionsAndSession() = runTest {
+        storePacketLog(dest, link = "BLUETOOTH", packetIds = listOf(10, 11))
+        storePacketLog(source, link = "TCP", packetIds = List(PACKETS_OVER_ONE_PAGE) { 1000 + it })
+        listOf(dest, source).forEach { db ->
+            val dao = db.packetLogDao()
+            dao.insertPacket(dao.getPacketsAfter(0, 1).single().copy(id = 0, sessionId = 1, outgoing = true))
+        }
+        val before = packetLogLinks(dest) + packetLogLinks(source)
+
+        DatabaseMerger.merge(source, dest, sourceName)
+
+        assertEquals(before, packetLogLinks(dest))
+        assertEquals(listOf("BLUETOOTH", "TCP"), sentPacketLinks(dest))
+    }
+
+    /** One session whose packets each have two receptions, the second heard over a relay. */
+    private suspend fun storePacketLog(db: MeshtasticDatabase, link: String, packetIds: List<Int>) {
+        val dao = db.packetLogDao()
+        val session = dao.insertSession(RxSessionEntity(0, 1, link, nodeNum, firmwareVersion = null, appVersion = "1"))
+        packetIds.forEach { packetId ->
+            val packet =
+                dao.insertPacket(
+                    MeshPacketEntity(
+                        loggedAt = 1,
+                        sessionId = null,
+                        outgoing = false,
+                        fromNum = 30,
+                        toNum = -1,
+                        packetId = packetId,
+                        portNum = PortNum.TEXT_MESSAGE_APP.value,
+                        channel = 0,
+                        hopStart = 3,
+                        wantAck = false,
+                        wantResponse = false,
+                        pkiEncrypted = false,
+                        priority = 0,
+                        requestId = 0,
+                        data = Data.Builder().build(),
+                    ),
+                )
+            dao.insertReceptions(
+                listOf(0, packetId).map { relay ->
+                    PacketReceptionEntity(
+                        meshPacketId = packet,
+                        sessionId = session,
+                        sequence = 0,
+                        receivedAt = 1,
+                        rxTime = null,
+                        snr = null,
+                        rssi = null,
+                        hopLimit = 3,
+                        relayNode = relay,
+                        nextHop = 0,
+                        transport = 0,
+                        viaMqtt = false,
+                        isReplay = false,
+                    )
+                },
+            )
+        }
+    }
+
+    private suspend fun sentPacketLinks(db: MeshtasticDatabase): List<String?> {
+        val links = db.packetLogDao().getSessions().associate { it.id to it.link }
+        return db.packetLogDao().getPacketsAfter(0, Int.MAX_VALUE).filter { it.outgoing }.map { links[it.sessionId] }
+    }
+
+    /** Every reception as the link it came in on, the packet it is of and the relay it was heard from. */
+    private suspend fun packetLogLinks(db: MeshtasticDatabase): List<Triple<String?, Int, Int>> {
+        val dao = db.packetLogDao()
+        val links = dao.getSessions().associate { it.id to it.link }
+        val packetIds = dao.getPacketsAfter(0, Int.MAX_VALUE).associate { it.id to it.packetId }
+        return dao.getReceptionsAfter(0, Int.MAX_VALUE).map {
+            Triple(links.getValue(it.sessionId), packetIds.getValue(it.meshPacketId), it.relayNode)
+        }
+    }
+
+    private companion object {
+        const val PACKETS_OVER_ONE_PAGE = 501
     }
 }
