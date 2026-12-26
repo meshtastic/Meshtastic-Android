@@ -324,16 +324,7 @@ fun OverlayIconInfo(
                 }
             },
         )
-        label?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.labelSmall,
-                color = secondaryContentColor(contentColor),
-                maxLines = 1,
-                overflow = TextOverflow.Clip,
-                softWrap = false,
-            )
-        }
+        label?.let { MetricLabel(it, contentColor) }
         text?.let {
             Text(
                 text = it,
