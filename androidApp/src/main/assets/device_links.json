@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-25T17:19:33.000Z",
+  "generatedAt": "2026-12-26T00:35:28.000Z",
   "source": "https://msh.to/api/urls",
   "links": [
     {
@@ -4252,6 +4252,34 @@
       ],
       "hwModels": [
         144
+      ],
+      "marketplace": null,
+      "regions": null
+    },
+    {
+      "shortCode": "nodara",
+      "url": "https://msh.to/nodara",
+      "description": "Radioddity Nodara",
+      "type": "vendor",
+      "targets": [
+        "nodara"
+      ],
+      "hwModels": [
+        151
+      ],
+      "marketplace": null,
+      "regions": null
+    },
+    {
+      "shortCode": "meshnology_w10",
+      "url": "https://msh.to/meshnology_w10",
+      "description": "W10",
+      "type": "vendor",
+      "targets": [
+        "meshnology_w10"
+      ],
+      "hwModels": [
+        140
       ],
       "marketplace": null,
       "regions": null
