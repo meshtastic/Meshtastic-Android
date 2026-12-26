@@ -15,6 +15,7 @@ xr-scenecore = "1.1.0-alpha03"
 xr-arcore = "1.1.0-alpha03"
 xr-runtime = "1.1.0-alpha04"
 xr-compose = "1.1.0-alpha01"
+xr-projected = "1.0.0-alpha16"
 lifecycle = "2.11.1"
 jetbrains-lifecycle = "2.11.0"
 navigation3 = "1.2.0"
@@ -128,6 +129,7 @@ androidx-glance-preview = { module = "androidx.glance:glance-preview", version.r
 androidx-glance-material3 = { module = "androidx.glance:glance-material3", version.ref = "glance" }
 androidx-xr-arcore = { module = "androidx.xr.arcore:arcore", version.ref = "xr-arcore" }
 androidx-xr-compose = { module = "androidx.xr.compose:compose", version.ref = "xr-compose" }
+androidx-xr-projected = { module = "androidx.xr.projected:projected", version.ref = "xr-projected" }
 androidx-xr-runtime = { module = "androidx.xr.runtime:runtime", version.ref = "xr-runtime" }
 androidx-xr-scenecore = { module = "androidx.xr.scenecore:scenecore", version.ref = "xr-scenecore" }
 # Android-only lifecycle — no KMP equivalent (use only in src@android / test@android)

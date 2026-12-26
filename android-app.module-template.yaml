@@ -76,6 +76,7 @@ dependencies:
   - $libs.usb.serial.android
   - $libs.meshtastic.sdk.transport.serial
   - $libs.androidx.work.runtime.ktx
+  - $libs.androidx.xr.projected
   - $libs.metrox.viewmodel.compose
   - $libs.kermit
   - $libs.kotlinx.datetime

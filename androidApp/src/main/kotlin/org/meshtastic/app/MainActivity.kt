@@ -92,6 +92,7 @@ import org.meshtastic.core.ui.util.LocalBarcodeScannerProvider
 import org.meshtastic.core.ui.util.LocalBarcodeScannerSupported
 import org.meshtastic.core.ui.util.LocalDeviceModelArViewer
 import org.meshtastic.core.ui.util.LocalDiscoveryMapProvider
+import org.meshtastic.core.ui.util.LocalGlassesStatusLauncher
 import org.meshtastic.core.ui.util.LocalInlineMapProvider
 import org.meshtastic.core.ui.util.LocalMapMainScreenProvider
 import org.meshtastic.core.ui.util.LocalMapViewProvider
@@ -295,6 +296,7 @@ class MainActivity : AppCompatActivity() {
             LocalNfcEmulationSupported provides
                 packageManager.hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION),
             LocalAnalyticsIntroProvider provides { AnalyticsIntro() },
+            LocalGlassesStatusLauncher provides { rememberGlassesStatusLauncher() },
             LocalMapViewProvider provides getMapViewProvider(),
             LocalDeviceModelArViewer provides deviceModelArViewer,
             LocalSitePlannerAvailable provides true,
