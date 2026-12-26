@@ -49,7 +49,7 @@ What those two channels point at right now:
 | Channel | Currently | Released |
 |---|---|---|
 | **Latest release** | `v2.8.6` | 2026-12-25 |
-| **Open beta** | `v2.8.6-open.2` | 2026-12-24 |
+| **Open beta** | *none published right now* | — |
 
 <!-- END GENERATED STATUS -->
 

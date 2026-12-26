@@ -1645,12 +1645,16 @@
     "platformioTarget": "t-echo-card",
     "architecture": "nrf52840",
     "softDevice": "6.1.1",
-    "activelySupported": false,
+    "activelySupported": true,
     "supportLevel": 1,
-    "displayName": "LilyGo T-Echo-Card",
+    "displayName": "LILYGO T-Echo Card",
     "tags": [
       "LilyGo"
-    ]
+    ],
+    "images": [
+      "t-echo-card.svg"
+    ],
+    "requiresDfu": true
   },
   {
     "hwModel": 114,
@@ -1692,7 +1696,7 @@
     "hwModelSlug": "MESHNOLOGY_W10",
     "platformioTarget": "meshnology_w10",
     "architecture": "esp32-s3",
-    "activelySupported": false,
+    "activelySupported": true,
     "supportLevel": 1,
     "displayName": "Meshnology W10",
     "tags": [
@@ -1960,12 +1964,49 @@
     "platformioTarget": "t-impulse-plus",
     "architecture": "nrf52840",
     "softDevice": "6.1.1",
-    "activelySupported": false,
+    "activelySupported": true,
     "supportLevel": 1,
     "displayName": "LilyGo T-Impulse Plus",
     "tags": [
       "LilyGo"
     ],
-    "requiresDfu": true
+    "requiresDfu": true,
+    "images": [
+      "t-impulse-plus.svg"
+    ]
+  },
+  {
+    "hwModel": 154,
+    "hwModelSlug": "M5STACK_SOLAR_NODE",
+    "platformioTarget": "m5stack_solar_node",
+    "architecture": "esp32-s3",
+    "activelySupported": false,
+    "supportLevel": 1,
+    "displayName": "M5Stack SolarNode",
+    "tags": [
+      "M5Stack"
+    ],
+    "images": [
+      "m5stack-solar-node.svg"
+    ],
+    "requiresDfu": true,
+    "partitionScheme": "16MB"
+  },
+  {
+    "hwModel": 149,
+    "hwModelSlug": "MAKERFABS_NOMAD_TERMINAL",
+    "platformioTarget": "makerfabs_nomad_terminal",
+    "architecture": "esp32-s3",
+    "activelySupported": false,
+    "supportLevel": 1,
+    "displayName": "MakerFabs Nomad Terminal",
+    "tags": [
+      "MakerFabs"
+    ],
+    "images": [
+      "makerfabs-nomad-terminal.svg"
+    ],
+    "requiresDfu": false,
+    "partitionScheme": "16MB"
   }
 ]
