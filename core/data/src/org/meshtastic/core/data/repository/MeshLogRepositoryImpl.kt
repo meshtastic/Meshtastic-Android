@@ -16,6 +16,10 @@
  */
 package org.meshtastic.core.data.repository
 
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
+import androidx.sqlite.SQLiteException
+import co.touchlab.kermit.Logger
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
@@ -31,11 +35,14 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import org.meshtastic.core.common.util.nowMillis
+import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.common.util.validSecondsOrNull
 import org.meshtastic.core.data.datasource.NodeInfoReadDataSource
 import org.meshtastic.core.database.DatabaseProvider
 import org.meshtastic.core.database.entity.asEntity
 import org.meshtastic.core.database.entity.asExternalModel
+import org.meshtastic.core.database.indexNames
+import org.meshtastic.core.database.isCorruptIndexException
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.MeshLog
 import org.meshtastic.core.model.util.TELEMETRY_CHANNEL_COUNT
@@ -309,6 +316,31 @@ open class MeshLogRepositoryImpl(
     override suspend fun deleteLogsOlderThan(retentionDays: Int) = withContext(dispatchers.io) {
         val window = MeshLogRetention.windowOrNull(retentionDays) ?: return@withContext
         val cutoffTime = nowMillis - window.inWholeMilliseconds
+        try {
+            deleteOlderThan(cutoffTime)
+        } catch (e: SQLiteException) {
+            if (!isCorruptIndexException(e)) throw e
+            Logger.w(e) { "Rebuilding the log indices after a retention delete found one corrupt" }
+            reindexRetentionTables()
+            deleteOlderThan(cutoffTime)
+        }
+    }
+
+    /**
+     * Rebuilds every index a retention delete writes: those of `log` and of the table its rows cascade into. Each index
+     * is its own write, so no single rebuild holds the database for the whole pass, and one that fails does not keep
+     * the rest from being rebuilt.
+     */
+    private suspend fun reindexRetentionTables() {
+        val indices = dbManager.withReadDb { it.indexNames(LOG_TABLE, TRACEROUTE_POSITION_TABLE) }
+        val failures = indices.mapNotNull { index ->
+            safeCatching { dbManager.withDb { db -> db.useWriterConnection { it.executeSQL("REINDEX `$index`") } } }
+                .exceptionOrNull()
+        }
+        failures.firstOrNull()?.let { throw it }
+    }
+
+    private suspend fun deleteOlderThan(cutoffTime: Long) {
         do {
             val deleted =
                 dbManager.withDb { it.meshLogDao().deleteOlderThan(cutoffTime, RETENTION_DELETE_BATCH_SIZE) } ?: 0
@@ -328,6 +360,9 @@ open class MeshLogRepositoryImpl(
          * auto-checkpoint.
          */
         internal const val RETENTION_DELETE_BATCH_SIZE = 500
+
+        private const val LOG_TABLE = "log"
+        private const val TRACEROUTE_POSITION_TABLE = "traceroute_node_position"
 
         internal const val RECEIVE_ORDER_PAGE_SIZE = 500
     }

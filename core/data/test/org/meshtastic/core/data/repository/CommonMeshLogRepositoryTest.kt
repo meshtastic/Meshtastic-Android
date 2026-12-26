@@ -16,6 +16,9 @@
  */
 package org.meshtastic.core.data.repository
 
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
+import androidx.sqlite.SQLiteException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -32,7 +35,9 @@ import org.meshtastic.core.data.datasource.FakeNodeInfoReadDataSource
 import org.meshtastic.core.database.DatabaseProvider
 import org.meshtastic.core.database.MeshtasticDatabase
 import org.meshtastic.core.database.entity.MyNodeEntity
+import org.meshtastic.core.database.entity.TracerouteNodePositionEntity
 import org.meshtastic.core.database.entity.asEntity
+import org.meshtastic.core.database.isCorruptIndexException
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.MeshLog
 import org.meshtastic.core.model.util.TELEMETRY_CHANNEL_COUNT
@@ -50,11 +55,13 @@ import org.meshtastic.proto.HostMetrics
 import org.meshtastic.proto.LocalStats
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum
+import org.meshtastic.proto.Position
 import org.meshtastic.proto.Telemetry
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
@@ -404,6 +411,94 @@ abstract class CommonMeshLogRepositoryTest {
             assertEquals(1, writes)
             assertEquals(batch * 2, dao.getAllLogsSnapshot().size)
         }
+
+    /** A delete cannot remove a row an index has no entry for, so every retention pass failed and nothing aged out. */
+    @Test
+    fun `deleteLogsOlderThan rebuilds a log index missing entries and then trims`() = runTest(testDispatcher) {
+        val now = realNowMillis
+        val db = dbProvider.currentDb.value
+        val dao = db.meshLogDao()
+        db.writeBehindIndex("index_log_port_num") {
+            dao.insertIgnore(listOf(retentionLog("outside", now - 8.days.inWholeMilliseconds).asEntity()))
+            dao.insertIgnore(listOf(retentionLog("within", now - 6.days.inWholeMilliseconds).asEntity()))
+        }
+        val unrepaired = assertFailsWith<SQLiteException> { dao.deleteOlderThan(now, limit = 1) }
+        assertTrue(isCorruptIndexException(unrepaired), "expected a corrupt index, got ${unrepaired.message}")
+
+        repository.deleteLogsOlderThan(7)
+
+        assertEquals(setOf("within"), repository.getAllLogsUnbounded().first().map { it.uuid }.toSet())
+    }
+
+    /** Deleting a traceroute log also deletes its node positions, so their indices can fail the pass the same way. */
+    @Test
+    fun `deleteLogsOlderThan rebuilds an index of the positions a deleted log cascades into`() =
+        runTest(testDispatcher) {
+            val now = realNowMillis
+            val db = dbProvider.currentDb.value
+            val dao = db.meshLogDao()
+            dao.insertIgnore(listOf(retentionLog("outside", now - 8.days.inWholeMilliseconds).asEntity()))
+            db.writeBehindIndex("index_traceroute_node_position_request_id") {
+                db.tracerouteNodePositionDao()
+                    .insertAll(
+                        listOf(
+                            TracerouteNodePositionEntity(
+                                logUuid = "outside",
+                                requestId = 1,
+                                nodeNum = 7,
+                                position = Position.Builder().build(),
+                            ),
+                        ),
+                    )
+            }
+            val unrepaired = assertFailsWith<SQLiteException> { dao.deleteOlderThan(now, limit = 1) }
+            assertTrue(isCorruptIndexException(unrepaired), "expected a corrupt index, got ${unrepaired.message}")
+
+            repository.deleteLogsOlderThan(7)
+
+            assertEquals(emptyList(), dao.getAllLogsSnapshot().map { it.uuid })
+            assertEquals(emptyList(), db.tracerouteNodePositionDao().getAllSnapshot())
+        }
+
+    /** A rebuild that outlasts the write timeout fails its caller, and the damaged index may be a later one. */
+    @Test
+    fun `deleteLogsOlderThan rebuilds the remaining indices when one rebuild fails`() = runTest(testDispatcher) {
+        val now = realNowMillis
+        val db = dbProvider.currentDb.value
+        val dao = db.meshLogDao()
+        db.writeBehindIndex("index_log_port_num") {
+            dao.insertIgnore(listOf(retentionLog("outside", now - 8.days.inWholeMilliseconds).asEntity()))
+        }
+        var writes = 0
+        // The first write is the delete that finds the damage; the second is the first index rebuild.
+        dbProvider.beforeWithDb = { if (++writes == 2) error("rebuild timed out") }
+
+        val failure = assertFailsWith<IllegalStateException> { repository.deleteLogsOlderThan(7) }
+        dbProvider.beforeWithDb = {}
+
+        assertEquals("rebuild timed out", failure.message)
+        assertEquals(1, dao.deleteOlderThan(now, limit = 1))
+    }
+
+    /**
+     * Runs [write] with [index] detached from the schema, then reattaches it, leaving the index without entries for the
+     * rows written: the state a damaged file presents.
+     */
+    private suspend fun MeshtasticDatabase.writeBehindIndex(index: String, write: suspend () -> Unit) {
+        useWriterConnection { connection ->
+            connection.executeSQL("CREATE TEMP TABLE detached AS SELECT * FROM sqlite_master WHERE name = '$index'")
+        }
+        editSchema("DELETE FROM sqlite_master WHERE name = '$index'")
+        write()
+        editSchema("INSERT INTO sqlite_master SELECT * FROM temp.detached")
+        useWriterConnection { connection -> connection.executeSQL("DROP TABLE temp.detached") }
+    }
+
+    private suspend fun MeshtasticDatabase.editSchema(sql: String) = useWriterConnection { connection ->
+        connection.executeSQL("PRAGMA writable_schema = ON")
+        connection.executeSQL(sql)
+        connection.executeSQL("PRAGMA writable_schema = RESET")
+    }
 
     /** Retention is measured against the real clock, so these rows are stamped relative to it. */
     @Test
