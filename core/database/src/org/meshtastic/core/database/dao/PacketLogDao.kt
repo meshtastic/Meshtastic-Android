@@ -36,11 +36,17 @@ import org.meshtastic.core.database.entity.RxSessionEntity
 interface PacketLogDao {
     @Insert suspend fun insertSession(session: RxSessionEntity): Long
 
+    /** The stored copy of [startedAt]'s session. A clear or a retention pass may have deleted it mid-connection. */
+    @Query("SELECT id FROM rx_session WHERE started_at = :startedAt AND my_node_num = :myNodeNum AND link IS :link")
+    suspend fun findSession(startedAt: Long, myNodeNum: Int, link: String?): Long?
+
     @Insert suspend fun insertSessions(sessions: List<RxSessionEntity>)
 
     @Insert suspend fun insertPacket(packet: MeshPacketEntity): Long
 
     @Insert suspend fun insertPackets(packets: List<MeshPacketEntity>)
+
+    @Insert suspend fun insertReception(reception: PacketReceptionEntity)
 
     @Insert suspend fun insertReceptions(receptions: List<PacketReceptionEntity>)
 
@@ -106,6 +112,9 @@ interface PacketLogDao {
         """,
     )
     suspend fun deleteUnusedSessionsOlderThan(cutoff: Long)
+
+    @Query("SELECT * FROM mesh_packet WHERE from_num = :fromNum AND packet_id = :packetId AND outgoing = 0")
+    suspend fun getReceivedPackets(fromNum: Int, packetId: Int): List<MeshPacketEntity>
 
     @Query("DELETE FROM mesh_packet WHERE from_num = :fromNum AND COALESCE(port_num, 0) = :portNum")
     suspend fun deletePackets(fromNum: Int, portNum: Int)
