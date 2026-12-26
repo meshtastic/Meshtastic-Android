@@ -27,17 +27,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -95,7 +89,6 @@ import org.meshtastic.core.ui.util.shareSavesImage
 
 private const val QR_DISPLAY_SIZE = 320
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QrDialog(
     title: String,
@@ -222,24 +215,15 @@ fun QrDialog(
                     )
                     // Copy stays an icon: it is the secondary of the three, and a tooltip carries the
                     // label on desktop, where standards section 4 asks for one on an icon-only control.
-                    TooltipBox(
-                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                        tooltip = { PlainTooltip { Text(stringResource(Res.string.copy)) } },
-                        state = rememberTooltipState(),
+                    IconButton(
+                        onClick = {
+                            // The channel URL embeds channel PSKs, so mark the clip as sensitive.
+                            coroutineScope.launch {
+                                clipboardManager.setClipEntry(createClipEntry(uriString, sensitive = true))
+                            }
+                        },
                     ) {
-                        IconButton(
-                            onClick = {
-                                // The channel URL embeds channel PSKs, so mark the clip as sensitive.
-                                coroutineScope.launch {
-                                    clipboardManager.setClipEntry(createClipEntry(uriString, sensitive = true))
-                                }
-                            },
-                        ) {
-                            Icon(
-                                imageVector = MeshtasticIcons.Copy,
-                                contentDescription = stringResource(Res.string.copy),
-                            )
-                        }
+                        LabelTooltipIcon(imageVector = MeshtasticIcons.Copy, text = stringResource(Res.string.copy))
                     }
                 }
 

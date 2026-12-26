@@ -24,20 +24,14 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.adaptive.WindowAdaptiveInfo
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -48,12 +42,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import androidx.window.core.layout.WindowSizeClass
 import kotlinx.coroutines.flow.Flow
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 import org.meshtastic.core.model.DeviceType
@@ -63,6 +61,7 @@ import org.meshtastic.core.navigation.MultiBackstack
 import org.meshtastic.core.navigation.NodesRoute
 import org.meshtastic.core.navigation.TopLevelDestination
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.live_update_unread
 import org.meshtastic.core.resources.node_restarting
 import org.meshtastic.core.ui.navigation.icon
 import org.meshtastic.core.ui.util.LocalTvMode
@@ -112,15 +111,25 @@ fun MeshtasticNavigationSuite(
         onBackCompleted = { activeTabFocus.requestFocus() },
     )
 
+    // Resolved here because the scaffold's item scope is not composable.
+    val tabs = visibleDestinations.map { destination ->
+        destination to
+            Modifier.navigationTabSemantics(
+                // A visible label already names the tab.
+                name = destination.label.takeUnless { showLabels },
+                state = navigationTabState(destination, connectionState, nodeRestartExpected, unreadMessageCount),
+            )
+    }
+
     NavigationSuiteScaffold(
         modifier = modifier,
         layoutType = layoutType,
         navigationSuiteItems = {
-            visibleDestinations.forEach { destination ->
+            tabs.forEach { (destination, tabModifier) ->
                 val selected = destination == topLevelDestination
                 item(
                     selected = selected,
-                    modifier = if (tvMode && selected) Modifier.focusRequester(activeTabFocus) else Modifier,
+                    modifier = if (tvMode && selected) tabModifier.focusRequester(activeTabFocus) else tabModifier,
                     onClick = { handleNavigation(destination, topLevelDestination, multiBackstack, uiViewModel) },
                     icon = {
                         NavigationIconContent(
@@ -200,9 +209,38 @@ private fun handleNavigation(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** What a tab's icon shows beyond its name: the connection on Connect, the unread count on Messages. */
 @Composable
-private fun NavigationIconContent(
+internal fun navigationTabState(
+    destination: TopLevelDestination,
+    connectionState: ConnectionState,
+    nodeRestartExpected: Boolean,
+    unreadMessageCount: Int,
+): String? = when {
+    destination == TopLevelDestination.Connect ->
+        connectionTooltipLabel(
+            restarting = nodeRestartExpected && connectionState != ConnectionState.Connected,
+            connectionState = connectionState,
+        )
+
+    destination == TopLevelDestination.Messages && unreadMessageCount > 0 ->
+        stringResource(Res.string.live_update_unread, unreadMessageCount)
+
+    else -> null
+}
+
+@Composable
+internal fun Modifier.navigationTabSemantics(name: StringResource?, state: String?): Modifier {
+    val description = name?.let { stringResource(it) }
+    return semantics {
+        description?.let { contentDescription = it }
+        state?.let { stateDescription = it }
+    }
+}
+
+/** The icon alone is silent to accessibility services: [navigationTabSemantics] on the tab speaks for it. */
+@Composable
+internal fun NavigationIconContent(
     destination: TopLevelDestination,
     connectionState: ConnectionState,
     unreadMessageCount: Int,
@@ -217,20 +255,13 @@ private fun NavigationIconContent(
     val presentedState =
         if (restarting && !connectionState.isInProgress) ConnectionState.Connecting(attempt = 1) else connectionState
 
-    TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-        tooltip = {
-            PlainTooltip {
-                Text(
-                    if (isConnectionsRoute) {
-                        connectionTooltipLabel(restarting, connectionState)
-                    } else {
-                        stringResource(destination.label)
-                    },
-                )
-            }
+    LabelTooltipBox(
+        text =
+        if (isConnectionsRoute) {
+            connectionTooltipLabel(restarting, connectionState)
+        } else {
+            stringResource(destination.label)
         },
-        state = rememberTooltipState(),
     ) {
         if (isConnectionsRoute) {
             AnimatedConnectionsNavIcon(
@@ -260,10 +291,7 @@ private fun NavigationIconContent(
                     }
                 },
             ) {
-                Icon(
-                    imageVector = vectorResource(destination.icon),
-                    contentDescription = stringResource(destination.label),
-                )
+                Icon(imageVector = vectorResource(destination.icon), contentDescription = null)
             }
         }
     }

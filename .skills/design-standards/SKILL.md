@@ -42,7 +42,8 @@ The M3 roles map to palette steps, not to the two brand colors directly (`Color.
 
 ### Key Rules (Android-specific)
 - **Icons:** Use `MeshtasticIcons` (from `core/ui/icon/`), not `material.icons.Icons`
-- **Touch targets:** 44×44dp minimum (M3 default is 48dp, which complies)
+- **Touch targets:** 44×44dp minimum upstream, but Play's pre-launch report flags anything under 48dp, so use 48dp
+- **Tooltips:** Use `LabelTooltipIcon` as a button's icon, not M3 `TooltipBox` around it: its anchor is an extra unnamed control to accessibility services
 - **Typography:** Default body = 16sp. Scale with the system font size (upstream asks for up to 200% without clipping) via `MaterialTheme.typography`
 - **Message bubbles:** Use `onSurface` for text color, never node identity colors
 

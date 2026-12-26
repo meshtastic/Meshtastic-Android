@@ -109,14 +109,14 @@ import org.meshtastic.core.ui.theme.AppTheme
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
-private val GRID_MIN_CELL_SIZE = 44.dp
+private val GRID_MIN_CELL_SIZE = 48.dp
 private const val EMOJI_FONT_SIZE = 24
 private val CELL_CONTENT_PADDING = 12.dp
-private val SKIN_TONE_CELL_MIN_SIZE = 44.dp
+private val SKIN_TONE_CELL_MIN_SIZE = 48.dp
 private const val SKIN_TONE_FONT_SIZE = 22
 
 /** Wide enough for all six [SkinTone] variants at [SKIN_TONE_CELL_MIN_SIZE]; wider scales wrap instead. */
-private val SKIN_TONE_POPUP_MAX_WIDTH = 300.dp
+private val SKIN_TONE_POPUP_MAX_WIDTH = 312.dp
 private const val CATEGORY_HEADER_KEY_PREFIX = "header_"
 private const val RECENTS_HEADER_KEY = "header_recents"
 private const val RECENTS_KEY_PREFIX = "recent_"

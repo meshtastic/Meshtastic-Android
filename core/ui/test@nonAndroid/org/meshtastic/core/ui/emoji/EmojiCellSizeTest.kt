@@ -42,12 +42,12 @@ class EmojiCellSizeTest {
 
     @Test
     fun `cell never drops below the minimum touch target`() {
-        glyphAtScale.values.forEach { glyph -> assertTrue(emojiCellSizeFor(glyph) >= 44.dp) }
+        glyphAtScale.values.forEach { glyph -> assertTrue(emojiCellSizeFor(glyph) >= 48.dp) }
     }
 
     @Test
-    fun `default font scale keeps the original cell size`() {
-        assertEquals(44.dp, emojiCellSizeFor(24.dp))
+    fun `default font scale adds no size beyond the touch target`() {
+        assertEquals(48.dp, emojiCellSizeFor(24.dp))
     }
 
     @Test
