@@ -58,17 +58,10 @@
     <string name="schema_device_rebroadcastmode_local_only">Tylko lokalne</string>
     <string name="schema_device_rebroadcastmode_none">Brak</string>
     <string name="schema_device_role">Rola urządzenia</string>
-    <string name="schema_device_role_client">Klient</string>
     <string name="schema_device_role_client_description">Urządzenie samodzielne lub sparowane z aplikacją.</string>
     <string name="schema_device_role_client_hidden_description"> Used for nodes that "only speak when spoken to" Turns all of the routine broadcasts but allows for ad-hoc communication. Still rebroadcasts, but with local only rebroadcast mode (known meshes only). Can be used for private operation or to dramatically reduce airtime / power consumption.</string>
-    <string name="schema_device_role_client_mute">Klient pasywny</string>
     <string name="schema_device_role_client_mute_description">Wyciszenie klienta - To samo, co klient, z wyjątkiem pakietów, które nie przeskakują przez ten węzeł, nie przyczynia się do routingu pakietów dla siatki.</string>
-    <string name="schema_device_role_repeater">Repeater</string>
-    <string name="schema_device_role_router">Router</string>
-    <string name="schema_device_role_router_client">Router Klienta</string>
-    <string name="schema_device_role_sensor">Czujnik</string>
     <string name="schema_device_role_sensor_description">Nadaje priorytetowo pakiety telemetryczne.</string>
-    <string name="schema_device_role_tak">TAK</string>
     <string name="schema_device_role_tak_description">Zoptymalizowany pod kątem komunikacji systemowej ATAK, redukuje nadmiarowe transmisje.</string>
     <string name="schema_device_role_tak_tracker_description">Umożliwia automatyczne transmisje TAK PLI i zmniejsza liczbę nadmiarowych transmisji.</string>
     <string name="schema_device_role_tracker_description">Tracker - Do użytku z urządzeniami przeznaczonymi jako śledzenie GPS. Pakiety pozycyjne wysyłane z tego urządzenia będą miały wyższy priorytet, z nadawaniem pozycji co dwie minuty. Inteligentna transmisja pozycji będzie domyślnie wyłączona.</string>

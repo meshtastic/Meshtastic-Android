@@ -2077,19 +2077,6 @@
     <string name="ringtone_play_on_node_unsaved">ノードで再生するには、先に着信音を保存してください。</string>
     <!-- ROLE -->
     <string name="role">デバイスの役割</string>
-    <string name="role_client">クライアント</string>
-    <string name="role_client_base">クライアント・ベース</string>
-    <string name="role_client_hidden">クライアント・非表示</string>
-    <string name="role_client_mute">クライアント・ミュート</string>
-    <string name="role_lost_and_found">紛失モード</string>
-    <string name="role_repeater">リピーター</string>
-    <string name="role_router">ルーター</string>
-    <string name="role_router_client">ルータークライアント</string>
-    <string name="role_router_late">ルーター・レイト</string>
-    <string name="role_sensor">センサー</string>
-    <string name="role_tak">TAK</string>
-    <string name="role_tak_tracker">TAK Tracker</string>
-    <string name="role_tracker">トラッカー</string>
     <string name="router_role_confirmation_text">&lt;a href="https://meshtastic.org/docs/configuration/radio/device/#roles"&gt;デバイスの役割に関するドキュメント&lt;/a&gt;と、&lt;a href="http://meshtastic.org/blog/choosing-the-right-device-role"&gt;適切なデバイスの役割の選び方&lt;/a&gt;に関するブログ記事を読みました。</string>
     <!-- ROUTING -->
     <string name="routing_error_admin_bad_session_key">管理セッションの期限切れ</string>

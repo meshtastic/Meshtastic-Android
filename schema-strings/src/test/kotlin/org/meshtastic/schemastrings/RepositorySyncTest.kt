@@ -136,4 +136,16 @@ class RepositorySyncTest {
             },
         )
     }
+
+    @Test
+    fun `no locale translates a string marked untranslatable`() {
+        val unwanted = sync.unwantedTranslations()
+
+        assertTrue(
+            unwanted.isEmpty(),
+            unwanted.entries.joinToString("\n", prefix = "remove these translations:\n") { (file, keys) ->
+                "${file.parentFile.name}/${file.name}: ${keys.sorted().joinToString()}"
+            },
+        )
+    }
 }

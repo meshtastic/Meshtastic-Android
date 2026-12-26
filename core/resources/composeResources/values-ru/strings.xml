@@ -2006,19 +2006,6 @@
     <string name="ringtone_play_on_node_unsaved">Сначала сохрани мелодию звонка, чтобы воспроизвести ее на ноде.</string>
     <!-- ROLE -->
     <string name="role">Роль устройства</string>
-    <string name="role_client">Client</string>
-    <string name="role_client_base">Client Base</string>
-    <string name="role_client_hidden">Client Hidden</string>
-    <string name="role_client_mute">Client Mute</string>
-    <string name="role_lost_and_found">Lost and Found</string>
-    <string name="role_repeater">Repeater</string>
-    <string name="role_router">Router</string>
-    <string name="role_router_client">Router Client</string>
-    <string name="role_router_late">Router Late</string>
-    <string name="role_sensor">Sensor</string>
-    <string name="role_tak">Тактический</string>
-    <string name="role_tak_tracker">TAK Tracker</string>
-    <string name="role_tracker">Tracker</string>
     <string name="router_role_confirmation_text">Я прочитал &lt;a href="https://meshtastic.org/docs/configuration/radio/device/#roles"&gt;Документацию по роли устройств&lt;/a&gt; и пост в блоге о &lt;a href="http://meshtastic.org/blog/choosing-the-right-device-role"&gt;Выборе верной роли устройства&lt;/a&gt;.</string>
     <!-- ROUTING -->
     <string name="routing_error_admin_bad_session_key">Сеанс администратора истёк</string>

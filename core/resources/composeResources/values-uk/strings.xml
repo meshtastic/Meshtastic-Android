@@ -2206,19 +2206,6 @@
     <string name="ringtone_play_on_node_unsaved">Спочатку збережіть мелодію, щоб відтворити її на вузлі.</string>
     <!-- ROLE -->
     <string name="role">Роль пристрою</string>
-    <string name="role_client">Клієнт</string>
-    <string name="role_client_base">Client Base</string>
-    <string name="role_client_hidden">Client Hidden</string>
-    <string name="role_client_mute">Client Mute</string>
-    <string name="role_lost_and_found">Loast and Found</string>
-    <string name="role_repeater">Repeater</string>
-    <string name="role_router">Router</string>
-    <string name="role_router_client">Router Client</string>
-    <string name="role_router_late">Router Late</string>
-    <string name="role_sensor">Датчик</string>
-    <string name="role_tak">ТАК</string>
-    <string name="role_tak_tracker">TAK Tracker</string>
-    <string name="role_tracker">Трекер</string>
     <string name="router_role_confirmation_text">Я прочитав(-ла) &lt;a href="https://meshtastic.org/docs/configuration/radio/device/#roles"&gt;Device Role Documentation&lt;/a&gt; і допис у блозі про &lt;a href="http://meshtastic.org/blog/choosing-the-right-device-role"&gt;Choosing The Right Device Role&lt;/a&gt;.</string>
     <!-- ROUTING -->
     <string name="routing_error_admin_bad_session_key">Сесія адміністратора завершилася</string>

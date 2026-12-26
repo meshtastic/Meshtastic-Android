@@ -760,19 +760,6 @@
     <string name="ringtone">Sonerie</string>
     <!-- ROLE -->
     <string name="role">Rolul dispozitivului</string>
-    <string name="role_client">Client</string>
-    <string name="role_client_base">Client bază</string>
-    <string name="role_client_hidden">Client ascuns</string>
-    <string name="role_client_mute">Client mut</string>
-    <string name="role_lost_and_found">Pierdut și găsit</string>
-    <string name="role_repeater">Releu</string>
-    <string name="role_router">Ruter</string>
-    <string name="role_router_client">Ruter client</string>
-    <string name="role_router_late">Ruter cu întârziere</string>
-    <string name="role_sensor">Senzor</string>
-    <string name="role_tak">TAK</string>
-    <string name="role_tak_tracker">Tracker TAK</string>
-    <string name="role_tracker">Tracker</string>
     <!-- ROUTING -->
     <string name="routing_error_got_nak">S-a primit o confirmare negativă</string>
     <string name="routing_error_no_route">Nici o rută</string>

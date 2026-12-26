@@ -233,30 +233,30 @@
     <string name="schema_device_rebroadcastmode_none">None</string>
     <string name="schema_device_rebroadcastmode_none_description">Inhibits all rebroadcasts, like the Client Mute role. Not allowed on the Router and Router Late roles.</string>
     <string name="schema_device_role">Device Role</string>
-    <string name="schema_device_role_client">Client</string>
-    <string name="schema_device_role_client_base">Client Base</string>
+    <string name="schema_device_role_client" translatable="false">Client</string>
+    <string name="schema_device_role_client_base" translatable="false">Client Base</string>
     <string name="schema_device_role_client_base_description">Rooftop or attic node that rebroadcasts like Router Late for packets from or to favorited nodes, and like Client for all others.</string>
     <string name="schema_device_role_client_description">App connected or standalone messaging device.</string>
-    <string name="schema_device_role_client_hidden">Client Hidden</string>
+    <string name="schema_device_role_client_hidden" translatable="false">Client Hidden</string>
     <string name="schema_device_role_client_hidden_description">Device that only broadcasts as needed for stealth or power savings.</string>
-    <string name="schema_device_role_client_mute">Client Mute</string>
+    <string name="schema_device_role_client_mute" translatable="false">Client Mute</string>
     <string name="schema_device_role_client_mute_description">Device that does not forward packets from other devices.</string>
-    <string name="schema_device_role_lost_and_found">Lost and Found</string>
+    <string name="schema_device_role_lost_and_found" translatable="false">Lost and Found</string>
     <string name="schema_device_role_lost_and_found_description">Broadcasts location as message to default channel regularly to assist with device recovery.</string>
-    <string name="schema_device_role_repeater">Repeater</string>
+    <string name="schema_device_role_repeater" translatable="false">Repeater</string>
     <string name="schema_device_role_repeater_description">Deprecated infrastructure role that creates gaps in the mesh rebroadcast chain. Switch this node to a Router-based role (Router or Router Late).</string>
-    <string name="schema_device_role_router">Router</string>
-    <string name="schema_device_role_router_client">Router Client</string>
+    <string name="schema_device_role_router" translatable="false">Router</string>
+    <string name="schema_device_role_router_client" translatable="false">Router Client</string>
     <string name="schema_device_role_router_description">Infrastructure node on a tower or mountain top only. Not to be used for roofs or mobile nodes. Needs exceptional coverage. Visible in Nodes list.</string>
-    <string name="schema_device_role_router_late">Router Late</string>
+    <string name="schema_device_role_router_late" translatable="false">Router Late</string>
     <string name="schema_device_role_router_late_description">Infrastructure node that always rebroadcasts packets once but only after all other modes. Visible in Nodes list. Not a good choice for rooftop nodes.</string>
-    <string name="schema_device_role_sensor">Sensor</string>
+    <string name="schema_device_role_sensor" translatable="false">Sensor</string>
     <string name="schema_device_role_sensor_description">Broadcasts telemetry packets as priority.</string>
-    <string name="schema_device_role_tak">TAK</string>
+    <string name="schema_device_role_tak" translatable="false">TAK</string>
     <string name="schema_device_role_tak_description">Optimized for ATAK system communication, reduces routine broadcasts.</string>
-    <string name="schema_device_role_tak_tracker">TAK Tracker</string>
+    <string name="schema_device_role_tak_tracker" translatable="false">TAK Tracker</string>
     <string name="schema_device_role_tak_tracker_description">Enables automatic TAK PLI broadcasts and reduces routine broadcasts.</string>
-    <string name="schema_device_role_tracker">Tracker</string>
+    <string name="schema_device_role_tracker" translatable="false">Tracker</string>
     <string name="schema_device_role_tracker_description">Broadcasts GPS position packets as priority.</string>
     <string name="schema_device_tzdef">Time Zone</string>
     <string name="schema_device_tzdef_description">POSIX timezone definition string</string>

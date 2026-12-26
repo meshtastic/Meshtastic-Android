@@ -369,18 +369,6 @@
     <!-- RINGTONE -->
     <string name="ringtone">Zvonenie</string>
     <!-- ROLE -->
-    <string name="role_client">Klient</string>
-    <string name="role_client_hidden">Skrytý Klient</string>
-    <string name="role_client_mute">Stlmený Klient</string>
-    <string name="role_lost_and_found">Straty a nálezy</string>
-    <string name="role_repeater">Opakovač</string>
-    <string name="role_router">Smerovač</string>
-    <string name="role_router_client">Smerovač Klient</string>
-    <string name="role_router_late">Smerovač s Oneskorením</string>
-    <string name="role_sensor">Senzor</string>
-    <string name="role_tak">TAK</string>
-    <string name="role_tak_tracker">TAK Sledovač</string>
-    <string name="role_tracker">Sledovač</string>
     <!-- ROUTING -->
     <string name="routing_error_got_nak">Prijaté negatívne potvrdenie</string>
     <string name="routing_error_no_route">Žiadna trasa</string>

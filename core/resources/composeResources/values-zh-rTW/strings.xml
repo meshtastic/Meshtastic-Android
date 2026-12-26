@@ -1087,19 +1087,6 @@ You can find detailed instructions and documentation on the official Meshtastic 
     <string name="ringtone_imported">已匯入鈴聲</string>
     <!-- ROLE -->
     <string name="role">裝置角色</string>
-    <string name="role_client">Client</string>
-    <string name="role_client_base">客戶端基礎模式</string>
-    <string name="role_client_hidden">Client Hidden</string>
-    <string name="role_client_mute">Client Mute</string>
-    <string name="role_lost_and_found">Lost and Found</string>
-    <string name="role_repeater">Repeater</string>
-    <string name="role_router">Router</string>
-    <string name="role_router_client">Router Client</string>
-    <string name="role_router_late">Router Late</string>
-    <string name="role_sensor">Sensor</string>
-    <string name="role_tak">TAK</string>
-    <string name="role_tak_tracker">TAK Tracker</string>
-    <string name="role_tracker">Repeater</string>
     <string name="router_role_confirmation_text">我已閱讀&lt;a href="https://meshtastic.org/docs/configuration/radio/device/#roles"&gt;裝置角色說明文件&lt;/a&gt;以及關於&lt;a href="http://meshtastic.org/blog/choosing-the-right-device-role"&gt;選擇正確裝置角色&lt;/a&gt;的部落格文章。</string>
     <!-- ROUTING -->
     <string name="routing_error_got_nak">接收到拒絕確認</string>

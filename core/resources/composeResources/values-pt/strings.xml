@@ -813,16 +813,6 @@
     <!-- RINGTONE -->
     <string name="ringtone">Toque</string>
     <!-- ROLE -->
-    <string name="role_client">Cliente</string>
-    <string name="role_client_hidden">Cliente oculto</string>
-    <string name="role_client_mute">Cliente silenciado</string>
-    <string name="role_lost_and_found">Perdidos e Achados</string>
-    <string name="role_repeater">Repetidor</string>
-    <string name="role_router">Roteador</string>
-    <string name="role_router_client">Cliente Roteador</string>
-    <string name="role_sensor">Sensor</string>
-    <string name="role_tak">TAK — ‘Kit’ de Consciencialização da Equipa</string>
-    <string name="role_tracker">Monitor</string>
     <!-- ROUTING -->
     <string name="routing_error_got_nak">Recebida uma confirmação negativa</string>
     <string name="routing_error_no_route">Sem rota</string>

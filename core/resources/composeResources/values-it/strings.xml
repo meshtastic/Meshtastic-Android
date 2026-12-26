@@ -1236,19 +1236,6 @@
     <string name="ringtone_imported">Suoneria importata</string>
     <!-- ROLE -->
     <string name="role">Ruolo Del Dispositivo</string>
-    <string name="role_client">Client</string>
-    <string name="role_client_base">Base Client</string>
-    <string name="role_client_hidden">Client Nascosto</string>
-    <string name="role_client_mute">Client Mute</string>
-    <string name="role_lost_and_found">Oggetti Smarriti</string>
-    <string name="role_repeater">Repeater</string>
-    <string name="role_router">Router</string>
-    <string name="role_router_client">Router Client</string>
-    <string name="role_router_late">Router Late</string>
-    <string name="role_sensor">Sensore</string>
-    <string name="role_tak">TAK</string>
-    <string name="role_tak_tracker">TAK Tracker</string>
-    <string name="role_tracker">Tracker</string>
     <string name="router_role_confirmation_text">Ho letto la &lt;a href="https://meshtastic.org/docs/configuration/radio/device/#roles"&gt;documentazione sui ruoli del dispositivo&lt;/a&gt; e l'articolo del blog su &lt;a href="http://meshtastic.org/blog/choosing-the-right-device-role"&gt;come scegliere il ruolo giusto per il dispositivo&lt;/a&gt;.</string>
     <!-- ROUTING -->
     <string name="routing_error_got_nak">Ricevuta una conferma negativa</string>

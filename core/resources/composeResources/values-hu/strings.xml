@@ -589,18 +589,6 @@
     <string name="ringtone">Csengőhang</string>
     <!-- ROLE -->
     <string name="role">Eszköz szerepköre</string>
-    <string name="role_client">Kliens</string>
-    <string name="role_client_hidden">Rejtett Kliens</string>
-    <string name="role_client_mute">Néma Kliens</string>
-    <string name="role_lost_and_found">Elveszett és Megkerült</string>
-    <string name="role_repeater">Jelismétlő</string>
-    <string name="role_router">Router</string>
-    <string name="role_router_client">Router Kliens</string>
-    <string name="role_router_late">Késő Router</string>
-    <string name="role_sensor">Szenzor</string>
-    <string name="role_tak">TAK</string>
-    <string name="role_tak_tracker">TAK Tracker</string>
-    <string name="role_tracker">Tracker</string>
     <!-- ROUTING -->
     <string name="routing_error_got_nak">Negatív visszaigazolás érkezett</string>
     <string name="routing_error_no_route">Nincs út</string>
