@@ -91,6 +91,7 @@ import org.meshtastic.core.ui.icon.PersonAdd
 import org.meshtastic.core.ui.icon.PersonOff
 import org.meshtastic.core.ui.icon.Search
 import org.meshtastic.core.ui.icon.Visibility
+import org.meshtastic.core.ui.theme.primaryText
 import org.meshtastic.feature.settings.component.RadioAdminAppBar
 import org.meshtastic.feature.settings.radio.RemoteContactAction
 import org.meshtastic.feature.settings.radio.RemoteContactsViewModel
@@ -319,7 +320,7 @@ private fun WriteStatusLine(result: RemoteWriteResult, target: String) {
                 stringResource(Res.string.remote_contacts_sending, target) to MaterialTheme.colorScheme.onSurfaceVariant
 
             RemoteWriteStatus.ACKNOWLEDGED ->
-                stringResource(Res.string.remote_contacts_sent, target) to MaterialTheme.colorScheme.primary
+                stringResource(Res.string.remote_contacts_sent, target) to MaterialTheme.colorScheme.primaryText
 
             RemoteWriteStatus.NOT_ACKNOWLEDGED ->
                 stringResource(Res.string.remote_contacts_failed, target) to MaterialTheme.colorScheme.error

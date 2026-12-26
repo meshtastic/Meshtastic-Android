@@ -92,6 +92,7 @@ import org.meshtastic.core.ui.icon.Delete
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.theme.AnnotationColor
 import org.meshtastic.core.ui.theme.LocalMonospaceFontFamily
+import org.meshtastic.core.ui.theme.primaryText
 import org.meshtastic.feature.settings.debugging.DebugViewModel.UiMeshLog
 
 // No end-of-line anchor: Wire's toString is single-line, so annotations land mid-line
@@ -438,7 +439,7 @@ private fun DecodedPayloadBlock(
                 8.sp
             },
             fontWeight = FontWeight.Bold,
-            color = colorScheme.primary,
+            color = colorScheme.primaryText,
         )
 
     Column(modifier = modifier) {

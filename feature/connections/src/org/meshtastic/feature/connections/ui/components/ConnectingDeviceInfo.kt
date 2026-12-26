@@ -46,6 +46,7 @@ import org.meshtastic.core.resources.connection_retry_now
 import org.meshtastic.core.resources.connection_stopped_retrying_select
 import org.meshtastic.core.resources.disconnect
 import org.meshtastic.core.resources.stop_connecting
+import org.meshtastic.core.ui.theme.primaryText
 import org.meshtastic.core.ui.util.bleScanRequiresLocationServices
 import org.meshtastic.sdk.ConnectionState
 import kotlin.time.Clock
@@ -120,7 +121,7 @@ fun ConnectingDeviceInfo(
                 Text(
                     text = primaryLabel,
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.primaryText,
                 )
                 detail.failure?.let { failure ->
                     Text(

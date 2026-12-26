@@ -34,7 +34,8 @@ The M3 roles map to palette steps, not to the two brand colors directly (`Color.
 |---------------|-----|---------------|
 | Primary (Neutral 800) | `#2C2D3C` | `onSurface` / `onBackground` in light mode, not `colorScheme.primary` |
 | Accent (Green 500) | `#67EA94` | `colorScheme.primary` in dark mode; light `primary` is Green 700 `#2D8F52`. Never text on a light background |
-| Green 600 | `#3FB86D` | Success text on light backgrounds |
+| Green 800 | `#005C2E` | Green text on light surfaces: `colorScheme.primaryText` where a title or label would use `primary`, and light `StatusGreen` |
+| Green 600 | `#3FB86D` | `StatusGreen` in dark mode. Never text or icons on a light background |
 | Error 500 | `#E05252` | Brand error for non-text indicators; `colorScheme.error` is Error 600 `#BA1A1A` light and Error 300 `#FFB4AB` dark |
 | Link | `#5C6BC0` / `#9BA8E0` | Blue 600 light, Blue 400 dark, for clickable text |
 

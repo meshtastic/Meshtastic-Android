@@ -36,8 +36,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.conflate
 import org.meshtastic.core.model.DeviceType
 import org.meshtastic.core.model.MeshActivity
+import org.meshtastic.core.ui.theme.GreenPalette
 import org.meshtastic.core.ui.theme.StatusColors.StatusBlue
-import org.meshtastic.core.ui.theme.StatusColors.StatusGreen
 import org.meshtastic.sdk.ConnectionState
 
 /**
@@ -54,7 +54,8 @@ fun AnimatedConnectionsNavIcon(
     var currentGlowColor by remember { mutableStateOf(Color.Transparent) }
     val animatedGlowAlpha = remember { Animatable(0f) }
 
-    val sendColor = colorScheme.StatusGreen
+    // Screen blending needs a bright green on either theme.
+    val sendColor = GreenPalette.G600
     val receiveColor = colorScheme.StatusBlue
 
     LaunchedEffect(meshActivityFlow, colorScheme) {

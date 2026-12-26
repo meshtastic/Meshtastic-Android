@@ -54,6 +54,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.a11y_label_value
 import org.meshtastic.core.resources.copy
+import org.meshtastic.core.ui.theme.primaryText
 import org.meshtastic.core.ui.util.createClipEntry
 
 @Composable
@@ -75,7 +76,7 @@ internal fun SectionCard(
                 Text(
                     text = stringResource(title),
                     style = MaterialTheme.typography.titleLargeEmphasized,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.primaryText,
                     modifier =
                     Modifier.weight(1f).padding(vertical = 8.dp).semantics {
                         heading()

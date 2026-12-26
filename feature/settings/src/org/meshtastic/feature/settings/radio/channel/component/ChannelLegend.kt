@@ -61,6 +61,7 @@ import org.meshtastic.core.resources.uplink_feature_description
 import org.meshtastic.core.ui.component.MeshtasticDialog
 import org.meshtastic.core.ui.icon.Info
 import org.meshtastic.core.ui.icon.MeshtasticIcons
+import org.meshtastic.core.ui.theme.primaryText
 
 @Composable
 internal fun ChannelLegend(onClick: () -> Unit) {
@@ -79,7 +80,7 @@ internal fun ChannelLegend(onClick: () -> Unit) {
             Icon(imageVector = MeshtasticIcons.Info, contentDescription = null)
             Text(
                 text = stringResource(Res.string.primary),
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.primaryText,
                 modifier = Modifier.padding(start = 16.dp),
             )
         }
@@ -126,12 +127,12 @@ internal fun ChannelLegendDialog(capabilities: Capabilities, onDismiss: () -> Un
             ) {
                 Text(
                     text = stringResource(Res.string.primary),
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.primaryText,
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
                     text = "- ${stringResource(Res.string.primary_channel_feature)}",
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.primaryText,
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(

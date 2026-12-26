@@ -40,6 +40,7 @@ import org.meshtastic.core.resources.library_count
 import org.meshtastic.core.resources.open_source_libraries
 import org.meshtastic.core.resources.open_source_libraries_intro
 import org.meshtastic.core.ui.component.MainAppBar
+import org.meshtastic.core.ui.theme.primaryText
 
 /**
  * Shared Acknowledgements screen listing the open-source libraries the app is built on, using the multiplatform
@@ -111,7 +112,7 @@ private fun AcknowledgementsHeader() {
         Text(
             text = stringResource(Res.string.open_source_libraries),
             style = MaterialTheme.typography.titleMediumEmphasized,
-            color = MaterialTheme.colorScheme.primary,
+            color = MaterialTheme.colorScheme.primaryText,
         )
         Text(
             text = stringResource(Res.string.open_source_libraries_intro),

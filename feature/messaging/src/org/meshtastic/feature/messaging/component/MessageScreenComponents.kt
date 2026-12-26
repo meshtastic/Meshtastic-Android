@@ -133,6 +133,7 @@ import org.meshtastic.core.ui.icon.Settings
 import org.meshtastic.core.ui.icon.Unmuted
 import org.meshtastic.core.ui.icon.Visibility
 import org.meshtastic.core.ui.icon.VisibilityOff
+import org.meshtastic.core.ui.theme.primaryText
 import org.meshtastic.feature.messaging.DeliveryInfo
 import org.meshtastic.feature.messaging.TranslationDialogState
 import org.meshtastic.proto.ChannelSet
@@ -699,7 +700,7 @@ fun UnreadMessagesDivider(modifier: Modifier = Modifier) {
         Text(
             text = stringResource(Res.string.new_messages_below),
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary,
+            color = MaterialTheme.colorScheme.primaryText,
         )
         HorizontalDivider(modifier = Modifier.weight(1f))
     }
