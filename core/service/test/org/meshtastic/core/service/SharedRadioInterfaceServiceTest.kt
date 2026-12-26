@@ -22,10 +22,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -43,6 +45,8 @@ import org.meshtastic.core.repository.RadioPrefs
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.TransportDisconnectReason
 import org.meshtastic.core.repository.runInSession
+import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.bluetooth_scan_start_failed
 import org.meshtastic.core.testing.ble.FakeBluetoothRepository
 import org.meshtastic.core.testing.lifecycle.TestLifecycleOwner
 import org.meshtastic.core.testing.network.FakeNetworkRepository
@@ -63,6 +67,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -99,7 +104,11 @@ class SharedRadioInterfaceServiceTest {
         Dispatchers.resetMain()
     }
 
-    private fun service(address: String? = BLE, prefs: RadioPrefs = radioPrefs): SharedRadioInterfaceService {
+    private fun service(
+        address: String? = BLE,
+        prefs: RadioPrefs = radioPrefs,
+        dispatchers: CoroutineDispatchers = this.dispatchers,
+    ): SharedRadioInterfaceService {
         val analytics = FakePlatformAnalytics()
         if (prefs === radioPrefs) radioPrefs.setDevAddr(address)
         return SharedRadioInterfaceService(
@@ -529,6 +538,80 @@ class SharedRadioInterfaceServiceTest {
             ),
             errors,
         )
+    }
+
+    // The refusal tests step the service's whole machinery — its injected dispatchers and, through Main, the
+    // process-lifecycle scope — over one StandardTestDispatcher scheduler: nothing runs unless the test awaits a
+    // published state or an error event, so every silence below is proven against a processed state, not against
+    // work that has not run yet. setMain lasts until tearDown resets it.
+    private fun TestScope.standardSteppedService(): SharedRadioInterfaceService {
+        val stepped = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(stepped)
+        return service(
+            dispatchers = CoroutineDispatchers(io = stepped, main = stepped, default = stepped),
+        )
+    }
+
+    // The fake seeds the reason map directly, standing in for the link's failureReason; the data-module tests cover
+    // the production classifier and the factory wiring that supplies it.
+    private suspend fun scanRefusalErrorTexts(): Pair<String, String> {
+        assertEquals(
+            Res.string.bluetooth_scan_start_failed,
+            TransportDisconnectReason.BleScanRegistrationFailed.toConnectionErrorMessage(),
+            "the scan refusal resolves to the scan start failure text",
+        )
+        val scan = connectionErrorText(TransportDisconnectReason.BleScanRegistrationFailed)
+        val firmware = connectionErrorText(TransportDisconnectReason.FirmwareTooOld)
+        assertNotEquals(firmware, scan, "the scan mapping must not resolve to the firmware text")
+        return scan to firmware
+    }
+
+    // Both post-connection guards in one pass. The reconnect carries a reason the dedupe has never shown, so only
+    // the connected suppression can keep it quiet; the terminal Failed then names the refusal shown before the
+    // connection with no other failure in between, so only a reset shown reason lets it through. Both states are
+    // awaited on the published flow before the firmware barrier closes the pass: the refusal text as the next
+    // event proves the reconnect silent and the reset live, and the firmware text after it proves nothing extra.
+    @Test
+    fun `a reconnect after a working connection stays quiet and the shown reason resets`() = runTest {
+        val service = standardSteppedService()
+        val errors = Channel<String>(Channel.UNLIMITED)
+        backgroundScope.launch { service.connectionError.collect { errors.send(it) } }
+        try {
+            service.connect()
+            serviceRepository.connectionState.first { it is ConnectionState.Connecting }
+            val link = links.opened.single()
+            val refused = MeshtasticException.Transport("scan registration refused")
+            link.reasons[refused] = TransportDisconnectReason.BleScanRegistrationFailed
+            val contested = MeshtasticException.Transport("another client took the radio")
+            link.reasons[contested] = TransportDisconnectReason.ReplacedByAnotherClient
+            val (scan, firmware) = scanRefusalErrorTexts()
+            val barrier = MeshtasticException.FirmwareTooOld(required = 30, present = 20)
+
+            link.connection.value = ConnectionState.Reconnecting(refused, attempt = 1)
+            serviceRepository.connectionState.first {
+                it == ConnectionState.Reconnecting(refused, attempt = 1)
+            }
+            assertEquals(scan, errors.receive(), "the reconnect before the connection names the refusal")
+
+            link.connection.value = ConnectionState.Connected
+            serviceRepository.connectionState.first { it is ConnectionState.Configuring }
+            link.connection.value = ConnectionState.Reconnecting(contested, attempt = 1)
+            serviceRepository.connectionState.first {
+                it == ConnectionState.Reconnecting(contested, attempt = 1)
+            }
+            link.connection.value = ConnectionState.Failed(refused)
+            serviceRepository.connectionState.first { it == ConnectionState.Failed(refused) }
+            link.connection.value = ConnectionState.Failed(barrier)
+            serviceRepository.connectionState.first { it == ConnectionState.Failed(barrier) }
+            assertEquals(
+                scan,
+                errors.receive(),
+                "the post-connection reconnect emitted nothing and the reset shown reason let the refusal through",
+            )
+            assertEquals(firmware, errors.receive(), "the barrier failure is the only other event")
+        } finally {
+            service.disconnect()
+        }
     }
 
     /** Persists like DataStore: a write lands only when the test commits it, in order. */

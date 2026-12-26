@@ -68,4 +68,10 @@ enum class TransportDisconnectReason {
 
     /** Linux refused to open the serial port's device node for this user, who lacks the group that owns it. */
     SerialPermissionDenied,
+
+    /**
+     * Android refused to register the app's BLE scanner (`SCAN_FAILED_APPLICATION_REGISTRATION_FAILED`), so scans
+     * cannot start.
+     */
+    BleScanRegistrationFailed,
 }
