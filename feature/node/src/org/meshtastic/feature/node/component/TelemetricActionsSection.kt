@@ -283,6 +283,7 @@ private fun FeatureRow(node: Node, feature: TelemetricFeature, hasLogs: Boolean,
                                 val menuAction = feature.requestAction.invoke(node)
                                 onAction(NodeDetailAction.HandleNodeMenuAction(menuAction))
                             },
+                            label = requestDescription,
                             cooldownTimestamp = feature.cooldownTimestamp,
                             cooldownDuration = feature.cooldownDuration,
                         ) {
