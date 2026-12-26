@@ -6,7 +6,7 @@ appcompat = "1.8.0"
 appfunctions = "1.0.0"
 
 # androidx
-androidx-sqlite-bundled = "2.8.0-alpha04"
+androidx-sqlite-bundled = "2.8.0-rc01"
 androidx-work = "2.12.0"
 datastore = "1.3.0"
 glance = "1.2.0"
@@ -29,7 +29,7 @@ androidx-navigationevent = "1.2.0"
 # Browser Back for Navigation 3 on web until CMP ships it (CMP-8924); MIT.
 navigation3-browser = "1.1.0"
 paging = "3.5.3"
-room = "3.1.0-alpha04"
+room = "3.1.0-rc01"
 metro = "1.6.1"
 
 # Kotlin
