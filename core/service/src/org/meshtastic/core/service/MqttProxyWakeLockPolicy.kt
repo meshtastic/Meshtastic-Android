@@ -16,27 +16,78 @@
  */
 package org.meshtastic.core.service
 
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import org.meshtastic.core.model.MqttConnectionState
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /** How long a connect or reconnect keeps the CPU up, so it is not left to a suspended timer. */
-internal const val MQTT_PROXY_RECONNECT_GRACE_MS = 2L * 60L * 1_000L
+internal val MQTT_PROXY_RECONNECT_GRACE = 2.minutes
+
+/** How long a connection lasts before losing it earns a new [MQTT_PROXY_RECONNECT_GRACE]. */
+internal val MQTT_PROXY_SETTLED_AFTER = 1.minutes
+
+private enum class ProxyPhase {
+    Stopped,
+    Connecting,
+    Connected,
+}
 
 /**
- * How long the MQTT proxy's wake lock is held in this state: `null` for as long as the state lasts, `0` for not at all,
- * otherwise that many milliseconds and then released.
+ * Drives the MQTT proxy's wake lock from its connection state: held while the broker connection is up, held for
+ * [MQTT_PROXY_RECONNECT_GRACE] while connecting or reconnecting, and not held once the proxy stops.
  *
- * A stopped proxy holds nothing. One that is connecting, or has lost its broker, gets [MQTT_PROXY_RECONNECT_GRACE_MS]
- * to connect and is then let go, so a phone with no network is free to sleep.
+ * A connection shorter than [MQTT_PROXY_SETTLED_AFTER] does not renew the grace, so neither a phone with no network nor
+ * a broker that accepts and then drops every connection keeps the CPU up between attempts.
  */
-internal fun MqttConnectionState.proxyWakeLockReleaseDelayMs(): Long? = when (this) {
+internal suspend fun Flow<MqttConnectionState>.driveProxyWakeLock(
+    timeSource: TimeSource = TimeSource.Monotonic,
+    start: () -> Unit,
+    stop: () -> Unit,
+) {
+    var graceEnds: TimeMark? = null
+    map { it.proxyPhase() }
+        .distinctUntilChanged()
+        .collectLatest { phase ->
+            when (phase) {
+                ProxyPhase.Stopped -> {
+                    graceEnds = null
+                    stop()
+                }
+
+                ProxyPhase.Connected -> {
+                    start()
+                    delay(MQTT_PROXY_SETTLED_AFTER)
+                    graceEnds = null
+                }
+
+                ProxyPhase.Connecting -> {
+                    val ends = graceEnds ?: (timeSource.markNow() + MQTT_PROXY_RECONNECT_GRACE).also { graceEnds = it }
+                    val left = -ends.elapsedNow()
+                    if (left.isPositive()) {
+                        start()
+                        delay(left)
+                    }
+                    stop()
+                }
+            }
+        }
+}
+
+private fun MqttConnectionState.proxyPhase(): ProxyPhase = when (this) {
+    is MqttConnectionState.Inactive -> ProxyPhase.Stopped
+
     is MqttConnectionState.Connected,
     is MqttConnectionState.SubscriptionRefused,
-    -> null
-
-    is MqttConnectionState.Inactive -> 0L
+    -> ProxyPhase.Connected
 
     is MqttConnectionState.Connecting,
     is MqttConnectionState.Reconnecting,
     is MqttConnectionState.Disconnected,
-    -> MQTT_PROXY_RECONNECT_GRACE_MS
+    -> ProxyPhase.Connecting
 }
