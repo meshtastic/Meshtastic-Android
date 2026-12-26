@@ -24,6 +24,8 @@ import org.meshtastic.core.database.DatabaseManager
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.network.repository.UsbRepository
 import org.meshtastic.core.repository.MeshPrefs
+import org.meshtastic.core.repository.NodeRepository
+import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.PlatformAnalytics
 import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.core.ui.theme.EventFontResolver
@@ -39,6 +41,8 @@ interface AndroidAppMainAccessors {
     val meshPrefs: MeshPrefs
     val platformAnalytics: PlatformAnalytics
     val serviceRepository: ServiceRepository
+    val nodeRepository: NodeRepository
+    val packetRepository: PacketRepository
     val discoveryScanEngine: DiscoveryScanEngine
     val localStatsWidgetStateProvider: LocalStatsWidgetStateProvider
     val usbRepository: UsbRepository
