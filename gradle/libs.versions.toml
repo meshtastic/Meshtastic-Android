@@ -91,7 +91,7 @@ okio = "3.18.2"
 bouncycastle = "1.87"
 uri-kmp = "0.0.21"
 sceneview = "4.82.1"
-vico = "3.4.0-next.2"
+vico = "3.4.0"
 kable = "0.46.1"
 mqttastic = "0.10.1"
 # Desktop-only: speaks StatusNotifierItem over D-Bus so the Linux tray icon is clickable (MIT).
