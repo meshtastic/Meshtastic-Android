@@ -89,6 +89,13 @@
     <!-- Needed to open our bluetooth connection to our paired device (after reboot) -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- Runtime permission granted per calling app for opt-in automation broadcast text sends -->
+    <permission
+        android:name="${applicationId}.permission.SEND_TEXT"
+        android:description="@string/permission_send_text_description"
+        android:label="@string/permission_send_text_label"
+        android:protectionLevel="dangerous" />
+
     <!-- Camera permission for QR Code scanning -->
     <uses-permission android:name="android.permission.CAMERA" />
 
@@ -388,6 +395,16 @@
         <receiver
             android:name="org.meshtastic.core.service.LiveUpdateStopReceiver"
             android:exported="false" />
+
+        <!-- Opt-in text send endpoint for automation apps (Tasker, MacroDroid, Automate) -->
+        <receiver
+            android:name="org.meshtastic.core.service.SendTextBroadcastReceiver"
+            android:exported="true"
+            android:permission="${applicationId}.permission.SEND_TEXT">
+            <intent-filter>
+                <action android:name="org.meshtastic.action.SEND_TEXT" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name="org.meshtastic.feature.widget.LocalStatsWidgetReceiver"

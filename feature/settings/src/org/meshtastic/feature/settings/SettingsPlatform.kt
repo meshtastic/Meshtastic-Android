@@ -55,6 +55,7 @@ class SettingsPlatform(
     val appIntro: Boolean,
     val notificationToggles: Boolean,
     val browserPermissions: Boolean,
+    val broadcastSendIntents: Boolean,
     val reloadApp: (() -> Unit)?,
 ) {
     /** False for a [route] whose destination this shell does not register. */

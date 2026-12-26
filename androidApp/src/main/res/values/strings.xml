@@ -19,4 +19,6 @@
     <string name="app_name">Meshtastic</string>
     <string name="app_description">Off-grid mesh networking for secure, long-range communications via LoRa radio.</string>
     <string name="nfc_tag_emulation_service">Meshtastic contact and channel sharing</string>
+    <string name="permission_send_text_label">Send Meshtastic text messages</string>
+    <string name="permission_send_text_description">Allows an app to send text messages over your connected Meshtastic radio via broadcast intents when enabled in Meshtastic settings.</string>
 </resources>

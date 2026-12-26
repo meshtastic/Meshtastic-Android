@@ -170,6 +170,8 @@ bonding_failed_retry
 boot_reconnect_blocked_message
 boot_reconnect_blocked_title
 bottom_nav_settings
+broadcast_send_enabled_summary
+broadcast_send_enabled_title
 busy_noise_floor
 cache_limit_eviction_warning
 calculating

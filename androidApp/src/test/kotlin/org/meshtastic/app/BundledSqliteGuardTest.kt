@@ -60,6 +60,7 @@ class BundledSqliteGuardTest {
             add("org.meshtastic.core.service.MeshService")
             add("org.meshtastic.core.service.ConversationActionService")
             add("org.meshtastic.core.service.LiveUpdateStopReceiver")
+            add("org.meshtastic.core.service.SendTextBroadcastReceiver")
             add("org.meshtastic.core.service.MeshQuickSettingsTileService")
             add("org.meshtastic.core.nfc.MeshtasticHostApduService")
             add("org.meshtastic.feature.widget.LocalStatsWidgetReceiver")

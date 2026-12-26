@@ -17,6 +17,7 @@
 package org.meshtastic.core.data.ai
 
 import kotlinx.coroutines.test.runTest
+import org.meshtastic.core.repository.MessageSendRateLimitResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -31,7 +32,7 @@ class RateLimiterTest {
         val clock = FakeClock(Instant.fromEpochSeconds(1000))
         val rateLimiter = RateLimiter(clock)
 
-        repeat(RateLimiter.MAX_CALLS) { assertIs<RateLimitResult.Permitted>(rateLimiter.tryAcquire()) }
+        repeat(RateLimiter.MAX_CALLS) { assertIs<MessageSendRateLimitResult.Permitted>(rateLimiter.tryAcquire()) }
     }
 
     @Test
@@ -43,7 +44,7 @@ class RateLimiterTest {
         repeat(RateLimiter.MAX_CALLS) { rateLimiter.tryAcquire() }
 
         val result = rateLimiter.tryAcquire()
-        assertIs<RateLimitResult.Limited>(result)
+        assertIs<MessageSendRateLimitResult.Limited>(result)
         assertEquals(61, result.retryAfterSeconds) // full window remaining + 1
     }
 
@@ -58,7 +59,7 @@ class RateLimiterTest {
         // Advance past the window
         clock.currentTime = Instant.fromEpochSeconds(1000) + RateLimiter.WINDOW_DURATION + 1.seconds
 
-        assertIs<RateLimitResult.Permitted>(rateLimiter.tryAcquire())
+        assertIs<MessageSendRateLimitResult.Permitted>(rateLimiter.tryAcquire())
     }
 
     @Test
@@ -74,11 +75,11 @@ class RateLimiterTest {
 
         // At t=1050, first call (t=1000) is still in window (threshold is t=990)
         clock.currentTime = Instant.fromEpochSeconds(1050)
-        assertIs<RateLimitResult.Limited>(rateLimiter.tryAcquire())
+        assertIs<MessageSendRateLimitResult.Limited>(rateLimiter.tryAcquire())
 
         // At t=1061 — first call (t=1000) should have expired from window
         clock.currentTime = Instant.fromEpochSeconds(1061)
-        assertIs<RateLimitResult.Permitted>(rateLimiter.tryAcquire())
+        assertIs<MessageSendRateLimitResult.Permitted>(rateLimiter.tryAcquire())
     }
 
     @Test
@@ -92,7 +93,7 @@ class RateLimiterTest {
         // Check at t=1030 (halfway through window)
         clock.currentTime = Instant.fromEpochSeconds(1030)
         val result = rateLimiter.tryAcquire()
-        assertIs<RateLimitResult.Limited>(result)
+        assertIs<MessageSendRateLimitResult.Limited>(result)
         // Oldest at t=1000, expires at t=1060, now is t=1030, so retryAfter = 31
         assertEquals(31, result.retryAfterSeconds)
     }

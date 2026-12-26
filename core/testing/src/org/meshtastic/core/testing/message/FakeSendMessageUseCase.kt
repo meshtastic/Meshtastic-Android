@@ -21,7 +21,7 @@ import org.meshtastic.core.repository.usecase.SendMessageUseCase
 
 /** Records each send and answers with [outcome], or throws [failure] when set. */
 class FakeSendMessageUseCase : SendMessageUseCase {
-    data class Sent(val text: String, val contactKey: String, val replyId: Int?)
+    data class Sent(val text: String, val contactKey: String, val replyId: Int?, val wantAck: Boolean = true)
 
     val sent = mutableListOf<Sent>()
     var outcome: SendMessageOutcome = SendMessageOutcome.Queued(1)
@@ -31,8 +31,13 @@ class FakeSendMessageUseCase : SendMessageUseCase {
     val resent = mutableListOf<Pair<Long, String>>()
     var resendFailure: Throwable? = null
 
-    override suspend fun invoke(text: String, contactKey: String, replyId: Int?): SendMessageOutcome {
-        sent += Sent(text, contactKey, replyId)
+    override suspend fun invoke(
+        text: String,
+        contactKey: String,
+        replyId: Int?,
+        wantAck: Boolean,
+    ): SendMessageOutcome {
+        sent += Sent(text, contactKey, replyId, wantAck)
         failure?.let { throw it }
         return outcome
     }

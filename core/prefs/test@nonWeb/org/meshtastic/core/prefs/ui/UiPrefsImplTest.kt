@@ -157,6 +157,19 @@ class UiPrefsImplTest {
     }
 
     @Test
+    fun `broadcast send defaults to false and persists when enabled`() = testScope.runTest {
+        assertFalse(prefs.broadcastSendEnabled.value)
+        assertFalse(prefs.awaitBroadcastSendEnabled())
+
+        prefs.setBroadcastSendEnabled(true)
+
+        val stored = dataStore.asPrefsStore().data.first { it[UiPrefsImpl.KEY_BROADCAST_SEND_ENABLED] == true }
+        assertTrue(prefs.broadcastSendEnabled.value)
+        assertTrue(prefs.awaitBroadcastSendEnabled())
+        assertEquals(true, stored[UiPrefsImpl.KEY_BROADCAST_SEND_ENABLED])
+    }
+
+    @Test
     fun `firmware update notification keys persist without duplicates`() = testScope.runTest {
         prefs.recordFirmwareUpdateNotificationKey("firmware-update-notified:node:target:2.8.0")
         prefs.recordFirmwareUpdateNotificationKey("firmware-update-notified:node:target:2.8.0")

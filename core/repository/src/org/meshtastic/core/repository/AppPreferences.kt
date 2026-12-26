@@ -147,6 +147,14 @@ interface UiPrefs {
 
     fun setShowFullMessageTimestamps(show: Boolean)
 
+    /** Whether Android automation apps granted `org.meshtastic.permission.SEND_TEXT` may send text via broadcast. */
+    val broadcastSendEnabled: StateFlow<Boolean>
+
+    fun setBroadcastSendEnabled(enabled: Boolean)
+
+    /** Reads [broadcastSendEnabled] from the store snapshot, waiting for initial disk load on cold start. */
+    suspend fun awaitBroadcastSendEnabled(): Boolean
+
     /**
      * Whether to apply an event edition's ambient theme (accent wash + custom typeface) app-wide (opt-out; default on).
      */

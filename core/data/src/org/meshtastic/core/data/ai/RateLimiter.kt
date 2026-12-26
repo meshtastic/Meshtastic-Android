@@ -17,10 +17,14 @@
 package org.meshtastic.core.data.ai
 
 import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.meshtastic.core.repository.MessageSendRateLimitResult
+import org.meshtastic.core.repository.MessageSendRateLimiter
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -34,8 +38,9 @@ import kotlin.time.Instant
  * The limiter is intentionally process-scoped and global so concurrent AI surfaces share a single airtime budget.
  */
 @SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class, binding = binding<MessageSendRateLimiter>())
 @Inject
-class RateLimiter(private val clock: Clock) {
+class RateLimiter(private val clock: Clock) : MessageSendRateLimiter {
 
     private val mutex = Mutex()
     private val timestamps = ArrayDeque<Instant>(MAX_CALLS)
@@ -43,10 +48,10 @@ class RateLimiter(private val clock: Clock) {
     /**
      * Attempt to acquire a permit for one invocation.
      *
-     * @return [RateLimitResult.Permitted] if under the limit, or [RateLimitResult.Limited] with the number of seconds
-     *   until a slot frees up.
+     * @return [MessageSendRateLimitResult.Permitted] if under the limit, or [MessageSendRateLimitResult.Limited] with
+     *   the number of seconds until a slot frees up.
      */
-    suspend fun tryAcquire(): RateLimitResult = mutex.withLock {
+    override suspend fun tryAcquire(): MessageSendRateLimitResult = mutex.withLock {
         val now = clock.now()
         val windowStart = now - WINDOW_DURATION
 
@@ -57,11 +62,11 @@ class RateLimiter(private val clock: Clock) {
 
         return if (timestamps.size < MAX_CALLS) {
             timestamps.addLast(now)
-            RateLimitResult.Permitted
+            MessageSendRateLimitResult.Permitted
         } else {
             val oldestInWindow = timestamps.first()
             val retryAfter = ((oldestInWindow + WINDOW_DURATION) - now).inWholeSeconds.toInt() + 1
-            RateLimitResult.Limited(retryAfterSeconds = retryAfter.coerceAtLeast(1))
+            MessageSendRateLimitResult.Limited(retryAfterSeconds = retryAfter.coerceAtLeast(1))
         }
     }
 
@@ -69,10 +74,4 @@ class RateLimiter(private val clock: Clock) {
         const val MAX_CALLS = 5
         val WINDOW_DURATION = 60.seconds
     }
-}
-
-sealed class RateLimitResult {
-    data object Permitted : RateLimitResult()
-
-    data class Limited(val retryAfterSeconds: Int) : RateLimitResult()
 }

@@ -25,6 +25,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -126,6 +127,16 @@ class UiPrefsImpl(private val dataStore: UiDataStore, dispatchers: CoroutineDisp
     override fun setShowFullMessageTimestamps(show: Boolean) {
         scope.launch { dataStore.edit { it[KEY_SHOW_FULL_MESSAGE_TIMESTAMPS] = show } }
     }
+
+    override val broadcastSendEnabled: StateFlow<Boolean> =
+        dataStore.data.map { it[KEY_BROADCAST_SEND_ENABLED] ?: false }.stateIn(scope, SharingStarted.Eagerly, false)
+
+    override fun setBroadcastSendEnabled(enabled: Boolean) {
+        scope.launch { dataStore.edit { it[KEY_BROADCAST_SEND_ENABLED] = enabled } }
+    }
+
+    override suspend fun awaitBroadcastSendEnabled(): Boolean =
+        dataStore.data.first()[KEY_BROADCAST_SEND_ENABLED] ?: false
 
     override val chartSeriesChoices: StateFlow<Map<String, Map<String, Boolean>>> =
         dataStore.data
@@ -418,6 +429,7 @@ class UiPrefsImpl(private val dataStore: UiDataStore, dispatchers: CoroutineDisp
         val KEY_EXCLUDE_MQTT = booleanPrefsKey("exclude-mqtt")
         val KEY_EXCLUDE_UNHEARD = booleanPrefsKey("exclude-unheard")
         val KEY_BLE_AUTO_SCAN = booleanPrefsKey("ble-auto-scan")
+        val KEY_BROADCAST_SEND_ENABLED = booleanPrefsKey("broadcast-send-enabled")
         val KEY_NETWORK_AUTO_SCAN = booleanPrefsKey("network-auto-scan")
         val KEY_SELECTED_CONNECTION_TRANSPORT = stringPrefsKey("selected-connection-transport")
         val KEY_FIRMWARE_UPDATE_NOTIFICATION_KEYS = stringPrefsKey("firmware-update-notification-keys")
