@@ -56,7 +56,8 @@ import com.patrykandpatrick.vico.compose.common.component.rememberTextComponent
  * charts.
  *
  * **Design principles** (per [design#53](https://github.com/meshtastic/design/issues/53)):
- * - Default to thin lines **without** point markers to avoid clutter on dense timeseries.
+ * - Default to thin lines **without** point markers to avoid clutter on dense timeseries, except on a reading with an
+ *   outage on both sides, which would otherwise not show.
  * - Show a single dot only at the marker/cursor position (handled by [rememberMarker]).
  * - Use `Interpolator.cubic()` for smooth monotone curves that won't overshoot between sparse points.
  * - Reserve bold lines for the single most-important series; use subtle/gradient fills for secondary data.
@@ -67,6 +68,14 @@ object ChartStyling {
     const val THIN_LINE_WIDTH_DP = 1.5f
     const val MEDIUM_LINE_WIDTH_DP = 2f
     const val THICK_LINE_WIDTH_DP = 2.5f
+
+    private val LONE_READING_DOT_SIZE = 5.dp
+
+    @Composable
+    private fun rememberLoneReadingPoints(color: Color): LineCartesianLayer.PointProvider = remember(color) {
+        val dot = ShapeComponent(fill = Fill(color), shape = CircleShape)
+        LoneReadingPointProvider(LineCartesianLayer.Point(dot, LONE_READING_DOT_SIZE))
+    }
 
     /**
      * Creates a clean timeseries line — thin, smooth, with **no** point markers. This is the default style recommended
@@ -88,7 +97,7 @@ object ChartStyling {
     ): LineCartesianLayer.Line = LineCartesianLayer.rememberLine(
         fill = LineCartesianLayer.LineFill.single(Fill(lineColor)),
         stroke = LineCartesianLayer.LineStroke.Continuous(lineWidth.dp),
-        pointProvider = pointProvider,
+        pointProvider = pointProvider ?: rememberLoneReadingPoints(lineColor),
         interpolator = interpolator,
     )
 
@@ -112,6 +121,7 @@ object ChartStyling {
             fill = LineCartesianLayer.LineFill.single(Fill(lineColor)),
             areaFill = LineCartesianLayer.AreaFill.single(Fill(gradientBrush)),
             stroke = LineCartesianLayer.LineStroke.Continuous(lineWidth.dp),
+            pointProvider = rememberLoneReadingPoints(lineColor),
             interpolator = interpolator,
         )
     }
@@ -159,7 +169,7 @@ object ChartStyling {
             dashLength = 6.dp,
             gapLength = 3.dp,
         ),
-        pointProvider = pointProvider,
+        pointProvider = pointProvider ?: rememberLoneReadingPoints(lineColor),
         interpolator = interpolator,
     )
 

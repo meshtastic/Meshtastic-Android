@@ -48,7 +48,6 @@ import com.patrykandpatrick.vico.compose.cartesian.axis.Axis
 import com.patrykandpatrick.vico.compose.cartesian.axis.VerticalAxis
 import com.patrykandpatrick.vico.compose.cartesian.data.CartesianLayerRangeProvider
 import com.patrykandpatrick.vico.compose.cartesian.data.lineModel
-import com.patrykandpatrick.vico.compose.cartesian.layer.LineCartesianLayer
 import com.patrykandpatrick.vico.compose.common.data.ExtraStore
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -335,10 +334,7 @@ private fun AirQualityChart(
                     val metricData = metricDataSets[index]
                     if (metricData.isNotEmpty()) {
                         lineModel {
-                            series(
-                                x = metricData.map { it.telemetry.time },
-                                y = metricData.map { metric.getValue(it) ?: 0f },
-                            )
+                            gapSeries(metricData, { it.telemetry.time }) { metric.getValue(it) ?: 0f }
                         }
                     }
                 }
@@ -360,7 +356,7 @@ private fun AirQualityChart(
             rememberConditionalLayer(
                 hasData = true,
                 lineProvider =
-                LineCartesianLayer.LineProvider.series(
+                gapLineProvider(
                     ChartStyling.createStyledLine(metric.color, ChartStyling.THIN_LINE_WIDTH_DP),
                 ),
                 verticalAxisPosition = metric.axisPosition,

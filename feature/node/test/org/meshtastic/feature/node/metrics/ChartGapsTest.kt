@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.node.metrics
 
+import com.patrykandpatrick.vico.compose.cartesian.data.LineCartesianLayerModel
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -63,6 +64,23 @@ class ChartGapsTest {
         assertEquals(
             listOf(listOf(0, 60, 120), listOf(10_000), listOf(20_000, 20_060)),
             split(0, 60, 120, 10_000, 20_000, 20_060),
+        )
+    }
+
+    /** Newest-first input, as the logs hand it over; the lone reading is what gets a dot instead of a line. */
+    @Test
+    fun gapSeriesCutsALineAtOutagesAndMarksALoneReading() {
+        val model = LineCartesianLayerModel.build {
+            gapSeries(listOf(20_060, 20_000, 10_000, 120, 60, 0), { it }, line = 1) { it }
+        }
+
+        assertEquals(
+            listOf(GapRun(1, 0, isLone = false), GapRun(1, 1, isLone = true), GapRun(1, 2, isLone = false)),
+            model.seriesKeys,
+        )
+        assertEquals(
+            listOf(listOf(0.0, 60.0, 120.0), listOf(10_000.0), listOf(20_000.0, 20_060.0)),
+            model.series.map { run -> run.map { it.x } },
         )
     }
 }

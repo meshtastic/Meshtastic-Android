@@ -353,15 +353,13 @@ private fun SignalMetricsChart(
             modelProducer.runTransaction {
                 if (noiseFloorData.isNotEmpty()) {
                     lineModel {
-                        series(
-                            x = noiseFloorData.map { it.time },
-                            y = noiseFloorData.map { it.local_stats?.noise_floor ?: 0 },
-                        )
+                        gapSeries(noiseFloorData, { it.time }) { it.local_stats?.noise_floor ?: 0 }
                     }
                 }
                 if (busyFloorData.isNotEmpty()) {
                     lineModel { series(x = busyFloorData.map { it.time }, y = busyFloorData.map { BUSY_FLOOR_DBM }) }
                 }
+                // RSSI and SNR arrive with packets, not on a schedule, so silence there is not an outage.
                 if (rssiData.isNotEmpty()) {
                     lineModel {
                         series(x = rssiData.map { it.rxTimeOrNull() ?: 0 }, y = rssiData.mapNotNull { it.rx_rssi })
@@ -394,7 +392,7 @@ private fun SignalMetricsChart(
         val noiseFloorLayer =
             rememberConditionalLayer(
                 hasData = noiseFloorData.isNotEmpty(),
-                lineProvider = LineCartesianLayer.LineProvider.series(ChartStyling.createBoldLine(noiseFloorColor)),
+                lineProvider = gapLineProvider(ChartStyling.createBoldLine(noiseFloorColor)),
                 verticalAxisPosition = Axis.Position.Vertical.Start,
                 rangeProvider = dbmRangeProvider,
             )

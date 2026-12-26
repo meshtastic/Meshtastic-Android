@@ -39,7 +39,6 @@ import com.patrykandpatrick.vico.compose.cartesian.axis.VerticalAxis
 import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartModelProducer
 import com.patrykandpatrick.vico.compose.cartesian.data.CartesianLayerRangeProvider
 import com.patrykandpatrick.vico.compose.cartesian.data.lineModel
-import com.patrykandpatrick.vico.compose.cartesian.layer.LineCartesianLayer
 import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLineCartesianLayer
 import com.patrykandpatrick.vico.compose.cartesian.marker.CartesianMarker
 import com.patrykandpatrick.vico.compose.cartesian.rememberVicoScrollState
@@ -357,7 +356,7 @@ private fun EnvironmentGroupChart(
             metrics.forEach { metric ->
                 val data = metricData[metric].orEmpty()
                 lineModel {
-                    series(x = data.map { it.time }, y = data.mapNotNull { chartValue(metric, it, isImperial) })
+                    gapSeries(data, { it.time }) { chartValue(metric, it, isImperial) ?: 0f }
                 }
             }
         }
@@ -372,7 +371,7 @@ private fun EnvironmentGroupChart(
                 else -> ChartStyling.createStyledLine(metric.color)
             }
         rememberLineCartesianLayer(
-            lineProvider = LineCartesianLayer.LineProvider.series(line),
+            lineProvider = gapLineProvider(line),
             verticalAxisPosition = Axis.Position.Vertical.Start,
             rangeProvider = rangeProvider,
         )
