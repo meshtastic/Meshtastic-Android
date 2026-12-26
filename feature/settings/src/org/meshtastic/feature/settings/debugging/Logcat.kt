@@ -56,6 +56,11 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.debug_default_search
 import org.meshtastic.core.resources.debug_logcat_empty
 import org.meshtastic.core.resources.debug_logcat_refresh
+import org.meshtastic.core.resources.debug_logcat_status_empty
+import org.meshtastic.core.resources.debug_logcat_status_failed
+import org.meshtastic.core.resources.debug_logcat_status_incomplete
+import org.meshtastic.core.resources.debug_logcat_status_timed_out
+import org.meshtastic.core.resources.debug_logcat_status_unstartable
 import org.meshtastic.core.resources.debug_logs_export
 import org.meshtastic.core.resources.debug_logs_export_warning
 import org.meshtastic.core.ui.component.MeshtasticResourceDialog
@@ -120,12 +125,12 @@ private fun logcatLineColor(line: String): Color = when (logcatLineLevel(line)) 
 @Composable
 fun LogcatContent(modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
-    var raw by remember { mutableStateOf<String?>(null) }
+    var capture by remember { mutableStateOf<LogcatCapture?>(null) }
     var query by remember { mutableStateOf("") }
     var levels by remember { mutableStateOf(LogLevel.entries.toSet()) }
     val listState = rememberLazyListState()
 
-    val export = rememberLogExporter { buildString { appendLogcat(this, raw.orEmpty()) } }
+    val export = rememberLogExporter { buildString { appendLogcat(this, capture?.exportText.orEmpty()) } }
     // Same warning as the packet-log export: this file is meant to be attached to public issue trackers.
     var showExportWarning by rememberSaveable { mutableStateOf(false) }
     if (showExportWarning) {
@@ -140,11 +145,29 @@ fun LogcatContent(modifier: Modifier = Modifier) {
         )
     }
 
-    fun refresh() = scope.launch { raw = withContext(ioDispatcher) { captureAppLogcat() } }
+    fun refresh() = scope.launch { capture = withContext(ioDispatcher) { captureAppLogcat() } }
     LaunchedEffect(Unit) { refresh() }
 
     // Redact sensitive keys before display, matching the export path (appendLogcat) so the on-screen view is safe too.
-    val lines = remember(raw, levels, query) { filterLogcat(redactText(raw.orEmpty()), levels, query) }
+    val lines = remember(capture, levels, query) { filterLogcat(redactText(capture?.entries.orEmpty()), levels, query) }
+
+    // The viewer names what happened in the user's language; the English markers stay in the exported file.
+    val statusText: String? =
+        when (val status = capture?.status) {
+            null,
+            LogcatCaptureStatus.Plain,
+            -> null
+
+            LogcatCaptureStatus.Empty -> stringResource(Res.string.debug_logcat_status_empty)
+
+            is LogcatCaptureStatus.Failed -> stringResource(Res.string.debug_logcat_status_failed, status.exitCode)
+
+            LogcatCaptureStatus.Unstartable -> stringResource(Res.string.debug_logcat_status_unstartable)
+
+            LogcatCaptureStatus.TimedOut -> stringResource(Res.string.debug_logcat_status_timed_out)
+
+            LogcatCaptureStatus.Incomplete -> stringResource(Res.string.debug_logcat_status_incomplete)
+        }
 
     Column(modifier = modifier.fillMaxSize().padding(8.dp)) {
         OutlinedTextField(
@@ -178,9 +201,20 @@ fun LogcatContent(modifier: Modifier = Modifier) {
         }
         if (lines.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(stringResource(Res.string.debug_logcat_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    text = statusText ?: stringResource(Res.string.debug_logcat_empty),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         } else {
+            statusText?.let { status ->
+                Text(
+                    text = status,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                )
+            }
             SelectionContainer {
                 LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                     items(lines) { line ->

@@ -18,13 +18,13 @@ package org.meshtastic.feature.settings.debugging
 
 /**
  * Captures this app's logcat with the explicit buffers and format from [LogcatCapturePlan.argv], scoped to this process
- * id via `--pid` (API 24+, minSdk is 26). [captureLogcatExport] drains the merged stdout/stderr stream concurrently
- * while the process runs and waits up to the capture deadline on the caller thread; at the deadline it requests
- * termination and runs a separate bounded reap and drain cleanup. A successful capture exports logcat's output
- * verbatim; an empty capture exports one marker line, and failed, timed-out or incomplete captures export a marker
- * followed by the output collected before the capture ended.
+ * id via `--pid` (API 24+, minSdk is 26). [captureLogcat] drains the merged stdout/stderr stream concurrently while the
+ * process runs and waits up to the capture deadline on the caller thread; at the deadline it requests termination and
+ * runs a separate bounded reap and drain cleanup. A successful capture exports logcat's output verbatim; an empty
+ * capture exports one marker line, and failed, timed-out or incomplete captures export a marker followed by the output
+ * collected before the capture ended.
  */
-actual fun captureAppLogcat(): String = captureLogcatExport(
+internal actual fun captureAppLogcat(): LogcatCapture = captureLogcat(
     pid = android.os.Process.myPid(),
     timeoutSeconds = LOGCAT_TIMEOUT_SECONDS,
     lineCap = LOGCAT_LINE_CAP,

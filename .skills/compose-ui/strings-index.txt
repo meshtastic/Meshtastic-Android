@@ -396,6 +396,11 @@ debug_filters
 debug_log_settings
 debug_logcat_empty
 debug_logcat_refresh
+debug_logcat_status_empty
+debug_logcat_status_failed
+debug_logcat_status_incomplete
+debug_logcat_status_timed_out
+debug_logcat_status_unstartable
 debug_logs_export
 debug_logs_export_warning
 debug_logs_exported

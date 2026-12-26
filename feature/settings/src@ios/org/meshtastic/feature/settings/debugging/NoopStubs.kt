@@ -16,4 +16,4 @@
  */
 package org.meshtastic.feature.settings.debugging
 
-actual fun captureAppLogcat(): String = ""
+internal actual fun captureAppLogcat(): LogcatCapture = LogcatCapture.plain("")

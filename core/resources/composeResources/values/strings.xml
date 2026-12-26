@@ -441,6 +441,11 @@
     <string name="debug_log_settings">Log settings</string>
     <string name="debug_logcat_empty">No app logs to show</string>
     <string name="debug_logcat_refresh">Refresh</string>
+    <string name="debug_logcat_status_empty">No app logs were captured for this process. It may have restarted, or its logs may have rotated.</string>
+    <string name="debug_logcat_status_failed">Log capture failed (exit code %1$d).</string>
+    <string name="debug_logcat_status_incomplete">Log capture ended before its output was fully read. The entries below may be truncated.</string>
+    <string name="debug_logcat_status_timed_out">Log capture stopped before logcat finished. The entries below may be incomplete.</string>
+    <string name="debug_logcat_status_unstartable">Log capture could not start on this device.</string>
     <string name="debug_logs_export">Export Logs</string>
     <string name="debug_logs_export_warning">This file can contain your message text, precise locations, and node details. Review it before sharing it publicly.</string>
     <string name="debug_logs_exported">Logs exported</string>

@@ -240,7 +240,7 @@ class LogcatProcessCaptureTest {
     @Test
     fun `the capture wiring runs the plan's argv at the requested timeout`() {
         // 7, not the 5 s default: a wiring that ignored its parameter and delivered the default would still pass 5.
-        val (argv, timeout, text) =
+        val (argv, timeout, capture) =
             exportThroughWiring(4321, 7, LogcatProcessResult.Finished(exitCode = 0, output = ""))
 
         assertEquals(
@@ -251,64 +251,76 @@ class LogcatProcessCaptureTest {
         assertEquals(7L, timeout, "the wiring must run the capture at the caller's wait bound")
         assertEquals(
             "logcat capture failed: pid=4321 exit=0: no entries for this process (restarted or rotated)",
-            text,
+            capture.exportText,
             "the wiring maps the empty capture to its exact loud marker",
         )
+        assertEquals(LogcatCaptureStatus.Empty, capture.status, "an empty capture names itself to the viewer")
+        assertEquals("", capture.entries, "an empty capture collected no entries")
     }
 
     @Test
     fun `a finished capture exports logcat's output verbatim`() {
         val output = "12-13 10:00:00.123  4321  4321 D NodeDb: hello\n"
 
-        val (_, _, text) = exportThroughWiring(4321, 5, LogcatProcessResult.Finished(exitCode = 0, output = output))
+        val (_, _, capture) = exportThroughWiring(4321, 5, LogcatProcessResult.Finished(exitCode = 0, output = output))
 
-        assertEquals(output, text, "a successful capture exports the merged stream untouched")
+        assertEquals(output, capture.exportText, "a successful capture exports the merged stream untouched")
+        assertEquals(LogcatCaptureStatus.Plain, capture.status, "a successful capture needs no status line")
+        assertEquals(output, capture.entries, "a successful capture's entries are its collected output")
     }
 
     @Test
     fun `an empty finished capture exports the empty marker`() {
-        val (_, _, text) = exportThroughWiring(4321, 5, LogcatProcessResult.Finished(exitCode = 0, output = " \n"))
+        val (_, _, capture) = exportThroughWiring(4321, 5, LogcatProcessResult.Finished(exitCode = 0, output = " \n"))
 
         assertEquals(
             "logcat capture failed: pid=4321 exit=0: no entries for this process (restarted or rotated)",
-            text,
+            capture.exportText,
         )
+        assertEquals(LogcatCaptureStatus.Empty, capture.status)
+        assertEquals("", capture.entries)
     }
 
     @Test
     fun `a failed capture exports its marker with logcat's diagnostics after it`() {
-        val (_, _, text) =
+        val (_, _, capture) =
             exportThroughWiring(4321, 5, LogcatProcessResult.Finished(exitCode = 1, output = "logcat: bad flag\n"))
 
         assertEquals(
             "logcat capture failed: pid=4321 exit=1: logcat: bad flag\nlogcat: bad flag\n",
-            text,
+            capture.exportText,
         )
+        assertEquals(LogcatCaptureStatus.Failed(exitCode = 1), capture.status)
+        assertEquals("logcat: bad flag\n", capture.entries, "a failed capture's entries are the collected output")
     }
 
     @Test
     fun `a launch failure exports the pid and the launcher's message`() {
-        val (_, _, text) =
+        val (_, _, capture) =
             exportThroughWiring(4321, 5, LogcatProcessResult.LaunchFailed(IOException("logcat not found")))
 
-        assertEquals("logcat capture failed: pid=4321: logcat not found", text)
+        assertEquals("logcat capture failed: pid=4321: logcat not found", capture.exportText)
+        assertEquals(LogcatCaptureStatus.Unstartable, capture.status)
+        assertEquals("", capture.entries, "an unstartable capture collected no entries")
     }
 
     @Test
     fun `a timed-out capture exports the termination marker and the partial output`() {
         val output = "12-13 10:00:00.123  4321  4321 D NodeDb: stalled entry\n"
 
-        val (_, _, text) = exportThroughWiring(4321, 5, LogcatProcessResult.TimedOut(output))
+        val (_, _, capture) = exportThroughWiring(4321, 5, LogcatProcessResult.TimedOut(output))
 
         assertEquals(
             "logcat capture failed: pid=4321: logcat did not finish; its 5s wait expired or was interrupted, " +
                 "and termination was requested\n$output",
-            text,
+            capture.exportText,
         )
+        assertEquals(LogcatCaptureStatus.TimedOut, capture.status)
+        assertEquals(output, capture.entries)
         assertEquals(
             "logcat capture failed: pid=4321: logcat did not finish; its 5s wait expired or was interrupted, " +
                 "and termination was requested",
-            exportThroughWiring(4321, 5, LogcatProcessResult.TimedOut(" \n")).third,
+            exportThroughWiring(4321, 5, LogcatProcessResult.TimedOut(" \n")).third.exportText,
             "a blank output exports the marker alone",
         )
     }
@@ -317,33 +329,35 @@ class LogcatProcessCaptureTest {
     fun `an incomplete capture exports the truncation marker and the collected output`() {
         val output = "12-13 10:00:00.123  4321  4321 D NodeDb: collected entry\n"
 
-        val (_, _, text) = exportThroughWiring(4321, 5, LogcatProcessResult.Incomplete(output))
+        val (_, _, capture) = exportThroughWiring(4321, 5, LogcatProcessResult.Incomplete(output))
 
         assertEquals(
             "logcat capture failed: pid=4321: the capture's reader did not finish; the entries below may be truncated\n$output",
-            text,
+            capture.exportText,
         )
+        assertEquals(LogcatCaptureStatus.Incomplete, capture.status)
+        assertEquals(output, capture.entries)
         assertEquals(
             "logcat capture failed: pid=4321: the capture's reader did not finish; the entries below may be truncated",
-            exportThroughWiring(4321, 5, LogcatProcessResult.Incomplete(" \n")).third,
+            exportThroughWiring(4321, 5, LogcatProcessResult.Incomplete(" \n")).third.exportText,
             "a blank output exports the marker alone",
         )
     }
 }
 
 /**
- * Runs one capture outcome through the wiring with a recording launch, returning the executed argv and the export text
- * the wiring produces for it.
+ * Runs one capture outcome through the wiring with a recording launch, returning the executed argv and the capture view
+ * the wiring builds for it.
  */
 private fun exportThroughWiring(
     pid: Int,
     timeoutSeconds: Long,
     result: LogcatProcessResult,
-): Triple<List<String>, Long, String> {
+): Triple<List<String>, Long, LogcatCapture> {
     var executedArgv: List<String>? = null
     var requestedTimeout: Long? = null
-    val text =
-        captureLogcatExport(pid = pid, timeoutSeconds = timeoutSeconds, lineCap = 5000) { argv, timeout ->
+    val capture =
+        captureLogcat(pid = pid, timeoutSeconds = timeoutSeconds, lineCap = 5000) { argv, timeout ->
             executedArgv = argv
             requestedTimeout = timeout
             result
@@ -351,7 +365,7 @@ private fun exportThroughWiring(
     return Triple(
         requireNotNull(executedArgv) { "the wiring never launched a capture" },
         requireNotNull(requestedTimeout) { "the wiring never passed its wait bound to the launch" },
-        text,
+        capture,
     )
 }
 
