@@ -63,18 +63,17 @@ fun List<ChannelSettings>.withRadioMutesFrom(
     incomingLora: Config.LoRaConfig,
 ): List<ChannelSettings> {
     val mutedByIdentity = current.filter { it.isRadioMuted }.associateBy { it.channelIdentity(currentLora) }
-    return map { channel ->
-        val mutedOnRadio = mutedByIdentity[channel.channelIdentity(incomingLora)]
-        when {
-            mutedOnRadio == null -> channel.withRadioMute(false)
+    return map { it.withRadioMuteOf(mutedByIdentity[it.channelIdentity(incomingLora)]) }
+}
 
-            // The radio's copy keeps its position precision, which a newly created value would change on old firmware.
-            channel.module_settings == null ->
-                channel.newBuilder().also { it.module_settings = mutedOnRadio.module_settings }.build()
-
-            else -> channel.withRadioMute(true)
-        }
-    }
+/**
+ * These settings with the radio mute [onRadio] has, cleared when it is null. Settings without `module_settings` take a
+ * muted [onRadio]'s, which keep the radio's position precision where newly created ones would change it.
+ */
+private fun ChannelSettings.withRadioMuteOf(onRadio: ChannelSettings?): ChannelSettings = when {
+    onRadio == null || !onRadio.isRadioMuted -> withRadioMute(false)
+    module_settings == null -> newBuilder().also { it.module_settings = onRadio.module_settings }.build()
+    else -> withRadioMute(true)
 }
 
 /**
@@ -104,16 +103,15 @@ fun baselineSlots(
 
 /**
  * [edited] with the radio's current mute adopted on every channel about to be written whose mute the user left as it
- * was when [shown] to them, so a mute toggled on the radio since [baseline] was read is not reverted. [readMute] reads
- * one baseline slot from the radio and throws when it cannot; the caller aborts the save then rather than write a stale
- * mute.
+ * was when [shown] to them, so a mute toggled on the radio since [baseline] was read is not reverted. [readChannel]
+ * reads one baseline slot from the radio and throws when it cannot; the caller aborts the save then rather than write a
+ * stale mute.
  */
 suspend fun List<ChannelSettings>.withFreshRadioMutes(
     baseline: List<ChannelSettings>,
     loraConfig: Config.LoRaConfig,
-    legacyPrimary: Boolean,
     shown: List<ChannelSettings> = baseline,
-    readMute: suspend (slot: Int) -> Boolean,
+    readChannel: suspend (slot: Int) -> ChannelSettings?,
 ): List<ChannelSettings> {
     val slots = baselineSlots(this, baseline, loraConfig)
     val shownSlots = baselineSlots(this, shown, loraConfig)
@@ -124,7 +122,7 @@ suspend fun List<ChannelSettings>.withFreshRadioMutes(
         if (slot == null || !written || toggled) {
             channel
         } else {
-            channel.withRadioMute(readMute(slot), legacyPrimary = legacyPrimary && index == 0)
+            channel.withRadioMuteOf(readChannel(slot))
         }
     }
 }

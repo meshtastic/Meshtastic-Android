@@ -42,7 +42,7 @@ private const val ALL_BITS = 0xFFFFFFFFL
  * The precision, in bits, of the cell the radio judges a still position in (`PositionModule::runOnce`): the first
  * channel that shares a position, at the precision it goes out at, or a tracker's own precision. 0 means there is no
  * cell and the phone never sleeps: a LOST_AND_FOUND node, no channel that shares a position, full precision, or a
- * primary with no module settings, which firmware before 2.8 sends at full precision.
+ * primary with no module settings, which firmware before 2.7.24 sends at full precision.
  */
 internal fun stillnessCellBits(channels: List<ChannelSettings>, role: Config.DeviceConfig.Role?): Int {
     val primary = channels.firstOrNull()

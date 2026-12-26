@@ -72,7 +72,6 @@ import org.meshtastic.core.model.Position
 import org.meshtastic.core.model.excludes
 import org.meshtastic.core.model.getStringResFrom
 import org.meshtastic.core.model.util.MalformedMeshtasticUrlException
-import org.meshtastic.core.model.util.isRadioMuted
 import org.meshtastic.core.model.util.withFreshRadioMutes
 import org.meshtastic.core.repository.AdminController
 import org.meshtastic.core.repository.AnalyticsPrefs
@@ -694,11 +693,10 @@ open class RadioConfigViewModel(
         return new.withFreshRadioMutes(
             baseline = current,
             loraConfig = state.radioConfig.lora ?: Config.LoRaConfig.Builder().build(),
-            legacyPrimary = !capabilities.failsClosedWithoutModuleSettings,
             shown = shown,
         ) { slot ->
             when (val reply = adminController.getChannel(destNum, slot)) {
-                is AdminResult.Success -> reply.value.settings?.isRadioMuted == true
+                is AdminResult.Success -> reply.value.settings
                 else -> error("Could not read channel $slot: $reply")
             }
         }
