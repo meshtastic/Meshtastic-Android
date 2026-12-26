@@ -615,7 +615,13 @@ fun MapView(
         } else {
             null
         }
-    val tracerouteDisplayNodes = tracerouteSelection?.nodesForMarkers ?: emptyList()
+    // With no route yet the selection is every node, and each marker is rasterized on the main thread.
+    val tracerouteDisplayNodes =
+        if (mode is GoogleMapMode.Traceroute && mode.overlay != null) {
+            tracerouteSelection?.nodesForMarkers.orEmpty()
+        } else {
+            emptyList()
+        }
 
     if (mode is GoogleMapMode.Traceroute) {
         LaunchedEffect(mode.overlay, tracerouteDisplayNodes) {
