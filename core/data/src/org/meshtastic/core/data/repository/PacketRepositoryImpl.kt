@@ -218,7 +218,7 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
             val dao = db.packetDao()
             val packetsFlow =
                 when {
-                    limit != null -> dao.getMessagesFrom(contact, limit)
+                    limit != null -> dao.getMessagesFrom(contact, includeFiltered, limit)
                     !includeFiltered -> dao.getMessagesFrom(contact, includeFiltered = false)
                     else -> dao.getMessagesFrom(contact)
                 }

@@ -327,6 +327,29 @@ abstract class CommonPacketRepositoryTest {
     }
 
     @Test
+    fun `a limited history leaves filtered messages out without spending the limit on them`() =
+        runTest(testDispatcher) {
+            val contact = "0^all"
+            fun text(body: String, id: Int) = DataPacket(
+                from = "!aaaa0001",
+                to = "^all",
+                bytes = body.encodeToByteArray().toByteString(),
+                dataType = PortNum.TEXT_MESSAGE_APP.value,
+                id = id,
+                status = MessageStatus.RECEIVED,
+            )
+            repository.savePacket(0, contact, text("oldest", 1), 1L)
+            repository.savePacket(0, contact, text("older", 2), 2L)
+            repository.savePacket(0, contact, text("newer", 3), 3L)
+            repository.savePacket(0, contact, text("filtered", 4), 4L, filtered = true)
+
+            val messages =
+                repository.getMessagesFrom(contact, limit = 2, includeFiltered = false, getNode = ::testNode).first()
+
+            assertEquals(listOf("newer", "older"), messages.map { it.text })
+        }
+
+    @Test
     fun `reply lookups stay in the current conversation when packet IDs collide`() = runTest(testDispatcher) {
         val contactA = "0!aaaa0001"
         val contactB = "0!bbbb0002"

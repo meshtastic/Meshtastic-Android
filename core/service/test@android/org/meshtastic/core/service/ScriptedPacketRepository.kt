@@ -45,12 +45,19 @@ internal class ScriptedPacketRepository : PacketRepository {
 
     override fun getUnreadCountTotal(): Flow<Int> = unreadTotal
 
+    /** The limit of the last history query, null when it asked for the whole conversation. */
+    var requestedLimit: Int? = null
+        private set
+
     override fun getMessagesFrom(
         contact: String,
         limit: Int?,
         includeFiltered: Boolean,
         getNode: suspend (String?) -> Node,
-    ): Flow<List<Message>> = flowOf(history)
+    ): Flow<List<Message>> {
+        requestedLimit = limit
+        return flowOf(if (limit != null) history.take(limit) else history)
+    }
 
     override fun getWaypoints(): Flow<List<DataPacket>> = error("not used")
 

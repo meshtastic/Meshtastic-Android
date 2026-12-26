@@ -196,6 +196,9 @@ internal constructor(
 
         private const val MAX_HISTORY_MESSAGES = 10
         private const val MIN_CONTEXT_MESSAGES = 3
+
+        /** Newest rows read per notification: [MAX_HISTORY_MESSAGES] unread, with room for our replies between them. */
+        private const val HISTORY_QUERY_LIMIT = 50
         private const val SNIPPET_LENGTH = 30
         private const val GROUP_KEY_MESSAGES = "org.meshtastic.app.GROUP_MESSAGES"
         private const val SUMMARY_ID = 1
@@ -662,7 +665,7 @@ internal constructor(
         val ourNode = nodeRepository.value.ourNodeInfo.value
         val history =
             packetRepository.value
-                .getMessagesFrom(contactKey, includeFiltered = false) { nodeId ->
+                .getMessagesFrom(contactKey, limit = HISTORY_QUERY_LIMIT, includeFiltered = false) { nodeId ->
                     if (nodeId == NodeAddress.ID_LOCAL) {
                         ourNode ?: nodeRepository.value.getNode(nodeId)
                     } else {
