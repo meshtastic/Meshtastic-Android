@@ -40,6 +40,7 @@ import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.common.util.validSecondsOrNull
 import org.meshtastic.core.data.datasource.NodeInfoReadDataSource
 import org.meshtastic.core.database.DatabaseProvider
+import org.meshtastic.core.database.MeshtasticDatabase
 import org.meshtastic.core.database.entity.asEntity
 import org.meshtastic.core.database.entity.asExternalModel
 import org.meshtastic.core.database.indexNames
@@ -222,6 +223,7 @@ open class MeshLogRepositoryImpl(
         .distinctUntilChanged()
         .flowOn(dispatchers.io)
 
+    // Every delete here removes the same packets from the packet log.
     // Writes go through withDb so they register with the cross-transport merge drain barrier (see DatabaseProvider).
 
     /**
@@ -243,19 +245,31 @@ open class MeshLogRepositoryImpl(
 
     /** Clears all logs from the database. */
     override suspend fun deleteAll() {
-        withContext(dispatchers.io) { dbManager.withDb { it.meshLogDao().deleteAll() } }
+        withContext(dispatchers.io) {
+            dbManager.withDb { db ->
+                db.inWriteTransaction {
+                    db.meshLogDao().deleteAll()
+                    db.packetLogDao().deleteAll()
+                }
+            }
+        }
     }
 
     /** Deletes a specific log entry by its [uuid]. */
     override suspend fun deleteLog(uuid: String) {
-        withContext(dispatchers.io) { dbManager.withDb { it.meshLogDao().deleteLog(uuid) } }
+        withContext(dispatchers.io) { dbManager.withDb { it.deleteLogs(listOf(uuid)) } }
     }
 
     /** Deletes all logs associated with a specific [nodeNum] and [portNum]. */
     override suspend fun deleteLogs(nodeNum: Int, portNum: Int) = withContext(dispatchers.io) {
         val myNodeNum = nodeInfoReadDataSource.myNodeInfoFlow().firstOrNull()?.myNodeNum
         val logId = if (nodeNum == myNodeNum) MeshLog.NODE_NUM_LOCAL else nodeNum
-        dbManager.withDb { it.meshLogDao().deleteLogs(logId, portNum) }
+        dbManager.withDb { db ->
+            db.inWriteTransaction {
+                db.meshLogDao().deleteLogs(logId, portNum)
+                db.packetLogDao().deletePackets(logId, portNum)
+            }
+        }
         Unit
     }
 
@@ -264,10 +278,11 @@ open class MeshLogRepositoryImpl(
         val myNodeNum = nodeInfoReadDataSource.myNodeInfoFlow().firstOrNull()?.myNodeNum
         val logId = if (nodeNum == myNodeNum) MeshLog.NODE_NUM_LOCAL else nodeNum
         dbManager.withDb { selectedDb ->
-            val dao = selectedDb.meshLogDao()
-            dao.getLogsSnapshot(logId, PortNum.TELEMETRY_APP.value, DEFAULT_MAX_LOGS)
+            selectedDb
+                .meshLogDao()
+                .getLogsSnapshot(logId, PortNum.TELEMETRY_APP.value, DEFAULT_MAX_LOGS)
                 .firstOrNull { parseTelemetryLog(it.asExternalModel()) == telemetry }
-                ?.let { dao.deleteLog(it.uuid) }
+                ?.let { selectedDb.deleteLogs(listOf(it.uuid)) }
         }
         Unit
     }
@@ -310,7 +325,7 @@ open class MeshLogRepositoryImpl(
             } while (page.size == TELEMETRY_SNAPSHOT_PAGE_SIZE)
 
             if (uuidsToDelete.isNotEmpty()) {
-                dao.deleteLogsByUuidAtomic(uuidsToDelete)
+                selectedDb.deleteLogs(uuidsToDelete)
             }
         }
         Unit
@@ -338,12 +353,12 @@ open class MeshLogRepositoryImpl(
     }
 
     /**
-     * Rebuilds every index a retention delete writes: those of `log` and of the table its rows cascade into. Each index
-     * is its own write, so no single rebuild holds the database for the whole pass, and one that fails does not keep
-     * the rest from being rebuilt.
+     * Rebuilds every index a retention delete writes: those of `log`, of the table its rows cascade into and of the
+     * packet log. Each index is its own write, so no single rebuild holds the database for the whole pass, and one that
+     * fails does not keep the rest from being rebuilt.
      */
     private suspend fun reindexRetentionTables() {
-        val indices = dbManager.withReadDb { it.indexNames(LOG_TABLE, TRACEROUTE_POSITION_TABLE) }
+        val indices = dbManager.withReadDb { it.indexNames(*RETENTION_TABLES) }
         val failures = indices.mapNotNull { index ->
             safeCatching { dbManager.withDb { db -> db.useWriterConnection { it.executeSQL("REINDEX `$index`") } } }
                 .exceptionOrNull()
@@ -354,10 +369,28 @@ open class MeshLogRepositoryImpl(
     private suspend fun deleteOlderThan(cutoffTime: Long) {
         do {
             val deleted =
-                dbManager.withDb { it.meshLogDao().deleteOlderThan(cutoffTime, RETENTION_DELETE_BATCH_SIZE) } ?: 0
+                dbManager.withDb { db ->
+                    val packetLogDao = db.packetLogDao()
+                    val logs = db.meshLogDao().deleteOlderThan(cutoffTime, RETENTION_DELETE_BATCH_SIZE)
+                    val receptions = packetLogDao.deleteReceptionsOlderThan(cutoffTime, RETENTION_DELETE_BATCH_SIZE)
+                    val packets = packetLogDao.deletePacketsOlderThan(cutoffTime, RETENTION_DELETE_BATCH_SIZE)
+                    maxOf(logs, receptions, packets).also {
+                        if (it < RETENTION_DELETE_BATCH_SIZE) packetLogDao.deleteUnusedSessionsOlderThan(cutoffTime)
+                    }
+                } ?: 0
             yield()
         } while (deleted == RETENTION_DELETE_BATCH_SIZE)
     }
+
+    private suspend fun MeshtasticDatabase.deleteLogs(uuids: List<String>) = inWriteTransaction {
+        packetLogDao().deletePacketsOfLogs(uuids)
+        meshLogDao().deleteLogsByUuidAtomic(uuids)
+    }
+
+    private suspend fun MeshtasticDatabase.inWriteTransaction(block: suspend () -> Unit) =
+        useWriterConnection { connection ->
+            connection.immediateTransaction { block() }
+        }
 
     companion object {
         private const val TELEMETRY_SNAPSHOT_PAGE_SIZE = 512
@@ -372,8 +405,8 @@ open class MeshLogRepositoryImpl(
          */
         internal const val RETENTION_DELETE_BATCH_SIZE = 500
 
-        private const val LOG_TABLE = "log"
-        private const val TRACEROUTE_POSITION_TABLE = "traceroute_node_position"
+        private val RETENTION_TABLES =
+            arrayOf("log", "traceroute_node_position", "mesh_packet", "packet_reception", "rx_session")
 
         internal const val RECEIVE_ORDER_PAGE_SIZE = 500
     }

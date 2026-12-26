@@ -855,6 +855,50 @@ class MeshtasticDatabaseMigrationTest {
         }
     }
 
+    /**
+     * 71→72 adds the packet log tables. `log` can hold more than a gigabyte, so the migration must leave it alone: a
+     * rebuild or a copy would run on every upgrade before the app can open.
+     */
+    @Test
+    fun packetLogTablesStartEmptyAndLeaveTheLogAndTheSearchIndexAlone() = runTest {
+        val logDefinition = "SELECT sql || rootpage FROM sqlite_master WHERE tbl_name = 'log' ORDER BY name"
+        lateinit var logBefore: List<String?>
+        helper.createDatabase(PACKET_LOG_FROM_VERSION).use { connection ->
+            FTS_SYNC_TRIGGERS.forEach(connection::execSQL)
+            // Rowids 5 and 9: a rebuilt table would renumber or reorder them.
+            connection.execSQL(
+                "INSERT INTO log (rowid, uuid, type, received_date, message, from_num, port_num, from_radio) " +
+                    "VALUES (5, 'b', 'Packet', 2000, 'text', 7, 67, x'0A00'), " +
+                    "(9, 'a', 'Packet', 1000, 'text', 0, 3, x'0B')",
+            )
+            connection.execSQL(
+                "INSERT INTO packet (uuid, myNodeNum, port_num, contact_key, received_time, read, data, " +
+                    "message_text) VALUES (1, 42, 1, '0^all', 1000, 0, '{}', 'hello mesh world')",
+            )
+            logBefore = queryColumn(connection, logDefinition)
+        }
+
+        helper.runMigrationsAndValidate(PACKET_LOG_TO_VERSION, emptyList()).use { connection ->
+            assertEquals(logBefore, queryColumn(connection, logDefinition))
+            assertEquals(
+                listOf("5|b|2000|text|7|67|0A00", "9|a|1000|text|0|3|0B"),
+                queryColumn(
+                    connection,
+                    "SELECT rowid||'|'||uuid||'|'||received_date||'|'||message||'|'||from_num||'|'||port_num||'|'||" +
+                        "hex(from_radio) FROM log ORDER BY rowid",
+                ),
+            )
+            listOf("rx_session", "mesh_packet", "packet_reception").forEach { table ->
+                assertEquals(listOf("0"), queryColumn(connection, "SELECT COUNT(*) FROM $table"), table)
+            }
+            connection.execSQL("INSERT INTO packet_fts(packet_fts, rank) VALUES('integrity-check', 1)")
+            assertEquals(
+                listOf("1"),
+                queryColumn(connection, "SELECT rowid FROM packet_fts WHERE packet_fts MATCH 'hello'"),
+            )
+        }
+    }
+
     /** The `detail` column of `EXPLAIN QUERY PLAN` for [sql], one entry per plan step. */
     private fun queryPlan(connection: SQLiteConnection, sql: String): List<String> =
         connection.prepare("EXPLAIN QUERY PLAN $sql").use { statement ->
@@ -916,6 +960,8 @@ class MeshtasticDatabaseMigrationTest {
         const val MY_NODE_COLUMNS_TO_VERSION = 70
         const val SOFT_DEVICE_FROM_VERSION = 70
         const val SOFT_DEVICE_TO_VERSION = 71
+        const val PACKET_LOG_FROM_VERSION = 71
+        const val PACKET_LOG_TO_VERSION = 72
         const val QUERY_PLAN_DETAIL_COLUMN = 3
 
         /** Every hand-written migration, which a walk across 52→53, 63→64 or 67→68 must be given. */

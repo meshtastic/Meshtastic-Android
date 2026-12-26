@@ -29,12 +29,12 @@ import org.meshtastic.core.database.entity.MergeMarkerEntity
  *
  * Every per-device table is unified so switching transport is seamless: messages (+FTS), reactions, contact mute/read
  * settings, nodes and their notes, per-node metadata, quick-chat actions, the audit log (each session's received-packet
- * history — the source of the telemetry timelines, position history, and traceroute results the UI reconstructs),
- * traceroute positions, discovery sessions, and signal survey readings. Where the same row exists on both sides the
- * destination is preferred (it will be refreshed by the same radio's re-dump on connect); source-only rows and strictly
- * newer history are brought over. Packets/reactions in [source] and [dest] already share the same `myNodeNum` (same
- * node), so no key remapping is needed there; autoincrement-keyed rows (packets, discovery) are re-inserted with fresh
- * ids to avoid collisions.
+ * history — the source of the telemetry timelines, position history, and traceroute results the UI reconstructs), the
+ * packet log, traceroute positions, discovery sessions, and signal survey readings. Where the same row exists on both
+ * sides the destination is preferred (it will be refreshed by the same radio's re-dump on connect); source-only rows
+ * and strictly newer history are brought over. Packets/reactions in [source] and [dest] already share the same
+ * `myNodeNum` (same node), so no key remapping is needed there; autoincrement-keyed rows (packets, discovery) are
+ * re-inserted with fresh ids to avoid collisions.
  */
 internal class StaleAssociationException : Exception("Radio session no longer authorizes database association")
 
@@ -79,6 +79,7 @@ object DatabaseMerger {
                 mergeQuickChat(source, dest)
                 // Logs must precede traceroute positions: the latter has a CASCADE foreign key onto log.uuid.
                 mergeLogs(source, dest)
+                mergePacketLog(source, dest)
                 mergeTraceroutePositions(source, dest)
                 mergeDiscovery(source, dest)
                 mergeSignalSurveys(source, dest)
@@ -210,6 +211,40 @@ object DatabaseMerger {
         }
     }
 }
+
+/** Appends the packet log a page at a time, moving every id past the highest one [dest] has. */
+private suspend fun mergePacketLog(source: MeshtasticDatabase, dest: MeshtasticDatabase) {
+    val src = source.packetLogDao()
+    val dst = dest.packetLogDao()
+    val sessionOffset = dst.getMaxSessionId()
+    val packetOffset = dst.getMaxPacketId()
+    val receptionOffset = dst.getMaxReceptionId()
+    dst.insertSessions(src.getSessions().map { it.copy(id = it.id + sessionOffset) })
+    var afterId = 0L
+    do {
+        val packets = src.getPacketsAfter(afterId, PACKET_LOG_PAGE_SIZE)
+        dst.insertPackets(
+            packets.map { it.copy(id = it.id + packetOffset, sessionId = it.sessionId?.plus(sessionOffset)) },
+        )
+        packets.lastOrNull()?.let { afterId = it.id }
+    } while (packets.size == PACKET_LOG_PAGE_SIZE)
+    afterId = 0L
+    do {
+        val receptions = src.getReceptionsAfter(afterId, PACKET_LOG_PAGE_SIZE)
+        dst.insertReceptions(
+            receptions.map {
+                it.copy(
+                    id = it.id + receptionOffset,
+                    meshPacketId = it.meshPacketId + packetOffset,
+                    sessionId = it.sessionId + sessionOffset,
+                )
+            },
+        )
+        receptions.lastOrNull()?.let { afterId = it.id }
+    } while (receptions.size == PACKET_LOG_PAGE_SIZE)
+}
+
+private const val PACKET_LOG_PAGE_SIZE = 500
 
 /** Survey sessions are separate events, so each is appended with its readings under fresh ids. */
 private suspend fun mergeSignalSurveys(source: MeshtasticDatabase, dest: MeshtasticDatabase) {
