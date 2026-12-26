@@ -545,6 +545,24 @@ abstract class CommonMeshLogRepositoryTest {
         }
 
     @Test
+    fun `an insert waiting on the database when logging is turned off leaves no row behind the clear`() =
+        runTest(testDispatcher) {
+            val db = dbProvider.currentDb.value
+            lateinit var insert: Job
+            db.useWriterConnection {
+                insert =
+                    this@runTest.launch(start = CoroutineStart.UNDISPATCHED) {
+                        repository.insert(retentionLog("late", nowMillis))
+                    }
+                meshLogPrefs.setLoggingEnabled(false)
+                db.meshLogDao().deleteAll()
+            }
+            insert.join()
+
+            assertEquals(emptyList(), db.meshLogDao().getAllLogsSnapshot().map { it.uuid })
+        }
+
+    @Test
     fun `parseTelemetryLog lifts legacy one-wire list onto per-channel fields`() = runTest(testDispatcher) {
         // Firmware before 2.8 emitted the repeated field; stored logs must still chart after the repoint.
         @Suppress("DEPRECATION")

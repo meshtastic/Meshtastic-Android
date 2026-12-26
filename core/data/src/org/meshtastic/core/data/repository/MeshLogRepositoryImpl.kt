@@ -17,6 +17,7 @@
 package org.meshtastic.core.data.repository
 
 import androidx.room3.executeSQL
+import androidx.room3.immediateTransaction
 import androidx.room3.useWriterConnection
 import androidx.sqlite.SQLiteException
 import co.touchlab.kermit.Logger
@@ -223,10 +224,20 @@ open class MeshLogRepositoryImpl(
 
     // Writes go through withDb so they register with the cross-transport merge drain barrier (see DatabaseProvider).
 
-    /** Persists a new log entry to the database if logging is enabled in preferences. */
+    /**
+     * Persists a new log entry to the database if logging is enabled in preferences. The preference is read while
+     * holding the write transaction: read any earlier, an insert could land after the clear that follows turning
+     * logging off.
+     */
     override suspend fun insert(log: MeshLog) = withContext(dispatchers.io) {
         if (!meshLogPrefs.loggingEnabled.value) return@withContext
-        dbManager.withDb { it.meshLogDao().insert(log.asEntity()) }
+        dbManager.withDb { db ->
+            db.useWriterConnection { connection ->
+                connection.immediateTransaction {
+                    if (meshLogPrefs.loggingEnabled.value) db.meshLogDao().insert(log.asEntity())
+                }
+            }
+        }
         Unit
     }
 
