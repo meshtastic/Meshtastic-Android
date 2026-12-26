@@ -24,6 +24,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okio.BufferedSink
 import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.common.util.ioDispatcher
@@ -40,6 +41,17 @@ import org.meshtastic.core.ui.di.CoreUiCommonAccessors
 fun rememberFileExporter(
     content: suspend () -> ByteArray?,
     onResult: suspend (exported: Boolean) -> Unit = {},
+): (fileName: String, mimeType: String) -> Unit =
+    rememberFileStreamExporter({ content()?.let { bytes -> { sink -> sink.write(bytes) } } }, onResult)
+
+/**
+ * [rememberFileExporter] for an export too large to hold in memory: [content] returns the function that writes it, or
+ * null when there is nothing to export.
+ */
+@Composable
+fun rememberFileStreamExporter(
+    content: suspend () -> (suspend (BufferedSink) -> Unit)?,
+    onResult: suspend (exported: Boolean) -> Unit = {},
 ): (fileName: String, mimeType: String) -> Unit {
     // Resolved on first export, so a screen that only offers an export composes without the app graph.
     val fileService: Lazy<FileService> = remember { lazy { graphAccessor<CoreUiCommonAccessors>().fileService } }
@@ -52,13 +64,17 @@ fun rememberFileExporter(
 }
 
 /**
- * Writes the bytes [content] produces to [uri]. Returns false without writing when [content] returns null or throws,
+ * Runs the writer [content] returns against [uri]. Returns false without writing when [content] returns null or throws,
  * and false when [FileService] reports the write failed.
  */
-internal suspend fun writeExport(fileService: FileService, uri: CommonUri, content: suspend () -> ByteArray?): Boolean {
-    val bytes =
+internal suspend fun writeExport(
+    fileService: FileService,
+    uri: CommonUri,
+    content: suspend () -> (suspend (BufferedSink) -> Unit)?,
+): Boolean {
+    val write =
         safeCatching { withContext(ioDispatcher) { content() } }
             .onFailure { e -> Logger.e(e) { "Could not produce the export" } }
             .getOrNull() ?: return false
-    return fileService.write(uri) { it.write(bytes) }
+    return fileService.write(uri, write)
 }

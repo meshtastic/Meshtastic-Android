@@ -72,7 +72,9 @@ class FakeMeshLogRepository :
         logsFlow.value.sortedBy { it.received_date }.forEach { emit(it) }
     }
 
-    override fun getAllLogsUnbounded(): Flow<List<MeshLog>> = logsFlow
+    override fun readAllLogsNewestFirst(): Flow<MeshLog> = flow {
+        logsFlow.value.sortedBy { it.received_date }.asReversed().forEach { emit(it) }
+    }
 
     override fun getLogsFrom(nodeNum: Int, portNum: Int): Flow<List<MeshLog>> = logsFlow.map {
         it.filter { log -> log.fromNum == nodeNum && log.portNum == portNum }

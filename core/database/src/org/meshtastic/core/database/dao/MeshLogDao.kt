@@ -58,6 +58,17 @@ interface MeshLogDao {
     )
     suspend fun getLogsInReceiveOrderAfter(afterReceivedDate: Long, afterRowId: Long, pageSize: Int): List<MeshLogRow>
 
+    /** [getLogsInReceiveOrderAfter] walked backwards, newest first. Start from [Long.MAX_VALUE] for both cursors. */
+    @Query(
+        """
+        SELECT rowid AS log_rowid, * FROM log
+        WHERE (received_date, rowid) < (:beforeReceivedDate, :beforeRowId)
+        ORDER BY received_date DESC, rowid DESC
+        LIMIT :pageSize
+        """,
+    )
+    suspend fun getLogsNewestFirstBefore(beforeReceivedDate: Long, beforeRowId: Long, pageSize: Int): List<MeshLogRow>
+
     /**
      * Retrieves [MeshLog]s matching 'from_num' (nodeNum) and 'port_num' (PortNum).
      *

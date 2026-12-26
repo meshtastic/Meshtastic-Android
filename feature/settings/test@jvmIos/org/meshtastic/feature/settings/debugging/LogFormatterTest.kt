@@ -16,6 +16,10 @@
  */
 package org.meshtastic.feature.settings.debugging
 
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runTest
+import okio.Buffer
 import okio.ByteString.Companion.decodeHex
 import okio.ByteString.Companion.encodeUtf8
 import org.meshtastic.proto.AdminMessage
@@ -29,6 +33,7 @@ import org.meshtastic.proto.LockdownAuth
 import org.meshtastic.proto.ModuleConfig
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -74,6 +79,33 @@ class LogFormatterTest {
                 assertFalse(result.contains(pskHex), "key survived export for '$field'")
                 assertTrue(result.contains("want_response=true"), "later fields preserved for '$field'")
             }
+    }
+
+    @Test
+    fun `a streamed export matches the list export`() = runTest {
+        val first = log("Data{payload=[size=75 hex=1a3f080112391220$pskHex…]}")
+        val second = log("second", decodedPayload = "psk=[hex=$pskHex]")
+        val sink = Buffer()
+
+        sink.writeLogs(flowOf(first, second))
+
+        assertEquals(export(first, second), sink.readUtf8())
+    }
+
+    @Test
+    fun `an export that stops early keeps its entries and says so`() = runTest {
+        val sink = Buffer()
+
+        assertFails {
+            sink.writeLogs(
+                flow {
+                    emit(log("newest"))
+                    error("database closed")
+                },
+            )
+        }
+
+        assertEquals(export(log("newest")) + EXPORT_CUT_SHORT, sink.readUtf8())
     }
 
     @Test

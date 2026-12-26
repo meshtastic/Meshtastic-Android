@@ -16,11 +16,13 @@
  */
 package org.meshtastic.feature.settings.debugging
 
+import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.format
 import kotlinx.datetime.format.char
 import kotlinx.datetime.toLocalDateTime
+import okio.BufferedSink
 import org.meshtastic.core.common.util.nowMillis
 import kotlin.time.Instant.Companion.fromEpochMilliseconds
 
@@ -108,6 +110,22 @@ internal fun formatLogsTo(out: Appendable, logs: List<DebugViewModel.UiMeshLog>)
             appendRedactedPayload(out, decodedPayload)
         }
         out.append('\n')
+    }
+}
+
+internal const val EXPORT_CUT_SHORT = "\n--- Export stopped early: older entries are missing ---\n"
+
+/**
+ * Writes [logs] to this sink as they arrive, each rendered by [formatLogsTo]. If [logs] fails or the export is
+ * canceled, the file keeps what was written and ends with [EXPORT_CUT_SHORT].
+ */
+internal suspend fun BufferedSink.writeLogs(logs: Flow<DebugViewModel.UiMeshLog>) {
+    var finished = false
+    try {
+        logs.collect { log -> writeUtf8(buildString { formatLogsTo(this, listOf(log)) }) }
+        finished = true
+    } finally {
+        if (!finished) writeUtf8(EXPORT_CUT_SHORT)
     }
 }
 

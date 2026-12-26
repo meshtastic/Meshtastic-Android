@@ -41,6 +41,8 @@ import org.meshtastic.core.common.util.validSecondsOrNull
 import org.meshtastic.core.data.datasource.NodeInfoReadDataSource
 import org.meshtastic.core.database.DatabaseProvider
 import org.meshtastic.core.database.MeshtasticDatabase
+import org.meshtastic.core.database.dao.MeshLogDao
+import org.meshtastic.core.database.entity.MeshLogRow
 import org.meshtastic.core.database.entity.asEntity
 import org.meshtastic.core.database.entity.asExternalModel
 import org.meshtastic.core.database.indexNames
@@ -88,26 +90,37 @@ open class MeshLogRepositoryImpl(
         .map { list -> list.map { it.asExternalModel() } }
         .flowOn(dispatchers.io)
 
-    /** Pages through one database under a single read lease, so the logs all come from the same device. */
-    override fun readAllLogsInReceiveOrder(): Flow<MeshLog> = channelFlow {
+    override fun readAllLogsInReceiveOrder(): Flow<MeshLog> = pagedLogs(start = Long.MIN_VALUE) { date, rowId ->
+        getLogsInReceiveOrderAfter(date, rowId, RECEIVE_ORDER_PAGE_SIZE)
+    }
+
+    override fun readAllLogsNewestFirst(): Flow<MeshLog> = pagedLogs(start = Long.MAX_VALUE) { date, rowId ->
+        getLogsNewestFirstBefore(date, rowId, RECEIVE_ORDER_PAGE_SIZE)
+    }
+
+    /**
+     * Pages through one database under a single read lease, so the logs all come from the same device. [readPage] takes
+     * the received date and rowid of the last log read, both [start] for the first page.
+     */
+    private fun pagedLogs(
+        start: Long,
+        readPage: suspend MeshLogDao.(receivedDate: Long, rowId: Long) -> List<MeshLogRow>,
+    ): Flow<MeshLog> = channelFlow {
         dbManager.withReadDb { db ->
             val dao = db.meshLogDao()
-            var afterReceivedDate = Long.MIN_VALUE
-            var afterRowId = Long.MIN_VALUE
+            var receivedDate = start
+            var rowId = start
             do {
-                val page = dao.getLogsInReceiveOrderAfter(afterReceivedDate, afterRowId, RECEIVE_ORDER_PAGE_SIZE)
+                val page = dao.readPage(receivedDate, rowId)
                 page.forEach { send(it.log.asExternalModel()) }
                 page.lastOrNull()?.let { last ->
-                    afterReceivedDate = last.log.received_date
-                    afterRowId = last.rowId
+                    receivedDate = last.log.received_date
+                    rowId = last.rowId
                 }
             } while (page.size == RECEIVE_ORDER_PAGE_SIZE)
         }
     }
         .flowOn(dispatchers.io)
-
-    /** Retrieves all [MeshLog]s in the database without any limit. */
-    override fun getAllLogsUnbounded(): Flow<List<MeshLog>> = getAllLogs(Int.MAX_VALUE)
 
     /** Retrieves all [MeshLog]s associated with a specific [nodeNum] and [portNum]. */
     override fun getLogsFrom(nodeNum: Int, portNum: Int): Flow<List<MeshLog>> = dbManager

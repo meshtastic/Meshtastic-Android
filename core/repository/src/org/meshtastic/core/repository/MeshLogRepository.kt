@@ -42,8 +42,8 @@ interface MeshLogRepository {
      */
     fun readAllLogsInReceiveOrder(): Flow<MeshLog>
 
-    /** Retrieves all [MeshLog]s in the database without any limit. */
-    fun getAllLogsUnbounded(): Flow<List<MeshLog>>
+    /** [readAllLogsInReceiveOrder] in the opposite order, newest first. */
+    fun readAllLogsNewestFirst(): Flow<MeshLog>
 
     /** Retrieves all [MeshLog]s associated with a specific [nodeNum] and [portNum]. */
     fun getLogsFrom(nodeNum: Int, portNum: Int): Flow<List<MeshLog>>
