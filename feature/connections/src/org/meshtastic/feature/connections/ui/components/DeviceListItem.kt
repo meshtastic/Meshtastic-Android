@@ -113,7 +113,7 @@ fun DeviceListItem(
             is DeviceListEntry.Replay -> MeshtasticIcons.Add
         }
 
-    // getStringSuspend, as in ConnectionsScreen, so composition never blocks on the resource cache.
+    // getStringSuspend, so composition never blocks on the resource cache.
     val resourceEnvironment = rememberResourceEnvironment()
     val descriptionRes =
         when (device) {

@@ -76,13 +76,6 @@ class CurrentlyConnectedInfoRssiLifecycleTest {
                                 }
                                 .build(),
                         ),
-                        text =
-                        CurrentlyConnectedText(
-                            unknownLabel = "Unknown",
-                            rssiLabel = "RSSI",
-                            disconnectLabel = "Disconnect",
-                            firmwareVersion = null,
-                        ),
                         onNavigateToNodeDetails = {},
                         onClickDisconnect = {},
                         bleDevice = DeviceListEntry.Ble(device),
