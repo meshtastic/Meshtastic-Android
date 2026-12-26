@@ -68,6 +68,7 @@ import org.meshtastic.core.resources.uptime
 import org.meshtastic.core.resources.wifi_devices
 import org.meshtastic.core.ui.theme.GraphColors.Orange
 import org.meshtastic.core.ui.theme.GraphColors.Purple
+import org.meshtastic.core.ui.util.rememberSaveFileLauncher
 import org.meshtastic.proto.Paxcount as ProtoPaxcount
 
 private enum class PaxSeries(val color: Color, val legendRes: StringResource) {
@@ -172,6 +173,8 @@ fun PaxMetricsScreen(metricsViewModel: MetricsViewModel, onNavigateUp: () -> Uni
     val timeFrame by metricsViewModel.timeFrame.collectAsStateWithLifecycle()
     val availableTimeFrames by metricsViewModel.availableTimeFrames.collectAsStateWithLifecycle()
 
+    val exportLauncher = rememberSaveFileLauncher { uri -> metricsViewModel.savePaxMetricsCSV(uri, paxMetrics) }
+
     // Prepare data for graph
     val graphData =
         remember(paxMetrics) {
@@ -194,6 +197,7 @@ fun PaxMetricsScreen(metricsViewModel: MetricsViewModel, onNavigateUp: () -> Uni
         data = paxMetrics,
         timeProvider = { (it.first.received_date / MS_PER_SEC).toDouble() },
         onRequestTelemetry = { metricsViewModel.requestTelemetry(TelemetryType.PAX) },
+        onExportCsv = { exportLauncher("pax_metrics.csv", "text/csv") },
         controlPart = {
             TimeFrameSelector(
                 selectedTimeFrame = timeFrame,

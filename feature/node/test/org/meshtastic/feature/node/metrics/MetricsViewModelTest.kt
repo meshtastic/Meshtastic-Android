@@ -28,6 +28,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.core.model.MeshLog
 import org.meshtastic.core.testing.node.FakeNodeRepository
 import org.meshtastic.core.testing.node.FakeTracerouteSnapshotRepository
 import org.meshtastic.core.testing.packet.FakeMeshLogRepository
@@ -42,8 +43,10 @@ import org.meshtastic.feature.node.model.TimeFrame
 import org.meshtastic.proto.AirQualityMetrics
 import org.meshtastic.proto.DeviceMetrics
 import org.meshtastic.proto.EnvironmentMetrics
+import org.meshtastic.proto.HostMetrics
 import org.meshtastic.proto.LocalStats
 import org.meshtastic.proto.MeshPacket
+import org.meshtastic.proto.Paxcount
 import org.meshtastic.proto.Position
 import org.meshtastic.proto.PowerMetrics
 import org.meshtastic.proto.Telemetry
@@ -297,6 +300,9 @@ class MetricsViewModelTest {
                                 wb.adc_voltage_ch1 = 0f
                                 wb.lightning_strike_count_1h = 3
                                 wb.lightning_distance_km = 12f
+                                wb.lux = 800f
+                                wb.uv_lux = 2.5f
+                                wb.radiation = 0f
                             }
                             .build()
                 }
@@ -324,12 +330,12 @@ class MetricsViewModelTest {
             val csvOutput = fileService.readText(uri)
             assertTrue(
                 csvOutput.startsWith(
-                    "\"date\",\"time\",\"temperature\",\"relativeHumidity\",\"barometricPressure\",\"gasResistance\",\"iaq\",\"windSpeed\",\"windDirection\",\"soilTemperature\",\"soilMoisture\",\"oneWireTemp1\",\"oneWireTemp2\",\"oneWireTemp3\",\"oneWireTemp4\",\"oneWireTemp5\",\"oneWireTemp6\",\"oneWireTemp7\",\"oneWireTemp8\",\"adcVoltage1\",\"adcVoltage2\",\"adcVoltage3\",\"adcVoltage4\",\"adcVoltage5\",\"adcVoltage6\",\"adcVoltage7\",\"adcVoltage8\",\"lightningStrikeCount1h\",\"lightningDistanceKm\"\n",
+                    "\"date\",\"time\",\"temperature\",\"relativeHumidity\",\"barometricPressure\",\"gasResistance\",\"iaq\",\"windSpeed\",\"windDirection\",\"soilTemperature\",\"soilMoisture\",\"oneWireTemp1\",\"oneWireTemp2\",\"oneWireTemp3\",\"oneWireTemp4\",\"oneWireTemp5\",\"oneWireTemp6\",\"oneWireTemp7\",\"oneWireTemp8\",\"adcVoltage1\",\"adcVoltage2\",\"adcVoltage3\",\"adcVoltage4\",\"adcVoltage5\",\"adcVoltage6\",\"adcVoltage7\",\"adcVoltage8\",\"lightningStrikeCount1h\",\"lightningDistanceKm\",\"lux\",\"uvLux\",\"radiation\"\n",
                 ),
             )
             assertTrue(
                 csvOutput.contains(
-                    "\"21.5\",\"55.5\",\"1013.25\",\"12.3\",\"42\",\"5.5\",\"180\",\"18.75\",\"65\",\"1.0\",\"2.0\",\"3.0\",\"\",\"\",\"\",\"\",\"\",\"3.3\",\"0.0\",\"\",\"\",\"\",\"\",\"\",\"\",\"3\",\"12.0\"\n",
+                    "\"21.5\",\"55.5\",\"1013.25\",\"12.3\",\"42\",\"5.5\",\"180\",\"18.75\",\"65\",\"1.0\",\"2.0\",\"3.0\",\"\",\"\",\"\",\"\",\"\",\"3.3\",\"0.0\",\"\",\"\",\"\",\"\",\"\",\"\",\"3\",\"12.0\",\"800.0\",\"2.5\",\"0.0\"\n",
                 ),
             )
 
@@ -553,5 +559,113 @@ class MetricsViewModelTest {
 
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    private fun exportedLines(save: MetricsViewModel.(CommonUri) -> Unit): List<String> {
+        val uri = CommonUri.parse("content://test")
+        viewModel.save(uri)
+        testDispatcher.scheduler.runCurrent()
+        return fileService.readText(uri).trimEnd('\n').lines()
+    }
+
+    /** The log repository hands the export these sentinels for readings the node never sent. */
+    @Test
+    fun `environment CSV leaves absent readings empty`() = runTest(testDispatcher) {
+        val telemetry =
+            Telemetry.Builder()
+                .also { wb ->
+                    wb.time = 1700000000
+                    wb.environment_metrics =
+                        EnvironmentMetrics.Builder()
+                            .also { em ->
+                                em.temperature = Float.NaN
+                                em.gas_resistance = Float.NaN
+                                em.iaq = Int.MIN_VALUE
+                                em.soil_moisture = Int.MIN_VALUE
+                                em.lux = Float.NaN
+                                em.wind_speed = 0f
+                            }
+                            .build()
+                }
+                .build()
+
+        val cells = exportedLines { saveEnvironmentMetricsCSV(it, listOf(telemetry)) }[1].split(",").drop(2)
+
+        assertEquals(listOf("\"0.0\""), cells.filter { it != "\"\"" })
+    }
+
+    @Test
+    fun `power CSV carries every charted channel`() = runTest(testDispatcher) {
+        @Suppress("DEPRECATION")
+        val telemetry =
+            Telemetry.Builder()
+                .also { wb ->
+                    wb.time = 1700000000
+                    wb.power_metrics =
+                        PowerMetrics.Builder()
+                            .also { pm ->
+                                pm.ch4_voltage = 4.4f
+                                pm.ch8_current = 8.8f
+                            }
+                            .build()
+                }
+                .build()
+
+        val (header, row) = exportedLines { savePowerMetricsCSV(it, listOf(telemetry)) }.map { it.split(",") }
+
+        assertEquals("\"4.4\"", row[header.indexOf("\"ch4Voltage\"")])
+        assertEquals("\"8.8\"", row[header.indexOf("\"ch8Current\"")])
+    }
+
+    @Test
+    fun `host CSV writes loads as load averages`() = runTest(testDispatcher) {
+        val telemetry =
+            Telemetry.Builder()
+                .also { wb ->
+                    wb.time = 1700000000
+                    wb.host_metrics =
+                        HostMetrics.Builder()
+                            .also { hm ->
+                                hm.load1 = 0
+                                hm.load5 = 29
+                                hm.load15 = 150
+                                hm.freemem_bytes = 1024
+                                hm.diskfree1_bytes = 2048
+                                hm.uptime_seconds = 60
+                            }
+                            .build()
+                }
+                .build()
+
+        val lines = exportedLines { saveHostMetricsCSV(it, listOf(telemetry)) }
+
+        assertTrue(lines[1].endsWith("\"0.0\",\"0.29\",\"1.5\",\"1024\",\"2048\",\"\",\"\",\"60\""), lines[1])
+    }
+
+    @Test
+    fun `pax CSV carries the charted total`() = runTest(testDispatcher) {
+        val log = MeshLog(uuid = "1", message_type = "pax", received_date = 1700000000000L, raw_message = "")
+        val pax =
+            Paxcount.Builder()
+                .also { wb ->
+                    wb.ble = 7
+                    wb.wifi = 5
+                    wb.uptime = 60
+                }
+                .build()
+
+        val lines = exportedLines { savePaxMetricsCSV(it, listOf(log to pax)) }
+
+        assertTrue(lines[1].startsWith("\"2023-11-1"), lines[1])
+        assertTrue(lines[1].endsWith("\"12\",\"7\",\"5\",\"60\""), lines[1])
+    }
+
+    @Test
+    fun `traceroute CSV leaves the hops of an unanswered request empty`() = runTest(testDispatcher) {
+        val request = MeshLog(uuid = "1", message_type = "t", received_date = 1700000000000L, raw_message = "")
+
+        val lines = exportedLines { saveTracerouteCSV(it, resolveTraceroutePoints(listOf(request), emptyList())) }
+
+        assertTrue(lines[1].endsWith("\"requested\",\"\",\"\",\"\""), lines[1])
     }
 }

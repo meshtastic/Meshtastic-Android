@@ -50,6 +50,7 @@ import org.meshtastic.core.ui.theme.StatusColors.StatusRed
 import org.meshtastic.core.ui.theme.StatusColors.StatusYellow
 import org.meshtastic.core.ui.util.LocalSnrLimit
 import org.meshtastic.core.ui.util.annotateNeighborInfo
+import org.meshtastic.core.ui.util.rememberSaveFileLauncher
 import org.meshtastic.feature.node.model.NeighborInfoEntry
 import org.meshtastic.feature.node.model.neighborInfoEntries
 
@@ -79,6 +80,8 @@ fun NeighborInfoLogScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Unit,
         remember(state.neighborInfoRequests, state.neighborInfoResults, threshold) {
             state.neighborInfoEntries().filter { it.timeSeconds >= threshold }
         }
+    val reports = remember(entries) { buildNeighborInfoChartPoints(entries).asReversed() }
+    val exportLauncher = rememberSaveFileLauncher { uri -> viewModel.saveNeighborInfoCSV(uri, reports) }
 
     BaseMetricScreen(
         modifier = modifier,
@@ -89,6 +92,7 @@ fun NeighborInfoLogScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Unit,
         data = entries,
         timeProvider = { it.timeSeconds },
         infoData = NEIGHBOR_INFO_INFO_DATA,
+        onExportCsv = { exportLauncher("neighbor_info.csv", "text/csv") }.takeIf { reports.isNotEmpty() },
         extraActions = {
             if (!state.isLocal && state.canRequestNeighborInfo) {
                 RequestNeighborInfoButton(

@@ -104,6 +104,7 @@ import org.meshtastic.core.ui.theme.StatusColors.StatusRed
 import org.meshtastic.core.ui.theme.StatusColors.StatusYellow
 import org.meshtastic.core.ui.util.LocalSnrLimit
 import org.meshtastic.core.ui.util.annotateTraceroute
+import org.meshtastic.core.ui.util.rememberSaveFileLauncher
 import org.meshtastic.proto.RouteDiscovery
 
 /**
@@ -170,6 +171,8 @@ fun TracerouteLogScreen(
             )
         }
 
+    val exportLauncher = rememberSaveFileLauncher { uri -> viewModel.saveTracerouteCSV(uri, points) }
+
     BaseMetricScreen(
         modifier = modifier,
         onNavigateUp = onNavigateUp,
@@ -179,6 +182,7 @@ fun TracerouteLogScreen(
         data = points,
         timeProvider = { it.timeSeconds },
         infoData = TRACEROUTE_INFO_DATA,
+        onExportCsv = { exportLauncher("traceroute.csv", "text/csv") },
         extraActions = {
             if (!state.isLocal) {
                 RequestTracerouteButton(
