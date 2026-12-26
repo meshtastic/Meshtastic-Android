@@ -32,6 +32,7 @@ import org.meshtastic.core.repository.MeshLogRepository
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.proto.PortNum
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 import org.meshtastic.proto.Position as ProtoPosition
 
@@ -57,6 +58,11 @@ open class ExportDataUseCase(
         }
 
         val nodePositions = mutableMapOf<Int, ProtoPosition?>()
+        // Until the log has a position for a node, its stored one stands in, but not on rows older than that position.
+        val positionAt: (Int, Long) -> ProtoPosition? = { nodeNum, receivedDate ->
+            nodePositions[nodeNum]
+                ?: nodes[nodeNum]?.position?.takeIf { it.time <= receivedDate.milliseconds.inWholeSeconds }
+        }
 
         @Suppress("MaxLineLength")
         sink.writeUtf8(
@@ -64,6 +70,7 @@ open class ExportDataUseCase(
         )
 
         meshLogRepository.readAllLogsInReceiveOrder().collect { packet ->
+            // Logged on every connect by earlier versions.
             packet.nodeInfo?.let { nodeInfo ->
                 positionToPos.invoke(nodeInfo.position)?.let { nodePositions[nodeInfo.num] = nodeInfo.position }
             }
@@ -89,12 +96,12 @@ open class ExportDataUseCase(
                     val rxFrom = proto.from.toUInt()
                     val senderName = nodes[proto.from]?.user?.long_name ?: ""
 
-                    val senderPosition = nodePositions[proto.from]
+                    val senderPosition = positionAt(proto.from, packet.received_date)
                     val senderPos = positionToPos.invoke(senderPosition)
                     val senderLat = senderPos?.latitude ?: ""
                     val senderLong = senderPos?.longitude ?: ""
 
-                    val rxPosition = nodePositions[myNodeNum]
+                    val rxPosition = positionAt(myNodeNum, packet.received_date)
                     val rxPos = positionToPos.invoke(rxPosition)
                     val rxLat = rxPos?.latitude ?: ""
                     val rxLong = rxPos?.longitude ?: ""

@@ -35,7 +35,6 @@ import org.meshtastic.core.model.util.isNodeDbReplay
 import org.meshtastic.core.model.util.rxTimeOrNull
 import org.meshtastic.core.model.util.snrOrNull
 import org.meshtastic.core.model.util.toOneLineString
-import org.meshtastic.core.model.util.toPIIString
 import org.meshtastic.core.repository.DisplayMirrorManager
 import org.meshtastic.core.repository.MeshDataHandler
 import org.meshtastic.core.repository.MeshLogRepository
@@ -50,7 +49,6 @@ import org.meshtastic.proto.DisplayPalette
 import org.meshtastic.proto.FromRadio
 import org.meshtastic.proto.LogRecord
 import org.meshtastic.proto.MeshPacket
-import org.meshtastic.proto.NodeInfo
 import org.meshtastic.proto.PortNum
 import org.meshtastic.sdk.ConfigBundle
 import org.meshtastic.sdk.DisplayImage
@@ -104,7 +102,6 @@ class RadioSessionProjection(
             loggedConfig.value = null
             config?.let { logConfigChanges(session, it) }
             logChannels(session, event.channels.orEmpty())
-            logNodes(session, event.nodes.values)
         }
         return installed
     }
@@ -140,10 +137,8 @@ class RadioSessionProjection(
                 logChannels(session, event.channels)
             }
 
-            is RadioSessionEvent.NodeDbRefreshed -> {
+            is RadioSessionEvent.NodeDbRefreshed ->
                 configFlowManager.value.installRefreshedNodes(session, event.nodes.values.toList())
-                logNodes(session, event.nodes.values)
-            }
 
             is RadioSessionEvent.Event ->
                 runForSession(session, "event") {
@@ -363,10 +358,6 @@ class RadioSessionProjection(
             }
     }
 
-    private fun logNodes(session: RadioSessionContext, nodes: Collection<NodeInfo>) {
-        nodes.forEach { node -> logFromRadio(session, TYPE_NODE_INFO, node.toPIIString()) { it.node_info = node } }
-    }
-
     /**
      * MeshLog rows keep their persisted [FromRadio] shape, which the debug view and history queries read. A
      * credential-bearing message arrives as its `redacted` copy, in both [message] and the frame.
@@ -410,7 +401,6 @@ class RadioSessionProjection(
         const val TYPE_CONFIG = "Config"
         const val TYPE_MODULE_CONFIG = "ModuleConfig"
         const val TYPE_CHANNEL = "Channel"
-        const val TYPE_NODE_INFO = "NodeInfo"
         const val TYPE_CLIENT_NOTIFICATION = "ClientNotification"
         const val TYPE_FILE_INFO = "FileInfo"
         const val TYPE_REBOOTED = "Rebooted"
