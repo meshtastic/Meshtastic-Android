@@ -355,6 +355,27 @@ private fun PowerMetricsChart(
                 modelProducer = modelProducer,
                 modifier = chartModifier,
                 layers = layers,
+                summary =
+                listOfNotNull(
+                    rememberSeriesSummary(
+                        currentLabel,
+                        currentData,
+                        { it.time },
+                        { retrieveCurrent(selectedChannel, it) },
+                        selectedChannel,
+                    ) {
+                        MetricFormatter.current(it.toFloat(), 1)
+                    },
+                    rememberSeriesSummary(
+                        voltageLabel,
+                        voltageData,
+                        { it.time },
+                        { retrieveVoltage(selectedChannel, it) },
+                        selectedChannel,
+                    ) {
+                        MetricFormatter.voltage(it.toFloat(), 2)
+                    },
+                ),
                 startAxis =
                 if (currentData.isNotEmpty()) {
                     VerticalAxis.rememberStart(

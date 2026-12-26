@@ -253,6 +253,7 @@ fun EnvironmentMetricsChart(
             }
 
         val colorToLabel = allLegendData.associate { it.color to legendLabel(it) }
+        val metricToLabel = legendMetrics.associateWith { colorToLabel[it.color].orEmpty() }
         val colorToUnit = allLegendData.associate { legend ->
             val metric = legend.metricKey as? Environment
             legend.color to (metric?.let { unitSuffix(it, isFahrenheit, isImperial) } ?: "")
@@ -296,6 +297,7 @@ fun EnvironmentMetricsChart(
                             group = group,
                             metrics = metrics,
                             metricData = metricData,
+                            labels = metricToLabel,
                             isFahrenheit = isFahrenheit,
                             isImperial = isImperial,
                             marker = marker,
@@ -331,10 +333,30 @@ fun EnvironmentMetricsChart(
 }
 
 @Composable
+private fun environmentSummary(
+    metrics: List<Environment>,
+    metricData: Map<Environment, List<Telemetry>>,
+    labels: Map<Environment, String>,
+    isFahrenheit: Boolean,
+    isImperial: Boolean,
+): List<ChartSeriesSummary> = metrics.mapNotNull { metric ->
+    rememberSeriesSummary(
+        labels[metric].orEmpty(),
+        metricData[metric].orEmpty(),
+        { it.time },
+        { chartValue(metric, it, isImperial) ?: 0f },
+        key = isFahrenheit to isImperial,
+    ) {
+        NumberFormatter.format(it, 1) + unitSuffix(metric, isFahrenheit, isImperial)
+    }
+}
+
+@Composable
 private fun EnvironmentGroupChart(
     group: EnvironmentChartGroup,
     metrics: List<Environment>,
     metricData: Map<Environment, List<Telemetry>>,
+    labels: Map<Environment, String>,
     isFahrenheit: Boolean,
     isImperial: Boolean,
     marker: CartesianMarker,
@@ -383,6 +405,7 @@ private fun EnvironmentGroupChart(
         modelProducer = modelProducer,
         modifier = modifier,
         layers = layers,
+        summary = environmentSummary(metrics, metricData, labels, isFahrenheit, isImperial),
         startAxis =
         VerticalAxis.rememberStart(
             label = ChartStyling.rememberAxisLabel(color = axisColor),
