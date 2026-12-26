@@ -54,8 +54,10 @@ import org.meshtastic.core.resources.snr
 import org.meshtastic.core.resources.unknown
 import org.meshtastic.core.ui.theme.StatusColors.StatusGreen
 import org.meshtastic.core.ui.theme.StatusColors.StatusOrange
+import org.meshtastic.core.ui.theme.StatusColors.StatusOrangeText
 import org.meshtastic.core.ui.theme.StatusColors.StatusRed
 import org.meshtastic.core.ui.theme.StatusColors.StatusYellow
+import org.meshtastic.core.ui.theme.StatusColors.StatusYellowText
 import org.meshtastic.core.ui.util.LocalSnrLimit
 
 // RSSI display bands match Apple's getRssiColor; quality needs SNR and a preset instead.
@@ -79,6 +81,16 @@ enum class Quality(
     FAIR(Res.string.fair, Res.drawable.ic_signal_cellular_alt, { colorScheme.StatusYellow }),
     GOOD(Res.string.good, Res.drawable.ic_signal_cellular_4_bar, { colorScheme.StatusGreen }),
 }
+
+/** [Quality.color] for text, which needs more contrast than the icon does. */
+val Quality.textColor: Color
+    @Composable
+    get() =
+        when (this) {
+            Quality.BAD -> colorScheme.StatusOrangeText
+            Quality.FAIR -> colorScheme.StatusYellowText
+            else -> color()
+        }
 
 private const val SIZE_ICON_DP = 16
 
@@ -119,7 +131,7 @@ fun LoraSignalIndicator(
 @Composable
 fun Snr(snr: Float?, modifier: Modifier = Modifier, snrLimit: Float = LocalSnrLimit.current) {
     if (snr == null) return
-    val color: Color = determineSignalQuality(snr, snrLimit).color.invoke()
+    val color: Color = determineSignalQuality(snr, snrLimit).textColor
 
     Text(
         modifier = modifier,
@@ -135,10 +147,10 @@ fun Rssi(rssi: Int?, modifier: Modifier = Modifier, label: String = stringResour
     if (rssi == null) return
     val color: Color =
         when {
-            rssi > RSSI_GOOD_THRESHOLD -> Quality.GOOD.color.invoke()
-            rssi > RSSI_FAIR_THRESHOLD -> Quality.FAIR.color.invoke()
-            rssi > RSSI_BAD_THRESHOLD -> Quality.BAD.color.invoke()
-            else -> Quality.NONE.color.invoke()
+            rssi > RSSI_GOOD_THRESHOLD -> Quality.GOOD.textColor
+            rssi > RSSI_FAIR_THRESHOLD -> Quality.FAIR.textColor
+            rssi > RSSI_BAD_THRESHOLD -> Quality.BAD.textColor
+            else -> Quality.NONE.textColor
         }
     Text(
         modifier = modifier,

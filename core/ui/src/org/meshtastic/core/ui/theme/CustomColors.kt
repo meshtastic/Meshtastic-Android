@@ -224,6 +224,16 @@ object StatusColors {
                 Color(0xFFFF8800)
             }
 
+    /**
+     * [StatusYellow] as a text color: under 3:1 on every light surface, so text is darker there. Icons keep the hue.
+     */
+    val ColorScheme.StatusYellowText: Color
+        get() = if (surface.luminance() < DARK_SURFACE_LUMINANCE) Color(0xFFE8A33E) else Color(0xFF4E3C00)
+
+    /** [StatusOrange] as a text color, darker on a light surface for the same reason. */
+    val ColorScheme.StatusOrangeText: Color
+        get() = if (surface.luminance() < DARK_SURFACE_LUMINANCE) Color(0xFFE07000) else Color(0xFF6B2800)
+
     val ColorScheme.StatusRed: Color
         @Composable
         @ReadOnlyComposable

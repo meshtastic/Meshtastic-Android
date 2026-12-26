@@ -57,7 +57,6 @@ fun SignalInfo(
     if (snr != null) {
         val rssi = node.rssiOrNull
         val quality = determineSignalQuality(snr, LocalSnrLimit.current, rssi, LocalNoiseFloor.current)
-        val signalColor = quality.color.invoke()
         Row(
             modifier = modifier,
             verticalAlignment = Alignment.CenterVertically,
@@ -67,13 +66,13 @@ fun SignalInfo(
                 imageVector = vectorResource(quality.icon),
                 contentDescription = stringResource(Res.string.signal_quality),
                 modifier = Modifier.size(16.dp),
-                tint = signalColor,
+                tint = quality.color(),
             )
             Text(
                 text =
                 "${MetricFormatter.snr(snr)} · ${MetricFormatter.rssi(rssi)} · " + stringResource(quality.nameRes),
                 style = MaterialTheme.typography.labelSmallEmphasized,
-                color = signalColor,
+                color = quality.textColor,
                 maxLines = 1,
                 softWrap = false,
             )

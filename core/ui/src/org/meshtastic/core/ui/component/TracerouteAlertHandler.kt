@@ -38,9 +38,9 @@ import org.meshtastic.core.resources.okay
 import org.meshtastic.core.resources.traceroute
 import org.meshtastic.core.resources.view_on_map
 import org.meshtastic.core.ui.theme.StatusColors.StatusGreen
-import org.meshtastic.core.ui.theme.StatusColors.StatusOrange
+import org.meshtastic.core.ui.theme.StatusColors.StatusOrangeText
 import org.meshtastic.core.ui.theme.StatusColors.StatusRed
-import org.meshtastic.core.ui.theme.StatusColors.StatusYellow
+import org.meshtastic.core.ui.theme.StatusColors.StatusYellowText
 import org.meshtastic.core.ui.util.LocalSnrLimit
 import org.meshtastic.core.ui.util.annotateTraceroute
 import org.meshtastic.core.ui.util.toMessageRes
@@ -73,8 +73,8 @@ fun TracerouteAlertHandler(
                             annotateTraceroute(
                                 response.message,
                                 statusGreen = colorScheme.StatusGreen,
-                                statusYellow = colorScheme.StatusYellow,
-                                statusOrange = colorScheme.StatusOrange,
+                                statusYellow = colorScheme.StatusYellowText,
+                                statusOrange = colorScheme.StatusOrangeText,
                                 statusRed = colorScheme.StatusRed,
                                 snrLimit = LocalSnrLimit.current,
                             ),

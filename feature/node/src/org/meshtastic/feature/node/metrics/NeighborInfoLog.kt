@@ -45,9 +45,9 @@ import org.meshtastic.core.ui.icon.Groups
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.PersonOff
 import org.meshtastic.core.ui.theme.StatusColors.StatusGreen
-import org.meshtastic.core.ui.theme.StatusColors.StatusOrange
+import org.meshtastic.core.ui.theme.StatusColors.StatusOrangeText
 import org.meshtastic.core.ui.theme.StatusColors.StatusRed
-import org.meshtastic.core.ui.theme.StatusColors.StatusYellow
+import org.meshtastic.core.ui.theme.StatusColors.StatusYellowText
 import org.meshtastic.core.ui.util.LocalSnrLimit
 import org.meshtastic.core.ui.util.annotateNeighborInfo
 import org.meshtastic.core.ui.util.rememberSaveFileLauncher
@@ -69,8 +69,8 @@ fun NeighborInfoLogScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Unit,
     fun getUsername(nodeNum: Int): String = with(viewModel.getUser(nodeNum)) { "$long_name ($short_name)" }
 
     val statusGreen = MaterialTheme.colorScheme.StatusGreen
-    val statusYellow = MaterialTheme.colorScheme.StatusYellow
-    val statusOrange = MaterialTheme.colorScheme.StatusOrange
+    val statusYellow = MaterialTheme.colorScheme.StatusYellowText
+    val statusOrange = MaterialTheme.colorScheme.StatusOrangeText
     val statusRed = MaterialTheme.colorScheme.StatusRed
     val snrLimit = LocalSnrLimit.current
     val header = stringResource(Res.string.neighbor_info)

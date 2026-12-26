@@ -91,6 +91,7 @@ import org.meshtastic.core.ui.component.Glyph
 import org.meshtastic.core.ui.component.NodeSecurityDialog
 import org.meshtastic.core.ui.component.determineSignalQuality
 import org.meshtastic.core.ui.component.label
+import org.meshtastic.core.ui.component.textColor
 import org.meshtastic.core.ui.component.title
 import org.meshtastic.core.ui.component.transportInfo
 import org.meshtastic.core.ui.icon.ArrowCircleUp
@@ -347,7 +348,7 @@ private fun SignalRow(node: Node) {
             InfoItem(
                 label = stringResource(Res.string.snr),
                 value = "${MetricFormatter.snr(snr)} · ${stringResource(quality.nameRes)}",
-                valueColor = quality.color(),
+                valueColor = quality.textColor,
                 icon = MeshtasticIcons.Snr,
                 modifier = Modifier.weight(1f),
             )

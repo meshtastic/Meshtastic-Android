@@ -113,6 +113,7 @@ import org.meshtastic.core.ui.icon.ShieldCheck
 import org.meshtastic.core.ui.theme.MessageItemColors
 import org.meshtastic.core.ui.theme.StatusColors.StatusGreen
 import org.meshtastic.core.ui.theme.StatusColors.StatusYellow
+import org.meshtastic.core.ui.theme.StatusColors.StatusYellowText
 import org.meshtastic.core.ui.util.createClipEntry
 import org.meshtastic.feature.messaging.receivedRelayNode
 
@@ -655,6 +656,8 @@ private fun MessageStatusLabel(
     modifier: Modifier = Modifier,
 ) {
     val statusColor = messageStatusColor(status, isWarning = isWarning)
+    val colorScheme = MaterialTheme.colorScheme
+    val textColor = if (statusColor == colorScheme.StatusYellow) colorScheme.StatusYellowText else statusColor
     Row(
         modifier =
         modifier
@@ -679,7 +682,7 @@ private fun MessageStatusLabel(
             text = text,
             modifier = Modifier.weight(1f, fill = false),
             style = metadataStyle,
-            color = statusColor,
+            color = textColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

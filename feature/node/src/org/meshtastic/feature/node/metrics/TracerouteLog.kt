@@ -99,9 +99,9 @@ import org.meshtastic.core.ui.icon.Speed
 import org.meshtastic.core.ui.icon.Visibility
 import org.meshtastic.core.ui.theme.GraphColors
 import org.meshtastic.core.ui.theme.StatusColors.StatusGreen
-import org.meshtastic.core.ui.theme.StatusColors.StatusOrange
+import org.meshtastic.core.ui.theme.StatusColors.StatusOrangeText
 import org.meshtastic.core.ui.theme.StatusColors.StatusRed
-import org.meshtastic.core.ui.theme.StatusColors.StatusYellow
+import org.meshtastic.core.ui.theme.StatusColors.StatusYellowText
 import org.meshtastic.core.ui.theme.primaryText
 import org.meshtastic.core.ui.util.LocalSnrLimit
 import org.meshtastic.core.ui.util.annotateTraceroute
@@ -145,8 +145,8 @@ fun TracerouteLogScreen(
     )
 
     val statusGreen = MaterialTheme.colorScheme.StatusGreen
-    val statusYellow = MaterialTheme.colorScheme.StatusYellow
-    val statusOrange = MaterialTheme.colorScheme.StatusOrange
+    val statusYellow = MaterialTheme.colorScheme.StatusYellowText
+    val statusOrange = MaterialTheme.colorScheme.StatusOrangeText
     val statusRed = MaterialTheme.colorScheme.StatusRed
     val snrLimit = LocalSnrLimit.current
 
