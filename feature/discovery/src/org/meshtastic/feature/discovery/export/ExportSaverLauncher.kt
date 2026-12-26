@@ -21,13 +21,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.discovery_export_failed
 import org.meshtastic.core.ui.util.rememberFileExporter
+import org.meshtastic.core.ui.util.rememberShowToastResource
 
-/** Returns a launcher that saves [ExportResult.Success] content to a file the user picks. */
+/** Saves [ExportResult.Success] content to a file the user picks, and says so when the write fails. */
 @Composable
 fun rememberExportSaver(): ExportSaverLauncher {
     var pending by remember { mutableStateOf<ExportResult.Success?>(null) }
-    val export = rememberFileExporter(content = { pending?.content })
+    val showToast = rememberShowToastResource()
+    val export =
+        rememberFileExporter(
+            content = { pending?.content },
+            onResult = { exported -> if (!exported) showToast(Res.string.discovery_export_failed) },
+        )
     return remember(export) {
         ExportSaverLauncher { result ->
             pending = result

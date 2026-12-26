@@ -17,6 +17,7 @@
 package org.meshtastic.feature.discovery
 
 import androidx.lifecycle.ViewModel
+import co.touchlab.kermit.Logger
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.meshtastic.core.common.util.LocaleUnitsProvider
+import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.database.entity.DiscoveredNodeEntity
 import org.meshtastic.core.database.entity.DiscoveryPresetResultEntity
 import org.meshtastic.core.database.entity.DiscoverySessionEntity
@@ -86,22 +88,25 @@ class DiscoverySummaryViewModel(
 
     fun exportReport() {
         safeLaunch(tag = "exportReport") {
-            val currentSession =
-                discoveryRepository.getSession(sessionId)
-                    ?: run {
-                        _exportResult.value = ExportResult.Error("Session not found")
-                        return@safeLaunch
+            _exportResult.value =
+                safeCatching { buildExport() }
+                    .getOrElse { e ->
+                        Logger.e(e) { "Could not build the discovery report" }
+                        ExportResult.Error("Could not build the report: ${e.message}")
                     }
-            val results = discoveryRepository.getPresetResults(sessionId)
-            val exportData =
-                DiscoveryExportData(
-                    session = currentSession,
-                    presetResults = results,
-                    nodesByPreset = _nodesByPreset.value,
-                    measurementSystem = localeUnitsProvider.measurementSystem.value,
-                )
-            _exportResult.value = exporter.export(exportData)
         }
+    }
+
+    private suspend fun buildExport(): ExportResult {
+        val currentSession = discoveryRepository.getSession(sessionId) ?: return ExportResult.Error("Session not found")
+        return exporter.export(
+            DiscoveryExportData(
+                session = currentSession,
+                presetResults = discoveryRepository.getPresetResults(sessionId),
+                nodesByPreset = _nodesByPreset.value,
+                measurementSystem = localeUnitsProvider.measurementSystem.value,
+            ),
+        )
     }
 
     fun clearExportResult() {
