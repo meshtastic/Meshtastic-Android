@@ -20,11 +20,14 @@ import co.touchlab.kermit.Logger
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.meshtastic.core.common.di.ApplicationCoroutineScope
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.repository.MeshLogPrefs
 import org.meshtastic.core.repository.MeshLogRepository
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Use case for managing mesh log settings.
@@ -58,7 +61,12 @@ open class SetMeshLogSettingsUseCase(
     fun setLoggingEnabled(enabled: Boolean) {
         meshLogPrefs.setLoggingEnabled(enabled)
         if (!enabled) {
-            launchDeletion("clear the disabled log") { meshLogRepository.deleteAll() }
+            launchDeletion("clear the disabled log") {
+                // The setter returns before the preference changes; a packet logged in between would outlive the clear.
+                withTimeoutOrNull(PREFERENCE_WRITE_TIMEOUT) { meshLogPrefs.loggingEnabled.first { !it } }
+                    ?: Logger.w { "Clearing the mesh log before its preference reads disabled" }
+                meshLogRepository.deleteAll()
+            }
         } else {
             launchDeletion("prune to retention") {
                 meshLogRepository.deleteLogsOlderThan(meshLogPrefs.retentionDays.value)
@@ -70,5 +78,10 @@ open class SetMeshLogSettingsUseCase(
         applicationScope.launch {
             safeCatching { block() }.onFailure { Logger.e(it) { "Mesh log settings failed to $action" } }
         }
+    }
+
+    private companion object {
+        /** The log is cleared even when the preference write fails. */
+        val PREFERENCE_WRITE_TIMEOUT = 5.seconds
     }
 }

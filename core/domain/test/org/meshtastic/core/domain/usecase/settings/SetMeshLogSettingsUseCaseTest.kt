@@ -20,6 +20,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -27,6 +28,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.model.MeshLog
+import org.meshtastic.core.repository.MeshLogPrefs
 import org.meshtastic.core.repository.MeshLogRetention
 import org.meshtastic.core.testing.packet.FakeMeshLogRepository
 import org.meshtastic.core.testing.platform.FakeApplicationCoroutineScope
@@ -147,6 +149,31 @@ class SetMeshLogSettingsUseCaseTest {
         useCase.setLoggingEnabled(false)
         assertEquals(false, meshLogPrefs.loggingEnabled.value)
         assertEquals(true, meshLogRepository.deleteAllCalled)
+    }
+
+    @Test
+    fun `a packet logged before the preference reads disabled is cleared too`() = runTest {
+        val storedEnabled = MutableStateFlow(true)
+        val slowPrefs =
+            object : MeshLogPrefs by meshLogPrefs {
+                override val loggingEnabled = storedEnabled
+
+                override fun setLoggingEnabled(enabled: Boolean) = Unit
+            }
+        val slowPrefsUseCase =
+            SetMeshLogSettingsUseCase(
+                meshLogRepository,
+                slowPrefs,
+                FakeApplicationCoroutineScope(StandardTestDispatcher(testScheduler)),
+            )
+
+        slowPrefsUseCase.setLoggingEnabled(false)
+        runCurrent()
+        meshLogRepository.insert(MeshLog("late", "Packet", nowMillis, ""))
+        storedEnabled.value = false
+        runCurrent()
+
+        assertEquals(emptyList(), meshLogRepository.currentLogs.map { it.uuid })
     }
 
     @Test
