@@ -30,9 +30,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -166,18 +163,10 @@ class MeshService : Service() {
             }
         }
         serviceScope.launch {
-            accessors.mqttManager.mqttConnectionState
-                .map { it.proxyWakeLockReleaseDelayMs() }
-                .distinctUntilChanged()
-                .collectLatest { releaseDelayMs ->
-                    if (releaseDelayMs == null) {
-                        mqttProxyWakeLock.start()
-                    } else {
-                        if (releaseDelayMs > 0) mqttProxyWakeLock.start()
-                        delay(releaseDelayMs)
-                        mqttProxyWakeLock.stop()
-                    }
-                }
+            accessors.mqttManager.mqttConnectionState.driveProxyWakeLock(
+                start = mqttProxyWakeLock::start,
+                stop = mqttProxyWakeLock::stop,
+            )
         }
 
         serviceScope.launch {
