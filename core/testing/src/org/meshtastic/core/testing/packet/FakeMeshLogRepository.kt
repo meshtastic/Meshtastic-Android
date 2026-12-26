@@ -24,6 +24,7 @@ import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.model.MeshLog
 import org.meshtastic.core.repository.MeshLogRepository
 import org.meshtastic.core.repository.MeshLogRetention
+import org.meshtastic.core.repository.PacketCapture
 import org.meshtastic.core.testing.support.BaseFake
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.MyNodeInfo
@@ -60,6 +61,7 @@ class FakeMeshLogRepository :
         deleteAllCalled = false
         lastDeletedLocalStatsNodeNum = null
         deletedTelemetryLogs.clear()
+        captures.clear()
         deleteLogsOlderThanCalls = 0
         beforeDeleteLogsOlderThan = {}
     }
@@ -114,6 +116,14 @@ class FakeMeshLogRepository :
 
     override suspend fun insert(log: MeshLog) {
         logsFlow.value = logsFlow.value + log
+    }
+
+    /** What each [insertPacket] recorded, by the log's uuid. */
+    val captures = mutableMapOf<String, PacketCapture>()
+
+    override suspend fun insertPacket(log: MeshLog, capture: PacketCapture) {
+        captures[log.uuid] = capture
+        insert(log)
     }
 
     override suspend fun deleteAll() {

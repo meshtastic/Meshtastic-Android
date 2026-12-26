@@ -59,6 +59,7 @@ import org.meshtastic.core.repository.MeshLogPrefs
 import org.meshtastic.core.repository.MeshLogRepository
 import org.meshtastic.core.repository.MeshLogRepository.Companion.DEFAULT_MAX_LOGS
 import org.meshtastic.core.repository.MeshLogRetention
+import org.meshtastic.core.repository.PacketCapture
 import org.meshtastic.proto.EnvironmentMetrics
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.MyNodeInfo
@@ -226,22 +227,65 @@ open class MeshLogRepositoryImpl(
     // Every delete here removes the same packets from the packet log.
     // Writes go through withDb so they register with the cross-transport merge drain barrier (see DatabaseProvider).
 
+    private class LogEntry(val log: MeshLog, val capture: PacketCapture?) {
+        /** Why this entry was not stored when others of its batch may have been. */
+        var failure: SQLiteException? = null
+    }
+
+    private val writer = GroupCommit(LOG_INSERT_BATCH_SIZE, ::commit)
+
+    /** Persists a new log entry to the database if logging is enabled in preferences. */
+    override suspend fun insert(log: MeshLog) = write(LogEntry(log, capture = null))
+
+    /** Persists a packet to the log and the packet log if logging is enabled in preferences. */
+    override suspend fun insertPacket(log: MeshLog, capture: PacketCapture) = write(LogEntry(log, capture))
+
+    private suspend fun write(entry: LogEntry) {
+        withContext(dispatchers.io) { if (meshLogPrefs.loggingEnabled.value) writer.write(entry) }
+        entry.failure?.let { throw it }
+    }
+
     /**
-     * Persists a new log entry to the database if logging is enabled in preferences. The preference is read while
-     * holding the write transaction: read any earlier, an insert could land after the clear that follows turning
-     * logging off.
+     * After an SQLite error the entries are stored one by one, so one that cannot be stored costs no other. All tries
+     * belong to one [DatabaseProvider.withDb] call, so a switch to another radio cannot come between them. A timeout of
+     * that call is not retried: its write may still land, and a second one would store the packets twice.
      */
-    override suspend fun insert(log: MeshLog) = withContext(dispatchers.io) {
-        if (!meshLogPrefs.loggingEnabled.value) return@withContext
+    private suspend fun commit(entries: List<LogEntry>) {
         dbManager.withDb { db ->
-            db.useWriterConnection { connection ->
-                connection.immediateTransaction {
-                    if (meshLogPrefs.loggingEnabled.value) db.meshLogDao().insert(log.asEntity())
-                }
+            try {
+                db.insertLogs(entries)
+            } catch (e: SQLiteException) {
+                Logger.w(e) { "Writing ${entries.size} log entries one by one" }
+                entries.forEach { db.insertAlone(it) }
             }
         }
-        Unit
     }
+
+    /** Every screen reads `log`, so a packet the packet log refuses still gets its row there. */
+    private suspend fun MeshtasticDatabase.insertAlone(entry: LogEntry) {
+        try {
+            insertLogs(listOf(entry))
+        } catch (e: SQLiteException) {
+            Logger.w(e) { "Writing one log entry without the packet log" }
+            try {
+                insertLogs(listOf(entry), withPacketLog = false)
+            } catch (e: SQLiteException) {
+                entry.failure = e
+            }
+        }
+    }
+
+    /**
+     * Writes the batch in one transaction. The preference is read while holding it: read any earlier, an insert could
+     * land after the clear that follows turning logging off.
+     */
+    private suspend fun MeshtasticDatabase.insertLogs(entries: List<LogEntry>, withPacketLog: Boolean = true) =
+        inWriteTransaction {
+            if (meshLogPrefs.loggingEnabled.value) {
+                meshLogDao().insertAll(entries.map { it.log.asEntity() })
+                if (withPacketLog) entries.forEach { e -> e.capture?.let { packetLogDao().insert(e.log, it) } }
+            }
+        }
 
     /** Clears all logs from the database. */
     override suspend fun deleteAll() {
@@ -393,6 +437,9 @@ open class MeshLogRepositoryImpl(
         }
 
     companion object {
+        /** Log rows per insert transaction, which bounds how long a node list or a replay holds the write lock. */
+        internal const val LOG_INSERT_BATCH_SIZE = 100
+
         private const val TELEMETRY_SNAPSHOT_PAGE_SIZE = 512
 
         /** The `portNum` that asks for a node's logs on every port. */

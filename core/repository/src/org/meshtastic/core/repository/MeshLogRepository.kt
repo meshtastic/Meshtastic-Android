@@ -76,6 +76,9 @@ interface MeshLogRepository {
     /** Persists a new log entry to the database. */
     suspend fun insert(log: MeshLog)
 
+    /** Persists [log], which holds a mesh packet, to the log and to the packet log as [capture] describes it. */
+    suspend fun insertPacket(log: MeshLog, capture: PacketCapture)
+
     /** Clears all logs from the database. */
     suspend fun deleteAll()
 
