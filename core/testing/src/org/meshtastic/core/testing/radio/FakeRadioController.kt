@@ -16,6 +16,7 @@
  */
 package org.meshtastic.core.testing.radio
 
+import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -209,8 +210,14 @@ class FakeRadioController :
     var editSettingsCalled = false
     var startProvideLocationCalled = false
     var stopProvideLocationCalled = false
-    var gattCacheInvalidationRequested = false
-        private set
+    private val gattCacheInvalidationRequestedForState = atomic<String?>(null)
+
+    /** The address [requestGattCacheInvalidationOnNextConnect] armed, or null when no request is pending. */
+    val gattCacheInvalidationRequestedFor: String?
+        get() = gattCacheInvalidationRequestedForState.value
+
+    val gattCacheInvalidationRequested: Boolean
+        get() = gattCacheInvalidationRequestedFor != null
 
     override val sessionGeneration: StateFlow<Long>
         field: MutableStateFlow<Long> = mutableStateFlow(0L)
@@ -273,7 +280,7 @@ class FakeRadioController :
             startProvideLocationCalled = false
             stopProvideLocationCalled = false
             onRequestRebootOta = { _, _, _ -> }
-            gattCacheInvalidationRequested = false
+            gattCacheInvalidationRequestedForState.value = null
             beforeRestoreLocalConfiguration = {}
             selectedDeviceAddress = null
             sessionGeneration.value = 0L
@@ -624,8 +631,8 @@ class FakeRadioController :
         lastSetDeviceAddress = address
     }
 
-    override fun requestGattCacheInvalidationOnNextConnect() {
-        gattCacheInvalidationRequested = true
+    override suspend fun requestGattCacheInvalidationOnNextConnect(address: String) {
+        gattCacheInvalidationRequestedForState.value = address
     }
 
     // --- Helper methods for testing ---

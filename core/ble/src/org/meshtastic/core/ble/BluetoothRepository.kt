@@ -16,7 +16,10 @@
  */
 package org.meshtastic.core.ble
 
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /** Repository responsible for Bluetooth availability and bonding. */
 interface BluetoothRepository {
@@ -26,6 +29,20 @@ interface BluetoothRepository {
     /** False when the device has no Bluetooth LE hardware, so no BLE transport can ever work (e.g. Android XR). */
     val isSupported: Boolean
         get() = true
+
+    /**
+     * Whether the adapter is enabled right now, read from the platform rather than from the published [state]. A
+     * platform that cannot read the adapter directly reports [BluetoothState.enabled].
+     */
+    fun isAdapterEnabled(): Boolean = state.value.enabled
+
+    /**
+     * The adapter's enabled state as the platform reports it: the current value when collection starts, then each
+     * adapter state notification. Unlike [state], a platform that reports an off/on cycle while a full state refresh is
+     * in flight delivers both readings instead of only the latest published state.
+     */
+    val adapterAvailability: Flow<Boolean>
+        get() = state.map { it.enabled }.distinctUntilChanged()
 
     /** Refreshes the Bluetooth state. */
     fun refreshState()

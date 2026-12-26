@@ -376,16 +376,27 @@ class FakeBluetoothRepository :
     /** Set false to model hardware with no Bluetooth LE, such as an Android XR headset. */
     override var isSupported: Boolean = true
 
+    private var adapterEnabled = true
+    private val _adapterAvailability = MutableSharedFlow<Boolean>(replay = 1, extraBufferCapacity = 16)
+
+    override val adapterAvailability: Flow<Boolean> = _adapterAvailability
+
     init {
+        _adapterAvailability.tryEmit(true)
         registerResetAction {
             bondOutcome = BondOutcome.Success
             bondCalls.clear()
             bondPins.clear()
             isSupported = true
+            adapterEnabled = true
+            _adapterAvailability.resetReplayCache()
+            _adapterAvailability.tryEmit(true)
         }
     }
 
     override fun refreshState() {}
+
+    override fun isAdapterEnabled(): Boolean = adapterEnabled
 
     override fun isValid(bleAddress: String): Boolean = bleAddress.isNotBlank()
 
@@ -421,7 +432,15 @@ class FakeBluetoothRepository :
     }
 
     fun setBluetoothEnabled(enabled: Boolean) {
+        adapterEnabled = enabled
         _state.value = _state.value.copy(enabled = enabled)
+        _adapterAvailability.tryEmit(enabled)
+    }
+
+    /** Reports [enabled] from a direct adapter read and adapter event without changing the published [state]. */
+    fun setAdapterEnabled(enabled: Boolean) {
+        adapterEnabled = enabled
+        _adapterAvailability.tryEmit(enabled)
     }
 
     /** Replaces the devices the OS reports as already paired, in the order the platform returns them. */

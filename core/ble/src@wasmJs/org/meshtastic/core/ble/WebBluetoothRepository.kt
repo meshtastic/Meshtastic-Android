@@ -42,6 +42,19 @@ class WebBluetoothRepository : BluetoothRepository {
     private val _state = MutableStateFlow(BluetoothState())
     override val state: StateFlow<BluetoothState> = _state
 
+    // An absent `navigator.bluetooth` is not a recoverable adapter: no BLE transport can ever work here, so the
+    // support contract is the same live probe the state reports. A saved selection is then refused at admission
+    // instead of parking on a hold nothing can end.
+    override val isSupported: Boolean
+        get() = isWebBluetoothExposed()
+
+    override fun isAdapterEnabled(): Boolean = isWebBluetoothExposed()
+
+    init {
+        // Initialization only: the browser's availability at construction, from the same probe refreshState() re-reads.
+        refreshState()
+    }
+
     override fun refreshState() {
         val available = isWebBluetoothExposed()
         _state.value = BluetoothState(hasPermissions = available, enabled = available, bondedDevices = emptyList())

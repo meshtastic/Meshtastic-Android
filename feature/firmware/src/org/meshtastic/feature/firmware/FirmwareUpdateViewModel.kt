@@ -1597,7 +1597,7 @@ class FirmwareUpdateViewModel(
                 // could trigger an unnecessary refresh on a later BLE connection.
                 if (isBluetoothInterfaceAddress(fullAddr)) {
                     Logger.d { "Post-update: Requesting GATT cache invalidation before BLE reconnect" }
-                    radioController.requestGattCacheInvalidationOnNextConnect()
+                    radioController.requestGattCacheInvalidationOnNextConnect(fullAddr)
                 }
                 radioController.setDeviceAddress(fullAddr)
             }

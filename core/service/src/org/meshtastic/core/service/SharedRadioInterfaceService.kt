@@ -53,6 +53,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.meshtastic.core.ble.BluetoothRepository
 import org.meshtastic.core.common.di.PROCESS_LIFECYCLE
 import org.meshtastic.core.common.state.RadioOperation
 import org.meshtastic.core.common.state.RadioOperationLock
@@ -60,6 +61,7 @@ import org.meshtastic.core.common.util.handledLaunch
 import org.meshtastic.core.common.util.ignoreExceptionSuspend
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.core.model.DeviceAddress
 import org.meshtastic.core.model.DeviceType
 import org.meshtastic.core.model.InterfaceId
 import org.meshtastic.core.model.MeshActivity
@@ -106,6 +108,7 @@ private class OpenSession(val active: ActiveRadioSession, val scope: CoroutineSc
 class SharedRadioInterfaceService(
     private val dispatchers: CoroutineDispatchers,
     private val environment: LinkEnvironmentObserver,
+    private val bluetoothRepository: BluetoothRepository,
     @Named(PROCESS_LIFECYCLE) private val processLifecycle: Lifecycle,
     private val radioPrefs: RadioPrefs,
     private val links: RadioLinks,
@@ -124,6 +127,9 @@ class SharedRadioInterfaceService(
 
     /** Set by the first [setDeviceAddress]; from then on this process owns the selection, not the prefs mirror. */
     private var selectionPublished = false
+
+    /** Incremented at each published selection change, so a request that waited across one can be dropped. */
+    private var selectionGeneration = 0L
 
     private val sessionGenerationCounter = atomic(0L)
     override val sessionGeneration: StateFlow<Long>
@@ -152,8 +158,16 @@ class SharedRadioInterfaceService(
      */
     @Volatile private var connectionRequested = false
 
-    /** A firmware update asked for the next Bluetooth link to refresh its GATT cache. */
-    private val gattRefreshPending = atomic(false)
+    /**
+     * A firmware update's GATT cache refresh request, bound to the radio it was armed for. The matching live link takes
+     * it at once, or the next link opened for that address does. If the link that took it is replaced inside its first
+     * Connecting — before it ever connected — the request is re-offered to the replacement once. Eligibility ends at
+     * the transfer's connect, its link's first session admission, a stop, a deselect or a switch.
+     */
+    private class GattRefreshRequest(val address: String, val boundLink: ActiveLink?, val reOffered: Boolean)
+
+    /** The pending GATT cache refresh request, or null. Replaced wholesale when the firmware arms a newer request. */
+    private val gattRefreshFor = atomic<GattRefreshRequest?>(null)
 
     private val linkMutex = Mutex()
 
@@ -237,6 +251,10 @@ class SharedRadioInterfaceService(
         activeRadioSession = OpenSession(session, scope)
         activeSession.value = session.context
         sessionGeneration.value = session.generation
+        // The admission ends the request this link took; the compare-and-set keeps a request armed meanwhile standing,
+        // and a pending request for another radio is untouched.
+        val request = gattRefreshFor.value
+        if (request != null && request.boundLink === active) gattRefreshFor.compareAndSet(request, null)
         Logger.i { "Admitted session ${session.generation} for ${active.address.anonymize}" }
         return session.context
     }
@@ -320,11 +338,36 @@ class SharedRadioInterfaceService(
         val address = getBondedDeviceAddress()
         when {
             activeLink.value != null -> Unit
-            radioOperationLock.suppressesTransport -> Logger.d { "No link while an operation holds the port" }
+
+            radioOperationLock.suppressesTransport -> {
+                // A connect held while an operation owns the port is idle, not the failure a dead link left showing.
+                idleState.value = ConnectionState.Disconnected
+                Logger.d { "No link while an operation holds the port" }
+            }
+
             address == null -> Logger.d { "No valid address to connect to" }
+
+            bluetoothAdapterHoldsOff(address) -> {
+                // A connect held while the adapter is off is idle, not the failure a dead link left showing.
+                idleState.value = ConnectionState.Disconnected
+                Logger.i { "Bluetooth is off; the link opens once the adapter is on" }
+            }
+
             else -> openLink(address)
         }
     }
+
+    /**
+     * A Bluetooth link asked for while the adapter is off: a client asked to connect then has nothing to wait on and
+     * nothing scheduled, so it sits in Connecting until the process ends. The link waits for the adapter instead. A
+     * saved BLE address on a platform without Bluetooth is refused during address admission before this point, so no
+     * link is opened and no transport [ConnectionState.Failed] is published; the support check here keeps the hold to a
+     * platform that can report the adapter turning on.
+     */
+    private fun bluetoothAdapterHoldsOff(address: String): Boolean =
+        DeviceAddress.parse(address)?.interfaceId == InterfaceId.BLUETOOTH &&
+            bluetoothRepository.isSupported &&
+            !bluetoothRepository.isAdapterEnabled()
 
     private fun openLink(address: String) {
         val scope = CoroutineScope(dispatchers.io + SupervisorJob())
@@ -339,8 +382,8 @@ class SharedRadioInterfaceService(
                 ConnectionState.Failed(MeshtasticException.Transport("No link could be opened for the selected radio"))
             return
         }
-        if (gattRefreshPending.value && link.refreshGattCacheOnNextConnect()) gattRefreshPending.value = false
         val active = ActiveLink(address, link, scope)
+        offerGattRefresh(gattRefreshFor.value, active)
         activeLink.value = active
         Logger.i { "Opened the link for ${address.anonymize}" }
         active.pipeline = scope.handledLaunch { link.run(LinkHost(active)) }
@@ -353,6 +396,33 @@ class SharedRadioInterfaceService(
             // the state already shows.
             safeCatching { link.connect() }.onFailure { Logger.w { "Connect ended: ${it::class.simpleName}" } }
         }
+    }
+
+    /**
+     * Hands a pending request to [active] when it is for this link's address, and binds it to the link it armed. The
+     * compare-and-set keeps a request armed meanwhile in place; the flag on the link is already set either way, so a
+     * lost race is the bounded duplicate the request's contract allows. Must be called under [linkMutex].
+     */
+    private fun offerGattRefresh(request: GattRefreshRequest?, active: ActiveLink) {
+        if (request == null || request.address != active.address || request.boundLink != null) return
+        if (!active.link.refreshGattCacheOnNextConnect()) return
+        gattRefreshFor.compareAndSet(request, GattRefreshRequest(request.address, active, request.reOffered))
+    }
+
+    /**
+     * The request the closing link took is re-offered once when the link is replaced inside its first Connecting, and
+     * ends otherwise. The compare-and-set keeps a request armed meanwhile in place. Must be called under [linkMutex].
+     */
+    private fun releaseGattRefresh(closing: ActiveLink) {
+        val request = gattRefreshFor.value
+        if (request == null || request.boundLink !== closing) return
+        val reOffer =
+            if (!closing.connected && !request.reOffered) {
+                GattRefreshRequest(request.address, null, reOffered = true)
+            } else {
+                null
+            }
+        gattRefreshFor.compareAndSet(request, reOffer)
     }
 
     /** Drains the open link's session, disconnects its client and releases it. Must be called under [linkMutex]. */
@@ -372,6 +442,7 @@ class SharedRadioInterfaceService(
             active.pipeline?.cancelAndJoin()
             idleState.value = ConnectionState.Disconnected
             activeLink.value = null
+            releaseGattRefresh(active)
             ignoreExceptionSuspend { active.link.close() }
             active.scope.cancel("link closed")
             Logger.i { "Closed the link for ${active.address.anonymize}" }
@@ -382,8 +453,48 @@ class SharedRadioInterfaceService(
         activeLink.value?.link?.retryNow()
     }
 
+    /**
+     * The adapter turned on while this radio is selected, or its state was read for the first time. A Bluetooth link
+     * held while the adapter was off opens on either: the adapter's return can land between the hold and the first
+     * read. A first read leaves an active link alone. A return from off ends a client's backoff, and for a Bluetooth
+     * link starts over a client parked in a fresh connect, which has no backoff to end; a network or USB link gets the
+     * backoff nudge and nothing else. The callback returns before waiting for [linkMutex], so it records the active
+     * link the reading saw; once it runs, a return acts only on that same link, leaving a replacement a queued return
+     * or another caller opened alone. A delivery that waited while the adapter cycled again re-checks the adapter as of
+     * now: a return that arrives when it is off again does nothing, and its next on is the one that acts.
+     */
+    private fun onBluetoothRestored(returnedFromOff: Boolean) {
+        val observed = activeLink.value
+        processLifecycle.coroutineScope.launch {
+            linkMutex.withLock {
+                if (!bluetoothRepository.isAdapterEnabled()) return@withLock
+                val active = activeLink.value
+                if (active == null) {
+                    if (connectionRequested && isBluetoothSelected()) openLinkLocked()
+                    return@withLock
+                }
+                if (!returnedFromOff || observed !== active) return@withLock
+                val endedBackoff = active.link.retryNow()
+                if (
+                    !endedBackoff &&
+                    isBluetoothLink(active) &&
+                    active.link.connection.value is ConnectionState.Connecting
+                ) {
+                    ignoreExceptionSuspend { closeLinkLocked() }
+                    openLinkLocked()
+                }
+            }
+        }
+    }
+
+    private fun isBluetoothSelected(): Boolean =
+        DeviceAddress.parse(getBondedDeviceAddress())?.interfaceId == InterfaceId.BLUETOOTH
+
+    private fun isBluetoothLink(active: ActiveLink): Boolean =
+        DeviceAddress.parse(active.address)?.interfaceId == InterfaceId.BLUETOOTH
+
     private fun initStateListeners() {
-        environment.start(currentDeviceAddressFlow, ::retryNow) { suppressed ->
+        environment.start(currentDeviceAddressFlow, ::retryNow, { onBluetoothRestored(it) }) { suppressed ->
             linkMutex.withLock {
                 if (suppressed) {
                     ignoreExceptionSuspend { closeLinkLocked() }
@@ -422,15 +533,34 @@ class SharedRadioInterfaceService(
     override suspend fun disconnect() {
         linkMutex.withLock {
             connectionRequested = false
-            gattRefreshPending.value = false
+            gattRefreshFor.value = null
             ignoreExceptionSuspend { closeLinkLocked() }
         }
     }
 
-    override fun requestGattCacheInvalidationOnNextConnect() {
-        val applied = activeLink.value?.link?.refreshGattCacheOnNextConnect() == true
-        gattRefreshPending.value = !applied
-        Logger.d { "GATT cache refresh requested for the next Bluetooth connect" }
+    override suspend fun requestGattCacheInvalidationOnNextConnect(address: String) {
+        // Serialized with the link's open and close so the request binds the link that is active when it lands, and
+        // can neither keep a link that is closing nor miss the replacement one. A selection that changed while the
+        // request waited for the lock or during the link's refresh call overtook it, so the request is not stored; a
+        // request made after the selection change captures the newer generation and stands.
+        val generation = synchronized(selectionLock) { selectionGeneration }
+        linkMutex.withLock {
+            if (synchronized(selectionLock) { selectionGeneration } != generation) return
+            val active = activeLink.value
+            val bound =
+                if (active != null && active.address == address && active.link.refreshGattCacheOnNextConnect()) {
+                    active
+                } else {
+                    null
+                }
+            // Check and store under the same lock as selection publication, with no foreign call in it, so a
+            // selection cannot publish after the check and before the request is stored.
+            synchronized(selectionLock) {
+                if (selectionGeneration != generation) return
+                gattRefreshFor.value = GattRefreshRequest(address, bound, reOffered = false)
+            }
+        }
+        Logger.d { "GATT cache refresh requested for the next Bluetooth connect to ${address.anonymize}" }
     }
 
     override val mockTransportEnabled: StateFlow<Boolean>
@@ -457,13 +587,21 @@ class SharedRadioInterfaceService(
             return false
         }
 
-        val previousAddress = getBondedDeviceAddress()
         analytics.track("mesh_bond")
         Logger.d { "Setting bonded device to ${sanitized?.anonymize}" }
         radioPrefs.setDevAddr(sanitized)
         synchronized(selectionLock) {
             selectionPublished = true
             currentDeviceAddressFlow.value = sanitized
+            selectionGeneration++
+            // A request is bound to its own radio: re-selecting it (the firmware re-select) keeps it, a deselect or
+            // a switch to another radio ends it. This clears at the selection's publication, not in the deferred
+            // section below, so a request armed after this call cannot be dropped by a slower switch. The
+            // compare-and-set keeps a request armed meanwhile standing.
+            val request = gattRefreshFor.value
+            if (request != null && request.address != sanitized) {
+                gattRefreshFor.compareAndSet(request, null)
+            }
         }
 
         processLifecycle.coroutineScope.launch {
@@ -471,9 +609,6 @@ class SharedRadioInterfaceService(
                 // A real address arms the connection, so environment observers cannot race the switch into a down
                 // state; a deselect clears it, so nothing can bring back a radio the user put away.
                 connectionRequested = sanitized != null
-                if (sanitized != null && previousAddress != null && sanitized != previousAddress) {
-                    gattRefreshPending.value = false
-                }
                 ignoreExceptionSuspend { closeLinkLocked() }
                 if (sanitized != null) openLinkLocked()
             }

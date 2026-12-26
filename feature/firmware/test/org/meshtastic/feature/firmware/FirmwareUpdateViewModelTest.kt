@@ -1007,6 +1007,11 @@ class FirmwareUpdateViewModelTest : FirmwareUpdateViewModelTestFixture() {
             radioController.gattCacheInvalidationRequested,
             "BLE post-update reconnect should request GATT cache invalidation",
         )
+        assertEquals(
+            radioController.lastSetDeviceAddress,
+            radioController.gattCacheInvalidationRequestedFor,
+            "the request arms the explicit target address the reconnect re-selects",
+        )
     }
 
     @Test
