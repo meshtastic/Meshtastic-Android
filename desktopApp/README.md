@@ -55,6 +55,8 @@ The module depends on the JVM variants of the KMP modules: every `core:*` module
 
 **Data directory:** The database, DataStore files, key backups, TAK certificates and lockdown passphrases live in `~/.meshtastic`, or in `MESHTASTIC_DATA_DIR` when set. The default directory is restricted to the current user (`rwx------`) on every start. For an explicit `MESHTASTIC_DATA_DIR` only the app's own subdirectories and the database file are restricted, not the directory you chose. Where the file system has no POSIX permissions the app falls back to `java.io.File` flags and logs one warning if that fails.
 
+**Startup log:** Each launch rewrites `startup.log` in the data directory with the version, the OS, the startup steps reached and the renderer, plus the stack trace of any uncaught exception. When one ends the app, an error dialog names the file. A native crash, such as a graphics driver's, leaves the log ending at the last step reached and a JVM `hs_err_pid*.log` in the working directory, or in `%TEMP%` on Windows when the install directory is not writable. The Windows launcher writes `JPACKAGE_DEBUG=true` output to the console window it was started from, so redirecting it to a file captures nothing. `SKIKO_RENDER_API=SOFTWARE` in the environment starts the app without the GPU.
+
 **Localization:** Desktop exposes a language picker that persists the selected BCP-47 tag in `UiPrefs.locale`. `Main.kt` resolves it against the system locale (`resolveLocale`) and applies it as the JVM default `Locale`.
 
 **Updates:** Release builds outside Flatpak check GitHub's `releases/latest` at startup (`UpdateChecker`) and post a notification when a newer production release exists. Flatpak installs update through Flathub.

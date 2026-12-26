@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.key.Key
@@ -154,7 +155,29 @@ internal fun svgPainterResource(path: String, density: Density): Painter = remem
 @OptIn(ExperimentalCoilApi::class)
 fun main(args: Array<String>) {
     // Resolving the data directory first restricts the default location before any store writes into it.
-    desktopDataDir()
+    val startupLog = StartupLog(File(desktopDataDir(), STARTUP_LOG_NAME))
+    // The packaged app has no console, so what these print there reaches nobody.
+    Thread.setDefaultUncaughtExceptionHandler { _, e ->
+        startupLog.fail(e)
+        Logger.e(e) { "Uncaught exception" }
+    }
+    try {
+        startupLog.start()
+        runDesktopApp(args, startupLog)
+    } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
+        startupLog.fail(e)
+        Logger.e(e) { "Meshtastic Desktop — Failed" }
+        showFatalError(e, startupLog.file)
+        exitProcess(1)
+    }
+
+    // Restores the exit application() no longer performs. Not optional: lingering non-daemon threads (coroutine
+    // dispatchers, ktor pools, AWT stragglers) would otherwise keep the JVM alive after the last window closes,
+    // turning "quit" into a hung background process.
+    exitProcess(0)
+}
+
+private fun runDesktopApp(args: Array<String>, startupLog: StartupLog) {
     installQuitHandler()
     val forcedWindowSize = if (DesktopBuildConfig.IS_DEBUG) windowSizeArg(args) else null
     // exitProcessOnExit = false is what makes the shutdown block below reachable at all: with the default (true),
@@ -167,7 +190,10 @@ fun main(args: Array<String>) {
             installDesktopLogging(isDebug = DesktopBuildConfig.IS_DEBUG)
             RoomPoolTimeoutLog.install()
             Logger.i { "Meshtastic Desktop — Starting" }
-            createGraph<DesktopAppGraph>().also { AppGraphHolder.graph = it }
+            createGraph<DesktopAppGraph>().also {
+                AppGraphHolder.graph = it
+                startupLog.step("services created")
+            }
         }
         val accessors = remember {
             graphAccessor<DesktopAppAccessors>().also { graph ->
@@ -185,7 +211,9 @@ fun main(args: Array<String>) {
         DisposableEffect(appViewModelStoreOwner) { onDispose(appViewModelStoreOwner::clear) }
         CompositionLocalProvider(LocalViewModelStoreOwner provides appViewModelStoreOwner) {
             MeshtasticDiRoot(appGraph.metroViewModelFactory) {
-                DesktopShell(args, forcedWindowSize, accessors)
+                CompositionLocalProvider(LocalStartupLog provides startupLog) {
+                    DesktopShell(args, forcedWindowSize, accessors)
+                }
             }
         }
     }
@@ -198,11 +226,6 @@ fun main(args: Array<String>) {
     runCatching { AppGraphHolder.graph = null }
         .onFailure { Logger.w(it) { "Releasing the app graph failed during shutdown" } }
     Logger.i { "Meshtastic Desktop — Stopped" }
-
-    // Restores the exit application() no longer performs. Not optional: lingering non-daemon threads (coroutine
-    // dispatchers, ktor pools, AWT stragglers) would otherwise keep the JVM alive after the last window closes,
-    // turning "quit" into a hung background process.
-    exitProcess(0)
 }
 
 private class AppViewModelStoreOwner : ViewModelStoreOwner {
@@ -450,6 +473,8 @@ private fun ApplicationScope.MeshtasticWindow(
     onCloseRequest: () -> Unit,
 ) {
     val multiBackstack = rememberMultiBackstack(startDestination(startAddress()))
+    val startupLog = LocalStartupLog.current
+    remember { startupLog.step("opening the window") }
 
     Window(
         onCloseRequest = onCloseRequest,
@@ -459,6 +484,12 @@ private fun ApplicationScope.MeshtasticWindow(
         visible = visible,
         onPreviewKeyEvent = { event -> handleKeyboardShortcut(event, multiBackstack, ::exitApplication) },
     ) {
+        LaunchedEffect(Unit) {
+            startupLog.step("window open, renderer ${window.renderApi}")
+            // The graphics driver is first used by a drawn frame: the second callback means one has been.
+            repeat(2) { withFrameNanos {} }
+            startupLog.step("window drawn, renderer ${window.renderApi}")
+        }
         WindowMenu(onPin = onPinBoard)
         MeshtasticWindowContent(theme, accessors) {
             DesktopMainScreen(multiBackstack, intro.completed, intro.onCompleted)
