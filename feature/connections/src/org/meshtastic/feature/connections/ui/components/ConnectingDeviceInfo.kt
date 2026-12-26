@@ -55,13 +55,16 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * Displays the currently connecting (or connected) device with its name, address and connection status. The status line
  * names the step in progress or the countdown to the next attempt, the line under it says why the last attempt failed,
- * and a client that stopped trying offers Connect next to the disconnect button.
+ * and a client that stopped trying offers Connect next to the disconnect button. [deviceAddress] is display-only;
+ * [selectionKey] carries the selected radio's unique full identity so the settle resets even between selections that
+ * display the same address.
  */
 @Suppress("LongMethod", "LongParameterList")
 @Composable
 fun ConnectingDeviceInfo(
     deviceName: String,
     deviceAddress: String,
+    selectionKey: String,
     connectionState: ConnectionState,
     onClickDisconnect: () -> Unit,
     modifier: Modifier = Modifier,
@@ -78,14 +81,24 @@ fun ConnectingDeviceInfo(
             }
         }
     val detail =
-        connectionState.toConnectionStatusDetail(now, restartExpected, isBluetooth, bleScanRequiresLocationServices)
+        rememberSettledStop(
+            connectionState = connectionState,
+            selectionKey = selectionKey,
+            detail =
+            connectionState.toConnectionStatusDetail(
+                now,
+                restartExpected,
+                isBluetooth,
+                bleScanRequiresLocationServices,
+            ),
+        )
 
-    // Only a session that is up, or asleep by design, is disconnected; anything still trying is stopped.
+    // A session that is up, asleep by design, or stopped trying is put away; only an attempt in progress is stopped.
     val disconnectLabel =
-        when (connectionState) {
-            ConnectionState.Connected,
-            is ConnectionState.DeviceSleeping,
-            -> stringResource(Res.string.disconnect)
+        when {
+            detail.canConnect ||
+                connectionState is ConnectionState.Connected ||
+                connectionState is ConnectionState.DeviceSleeping -> stringResource(Res.string.disconnect)
 
             else -> stringResource(Res.string.stop_connecting)
         }
@@ -102,7 +115,8 @@ fun ConnectingDeviceInfo(
                 Text(text = deviceName, style = MaterialTheme.typography.headlineSmall)
                 Text(text = deviceAddress, style = MaterialTheme.typography.bodyLarge)
                 val retry = detail.retry
-                val statusLabel = rememberSettledPhase(detail.status)?.let { stringResource(it) }.orEmpty()
+                val statusLabel =
+                    rememberSettledPhase(detail.status, selectionKey)?.let { stringResource(it) }.orEmpty()
                 val primaryLabel =
                     when {
                         retry == null -> statusLabel
@@ -151,14 +165,41 @@ fun ConnectingDeviceInfo(
 private val PHASE_SETTLE_TIME = 400.milliseconds
 
 /**
- * [phase] once it has held for [PHASE_SETTLE_TIME]; until then the phase shown before it. The first phase and the end
- * of the phases (null, a retry countdown or a connected link) show at once. Failures are a separate line and are never
- * held back.
+ * [detail] with a just-seen Disconnected shown as an attempt in progress. Selecting a radio updates the selection
+ * before its link reports Connecting, so offering Connect at once would flash the stopped card on every normal connect.
+ * Once Disconnected has held for [PHASE_SETTLE_TIME], it becomes the actionable stopped state. The settle keys on
+ * [selectionKey], the selected radio's unique identity, because the displayed address can repeat between selections:
+ * the virtual Mock and Replay radios both show a blank address, so a stop settled on one must not carry to the other.
  */
 @Composable
-private fun rememberSettledPhase(phase: StringResource?): StringResource? {
-    var shown by remember { mutableStateOf(phase) }
-    LaunchedEffect(phase) {
+private fun rememberSettledStop(
+    connectionState: ConnectionState,
+    selectionKey: String,
+    detail: ConnectionStatusDetail,
+): ConnectionStatusDetail {
+    val settles = connectionState is ConnectionState.Disconnected && detail.canConnect
+    var settled by remember(selectionKey) { mutableStateOf(false) }
+    LaunchedEffect(connectionState, selectionKey, settles) {
+        if (settles) {
+            delay(PHASE_SETTLE_TIME)
+            settled = true
+        } else {
+            settled = false
+        }
+    }
+    return if (settles && !settled) detail.copy(canConnect = false) else detail
+}
+
+/**
+ * [phase] once it has held for [PHASE_SETTLE_TIME]; until then the phase shown before it. The first phase and the end
+ * of the phases (null, a retry countdown or a connected link) show at once. A selection change ([selectionKey]) starts
+ * from the new selection's phase so the previous radio's phase is not carried across. Failures are a separate line and
+ * are never held back.
+ */
+@Composable
+private fun rememberSettledPhase(phase: StringResource?, selectionKey: String): StringResource? {
+    var shown by remember(selectionKey) { mutableStateOf(phase) }
+    LaunchedEffect(phase, selectionKey) {
         if (phase != null && shown != null) delay(PHASE_SETTLE_TIME)
         shown = phase
     }

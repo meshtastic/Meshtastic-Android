@@ -431,6 +431,81 @@ class SharedRadioInterfaceServiceTest {
     }
 
     @Test
+    fun `connect replaces a client left Disconnected after its attempt ended`() = runTest(testDispatcher) {
+        val service = service()
+        service.connect()
+        val stopped = links.opened.single()
+        stopped.connection.value = ConnectionState.Disconnected
+
+        service.connect()
+
+        assertTrue(stopped.closed)
+        assertEquals(2, links.opened.size)
+        assertEquals(1, links.opened.last().connects)
+    }
+
+    @Test
+    fun `connectSelected replaces a stopped client for the still-selected radio`() = runTest(testDispatcher) {
+        val service = service()
+        service.connect()
+        val stopped = links.opened.single()
+        stopped.connection.value = ConnectionState.Failed(MeshtasticException.Transport("refused"))
+
+        service.connectSelected(BLE)
+
+        assertTrue(stopped.closed)
+        assertEquals(2, links.opened.size)
+        assertEquals(1, links.opened.last().connects)
+        assertNotNull(links.opened.last().host.openSession())
+    }
+
+    @Test
+    fun `a stale connectSelected after the selection moved opens nothing`() = runTest(testDispatcher) {
+        val service = service(BLE)
+        service.connect()
+        service.setDeviceAddress(TCP)
+        val switched = links.opened.last()
+        val retries = switched.retries
+
+        service.connectSelected(BLE)
+
+        assertEquals(2, links.opened.size, "the stale tap must not reopen the deselected radio")
+        assertFalse(switched.closed)
+        assertEquals(retries, switched.retries, "the stale tap must not hurry the new radio's client")
+        assertEquals(TCP, service.getDeviceAddress())
+    }
+
+    @Test
+    fun `a stale connectSelected after a deselection never re-arms the radio`() = runTest(testDispatcher) {
+        val service = service()
+        service.connect()
+        service.setDeviceAddress(null)
+
+        service.connectSelected(BLE)
+        bluetoothRepository.setBluetoothEnabled(false)
+        bluetoothRepository.setBluetoothEnabled(true)
+
+        assertEquals(1, links.opened.size, "the deselected radio stays down however the environment recovers")
+        assertTrue(links.opened.single().closed)
+        assertEquals(ConnectionState.Disconnected, serviceRepository.connectionState.value)
+    }
+
+    @Test
+    fun `connectSelected hurries a live client instead of restarting it`() = runTest(testDispatcher) {
+        val (service, link) = connectedService()
+        val session = assertNotNull(service.activeSession.value)
+        link.connection.value = ConnectionState.Connected
+        val retries = link.retries
+
+        service.connectSelected(BLE)
+
+        assertEquals(1, links.opened.size)
+        assertFalse(link.closed)
+        assertEquals(retries + 1, link.retries)
+        assertSame(session, service.activeSession.value)
+    }
+
+    @Test
     fun `a link whose snapshot was not installed closes and leaves the connection failed`() = runTest(testDispatcher) {
         // Regression: a failed install left the client connected and the app short of Connected with no way on.
         val (service, link) = connectedService(TCP)

@@ -394,27 +394,43 @@ class SharedRadioInterfaceService(
         }
     }
 
+    /**
+     * Connects or hurries the selected radio's client; a client that failed or stopped is replaced. Must be called
+     * under [linkMutex].
+     */
+    private suspend fun connectLocked() {
+        connectionRequested = true
+        val active = activeLink.value
+        val state = active?.link?.connection?.value
+        val stopped =
+            state is ConnectionState.Failed ||
+                (state is ConnectionState.Disconnected && active.connect?.isCompleted == true)
+        when {
+            active == null -> openLinkLocked()
+
+            // A client that failed or stopped gets replaced: its session stream ended with it.
+            stopped -> {
+                ignoreExceptionSuspend { closeLinkLocked() }
+                openLinkLocked()
+            }
+
+            else -> active.link.retryNow()
+        }
+    }
+
     override fun connect() {
         processLifecycle.coroutineScope.launch {
-            linkMutex.withLock {
-                connectionRequested = true
-                val active = activeLink.value
-                val state = active?.link?.connection?.value
-                val stopped =
-                    state is ConnectionState.Failed ||
-                        (state is ConnectionState.Disconnected && active.connect?.isCompleted == true)
-                when {
-                    active == null -> openLinkLocked()
+            linkMutex.withLock { connectLocked() }
+        }
+        initStateListeners()
+    }
 
-                    // A client that failed or stopped gets replaced: its session stream ended with it.
-                    stopped -> {
-                        ignoreExceptionSuspend { closeLinkLocked() }
-                        openLinkLocked()
-                    }
-
-                    else -> active.link.retryNow()
-                }
-            }
+    override suspend fun connectSelected(expectedDeviceAddress: String) {
+        linkMutex.withLock {
+            // The tap may have been overtaken by a switch or a deselection: only the radio still selected admits,
+            // and a stale request returns with no side effects at all.
+            if (getDeviceAddress() != expectedDeviceAddress) return
+            connectLocked()
         }
         initStateListeners()
     }

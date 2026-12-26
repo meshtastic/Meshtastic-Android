@@ -27,6 +27,7 @@ import org.meshtastic.core.resources.connection_failure_unreachable
 import org.meshtastic.core.resources.connection_phase_handshake_config
 import org.meshtastic.core.resources.connection_phase_handshake_nodes
 import org.meshtastic.core.resources.node_restarting
+import org.meshtastic.core.resources.not_connected
 import org.meshtastic.core.resources.reconnecting
 import org.meshtastic.feature.connections.ui.components.RetryCountdown
 import org.meshtastic.feature.connections.ui.components.toConnectionStatusDetail
@@ -114,6 +115,24 @@ class ConnectionStatusDetailTest {
         assertEquals(Res.string.connection_failed, detail.status)
         assertEquals(Res.string.connection_failure_out_of_range, detail.failure)
         assertTrue(detail.canConnect)
+    }
+
+    @Test
+    fun `a disconnected selected device is stopped and offers to connect`() {
+        val detail = ConnectionState.Disconnected.toConnectionStatusDetail(now)
+
+        assertEquals(Res.string.not_connected, detail.status)
+        assertNull(detail.retry)
+        assertNull(detail.failure)
+        assertTrue(detail.canConnect)
+    }
+
+    @Test
+    fun `a disconnect during an expected restart stays in progress`() {
+        val detail = ConnectionState.Disconnected.toConnectionStatusDetail(now, restartExpected = true)
+
+        assertEquals(Res.string.node_restarting, detail.status)
+        assertFalse(detail.canConnect)
     }
 
     @Test

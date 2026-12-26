@@ -678,6 +678,123 @@ class RadioControllerImplTest {
     }
 
     @Test
+    fun retryingPreviousRadioWhileDeviceSwitchIsPausedNeverConnects() = runTest {
+        val controller = createController(scope = backgroundScope, deviceAddress = "ble:A")
+        val switchEntered = CompletableDeferred<Unit>()
+        val releaseSwitch = CompletableDeferred<Unit>()
+        databaseManager.onSwitchActiveDatabase = { address ->
+            if (address == "ble:B") {
+                switchEntered.complete(Unit)
+                releaseSwitch.await()
+            }
+        }
+        radioInterfaceService.setDeviceAddressResult = { it == "ble:B" }
+
+        val switching = launch { controller.setDeviceAddress("ble:B") }
+        switchEntered.await()
+
+        assertTrue(radioInterfaceService.disconnectCount > 0)
+        assertEquals("ble:A", radioInterfaceService.getDeviceAddress())
+        assertEquals("ble:B", databaseManager.switchedAddresses.single())
+        assertNull(radioInterfaceService.activeSession.value)
+
+        val retry = launch { controller.connectSelected("ble:A") }
+        runCurrent()
+
+        assertTrue(retry.isActive, "the retry must wait for the in-flight switch")
+        assertEquals(0, radioInterfaceService.connectCount)
+        assertNull(radioInterfaceService.activeSession.value)
+
+        releaseSwitch.complete(Unit)
+        advanceUntilIdle()
+        switching.join()
+        retry.join()
+
+        assertEquals("ble:B", radioInterfaceService.getDeviceAddress())
+        assertEquals("ble:B", meshPrefs.deviceAddress.value)
+        assertEquals(0, radioInterfaceService.connectSelectedCalls)
+        assertEquals(0, radioInterfaceService.connectCount)
+        assertNull(radioInterfaceService.activeSession.value)
+    }
+
+    @Test
+    fun deviceSwitchWaitsWhileRetryAdmissionIsSuspended() = runTest {
+        val controller = createController(scope = backgroundScope, deviceAddress = "ble:A", activeSession = null)
+        radioInterfaceService.setDeviceAddressResult = { it == "ble:B" }
+        val retryEntered = CompletableDeferred<Unit>()
+        val releaseRetry = CompletableDeferred<Unit>()
+        radioInterfaceService.onConnectSelected = {
+            retryEntered.complete(Unit)
+            releaseRetry.await()
+        }
+
+        val retry = launch { controller.connectSelected("ble:A") }
+        retryEntered.await()
+        val switching = launch { controller.setDeviceAddress("ble:B") }
+        runCurrent()
+
+        assertTrue(switching.isActive, "the switch must wait for the in-flight retry admission")
+        assertEquals(0, radioInterfaceService.disconnectCount)
+        assertTrue(databaseManager.switchedAddresses.isEmpty())
+        assertEquals("ble:A", radioInterfaceService.getDeviceAddress())
+        assertEquals(0, radioInterfaceService.connectCount)
+        assertNull(radioInterfaceService.activeSession.value)
+
+        releaseRetry.complete(Unit)
+        advanceUntilIdle()
+        retry.join()
+        switching.join()
+
+        assertEquals("ble:B", radioInterfaceService.getDeviceAddress())
+        assertEquals("ble:B", databaseManager.switchedAddresses.single())
+        assertEquals(1, radioInterfaceService.connectCount)
+        assertNull(radioInterfaceService.activeSession.value)
+    }
+
+    @Test
+    fun connectSelectedReopensStillSelectedRadioWithoutChangingSelection() = runTest {
+        val controller = createController(scope = backgroundScope, deviceAddress = "ble:A", activeSession = null)
+        meshPrefs.deviceAddress.value = "ble:stale-preference"
+
+        controller.connectSelected("ble:A")
+
+        assertEquals(1, radioInterfaceService.connectCount)
+        val session = assertNotNull(radioInterfaceService.activeSession.value)
+        assertEquals("ble:A", session.address)
+        assertEquals("ble:A", radioInterfaceService.getDeviceAddress())
+        assertTrue(radioInterfaceService.deviceAddressRequests.isEmpty())
+        assertTrue(databaseManager.switchedAddresses.isEmpty())
+        assertTrue(meshPrefs.deviceAddressWrites.isEmpty())
+        assertEquals(0, radioInterfaceService.disconnectCount)
+    }
+
+    @Test
+    fun connectSelectedDoesNotRetryPersistedAddressWhenTransportHasNoSelection() = runTest {
+        val controller = createController(scope = backgroundScope, deviceAddress = null)
+        meshPrefs.deviceAddress.value = "ble:A"
+
+        controller.connectSelected("ble:A")
+
+        assertEquals(0, radioInterfaceService.connectSelectedCalls)
+        assertEquals(0, radioInterfaceService.connectCount)
+        assertNull(radioInterfaceService.activeSession.value)
+    }
+
+    @Test
+    fun connectSelectedDoesNotReopenRadioAfterDeselect() = runTest {
+        val controller = createController(scope = backgroundScope, deviceAddress = "ble:A", activeSession = null)
+        radioInterfaceService.setDeviceAddressResult = { it == "n" }
+        controller.setDeviceAddress("n")
+
+        controller.connectSelected("ble:A")
+
+        assertEquals(0, radioInterfaceService.connectSelectedCalls)
+        assertEquals(0, radioInterfaceService.connectCount)
+        assertNull(radioInterfaceService.activeSession.value)
+        assertEquals("n", radioInterfaceService.getDeviceAddress())
+    }
+
+    @Test
     fun setDeviceAddressSkipsSwitchWhenAddressUnchanged() = runTest {
         val controller = createController(scope = backgroundScope)
         meshPrefs.deviceAddress.value = "tcp:192.168.1.1"

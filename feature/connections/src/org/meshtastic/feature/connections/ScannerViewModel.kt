@@ -850,9 +850,14 @@ open class ScannerViewModel(
     /** Platform hook for requesting USB permission before connecting; default is a no-op. */
     protected open fun requestPermission(entry: DeviceListEntry.Usb) = Unit
 
-    /** Connects the selected device again after its client stopped trying. */
-    fun connect() {
-        radioInterfaceService.connect()
+    /**
+     * Connects the radio again after its client stopped trying, expected to still be [expectedDeviceAddress].
+     *
+     * The key is captured at tap as the selection's full identity, not a display address or a re-read of the
+     * transport's selection or persisted preferences.
+     */
+    fun connect(expectedDeviceAddress: String) {
+        safeLaunch(tag = "connect") { radioController.connectSelected(expectedDeviceAddress) }
     }
 
     /** Clears the persisted device name and tells the radio controller to disconnect. */
