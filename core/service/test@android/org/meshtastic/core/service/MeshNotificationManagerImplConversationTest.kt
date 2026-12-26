@@ -225,6 +225,32 @@ class MeshNotificationManagerImplConversationTest {
         assertEquals(listOf("older read 1", "older read 2"), messages.filter { it.historic }.map { it.text })
     }
 
+    @Test
+    fun `a long conversation is read in part and still shows its newest unread messages`() =
+        runWithRenderScope { scope ->
+            val conversation =
+                (LONG_CONVERSATION downTo 1).map { n ->
+                    message(sender, "message $n", read = false, receivedTime = n * 1_000L)
+                }
+            val h = harness(scope, *conversation.toTypedArray())
+
+            h.manager.updateMessageNotification(
+                "0^all",
+                "Hawk Ridge",
+                "message $LONG_CONVERSATION",
+                isBroadcast = true,
+                channelName = "LongFast",
+            )
+            advanceUntilIdle()
+
+            val requested = assertNotNull(h.packets.requestedLimit, "the whole conversation was loaded")
+            assertTrue(requested < conversation.size, "asked for $requested of ${conversation.size} messages")
+            assertEquals(
+                (LONG_CONVERSATION - NEWEST_UNREAD_SHOWN + 1..LONG_CONVERSATION).map { "message $it" },
+                h.posted().messaging().messages.map { it.text },
+            )
+        }
+
     /**
      * MessagingStyle wants no sender on the device user's own messages: a named sender is someone else to Auto, Wear
      * and glasses read-out, and the platform titles the notification after the latest named sender.
@@ -327,5 +353,12 @@ class MeshNotificationManagerImplConversationTest {
         assertNull(h.posted().messaging().conversationTitle)
         // The on-demand shortcut published for the notification carries the peer's resolved name.
         assertEquals("Hawk Ridge", h.shortcuts.shortcuts.getValue("0!00000007").label)
+    }
+
+    private companion object {
+        const val LONG_CONVERSATION = 200
+
+        /** A notification shows at most this many unread messages. */
+        const val NEWEST_UNREAD_SHOWN = 10
     }
 }
