@@ -48,6 +48,7 @@ import org.meshtastic.core.ui.navigation.startDestination
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.core.ui.theme.ProvideEventTheme
 import org.meshtastic.core.ui.theme.isDarkTheme
+import org.meshtastic.core.ui.util.LocalEmojiFontReady
 import org.meshtastic.core.ui.viewmodel.UIViewModel
 import org.meshtastic.feature.intro.AppIntroGate
 import org.meshtastic.web.di.WebAppAccessors
@@ -61,9 +62,9 @@ import org.meshtastic.web.platform.requestPersistentStorage
 import org.meshtastic.web.ui.DatabaseBusy
 import org.meshtastic.web.ui.DatabaseUnavailable
 import org.meshtastic.web.ui.MovedToAnotherTab
-import org.meshtastic.web.ui.PreloadEmojiFont
 import org.meshtastic.web.ui.WebLoading
 import org.meshtastic.web.ui.WebMainScreen
+import org.meshtastic.web.ui.rememberEmojiFontReady
 
 /**
  * A DOMException the browser rejects a promise with from its own callback, as Web Bluetooth's `gatt.connect()` does,
@@ -202,12 +203,12 @@ private fun ThemeAndContent(uiViewModel: UIViewModel) {
 
     val multiBackstack = rememberMultiBackstack(startDestination(uiViewModel.currentDeviceAddressFlow.value))
 
-    PreloadEmojiFont()
+    val emojiFontReady = rememberEmojiFontReady()
 
     // Compose reads the language when it resolves a resource, not as state, so a new language recomposes from here.
     // The back stack is kept above it.
     key(languagePref) {
-        CompositionLocalProvider(*webMapProviders()) {
+        CompositionLocalProvider(*webMapProviders(), LocalEmojiFontReady provides emojiFontReady) {
             ProvideEventTheme(eventEdition, eventThemeEnabled, uiViewModel::setEventThemeEnabled) {
                 AppTheme(darkTheme = isDarkTheme(themePref)) {
                     AppIntroGate(appIntroCompleted, uiViewModel::onAppIntroCompleted) {
