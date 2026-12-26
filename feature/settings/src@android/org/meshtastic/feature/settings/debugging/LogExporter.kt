@@ -16,26 +16,20 @@
  */
 package org.meshtastic.feature.settings.debugging
 
-import co.touchlab.kermit.Logger
-import java.util.concurrent.TimeUnit
-
 /**
- * Dumps this app's own logcat, filtered to our process id via `--pid` (API 24+, minSdk is 26). Without READ_LOGS the OS
- * already limits us to our own entries, but `--pid` guarantees it even if that permission is ever granted (e.g. via adb
- * on an emulator) so a shared bug report can't leak other apps' logs. Best-effort: a capture failure returns a marker
- * rather than throwing. ProcessBuilder with a merged stderr avoids a pipe-buffer deadlock, and the bounded wait keeps a
- * stuck capture from tying up the IO thread.
+ * Captures this app's logcat with the explicit buffers and format from [LogcatCapturePlan.argv], scoped to this process
+ * id via `--pid` (API 24+, minSdk is 26). [captureLogcat] drains the merged stdout/stderr stream concurrently while the
+ * process runs and waits up to the capture deadline on the caller thread; at the deadline it requests termination and
+ * runs a separate bounded reap and drain cleanup. A successful capture exports logcat's output verbatim; an empty
+ * capture exports one marker line, and failed, timed-out or incomplete captures export a marker followed by the output
+ * collected before the capture ended.
  */
-actual fun captureAppLogcat(): String = try {
-    val pid = android.os.Process.myPid()
-    val process =
-        ProcessBuilder("logcat", "-d", "-v", "time", "--pid=$pid", "-t", "5000").redirectErrorStream(true).start()
-    val output = process.inputStream.bufferedReader().use { it.readText() }
-    if (!process.waitFor(LOGCAT_TIMEOUT_SECONDS, TimeUnit.SECONDS)) process.destroyForcibly()
-    output
-} catch (e: java.io.IOException) {
-    Logger.e(e) { "Failed to capture logcat" }
-    "logcat capture failed: ${e.message}"
-}
+internal actual fun captureAppLogcat(): LogcatCapture = captureLogcat(
+    pid = android.os.Process.myPid(),
+    timeoutSeconds = LOGCAT_TIMEOUT_SECONDS,
+    lineCap = LOGCAT_LINE_CAP,
+)
+
+private const val LOGCAT_LINE_CAP = 5000
 
 private const val LOGCAT_TIMEOUT_SECONDS = 5L

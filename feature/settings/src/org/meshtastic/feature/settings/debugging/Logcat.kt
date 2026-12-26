@@ -38,6 +38,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,7 +49,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.ioDispatcher
@@ -56,6 +56,11 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.debug_default_search
 import org.meshtastic.core.resources.debug_logcat_empty
 import org.meshtastic.core.resources.debug_logcat_refresh
+import org.meshtastic.core.resources.debug_logcat_status_empty
+import org.meshtastic.core.resources.debug_logcat_status_failed
+import org.meshtastic.core.resources.debug_logcat_status_incomplete
+import org.meshtastic.core.resources.debug_logcat_status_timed_out
+import org.meshtastic.core.resources.debug_logcat_status_unstartable
 import org.meshtastic.core.resources.debug_logs_export
 import org.meshtastic.core.resources.debug_logs_export_warning
 import org.meshtastic.core.ui.component.MeshtasticResourceDialog
@@ -75,11 +80,22 @@ enum class LogLevel(val code: Char) {
 
 private val KNOWN_LEVEL_CODES = LogLevel.entries.map { it.code }.toSet()
 
-// Matches the priority in both Android's `logcat -v time` (" D/Tag") and the desktop ring buffer ("D/Tag") shapes.
-private val LEVEL_REGEX = Regex("(?:^|\\s)([VDIWEFA])/")
+// `logcat -v time` (`MM-DD HH:MM:SS.mmm D/Tag(  123): msg`) and the desktop ring buffer (`D/tag: msg`) carry the
+// priority at the line start, before a `/` — optionally behind the `-v time` timestamp. Anchoring keeps a message's
+// mid-line ` E/`-shaped text from reading as the line's priority.
+private val TIME_FORMAT_LEVEL = Regex("^(?:\\d{2}-\\d{2}\\s+\\d{2}:\\d{2}:\\d{2}\\.\\d{3}\\s+)?([VDIWEFA])/")
 
-/** The priority code of a `-v time` logcat line (the letter before `/`), or null for continuation lines. */
-fun logcatLineLevel(line: String): Char? = LEVEL_REGEX.find(line)?.groupValues?.getOrNull(1)?.firstOrNull()
+// `logcat -v threadtime` (`MM-DD HH:MM:SS.mmm  4321  4321 D Tag: msg`, optionally year-prefixed) has the priority as
+// a standalone letter after the pid and tid columns, no `/`.
+private val THREADTIME_FORMAT_LEVEL =
+    Regex("^\\s*(?:\\d{4}-)?\\d{2}-\\d{2}\\s+\\d{2}:\\d{2}:\\d{2}\\.\\d{3}\\s+\\d+\\s+\\d+\\s+([VDIWEFA])(?:\\s|$)")
+
+/**
+ * The priority code of a captured logcat line (threadtime or time format, or the desktop ring buffer), or null for
+ * continuation lines.
+ */
+fun logcatLineLevel(line: String): Char? =
+    (THREADTIME_FORMAT_LEVEL.find(line) ?: TIME_FORMAT_LEVEL.find(line))?.groupValues?.getOrNull(1)?.firstOrNull()
 
 /** Filters raw logcat text by selected [levels] and a case-insensitive [query] substring. */
 fun filterLogcat(raw: String, levels: Set<LogLevel>, query: String): List<String> = raw.lineSequence()
@@ -109,12 +125,19 @@ private fun logcatLineColor(line: String): Color = when (logcatLineLevel(line)) 
 @Composable
 fun LogcatContent(modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
-    var raw by remember { mutableStateOf<String?>(null) }
+    val snapshots = remember {
+        LogcatSnapshots(scope) {
+            withContext(ioDispatcher) {
+                captureAppLogcat()
+            }
+        }
+    }
+    val capture by snapshots.snapshot.collectAsState()
     var query by remember { mutableStateOf("") }
     var levels by remember { mutableStateOf(LogLevel.entries.toSet()) }
     val listState = rememberLazyListState()
 
-    val export = rememberLogExporter { buildString { appendLogcat(this, raw.orEmpty()) } }
+    val export = rememberLogExporter { buildString { appendLogcat(this, capture?.exportText.orEmpty()) } }
     // Same warning as the packet-log export: this file is meant to be attached to public issue trackers.
     var showExportWarning by rememberSaveable { mutableStateOf(false) }
     if (showExportWarning) {
@@ -129,11 +152,28 @@ fun LogcatContent(modifier: Modifier = Modifier) {
         )
     }
 
-    fun refresh() = scope.launch { raw = withContext(ioDispatcher) { captureAppLogcat() } }
-    LaunchedEffect(Unit) { refresh() }
+    LaunchedEffect(Unit) { snapshots.refresh() }
 
     // Redact sensitive keys before display, matching the export path (appendLogcat) so the on-screen view is safe too.
-    val lines = remember(raw, levels, query) { filterLogcat(redactText(raw.orEmpty()), levels, query) }
+    val lines = remember(capture, levels, query) { filterLogcat(redactText(capture?.entries.orEmpty()), levels, query) }
+
+    // The viewer names what happened in the user's language; the English markers stay in the exported file.
+    val statusText: String? =
+        when (val status = capture?.status) {
+            null,
+            LogcatCaptureStatus.Plain,
+            -> null
+
+            LogcatCaptureStatus.Empty -> stringResource(Res.string.debug_logcat_status_empty)
+
+            is LogcatCaptureStatus.Failed -> stringResource(Res.string.debug_logcat_status_failed, status.exitCode)
+
+            LogcatCaptureStatus.Unstartable -> stringResource(Res.string.debug_logcat_status_unstartable)
+
+            LogcatCaptureStatus.TimedOut -> stringResource(Res.string.debug_logcat_status_timed_out)
+
+            LogcatCaptureStatus.Incomplete -> stringResource(Res.string.debug_logcat_status_incomplete)
+        }
 
     Column(modifier = modifier.fillMaxSize().padding(8.dp)) {
         OutlinedTextField(
@@ -142,7 +182,7 @@ fun LogcatContent(modifier: Modifier = Modifier) {
             label = { Text(stringResource(Res.string.debug_default_search)) },
             singleLine = true,
             trailingIcon = {
-                IconButton(onClick = { refresh() }) {
+                IconButton(onClick = { snapshots.refresh() }) {
                     Icon(MeshtasticIcons.Refresh, contentDescription = stringResource(Res.string.debug_logcat_refresh))
                 }
             },
@@ -167,9 +207,20 @@ fun LogcatContent(modifier: Modifier = Modifier) {
         }
         if (lines.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(stringResource(Res.string.debug_logcat_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    text = statusText ?: stringResource(Res.string.debug_logcat_empty),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         } else {
+            statusText?.let { status ->
+                Text(
+                    text = status,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                )
+            }
             SelectionContainer {
                 LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                     items(lines) { line ->
