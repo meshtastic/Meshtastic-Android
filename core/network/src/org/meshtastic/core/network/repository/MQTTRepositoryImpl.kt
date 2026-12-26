@@ -592,7 +592,7 @@ private fun defaultMqttClientFactory(setup: MqttClientSetup): MqttClientSession 
         // hook so the grant stays scoped to this socket — see [mqttTlsConfig].
         val tls = mqttTlsConfig()
         transportFactory = mqttTransportFactory(tls)
-        keepAliveSeconds = MQTT_KEEPALIVE_SECONDS
+        keepAliveSeconds = MQTT_PROXY_KEEPALIVE_SECONDS
         // Some brokers send topic aliases even when the client allows none, a protocol error that drops the
         // connection; accepting a few keeps them working. A 3.1.1 fallback drops the offer.
         topicAliasMaximum = MQTT_TOPIC_ALIAS_MAXIMUM
@@ -610,9 +610,14 @@ private fun defaultMqttClientFactory(setup: MqttClientSetup): MqttClientSession 
 
 private const val MQTT_TOPIC_ALIAS_MAXIMUM = 32
 
-// Public (not internal/private) so MqttManagerImpl's probe in :core:data can mirror the live client —
-// some brokers reject a keepalive-0 CONNECT (misleadingly, as CLIENT_IDENTIFIER_NOT_VALID).
+// The keepalive of the short-lived clients (probe, topic sampler). Public so MqttManagerImpl's probe in
+// :core:data can set one — some brokers reject a keepalive-0 CONNECT (misleadingly, as
+// CLIENT_IDENTIFIER_NOT_VALID).
 const val MQTT_KEEPALIVE_SECONDS = 30
+
+// The proxy runs for hours behind a dark screen, where a late ping costs the connection: the broker drops a
+// client silent for 1.5x this.
+private const val MQTT_PROXY_KEEPALIVE_SECONDS = 300
 private const val MQTT_PORT_PLAIN = 1883
 private const val MQTT_PORT_TLS = 8883
 
