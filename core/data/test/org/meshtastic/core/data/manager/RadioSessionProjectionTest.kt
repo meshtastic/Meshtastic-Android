@@ -516,7 +516,7 @@ class RadioSessionProjectionTest {
         val row = harness.logs.currentLogs.single { it.message_type == "Packet" }
         val loggedAdmin = AdminMessage.ADAPTER.decode(checkNotNull(row.fromRadio.packet?.decoded).payload)
         assertEquals(ByteString.EMPTY, loggedAdmin.session_passkey)
-        assertFalse(row.raw_message.contains(secret.hex()))
+        assertEquals("", row.raw_message)
         assertEquals(listOf(adminPayload), handled.map { it.decoded?.payload })
     }
 
@@ -549,7 +549,7 @@ class RadioSessionProjectionTest {
             ByteString.EMPTY,
             AdminMessage.ADAPTER.decode(checkNotNull(logged.decoded).payload).session_passkey,
         )
-        assertFalse(row.raw_message.contains(secret.hex()))
+        assertEquals("", row.raw_message)
     }
 
     @Test

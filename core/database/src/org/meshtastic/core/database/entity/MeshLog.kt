@@ -39,7 +39,7 @@ import org.meshtastic.core.model.MeshLog as ExternalMeshLog
  * @property uuid Unique identifier for this log entry.
  * @property message_type The type of message (e.g., "Packet", "Telemetry", "LogRecord").
  * @property received_date Timestamp when the log was recorded.
- * @property raw_message A string representation of the raw data.
+ * @property raw_message A text copy of the message, empty for packets, which [fromRadio] renders.
  * @property fromNum The node number that sent the packet.
  * @property portNum The application port number associated with the data.
  * @property fromRadio The decoded [FromRadio] protobuf object.

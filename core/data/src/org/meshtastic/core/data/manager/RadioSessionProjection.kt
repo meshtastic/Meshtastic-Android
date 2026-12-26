@@ -180,7 +180,7 @@ class RadioSessionProjection(
                 uuid = Uuid.random().toString(),
                 message_type = TYPE_PACKET,
                 received_date = nowMillis,
-                raw_message = loggedPacket.toString(),
+                raw_message = NO_TEXT_COPY,
                 fromNum = MeshLog.NODE_NUM_LOCAL,
                 portNum = decoded.portnum.value,
                 fromRadio = FromRadio.Builder().also { wb -> wb.packet = loggedPacket }.build(),
@@ -233,7 +233,7 @@ class RadioSessionProjection(
                 uuid = Uuid.random().toString(),
                 message_type = TYPE_PACKET,
                 received_date = nowMillis,
-                raw_message = loggedPacket.toString(),
+                raw_message = NO_TEXT_COPY,
                 fromNum = if (packet.from == myNodeNum) MeshLog.NODE_NUM_LOCAL else packet.from,
                 portNum = decoded.portnum.value,
                 fromRadio = FromRadio.Builder().also { wb -> wb.packet = loggedPacket }.build(),
@@ -401,6 +401,9 @@ class RadioSessionProjection(
     private companion object {
         /** One local-node write per SDK heartbeat interval keeps the node fresh without database churn. */
         const val LOCAL_NODE_REFRESH_INTERVAL_MS = 30_000L
+
+        /** Readers render a packet from its [FromRadio] blob; a text copy averaged nine times the blob's size. */
+        const val NO_TEXT_COPY = ""
 
         const val TYPE_PACKET = "Packet"
         const val TYPE_LOG_RECORD = "LogRecord"
