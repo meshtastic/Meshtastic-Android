@@ -231,6 +231,7 @@ channel_update_failed
 channel_url
 channel_utilization
 channels
+chart_series_summary
 chemical_oxygen_demand
 ### CHIRPY ###
 chirpy

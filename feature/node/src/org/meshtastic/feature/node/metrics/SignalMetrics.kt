@@ -428,6 +428,23 @@ private fun SignalMetricsChart(
                 modelProducer = modelProducer,
                 modifier = chartModifier,
                 layers = layers,
+                summary =
+                listOfNotNull(
+                    rememberSeriesSummary(
+                        noiseFloorLabel,
+                        noiseFloorData,
+                        { it.time },
+                        { it.local_stats?.noise_floor ?: 0 },
+                    ) {
+                        MetricFormatter.rssi(it.toInt())
+                    },
+                    rememberSeriesSummary(rssiLabel, rssiData, { it.rxTimeOrNull() ?: 0 }, { it.rx_rssi ?: 0 }) {
+                        MetricFormatter.rssi(it.toInt())
+                    },
+                    rememberSeriesSummary(snrLabel, snrData, { it.rxTimeOrNull() ?: 0 }, { it.snrOrNull() ?: 0f }) {
+                        MetricFormatter.snr(it.toFloat())
+                    },
+                ),
                 startAxis =
                 if (noiseFloorData.isNotEmpty() || rssiData.isNotEmpty()) {
                     VerticalAxis.rememberStart(

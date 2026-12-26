@@ -381,6 +381,13 @@ private fun AirQualityChart(
                 modelProducer = modelProducer,
                 modifier = chartModifier,
                 layers = nonNullLayers,
+                summary =
+                layers.mapNotNull { (metric, data) ->
+                    val label = metricLabels[metric].orEmpty()
+                    rememberSeriesSummary(label, data, { it.telemetry.time }, { metric.getValue(it) ?: 0f }) {
+                        "${NumberFormatter.format(it.toFloat(), 0)} ${metric.unit}".trimEnd()
+                    }
+                },
                 startAxis =
                 if (hasParticulateAxis) {
                     VerticalAxis.rememberStart(

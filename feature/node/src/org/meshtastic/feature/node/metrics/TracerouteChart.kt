@@ -36,6 +36,7 @@ import com.patrykandpatrick.vico.compose.cartesian.layer.LineCartesianLayer
 import com.patrykandpatrick.vico.compose.common.Fill
 import com.patrykandpatrick.vico.compose.common.component.ShapeComponent
 import com.patrykandpatrick.vico.compose.common.data.ExtraStore
+import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.formatString
 import org.meshtastic.core.model.MeshLog
 import org.meshtastic.core.model.NodeAddress
@@ -277,6 +278,9 @@ internal fun TracerouteMetricsChart(
         val forwardData = remember(points) { points.filter { it.forwardHops != null } }
         val returnData = remember(points) { points.filter { it.returnHops != null } }
         val rttData = remember(points) { points.filter { it.roundTripSeconds != null } }
+        val forwardLabel = stringResource(Res.string.traceroute_forward_hops)
+        val returnLabel = stringResource(Res.string.traceroute_return_hops)
+        val roundTripLabel = stringResource(Res.string.traceroute_round_trip)
 
         LaunchedEffect(forwardData, returnData, rttData) {
             modelProducer.runTransaction {
@@ -360,6 +364,23 @@ internal fun TracerouteMetricsChart(
                 modelProducer = modelProducer,
                 modifier = chartModifier,
                 layers = layers,
+                summary =
+                listOfNotNull(
+                    rememberSeriesSummary(forwardLabel, forwardData, { it.timeSeconds }, { it.forwardHops ?: 0 }) {
+                        formatString("%.0f", it)
+                    },
+                    rememberSeriesSummary(returnLabel, returnData, { it.timeSeconds }, { it.returnHops ?: 0 }) {
+                        formatString("%.0f", it)
+                    },
+                    rememberSeriesSummary(
+                        roundTripLabel,
+                        rttData,
+                        { it.timeSeconds },
+                        { it.roundTripSeconds ?: 0.0 },
+                    ) {
+                        formatString("%.1f s", it)
+                    },
+                ),
                 startAxis =
                 if (forwardData.isNotEmpty() || returnData.isNotEmpty()) {
                     VerticalAxis.rememberStart(

@@ -28,6 +28,7 @@ import com.patrykandpatrick.vico.compose.cartesian.axis.Axis
 import com.patrykandpatrick.vico.compose.cartesian.axis.VerticalAxis
 import com.patrykandpatrick.vico.compose.cartesian.data.CartesianLayerRangeProvider
 import com.patrykandpatrick.vico.compose.cartesian.data.lineModel
+import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.BYTES_PER_MEGABYTE
 import org.meshtastic.core.common.util.formatMegabytes
 import org.meshtastic.core.common.util.formatString
@@ -138,6 +139,10 @@ internal fun HostMetricsChart(
         val load5Data = chartData.load5
         val load15Data = chartData.load15
         val memData = chartData.freeMemoryMb
+        val load1Label = stringResource(Res.string.load_1_min)
+        val load5Label = stringResource(Res.string.load_5_min)
+        val load15Label = stringResource(Res.string.load_15_min)
+        val freeMemoryLabel = stringResource(Res.string.free_memory)
 
         LaunchedEffect(chartData) {
             modelProducer.runTransaction {
@@ -201,6 +206,21 @@ internal fun HostMetricsChart(
                 modelProducer = modelProducer,
                 modifier = chartModifier,
                 layers = layers,
+                summary =
+                listOfNotNull(
+                    rememberSeriesSummary(load1Label, load1Data, { it.time }, { it.value }) {
+                        formatString("%.2f", it)
+                    },
+                    rememberSeriesSummary(load5Label, load5Data, { it.time }, { it.value }) {
+                        formatString("%.2f", it)
+                    },
+                    rememberSeriesSummary(load15Label, load15Data, { it.time }, { it.value }) {
+                        formatString("%.2f", it)
+                    },
+                    rememberSeriesSummary(freeMemoryLabel, memData, { it.time }, { it.value }) {
+                        freeMemoryChartLabel(it)
+                    },
+                ),
                 startAxis =
                 if (hasLoad) {
                     VerticalAxis.rememberStart(
