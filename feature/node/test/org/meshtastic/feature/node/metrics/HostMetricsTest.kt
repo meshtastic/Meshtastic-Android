@@ -33,7 +33,7 @@ class HostMetricsTest {
         .build()
 
     @Test
-    fun buildHostMetricsChartData_filters_missing_and_non_positive_values() {
+    fun buildHostMetricsChartData_plots_zero_loads_and_omits_unread_memory() {
         val chartData =
             buildHostMetricsChartData(
                 listOf(
@@ -65,38 +65,17 @@ class HostMetricsTest {
             )
 
         assertTrue(chartData.hasLoad)
-        assertEquals(listOf(HostMetricsChartPoint(time = 100, value = 1.5)), chartData.load1)
-        assertEquals(listOf(HostMetricsChartPoint(time = 200, value = 3.2)), chartData.load5)
-        assertEquals(listOf(HostMetricsChartPoint(time = 100, value = 2.25)), chartData.load15)
+        assertEquals(listOf(HostMetricsChartPoint(100, 1.5), HostMetricsChartPoint(200, 0.0)), chartData.load1)
+        assertEquals(listOf(HostMetricsChartPoint(100, 0.0), HostMetricsChartPoint(200, 3.2)), chartData.load5)
+        assertEquals(listOf(HostMetricsChartPoint(100, 2.25), HostMetricsChartPoint(200, 0.0)), chartData.load15)
         assertEquals(listOf(HostMetricsChartPoint(time = 100, value = 2.0)), chartData.freeMemoryMb)
     }
 
     @Test
-    fun buildHostMetricsChartData_returns_empty_series_when_no_plottable_metrics_exist() {
-        val chartData =
-            buildHostMetricsChartData(
-                listOf(
-                    telemetry(
-                        time = 100,
-                        hostMetrics =
-                        HostMetrics.Builder()
-                            .also { wb ->
-                                wb.load1 = 0
-                                wb.load5 = 0
-                                wb.load15 = 0
-                                wb.freemem_bytes = 0L
-                            }
-                            .build(),
-                    ),
-                    telemetry(time = 200, hostMetrics = HostMetrics.Builder().build()),
-                    telemetry(time = 300, hostMetrics = null),
-                ),
-            )
+    fun buildHostMetricsChartData_is_empty_without_host_metrics() {
+        val chartData = buildHostMetricsChartData(listOf(telemetry(time = 300, hostMetrics = null)))
 
         assertFalse(chartData.hasLoad)
-        assertTrue(chartData.load1.isEmpty())
-        assertTrue(chartData.load5.isEmpty())
-        assertTrue(chartData.load15.isEmpty())
         assertTrue(chartData.freeMemoryMb.isEmpty())
     }
 

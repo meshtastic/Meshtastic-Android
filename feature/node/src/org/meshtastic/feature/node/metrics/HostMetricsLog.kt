@@ -211,20 +211,23 @@ internal fun HostMetricsCardContent(time: String, hostMetrics: org.meshtastic.pr
     }
 }
 
-/** A load average row with coloured metric indicator, value text, and progress bar. */
+/** Loads arrive in 1/100ths. */
+private const val LOAD_SCALE = 100f
+
+/** A load average row. Hosts don't report how many cores they have, so the bar is full at one core's worth, 1.00. */
 @Composable
 private fun LoadRow(label: String, value: Int, color: androidx.compose.ui.graphics.Color) {
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         MetricIndicator(color)
         Spacer(modifier = Modifier.width(4.dp))
         Text(
-            text = formatString("%s: %.2f", label, value / 100.0),
+            text = formatString("%s: %.2f", label, value / LOAD_SCALE),
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.weight(1f),
         )
     }
     LinearProgressIndicator(
-        progress = { (value / 10000.0f).coerceIn(0f, 1f) },
+        progress = { (value / LOAD_SCALE).coerceIn(0f, 1f) },
         modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
         color = color,
     )

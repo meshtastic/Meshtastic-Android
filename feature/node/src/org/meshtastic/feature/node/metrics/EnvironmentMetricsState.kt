@@ -364,6 +364,10 @@ data class EnvironmentMetricsState(val environmentMetrics: List<Telemetry> = emp
             shouldPlot[Environment.IAQ.ordinal] = true
         }
 
+        shouldPlot[Environment.GAS_RESISTANCE.ordinal] = telemetries.any {
+            it.environment_metrics?.gas_resistance?.isNaN() == false
+        }
+
         // Barometric Pressure
         val pressures = telemetries.mapNotNull { it.environment_metrics?.barometric_pressure?.takeIf { !it.isNaN() } }
         var minPressureValue = 0f

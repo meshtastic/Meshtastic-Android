@@ -47,12 +47,39 @@ class TelemetryExtensionsTest {
     }
 
     @Test
-    fun `temperature alone or a NaN temperature is not valid`() {
-        assertFalse(telemetry { temperature = 21.5f }.hasValidEnvironmentMetrics())
+    fun `a single reading from any sensor is valid`() {
+        val singles: List<EnvironmentMetrics.Builder.() -> Unit> =
+            listOf(
+                { temperature = 21.5f },
+                { wind_speed = 0f },
+                { rainfall_1h = 0f },
+                { soil_moisture = 0 },
+                { soil_temperature = -2f },
+                { lux = 0f },
+                { uv_lux = 3f },
+                { radiation = 12f },
+                { iaq = 40 },
+                { voltage = 3.7f },
+                { one_wire_temperature_ch7 = 4f },
+                { adc_voltage_ch7 = 1.2f },
+            )
+
+        singles.forEachIndexed { index, single ->
+            assertTrue(telemetry(single).hasValidEnvironmentMetrics(), "single reading $index")
+        }
+    }
+
+    /** The log repository fills absent readings with these sentinels before the rule sees them. */
+    @Test
+    fun `sentinels for absent readings are not valid`() {
         assertFalse(
             telemetry {
                 temperature = Float.NaN
-                relative_humidity = 40f
+                relative_humidity = Float.NaN
+                lux = Float.NaN
+                one_wire_temperature_ch0 = Float.NaN
+                iaq = Int.MIN_VALUE
+                soil_moisture = Int.MIN_VALUE
             }
                 .hasValidEnvironmentMetrics(),
         )

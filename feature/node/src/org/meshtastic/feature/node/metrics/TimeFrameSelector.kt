@@ -36,6 +36,8 @@ fun TimeFrameSelector(
     modifier: Modifier = Modifier,
 ) {
     if (availableTimeFrames.size <= 1) return
+    // A frame longer than the history isn't offered, and it shows everything there is.
+    val shownTimeFrame = selectedTimeFrame.takeIf { it in availableTimeFrames } ?: TimeFrame.ALL_TIME
 
     // material3's ButtonGroup measures its overflow indicator with constraints.copy(maxWidth = remaining)
     // without lowering minWidth, so under fillMaxWidth it throws once any chip overflows (#7141).
@@ -46,7 +48,7 @@ fun TimeFrameSelector(
             SegmentedButton(
                 shape = SegmentedButtonDefaults.itemShape(index, availableTimeFrames.size),
                 onClick = { onTimeFrameSelected(timeFrame) },
-                selected = timeFrame == selectedTimeFrame,
+                selected = timeFrame == shownTimeFrame,
                 label = { Text(text = text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             )
         }
