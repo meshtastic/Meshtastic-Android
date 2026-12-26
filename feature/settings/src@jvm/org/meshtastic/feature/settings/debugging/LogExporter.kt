@@ -20,4 +20,4 @@ import org.meshtastic.core.common.log.InMemoryLogBuffer
 
 // Desktop has no system logcat; surface the app's own Kermit output captured by InMemoryLogBuffer (installed at
 // startup).
-actual fun captureAppLogcat(): String = InMemoryLogBuffer.snapshot()
+internal actual fun captureAppLogcat(): LogcatCapture = LogcatCapture.plain(InMemoryLogBuffer.snapshot())

@@ -184,9 +184,12 @@ class LogcatCapturePlanTest {
             "--------- beginning of main\n12-13 10:00:00.123  4321  4321 D NodeDb: partial entry\nlogcat: read failed\n"
 
         val export = LogcatCapturePlan.failedCaptureExport(pid = 4321, exitCode = 1, output = output)
-        val marker = LogcatCapturePlan.failedCaptureMarker(pid = 4321, exitCode = 1, output = output)
 
-        assertEquals("$marker\n$output", export, "the marker stays the loud first line; logcat's own output follows it")
+        assertEquals(
+            "logcat capture failed: pid=4321 exit=1: 12-13 10:00:00.123  4321  4321 D NodeDb: partial entry\n$output",
+            export,
+            "the marker stays the loud first line; logcat's own output follows it",
+        )
         assertEquals(
             "logcat capture failed: pid=4321 exit=2: no diagnostic output",
             LogcatCapturePlan.failedCaptureExport(pid = 4321, exitCode = 2, output = " \n"),
@@ -199,10 +202,10 @@ class LogcatCapturePlanTest {
         val output = "--------- beginning of main\n12-13 10:00:00.123  4321  4321 D NodeDb: stalled entry\n"
 
         val export = LogcatCapturePlan.timedOutCaptureExport(pid = 4321, timeoutSeconds = 5, output = output)
-        val marker = LogcatCapturePlan.timedOutCaptureMarker(pid = 4321, timeoutSeconds = 5)
 
         assertEquals(
-            "$marker\n$output",
+            "logcat capture failed: pid=4321: logcat did not finish; its 5s wait expired or was interrupted, " +
+                "and termination was requested\n$output",
             export,
             "the marker stays the loud first line; the entries produced before the stall follow it",
         )
@@ -229,15 +232,14 @@ class LogcatCapturePlanTest {
         val output = "--------- beginning of main\n12-13 10:00:00.123  4321  4321 D NodeDb: collected entry\n"
 
         val export = LogcatCapturePlan.incompleteCaptureExport(pid = 4321, output = output)
-        val marker = LogcatCapturePlan.incompleteCaptureMarker(pid = 4321)
 
         assertEquals(
-            "$marker\n$output",
+            "logcat capture failed: pid=4321: the capture's reader did not finish; the entries below may be truncated\n$output",
             export,
             "the marker stays the loud first line; the entries collected so far follow it",
         )
         assertEquals(
-            marker,
+            "logcat capture failed: pid=4321: the capture's reader did not finish; the entries below may be truncated",
             LogcatCapturePlan.incompleteCaptureExport(pid = 4321, output = " \n"),
             "a blank output exports the marker alone",
         )
