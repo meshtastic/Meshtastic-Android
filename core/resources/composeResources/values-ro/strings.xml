@@ -179,7 +179,6 @@
     <string name="debug">Depanare</string>
     <string name="debug_active_filters">Filtre active</string>
     <string name="debug_clear">Ștergeți jurnalele</string>
-    <string name="debug_clear_logs_confirm">Aceasta va șterge toate pachetele de jurnal și intrările din baza de date de pe dispozitivul dvs. - Este o resetare completă și este permanentă.</string>
     <string name="debug_decoded_payload">Date decodate:</string>
     <string name="debug_default_search">Căutare în jurnale…</string>
     <string name="debug_export_failed">Nu s-a reușit scrierea fișierului jurnal: %1$s</string>
@@ -195,8 +194,6 @@
     <string name="debug_search_clear">Ștergeți căutarea</string>
     <string name="debug_search_next">Următoarea potrivire</string>
     <string name="debug_search_prev">Potrivirea anterioară</string>
-    <string name="debug_store_logs_summary">Dezactivați pentru a omite scrierea jurnalelor din retea pe disc</string>
-    <string name="debug_store_logs_title">Salvează jurnalele din retea</string>
     <!-- DEEP -->
     <string name="default_">Prestabilit</string>
     <!-- DELETE -->
@@ -452,7 +449,6 @@
         <item quantity="few">%1$d zile</item>
         <item quantity="other">%1$d de zile</item>
     </plurals>
-    <string name="log_retention_days_summary">Alegeți durata de păstrare a jurnalelor. Selectați Niciodată pentru a păstra toate jurnalele.</string>
     <plurals name="log_retention_hours">
         <item quantity="one">%1$d oră</item>
         <item quantity="few">%1$d ore</item>

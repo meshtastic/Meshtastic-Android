@@ -44,6 +44,8 @@ Basic operating information reported by each node:
 
 Device Metrics has no cards on the node detail screen. Use the chart button on its row to open the Device Metrics screen, where battery level, voltage, ChUtil, and AirUtil are plotted over time and every reading — uptime included — is listed with its timestamp underneath. Pick a time frame at the top of the screen, and use the save icon in the app bar to export the visible history as CSV.
 
+Charts, lists and exports of telemetry cover the newest 10,000 readings the packet log holds for a node. Past that, **All** says so under the time frames.
+
 > 💡 **Tip:** Where a category does show cards — Environment, Air Quality, and Power — touch & hold a card to copy its value to the clipboard. On a chart screen, pinch to zoom the time axis. A break in a line means the node went quiet for longer than usual, and a dot is a reading with a break on both sides.
 
 ## Miljövärden

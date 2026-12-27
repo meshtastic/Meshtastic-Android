@@ -144,7 +144,6 @@
     <string name="debug">Depuración</string>
     <string name="debug_active_filters">Filtros activos</string>
     <string name="debug_clear">Limpiar los registros</string>
-    <string name="debug_clear_logs_confirm">Esto eliminará todos los paquetes de registro y las entradas de la base de datos de su dispositivo - Es un reinicio completo, y es permanente.</string>
     <string name="debug_decoded_payload">Payload decodificado:</string>
     <string name="debug_default_search">Buscar en registros…</string>
     <string name="debug_export_failed">Fallo al escribir a archivo de bitácora: %1$s</string>

@@ -271,7 +271,6 @@
     <string name="debug">Debug</string>
     <string name="debug_active_filters">Filtri attivi</string>
     <string name="debug_clear">Cancella i log</string>
-    <string name="debug_clear_logs_confirm">Verranno rimossi tutti i pacchetti dei log e le voci del database dal dispositivo - Si tratta di un ripristino completo ed irreversibile.</string>
     <string name="debug_decoded_payload">Payload decodificato:</string>
     <string name="debug_default_search">Cerca nei log…</string>
     <string name="debug_export_failed">Impossibile scrivere il file di log: %1$s</string>
@@ -290,8 +289,6 @@
     <string name="debug_search_clear">Azzera ricerca</string>
     <string name="debug_search_next">Prossima occorrenza</string>
     <string name="debug_search_prev">Occorrenza precedente</string>
-    <string name="debug_store_logs_summary">Disabilita per saltare la scrittura dei log di mesh sul disco</string>
-    <string name="debug_store_logs_title">Memorizza i log della mesh</string>
     <string name="debug_tab_app_logs">Registri app</string>
     <string name="debug_tab_packets">Pacchetti</string>
     <!-- DEEP -->
@@ -789,12 +786,12 @@
         <item quantity="one">%1$d giorno</item>
         <item quantity="other">%1$d giorni</item>
     </plurals>
-    <string name="log_retention_days_summary">Scegli per quanto tempo conservare i log. Seleziona Mai per conservarli tutti.</string>
     <plurals name="log_retention_hours">
         <item quantity="one">%1$d ora</item>
         <item quantity="other">%1$d ore</item>
     </plurals>
     <string name="log_retention_never">Non eliminare mai i log</string>
+    <string name="log_retention_off">Disattivato</string>
     <string name="logs">Registri</string>
     <string name="long_name">Nome Lungo</string>
     <string name="longitude">Longitudine</string>

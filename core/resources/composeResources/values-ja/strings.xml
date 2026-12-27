@@ -405,7 +405,6 @@
     <string name="debug">デバッグ</string>
     <string name="debug_active_filters">適用中のフィルタ</string>
     <string name="debug_clear">ログをクリア</string>
-    <string name="debug_clear_logs_confirm">デバイスからすべてのログパケットとデータベースのエントリを削除します。これは完全なリセットであり、元に戻せません。</string>
     <string name="debug_decoded_payload">デコードされたペイロード：</string>
     <string name="debug_default_search">ログ内で検索…</string>
     <string name="debug_export_failed">ログファイルの書き込みに失敗しました：%1$s</string>
@@ -425,8 +424,6 @@
     <string name="debug_search_clear">検索をクリア</string>
     <string name="debug_search_next">次の一致</string>
     <string name="debug_search_prev">前の一致</string>
-    <string name="debug_store_logs_summary">無効にすると、メッシュログをファイルに保存することがスキップされます</string>
-    <string name="debug_store_logs_title">メッシュログを保存</string>
     <string name="debug_tab_app_logs">アプリログ</string>
     <string name="debug_tab_mirror">ミラー</string>
     <string name="debug_tab_packets">パケット</string>
@@ -1229,11 +1226,11 @@
     <plurals name="log_retention_days_quantity">
         <item quantity="other">%1$d 日</item>
     </plurals>
-    <string name="log_retention_days_summary">ログを保持する期間を選択します。すべてのログを保持するには「ログを削除しない」を選択してください。</string>
     <plurals name="log_retention_hours">
         <item quantity="other">%1$d 時間</item>
     </plurals>
     <string name="log_retention_never">ログを削除しない</string>
+    <string name="log_retention_off">オフ</string>
     <string name="logs">ログ</string>
     <string name="long_name">正式名称</string>
     <string name="longitude">経度</string>

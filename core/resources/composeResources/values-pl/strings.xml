@@ -139,7 +139,6 @@
     <string name="debug">Debugowanie</string>
     <string name="debug_active_filters">Aktywne filtry</string>
     <string name="debug_clear">Wyczyść logi</string>
-    <string name="debug_clear_logs_confirm">Spowoduje to usunięcie wszystkich pakietów logów i wpisów do bazy danych z twojego urządzenia — jest to pełen reset i jest nieodwracalny.</string>
     <string name="debug_decoded_payload">Zdekodowana zawartość:</string>
     <string name="debug_default_search">Szukaj w logach</string>
     <string name="debug_export_failed">Nie można zapisać pliku logów: %1$s</string>
@@ -154,8 +153,6 @@
     <string name="debug_search_clear">Wyczyść wyszukiwanie</string>
     <string name="debug_search_next">Następne dopasowanie</string>
     <string name="debug_search_prev">Poprzednie dopasowanie</string>
-    <string name="debug_store_logs_summary">Wyłącz, aby pominąć zapisywanie logów na dysku</string>
-    <string name="debug_store_logs_title">Przechowuj logi sieci</string>
     <!-- DEEP -->
     <string name="default_">Domyślny</string>
     <!-- DELETE -->
@@ -346,6 +343,7 @@
         <item quantity="other">%1$d godzin</item>
     </plurals>
     <string name="log_retention_never">Nigdy nie usuwaj logów</string>
+    <string name="log_retention_off">Wyłączony</string>
     <string name="logs">Rejestry zdarzeń (logs)</string>
     <string name="long_name">Długa nazwa</string>
     <!-- LORA -->

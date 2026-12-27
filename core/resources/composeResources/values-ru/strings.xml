@@ -436,7 +436,6 @@
     <string name="debug">Debug</string>
     <string name="debug_active_filters">Активные фильтры</string>
     <string name="debug_clear">Очистить журнал</string>
-    <string name="debug_clear_logs_confirm">Это удалит все журналы и базы данных с вашего устройства. Это — полный сброс, и он необратим.</string>
     <string name="debug_decoded_payload">Декодированная нагрузка:</string>
     <string name="debug_default_search">Ищу в журнале…</string>
     <string name="debug_export_failed">Не удалось записать журнал: %1$s</string>
@@ -456,8 +455,6 @@
     <string name="debug_search_clear">Очистить условия поиска</string>
     <string name="debug_search_next">Следующее совпадение</string>
     <string name="debug_search_prev">Предыдущее совпадение</string>
-    <string name="debug_store_logs_summary">Выключить запись сетевых журналов на диск</string>
-    <string name="debug_store_logs_title">Хранить журналы mesh-сети</string>
     <string name="debug_tab_app_logs">Журналы приложения</string>
     <string name="debug_tab_mirror">Зеркало</string>
     <string name="debug_tab_packets">Пакеты</string>
@@ -1186,7 +1183,6 @@
         <item quantity="many">%1$d дня</item>
         <item quantity="other">%1$d дни</item>
     </plurals>
-    <string name="log_retention_days_summary">Выберите как долго будут храниться журналы. Выберите «Никогда» чтобы хранить все журналы.</string>
     <plurals name="log_retention_hours">
         <item quantity="one">%1$d час</item>
         <item quantity="few">%1$d часа</item>
@@ -1194,6 +1190,7 @@
         <item quantity="other">%1$d часа</item>
     </plurals>
     <string name="log_retention_never">Никогда не удалять журналы</string>
+    <string name="log_retention_off">Выкл</string>
     <string name="logs">Журналы</string>
     <string name="long_name">Полное имя</string>
     <string name="longitude">Долгота</string>

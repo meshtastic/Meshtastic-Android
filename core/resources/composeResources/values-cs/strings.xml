@@ -319,7 +319,6 @@
     <string name="debug">Debug</string>
     <string name="debug_active_filters">Aktivní filtry</string>
     <string name="debug_clear">Vymazat protokoly</string>
-    <string name="debug_clear_logs_confirm">Tímto odstraníte všechny logované pakety a záznamy databáze ze zařízení – jde o úplný reset a je nevratný.</string>
     <string name="debug_decoded_payload">Dekódovaný obsah:</string>
     <string name="debug_default_search">Hledat v protokolech…</string>
     <string name="debug_export_failed">Nepodařilo se zapsat soubor protokolu: %1$s</string>
@@ -336,8 +335,6 @@
     <string name="debug_logs_exported">Protokoly byly exportovány</string>
     <string name="debug_panel">Panel pro ladění</string>
     <string name="debug_search_clear">Vymazat hledání</string>
-    <string name="debug_store_logs_summary">Vypněte, pokud nechcete ukládat mesh logy na disk</string>
-    <string name="debug_store_logs_title">Uložit protokoly sítě</string>
     <string name="debug_tab_app_logs">Protokoly aplikace</string>
     <string name="debug_tab_packets">Pakety</string>
     <!-- DEEP -->
@@ -916,7 +913,6 @@
         <item quantity="many">%1$d dnů</item>
         <item quantity="other">%1$d dní</item>
     </plurals>
-    <string name="log_retention_days_summary">Zvolte, jak dlouho chcete uchovávat záznamy. Chcete-li zanechat všechny logy, vyberte Nikdy pro jejich zachování.</string>
     <plurals name="log_retention_hours">
         <item quantity="one">%1$d hodina</item>
         <item quantity="few">%1$d hodin</item>
@@ -924,6 +920,7 @@
         <item quantity="other">%1$d hodin</item>
     </plurals>
     <string name="log_retention_never">Nikdy neodstraňovat záznamy</string>
+    <string name="log_retention_off">Vypnuto</string>
     <string name="logs">Logy</string>
     <string name="long_name">Dlouhé jméno</string>
     <string name="longitude">Zeměpisná délka</string>

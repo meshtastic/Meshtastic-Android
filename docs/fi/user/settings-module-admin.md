@@ -361,7 +361,7 @@ appears only when your own node is selected. It holds, in order:
   is the entry [Units & Locale](units-and-locale) sends you to. On an Android XR headset the app
   is dark in Full Space whatever **Theme** is set to.
 - **Show full message timestamps**.
-- **Device DB cache limit**, which sets how much history is kept.
+- **Device DB cache limit**, which sets how many radios' databases stay on this device. Past the limit, the least recently used radio's database is deleted, messages included.
 - **Export rangetest packets**, **Export all packets** and **Export node database**.
 - **Node Layout** — how much detail each row of the node list shows.
 - **Wi-Fi Provisioning for mPWRD-OS** — see [Connections](connections).

@@ -298,7 +298,6 @@ You can find detailed instructions and documentation on the official Meshtastic 
     <string name="debug">调试</string>
     <string name="debug_active_filters">啟動篩選功能</string>
     <string name="debug_clear">清除所有日誌</string>
-    <string name="debug_clear_logs_confirm">這將完全移除裝置上的所有日誌封包與資料庫記錄 - 這是一個完整的重設，且無法復原。</string>
     <string name="debug_decoded_payload">解析封包：</string>
     <string name="debug_default_search">在日誌中搜尋…</string>
     <string name="debug_export_failed">寫入日誌檔案失敗：%1$s</string>
@@ -314,8 +313,6 @@ You can find detailed instructions and documentation on the official Meshtastic 
     <string name="debug_search_clear">清除搜尋結果</string>
     <string name="debug_search_next">下一個符合的</string>
     <string name="debug_search_prev">上一個符合的</string>
-    <string name="debug_store_logs_summary">停用後將不會把網狀網路日誌寫入磁碟</string>
-    <string name="debug_store_logs_title">儲存網狀網路日誌</string>
     <!-- DEEP -->
     <string name="default_">默認</string>
     <!-- DELETE -->
@@ -636,7 +633,6 @@ You can find detailed instructions and documentation on the official Meshtastic 
     <plurals name="log_retention_days_quantity">
         <item quantity="other">%1$d 天</item>
     </plurals>
-    <string name="log_retention_days_summary">選擇日誌保留時間。選擇「永不刪除」以保留所有日誌。</string>
     <plurals name="log_retention_hours">
         <item quantity="other">%1$d 小時</item>
     </plurals>

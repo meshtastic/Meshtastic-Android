@@ -275,7 +275,6 @@
     <string name="debug">Debug</string>
     <string name="debug_active_filters">Aktive Filter</string>
     <string name="debug_clear">Protokolle löschen</string>
-    <string name="debug_clear_logs_confirm">Es werden alle Log- und Datenbankeinträge von Ihrem Gerät entfernt. Dies ist eine vollständige Löschung und sie ist dauerhaft.</string>
     <string name="debug_decoded_payload">Dekodiertes Payload:</string>
     <string name="debug_default_search">In Protokollen suchen</string>
     <string name="debug_export_failed">Fehler beim Scheiben der Protokolldatei: %1$s</string>
@@ -294,8 +293,6 @@
     <string name="debug_search_clear">Neue Suche</string>
     <string name="debug_search_next">Nächste Übereinstimmung</string>
     <string name="debug_search_prev">Vorherige Übereinstimmung</string>
-    <string name="debug_store_logs_summary">Deaktivieren, um das Schreiben von Netzprotokollen auf die Festplatte zu überspringen</string>
-    <string name="debug_store_logs_title">Netzprotokolle speichern</string>
     <string name="debug_tab_packets">Pakete</string>
     <!-- DEEP -->
     <string name="deep_link_connect_title">Mit diesem Gerät verbinden?</string>
@@ -723,12 +720,12 @@
         <item quantity="one">%1$d Tag</item>
         <item quantity="other">%1$d Tage</item>
     </plurals>
-    <string name="log_retention_days_summary">Wählen Sie wie lange die Protokolle gehalten werden sollen. Wählen Sie nie aus, um alle Protokolle zu speichern.</string>
     <plurals name="log_retention_hours">
         <item quantity="one">%1$d Stunde</item>
         <item quantity="other">%1$d Stunden</item>
     </plurals>
     <string name="log_retention_never">Protokolle niemals löschen</string>
+    <string name="log_retention_off">Aus</string>
     <string name="logs">Protokolle</string>
     <string name="long_name">Langer Name</string>
     <string name="longitude">Längengrad</string>

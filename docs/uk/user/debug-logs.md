@@ -35,8 +35,10 @@ aliases:
 
 - **Пошук** — введіть запит у полі **Пошук у журналах…**, щоб підсвітити збіги, і переходьте між ними стрілками.
 - **Фільтри** — додайте власні текстові фільтри або оберіть із **Готових фільтрів**: ваш власний ID вузла, широкомовну адресу `!ffffffff`, `decoded`, сьогоднішню дату та кожну назву порту. Перемикач відповідності перемикає між збігом із будь-яким фільтром і збігом з усіма ними.
-- **Налаштування** — піктограма шестірні відкриває **Зберігати журнали mesh-мережі**, що вмикає чи вимикає запис пакетів у журнал, і **Термін зберігання MeshLog** — від однієї години до року або **Ніколи не видаляти журнали**.
+- **Settings** — the gear icon shows **MeshLog retention period**: from one hour to a year, **Never delete logs**, or **Off**, which deletes the stored packets of every radio, after you confirm, and saves no new ones. Choosing a period again turns the log back on. Node charts, position tracks and traceroutes are built from this log.
 - **Очистити журнали** — піктограма видалення прибирає всі збережені пакети після вашого підтвердження.
+
+In the Android and desktop apps, each radio has its own packet log. **Off** clears them all. A shorter period applies to the radio you are using at once, and to another radio's log within about an hour of switching to it.
 
 ## Перегляд журналів додатка
 
