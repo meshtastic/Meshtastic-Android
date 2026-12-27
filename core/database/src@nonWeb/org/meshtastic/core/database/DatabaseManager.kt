@@ -2210,8 +2210,12 @@ open class DatabaseManager(private val datastore: DatabaseDataStore, private val
     /** Platform file removal seam used by orderly retirement and test fixtures. */
     protected open fun deleteDatabaseFiles(dbName: String) = deleteDatabase(dbName)
 
-    /** A marker left beside deleted files would move the next fresh database on this name aside. */
+    /**
+     * A marker left beside deleted files would move the next fresh database on this name aside, and a staged restore
+     * would replace what that database has collected by the next start.
+     */
     private fun deleteDatabaseFilesAndMark(dbName: String) {
+        getFileSystem().delete(DatabaseBackup.stagedPath(databaseFileFor(dbName)), mustExist = false)
         deleteDatabaseFiles(dbName)
         forgetCorruption(dbName)
     }

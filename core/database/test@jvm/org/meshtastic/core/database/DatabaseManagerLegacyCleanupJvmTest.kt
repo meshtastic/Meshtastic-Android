@@ -80,6 +80,8 @@ class DatabaseManagerLegacyCleanupJvmTest {
     fun theLegacyDatabaseIsDeletedOnSwitchWhenTheCleanupFlagIsNotSet() = runTest(testDispatcher) {
         val legacyFile = dbDir / "${DatabaseConstants.LEGACY_DB_NAME}.db"
         FileSystem.SYSTEM.write(legacyFile) { writeUtf8("legacy") }
+        val stagedRestore = DatabaseBackup.stagedPath(legacyFile)
+        FileSystem.SYSTEM.write(stagedRestore) { writeUtf8("backup") }
         assertTrue(FileSystem.SYSTEM.exists(legacyFile), "precondition: legacy DB exists before the switch")
         val manager = MaintainedManager(datastore, dispatchers, dbDir)
         try {
@@ -93,6 +95,10 @@ class DatabaseManagerLegacyCleanupJvmTest {
             }
 
             assertFalse(FileSystem.SYSTEM.exists(legacyFile), "legacy DB should be deleted after the switch")
+            assertFalse(
+                FileSystem.SYSTEM.exists(stagedRestore),
+                "a restore for a deleted database should go with it",
+            )
         } finally {
             manager.close()
             runCurrent()
