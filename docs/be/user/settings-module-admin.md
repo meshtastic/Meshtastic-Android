@@ -370,6 +370,9 @@ appears only when your own node is selected. It holds, in order:
 - **Wi-Fi Provisioning for mPWRD-OS** — see [Connections](connections).
 - **Message Filter** — hides incoming messages that contain words you list. With no words
   configured it does nothing.
+- **Speak mesh status on glasses** — speaks your new message and node counts on connected
+  glasses. Tap the glasses to stop it or hear it again, and swipe back to close. Shown only while
+  glasses are connected, on Android 16 or later.
 - **System AI** — appears only where app functions are available; see
   [App Functions](app-functions).
 

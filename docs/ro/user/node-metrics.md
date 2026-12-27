@@ -58,7 +58,7 @@ Environmental sensor data (requires compatible hardware):
 | Rezistența la gaz                    | BME680                |
 | IAQ (Air Quality) | BME680                |
 
-Environment metrics are charted over time, one chart per unit, stacked: temperature, humidity, pressure, and each other reading the node reports get their own chart with the unit on the Y axis. Humidity and soil moisture run from 0 to 100%. A unit with no data gets no chart.
+Environment metrics are charted over time, one chart per unit, stacked: temperature, humidity, pressure, and each other reading the node reports get their own chart with the unit on the Y axis. Humidity and soil moisture run from 0 to 100%. A unit with no data gets no chart. Gas resistance is in kΩ, and starts off while the node reports IAQ, which is derived from it. Tap its chip to show it.
 
 The BME680 **IAQ (Indoor Air Quality)** index is a single 0–500+ value derived from gas resistance, shown against a seven-band scale. Each band has a color and a label:
 
@@ -198,7 +198,7 @@ Shows which nodes a given node can directly hear, useful for understanding mesh 
 
 ## Valori Gazdă
 
-Nodes that run Meshtastic on a Linux host, such as a Raspberry Pi, report the host's own health — free memory, free disk space, one-, five-, and fifteen-minute load averages, and how long the host has been up. The **Host Metrics** row is always listed; its chart button appears once a node has reported them.
+Nodes that run Meshtastic on a Linux host, such as a Raspberry Pi, report the host's own health — free memory, free disk space, one-, five-, and fifteen-minute load averages, and how long the host has been up. A load bar is full at a load of 1.00. The **Host Metrics** row is always listed; its chart button appears once a node has reported them.
 
 ## Măsurători PAX
 

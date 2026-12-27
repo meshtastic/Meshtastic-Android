@@ -329,6 +329,9 @@ ATAK および WinTAK と相互運用するための、Team Awareness Kit 連携
 - 「**ノードレイアウト**」：ノードリストの各行に表示する情報の量。
 - 「**mPWRD-OS の Wi-Fi プロビジョニング**」：[接続](connections)を参照してください。
 - 「**メッセージフィルター**」：指定した言葉を含む受信メッセージを非表示にします。言葉を設定していなければ、何もしません。
+- **Speak mesh status on glasses** — speaks your new message and node counts on connected
+  glasses. Tap the glasses to stop it or hear it again, and swipe back to close. Shown only while
+  glasses are connected, on Android 16 or later.
 - 「**システム AI**」：アプリ機能を利用できる場合にのみ表示されます。[アプリ機能](app-functions)を参照してください。
 
 「**アプリ**」の上には「**権限**」セクションがあるため、導入時に許可をスキップしたユーザーも後から設定できます。 **Information** sits below it, with **Show Introduction** (also on desktop and web),
