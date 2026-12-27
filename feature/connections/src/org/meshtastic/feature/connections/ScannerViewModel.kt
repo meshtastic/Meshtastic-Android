@@ -432,6 +432,9 @@ open class ScannerViewModel(
     /** Link admission state owned by the radio service; gates Connect until startup has prepared the selected radio. */
     val linkAdmission: StateFlow<LinkAdmissionState> = radioInterfaceService.linkAdmission
 
+    /** The active database's published ready address; a selection without it cannot admit a link. */
+    val readyAddress: StateFlow<String?> = radioController.readyAddress
+
     // ── Active transport pane ────────────────────────────────────────────────────────────────
 
     /** The single transport pane currently rendered by the Connections screen. */

@@ -27,12 +27,22 @@ enum class LinkActivation {
     Failed,
 }
 
-/** Resolves the displayed selection's admission outcome; admission for another address reads as pending. */
-fun LinkAdmissionState.activationFor(selectionKey: String, bluetoothDisabled: Boolean): LinkActivation = when {
+/**
+ * Resolves the displayed selection's admission outcome; admission for another address reads as pending. A Ready
+ * selection whose [readyAddress] does not name it also reads as pending: the database's readiness was revoked without
+ * revoking admission, and a Connect tap would be declined without effect.
+ */
+fun LinkAdmissionState.activationFor(
+    selectionKey: String,
+    readyAddress: String?,
+    bluetoothDisabled: Boolean,
+): LinkActivation = when {
     this is LinkAdmissionState.Failed && address == selectionKey -> LinkActivation.Failed
 
     this != LinkAdmissionState.Stopped && !(this is LinkAdmissionState.Ready && address == selectionKey) ->
         LinkActivation.Pending
+
+    this is LinkAdmissionState.Ready && readyAddress != selectionKey -> LinkActivation.Pending
 
     bluetoothDisabled && selectionKey.isBluetoothAddress -> LinkActivation.BluetoothOff
 

@@ -282,6 +282,7 @@ fun ConnectionsScreen(
     val persistedDeviceName by scanModel.persistedDeviceName.collectAsStateWithLifecycle()
     val pendingRecovery by scanModel.pendingRecovery.collectAsStateWithLifecycle()
     val linkAdmission by scanModel.linkAdmission.collectAsStateWithLifecycle()
+    val readyAddress by scanModel.readyAddress.collectAsStateWithLifecycle()
 
     val bleDevices by scanModel.bleDevicesForUi.collectAsStateWithLifecycle()
     val discoveredTcpDevices by scanModel.discoveredTcpDevicesForUi.collectAsStateWithLifecycle()
@@ -371,7 +372,7 @@ fun ConnectionsScreen(
     // Adapter-state, distinct from permission state: a permission can be granted while Bluetooth is off or the device
     // is off Wi-Fi. Detected separately so the UI can route to the adapter's settings rather than re-prompting.
     val bluetoothDisabled = isBluetoothDisabled()
-    val linkActivation = linkAdmission.activationFor(selectedDevice, bluetoothDisabled)
+    val linkActivation = linkAdmission.activationFor(selectedDevice, readyAddress, bluetoothDisabled)
     val wifiUnavailable = isWifiUnavailable()
     val openBluetoothSettings = rememberOpenBluetoothSettings()
     val openWifiSettings = rememberOpenWifiSettings()

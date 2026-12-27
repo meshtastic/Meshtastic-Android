@@ -95,7 +95,7 @@ class ConnectingDeviceInfoTest {
                     selectionKey = address,
                     connectionState = ConnectionState.Disconnected,
                     isBluetooth = true,
-                    linkActivation = admission.activationFor(address, bluetoothOff),
+                    linkActivation = admission.activationFor(address, address, bluetoothOff),
                     onClickDisconnect = {},
                     onClickConnect = { connects++ },
                 )
@@ -121,15 +121,53 @@ class ConnectingDeviceInfoTest {
         val legacyBle = "!D6:46:B0:62:42:12"
         val tcp = "t192.168.1.20"
 
-        assertEquals(LinkActivation.BluetoothOff, LinkAdmissionState.Ready(legacyBle).activationFor(legacyBle, true))
-        assertEquals(LinkActivation.BluetoothOff, LinkAdmissionState.Stopped.activationFor(legacyBle, true))
-        assertEquals(LinkActivation.Ready, LinkAdmissionState.Stopped.activationFor(legacyBle, false))
-        assertEquals(LinkActivation.Ready, LinkAdmissionState.Stopped.activationFor(tcp, true))
-        assertEquals(LinkActivation.Ready, LinkAdmissionState.Ready(tcp).activationFor(tcp, true))
-        assertEquals(LinkActivation.Pending, LinkAdmissionState.Pending(ble).activationFor(ble, true))
-        assertEquals(LinkActivation.Pending, LinkAdmissionState.Ready(tcp).activationFor(ble, true))
-        assertEquals(LinkActivation.Failed, LinkAdmissionState.Failed(ble).activationFor(ble, true))
-        assertEquals(LinkActivation.Pending, LinkAdmissionState.Failed(ble).activationFor(tcp, true))
+        assertEquals(
+            LinkActivation.BluetoothOff,
+            LinkAdmissionState.Ready(legacyBle).activationFor(legacyBle, legacyBle, true),
+        )
+        assertEquals(
+            LinkActivation.BluetoothOff,
+            LinkAdmissionState.Stopped.activationFor(legacyBle, legacyBle, true),
+        )
+        assertEquals(LinkActivation.Ready, LinkAdmissionState.Stopped.activationFor(legacyBle, null, false))
+        assertEquals(LinkActivation.Ready, LinkAdmissionState.Stopped.activationFor(tcp, tcp, true))
+        assertEquals(LinkActivation.Ready, LinkAdmissionState.Ready(tcp).activationFor(tcp, tcp, true))
+        assertEquals(LinkActivation.Pending, LinkAdmissionState.Pending(ble).activationFor(ble, ble, true))
+        assertEquals(LinkActivation.Pending, LinkAdmissionState.Ready(tcp).activationFor(ble, tcp, true))
+        assertEquals(LinkActivation.Failed, LinkAdmissionState.Failed(ble).activationFor(ble, ble, true))
+        assertEquals(LinkActivation.Pending, LinkAdmissionState.Failed(ble).activationFor(tcp, tcp, true))
+    }
+
+    @Test
+    fun `readiness naming another address reads a Ready selection as pending`() {
+        val ble = "xD6:46:B0:62:42:12"
+
+        assertEquals(LinkActivation.Pending, LinkAdmissionState.Ready(ble).activationFor(ble, null, false))
+        assertEquals(LinkActivation.Pending, LinkAdmissionState.Ready(ble).activationFor(ble, "t192.168.1.20", false))
+        assertEquals(LinkActivation.Ready, LinkAdmissionState.Ready(ble).activationFor(ble, ble, false))
+    }
+
+    @Test
+    fun `revoked readiness keeps a Ready selection off the Connect action`() = runComposeUiTest {
+        val address = "xD6:46:B0:62:42:12"
+        setContent {
+            MaterialTheme {
+                ConnectingDeviceInfo(
+                    deviceName = "Field radio",
+                    deviceAddress = address.drop(1),
+                    selectionKey = address,
+                    connectionState = ConnectionState.Disconnected,
+                    isBluetooth = true,
+                    linkActivation = LinkAdmissionState.Ready(address).activationFor(address, null, false),
+                    onClickDisconnect = {},
+                    onClickConnect = {},
+                )
+            }
+        }
+        waitForIdle()
+        mainClock.advanceTimeBy(500)
+        onNodeWithText(getString(Res.string.connect)).assertDoesNotExist()
+        onNodeWithText(getString(Res.string.stop_connecting)).assertExists()
     }
 
     // Guards the transient settle pause around a regular connect (unchanged behavior).

@@ -177,6 +177,8 @@ class RadioControllerImpl(
 
     override val sessionGeneration: StateFlow<Long> = radioInterfaceService.sessionGeneration
 
+    override val readyAddress: StateFlow<String?> = databaseManager.readyAddress
+
     init {
         // Reconcile the connection-session identity at every radio-session boundary (stop/start cycle), not only
         // when the selected address changes. Without this, a same-address same-device reconnect can retain the old

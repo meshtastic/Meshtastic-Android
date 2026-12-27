@@ -64,6 +64,15 @@ class FakeRadioController :
     override val clientNotification: StateFlow<ClientNotification?>
         field: MutableStateFlow<ClientNotification?> = mutableStateFlow(null)
 
+    /** The ready address the fake's database publishes; defaults to null, set per test. */
+    override val readyAddress: StateFlow<String?>
+        field: MutableStateFlow<String?> = mutableStateFlow(null)
+
+    /** Test hook: publishes the fake database's ready address without recording a switch. */
+    fun setReadyAddress(address: String?) {
+        readyAddress.value = address
+    }
+
     val sentPackets = mutableListOf<DataPacket>()
     val favoritedNodes = mutableListOf<Int>()
     val sentSharedContacts = mutableListOf<Int>()

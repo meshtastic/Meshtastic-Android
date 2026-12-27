@@ -53,6 +53,14 @@ interface RadioController :
     /** Monotonic radio-session generation used to reject work captured by a replaced connection. */
     val sessionGeneration: StateFlow<Long>
 
+    /**
+     * The active database's published ready address, or null while the database is switching, closed, or its last
+     * switch failed. Link admission can be Ready while readiness is revoked — a failed switch restores the replaced
+     * admission but not the database's ready address — so consumers that admit a link must consult both, and the
+     * connections card renders such a selection as pending instead of offering a Connect tap the controller declines.
+     */
+    val readyAddress: StateFlow<String?>
+
     /** Clears the current [clientNotification]. */
     fun clearClientNotification()
 
