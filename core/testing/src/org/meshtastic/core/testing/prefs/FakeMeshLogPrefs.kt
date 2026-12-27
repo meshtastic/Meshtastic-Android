@@ -16,6 +16,7 @@
  */
 package org.meshtastic.core.testing.prefs
 
+import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.repository.MeshLogCleanupPolicy
 import org.meshtastic.core.repository.MeshLogPrefs
 import org.meshtastic.core.testing.support.BaseFake
@@ -35,15 +36,22 @@ class FakeMeshLogPrefs :
 
     override fun setLoggingEnabled(enabled: Boolean) {
         _loggingEnabled.value = enabled
-        isClearUnfinished.value = !enabled
+        if (!enabled) storeClearRequest()
     }
 
-    private val isClearUnfinished = mutableStateFlow(false)
+    private val clearUpTo = mutableStateFlow<Long?>(null)
 
-    override suspend fun setClearFinished() {
-        isClearUnfinished.value = false
+    override suspend fun requestClear() = storeClearRequest()
+
+    private fun storeClearRequest() {
+        val previous = clearUpTo.value
+        clearUpTo.value = if (previous == null) nowMillis else maxOf(nowMillis, previous + 1)
+    }
+
+    override suspend fun setClearFinished(upTo: Long) {
+        if (clearUpTo.value == upTo) clearUpTo.value = null
     }
 
     override suspend fun awaitCleanupPolicy(): MeshLogCleanupPolicy =
-        MeshLogCleanupPolicy(loggingEnabled.value, retentionDays.value, isClearUnfinished.value)
+        MeshLogCleanupPolicy(loggingEnabled.value, retentionDays.value, clearUpTo.value)
 }

@@ -36,6 +36,7 @@ import org.meshtastic.core.testing.prefs.FakeMeshLogPrefs
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
@@ -126,6 +127,14 @@ class SetMeshLogSettingsUseCaseTest {
 
         assertEquals(MeshLogRetention.KEEP_FOREVER, meshLogPrefs.retentionDays.value)
         assertEquals(listOf("ancient", "recent"), meshLogRepository.currentLogs.map { it.uuid })
+    }
+
+    @Test
+    fun `Clear Logs stores its request so that a clear the app dies in is finished later`() = runTest {
+        useCase.clearLogs()
+
+        assertEquals(true, meshLogRepository.deleteAllOfEveryRadioCalled)
+        assertNotNull(meshLogPrefs.awaitCleanupPolicy().unfinishedClearUpTo)
     }
 
     @Test

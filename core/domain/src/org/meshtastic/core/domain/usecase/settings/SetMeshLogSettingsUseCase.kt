@@ -66,7 +66,11 @@ open class SetMeshLogSettingsUseCase(
     }
 
     /** Clears the stored logs of every radio in the background. Logging stays as it is. */
-    fun clearLogs() = launchDeletion("clear the logs") { meshLogRepository.deleteAllOfEveryRadio() }
+    fun clearLogs() = launchDeletion("clear the logs") {
+        safeCatching { meshLogPrefs.requestClear() }
+            .onFailure { Logger.w(it) { "Clearing the logs without storing the request first" } }
+        meshLogRepository.deleteAllOfEveryRadio()
+    }
 
     private fun launchDeletion(action: String, block: suspend () -> Unit) {
         applicationScope.launch {

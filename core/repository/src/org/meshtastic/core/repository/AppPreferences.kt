@@ -54,8 +54,8 @@ interface FilterPrefs {
 data class MeshLogCleanupPolicy(
     val loggingEnabled: Boolean,
     val retentionDays: Int,
-    /** Logging was turned off and not every radio's log is cleared yet. */
-    val isClearUnfinished: Boolean = false,
+    /** Not every radio's log is cleared yet of what was received up to this time, in epoch millis. */
+    val unfinishedClearUpTo: Long? = null,
 )
 
 /** Reactive interface for mesh log preferences. */
@@ -66,11 +66,16 @@ interface MeshLogPrefs {
 
     val loggingEnabled: StateFlow<Boolean>
 
-    /** Turning logging off also stores that a clear of every radio's log is unfinished; turning it on drops that. */
+    /** Turning logging off also does what [requestClear] does, in the same write. */
     fun setLoggingEnabled(enabled: Boolean)
 
-    /** Every radio's log is cleared since logging was turned off. */
-    suspend fun setClearFinished()
+    /**
+     * Stores that every radio's log is to be cleared of what was received up to now, and returns once that is written.
+     */
+    suspend fun requestClear()
+
+    /** Every radio's log is cleared up to [upTo]. A clear requested after that one stays unfinished. */
+    suspend fun setClearFinished(upTo: Long)
 
     /** The cleanup settings from one persisted snapshot; suspends until the store's initial load completes. */
     suspend fun awaitCleanupPolicy(): MeshLogCleanupPolicy
