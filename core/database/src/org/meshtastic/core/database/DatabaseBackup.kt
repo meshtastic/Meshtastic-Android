@@ -28,7 +28,7 @@ object DatabaseBackup {
     /** Must equal `@Database(version)` on [MeshtasticDatabase]; a jvmTest opens a real database and checks it. */
     const val SCHEMA_VERSION: Int = 71
 
-    /** The schema of the first release that made backups. Migrating one from before 13 would lose its nodes. */
+    /** The schema of the first release that made backups. */
     const val OLDEST_BACKUP_SCHEMA_VERSION: Int = 64
 
     const val FILE_NAME_PREFIX: String = "meshtastic_backup"
@@ -75,7 +75,7 @@ object DatabaseBackup {
         return "${FILE_NAME_PREFIX}_${id}_$stamp.$FILE_EXTENSION"
     }
 
-    /** Accepts the schema versions Room can open without losing data. */
+    /** Accepts the schema versions a backup can have, up to the current one. */
     fun validateVersion(found: Int): Validation = if (found in OLDEST_BACKUP_SCHEMA_VERSION..SCHEMA_VERSION) {
         Validation.Valid
     } else {

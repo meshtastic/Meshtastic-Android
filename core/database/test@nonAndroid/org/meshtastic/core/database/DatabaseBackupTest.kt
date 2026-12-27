@@ -64,7 +64,7 @@ class DatabaseBackupTest {
     }
 
     @Test
-    fun `header from a newer schema or one without a full migration path reports both versions`() {
+    fun `header from a newer schema or one older than any backup reports both versions`() {
         val unsupported = listOf(DatabaseBackup.OLDEST_BACKUP_SCHEMA_VERSION - 1, DatabaseBackup.SCHEMA_VERSION + 1)
         assertEquals(
             unsupported.map { DatabaseBackup.Validation.SchemaMismatch(it, DatabaseBackup.SCHEMA_VERSION) },
