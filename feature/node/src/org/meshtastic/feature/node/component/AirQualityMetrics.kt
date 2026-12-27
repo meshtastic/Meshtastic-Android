@@ -221,7 +221,7 @@ internal fun AirQualityInfoCards(
 
     if (cards.none { it.isNotEmpty() }) return
 
-    val co2Color = Co2Severity.fromPpm(metrics.co2 ?: 0)?.color
+    val co2Color = Co2Severity.fromPpm(metrics.co2 ?: 0)?.textColor()
     val aqiColor = aqi?.second?.color()
     val vocColor = vocSeverity?.color()
     val noxColor = noxSeverity?.color()

@@ -516,7 +516,7 @@ private fun AirQualityMetricsCard(
                             Text(
                                 text = "${stringResource(Res.string.co2)}: $co2 $ppmUnit",
                                 style = MaterialTheme.typography.bodySmallEmphasized,
-                                color = severity?.color ?: MaterialTheme.colorScheme.onSurface,
+                                color = severity?.textColor() ?: MaterialTheme.colorScheme.onSurface,
                             )
                         }
                 }

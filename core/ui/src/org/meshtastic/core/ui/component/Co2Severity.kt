@@ -16,9 +16,18 @@
  */
 package org.meshtastic.core.ui.component
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import org.meshtastic.core.ui.theme.AqiSeverityColors
 
-/** CO₂ severity bands, each from [minPpm] up to the next one's, per meshtastic/design#53. */
+private const val DARK_SURFACE_LUMINANCE = 0.5f
+
+/**
+ * CO₂ severity bands, each from [minPpm] up to the next one's, per meshtastic/design#53. [color] is for fills only:
+ * most of them fail as text, so text uses [tones].
+ */
 @Suppress("MagicNumber")
 enum class Co2Severity(val color: Color, val label: String, val minPpm: Int) {
     GOOD(Color(0xFF4CAF50), "Good", 0),
@@ -27,6 +36,21 @@ enum class Co2Severity(val color: Color, val label: String, val minPpm: Int) {
     UNSAFE(Color(0xFFF44336), "Unsafe", 5000),
     EVACUATE(Color(0xFFB71C1C), "Evacuate", 30000),
     ;
+
+    val tones: AqiSeverityColors.Tones
+        get() =
+            when (this) {
+                GOOD -> AqiSeverityColors.Good
+                STUFFY -> AqiSeverityColors.Moderate
+                POOR -> AqiSeverityColors.UnhealthySensitive
+                UNSAFE -> AqiSeverityColors.Unhealthy
+                EVACUATE -> AqiSeverityColors.Hazardous
+            }
+
+    /** The text color for the applied theme, which can differ from the system's. */
+    @Composable
+    fun textColor(): Color =
+        if (MaterialTheme.colorScheme.surface.luminance() < DARK_SURFACE_LUMINANCE) tones.dark else tones.light
 
     companion object {
         /** Returns the [Co2Severity] for the given [ppm] value, or null if ppm is 0 or negative. */

@@ -2,7 +2,7 @@
 title: Node Metrics
 parent: User Guide
 nav_order: 5
-last_updated: 2026-12-03
+last_updated: 2026-12-26
 description: Telemetry dashboards for each mesh node — device health, environment sensors, air quality, signal quality, power, traceroute, and position history.
 aliases:
   - metrics
@@ -98,7 +98,7 @@ The indexes come first, then CO₂, then the raw particulate readings: AQI, VOC 
 | CO₂ temperature | °C / °F | Temperature reported by the CO₂ sensor itself (e.g. SCD4x) |
 | CO₂ humidity | % | Relative humidity reported by the CO₂ sensor |
 
-CO₂ readings are color-coded by severity so you can read air quality at a glance:
+CO₂ readings are color-coded by severity so you can read air quality at a glance. Dark mode uses lighter shades of the same colors:
 
 | Band | CO₂ Range (ppm) | Color |
 |------|-----------------|-------|
