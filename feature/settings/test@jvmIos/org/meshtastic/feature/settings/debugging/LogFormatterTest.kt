@@ -54,6 +54,17 @@ class LogFormatterTest {
     private fun export(vararg logs: DebugViewModel.UiMeshLog): String =
         StringBuilder().also { formatLogsTo(it, logs.toList()) }.toString()
 
+    private fun assertRedactedAcrossSurfaces(line: String, expected: String) {
+        assertEquals(expected, sanitizeForExport(line))
+        assertEquals("2026-03-25 [Admin]\n$expected\n", export(log(line)))
+        assertEquals(expected, formatLogEntryForCopy(log(line)))
+        assertEquals(
+            "\n===== App Logcat =====\n$expected\n",
+            StringBuilder().also { appendLogcat(it, line) }.toString(),
+        )
+        assertEquals(expected, LogcatCapture.plain(line).displayText)
+    }
+
     /**
      * An okio rendering of an 83-byte synthetic serialised AdminMessage: 8 proto header bytes, the channel PSK, then 43
      * filler bytes, so okio renders `[size=83 hex=<first 64 bytes>…]` with the key inside the rendered prefix.
@@ -888,5 +899,165 @@ class LogFormatterTest {
         assertFalse(connection.contains("246810"))
         assertTrue(connection.contains("rssi=-50"))
         assertTrue(gpio.contains("monitor_pin=17"), "a field that only ends in pin is not a credential")
+    }
+
+    @Test
+    fun `long escaped and unescaped redaction shapes avoid recursion on every surface`() {
+        listOf(4_000, 20_000).forEach { size ->
+            assertRedactedAcrossSurfaces(
+                "prefix password=${"a".repeat(size)}, suffix=ok",
+                "prefix password=<redacted>, suffix=ok",
+            )
+            assertRedactedAcrossSurfaces(
+                "prefix password=${"a\\,b".repeat(size / 4)}, suffix=ok",
+                "prefix password=<redacted>, suffix=ok",
+            )
+            assertRedactedAcrossSurfaces(
+                "prefix wifi_psk=\"${"a".repeat(size)}\", suffix=ok",
+                "prefix wifi_psk=<redacted>, suffix=ok",
+            )
+            assertRedactedAcrossSurfaces(
+                "prefix password=\"${"a\\\"b".repeat(size / 4)}\", suffix=ok",
+                "prefix password=<redacted>, suffix=ok",
+            )
+            assertRedactedAcrossSurfaces(
+                "prefix password=\"${"a".repeat(size)}",
+                "prefix password=<redacted>",
+            )
+            assertRedactedAcrossSurfaces(
+                "prefix private_key=[${"a".repeat(size)}",
+                "prefix private_key=<redacted>",
+            )
+            assertRedactedAcrossSurfaces(
+                "prefix password=[${"a".repeat(size)}]tail, suffix=ok",
+                "prefix password=<redacted>, suffix=ok",
+            )
+        }
+
+        val elements = "[hex=aa], ".repeat(1_499) + "[hex=aa]"
+        assertRedactedAcrossSurfaces(
+            "prefix admin_key=[$elements] is_managed=false",
+            "prefix admin_key=<redacted> is_managed=false",
+        )
+    }
+
+    @Test
+    fun `malformed quoted and bracket values fail closed without crossing line boundaries`() {
+        listOf(
+            "prefix password=\"a,b\"tail, suffix=ok" to "prefix password=<redacted>, suffix=ok",
+            "prefix password=[a,b]tail, suffix=ok" to "prefix password=<redacted>, suffix=ok",
+            "prefix password=[a[b,c],d], suffix=ok" to "prefix password=<redacted>, suffix=ok",
+            "prefix password=\"a,b" to "prefix password=<redacted>",
+            "prefix password=[a,b" to "prefix password=<redacted>",
+        )
+            .forEach { (line, expected) -> assertRedactedAcrossSurfaces(line, expected) }
+
+        val lines = "password=\"a,b\r\nclean=ok\npassword=[c,d\rclean=still-ok"
+        val sanitised = "password=<redacted>\nclean=ok\npassword=<redacted>\nclean=still-ok"
+        assertEquals(sanitised, sanitizeForExport(lines))
+        assertEquals(sanitised, LogcatCapture.plain(lines).displayText)
+    }
+
+    @Test
+    fun `wire values keep a mid-value quote literal and trailing fields`() {
+        val config =
+            Config.Builder()
+                .also {
+                    it.network =
+                        Config.NetworkConfig.Builder()
+                            .also { n ->
+                                n.wifi_ssid = "home"
+                                n.wifi_psk = "ab\"cd"
+                                n.ntp_server = "pool.example"
+                            }
+                            .build()
+                }
+                .build()
+        val rendering = config.toString()
+        assertTrue(rendering.contains("wifi_psk=ab\"cd"), rendering)
+
+        listOf(
+            "sanitised" to sanitizeForExport(rendering),
+            "export" to export(log(rendering)),
+            "copy" to formatLogEntryForCopy(log(rendering)),
+            "viewer" to LogcatCapture.plain(rendering).displayText,
+        )
+            .forEach { (surface, result) ->
+                assertFalse(result.contains("ab\"cd"), "$surface kept the secret: $result")
+                assertTrue(
+                    result.contains("wifi_psk=<redacted>, ntp_server=pool.example"),
+                    "$surface lost a field after the quoted value: $result",
+                )
+                assertTrue(result.trimEnd().endsWith("}}"), "$surface lost the closing braces: $result")
+            }
+
+        listOf(
+            "NetworkConfig{wifi_psk=ab\"cd, ntp_server=pool}" to
+                "NetworkConfig{wifi_psk=<redacted>, ntp_server=pool}",
+            "NetworkConfig{wifi_psk=ab\"cd}" to "NetworkConfig{wifi_psk=<redacted>}",
+            "NetworkConfig{wifi_psk=a\"b, ntp_server=\"pool\"}" to
+                "NetworkConfig{wifi_psk=<redacted>, ntp_server=\"pool\"}",
+            "NetworkConfig{wifi_psk=a[b, ntp_server=pool}" to "NetworkConfig{wifi_psk=<redacted>, ntp_server=pool}",
+        )
+            .forEach { (line, expected) -> assertRedactedAcrossSurfaces(line, expected) }
+    }
+
+    @Test
+    fun `whitespace-only values keep old redaction and pin stays guarded`() {
+        listOf(
+            "prefix password=   " to "prefix password=<redacted>",
+            "prefix password=\t" to "prefix password=<redacted>",
+            "prefix password= , suffix=ok" to "prefix password=<redacted>, suffix=ok",
+            "NetworkConfig{wifi_psk=   }" to "NetworkConfig{wifi_psk=<redacted>}",
+            "prefix pin=   " to "prefix pin=   ",
+            "prefix pin= , suffix=ok" to "prefix pin= , suffix=ok",
+        )
+            .forEach { (line, expected) -> assertRedactedAcrossSurfaces(line, expected) }
+    }
+
+    @Test
+    fun `unicode whitespace and escaped separators are handled consistently`() {
+        listOf('\u0085', '\u2028', '\u2029').forEach { separator ->
+            assertRedactedAcrossSurfaces(
+                "prefix password=\"a\\${separator}b,c\", suffix=ok",
+                "prefix password=<redacted>, suffix=ok",
+            )
+        }
+        assertRedactedAcrossSurfaces(
+            "prefix password\u00a0=\u00a0secret, suffix=ok",
+            "prefix password=<redacted>, suffix=ok",
+        )
+        assertRedactedAcrossSurfaces(
+            "prefix wifi_psk=[hex=$pskHex]\u00a0, suffix=ok",
+            "prefix wifi_psk=<redacted>\u00a0, suffix=ok",
+        )
+        assertRedactedAcrossSurfaces(
+            "prefix password=\"secret\"\u2028, suffix=ok",
+            "prefix password=<redacted>\u2028, suffix=ok",
+        )
+        assertRedactedAcrossSurfaces(
+            "prefix password=a\\[b\\,c\\]d, suffix=ok",
+            "prefix password=<redacted>, suffix=ok",
+        )
+        assertRedactedAcrossSurfaces(
+            "prefix password=\\[a\\,b\\], suffix=ok",
+            "prefix password=<redacted>, suffix=ok",
+        )
+    }
+
+    @Test
+    fun `normal redaction preserves surrounding text on export copy and viewer surfaces`() {
+        listOf(
+            "I/foo: prefix session_passkey=[hex=$pskHex], suffix=ok" to
+                "I/foo: prefix session_passkey=<redacted>, suffix=ok",
+            "D/bar: prefix admin_key=[[hex=$adminKeyOneHex], [hex=$adminKeyTwoHex]], suffix=ok" to
+                "D/bar: prefix admin_key=<redacted>, suffix=ok",
+            "D/bar: prefix password=\"pw, \\\"quoted\\\"\", suffix=ok" to
+                "D/bar: prefix password=<redacted>, suffix=ok",
+            "D/bar: prefix private_key=[text=hello, secret], suffix=gone" to "D/bar: prefix private_key=<redacted>",
+            "NetworkConfig{wifi_ssid=home, wifi_psk=last field pw}" to
+                "NetworkConfig{wifi_ssid=home, wifi_psk=<redacted>}",
+        )
+            .forEach { (line, expected) -> assertRedactedAcrossSurfaces(line, expected) }
     }
 }
