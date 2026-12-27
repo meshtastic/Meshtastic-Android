@@ -36,6 +36,11 @@ runs:
     - shell: bash
       run: python3 scripts/ci-stable-mtimes.py "$KOTLIN_SHARED_CACHE_DIR"
 
+    # The wasmJs linker reuses this data across commits and then fails with "Declaration redefinition happened on
+    # vTableGcTypes". Without it the link starts from the klibs, which stay restored.
+    - shell: bash
+      run: rm -rf build/artifacts/CompiledWebArtifact/*/kotlin-ic-data
+
     # The restored build/ holds the npm lockfiles of the run that saved it. On CI pnpm refuses one that no longer
     # matches, so every job would fail once a klib's npm packages change.
     - shell: bash
