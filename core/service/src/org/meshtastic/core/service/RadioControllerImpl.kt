@@ -349,6 +349,7 @@ class RadioControllerImpl(
                 radioInterfaceService.disconnect()
                 var writtenAdmission: LinkAdmissionState? = null
                 var replacedAdmission: LinkAdmissionState? = null
+                val admissionBefore = radioInterfaceService.linkAdmission.value
                 try {
                     switchDevice(address)
                     val tentativeAdmission =
@@ -378,7 +379,22 @@ class RadioControllerImpl(
                         } else {
                             null
                         }
-                    withContext(NonCancellable) { rollbackDeviceSwitch(previousAddress, failure) }
+                    // A same-selection activation that fails before any admission was replaced has not moved the
+                    // active database: rollback would re-run the identical activation, and a fault persisting across
+                    // both attempts would take rollback's fail-closed path and erase a selection the user never
+                    // changed. Retain the selection and the non-admitted state; the closed link and the rerun gate
+                    // keep a later reselect or a restart retrying.
+                    if (replacedAdmission != null || previousAddress != address) {
+                        withContext(NonCancellable) { rollbackDeviceSwitch(previousAddress, failure) }
+                    } else if (admissionBefore.isReadyFor(address)) {
+                        // A Ready admission whose activation just failed marks a database that did not activate as
+                        // ready to admit a link. Close it through the compare-and-set so a stop or a replacement
+                        // owner that landed meanwhile is never overwritten.
+                        radioInterfaceService.transitionLinkAdmission(
+                            admissionBefore,
+                            LinkAdmissionState.Failed(address),
+                        )
+                    }
                     if (
                         ownedAdmission != null &&
                         ownedAdmission != LinkAdmissionState.Stopped &&

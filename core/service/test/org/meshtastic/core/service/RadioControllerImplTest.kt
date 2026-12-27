@@ -1145,6 +1145,102 @@ class RadioControllerImplTest {
     }
 
     @Test
+    fun persistentActivationFailureOnReselectRetainsSelectionAndStaysNonAdmitted() = runTest {
+        val controller =
+            createController(
+                scope = backgroundScope,
+                deviceAddress = "ble:A",
+                activeSession = null,
+                linkAdmissionAddress = null,
+            )
+        radioInterfaceService.failLinkAdmission("ble:A")
+        radioInterfaceService.setDeviceAddressResult = { it == "ble:A" }
+        databaseManager.onSwitchActiveDatabase = { throw IllegalStateException("activation failed") }
+
+        assertFailsWith<IllegalStateException> { controller.setDeviceAddress("ble:A") }
+        advanceUntilIdle()
+
+        // The rerun is the only activation attempt: rollback never re-runs the same database switch.
+        assertEquals(listOf<String?>("ble:A"), databaseManager.switchedAddresses)
+        // The selection survives in the preference stores and on the transport, and no link was opened.
+        assertEquals("ble:A", meshPrefs.deviceAddress.value)
+        assertTrue(meshPrefs.deviceAddressWrites.isEmpty())
+        assertEquals("ble:A", radioInterfaceService.getDeviceAddress())
+        assertTrue(radioInterfaceService.deviceAddressRequests.isEmpty())
+        assertEquals(LinkAdmissionState.Failed("ble:A"), radioInterfaceService.linkAdmission.value)
+        assertEquals(1, radioInterfaceService.disconnectCount)
+        assertEquals(0, radioInterfaceService.connectCount)
+        assertNull(radioInterfaceService.activeSession.value)
+
+        databaseManager.onSwitchActiveDatabase = {}
+        controller.setDeviceAddress("ble:A")
+        advanceUntilIdle()
+
+        assertEquals(LinkAdmissionState.Ready("ble:A"), radioInterfaceService.linkAdmission.value)
+        assertEquals("ble:A", databaseManager.readyAddress.value)
+    }
+
+    @Test
+    fun persistentActivationFailureWithRevokedReadinessRetainsSelectionAndStaysNonAdmitted() = runTest {
+        val controller =
+            createController(
+                scope = backgroundScope,
+                deviceAddress = "ble:A",
+                activeSession = null,
+                readyDatabaseAddress = null,
+            )
+        radioInterfaceService.setDeviceAddressResult = { it == "ble:A" }
+        databaseManager.onSwitchActiveDatabase = { throw IllegalStateException("activation failed") }
+
+        assertFailsWith<IllegalStateException> { controller.setDeviceAddress("ble:A") }
+        advanceUntilIdle()
+
+        assertEquals(listOf<String?>("ble:A"), databaseManager.switchedAddresses)
+        assertNull(databaseManager.readyAddress.value)
+        assertEquals(LinkAdmissionState.Failed("ble:A"), radioInterfaceService.linkAdmission.value)
+        assertEquals("ble:A", meshPrefs.deviceAddress.value)
+        assertTrue(meshPrefs.deviceAddressWrites.isEmpty())
+        assertEquals("ble:A", radioInterfaceService.getDeviceAddress())
+        assertTrue(radioInterfaceService.deviceAddressRequests.isEmpty())
+        assertEquals(0, radioInterfaceService.connectCount)
+        assertNull(radioInterfaceService.activeSession.value)
+
+        databaseManager.onSwitchActiveDatabase = {}
+        controller.setDeviceAddress("ble:A")
+        advanceUntilIdle()
+
+        assertEquals(LinkAdmissionState.Ready("ble:A"), radioInterfaceService.linkAdmission.value)
+        assertEquals("ble:A", databaseManager.readyAddress.value)
+    }
+
+    @Test
+    fun sameSelectionFailureDoesNotOverwriteAdmissionOwnedByAnotherOperation() = runTest {
+        val controller =
+            createController(
+                scope = backgroundScope,
+                deviceAddress = "ble:A",
+                activeSession = null,
+                readyDatabaseAddress = null,
+            )
+        radioInterfaceService.setDeviceAddressResult = { it == "ble:A" }
+        databaseManager.onSwitchActiveDatabase = {
+            radioInterfaceService.beginLinkAdmission("ble:A")
+            throw IllegalStateException("activation failed")
+        }
+
+        assertFailsWith<IllegalStateException> { controller.setDeviceAddress("ble:A") }
+        advanceUntilIdle()
+
+        assertEquals(LinkAdmissionState.Pending("ble:A"), radioInterfaceService.linkAdmission.value)
+        assertEquals("ble:A", meshPrefs.deviceAddress.value)
+        assertTrue(meshPrefs.deviceAddressWrites.isEmpty())
+        assertEquals("ble:A", radioInterfaceService.getDeviceAddress())
+        assertTrue(radioInterfaceService.deviceAddressRequests.isEmpty())
+        assertEquals(0, radioInterfaceService.connectCount)
+        assertNull(radioInterfaceService.activeSession.value)
+    }
+
+    @Test
     fun reselectingReadyRadioWithRevokedReadinessRerunsActivation() = runTest {
         val controller =
             createController(
