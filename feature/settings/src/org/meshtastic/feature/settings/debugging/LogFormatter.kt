@@ -58,13 +58,16 @@ private const val BARE_PIN = """(?<![A-Za-z0-9_])pin(?=\s*[:=]\s*\d)"""
 // - bytes rendered as text, `[text=..]` or `[size=N text=..…]`: okio does not escape `]` in the text, so the end of the
 //   value is ambiguous and everything to the end of the line is redacted
 // - a list of bytes renderings: `[[hex=..], [hex=..]]`
+// - a nested list the line's cut left unclosed: everything to the end of the line, so the cut cannot hand a
+//   later rendering's key material to the single-value fallback, which stops at the first comma or inner bracket
 // - one hex rendering: `[hex=..]`, `[size=N hex=..…]`, which cannot contain `]`
 // - a quoted value that ends the field
 // - anything else up to an unescaped `,` or `}`. Wire writes strings unquoted, with `, [ ] { } \` backslash-escaped and
 //   spaces kept, so a password with spaces is one value and the last field of a message keeps its closing brace.
 private const val FIELD_END = """(?=\s*(?:,|\}|$))"""
 private const val VALUE_SHAPES =
-    """\[\[?(?:size=\d+ )?text=.*|\[(?:\[[^\]]*\](?:,\s*)?)+\]|\[.*?\]$FIELD_END|"(?:[^"\\]|\\.)*"$FIELD_END|(?:[^,}\\]|\\.)+"""
+    """\[\[?(?:size=\d+ )?text=.*|\[(?:\[[^\]]*\](?:,\s*)?)+\]|\[\[.*|""" +
+        """\[.*?\]$FIELD_END|"(?:[^"\\]|\\.)*"$FIELD_END|(?:[^,}\\]|\\.)+"""
 
 private val REDACT_REGEX = Regex("""(${redactedKeys.joinToString("|")}|$BARE_PIN)\s*([:=])\s*($VALUE_SHAPES)""")
 
@@ -79,8 +82,19 @@ private val REDACT_REGEX = Regex("""(${redactedKeys.joinToString("|")}|$BARE_PIN
  * `[text=..]` is deliberately NOT matched here: that rendering only occurs for a valid-UTF-8 payload, i.e. message
  * content rather than key material, and its content is unbounded and unescaped so it cannot be delimited reliably. The
  * export warning discloses that message text is present.
+ *
+ * A rendering can also reach the sanitiser cut short of its closing bracket: the capture's writer can be killed
+ * mid-line (a timed-out or torn-down capture) and the logger's per-entry payload cap can truncate an entry whose hex
+ * field straddles it, leaving `…` and `]` unwritten. Such a fragment is recognised only through the end of its own line
+ * — an optional ellipsis followed by the bracket, or the end of the line itself — and is then suppressed to the line's
+ * end; a closed rendering still ends at its bracket and keeps any trailing text after it. A cut landing inside the
+ * ellipsis' own three UTF-8 bytes decodes, at the reader's replacement behaviour, to a single `�` at the fragment's
+ * end, so the line's end also accepts one replacement character directly after the hex digits; a replacement character
+ * anywhere else is ordinary malformed text and leaves the line alone. The sanitiser splits the text into lines first,
+ * so a match can never cross a line boundary, and a `hex=` prefix followed by non-hex characters is not a rendering and
+ * is left alone.
  */
-private val PAYLOAD_HEX_REGEX = Regex("""(payload)\s*([:=])\s*\[(?:size=\d+ )?hex=[0-9a-fA-F]*…?]""")
+private val PAYLOAD_HEX_REGEX = Regex("""(payload)\s*([:=])\s*\[(?:size=\d+ )?hex=[0-9a-fA-F]*(?:…?(?:\]|$)|�$)""")
 
 /** Builds a collision-free export file name, e.g. `meshtastic_logcat_20260701_143312.txt`. */
 internal fun timestampedExportName(prefix: String): String {
