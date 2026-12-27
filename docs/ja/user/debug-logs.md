@@ -35,10 +35,10 @@ issue を作成する場合は、ログをエクスポートし（[エクスポ�
 
 - 「**検索**」：「**ログ内で検索…**」に入力すると一致した箇所が強調表示され、矢印でその間を移動できます。
 - 「**フィルタ**」：独自のテキストのフィルタを追加するか、「**プリセットフィルタ**」から選びます。自分のノード ID、ブロードキャストアドレス `!ffffffff`、`decoded`、今日の日付、各ポート名があります。一致のトグルで、いずれかのフィルタに一致するか、すべてに一致するかを切り替えます。
-- **Settings** — the gear icon shows **MeshLog retention period**: from one hour to a year, **Never delete logs**, or **Off**, which deletes the stored packets of every radio, after you confirm, and saves no new ones. Choosing a period again turns the log back on. Node charts, position tracks and traceroutes are built from this log.
-- 「**ログをクリア**」：削除のアイコンで、確認のうえ、保存されているすべてのパケットを削除します。
+- **Settings** — the gear icon shows **Packet log**: from one hour to a year, **Keep forever**, or **Don't store**, which deletes the stored packets of every radio, after you confirm, and saves no new ones. Choosing a period again turns the log back on. Node charts, position tracks and traceroutes are built from this log.
+- **Clear Logs** — the delete icon removes the stored packets of every radio, after you confirm. New packets are still saved.
 
-In the Android and desktop apps, each radio has its own packet log. **Off** clears them all. A shorter period applies to the radio you are using at once, and to another radio's log within about an hour of switching to it.
+In the Android and desktop apps, each radio has its own packet log. **Clear Logs** and **Don't store** clear them all. A shorter period applies to the radio you are using at once, and to another radio's log within about an hour of switching to it.
 
 ## アプリログを表示する
 

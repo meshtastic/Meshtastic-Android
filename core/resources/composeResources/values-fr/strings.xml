@@ -737,7 +737,6 @@
     <string name="lockdown_submit">Envoyer</string>
     <string name="locked">Verrouillé</string>
     <!-- LOG -->
-    <string name="log_retention_days">Durée de rétention des journaux</string>
     <plurals name="log_retention_days_quantity">
         <item quantity="one">%1$d jour</item>
         <item quantity="other">%1$d jours</item>
@@ -746,8 +745,6 @@
         <item quantity="one">%1$d heure</item>
         <item quantity="other">%1$d heures</item>
     </plurals>
-    <string name="log_retention_never">Ne jamais effacer les journaux</string>
-    <string name="log_retention_off">Éteint</string>
     <string name="logs">Journaux</string>
     <string name="long_name">Nom long</string>
     <string name="longitude">Longitude</string>

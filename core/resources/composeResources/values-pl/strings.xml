@@ -342,8 +342,6 @@
         <item quantity="many">%1$d godzin</item>
         <item quantity="other">%1$d godzin</item>
     </plurals>
-    <string name="log_retention_never">Nigdy nie usuwaj logów</string>
-    <string name="log_retention_off">Wyłączony</string>
     <string name="logs">Rejestry zdarzeń (logs)</string>
     <string name="long_name">Długa nazwa</string>
     <!-- LORA -->

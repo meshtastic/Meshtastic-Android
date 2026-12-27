@@ -443,7 +443,6 @@
     <!-- LOCKDOWN -->
     <string name="locked">Blocat</string>
     <!-- LOG -->
-    <string name="log_retention_days">Perioadă de retenție MeshLog</string>
     <plurals name="log_retention_days_quantity">
         <item quantity="one">%1$d zi</item>
         <item quantity="few">%1$d zile</item>
@@ -454,7 +453,6 @@
         <item quantity="few">%1$d ore</item>
         <item quantity="other">%1$d de ore</item>
     </plurals>
-    <string name="log_retention_never">Nu șterge niciodată jurnalele</string>
     <string name="logs">Jurnale</string>
     <string name="long_name">Nume lung</string>
     <string name="longitude">Longitudine</string>

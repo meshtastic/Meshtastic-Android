@@ -1222,15 +1222,12 @@
     <string name="lockdown_submit">送信</string>
     <string name="locked">ロック済み</string>
     <!-- LOG -->
-    <string name="log_retention_days">MeshLog の保持期間</string>
     <plurals name="log_retention_days_quantity">
         <item quantity="other">%1$d 日</item>
     </plurals>
     <plurals name="log_retention_hours">
         <item quantity="other">%1$d 時間</item>
     </plurals>
-    <string name="log_retention_never">ログを削除しない</string>
-    <string name="log_retention_off">オフ</string>
     <string name="logs">ログ</string>
     <string name="long_name">正式名称</string>
     <string name="longitude">経度</string>

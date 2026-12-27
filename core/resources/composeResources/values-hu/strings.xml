@@ -323,7 +323,6 @@
     <string name="lockdown_submit">Mentés</string>
     <string name="locked">Zárolt</string>
     <!-- LOG -->
-    <string name="log_retention_days">MeshLog megőrzési idő</string>
     <plurals name="log_retention_days_quantity">
         <item quantity="one">%1$d nap</item>
         <item quantity="other">%1$d nap</item>
@@ -332,7 +331,6 @@
         <item quantity="one">%1$d óra</item>
         <item quantity="other">%1$d óra</item>
     </plurals>
-    <string name="log_retention_never">Soha ne töröld a naplókat</string>
     <string name="logs">Naplók</string>
     <string name="long_name">Hosszú név</string>
     <string name="longitude">Hosszúság</string>

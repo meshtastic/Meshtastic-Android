@@ -562,8 +562,6 @@
         <item quantity="one">%1$d timme</item>
         <item quantity="other">%1$d timmar</item>
     </plurals>
-    <string name="log_retention_never">Radera aldrig loggar</string>
-    <string name="log_retention_off">Av</string>
     <string name="logs">Loggar</string>
     <string name="long_name">Långt namn</string>
     <string name="longitude">Longitud</string>
