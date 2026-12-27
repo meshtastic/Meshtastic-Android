@@ -118,6 +118,7 @@ Most modules have their own README with details on their responsibilities, API s
 | [core/common](core/common/README.md) | Common utilities |
 | [core/di](core/di/README.md) | Injectable `CoroutineDispatchers` and its Metro binding |
 | [core/testing](core/testing/README.md) | Shared test fakes & utilities |
+| [core/im4](core/im4/README.md) | im4 image decoder |
 | [core/konsist](core/konsist/README.md) | Konsist architecture-rule tests (KMP boundary guards) |
 | [core/nfc](core/nfc/README.md) | NFC support |
 | [core/prefs](core/prefs/README.md) | Type-safe preferences over multiplatform DataStore |

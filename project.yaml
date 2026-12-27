@@ -13,6 +13,7 @@ modules:
   - core/datastore
   - core/di
   - core/domain
+  - core/im4
   - core/konsist
   - core/model
   - core/navigation
