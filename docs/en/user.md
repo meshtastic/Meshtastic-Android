@@ -17,7 +17,7 @@ Documentation for using the Meshtastic Android, Desktop and web app.
 Keep the last 5–8 entries and archive older ones by removing them.
 -->
 
-**December 2026** — [Debug Logs](user/debug-logs) — With the packet log turned off, packets another radio stored earlier are deleted once you use that radio again.
+**December 2026** — [Debug Logs](user/debug-logs) — With the packet log turned off, packets another radio stored earlier are deleted once you use that radio again. **Off** in the retention list replaces the **Store mesh logs** switch.
 
 **December 2026** — [Node Metrics](user/node-metrics) — Charts leave a gap where a node went quiet and shade severity bands, gas resistance is in kΩ, and every metrics screen exports all the readings it charts.
 

@@ -1,0 +1,236 @@
+/*
+ * Copyright (c) 2026 Meshtastic LLC
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+package org.meshtastic.core.data.repository
+
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.room3.Room
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import okio.ByteString.Companion.encodeUtf8
+import okio.FileSystem
+import okio.Path
+import org.meshtastic.core.data.datasource.FakeNodeInfoReadDataSource
+import org.meshtastic.core.database.DatabaseManager
+import org.meshtastic.core.database.MeshtasticDatabase
+import org.meshtastic.core.database.MeshtasticDatabase.Companion.configureCommon
+import org.meshtastic.core.database.MeshtasticDatabaseConstructor
+import org.meshtastic.core.database.buildDbName
+import org.meshtastic.core.database.di.DatabaseDataStore
+import org.meshtastic.core.database.di.asDatabaseDataStore
+import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.core.model.MeshLog
+import org.meshtastic.core.repository.PacketCapture
+import org.meshtastic.core.repository.ReceiveSession
+import org.meshtastic.core.service.MeshLogCleanup
+import org.meshtastic.core.testing.prefs.FakeMeshLogPrefs
+import org.meshtastic.proto.Data
+import org.meshtastic.proto.FromRadio
+import org.meshtastic.proto.MeshPacket
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.uuid.Uuid
+
+class ClearEveryRadioLogTest {
+    private val testDispatcher = UnconfinedTestDispatcher()
+    private val dispatchers = CoroutineDispatchers(testDispatcher, testDispatcher, testDispatcher)
+    private val dir = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "clearEveryRadio-${Uuid.random()}"
+    private val storeScope = CoroutineScope(SupervisorJob() + testDispatcher)
+    private val preferences =
+        PreferenceDataStoreFactory.createWithPath(scope = storeScope) { dir / "test.preferences_pb" }
+
+    private val logPrefs = FakeMeshLogPrefs()
+
+    @AfterTest
+    fun tearDown() = runTest(testDispatcher) {
+        storeScope.coroutineContext[Job]?.cancelAndJoin()
+        FileSystem.SYSTEM.deleteRecursively(dir)
+    }
+
+    @Test
+    fun `clearing every radio empties closed databases and keeps their nodes and messages`() = runTest(testDispatcher) {
+        storeThreeRadios()
+        val lastUsed = radioFiles().map { longPreferencesKey("db_last_used:" + it.name.removeSuffix(".db")) }
+        preferences.edit { prefs -> lastUsed.forEach { prefs[it] = 1L } }
+
+        withRadioC { repositoryOf(it).deleteAllOfEveryRadio() }
+
+        val after = preferences.data.first()
+        assertEquals(2, lastUsed.count { after[it] == 1L }, "clearing a closed database is not a use of it")
+        assertEquals(List(3) { logTables.map { 0L } }, radioFiles().map { it.count(logTables) })
+        assertEquals(List(3) { keep.map { 1L } }, radioFiles().map { it.count(keep) })
+    }
+
+    @Test
+    fun `a clear the app died in is finished by the next cleanup`() = runTest(testDispatcher) {
+        storeThreeRadios()
+        logPrefs.setLoggingEnabled(false)
+
+        withRadioC(failure = CancellationException("the app died")) {
+            assertFailsWith<CancellationException> { repositoryOf(it).deleteAllOfEveryRadio() }
+        }
+        assertNextCleanupClearsWhatIsLeft()
+    }
+
+    @Test
+    fun `a clear that could not open a database is finished by the next cleanup`() = runTest(testDispatcher) {
+        storeThreeRadios()
+        logPrefs.setLoggingEnabled(false)
+
+        withRadioC(failure = IllegalStateException("cannot open")) { repositoryOf(it).deleteAllOfEveryRadio() }
+        assertNextCleanupClearsWhatIsLeft()
+    }
+
+    private suspend fun assertNextCleanupClearsWhatIsLeft() {
+        assertEquals(1, radioFiles().count { it.count(logTables) == logTables.map { 1L } }, "logs left")
+        assertTrue(logPrefs.awaitCleanupPolicy().isClearUnfinished)
+
+        withRadioC { MeshLogCleanup(repositoryOf(it), logPrefs).runOnce() }
+
+        assertEquals(List(3) { logTables.map { 0L } }, radioFiles().map { it.count(logTables) })
+        assertFalse(logPrefs.awaitCleanupPolicy().isClearUnfinished)
+    }
+
+    private suspend fun storeThreeRadios() {
+        FileSystem.SYSTEM.createDirectories(dir)
+        val manager = FileManager(preferences.asDatabaseDataStore(), dispatchers, dir)
+        listOf("radioA", "radioB", "radioC").forEach { address ->
+            manager.switchActiveDatabase(address)
+            repositoryOf(manager).insertPacket(LOG, PacketCapture.Received(SESSION, sequence = 1, rxTime = null))
+        }
+        manager.close()
+        radioFiles().forEach { file -> file.use { keep.forEach { insertRow(it) } } }
+        assertEquals(List(3) { logTables.map { 1L } }, radioFiles().map { it.count(logTables) })
+    }
+
+    /** Runs [block] in a new app start connected to radioC. Opening the last other radio throws [failure]. */
+    private suspend fun withRadioC(failure: Exception? = null, block: suspend (DatabaseManager) -> Unit) {
+        val manager = FileManager(preferences.asDatabaseDataStore(), dispatchers, dir)
+        manager.switchActiveDatabase("radioC")
+        val current = buildDbName("radioC")
+        if (failure != null) {
+            manager.refused = radioFiles().map { it.name.removeSuffix(".db") }.last { it != current } to failure
+        }
+        block(manager)
+        assertEquals("radioC", manager.currentAddress.value)
+        manager.close()
+    }
+
+    private fun repositoryOf(manager: DatabaseManager) = MeshLogRepositoryImpl(
+        manager,
+        dispatchers,
+        logPrefs,
+        FakeNodeInfoReadDataSource(),
+    )
+
+    private fun radioFiles() = FileSystem.SYSTEM.list(dir).filter { it.name.endsWith(".db") && "default" !in it.name }
+
+    private fun <T> Path.use(block: SQLiteConnection.() -> T): T {
+        val connection = BundledSQLiteDriver().open(toString())
+        return try {
+            connection.block()
+        } finally {
+            connection.close()
+        }
+    }
+
+    private fun Path.count(tables: List<String>): List<Long> = use {
+        tables.map { table ->
+            prepare("SELECT count(*) FROM $table").use {
+                it.step()
+                it.getLong(0)
+            }
+        }
+    }
+
+    /** Fills every column of one new row, whatever the schema version calls them. */
+    private fun SQLiteConnection.insertRow(table: String) {
+        val columns = buildList {
+            prepare("PRAGMA table_info($table)").use { while (it.step()) add("`${it.getText(1)}`") }
+        }
+        prepare("INSERT INTO $table (${columns.joinToString()}) VALUES (${columns.joinToString { "1" }})").use {
+            it.step()
+        }
+    }
+
+    private class FileManager(
+        datastore: DatabaseDataStore,
+        private val dispatchers: CoroutineDispatchers,
+        private val dir: Path,
+    ) : DatabaseManager(datastore, dispatchers) {
+        override fun databaseDirectory(): Path = dir
+
+        override fun databaseFileFor(dbName: String): Path = dir / "$dbName.db"
+
+        override fun applyPendingRestore(dbName: String) = Unit
+
+        /** Virtual time runs ahead of Room's own threads. */
+        override val withDbTimeoutMillis: Long = 0
+
+        override fun createPoolLane(): CoroutineDispatcher = dispatchers.io
+
+        override fun schedulePostSwitchMaintenance(dbName: String, db: MeshtasticDatabase) = Unit
+
+        var refused: Pair<String, Exception>? = null
+
+        override fun buildDatabase(dbName: String): MeshtasticDatabase {
+            refused?.let { (name, failure) -> if (name == dbName) throw failure }
+            return Room.databaseBuilder<MeshtasticDatabase>(databaseFileFor(dbName).toString()) {
+                MeshtasticDatabaseConstructor.initialize()
+            }
+                .configureCommon()
+                .setDriver(BundledSQLiteDriver())
+                .build()
+        }
+    }
+
+    private companion object {
+        val logTables = listOf("log", "mesh_packet", "packet_reception", "rx_session")
+        val keep = listOf("nodes", "packet")
+        val SESSION = ReceiveSession(1, null, 1, "2.8.0", "test")
+        val LOG =
+            MeshPacket.Builder()
+                .also { it.id = 5 }
+                .also { it.decoded = Data.Builder().also { data -> data.payload = "hi".encodeUtf8() }.build() }
+                .build()
+                .let { packet ->
+                    MeshLog(
+                        "one",
+                        "Packet",
+                        1_800_000_000_000,
+                        "",
+                        7,
+                        1,
+                        FromRadio.Builder().also { it.packet = packet }.build(),
+                    )
+                }
+    }
+}

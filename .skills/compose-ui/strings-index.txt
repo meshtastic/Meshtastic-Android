@@ -405,8 +405,6 @@ debug_panel
 debug_search_clear
 debug_search_next
 debug_search_prev
-debug_store_logs_summary
-debug_store_logs_title
 debug_tab_app_logs
 debug_tab_mirror
 debug_tab_packets
@@ -1238,6 +1236,8 @@ log_retention_days_quantity
 log_retention_days_summary
 log_retention_hours
 log_retention_never
+log_retention_off
+log_retention_off_confirm
 logs
 long_name
 longitude

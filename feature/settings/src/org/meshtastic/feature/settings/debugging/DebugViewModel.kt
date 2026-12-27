@@ -56,6 +56,8 @@ import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.debug_clear
 import org.meshtastic.core.resources.debug_clear_logs_confirm
+import org.meshtastic.core.resources.log_retention_days
+import org.meshtastic.core.resources.log_retention_off_confirm
 import org.meshtastic.core.ui.util.AlertManager
 import org.meshtastic.core.ui.viewmodel.safeLaunch
 import org.meshtastic.core.ui.viewmodel.stateInWhileSubscribed
@@ -283,14 +285,24 @@ class DebugViewModel(
         filterManager.updateFilteredLogs(logs)
     }
 
+    /** Keeps logs for [days], turning logging back on when it was off. */
     fun setRetentionDays(days: Int) {
         setMeshLogSettingsUseCase.setRetentionDays(days)
         _retentionDays.value = days.coerceIn(MeshLogPrefs.MIN_RETENTION_DAYS, MeshLogPrefs.MAX_RETENTION_DAYS)
+        _loggingEnabled.value = true
     }
 
-    fun setLoggingEnabled(enabled: Boolean) {
-        setMeshLogSettingsUseCase.setLoggingEnabled(enabled)
-        _loggingEnabled.value = enabled
+    /** Asks before turning logging off, because that deletes the stored log. */
+    fun requestLoggingOff() {
+        if (!_loggingEnabled.value) return
+        alertManager.showAlert(
+            titleRes = Res.string.log_retention_days,
+            messageRes = Res.string.log_retention_off_confirm,
+            onConfirm = {
+                setMeshLogSettingsUseCase.turnLoggingOff()
+                _loggingEnabled.value = false
+            },
+        )
     }
 
     /** Every stored log, newest first, read and rendered a page at a time so the export never holds them all. */

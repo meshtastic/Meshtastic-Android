@@ -43,34 +43,25 @@ open class SetMeshLogSettingsUseCase(
     private val applicationScope: ApplicationCoroutineScope,
 ) {
     /**
-     * Sets the retention period for mesh logs and prunes to it in the background.
+     * Sets the retention period for mesh logs, turns logging on, and prunes to the period in the background.
      *
      * @param days The number of days to retain logs.
      */
     fun setRetentionDays(days: Int) {
         val clamped = days.coerceIn(MeshLogPrefs.MIN_RETENTION_DAYS, MeshLogPrefs.MAX_RETENTION_DAYS)
         meshLogPrefs.setRetentionDays(clamped)
+        meshLogPrefs.setLoggingEnabled(true)
         launchDeletion("prune to the new retention") { meshLogRepository.deleteLogsOlderThan(clamped) }
     }
 
-    /**
-     * Enables or disables mesh logging, clearing or pruning the stored logs in the background.
-     *
-     * @param enabled True to enable logging, false to disable.
-     */
-    fun setLoggingEnabled(enabled: Boolean) {
-        meshLogPrefs.setLoggingEnabled(enabled)
-        if (!enabled) {
-            launchDeletion("clear the disabled log") {
-                // The setter returns before the preference changes; a packet logged in between would outlive the clear.
-                withTimeoutOrNull(PREFERENCE_WRITE_TIMEOUT) { meshLogPrefs.loggingEnabled.first { !it } }
-                    ?: Logger.w { "Clearing the mesh log before its preference reads disabled" }
-                meshLogRepository.deleteAll()
-            }
-        } else {
-            launchDeletion("prune to retention") {
-                meshLogRepository.deleteLogsOlderThan(meshLogPrefs.retentionDays.value)
-            }
+    /** Turns mesh logging off and clears the stored logs of every radio in the background. */
+    fun turnLoggingOff() {
+        meshLogPrefs.setLoggingEnabled(false)
+        launchDeletion("clear the disabled log") {
+            // The setter returns before the preference changes; a packet logged in between would outlive the clear.
+            withTimeoutOrNull(PREFERENCE_WRITE_TIMEOUT) { meshLogPrefs.loggingEnabled.first { !it } }
+                ?: Logger.w { "Clearing the mesh log before its preference reads disabled" }
+            meshLogRepository.deleteAllOfEveryRadio()
         }
     }
 

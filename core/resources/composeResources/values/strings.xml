@@ -430,7 +430,7 @@
     <string name="debug">Debug</string>
     <string name="debug_active_filters">Active filters</string>
     <string name="debug_clear">Clear Logs</string>
-    <string name="debug_clear_logs_confirm">This will remove all log packets and database entries from your device - It is a full reset, and is permanent.</string>
+    <string name="debug_clear_logs_confirm">This permanently deletes the packet log stored for this radio. Node charts, position tracks and traceroutes are built from it.</string>
     <string name="debug_decoded_payload">Decoded Payload:</string>
     <string name="debug_default_search">Search in logs…</string>
     <string name="debug_export_failed">Failed to write log file: %1$s</string>
@@ -450,8 +450,6 @@
     <string name="debug_search_clear">Clear search</string>
     <string name="debug_search_next">Next match</string>
     <string name="debug_search_prev">Previous match</string>
-    <string name="debug_store_logs_summary">Disable to skip writing mesh logs to disk</string>
-    <string name="debug_store_logs_title">Store mesh logs</string>
     <string name="debug_tab_app_logs">App logs</string>
     <string name="debug_tab_mirror">Mirror</string>
     <string name="debug_tab_packets">Packets</string>
@@ -1298,12 +1296,14 @@
         <item quantity="one">%1$d day</item>
         <item quantity="other">%1$d days</item>
     </plurals>
-    <string name="log_retention_days_summary">Choose how long to keep logs. Select Never to keep all logs.</string>
+    <string name="log_retention_days_summary">Choose how long to keep logs. Select Never to keep all logs, or Off to store none.</string>
     <plurals name="log_retention_hours">
         <item quantity="one">%1$d hour</item>
         <item quantity="other">%1$d hours</item>
     </plurals>
     <string name="log_retention_never">Never delete logs</string>
+    <string name="log_retention_off">Off</string>
+    <string name="log_retention_off_confirm">This permanently deletes the stored packet logs of all your radios and stops saving new packets. Node charts, position tracks and traceroutes are built from these logs.</string>
     <string name="logs">Logs</string>
     <string name="long_name">Long Name</string>
     <string name="longitude">Longitude</string>

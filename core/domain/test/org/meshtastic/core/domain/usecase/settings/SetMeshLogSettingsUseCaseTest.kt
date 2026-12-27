@@ -129,24 +129,8 @@ class SetMeshLogSettingsUseCaseTest {
     }
 
     @Test
-    fun `setLoggingEnabled true trims to the one hour sentinel`() = runTest {
-        val now = nowMillis
-        meshLogPrefs.setRetentionDays(MeshLogRetention.ONE_HOUR)
-        meshLogRepository.setLogs(
-            listOf(
-                MeshLog("recent", "TEXT", now - 30.minutes.inWholeMilliseconds, ""),
-                MeshLog("stale", "TEXT", now - 2.hours.inWholeMilliseconds, ""),
-            ),
-        )
-
-        useCase.setLoggingEnabled(true)
-
-        assertEquals(listOf("recent"), meshLogRepository.currentLogs.map { it.uuid })
-    }
-
-    @Test
-    fun `setLoggingEnabled false deletes all logs`() = runTest {
-        useCase.setLoggingEnabled(false)
+    fun `turnLoggingOff deletes all logs`() = runTest {
+        useCase.turnLoggingOff()
         assertEquals(false, meshLogPrefs.loggingEnabled.value)
         assertEquals(true, meshLogRepository.deleteAllCalled)
     }
@@ -167,20 +151,12 @@ class SetMeshLogSettingsUseCaseTest {
                 FakeApplicationCoroutineScope(StandardTestDispatcher(testScheduler)),
             )
 
-        slowPrefsUseCase.setLoggingEnabled(false)
+        slowPrefsUseCase.turnLoggingOff()
         runCurrent()
         meshLogRepository.insert(MeshLog("late", "Packet", nowMillis, ""))
         storedEnabled.value = false
         runCurrent()
 
         assertEquals(emptyList(), meshLogRepository.currentLogs.map { it.uuid })
-    }
-
-    @Test
-    fun `setLoggingEnabled true deletes logs older than retention`() = runTest {
-        meshLogPrefs.setRetentionDays(15)
-        useCase.setLoggingEnabled(true)
-        assertEquals(true, meshLogPrefs.loggingEnabled.value)
-        assertEquals(15, meshLogRepository.lastDeletedOlderThan)
     }
 }

@@ -42,8 +42,11 @@ class MeshLogCleanup(private val meshLogRepository: MeshLogRepository, private v
     suspend fun runOnce() {
         val policy = meshLogPrefs.awaitCleanupPolicy()
         val retentionWindow = MeshLogRetention.windowOrNull(policy.retentionDays)
-        if (!policy.loggingEnabled) {
-            // Another radio's log can still hold rows: turning logging off cleared only the one open then.
+        if (!policy.loggingEnabled && policy.isClearUnfinished) {
+            meshLogRepository.deleteAllOfEveryRadio()
+        } else if (!policy.loggingEnabled) {
+            // Another radio's log can still hold rows: older versions cleared only the one open when logging was turned
+            // off.
             meshLogRepository.deleteAll()
         } else if (retentionWindow == null) {
             logger.i { "Skipping cleanup because retention is set to never delete" }
