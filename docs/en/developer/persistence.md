@@ -69,7 +69,7 @@ The primary structured data store:
 
 > ℹ️ **Note:** Waypoints are stored within the `Packet` entity (the `port_num` field distinguishes packet types), alongside a `channel` index recording which channel each packet used. Telemetry isn't a `Packet`: `MeshLogRepository.getTelemetryFrom` reads it from `MeshLog`. Channel *configuration* (names and LoRa settings) lives separately, in `ChannelSetEntity`.
 
-Each radio's database holds its own log. `MeshLogCleanup` runs hourly on the open one: it applies retention, or clears the log when logging is off. Turning logging off and Clear Logs also clear the closed databases, opening them one at a time without selecting them. When logging is turned off, a clear that did not reach every database is stored as unfinished, and `MeshLogCleanup` repeats it until it does.
+Each radio's database holds its own log. `MeshLogCleanup` runs hourly on the open one: it applies retention, or clears the log when logging is off. Turning logging off and Clear Logs also clear the closed databases, opening them one at a time without selecting them. Both first store the time they clear up to. It stays until every database is cleared, and until then `MeshLogCleanup` deletes what was logged up to that time from every database, whatever the retention setting, and keeps newer packets.
 
 ## DataStore Preferences
 

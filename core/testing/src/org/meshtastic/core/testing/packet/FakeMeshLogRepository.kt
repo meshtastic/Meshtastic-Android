@@ -130,6 +130,10 @@ class FakeMeshLogRepository :
         deleteAllOfEveryRadioCalled = true
     }
 
+    override suspend fun finishClear(upTo: Long) {
+        logsFlow.value = logsFlow.value.filter { it.received_date > upTo }
+    }
+
     override suspend fun deleteLog(uuid: String) {
         logsFlow.value = logsFlow.value.filter { it.uuid != uuid }
     }

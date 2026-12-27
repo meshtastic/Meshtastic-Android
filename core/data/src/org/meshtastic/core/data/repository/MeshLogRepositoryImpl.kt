@@ -292,11 +292,35 @@ open class MeshLogRepositoryImpl(
     }
 
     override suspend fun deleteAllOfEveryRadio() {
+        val upTo = meshLogPrefs.awaitCleanupPolicy().unfinishedClearUpTo
+        clearEveryRadio(upTo, clearOpen = { deleteAll() }, clearOther = { it.meshLogDao().deleteAll() })
+    }
+
+    /** Deletes in batches, so a log too large for one pass still shrinks with each. */
+    override suspend fun finishClear(upTo: Long) = withContext(dispatchers.io) {
+        val cutoffTime = upTo + 1
+        clearEveryRadio(
+            upTo,
+            clearOpen = { deleteOlderThanRepairingIndices(cutoffTime) },
+            clearOther = { db ->
+                do {
+                    val deleted = db.meshLogDao().deleteOlderThan(cutoffTime, RETENTION_DELETE_BATCH_SIZE)
+                    yield()
+                } while (deleted == RETENTION_DELETE_BATCH_SIZE)
+            },
+        )
+    }
+
+    private suspend fun clearEveryRadio(
+        upTo: Long?,
+        clearOpen: suspend () -> Unit,
+        clearOther: suspend (MeshtasticDatabase) -> Unit,
+    ) {
         val open = dbManager.currentDb.value
-        deleteAll()
-        val reachedOthers = dbManager.withEachOtherDb { it.meshLogDao().deleteAll() }
+        clearOpen()
+        val reachedOthers = dbManager.withEachOtherDb(clearOther)
         // A radio selected meanwhile is in neither step.
-        if (reachedOthers && dbManager.currentDb.value === open) meshLogPrefs.setClearFinished()
+        if (upTo != null && reachedOthers && dbManager.currentDb.value === open) meshLogPrefs.setClearFinished(upTo)
     }
 
     /** Deletes a specific log entry by its [uuid]. */
@@ -385,7 +409,10 @@ open class MeshLogRepositoryImpl(
      */
     override suspend fun deleteLogsOlderThan(retentionDays: Int) = withContext(dispatchers.io) {
         val window = MeshLogRetention.windowOrNull(retentionDays) ?: return@withContext
-        val cutoffTime = nowMillis - window.inWholeMilliseconds
+        deleteOlderThanRepairingIndices(nowMillis - window.inWholeMilliseconds)
+    }
+
+    private suspend fun deleteOlderThanRepairingIndices(cutoffTime: Long) {
         try {
             deleteOlderThan(cutoffTime)
         } catch (e: SQLiteException) {

@@ -21,12 +21,18 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import okio.FileSystem
+import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.prefs.di.asMeshLogDataStore
+import org.meshtastic.core.prefs.store.PrefsStore
 import org.meshtastic.core.prefs.store.asPrefsStore
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.hours
 import kotlin.uuid.Uuid
 
 class MeshLogPrefsTest {
@@ -40,26 +46,48 @@ class MeshLogPrefsTest {
         FileSystem.SYSTEM.deleteRecursively(tmpDir)
     }
 
+    private fun withPrefs(block: suspend (PrefsStore, MeshLogPrefsImpl) -> Unit) = testScope.runTest {
+        FileSystem.SYSTEM.createDirectories(tmpDir)
+        val store =
+            PreferenceDataStoreFactory.createWithPath(scope = testScope.backgroundScope) {
+                tmpDir / "test.preferences_pb"
+            }
+                .asPrefsStore()
+        block(store, MeshLogPrefsImpl(store.asMeshLogDataStore(), dispatchers))
+    }
+
+    private suspend fun MeshLogPrefsImpl.unfinishedClear() = awaitCleanupPolicy().unfinishedClearUpTo
+
     @Test
-    fun `turning logging off stores an unfinished clear until it finishes or logging is on again`() =
-        testScope.runTest {
-            FileSystem.SYSTEM.createDirectories(tmpDir)
-            val store =
-                PreferenceDataStoreFactory.createWithPath(scope = testScope.backgroundScope) {
-                    tmpDir / "test.preferences_pb"
-                }
-            val prefs = MeshLogPrefsImpl(store.asPrefsStore().asMeshLogDataStore(), dispatchers)
-            suspend fun isUnfinished() = prefs.awaitCleanupPolicy().isClearUnfinished
-            val seen = mutableListOf(isUnfinished())
+    fun `finishing a clear leaves the one requested after it unfinished even with the clock set back`() =
+        withPrefs { store, prefs ->
+            val fromFastClock = nowMillis + 1.hours.inWholeMilliseconds
+            store.edit { it[MeshLogPrefsImpl.KEY_CLEAR_UP_TO_PREF] = fromFastClock }
 
             prefs.setLoggingEnabled(false)
-            seen += isUnfinished()
-            prefs.setClearFinished()
-            seen += isUnfinished()
-            prefs.setLoggingEnabled(false)
+            prefs.setClearFinished(fromFastClock)
+            val newer = assertNotNull(prefs.unfinishedClear())
+            assertTrue(newer > fromFastClock, "the later request reaches everything the earlier one did")
+            prefs.setClearFinished(newer)
+
+            assertNull(prefs.unfinishedClear())
+        }
+
+    @Test
+    fun `a clear a pre-release left unfinished stays unfinished when logging is turned on`() =
+        withPrefs { store, prefs ->
+            store.edit {
+                it[MeshLogPrefsImpl.KEY_LOGGING_ENABLED_PREF] = false
+                it[MeshLogPrefsImpl.KEY_CLEAR_UNFINISHED_PREF] = true
+            }
+            assertNotNull(prefs.unfinishedClear())
+
             prefs.setLoggingEnabled(true)
-            seen += isUnfinished()
+            val upTo = assertNotNull(prefs.unfinishedClear())
+            while (nowMillis <= upTo) Unit
+            assertEquals(upTo, prefs.unfinishedClear(), "packets logged from now on are not part of that clear")
+            prefs.setClearFinished(upTo)
 
-            assertEquals(listOf(false, true, false, false), seen)
+            assertNull(prefs.unfinishedClear())
         }
 }
