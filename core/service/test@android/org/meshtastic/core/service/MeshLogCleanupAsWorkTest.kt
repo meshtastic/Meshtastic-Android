@@ -38,10 +38,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class MeshLogCleanupAsWorkTest {
     @Test
-    fun `persisted disabled policy never deletes after a delayed cold load`() = runTest {
+    fun `persisted disabled policy clears the log only once it is loaded`() = runTest {
         val harness = createHarness(loggingEnabled = false, retentionDays = 7, StandardTestDispatcher(testScheduler))
         runCurrent()
         val reactiveCollectors = harness.dataStore.collectionCount
@@ -50,6 +51,7 @@ class MeshLogCleanupAsWorkTest {
         runCurrent()
 
         assertNull(harness.repository.lastDeletedOlderThan, "synthetic defaults must not drive cleanup")
+        assertFalse(harness.repository.deleteAllCalled, "synthetic defaults must not drive cleanup")
         assertFalse(result.isCompleted)
         assertEquals(reactiveCollectors + 1, harness.dataStore.collectionCount)
 
@@ -57,7 +59,7 @@ class MeshLogCleanupAsWorkTest {
         runCurrent()
 
         assertEquals(WorkOutcome.Success, result.await())
-        assertNull(harness.repository.lastDeletedOlderThan)
+        assertTrue(harness.repository.deleteAllCalled)
     }
 
     @Test
