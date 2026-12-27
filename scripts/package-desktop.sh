@@ -227,12 +227,37 @@ build_dmg() {
   echo "packaged $out/$(basename "$dmg")"
 }
 
+# jpackage names each dependency after the package holding the library on the build host, sees no library packed in the
+# jar, and writes no Recommends, so finish its control file here.
+finish_deb() {
+  local deb=$1 dir=$work/deb control dep needed=(libfontconfig1 libgcc-s1 libgl1 'libstdc++6')
+  rm -rf "$dir"
+  dpkg-deb -R "$deb" "$dir"
+  control=$dir/DEBIAN/control
+  # Debian 12 and Raspberry Pi OS have only the names without t64, which the t64 packages also provide.
+  sed -i -E '/^(Pre-Depends|Depends|Recommends):/ s/(lib[a-z0-9.+-]*)t64([^a-z0-9.+-]|$)/\1\2/g' "$control"
+  # What Skiko and Filament link from inside the jar; only the arm64 Skiko links EGL.
+  if grep -q '^Architecture: arm64$' "$control"; then needed+=(libegl1); fi
+  for dep in "${needed[@]}"; do
+    grep -qxF "$dep" <(sed -n 's/^Depends: //p' "$control" | tr ',|' '\n' | awk '{print $1}') ||
+      sed -i "/^Depends:/ s/\$/, $dep/" "$control"
+  done
+  # Emoji come from the system fonts, and Raspberry Pi OS ships no color emoji font.
+  grep -q '^Recommends:' "$control" || sed -i '/^Depends:/a Recommends: fonts-noto-color-emoji' "$control"
+  dpkg-deb -b --root-owner-group "$dir" "$deb"
+  if dpkg-deb -f "$deb" Pre-Depends Depends Recommends | grep -E 't64([^a-z0-9]|$)'; then
+    echo "a t64 dependency name is left in $(basename "$deb")" >&2
+    return 1
+  fi
+}
+
 case $id in
   linux-*)
     "$jdk/bin/jpackage" --type deb "${common[@]}" --linux-package-name meshtastic-desktop --linux-shortcut \
       --linux-menu-group Network --linux-app-category Network --linux-deb-maintainer developers@meshtastic.org
     "$jdk/bin/jpackage" --type rpm "${common[@]}" --linux-package-name meshtastic-desktop --linux-shortcut \
       --linux-menu-group Network --linux-app-category Network --linux-rpm-license-type GPL-3.0-or-later
+    for deb in "$work"/dist/*.deb; do finish_deb "$deb"; done
     cp "$work"/dist/*.deb "$work"/dist/*.rpm "$out/"
     build_appimage
     ;;
