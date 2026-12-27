@@ -2,7 +2,7 @@
 title: Метрики ноды
 parent: Руководство пользователя
 nav_order: 5
-last_updated: 2026-12-03
+last_updated: 2026-12-26
 description: Панели телеметрии для каждой ноды mesh-сети — состояние устройства, датчики окружающей среды, качество воздуха, качество сигнала, питание, трассировка и история местоположения.
 aliases:
   - metrics
@@ -44,7 +44,7 @@ aliases:
 
 Метрики устройства не имеют карт на экране детализации ноды. Используй кнопку "График" в соответствующей строке, чтобы открыть экран "Метрики устройства", на котором отображаются уровень заряда батареи, напряжение, ChUtil, и AirUtil с течением времени, а каждое показание, включая время безотказной работы, отображается с отметкой времени под ним. Выбери интервал времени в верхней части экрана и используй значок сохранения на панели приложений, чтобы экспортировать видимую историю в формате CSV.
 
-> 💡 \*\* Совет:\*\* Где в категории отображаются карточки — Окружающая среда, качество воздуха и питание, — коснись и удерживай карточку, чтобы скопировать ее значение в буфер обмена. На экране с диаграммой для масштабирования оси времени используй жест «щипок».
+> 💡 \*\* Совет:\*\* Где в категории отображаются карточки — Окружающая среда, качество воздуха и питание, — коснись и удерживай карточку, чтобы скопировать ее значение в буфер обмена. На экране с диаграммой для масштабирования оси времени используй жест «щипок». A break in a line means the node went quiet for longer than usual, and a dot is a reading with a break on both sides.
 
 ## Метрики окружения
 
@@ -72,6 +72,8 @@ BME680 **IAQ (качество воздуха в помещении)** пред�
 | 251–350                                    | Сильно загрязнённый      |
 | 351 и выше                                 | Чрезвычайно загрязненный |
 
+The IAQ chart shades these bands behind the line.
+
 On a node's detail screen the **IAQ** tile leads the environment readings. It shows the value with its band label, such as **120 (Lightly Polluted)**, in the band's color, with a gradient bar marking where the value falls on the scale. Tap it to open the legend.
 
 ![Легенда IAQ содержит семь диапазонов с их цветами](../../assets/screenshots/node-metrics_iaq_scale.png)
@@ -96,7 +98,7 @@ The indexes come first, then CO₂, then the raw particulate readings: AQI, VOC 
 | Температура CO₂       | °C / °F    | Температура, сообщаемая самим датчиком CO₂ (например, SCD4x)                                                                                                                                                                                                                 |
 | Влажность CO₂         | %          | Относительная влажность, сообщаемая датчиком CO₂                                                                                                                                                                                                                                                |
 
-Показания CO₂ окрашены по уровню опасности, чтобы качество воздуха можно было легко оценить с первого взгляда:
+CO₂ readings are color-coded by severity so you can read air quality at a glance. Dark mode uses lighter shades of the same colors:
 
 | Диапазон    | Диапазон CO₂ (ppm) | Цвет          |
 | ----------- | ------------------------------------- | ------------- |
@@ -111,7 +113,7 @@ The indexes come first, then CO₂, then the raw particulate readings: AQI, VOC 
 Строка **Показатели качества воздуха** всегда отображается на экране детализации ноды; ее кнопка диаграммы появляется после того, как нода сообщает о телеметрии качества воздуха. В режиме просмотра качества воздуха ты можешь:
 
 - Выбрать **временной интервал** для графиков. Показатели концентрации твердых частиц масштабируются по одной оси, поэтому нулевые значения остаются видимыми, а CO₂ имеет свою собственную ось справа, поэтому они не могут быть сглажены.
-- Фильтровать с помощью **кнопок метрик** — отображаются только те метрики, по которым есть данные. While the log has an AQI, the chart starts on the indexes and CO₂, and the particulate readings stay off the chart and out of the log entries that have an AQI. A chip you turn on or off stays that way the next time you open the view; the Environment chart's legend chips work the same way.
+- Фильтровать с помощью **кнопок метрик** — отображаются только те метрики, по которым есть данные. While the log has an AQI, the chart starts on the indexes and CO₂, and the particulate readings stay off the chart and out of the log entries that have an AQI. With AQI, VOC, NOx, or CO₂ charted alone, its severity bands shade the background. A chip you turn on or off stays that way the next time you open the view; the Environment chart's legend chips work the same way.
 - Tap the **AQI**, **VOC Index** or **NOx Index** tile on the node's detail screen to open its legend.
 - **Обновить / запросить** последнюю телеметрию о качестве воздуха.
 - **Экспортировать в CSV** для анализа в электронных таблицах.
@@ -141,7 +143,7 @@ Signal quality is rated from **SNR relative to your radio's demodulation floor**
 
 См. [Понимание измерителя сигнала](signal-meter) для полного объяснения.
 
-Local Stats from your connected node are also shown in Signal Quality when available. These logs include noise floor, traffic counters, relay counters, online node counts, and uptime. The noise floor chart uses a dashed reference line at −85 dBm to help identify a busy RF environment.
+Local Stats from your connected node are also shown in Signal Quality when available. These logs include noise floor, traffic counters, relay counters, online node counts, and uptime. The noise floor chart uses a dashed reference line at −85 dBm to help identify a busy RF environment. Where SNR is charted, labeled lines mark where the Good, Fair, and Bad ratings start for your LoRa preset.
 
 - **Request** — ask the connected node for a fresh Local Stats telemetry report
 - **Clear** — remove Local Stats logs for that node

@@ -2,7 +2,7 @@
 title: Käännä sovellus
 parent: Käyttöopas
 nav_order: 17
-last_updated: 2026-10-21
+last_updated: 2026-12-26
 description: Miten sovellus ja sen dokumentaatio käännetään Crowdinin avulla sekä ohjeet käännöksiin osallistumiseen.
 aliases:
   - käännä
@@ -81,6 +81,7 @@ A page that came from Crowdin is labeled **Community translated** under its titl
 ## Käännösohjeet
 
 - **Älä käännä** teknisiä termejä kuten "LoRa", "MQTT", "BLE", "TAK", "SNR" tai "RSSI" — nämä ovat yleisiä.
+- **Device role names stay in English.** Names such as **Client** and **Router** match the other apps and the Meshtastic docs, so they can't be translated. Their descriptions can.
 - **Pidä paikkamerkit ennallaan.** Merkkijonot kuten `%1$s` tai `%d` täytetään ajon aikana. Älä poista tai muuta niiden järjestystä, ellei kielesi kielioppi sitä vaadi.
 - **Säilytä sävy.** Sovellus käyttää ystävällistä ja suoraa tyyliä. Vältä liian muodollista kieltä.
 - **Testaa mahdollisuuksien mukaan.** Vaihda puhelimesi kieli ja avaa sovellus nähdäksesi, miltä käännökset näyttävät käytännössä.

@@ -2,7 +2,7 @@
 title: Virheenjäljityslokitiedot
 parent: Käyttöopas
 nav_order: 22
-last_updated: 2026-11-15
+last_updated: 2026-12-26
 description: Tarkastele ja vie sovelluksen omat virheenjäljityslokitiedot suoraan sovelluksesta ja liitä lokitiedot GitHub-vikaraporttiin ongelmien selvittämisen helpottamiseksi — adb:tä ei tarvita.
 aliases:
   - debug-lokitiedot
@@ -19,7 +19,7 @@ Avaa **Virheenjäljityspaneeli** kohdasta **Asetukset → Lisäasetukset → Vir
 
 Jos teet vikailmoituksen, vie lokit (katso [Lokien vieminen](#exporting)) ja liitä `.txt`-tiedosto raporttiisi [Meshtastic-Androidin vikaseurannassa](https://github.com/meshtastic/Meshtastic-Android/issues). Lokitietotallenne, joka kattaa hetken jolloin ongelma ilmeni, auttaa muuttamaan "ei toimi" -kuvauksen sellaiseksi, jonka kehittäjä pystyy oikeasti selvittämään.
 
-## Kaksi välilehteä
+## The three tabs
 
 The Debug Panel has three tabs:
 
@@ -63,6 +63,8 @@ Mirroring needs firmware newer than 2.8.2 on a node running BaseUI. InkHUD nodes
 ## Lokien vienti
 
 Napauta **latauskuvaketta** tallentaaksesi nykyiset lokitiedot tiedostoon. The app first shows a warning about what the file contains — confirm it, then choose where the file goes through the system file picker. The file is named with a timestamp (for example `meshtastic_logcat_20260701_143312.txt`) so repeated exports never overwrite each other. The same warning guards the **Packets** tab export.
+
+A large packet log takes a while to save. If a **Packets** export stops partway, the file ends with **Export stopped early: older entries are missing**. Export again to get the whole log.
 
 Liitä tämä tiedosto GitHub-vikaraporttiisi.
 

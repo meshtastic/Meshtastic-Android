@@ -2,7 +2,7 @@
 title: アプリを翻訳する
 parent: User Guide
 nav_order: 17
-last_updated: 2026-10-21
+last_updated: 2026-12-26
 description: アプリとそのドキュメントが Crowdin を通じてどう翻訳されるか、および翻訳に貢献するためのガイドラインを説明します。
 aliases:
   - translate
@@ -81,6 +81,7 @@ Crowdin から来たページには、アプリ内でタイトルの下に「**�
 ## 翻訳ガイドライン
 
 - 「LoRa」「MQTT」「BLE」「TAK」「SNR」「RSSI」などの技術用語は**翻訳しないでください**。これらは共通です。
+- **Device role names stay in English.** Names such as **Client** and **Router** match the other apps and the Meshtastic docs, so they can't be translated. Their descriptions can.
 - **プレースホルダーはそのまま保ちます。** `%1$s` や `%d` のような文字列は、実行時に値が埋め込まれます。自分の言語の文法上必要な場合を除き、削除したり並び替えたりしないでください。
 - **トーンを合わせます。** アプリは、親しみやすく率直な語り口を使っています。過度に堅い言葉は避けてください。
 - **できればテストします。** スマートフォンの言語を切り替えてアプリを開き、実際の画面で翻訳がどう見えるかを確認します。

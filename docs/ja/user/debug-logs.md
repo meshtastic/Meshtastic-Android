@@ -2,7 +2,7 @@
 title: デバッグログ
 parent: ユーザーガイド
 nav_order: 22
-last_updated: 2026-11-15
+last_updated: 2026-12-26
 description: アプリのデバッグログをアプリ内で表示・エクスポートし、バグの診断に役立つよう GitHub の issue にキャプチャを添付できます。adb は不要です。
 aliases:
   - debug-logs
@@ -19,7 +19,7 @@ aliases:
 
 issue を作成する場合は、ログをエクスポートし（[エクスポート](#exporting)を参照）、[Meshtastic-Android の issue トラッカー](https://github.com/meshtastic/Meshtastic-Android/issues)の報告に `.txt` ファイルを添付してください。問題が起きた瞬間を含むログのキャプチャは、「動かない」という報告を、開発者が実際に追跡できるものに変えます。
 
-## 2 つのタブ
+## The three tabs
 
 デバッグパネルには 3 つのタブがあります：
 
@@ -63,6 +63,8 @@ issue を作成する場合は、ログをエクスポートし（[エクスポ�
 ## エクスポート
 
 **ダウンロード**アイコンをタップすると、現在のログをファイルに保存できます。アプリはまず、ファイルに含まれる内容についての警告を表示します。確認したら、システムのファイル選択画面で保存先を選びます。ファイル名にはタイムスタンプが付く（例：`meshtastic_logcat_20260701_143312.txt`）ため、繰り返しエクスポートしても上書きされることはありません。「**パケット**」タブのエクスポートでも、同じ警告が表示されます。
+
+A large packet log takes a while to save. If a **Packets** export stops partway, the file ends with **Export stopped early: older entries are missing**. Export again to get the whole log.
 
 そのファイルを GitHub の issue に添付してください。
 

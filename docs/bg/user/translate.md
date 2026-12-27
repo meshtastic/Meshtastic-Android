@@ -2,7 +2,7 @@
 title: Преведете приложението
 parent: Ръководство за потребителя
 nav_order: 17
-last_updated: 2026-10-21
+last_updated: 2026-12-26
 description: Как се превеждат приложението и документацията му чрез Crowdin, както и насоки за принос към преводите.
 aliases:
   - translate
@@ -81,6 +81,7 @@ A page that came from Crowdin is labeled **Community translated** under its titl
 ## Translation Guidelines
 
 - **Do not translate** technical terms like "LoRa", "MQTT", "BLE", "TAK", "SNR", or "RSSI" — these are universal.
+- **Device role names stay in English.** Names such as **Client** and **Router** match the other apps and the Meshtastic docs, so they can't be translated. Their descriptions can.
 - **Keep placeholders intact.** Strings like `%1$s` or `%d` are filled in at runtime. Do not remove or reorder them unless the grammar of your language requires it.
 - **Match tone.** The app uses a friendly, direct voice. Avoid overly formal language.
 - **Test if possible.** Switch your phone's language and open the app to see how translations look in context.

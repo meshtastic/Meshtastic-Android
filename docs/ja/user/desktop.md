@@ -2,7 +2,7 @@
 title: デスクトップアプリ
 parent: User Guide
 nav_order: 14
-last_updated: 2026-12-22
+last_updated: 2026-12-26
 description: Linux、macOS、Windows で Meshtastic デスクトップアプリをインストールして使う方法。接続、機能の対応状況、キーボードショートカットを説明します。
 aliases:
   - desktop
@@ -150,6 +150,12 @@ cd Meshtastic-Android
 - 一部の Android 固有の機能（ウィジェット、特定の通知チャンネル）は利用できません
 - Compose Desktop を実行する性能の低いハードウェアでは、パフォーマンスが異なることがあります。 JVM はヒープのサイズを自分で決め、上限はマシンの RAM の 4 分の 1 です。そのため、小さなボードではヒープも小さくなり、大きなメッシュでは動作が遅くなります
 - デスクトップでは BLE のボンディングに対応していません（ボンディングなしでペアリングは使えます）
+
+## If the app doesn't start
+
+Each launch writes a new `startup.log` to the `.meshtastic` folder in your home folder (`%USERPROFILE%\.meshtastic` on Windows). It lists the app version, the operating system, and the startup steps the app reached. If an error stops the app, a message names the cause and the file.
+
+Attach `startup.log` to your report on the [issue tracker](https://github.com/meshtastic/Meshtastic-Android/issues). Copy it before you start the app again, because the next launch replaces it.
 
 ## 関連トピック
 

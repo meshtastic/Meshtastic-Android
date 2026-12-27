@@ -2,7 +2,7 @@
 title: Debug Logs
 parent: 使用文档
 nav_order: 22
-last_updated: 2026-11-15
+last_updated: 2026-12-26
 description: View and export the app's own debug logs from inside the app, and attach a capture to a GitHub issue to help diagnose bugs — no adb required.
 aliases:
   - debug-logs
@@ -19,7 +19,7 @@ Open the **Debug Panel** from **Settings → Advanced → Debug Panel**.
 
 If you're filing an issue, export your logs (see [Exporting](#exporting)) and attach the `.txt` file to your report on the [Meshtastic-Android issue tracker](https://github.com/meshtastic/Meshtastic-Android/issues). A log capture that covers the moment the problem happened turns "it doesn't work" into something a developer can actually track down.
 
-## The two tabs
+## The three tabs
 
 The Debug Panel has three tabs:
 
@@ -63,6 +63,8 @@ Mirroring needs firmware newer than 2.8.2 on a node running BaseUI. InkHUD nodes
 ## Exporting
 
 Tap the **download** icon to save the current logs to a file. The app first shows a warning about what the file contains — confirm it, then choose where the file goes through the system file picker. The file is named with a timestamp (for example `meshtastic_logcat_20260701_143312.txt`) so repeated exports never overwrite each other. The same warning guards the **Packets** tab export.
+
+A large packet log takes a while to save. If a **Packets** export stops partway, the file ends with **Export stopped early: older entries are missing**. Export again to get the whole log.
 
 Attach that file to your GitHub issue.
 
