@@ -34,6 +34,7 @@
 
 package org.meshtastic.screenshots.feature
 
+import org.meshtastic.feature.connections.component.ConnectingDeviceInfoNodesPreview
 import org.meshtastic.feature.connections.component.ConnectingDeviceInfoPreview
 import org.meshtastic.feature.connections.component.DemoModeSectionPreview
 import org.meshtastic.feature.connections.component.DeviceListItemPreview
@@ -61,6 +62,12 @@ class ConnectionsScreenshotTests {
     fun screenshotConnectingDeviceInfo() =
         capture("ConnectionsScreenshotTests/ScreenshotConnectingDeviceInfo", LightDark) {
             ConnectingDeviceInfoPreview()
+        }
+
+    @Test
+    fun screenshotConnectingDeviceInfoNodes() =
+        capture("ConnectionsScreenshotTests/ScreenshotConnectingDeviceInfoNodes", LightDark) {
+            ConnectingDeviceInfoNodesPreview()
         }
 
     @Test

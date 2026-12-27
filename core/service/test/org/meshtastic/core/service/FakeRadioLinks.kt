@@ -26,6 +26,7 @@ import org.meshtastic.core.repository.RadioLinks
 import org.meshtastic.core.repository.RadioSessionHost
 import org.meshtastic.core.repository.TransportDisconnectReason
 import org.meshtastic.sdk.ConnectionState
+import org.meshtastic.sdk.HandshakeProgress
 import org.meshtastic.sdk.InMemoryStorageProvider
 import org.meshtastic.sdk.MeshtasticException
 import org.meshtastic.sdk.RadioClient
@@ -50,6 +51,7 @@ internal class FakeLink(val address: String, clientScope: CoroutineScope? = null
             .build()
 
     override val connection = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
+    override val handshakeProgress = MutableStateFlow<HandshakeProgress?>(null)
     val reasons = mutableMapOf<MeshtasticException, TransportDisconnectReason>()
     var connects = 0
     var disconnects = 0

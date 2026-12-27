@@ -45,6 +45,9 @@ import org.meshtastic.core.resources.connection_failed
 import org.meshtastic.core.resources.connection_failure_bluetooth_unavailable
 import org.meshtastic.core.resources.connection_failure_unknown
 import org.meshtastic.core.resources.connection_phase_connecting
+import org.meshtastic.core.resources.connection_phase_handshake_nodes
+import org.meshtastic.core.resources.connection_phase_handshake_nodes_of
+import org.meshtastic.core.resources.connection_phase_handshake_nodes_received
 import org.meshtastic.core.resources.connection_retry_in
 import org.meshtastic.core.resources.connection_retry_now
 import org.meshtastic.core.resources.connection_stopped_retrying_select
@@ -53,6 +56,7 @@ import org.meshtastic.core.resources.stop_connecting
 import org.meshtastic.core.ui.theme.primaryText
 import org.meshtastic.core.ui.util.bleScanRequiresLocationServices
 import org.meshtastic.sdk.ConnectionState
+import org.meshtastic.sdk.HandshakeProgress
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -74,6 +78,7 @@ fun ConnectingDeviceInfo(
     connectionState: ConnectionState,
     onClickDisconnect: () -> Unit,
     modifier: Modifier = Modifier,
+    handshakeProgress: HandshakeProgress? = null,
     restartExpected: Boolean = false,
     linkActivation: LinkActivation = LinkActivation.Ready,
     isBluetooth: Boolean = false,
@@ -95,6 +100,7 @@ fun ConnectingDeviceInfo(
             connectionState
                 .toConnectionStatusDetail(
                     now,
+                    handshakeProgress,
                     restartExpected,
                     isBluetooth,
                     bleScanRequiresLocationServices,
@@ -131,7 +137,7 @@ fun ConnectingDeviceInfo(
                 Text(text = deviceAddress, style = MaterialTheme.typography.bodyLarge)
                 val retry = detail.retry
                 val statusLabel =
-                    rememberSettledPhase(detail.status, selectionKey)?.let { stringResource(it) }.orEmpty()
+                    rememberSettledPhase(detail.status, selectionKey)?.let { phaseLabel(it, detail.nodes) }.orEmpty()
                 val primaryLabel =
                     when {
                         retry == null -> statusLabel
@@ -173,6 +179,17 @@ fun ConnectingDeviceInfo(
             }
         }
         DisconnectButton(onClick = onClickDisconnect, label = disconnectLabel)
+    }
+}
+
+/** [phase] in words, with the running node count while it is the node list that loads. */
+@Composable
+private fun phaseLabel(phase: StringResource, nodes: NodeListProgress?): String {
+    if (nodes == null || phase != Res.string.connection_phase_handshake_nodes) return stringResource(phase)
+    return if (nodes.expected == null) {
+        stringResource(Res.string.connection_phase_handshake_nodes_received, nodes.received)
+    } else {
+        stringResource(Res.string.connection_phase_handshake_nodes_of, nodes.received, nodes.expected)
     }
 }
 

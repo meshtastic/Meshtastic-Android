@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.zacsweers.metrox.viewmodel.metroViewModel
+import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.model.DeviceType
 import org.meshtastic.core.model.FirmwareUpdateDestination
@@ -159,6 +160,7 @@ import org.meshtastic.feature.connections.ui.components.activationFor
 import org.meshtastic.feature.connections.ui.components.rememberConnectLabel
 import org.meshtastic.proto.Config
 import org.meshtastic.sdk.ConnectionState
+import org.meshtastic.sdk.HandshakeProgress
 import org.meshtastic.sdk.isInProgress
 
 /**
@@ -575,6 +577,7 @@ fun ConnectionsScreen(
                                     recentTcpDevices = recentTcpDevices,
                                     usbDevices = usbDevices,
                                     virtualDevices = virtualDevices,
+                                    handshakeProgressFlow = scanModel.handshakeProgress,
                                     connectionState = connectionState,
                                     restartExpected = restartExpected,
                                     linkActivation = linkActivation,
@@ -1027,6 +1030,7 @@ private fun ConnectingDeviceContent(
     recentTcpDevices: List<DeviceListEntry>,
     usbDevices: List<DeviceListEntry>,
     virtualDevices: List<DeviceListEntry>,
+    handshakeProgressFlow: StateFlow<HandshakeProgress?>,
     connectionState: ConnectionState,
     restartExpected: Boolean,
     linkActivation: LinkActivation,
@@ -1045,11 +1049,15 @@ private fun ConnectingDeviceContent(
     val name = selectedEntry?.name ?: persistedDeviceName ?: stringResource(Res.string.unknown_device)
     val address = selectedEntry?.displayAddress ?: selectedDevice
 
+    // Collected here so a node count recomposes this card and not the screen.
+    val handshakeProgress by handshakeProgressFlow.collectAsStateWithLifecycle()
+
     ConnectingDeviceInfo(
         deviceName = name,
         deviceAddress = address,
         selectionKey = selectedDevice,
         connectionState = connectionState,
+        handshakeProgress = handshakeProgress,
         restartExpected = restartExpected,
         linkActivation = linkActivation,
         isBluetooth = selectedDevice.isBluetoothAddress,

@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import org.meshtastic.core.model.DeviceType
 import org.meshtastic.core.model.InterfaceId
 import org.meshtastic.sdk.ConnectionState
+import org.meshtastic.sdk.HandshakeProgress
 import org.meshtastic.sdk.MeshtasticException
 import org.meshtastic.sdk.RadioClient
 
@@ -55,6 +56,10 @@ interface RadioLink {
     /** The client's connection state. */
     val connection: StateFlow<ConnectionState>
         get() = client.connection
+
+    /** What the radio has sent in the running handshake, null outside one. */
+    val handshakeProgress: StateFlow<HandshakeProgress?>
+        get() = client.handshakeProgress
 
     /** Connects the client; with auto-reconnect on it returns at the first connect and throws only on a failure. */
     suspend fun connect() = client.connect()

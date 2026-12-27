@@ -33,6 +33,8 @@ import org.meshtastic.core.resources.connection_failure_bluetooth_unavailable
 import org.meshtastic.core.resources.connection_failure_out_of_range
 import org.meshtastic.core.resources.connection_failure_unknown
 import org.meshtastic.core.resources.connection_phase_connecting
+import org.meshtastic.core.resources.connection_phase_handshake_nodes_of
+import org.meshtastic.core.resources.connection_phase_handshake_nodes_received
 import org.meshtastic.core.resources.connection_stopped_retrying_select
 import org.meshtastic.core.resources.disconnect
 import org.meshtastic.core.resources.getString
@@ -41,7 +43,9 @@ import org.meshtastic.core.resources.not_connected
 import org.meshtastic.core.resources.reconnecting
 import org.meshtastic.core.resources.stop_connecting
 import org.meshtastic.feature.connections.model.DeviceListEntry
+import org.meshtastic.sdk.ConfigPhase
 import org.meshtastic.sdk.ConnectionState
+import org.meshtastic.sdk.HandshakeProgress
 import org.meshtastic.sdk.MeshtasticException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -79,6 +83,30 @@ class ConnectingDeviceInfoTest {
         assertEquals(1, connects)
         onNodeWithText(getString(Res.string.stop_connecting)).assertDoesNotExist()
         onNodeWithText(getString(Res.string.disconnect)).assertExists()
+    }
+
+    @Test
+    fun `the node list step counts the nodes as they arrive`() = runComposeUiTest {
+        var progress by mutableStateOf(HandshakeProgress(10, 17, 8, nodes = 47, expectedNodes = 120))
+        setContent {
+            MaterialTheme {
+                ConnectingDeviceInfo(
+                    deviceName = "Field radio",
+                    deviceAddress = "D6:46:B0:62:42:12",
+                    selectionKey = "D6:46:B0:62:42:12",
+                    connectionState = ConnectionState.Configuring(ConfigPhase.Stage2, 0.5f),
+                    handshakeProgress = progress,
+                    onClickDisconnect = {},
+                )
+            }
+        }
+        onNodeWithText(getString(Res.string.connection_phase_handshake_nodes_of, 47, 120)).assertExists()
+
+        progress = progress.copy(nodes = 48)
+        onNodeWithText(getString(Res.string.connection_phase_handshake_nodes_of, 48, 120)).assertExists()
+
+        progress = progress.copy(expectedNodes = null)
+        onNodeWithText(getString(Res.string.connection_phase_handshake_nodes_received, 48)).assertExists()
     }
 
     @Test

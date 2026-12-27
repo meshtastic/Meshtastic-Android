@@ -33,6 +33,7 @@ import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.MqttClientProxyMessage
 import org.meshtastic.sdk.AdminApi
 import org.meshtastic.sdk.AdminSessionStatus
+import org.meshtastic.sdk.HandshakeProgress
 import org.meshtastic.sdk.NodeId
 import org.meshtastic.sdk.PacedMessageHandle
 import org.meshtastic.sdk.RadioClient
@@ -114,6 +115,10 @@ interface RadioInterfaceService : RadioSessionAuthority {
 
     /** Queues a nodes-only refresh for the admitted SDK session. */
     fun requestNodeDbRefresh(session: RadioSessionContext): Boolean = false
+
+    /** What the selected radio has sent in its running handshake, null outside one. */
+    val handshakeProgress: Flow<HandshakeProgress?>
+        get() = flowOf(null)
 
     /** Flow of the current device address. */
     val currentDeviceAddressFlow: StateFlow<String?>
