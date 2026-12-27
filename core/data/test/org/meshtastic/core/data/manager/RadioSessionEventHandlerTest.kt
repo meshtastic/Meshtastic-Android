@@ -17,6 +17,7 @@
 package org.meshtastic.core.data.manager
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import okio.ByteString
@@ -40,6 +41,7 @@ import org.meshtastic.proto.DuplicatedPublicKey
 import org.meshtastic.proto.KeyVerificationNumberInform
 import org.meshtastic.proto.LogRecord
 import org.meshtastic.proto.User
+import org.meshtastic.sdk.KeyVerificationOutcome
 import org.meshtastic.sdk.KeyVerificationPeer
 import org.meshtastic.sdk.KeyVerificationState
 import org.meshtastic.sdk.MeshEvent
@@ -49,6 +51,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 class RadioSessionEventHandlerTest {
 
@@ -187,6 +190,31 @@ class RadioSessionEventHandlerTest {
         runCurrent()
 
         assertEquals(emptyList(), harness.notifications.clientPosts)
+    }
+
+    @Test
+    fun `opening the app takes the notice down while the step is still open`() = runTest {
+        val harness = Harness(backgroundScope)
+        harness.verifier.state.value = showingNumber
+        harness.handler.handle(MeshEvent.Notification(numberPrompt()), harness.session)
+        runCurrent()
+
+        harness.foreground.setAppForeground(true)
+        runCurrent()
+
+        assertEquals(1, harness.notifications.clearedClientNotifications.size)
+    }
+
+    @Test
+    fun `a request behind an unread result is still announced`() = runTest {
+        val harness = Harness(backgroundScope)
+        harness.verifier.state.value =
+            KeyVerificationState.Finished(KeyVerificationPeer(null, "Peer"), KeyVerificationOutcome.Verified)
+
+        harness.handler.handle(MeshEvent.Notification(numberPrompt()), harness.session)
+        advanceTimeBy(6.seconds)
+
+        assertEquals("key_verification_notice_request", harness.notifications.clientPosts.single().notification.message)
     }
 
     // v2.8.3 puts the code only in the message text.

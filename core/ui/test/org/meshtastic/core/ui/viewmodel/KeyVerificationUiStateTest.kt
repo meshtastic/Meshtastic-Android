@@ -45,4 +45,10 @@ class KeyVerificationUiStateTest {
         assertEquals("Known", state.peerName)
         assertEquals(null, state.peerId)
     }
+
+    // copyNodeLongNameOrUnknown sends this for a node the radio has no name for.
+    @Test
+    fun `the placeholder for a missing name is not taken for one`() {
+        assertEquals(null, shown(KeyVerificationPeer(NodeId(3), "Unknown")).peerName)
+    }
 }

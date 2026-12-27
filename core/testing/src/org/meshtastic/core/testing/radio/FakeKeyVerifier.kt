@@ -39,7 +39,10 @@ class FakeKeyVerifier(var ready: Boolean = true, override val isSupported: Boole
 
     override fun confirm(step: KeyVerificationState.Compare, matches: Boolean): Boolean = ready
 
-    override fun close(): Boolean = ready
+    override fun dismiss(): Boolean {
+        state.value = KeyVerificationState.Idle
+        return ready
+    }
 }
 
 fun keyVerificationControllerFor(verifier: KeyVerifier = FakeKeyVerifier(), answersRequests: Boolean = true) =

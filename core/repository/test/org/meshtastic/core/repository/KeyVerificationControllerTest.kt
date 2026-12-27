@@ -48,4 +48,31 @@ class KeyVerificationControllerTest {
             assertEquals(ours, awaitItem())
         }
     }
+
+    @Test
+    fun `the result of a held back request stays hidden from a screen that opens later`() = runTest {
+        val verifier = FakeKeyVerifier()
+        val controller = keyVerificationControllerFor(verifier, answersRequests = false)
+
+        verifier.state.value = KeyVerificationState.ShowNumber(peer, securityNumber = 1, nonce = 1)
+        verifier.state.value = KeyVerificationState.Finished(peer, KeyVerificationOutcome.TimedOut)
+
+        controller.state.test {
+            assertEquals(KeyVerificationState.Idle, awaitItem())
+            expectNoEvents()
+        }
+    }
+
+    // The verifier ignores a start while it holds a session, and the user would see nothing happen.
+    @Test
+    fun `starting one ends a request that is held back`() {
+        val verifier = FakeKeyVerifier()
+        val controller = keyVerificationControllerFor(verifier, answersRequests = false)
+        verifier.state.value = KeyVerificationState.ShowNumber(peer, securityNumber = 1, nonce = 1)
+
+        controller.start(3)
+
+        assertEquals(KeyVerificationState.Idle, verifier.state.value)
+        assertEquals(listOf(NodeId(3)), verifier.started)
+    }
 }

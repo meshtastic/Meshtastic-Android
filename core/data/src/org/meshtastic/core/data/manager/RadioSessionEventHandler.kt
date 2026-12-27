@@ -20,6 +20,7 @@ import co.touchlab.kermit.Logger
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -51,7 +52,10 @@ import org.meshtastic.core.resources.key_verification_request_title
 import org.meshtastic.core.resources.key_verification_title
 import org.meshtastic.core.resources.low_entropy_key_title
 import org.meshtastic.proto.ClientNotification
+import org.meshtastic.sdk.KeyVerificationState
 import org.meshtastic.sdk.MeshEvent
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -117,11 +121,15 @@ class RadioSessionEventHandler(
 
     /**
      * Posts a step of a key verification to the tray while the app is out of sight, and takes it down once the
-     * verification moves on or ends. The firmware's own text is left out: it carries the security number.
+     * verification moves on or ends, or the user opens the app. The firmware's own text is left out: it carries the
+     * security number.
      */
     private suspend fun announceKeyVerification(cn: ClientNotification) {
         if (foreground.appForeground.value) return
-        val step = withTimeoutOrNull(VERIFICATION_START_WAIT) { keyVerification.state.first { !it.isOver } } ?: return
+        val running = withTimeoutOrNull(VERIFICATION_START_WAIT) { keyVerification.state.first { !it.isOver } }
+        // A result nobody has read yet stays in front of the new request, which waits behind it.
+        val step = running ?: keyVerification.state.value.takeIf { it is KeyVerificationState.Finished } ?: return
+        val shownFor = if (running == null) REQUEST_LIFETIME else Duration.INFINITE
         val text =
             when {
                 cn.key_verification_number_inform != null -> Res.string.key_verification_notice_request
@@ -132,7 +140,12 @@ class RadioSessionEventHandler(
         val title = titleResolver(Res.string.key_verification_title)
         try {
             serviceNotifications.showClientNotification(post, title, Notification.Type.Info)
-            keyVerification.state.first { it::class != step::class }
+            withTimeoutOrNull(shownFor) {
+                combine(keyVerification.state, foreground.appForeground) { now, inFront ->
+                    inFront || now::class != step::class
+                }
+                    .first { it }
+            }
         } finally {
             serviceNotifications.clearClientNotification(post)
         }
@@ -168,5 +181,8 @@ class RadioSessionEventHandler(
     private companion object {
         /** The SDK reports the prompt a moment before its own state follows it. */
         val VERIFICATION_START_WAIT = 5.seconds
+
+        /** Firmware gives up on an unanswered request after this. */
+        val REQUEST_LIFETIME = 1.minutes
     }
 }

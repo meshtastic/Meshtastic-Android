@@ -63,11 +63,16 @@ class KeyVerificationViewModel(private val controller: KeyVerificationController
     fun close() = controller.close()
 }
 
+/** What firmware sends for a node whose name the radio does not have. */
+private const val NO_NAME = "Unknown"
+
 internal fun uiStateFor(step: KeyVerificationState, nodes: Map<Int, Node>): KeyVerificationUiState {
     val peer = (step as? KeyVerificationState.WithPeer)?.peer ?: return KeyVerificationUiState(step)
     return KeyVerificationUiState(
         step = step,
-        peerName = peer.node?.let { nodes[it.raw]?.effectiveLongName } ?: peer.reportedName?.takeIf { it.isNotBlank() },
+        peerName =
+        peer.node?.let { nodes[it.raw]?.effectiveLongName }
+            ?: peer.reportedName?.takeIf { it.isNotBlank() && it != NO_NAME },
         peerId = peer.node?.toString(),
     )
 }

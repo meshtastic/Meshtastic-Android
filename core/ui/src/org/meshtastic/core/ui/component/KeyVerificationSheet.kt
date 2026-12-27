@@ -57,6 +57,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.zacsweers.metrox.viewmodel.metroViewModel
@@ -78,6 +79,7 @@ import org.meshtastic.core.resources.key_verification_number_wrong
 import org.meshtastic.core.resources.key_verification_other_node
 import org.meshtastic.core.resources.key_verification_peer_claimed
 import org.meshtastic.core.resources.key_verification_peer_id
+import org.meshtastic.core.resources.key_verification_peer_unknown
 import org.meshtastic.core.resources.key_verification_saving
 import org.meshtastic.core.resources.key_verification_show_details
 import org.meshtastic.core.resources.key_verification_show_title
@@ -175,7 +177,7 @@ fun KeyVerificationContent(
 
             is KeyVerificationState.EnterNumber -> EnterNumberStep(step, state, name, onSubmitNumber, onClose)
 
-            is KeyVerificationState.Compare -> CompareStep(step, state, name, onConfirm)
+            is KeyVerificationState.Compare -> CompareStep(step, state, name, onConfirm, onClose)
 
             is KeyVerificationState.Saving -> {
                 StepHeader(stringResource(Res.string.key_verification_saving), state)
@@ -203,7 +205,8 @@ private fun StepHeader(title: String, state: KeyVerificationUiState) {
             when {
                 state.peerId != null -> stringResource(Res.string.key_verification_peer_id, state.peerId)
                 state.step is KeyVerificationState.Finished -> null
-                else -> stringResource(Res.string.key_verification_peer_claimed)
+                state.peerName != null -> stringResource(Res.string.key_verification_peer_claimed)
+                else -> stringResource(Res.string.key_verification_peer_unknown)
             }
         identity?.let {
             Text(
@@ -242,7 +245,11 @@ private fun ColumnScope.EnterNumberStep(
             Text(stringResource(hint), Modifier.semantics { if (wrong) liveRegion = LiveRegionMode.Polite })
         },
         isError = wrong,
-        textStyle = MaterialTheme.typography.headlineMedium.copy(fontFamily = FontFamily.Monospace),
+        textStyle =
+        MaterialTheme.typography.headlineMedium.copy(
+            fontFamily = FontFamily.Monospace,
+            textDirection = TextDirection.Ltr,
+        ),
         visualTransformation = GroupedDigits,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { submit() }),
@@ -258,6 +265,7 @@ private fun ColumnScope.CompareStep(
     state: KeyVerificationUiState,
     name: String,
     onConfirm: (KeyVerificationState.Compare, Boolean) -> Unit,
+    onClose: () -> Unit,
 ) {
     StepHeader(stringResource(Res.string.key_verification_compare_title), state)
     Text(stringResource(Res.string.key_verification_compare_details, name))
@@ -270,6 +278,7 @@ private fun ColumnScope.CompareStep(
     ) {
         Text(stringResource(Res.string.key_verification_codes_differ))
     }
+    CancelButton(onClose)
 }
 
 @Composable
@@ -300,7 +309,12 @@ private fun ColumnScope.FinishedStep(
 private fun BigText(text: String, spoken: String, tag: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.displaySmall.copy(fontFamily = FontFamily.Monospace),
+        // In a right-to-left language the two groups would trade places.
+        style =
+        MaterialTheme.typography.displaySmall.copy(
+            fontFamily = FontFamily.Monospace,
+            textDirection = TextDirection.Ltr,
+        ),
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = spoken },
     )

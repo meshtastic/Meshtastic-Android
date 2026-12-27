@@ -21,7 +21,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -48,11 +47,21 @@ class KeyVerificationController(
 ) {
     private val verifier: StateFlow<KeyVerifier?> = verifiers.stateIn(scope, SharingStarted.Eagerly, null)
 
-    val state: Flow<KeyVerificationState> =
-        verifier.flatMapLatest { it?.state?.answeredHere() ?: flowOf(KeyVerificationState.Idle) }.distinctUntilChanged()
+    // Eager: a collector that joined late would not know whose verification a result belongs to.
+    val state: StateFlow<KeyVerificationState> =
+        verifier
+            .flatMapLatest { it?.state?.answeredHere() ?: flowOf(KeyVerificationState.Idle) }
+            .stateIn(scope, SharingStarted.Eagerly, KeyVerificationState.Idle)
 
     /** Asks [nodeNum] to verify keys. False when no radio is ready. */
-    fun start(nodeNum: Int): Boolean = verifier.value?.start(NodeId(nodeNum)) == true
+    fun start(nodeNum: Int): Boolean {
+        val verifier = verifier.value ?: return false
+        // One the peer started and the app does not show would make the verifier ignore this one.
+        if (!answersRequests && state.value is KeyVerificationState.Idle && !verifier.state.value.isOver) {
+            verifier.dismiss()
+        }
+        return verifier.start(NodeId(nodeNum))
+    }
 
     fun submitNumber(step: KeyVerificationState.EnterNumber, number: Int) {
         verifier.value?.submitNumber(step, number)
@@ -64,7 +73,7 @@ class KeyVerificationController(
 
     /** Cancels a verification that is still running, or clears its result. */
     fun close() {
-        verifier.value?.close()
+        verifier.value?.dismiss()
     }
 
     /**
