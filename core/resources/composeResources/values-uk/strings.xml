@@ -1301,7 +1301,6 @@
     <string name="lockdown_submit">Надіслати</string>
     <string name="locked">Блоковано</string>
     <!-- LOG -->
-    <string name="log_retention_days">Термін зберігання логів мережі</string>
     <plurals name="log_retention_days_quantity">
         <item quantity="one">%1$d день</item>
         <item quantity="few">%1$d дні</item>
@@ -1314,8 +1313,6 @@
         <item quantity="many">%1$d години</item>
         <item quantity="other">%1$d годин</item>
     </plurals>
-    <string name="log_retention_never">Ніколи не видаляти журнали</string>
-    <string name="log_retention_off">Вимкнено</string>
     <string name="logs">Журнали подій</string>
     <string name="long_name">Довга назва</string>
     <string name="longitude">Довгота</string>

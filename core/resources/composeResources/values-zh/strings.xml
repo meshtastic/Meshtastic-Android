@@ -787,15 +787,12 @@
     <string name="lockdown_submit">提交</string>
     <string name="locked">锁定</string>
     <!-- LOG -->
-    <string name="log_retention_days">Mesh日志保留时长</string>
     <plurals name="log_retention_days_quantity">
         <item quantity="other">%1$d 天</item>
     </plurals>
     <plurals name="log_retention_hours">
         <item quantity="other">%1$d 小时</item>
     </plurals>
-    <string name="log_retention_never">永不删除日志</string>
-    <string name="log_retention_off">关闭</string>
     <string name="logs">日志</string>
     <string name="long_name">长名称</string>
     <string name="longitude">经度</string>

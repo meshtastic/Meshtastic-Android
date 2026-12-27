@@ -715,7 +715,6 @@
     <string name="lockdown_submit">Absenden</string>
     <string name="locked">Gesperrt</string>
     <!-- LOG -->
-    <string name="log_retention_days">Protokoll Speicherdauer</string>
     <plurals name="log_retention_days_quantity">
         <item quantity="one">%1$d Tag</item>
         <item quantity="other">%1$d Tage</item>
@@ -724,8 +723,6 @@
         <item quantity="one">%1$d Stunde</item>
         <item quantity="other">%1$d Stunden</item>
     </plurals>
-    <string name="log_retention_never">Protokolle niemals löschen</string>
-    <string name="log_retention_off">Aus</string>
     <string name="logs">Protokolle</string>
     <string name="long_name">Langer Name</string>
     <string name="longitude">Längengrad</string>

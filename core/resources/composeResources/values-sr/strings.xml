@@ -219,7 +219,6 @@
     <!-- LOCKDOWN -->
     <string name="locked">Закључано</string>
     <!-- LOG -->
-    <string name="log_retention_off">Искључен</string>
     <string name="logs">Дневници</string>
     <string name="long_name">Дуго име</string>
     <string name="longitude">Дужина</string>

@@ -862,7 +862,6 @@
     <string name="lockdown_submit">Kinnita</string>
     <string name="locked">Lukustatud</string>
     <!-- LOG -->
-    <string name="log_retention_days">MeshLogi säilitusperiood</string>
     <plurals name="log_retention_days_quantity">
         <item quantity="one">%1$d päev</item>
         <item quantity="other">%1$d päeva</item>
@@ -871,8 +870,6 @@
         <item quantity="one">%1$d tund</item>
         <item quantity="other">%1$d tundi</item>
     </plurals>
-    <string name="log_retention_never">Ära kunagi kustuta logisid</string>
-    <string name="log_retention_off">Väljas</string>
     <string name="logs">Logi kirjet</string>
     <string name="long_name">Täis nimi</string>
     <string name="longitude">Pikkuskraad</string>

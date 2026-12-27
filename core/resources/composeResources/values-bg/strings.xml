@@ -677,7 +677,6 @@
         <item quantity="one">%1$d час</item>
         <item quantity="other">%1$d часа</item>
     </plurals>
-    <string name="log_retention_never">Никога да не се изтриват журналите</string>
     <string name="logs">записа</string>
     <string name="long_name">Дълго име</string>
     <string name="longitude">Географска дължина</string>

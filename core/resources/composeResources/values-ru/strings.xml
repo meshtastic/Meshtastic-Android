@@ -1176,7 +1176,6 @@
     <string name="lockdown_submit">Продолжить</string>
     <string name="locked">Заблокировано</string>
     <!-- LOG -->
-    <string name="log_retention_days">Период хранения сообщений в журнале сети</string>
     <plurals name="log_retention_days_quantity">
         <item quantity="one">%1$d день</item>
         <item quantity="few">%1$d дней</item>
@@ -1189,8 +1188,6 @@
         <item quantity="many">%1$d часов</item>
         <item quantity="other">%1$d часа</item>
     </plurals>
-    <string name="log_retention_never">Никогда не удалять журналы</string>
-    <string name="log_retention_off">Выкл</string>
     <string name="logs">Журналы</string>
     <string name="long_name">Полное имя</string>
     <string name="longitude">Долгота</string>

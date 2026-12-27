@@ -906,7 +906,6 @@
     <string name="lockdown_submit">Odeslat</string>
     <string name="locked">Uzamknout</string>
     <!-- LOG -->
-    <string name="log_retention_days">Doba ukládání mesh logů</string>
     <plurals name="log_retention_days_quantity">
         <item quantity="one">%1$d den</item>
         <item quantity="few">%1$d dnů</item>
@@ -919,8 +918,6 @@
         <item quantity="many">%1$d hodin</item>
         <item quantity="other">%1$d hodin</item>
     </plurals>
-    <string name="log_retention_never">Nikdy neodstraňovat záznamy</string>
-    <string name="log_retention_off">Vypnuto</string>
     <string name="logs">Logy</string>
     <string name="long_name">Dlouhé jméno</string>
     <string name="longitude">Zeměpisná délka</string>

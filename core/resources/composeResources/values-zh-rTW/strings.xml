@@ -629,14 +629,12 @@ You can find detailed instructions and documentation on the official Meshtastic 
     <string name="lockdown_submit">提交</string>
     <string name="locked">鎖定</string>
     <!-- LOG -->
-    <string name="log_retention_days">MeshLog 保留期限</string>
     <plurals name="log_retention_days_quantity">
         <item quantity="other">%1$d 天</item>
     </plurals>
     <plurals name="log_retention_hours">
         <item quantity="other">%1$d 小時</item>
     </plurals>
-    <string name="log_retention_never">永不刪除日誌</string>
     <string name="logs">系統記錄</string>
     <string name="long_name">裝置長名稱</string>
     <string name="longitude">經度</string>

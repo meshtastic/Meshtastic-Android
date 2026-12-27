@@ -781,7 +781,6 @@
     <string name="lockdown_submit">Invia</string>
     <string name="locked">Bloccato</string>
     <!-- LOG -->
-    <string name="log_retention_days">Periodo di conservazione MeshLog</string>
     <plurals name="log_retention_days_quantity">
         <item quantity="one">%1$d giorno</item>
         <item quantity="other">%1$d giorni</item>
@@ -790,8 +789,6 @@
         <item quantity="one">%1$d ora</item>
         <item quantity="other">%1$d ore</item>
     </plurals>
-    <string name="log_retention_never">Non eliminare mai i log</string>
-    <string name="log_retention_off">Disattivato</string>
     <string name="logs">Registri</string>
     <string name="long_name">Nome Lungo</string>
     <string name="longitude">Longitudine</string>
