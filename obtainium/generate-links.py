@@ -59,8 +59,8 @@ RELEASES_API = "https://api.github.com/repos/meshtastic/Meshtastic-Android/relea
 # the two channels a normal user should be choosing between.
 README_CHANNELS = ("stable", "open")
 
-# Release assets are androidApp-google-release.apk and androidApp-foss-universal-release.apk, one universal APK per
-# flavor. Snapshot builds attach androidApp-<flavor>-universal-debug-<versionCode>.apk.
+# Release assets are androidApp-google-release.apk and androidApp-foss-<abi>-release.apk for universal, arm64-v8a and
+# armeabi-v7a. Snapshot builds attach androidApp-<flavor>-universal-debug-<versionCode>.apk.
 FLAVORS = {
     "google": {
         "label": "google",

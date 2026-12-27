@@ -145,7 +145,7 @@ If your channel filter still finds nothing, that channel has no published releas
 
 ## Picking the APK
 
-Each release attaches one universal APK per flavor (`androidApp-google-release.apk` and `androidApp-foss-universal-release.apk`), plus an `.aab` (not installable) and the desktop installers. Obtainium ignores non-APK assets on its own, but the two flavors share the `com.geeksville.mesh` package name, so exactly one must be pinned with **Filter APKs by regular expression**:
+Each release attaches a universal APK per flavor (`androidApp-google-release.apk` and `androidApp-foss-universal-release.apk`), smaller `foss` APKs for one CPU architecture each (`androidApp-foss-arm64-v8a-release.apk` and `androidApp-foss-armeabi-v7a-release.apk`), plus an `.aab` (not installable) and the desktop installers. Obtainium ignores non-APK assets on its own, but the two flavors share the `com.geeksville.mesh` package name, so exactly one must be pinned with **Filter APKs by regular expression**:
 
 | You want | Regex |
 |---|---|
