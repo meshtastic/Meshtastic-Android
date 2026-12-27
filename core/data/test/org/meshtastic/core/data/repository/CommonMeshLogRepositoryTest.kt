@@ -498,12 +498,36 @@ abstract class CommonMeshLogRepositoryTest {
         assertPacketLog(packets = setOf(2, 3), receptions = setOf(2, 3), sessions = setOf(1))
     }
 
+    /** `log` keeps the connected node's rows under one marker, and the packet log under the number it had then. */
+    @Test
+    fun `deleting the connected node's logs deletes the packets it sent and received under any of its numbers`() =
+        runTest(testDispatcher) {
+            nodeInfoReadDataSource.myNodeInfo.value = MyNodeEntity(2, "model", "1.0", 0, hasWifi = false)
+            val dao = dbProvider.currentDb.value.packetLogDao()
+            val text = MeshPacket.Builder().also { it.decoded = Data.Builder().build() }.build()
+            insertReceived("own", sequence = 1, id = 5, fromNum = session.myNodeNum)
+            insertReceived("other", sequence = 2, id = 6, fromNum = 7)
+            val sent = text.newBuilder().also { it.id = 8 }.build()
+            repository.insertPacket(packetLog("sent", MeshLog.NODE_NUM_LOCAL, sent), PacketCapture.Sent(session))
+            val sentLater = text.newBuilder().also { it.id = 9 }.build()
+            repository.insertPacket(packetLog("later", MeshLog.NODE_NUM_LOCAL, sentLater), PacketCapture.Sent(session))
+            assertEquals(listOf(1, 7, 1, 1), dao.getPacketsAfter(0, 10).map { it.fromNum })
+
+            repository.deleteLog("sent")
+            assertEquals(listOf(5, 6, 9), dao.getPacketsAfter(0, 10).map { it.packetId })
+
+            repository.deleteLogs(nodeNum = 2, portNum = PortNum.UNKNOWN_APP.value)
+            assertEquals(listOf(6), dao.getPacketsAfter(0, 10).map { it.packetId })
+            assertEquals(listOf("other"), repository.getAllLogs().first().map { it.uuid })
+        }
+
     @Test
     fun `a received packet is stored with its reception and a sent one without`() = runTest(testDispatcher) {
         val received =
             MeshPacket.Builder()
                 .also {
                     it.id = 77
+                    it.from = 7
                     it.to = -1
                     it.channel = 2
                     it.hop_start = 5
@@ -525,7 +549,14 @@ abstract class CommonMeshLogRepositoryTest {
                             .build()
                 }
                 .build()
-        val sent = received.newBuilder().also { it.id = 78 }.build()
+        val sent =
+            received
+                .newBuilder()
+                .also {
+                    it.id = 78
+                    it.from = 0
+                }
+                .build()
 
         repository.insertPacket(packetLog("in", 7, received), PacketCapture.Received(session, 41, rxTime = null))
         repository.insertPacket(packetLog("out", MeshLog.NODE_NUM_LOCAL, sent), PacketCapture.Sent(session))
@@ -555,7 +586,7 @@ abstract class CommonMeshLogRepositoryTest {
         )
         val stored = dao.getSessions().single()
         assertEquals(
-            inRow.copy(id = outRow.id, sessionId = stored.id, packetId = 78, outgoing = true, fromNum = 0),
+            inRow.copy(id = outRow.id, sessionId = stored.id, packetId = 78, outgoing = true, fromNum = 1),
             outRow,
         )
         assertEquals(RxSessionEntity(stored.id, 500, "TCP", 1, "2.7.0", "2.8.7 (1)"), stored)
@@ -675,11 +706,13 @@ abstract class CommonMeshLogRepositoryTest {
             MeshPacket.Builder()
                 .also {
                     it.id = id
+                    it.from = fromNum
                     it.decoded = Data.Builder().also { data -> data.payload = payload.encodeUtf8() }.build()
                 }
                 .build()
         val capture = PacketCapture.Received(session, sequence, rxTime = null)
-        repository.insertPacket(packetLog(uuid, fromNum, packet), capture)
+        val logNum = if (fromNum == session.myNodeNum) MeshLog.NODE_NUM_LOCAL else fromNum
+        repository.insertPacket(packetLog(uuid, logNum, packet), capture)
     }
 
     private fun packetLog(uuid: String, fromNum: Int, packet: MeshPacket) = MeshLog(
@@ -755,7 +788,15 @@ abstract class CommonMeshLogRepositoryTest {
         portNum = packet.portNum!!,
         fromRadio =
         FromRadio.Builder()
-            .also { it.packet = MeshPacket.Builder().also { wb -> wb.id = packet.packetId }.build() }
+            .also {
+                it.packet =
+                    MeshPacket.Builder()
+                        .also { wb ->
+                            wb.id = packet.packetId
+                            wb.from = packet.fromNum
+                        }
+                        .build()
+            }
             .build(),
     )
 
