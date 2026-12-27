@@ -504,22 +504,21 @@ class SharedRadioInterfaceService(
         address: String,
         startupGeneration: Long,
         startupScope: CoroutineScope?,
-    ): Boolean =
-        synchronized(admissionLock) {
-            val current = _linkAdmission.value
-            val readyForAnotherRadio = current is LinkAdmissionState.Ready && current.address != address
-            if (
-                this.startupScope !== startupScope ||
-                current == LinkAdmissionState.Stopped ||
-                readyForAnotherRadio ||
-                currentDeviceAddressFlow.value != address
-            ) {
-                false
-            } else {
-                _linkAdmission.value = LinkAdmissionState.Pending(address, startupGeneration)
-                true
-            }
+    ): Boolean = synchronized(admissionLock) {
+        val current = _linkAdmission.value
+        val readyForAnotherRadio = current is LinkAdmissionState.Ready && current.address != address
+        if (
+            this.startupScope !== startupScope ||
+            current == LinkAdmissionState.Stopped ||
+            readyForAnotherRadio ||
+            currentDeviceAddressFlow.value != address
+        ) {
+            false
+        } else {
+            _linkAdmission.value = LinkAdmissionState.Pending(address, startupGeneration)
+            true
         }
+    }
 
     override suspend fun disconnect() {
         linkMutex.withLock {

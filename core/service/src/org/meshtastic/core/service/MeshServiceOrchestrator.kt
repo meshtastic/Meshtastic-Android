@@ -126,7 +126,7 @@ class MeshServiceOrchestrator(
         val startupGeneration = startupAdmissionGenerations.incrementAndGet()
         if (!radioInterfaceService.claimStartupAdmission(address, startupGeneration, scope)) {
             Logger.i {
-                "Startup admission not claimed: superseded, stopped, ready for another radio, or the selection no longer names it"
+                "Startup admission not claimed: superseded, stopped, ready for another radio, or a moved selection"
             }
             return
         }

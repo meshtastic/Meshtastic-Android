@@ -78,7 +78,11 @@ class FakeRadioInterfaceService(val serviceScope: CoroutineScope = MainScope()) 
     /** Every [claimStartupAdmission] request, in call order. */
     val startupAdmissionClaims = mutableListOf<StartupAdmissionClaim>()
 
-    data class StartupAdmissionClaim(val address: String, val startupGeneration: Long, val startupScope: CoroutineScope?)
+    data class StartupAdmissionClaim(
+        val address: String,
+        val startupGeneration: Long,
+        val startupScope: CoroutineScope?,
+    )
 
     override fun stopLinkAdmission() {
         startupScope = null

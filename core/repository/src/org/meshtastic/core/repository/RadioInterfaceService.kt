@@ -175,8 +175,8 @@ interface RadioInterfaceService : RadioSessionAuthority {
     suspend fun connectSelected(expectedDeviceAddress: String)
 
     /**
-     * Closes admission on service teardown without treating a retained selection as a startup in progress, and ends
-     * the installed startup scope: no claim from a scope installed before the teardown can take admission afterwards.
+     * Closes admission on service teardown without treating a retained selection as a startup in progress, and ends the
+     * installed startup scope: no claim from a scope installed before the teardown can take admission afterwards.
      */
     fun stopLinkAdmission()
 
@@ -184,11 +184,10 @@ interface RadioInterfaceService : RadioSessionAuthority {
      * Installs [scope] as the one startup whose admission claim can take ownership, and raises a closed admission to
      * [LinkAdmissionState.Pending] so that claim can — but only while [isCurrentStartupScope] still holds, evaluated
      * read-only inside the same critical section as the write: a scope the service has already replaced or torn down
-     * must not install, so a superseded startup preempted before installation cannot take ownership from a
-     * replacement. Installation and the raise share one critical section with [claimStartupAdmission] and
-     * [stopLinkAdmission]. Returns false without mutating anything when the predicate no longer holds; the caller
-     * aborts its startup. Called once per start, from inside the scope it installs; the predicate only reads the
-     * caller's live scope reference.
+     * must not install, so a superseded startup preempted before installation cannot take ownership from a replacement.
+     * Installation and the raise share one critical section with [claimStartupAdmission] and [stopLinkAdmission].
+     * Returns false without mutating anything when the predicate no longer holds; the caller aborts its startup. Called
+     * once per start, from inside the scope it installs; the predicate only reads the caller's live scope reference.
      */
     fun installStartupScope(scope: CoroutineScope, isCurrentStartupScope: () -> Boolean): Boolean
 

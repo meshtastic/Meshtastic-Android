@@ -23,6 +23,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -502,7 +503,9 @@ class SharedRadioInterfaceServiceTest {
         )
         assertEquals(LinkAdmissionState.Pending(BLE, 2), service.linkAdmission.value)
 
-        assertTrue(service.transitionLinkAdmission(LinkAdmissionState.Pending(BLE, 2), LinkAdmissionState.Ready(BLE)))
+        assertTrue(
+            service.transitionLinkAdmission(LinkAdmissionState.Pending(BLE, 2), LinkAdmissionState.Ready(BLE)),
+        )
         superseded.cancel()
         replacement.cancel()
     }
@@ -517,7 +520,8 @@ class SharedRadioInterfaceServiceTest {
         assertTrue(service.installStartupScope(superseded) { liveOwner === superseded })
         assertTrue(service.claimStartupAdmission(BLE, 1, superseded))
 
-        // The replacement takes the live-owner slot before the superseded launch resumes inside installStartupScope.
+        // The replacement takes the live-owner slot before the superseded launch resumes inside
+        // installStartupScope.
         liveOwner = replacement
         assertFalse(
             service.installStartupScope(superseded) { liveOwner === superseded },
@@ -530,7 +534,9 @@ class SharedRadioInterfaceServiceTest {
         // replacement's claim completes normally.
         assertFalse(service.claimStartupAdmission(BLE, 1, superseded))
         assertEquals(LinkAdmissionState.Pending(BLE, 2), service.linkAdmission.value)
-        assertTrue(service.transitionLinkAdmission(LinkAdmissionState.Pending(BLE, 2), LinkAdmissionState.Ready(BLE)))
+        assertTrue(
+            service.transitionLinkAdmission(LinkAdmissionState.Pending(BLE, 2), LinkAdmissionState.Ready(BLE)),
+        )
         superseded.cancel()
         replacement.cancel()
     }
