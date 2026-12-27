@@ -113,6 +113,13 @@ private val LEGEND_DATA =
         LegendData(nameRes = Res.string.air_utilization, color = Device.AIR_UTIL.color, isLine = true),
     )
 
+/**
+ * The battery percentage this reading carries, or null when it carries none: firmware sends a level above 100 for
+ * external power, whose percentage is unknown, and 0 for no reading.
+ */
+internal val Telemetry.batteryPercent: Int?
+    get() = device_metrics?.battery_level?.takeIf { it in 1..100 }
+
 @Suppress("LongMethod")
 @Composable
 fun DeviceMetricsScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Unit) {
@@ -123,7 +130,7 @@ fun DeviceMetricsScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Unit) {
 
     val exportLauncher = rememberSaveFileLauncher { uri -> viewModel.saveDeviceMetricsCSV(uri, data) }
 
-    val hasBattery = remember(data) { data.any { it.device_metrics?.battery_level != null } }
+    val hasBattery = remember(data) { data.any { it.batteryPercent != null } }
     val hasVoltage = remember(data) { data.any { it.device_metrics?.voltage != null } }
     val hasChUtil = remember(data) { data.any { it.device_metrics?.channel_utilization != null } }
     val hasAirUtil = remember(data) { data.any { it.device_metrics?.air_util_tx != null } }
@@ -257,19 +264,20 @@ private fun DeviceMetricsChart(
                 },
             )
 
-        val batteryData = remember(telemetries) { telemetries.filter { it.device_metrics?.battery_level != null } }
+        val batteryData = remember(telemetries) { telemetries.filter { it.batteryPercent != null } }
         val chUtilData = remember(telemetries) { telemetries.filter { it.device_metrics?.channel_utilization != null } }
         val airUtilData = remember(telemetries) { telemetries.filter { it.device_metrics?.air_util_tx != null } }
         val voltageData = remember(telemetries) { telemetries.filter { it.device_metrics?.voltage != null } }
 
         val hasPercentData = batteryData.isNotEmpty() || chUtilData.isNotEmpty() || airUtilData.isNotEmpty()
 
-        LaunchedEffect(batteryData, chUtilData, airUtilData, voltageData) {
+        LaunchedEffect(telemetries, chUtilData, airUtilData, voltageData) {
             modelProducer.runTransaction {
                 /* Series for Left Axis (0-100%) */
                 if (hasPercentData) {
                     lineModel {
-                        gapSeries(batteryData, { it.time }, line = 0) { it.device_metrics?.battery_level ?: 0 }
+                        // Every reading, so the line breaks where the node was on external power.
+                        gapSeries(telemetries, { it.time }, line = 0) { it.batteryPercent }
                         gapSeries(chUtilData, { it.time }, line = 1) { it.device_metrics?.channel_utilization ?: 0f }
                         gapSeries(airUtilData, { it.time }, line = 2) { it.device_metrics?.air_util_tx ?: 0f }
                     }
@@ -337,7 +345,7 @@ private fun DeviceMetricsChart(
                         batteryLabel,
                         batteryData,
                         { it.time },
-                        { it.device_metrics?.battery_level ?: 0 },
+                        { it.batteryPercent ?: 0 },
                     ) {
                         MetricFormatter.percent(it.toFloat(), 1)
                     },
@@ -456,7 +464,7 @@ private fun DeviceMetricsCard(
                 )
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (deviceMetrics?.battery_level != null) {
+                    if (telemetry.batteryPercent != null) {
                         MetricIndicator(Device.BATTERY.color)
                         Spacer(Modifier.width(4.dp))
                     }
@@ -465,7 +473,7 @@ private fun DeviceMetricsCard(
                         Spacer(Modifier.width(8.dp))
                     }
                     MaterialBatteryInfo(
-                        level = deviceMetrics?.battery_level ?: 0,
+                        level = deviceMetrics?.battery_level?.takeIf { it > 0 },
                         voltage = deviceMetrics?.voltage ?: 0f,
                     )
                 }

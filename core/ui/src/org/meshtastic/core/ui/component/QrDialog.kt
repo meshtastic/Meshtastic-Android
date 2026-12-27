@@ -76,7 +76,7 @@ import org.meshtastic.core.ui.icon.Share
 import org.meshtastic.core.ui.label.LabelPrintSheet
 import org.meshtastic.core.ui.label.LabelSpec
 import org.meshtastic.core.ui.label.isLabelPrintSupported
-import org.meshtastic.core.ui.theme.SemanticColors
+import org.meshtastic.core.ui.theme.StatusColors.StatusGreen
 import org.meshtastic.core.ui.util.LocalNfcEmulationSupported
 import org.meshtastic.core.ui.util.LocalNfcEmulatorProvider
 import org.meshtastic.core.ui.util.LocalNfcScannerSupported
@@ -157,7 +157,7 @@ fun QrDialog(
             onDismiss = { writeSucceeded = null },
             titleRes = Res.string.write_nfc,
             messageRes = if (success) Res.string.write_nfc_success else Res.string.write_nfc_failed,
-            messageColor = if (success) SemanticColors.Success else MaterialTheme.colorScheme.error,
+            messageColor = if (success) MaterialTheme.colorScheme.StatusGreen else MaterialTheme.colorScheme.error,
             onConfirm = { writeSucceeded = null },
             confirmTextRes = Res.string.okay,
         )

@@ -50,16 +50,29 @@ internal fun <T> splitAtGaps(items: List<T>, timeSeconds: (T) -> Int): List<List
  */
 internal data class GapRun(val line: Int, val run: Int, val isLone: Boolean)
 
-/** Adds [items] as line number [line] of the layer, cut at outages. Draw the layer with [gapLineProvider]. */
+/**
+ * Adds [items] as line number [line] of the layer, cut at outages and at readings whose [value] is null. Draw the layer
+ * with [gapLineProvider].
+ */
 internal fun <T> LineCartesianLayerModel.BuilderScope.gapSeries(
     items: List<T>,
     timeSeconds: (T) -> Int,
     line: Int = 0,
-    value: (T) -> Number,
+    value: (T) -> Number?,
 ) {
-    splitAtGaps(items.sortedBy(timeSeconds), timeSeconds).forEachIndexed { run, readings ->
-        series(x = readings.map(timeSeconds), y = readings.map(value), key = GapRun(line, run, readings.size == 1))
+    splitAtGaps(items.sortedBy(timeSeconds), timeSeconds)
+        .flatMap { readings -> readings.map { timeSeconds(it) to value(it) }.splitAtMissing() }
+        .forEachIndexed { run, points ->
+            series(x = points.map { it.first }, y = points.map { it.second }, key = GapRun(line, run, points.size == 1))
+        }
+}
+
+private fun List<Pair<Int, Number?>>.splitAtMissing(): List<List<Pair<Int, Number>>> {
+    val runs = mutableListOf(mutableListOf<Pair<Int, Number>>())
+    forEach { (time, value) ->
+        if (value != null) runs.last().add(time to value) else runs.add(mutableListOf())
     }
+    return runs.filter { it.isNotEmpty() }
 }
 
 /** Styles every run a [gapSeries] added with the line it belongs to. */

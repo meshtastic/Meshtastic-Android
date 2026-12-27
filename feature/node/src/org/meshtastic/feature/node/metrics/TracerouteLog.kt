@@ -97,7 +97,6 @@ import org.meshtastic.core.ui.icon.PersonSearch
 import org.meshtastic.core.ui.icon.Route
 import org.meshtastic.core.ui.icon.Speed
 import org.meshtastic.core.ui.icon.Visibility
-import org.meshtastic.core.ui.theme.GraphColors
 import org.meshtastic.core.ui.theme.StatusColors.StatusGreen
 import org.meshtastic.core.ui.theme.StatusColors.StatusOrangeText
 import org.meshtastic.core.ui.theme.StatusColors.StatusRed
@@ -382,7 +381,7 @@ private fun TracerouteCardMetrics(point: TraceroutePoint) {
     ) {
         point.forwardHops?.let { hops ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                MetricIndicator(GraphColors.Blue)
+                MetricIndicator(TracerouteMetric.FORWARD_HOPS.color)
                 Spacer(Modifier.width(4.dp))
                 Text(
                     text = formatString("%s: %d", stringResource(Res.string.traceroute_forward_hops), hops),
@@ -392,7 +391,7 @@ private fun TracerouteCardMetrics(point: TraceroutePoint) {
         }
         point.returnHops?.let { hops ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                MetricIndicator(GraphColors.Green)
+                MetricIndicator(TracerouteMetric.RETURN_HOPS.color)
                 Spacer(Modifier.width(4.dp))
                 Text(
                     text = formatString("%s: %d", stringResource(Res.string.traceroute_return_hops), hops),
@@ -402,7 +401,7 @@ private fun TracerouteCardMetrics(point: TraceroutePoint) {
         }
         point.roundTripSeconds?.let { rtt ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                MetricIndicator(GraphColors.Orange)
+                MetricIndicator(TracerouteMetric.ROUND_TRIP.color)
                 Spacer(Modifier.width(4.dp))
                 Text(
                     text = formatString("%s: %.1f s", stringResource(Res.string.traceroute_round_trip), rtt),
