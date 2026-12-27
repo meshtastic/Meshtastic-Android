@@ -51,7 +51,6 @@ fun ShutdownConfirmationDialog(
     warning: StringResource? = null,
     onConfirm: () -> Unit,
 ) {
-    val nodeLongName = node?.effectiveLongName ?: "Unknown Node"
     val resolvedIcon = icon ?: MeshtasticIcons.Warning
     val resolvedWarning = warning ?: Res.string.shutdown_warning.takeIf { isShutdown }
 
@@ -59,7 +58,7 @@ fun ShutdownConfirmationDialog(
         onDismiss = onDismiss,
         icon = resolvedIcon,
         title = title,
-        text = { ShutdownDialogContent(nodeLongName = nodeLongName, warning = resolvedWarning) },
+        text = { ShutdownDialogContent(node = node, warning = resolvedWarning) },
         confirmText = stringResource(Res.string.send),
         onConfirm = {
             onDismiss()
@@ -69,15 +68,21 @@ fun ShutdownConfirmationDialog(
     )
 }
 
+/** Names the node an admin action is about to reach, which on a remote session is not the connected one. */
 @Composable
-private fun ShutdownDialogContent(nodeLongName: String, warning: StringResource?) {
+internal fun AdminTargetName(node: Node?) {
+    Text(
+        text = stringResource(Res.string.shutdown_node_name, node?.effectiveLongName ?: "Unknown Node"),
+        style = MaterialTheme.typography.titleMediumEmphasized,
+        modifier = Modifier.fillMaxWidth(),
+        textAlign = TextAlign.Center,
+    )
+}
+
+@Composable
+private fun ShutdownDialogContent(node: Node?, warning: StringResource?) {
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        Text(
-            text = stringResource(Res.string.shutdown_node_name, nodeLongName),
-            style = MaterialTheme.typography.titleMediumEmphasized,
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = TextAlign.Center,
-        )
+        AdminTargetName(node)
 
         if (warning != null) {
             Spacer(modifier = Modifier.height(8.dp))

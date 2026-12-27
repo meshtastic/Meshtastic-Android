@@ -290,7 +290,7 @@ Each button shows the result under the node: acknowledged, or no confirmation.
 
 ### Device Actions
 
-**Settings → Administration** holds one-shot actions, each behind a confirmation dialog:
+**Settings → Administration** holds one-shot actions, each behind a confirmation dialog that names the node it will reach:
 
 | Action | What it does |
 |---|---|
