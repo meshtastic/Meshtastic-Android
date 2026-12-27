@@ -329,7 +329,7 @@ class RadioControllerImpl(
             // to a stale preference value; fall back to MeshPrefs during startup before the transport has a selection.
             val transportAddress = radioInterfaceService.getDeviceAddress()
             val previousAddress = transportAddress ?: meshPrefs.deviceAddress.value
-            if (address == previousAddress) {
+            if (address == previousAddress && !needsActivationRerun(address)) {
                 // This is intentionally more than a preference no-op: when the selected transport is disconnected,
                 // setDeviceAddress() cycles it as a repair attempt; when it is already connected, the transport
                 // reports a no-op and the postcondition below confirms that the requested address remains selected.
@@ -341,9 +341,9 @@ class RadioControllerImpl(
                 }
                 meshPrefs.setDeviceAddress(address)
             } else {
-                // Revoke the old radio session before publishing a different database. Otherwise the old session
-                // can deliver one last frame after switchDevice() has moved currentDb, writing stale-session data into
-                // the new device's database.
+                // Revoke the old radio session before switching or re-running the database. Otherwise a session
+                // replaced by the switch can deliver one last frame after switchDevice() has moved currentDb, writing
+                // stale-session data into the database that switch installs.
                 radioInterfaceService.disconnect()
                 var writtenAdmission: LinkAdmissionState? = null
                 var replacedAdmission: LinkAdmissionState? = null
@@ -391,6 +391,24 @@ class RadioControllerImpl(
         // Keep callbacks outside the transition mutex so observers cannot deadlock by scheduling another selection.
         deviceAddressChangeHook.onDeviceAddressChanged()
     }
+
+    /**
+     * True when reselecting [address] must rerun activation instead of cycling the transport in place: admission for
+     * the radio failed, or the database publishes no ready address for it. Cycling the transport alone recovers neither
+     * — refused admission never re-claims and a missing ready address never republishes — so such a reselect runs the
+     * same switch path a fresh selection takes. A healthy selection, a stopped service, and a startup still preparing
+     * keep the transport-only path.
+     */
+    private fun needsActivationRerun(address: String): Boolean =
+        when (val admission = radioInterfaceService.linkAdmission.value) {
+            is LinkAdmissionState.Failed -> admission.address == address
+
+            is LinkAdmissionState.Ready -> databaseManager.readyAddress.value != address
+
+            LinkAdmissionState.Stopped,
+            is LinkAdmissionState.Pending,
+            -> false
+        }
 
     override fun requestGattCacheInvalidationOnNextConnect() {
         radioInterfaceService.requestGattCacheInvalidationOnNextConnect()

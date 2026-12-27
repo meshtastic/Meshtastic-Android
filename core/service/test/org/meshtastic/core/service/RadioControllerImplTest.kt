@@ -1089,6 +1089,107 @@ class RadioControllerImplTest {
     }
 
     @Test
+    fun reselectingAFailedRadioRerunsActivationAndClaimsReady() = runTest {
+        val controller =
+            createController(
+                scope = backgroundScope,
+                deviceAddress = "ble:A",
+                activeSession = null,
+                linkAdmissionAddress = null,
+            )
+        radioInterfaceService.failLinkAdmission("ble:A")
+        radioInterfaceService.setDeviceAddressResult = { it == "ble:A" }
+
+        controller.setDeviceAddress("ble:A")
+        advanceUntilIdle()
+
+        assertEquals(listOf<String?>("ble:A"), databaseManager.switchedAddresses)
+        assertEquals("ble:A", databaseManager.readyAddress.value)
+        assertEquals(LinkAdmissionState.Ready("ble:A"), radioInterfaceService.linkAdmission.value)
+    }
+
+    @Test
+    fun repeatedActivationFailureOnReselectStaysFailedAndRecoversOnSuccess() = runTest {
+        val controller =
+            createController(
+                scope = backgroundScope,
+                deviceAddress = "ble:A",
+                activeSession = null,
+                linkAdmissionAddress = null,
+            )
+        radioInterfaceService.failLinkAdmission("ble:A")
+        radioInterfaceService.setDeviceAddressResult = { it == "ble:A" }
+        var switchesToFail = 0
+        databaseManager.onSwitchActiveDatabase = {
+            if (switchesToFail > 0) {
+                switchesToFail--
+                throw IllegalStateException("activation failed")
+            }
+        }
+
+        switchesToFail = 1
+        assertFailsWith<IllegalStateException> { controller.setDeviceAddress("ble:A") }
+        advanceUntilIdle()
+        assertEquals(LinkAdmissionState.Failed("ble:A"), radioInterfaceService.linkAdmission.value)
+
+        switchesToFail = 1
+        assertFailsWith<IllegalStateException> { controller.setDeviceAddress("ble:A") }
+        advanceUntilIdle()
+        assertEquals(LinkAdmissionState.Failed("ble:A"), radioInterfaceService.linkAdmission.value)
+
+        controller.setDeviceAddress("ble:A")
+        advanceUntilIdle()
+
+        assertEquals(LinkAdmissionState.Ready("ble:A"), radioInterfaceService.linkAdmission.value)
+        assertEquals("ble:A", databaseManager.readyAddress.value)
+    }
+
+    @Test
+    fun reselectingReadyRadioWithRevokedReadinessRerunsActivation() = runTest {
+        val controller =
+            createController(
+                scope = backgroundScope,
+                deviceAddress = "ble:A",
+                activeSession = null,
+                readyDatabaseAddress = null,
+            )
+        radioInterfaceService.setDeviceAddressResult = { it == "ble:A" }
+
+        controller.setDeviceAddress("ble:A")
+        advanceUntilIdle()
+
+        assertEquals(listOf<String?>("ble:A"), databaseManager.switchedAddresses)
+        assertEquals("ble:A", databaseManager.readyAddress.value)
+        assertEquals(LinkAdmissionState.Ready("ble:A"), radioInterfaceService.linkAdmission.value)
+    }
+
+    @Test
+    fun reselectWhileStoppedOrPendingKeepsTheTransportOnlyFastPath() = runTest {
+        val controller =
+            createController(
+                scope = backgroundScope,
+                deviceAddress = "ble:A",
+                activeSession = null,
+                linkAdmissionAddress = null,
+            )
+        radioInterfaceService.stopLinkAdmission()
+
+        controller.setDeviceAddress("ble:A")
+        advanceUntilIdle()
+
+        assertTrue(databaseManager.switchedAddresses.isEmpty())
+        assertEquals(LinkAdmissionState.Stopped, radioInterfaceService.linkAdmission.value)
+
+        radioInterfaceService.beginLinkAdmission("ble:A")
+
+        controller.setDeviceAddress("ble:A")
+        advanceUntilIdle()
+
+        assertTrue(databaseManager.switchedAddresses.isEmpty())
+        assertEquals(LinkAdmissionState.Pending("ble:A"), radioInterfaceService.linkAdmission.value)
+    }
+
+    @Test
     fun setDeviceAddressDoesNotPersistOrReportSuccessWhenPreferenceMatchesButTransportRejects() = runTest {
         val selectedAddress = meshPrefs.deviceAddress
         var successCallbacks = 0
