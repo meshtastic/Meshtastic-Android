@@ -54,11 +54,16 @@ internal val redactedKeys =
 // readable.
 private const val BARE_PIN = """(?<![A-Za-z0-9_])pin(?=\s*[:=]\s*\d)"""
 
-// Value shapes after `key=` or `key:`, tried in this order:
+// Value shapes after `key=` or `key:`, tried in this order. The sanitiser splits text into lines on CR/LF/CRLF only,
+// so U+2028 and U+2029 stay inside one line while `.` stops at them on every regex engine; the to-the-end alternatives
+// use `[\s\S]` and the escaped-character pairing uses `\\[\s\S]` so a separator inside a value cannot end its match.
 // - bytes rendered as text, `[text=..]` or `[size=N text=..…]`: okio does not escape `]` in the text, so the end of the
 //   value is ambiguous and everything to the end of the line is redacted
-// - a list of bytes renderings: `[[hex=..], [hex=..]]`
-// - a nested list the line's cut left unclosed: everything to the end of the line, so the cut cannot hand a
+// - a closed list of unambiguous COMPLETE hex renderings: `[hex=..]`, `[size=N hex=..…]`, the hand-formed bare
+//   `[<hex>]` the existing fixtures spell, or the exact empty `[size=0]`. okio never puts `]` inside these, so the
+//   list closes at its outer bracket and adjacent diagnostics survive
+// - any other nested list — one holding a text rendering (whose `]` okio leaves unescaped), a mixed list, or a list
+//   the line's cut left unclosed: everything to the end of the line, so neither a fake close nor a cut can hand a
 //   later rendering's key material to the single-value fallback, which stops at the first comma or inner bracket
 // - one hex rendering: `[hex=..]`, `[size=N hex=..…]`, which cannot contain `]`
 // - a quoted value that ends the field
@@ -66,8 +71,10 @@ private const val BARE_PIN = """(?<![A-Za-z0-9_])pin(?=\s*[:=]\s*\d)"""
 //   spaces kept, so a password with spaces is one value and the last field of a message keeps its closing brace.
 private const val FIELD_END = """(?=\s*(?:,|\}|$))"""
 private const val VALUE_SHAPES =
-    """\[\[?(?:size=\d+ )?text=.*|\[(?:\[[^\]]*\](?:,\s*)?)+\]|\[\[.*|""" +
-        """\[.*?\]$FIELD_END|"(?:[^"\\]|\\.)*"$FIELD_END|(?:[^,}\\]|\\.)+"""
+    """\[\[?(?:size=\d+ )?text=[\s\S]*|""" +
+        """\[(?:\[(?:size=0|[0-9a-fA-F]+|(?:size=\d+ )?hex=[0-9a-fA-F]*…?)\](?:,\s*)?)+\]|""" +
+        """\[\[[\s\S]*|""" +
+        """\[.*?\]$FIELD_END|"(?:[^"\\]|\\.)*"$FIELD_END|(?:[^,}\\]|\\[\s\S])+"""
 
 private val REDACT_REGEX = Regex("""(${redactedKeys.joinToString("|")}|$BARE_PIN)\s*([:=])\s*($VALUE_SHAPES)""")
 

@@ -247,4 +247,40 @@ class LogcatTest {
         assertFalse(display.contains("11223344"), "the second key of a cut list is redacted with the rest of the line")
         assertTrue(display.contains("admin_key=<redacted>"))
     }
+
+    @Test
+    fun `a mixed admin key list leaves no tail in the display lines and its search matches nothing`() {
+        // A hex rendering followed by a text rendering whose content holds `]]`: the list is ambiguous, so the
+        // display line masks to its end. The tail must not be searchable even though the raw entry carries it, and
+        // the neighbouring diagnostics and their anchors survive.
+        val keyHex = "a1a2a3a4a5a6a7a8"
+        val raw =
+            "02-13 10:00:00.123  4321  4321 W Sec: admin_key=[[hex=$keyHex], [text=a]]b]] is_managed=false\n" +
+                "02-13 10:00:01.123  4321  4321 D Mesh: payload=[hex=deadbeef] boot complete"
+        val capture = LogcatCapture(LogcatCaptureStatus.Incomplete, raw, "")
+
+        assertEquals(
+            listOf("02-13 10:00:00.123  4321  4321 W Sec: admin_key=[[hex=$keyHex], [text=a]]b]] is_managed=false"),
+            filterLogcat(raw, LogLevel.entries.toSet(), "b]]"),
+            "the query matches the raw entry, so the display search can only come up empty through sanitisation",
+        )
+
+        val display = capture.displayText
+        assertFalse(display.contains(keyHex), "the key rendering may not reach a selection")
+        assertFalse(display.contains("b]]"), "the text tail behind the ambiguous list may not reach a selection")
+        assertFalse(display.contains("is_managed"), "the suffix behind the masked list is gone on screen")
+        assertTrue(display.contains("admin_key=<redacted>"), "the redaction anchor stays")
+        assertTrue(display.contains("payload=<suppressed>"), "the payload anchor stays")
+        assertTrue(display.contains("boot complete"), "the neighbouring diagnostics stay")
+
+        assertTrue(
+            filterLogcat(display, LogLevel.entries.toSet(), "b]]").isEmpty(),
+            "a query for the masked tail matches nothing on the display lines",
+        )
+        assertEquals(
+            listOf("02-13 10:00:01.123  4321  4321 D Mesh: payload=<suppressed> boot complete"),
+            filterLogcat(display, LogLevel.entries.toSet(), "boot complete"),
+            "the surviving neighbour stays searchable",
+        )
+    }
 }

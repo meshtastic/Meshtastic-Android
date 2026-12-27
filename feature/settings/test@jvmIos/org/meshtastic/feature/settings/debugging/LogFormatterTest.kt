@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import okio.Buffer
+import okio.ByteString
 import okio.ByteString.Companion.decodeHex
 import okio.ByteString.Companion.encodeUtf8
 import org.meshtastic.proto.AdminMessage
@@ -513,7 +514,7 @@ class LogFormatterTest {
     }
 
     @Test
-    fun `a closed admin key list keeps its suffix while a cut one does not`() {
+    fun `a closed hex admin key list keeps its suffix while text-containing and cut ones do not`() {
         val closed =
             sanitizeForExport(
                 "02-13 10:00:00.123  4321  4321 W Sec: " +
@@ -523,6 +524,9 @@ class LogFormatterTest {
         assertFalse(closed.contains(adminKeyTwoHex))
         assertTrue(closed.contains("admin_key=<redacted> is_managed=false"), closed)
 
+        // A nested list holding a text rendering is ambiguous: okio leaves `]` unescaped in text, so a closed-looking
+        // `[text=channel secret]` cannot be told apart from a cut rendering continuing behind a fake close. The
+        // closed-list shape is reserved for complete hex renderings, so this list redacts to its physical line's end.
         val mixed =
             sanitizeForExport(
                 "02-13 10:00:00.123  4321  4321 W Sec: " +
@@ -530,7 +534,147 @@ class LogFormatterTest {
             )
         assertFalse(mixed.contains(adminKeyOneHex))
         assertFalse(mixed.contains("secret"))
-        assertTrue(mixed.contains("admin_key=<redacted> is_managed=false"), mixed)
+        assertFalse(mixed.contains("is_managed"), mixed)
+        assertTrue(mixed.endsWith("admin_key=<redacted>"), mixed)
+    }
+
+    @Test
+    fun `a mixed admin key list with a text rendering redacts through the end of the line`() {
+        // okio leaves `]` unescaped in text renderings, so a hex-first list containing one cannot close safely:
+        // `[[hex=..], [text=a]]b]]` is indistinguishable from a list cut mid-text. Only complete hex renderings may
+        // close a list; this shape and its fake comma, brace and field suffixes all redact to the line's end.
+        listOf(
+            "admin_key=[[hex=$adminKeyOneHex], [text=a]]b]]",
+            "admin_key=[[hex=$adminKeyOneHex], [text=a]]b]] is_managed=false",
+            "admin_key=[[hex=$adminKeyOneHex], [text=a]]b]], is_managed=false}",
+            "admin_key=[[hex=$adminKeyOneHex], [text=a]]b]]faketoken=1",
+            "admin_key=[[size=65 hex=${adminKeyOneHex}$adminKeyTwoHex…], " +
+                "[size=74 text=a]]b${"x".repeat(60)}…]] is_managed=false",
+        )
+            .forEach { field ->
+                val result = sanitizeForExport("02-13 10:00:00.123  4321  4321 W Sec: $field")
+                assertFalse(result.contains(adminKeyOneHex), "key survived for '$field'")
+                assertFalse(result.contains("b]]"), "text tail survived for '$field': $result")
+                assertFalse(result.contains("is_managed"), "suffix survived for '$field': $result")
+                assertFalse(result.contains("faketoken"), "fake field survived for '$field': $result")
+                assertTrue(result.endsWith("admin_key=<redacted>"), "line redacted to its end for '$field': $result")
+            }
+    }
+
+    @Test
+    fun `a mixed admin key list redacts through the end of the line at every cut`() {
+        // The capture writer can be killed at any byte of a mixed list; every prefix is ambiguous the same way.
+        val prefix = "02-13 10:00:00.123  4321  4321 W Sec: "
+        val field = "admin_key=[[hex=$adminKeyOneHex], [text=a]]b]] is_managed=false"
+        for (cut in 0..field.length) {
+            val result = sanitizeForExport(prefix + field.take(cut))
+            assertFalse(result.contains(adminKeyOneHex), "key survived at cut $cut")
+            assertFalse(result.contains("b]]"), "text tail survived at cut $cut: $result")
+            assertFalse(result.contains("is_managed"), "suffix survived at cut $cut: $result")
+            if (cut >= "admin_key=[".length) {
+                assertTrue(result.endsWith("admin_key=<redacted>"), "cut $cut was not redacted: $result")
+            }
+        }
+    }
+
+    @Test
+    fun `a generated admin key list mixing hex and text renderings leaves no part of the secret`() {
+        // The real Wire/okio rendering of a binary key followed by a printable key holding `]]`: okio renders the
+        // second element as `[text=a]]b]` with the bracket unescaped, and the list must redact to the line's end on
+        // the surfaced export and copy paths, not only in the shared helper.
+        val rendering = security {
+            it.admin_key = listOf(adminKeyOneHex.decodeHex(), "a]]b".encodeUtf8())
+            it.serial_enabled = true
+        }
+            .toString()
+
+        listOf(
+            "export" to export(log(rendering)),
+            "copy" to formatLogEntryForCopy(log(rendering)),
+            "sanitised" to sanitizeForExport(rendering),
+        )
+            .forEach { (surface, result) ->
+                assertFalse(result.contains(adminKeyOneHex), "$surface kept the binary key")
+                assertFalse(result.contains("a]]b"), "$surface kept the text key")
+                assertFalse(result.contains("]]"), "$surface kept the ambiguous list's tail: $result")
+                assertFalse(result.contains("serial_enabled"), "$surface kept the line behind the masked list: $result")
+                assertTrue(result.contains("admin_key=<redacted>"), "$surface lost the redaction anchor: $result")
+            }
+    }
+
+    @Test
+    fun `an admin key list with an empty element keeps its suffix`() {
+        // okio renders an empty ByteString as `[size=0]` — complete and unambiguous — so a list holding one stays on
+        // the closed-list shape and the field after it survives.
+        val result = rendered(security { it.admin_key = listOf(ByteString.EMPTY, adminKeyOneHex.decodeHex()) })
+
+        assertFalse(result.contains(adminKeyOneHex))
+        assertTrue(result.contains("admin_key=<redacted>, is_managed=false"), result)
+    }
+
+    @Test
+    fun `a size-prefixed admin key list keeps its suffix`() {
+        // okio renders a key above 64 bytes as `[size=N hex=<first 64 bytes>…]`; two of those are still complete,
+        // unambiguous hex renderings and the field after the list survives.
+        val bigOne = (adminKeyOneHex + adminKeyTwoHex + "ff").decodeHex()
+        val bigTwo = (adminKeyTwoHex + adminKeyOneHex + "0f").decodeHex()
+        val rendering = bigOne.toString()
+        assertTrue(rendering.startsWith("[size=65 hex="), rendering)
+        assertTrue(rendering.endsWith("…]"), rendering)
+
+        val result = rendered(security { it.admin_key = listOf(bigOne, bigTwo) })
+
+        assertFalse(result.contains(adminKeyOneHex))
+        assertFalse(result.contains(adminKeyTwoHex))
+        assertTrue(result.contains("admin_key=<redacted>, is_managed=false"), result)
+    }
+
+    @Test
+    fun `a unicode line separator inside a text rendering redacts through the end of the line`() {
+        // okio leaves U+2028/U+2029 unescaped in text renderings and the sanitiser splits only on CR/LF/CRLF, so the
+        // separator is an ordinary character inside the line, not the line's end; nothing behind it may survive.
+        listOf('\u2028', '\u2029').forEach { separator ->
+            val result = sanitizeForExport("private_key=[text=a${separator}secret], region=US")
+            assertFalse(result.contains("secret"), "secret survived for separator ${separator.code}")
+            assertFalse(result.contains("region"), "text behind the separator survived: $result")
+            assertTrue(result.endsWith("private_key=<redacted>"), result)
+        }
+    }
+
+    @Test
+    fun `a unicode line separator inside a mixed admin key list redacts through the end of the line`() {
+        listOf('\u2028', '\u2029').forEach { separator ->
+            val result =
+                sanitizeForExport(
+                    "02-13 10:00:00.123  4321  4321 W Sec: " +
+                        "admin_key=[[hex=$adminKeyOneHex], [text=a${separator}b]] tail]] is_managed=false",
+                )
+            assertFalse(result.contains(adminKeyOneHex), "key survived for separator ${separator.code}")
+            assertFalse(result.contains("tail"), "tail survived for separator ${separator.code}: $result")
+            assertFalse(result.contains("is_managed"), "suffix survived for separator ${separator.code}: $result")
+            assertTrue(result.endsWith("admin_key=<redacted>"), result)
+        }
+    }
+
+    @Test
+    fun `a text passphrase with a unicode line separator leaves no part of the secret`() {
+        val result =
+            rendered(
+                LockdownAuth.Builder().also { it.passphrase = "prefix\u2028secret-tail".encodeUtf8() }.build(),
+            )
+
+        listOf("prefix", "secret-tail").forEach { assertFalse(result.contains(it), it) }
+    }
+
+    @Test
+    fun `a backslash before a unicode line separator does not end the value`() {
+        // Raw log text can carry a `\` directly before U+2028/U+2029; the escaped-character pairing must still
+        // consume it or the value match ends early and the rest of the line keeps the secret.
+        listOf('\u2028', '\u2029').forEach { separator ->
+            val result = sanitizeForExport("password=a\\${separator}bc tail")
+            assertFalse(result.contains("bc tail"), "value tail survived for separator ${separator.code}: $result")
+            assertTrue(result.endsWith("password=<redacted>"), result)
+        }
     }
 
     @Test
