@@ -227,7 +227,8 @@ public final class RepackNativeLibs {
             inflater.setInput(e.raw());
             data = new byte[e.size()];
             int n = 0;
-            while (n < data.length && !inflater.finished()) n += inflater.inflate(data, n, data.length - n);
+            // A truncated stream returns 0 without ever finishing.
+            for (int read = 1; read > 0 && n < data.length; n += read) read = inflater.inflate(data, n, data.length - n);
             inflater.end();
             if (n != data.length) fail(e.name() + " inflates to " + n + " bytes, expected " + data.length);
         }
