@@ -19,6 +19,7 @@ package org.meshtastic.core.database
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -30,6 +31,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import okio.FileSystem
 import okio.Path
 import org.meshtastic.core.database.MeshtasticDatabase.Companion.configureCommon
@@ -41,6 +43,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 /** Switching to a device database runs the real post-switch maintenance, which removes the legacy database once. */
@@ -80,6 +83,8 @@ class DatabaseManagerLegacyCleanupJvmTest {
     fun theLegacyDatabaseIsDeletedOnSwitchWhenTheCleanupFlagIsNotSet() = runTest(testDispatcher) {
         val legacyFile = dbDir / "${DatabaseConstants.LEGACY_DB_NAME}.db"
         FileSystem.SYSTEM.write(legacyFile) { writeUtf8("legacy") }
+        val stagedRestore = DatabaseBackup.stagedPath(legacyFile)
+        FileSystem.SYSTEM.write(stagedRestore) { writeUtf8("backup") }
         assertTrue(FileSystem.SYSTEM.exists(legacyFile), "precondition: legacy DB exists before the switch")
         val manager = MaintainedManager(datastore, dispatchers, dbDir)
         try {
@@ -87,22 +92,46 @@ class DatabaseManagerLegacyCleanupJvmTest {
             // The datastore and room do real I/O off the test scheduler, so wait in real time.
             withContext(Dispatchers.Default) {
                 repeat(MAINTENANCE_POLLS) {
-                    if (!FileSystem.SYSTEM.exists(legacyFile)) return@withContext
+                    if (!FileSystem.SYSTEM.exists(stagedRestore)) return@withContext
                     delay(MAINTENANCE_POLL_MS)
                 }
             }
 
             assertFalse(FileSystem.SYSTEM.exists(legacyFile), "legacy DB should be deleted after the switch")
+            assertFalse(
+                FileSystem.SYSTEM.exists(stagedRestore),
+                "a restore for a deleted database should go with it",
+            )
         } finally {
             manager.close()
             runCurrent()
         }
     }
 
+    @Test
+    fun aStagedRestoreStaysWhenItsDatabaseCannotBeDeleted() = runTest(testDispatcher) {
+        val legacyFile = dbDir / "${DatabaseConstants.LEGACY_DB_NAME}.db"
+        val stagedRestore = DatabaseBackup.stagedPath(legacyFile)
+        FileSystem.SYSTEM.write(legacyFile) { writeUtf8("legacy") }
+        FileSystem.SYSTEM.write(stagedRestore) { writeUtf8("backup") }
+        val deletionTried = CompletableDeferred<Unit>()
+        val manager = MaintainedManager(datastore, dispatchers, dbDir) { deletionTried.complete(Unit) }
+        try {
+            manager.switchActiveDatabase(ADDRESS)
+            withContext(Dispatchers.Default) { withTimeout(5.seconds) { deletionTried.await() } }
+        } finally {
+            manager.close()
+            runCurrent()
+        }
+
+        assertTrue(FileSystem.SYSTEM.exists(stagedRestore))
+    }
+
     private class MaintainedManager(
         datastore: DatabaseDataStore,
         private val testDispatchers: CoroutineDispatchers,
         private val dbDir: Path,
+        private val failDeletion: (() -> Unit)? = null,
     ) : DatabaseManager(datastore, testDispatchers) {
         override fun buildDatabase(dbName: String): MeshtasticDatabase = Room.databaseBuilder<MeshtasticDatabase>(
             name = (dbDir / "$dbName.db").toString(),
@@ -121,6 +150,9 @@ class DatabaseManagerLegacyCleanupJvmTest {
         override fun applyPendingRestore(dbName: String) = Unit
 
         override fun deleteDatabaseFiles(dbName: String) {
+            failDeletion?.let {
+                return it()
+            }
             listOf("$dbName.db", "$dbName.db-wal", "$dbName.db-shm", "$dbName.db-journal").forEach { fileName ->
                 FileSystem.SYSTEM.delete(dbDir / fileName, mustExist = false)
             }

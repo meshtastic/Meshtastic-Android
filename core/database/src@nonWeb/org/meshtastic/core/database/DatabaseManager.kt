@@ -2293,10 +2293,18 @@ open class DatabaseManager(private val datastore: DatabaseDataStore, private val
     /** Platform file removal seam used by orderly retirement and test fixtures. */
     protected open fun deleteDatabaseFiles(dbName: String) = deleteDatabase(dbName)
 
-    /** A marker left beside deleted files would move the next fresh database on this name aside. */
+    /**
+     * A marker left beside deleted files would move the next fresh database on this name aside, and a staged restore
+     * would replace what that database has collected by the next start. The restore stays while its database does:
+     * platforms do not report a file they could not delete.
+     */
     private fun deleteDatabaseFilesAndMark(dbName: String) {
         deleteDatabaseFiles(dbName)
         forgetCorruption(dbName)
+        val dbFile = databaseFileFor(dbName)
+        if (!getFileSystem().exists(dbFile)) {
+            getFileSystem().delete(DatabaseBackup.stagedPath(dbFile), mustExist = false)
+        }
     }
 
     /**

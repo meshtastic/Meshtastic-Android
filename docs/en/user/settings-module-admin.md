@@ -316,7 +316,8 @@ app, not the node's settings.
 
 - **Back up app data** saves that data to a file named after the node and the date.
 - **Restore app data** replaces the app's messages and nodes for that node with a backup, after a
-  confirmation. It accepts only an undamaged backup made by an app with the same database version.
+  confirmation. It accepts an undamaged backup from this version of the app or an older one, but not
+  from a version with a newer database.
   The restore takes effect after you restart the app and reconnect to that node.
 
 Both disconnect the node first, after asking, and act on the data of the node that was connected.

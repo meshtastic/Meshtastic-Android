@@ -77,14 +77,11 @@ class WebDatabaseBackupService(private val provider: DatabaseProvider) : Databas
                 Logger.w(e) { "The web database restore is not a usable database" }
                 null
             }
+        if (inspection == null) return Validation.Corrupt
+        val version = DatabaseBackup.validateVersion(inspection.userVersion)
         return when {
-            inspection == null -> Validation.Corrupt
-
-            inspection.userVersion != DatabaseBackup.SCHEMA_VERSION ->
-                Validation.SchemaMismatch(inspection.userVersion, DatabaseBackup.SCHEMA_VERSION)
-
+            version != Validation.Valid -> version
             inspection.integrity == "ok" -> Validation.Valid
-
             else -> Validation.Corrupt
         }
     }
