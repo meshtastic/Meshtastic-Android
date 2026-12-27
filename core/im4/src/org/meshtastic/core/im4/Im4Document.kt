@@ -54,9 +54,7 @@ enum class Im4Profile(internal val colors: IntArray?, internal val indices: IntA
     /** The palette entry [ref] names, or null when it is outside the profile. */
     internal fun entryOfRef(ref: Int): Int? = if (ref !in 0 until size) null else indices?.get(ref) ?: ref
 
-    internal fun hasEntry(entry: Int): Boolean = indices?.contains(entry) ?: (entry in 0 until size)
-
-    /** The opaque ARGB color of a palette [entry]. */
+    /** The opaque ARGB color of an [entry] of a document's palette. */
     fun argb(entry: Int): Int {
         val rgb =
             when {

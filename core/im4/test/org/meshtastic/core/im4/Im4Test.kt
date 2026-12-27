@@ -62,6 +62,21 @@ class Im4Test {
     }
 
     @Test
+    fun rejectsGroupsNestedTooDeeply() {
+        assertIs<Im4Result.Decoded>(Im4.decode("00876f7ce31bdff8c637bef18d6f7ce31bdff8c637bef10d2202".hexToByteArray()))
+        assertIs<Im4Result.Invalid>(
+            Im4.decode("00876f7ce31bdff8c637bef18d6f7ce31bdff8c637bef18d6f1011".hexToByteArray()),
+        )
+    }
+
+    /** Each layer is 256 by 256 pixels in under 6 bytes. */
+    @Test
+    fun rejectsTooManyRasterPixels() {
+        assertIs<Im4Result.Decoded>(Im4.decode(SIXTEEN_LAYERS.hexToByteArray()))
+        assertIs<Im4Result.Invalid>(Im4.decode(SEVENTEEN_LAYERS.hexToByteArray()))
+    }
+
+    @Test
     fun bottomEdgeFollowsFromImageShape() {
         val bounds = assertNotNull(Im4MapBounds.of(357838067, -981015000, -972685000, width = 128, height = 64))
 
@@ -81,6 +96,16 @@ class Im4Test {
 
     private companion object {
         val OUTLINE = "83fd25413fd3464ec56baca5ae698b0b".hexToByteArray()
+
+        const val SIXTEEN_LAYERS =
+            "0187f708f2fe81c17b0479ffc0e03d82bc7f60f01e41de3f30788f20ef1f18bc4790f70f0cde23c8" +
+                "fb0706ef11e4fd0383f708f2fe81c17b0479ffc0e03d82bc7f60f01e41de3f30788f20ef1f18bc47" +
+                "90f70f0cde23c8fb0706ef11e4fd0303"
+
+        const val SEVENTEEN_LAYERS =
+            "0187f708f2fe81c17b0479ffc0e03d82bc7f60f01e41de3f30788f20ef1f18bc4790f70f0cde23c8" +
+                "fb0706ef11e4fd0383f708f2fe81c17b0479ffc0e03d82bc7f60f01e41de3f30788f20ef1f18bc47" +
+                "90f70f0cde23c8fb0706ef11e4fd0383f708f2fe8101"
 
         val RADAR =
             (

@@ -46,12 +46,11 @@ data class Im4MapBounds(val north: Double, val west: Double, val south: Double, 
             val north = northE7 * E7
             val west = westE7 * E7
             val east = eastE7 * E7
-            if (west !in -180.0..180.0 || east !in -180.0..180.0 || westE7 == eastE7) return null
-            if (north !in -90.0..90.0) return null
+            val onGlobe = north in -90.0..90.0 && west in -180.0..180.0 && east in -180.0..180.0
+            if (!onGlobe || westE7 == eastE7 || width < 1 || height < 1) return null
             val top = mercatorY(north)
             val bottom = top + longitudeSpan(west, east) / 360 * height / width
-            if (!(top > 0 && bottom < 1)) return null
-            return Im4MapBounds(north, west, latitude(bottom), east)
+            return if (top > 0 && bottom < 1) Im4MapBounds(north, west, latitude(bottom), east) else null
         }
     }
 }

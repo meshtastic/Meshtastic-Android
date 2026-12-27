@@ -4,7 +4,7 @@ Decodes im4, the compact image format in `PacketMedia.im4` and `MapLayer.im4`, i
 
 `Im4.decode(bytes)` returns `Decoded`, `Invalid` or `Unsupported` and never throws on bad input. `Im4MapBounds.of` places an image on the map from its three stated edges.
 
-Repeats copy figures without reading more bits, so a 20-byte document can ask for billions of them. `MAX_POINTS` in `DocumentDecoder.kt` bounds that.
+Repeats copy figures without reading more bits, so a 20-byte document can ask for billions of them. `DocumentDecoder.kt` limits points, raster pixels and group depth, and rejects documents over a limit as `Invalid`. The reference has none of these limits.
 
 ## Checking against the reference
 

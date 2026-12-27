@@ -168,26 +168,31 @@ internal class RasterDecoder(private val r: RasterBits, private val profile: Im4
     }
 
     private fun palette(): IntArray {
-        val length: Int
-        if (profile.size <= 64) {
-            if (r.bit()) return describedPalette()
-            length = r.bits(profile.colorBits) + 1
-        } else {
-            length =
-                when {
-                    !r.bit() -> r.bits(6) + 1
-                    !r.bit() -> r.bits(6) + 65
-                    !r.bit() -> r.bits(8) + 129
-                    !r.bit() -> r.bits(7) + 385
-                    else -> return describedPalette()
-                }
-            // The two shortest forms are not checked against the profile; a repeated color fails them below.
-            if (length > 128 && length > profile.size) invalid("Invalid palette size")
-        }
+        val length = listedLength() ?: return describedPalette()
         val colors = IntArray(length) { color() }
         if (colors.toSet().size != length) invalid("Duplicate palette color")
         return colors
     }
+
+    /** The length of a palette that lists its colors, or null for one [describedPalette] reads. */
+    private fun listedLength(): Int? = if (profile.size <= 64) {
+        if (r.bit()) null else r.bits(profile.colorBits) + 1
+    } else {
+        when {
+            // These two are not checked against the profile; a repeated color fails them later.
+            !r.bit() -> r.bits(6) + 1
+
+            !r.bit() -> r.bits(6) + 65
+
+            !r.bit() -> profileLength(r.bits(8) + 129)
+
+            !r.bit() -> profileLength(r.bits(7) + 385)
+
+            else -> null
+        }
+    }
+
+    private fun profileLength(length: Int): Int = if (length > profile.size) invalid("Invalid palette size") else length
 
     private fun describedPalette(): IntArray {
         val refs =
@@ -207,14 +212,12 @@ internal class RasterDecoder(private val r: RasterBits, private val profile: Im4
         return IntArray(refs.size) { entry(refs[it]) }
     }
 
-    private fun describedLength(): Int {
-        if (profile.size <= 64) return r.bits(profile.colorBits) + 1
-        if (!r.bit()) return r.bits(6) + 1
-        if (!r.bit()) return r.bits(6) + 65
-        if (profile.size <= 128) invalid("Invalid palette length")
-        val length = r.bits(bitLength(profile.size - 129)) + 129
-        if (length > profile.size) invalid("Invalid palette size")
-        return length
+    private fun describedLength(): Int = when {
+        profile.size <= 64 -> r.bits(profile.colorBits) + 1
+        !r.bit() -> r.bits(6) + 1
+        !r.bit() -> r.bits(6) + 65
+        profile.size <= 128 -> invalid("Invalid palette length")
+        else -> profileLength(r.bits(bitLength(profile.size - 129)) + 129)
     }
 
     private fun sortedPalette(): List<Int> {

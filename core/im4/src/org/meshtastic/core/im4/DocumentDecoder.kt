@@ -68,6 +68,12 @@ private const val MAX_RUN_FIGURES = 1L shl 16
  */
 private const val MAX_POINTS = 1 shl 18
 
+/** Pixels in all raster layers together, or 16 of the largest: a few bytes can ask for a full-size one. */
+private const val MAX_PIXELS = 1 shl 20
+
+/** Groups inside groups, which recurse here and in anything that walks the result. */
+private const val MAX_GROUP_DEPTH = 16
+
 private fun margin(size: Int) = ((size + 7) / 8).coerceIn(1, 16)
 
 private fun inRange(value: Int, size: Int) = value >= -margin(size) && value < size + margin(size)
@@ -89,6 +95,8 @@ internal class DocumentDecoder(private val r: DocumentBits) {
     private var yBits = 0
     private var scalarBits = 0
     private var points = 0
+    private var pixels = 0
+    private var groupDepth = 0
     private val palette = mutableListOf<Int>()
 
     fun decode(): Im4Document {
@@ -130,25 +138,27 @@ internal class DocumentDecoder(private val r: DocumentBits) {
     }
 
     /** Runs one command, updating [state] except its history, and returns the figures it draws. */
-    private fun command(op: Int, state: State, allowRaster: Boolean): List<Im4Figure> {
-        when (op) {
-            OP_SET_FILL -> state.style = state.style.copy(fill = optionalColor())
+    private fun command(op: Int, state: State, allowRaster: Boolean): List<Im4Figure> = when (op) {
+        OP_SET_FILL -> noFigures { state.style = state.style.copy(fill = optionalColor()) }
 
-            OP_SET_STROKE -> state.style = state.style.copy(stroke = optionalColor())
+        OP_SET_STROKE -> noFigures { state.style = state.style.copy(stroke = optionalColor()) }
 
-            OP_SET_STROKE_WIDTH -> state.style = state.style.copy(strokeWidth = scalar())
+        OP_SET_STROKE_WIDTH -> noFigures { state.style = state.style.copy(strokeWidth = scalar()) }
 
-            OP_REPEAT_LAST,
-            OP_REPEAT_SHORT,
-            -> {
-                val last = state.history.lastOrNull() ?: invalid("Repeat has no previous figure")
-                return listOf(last.repeated(repeatDelta(short = op == OP_REPEAT_SHORT), state.style))
-            }
-
-            OP_EXTENDED -> return extended(state, allowRaster)
-
-            else -> return listOf(figure(op, state.style))
+        OP_REPEAT_LAST,
+        OP_REPEAT_SHORT,
+        -> {
+            val last = state.history.lastOrNull() ?: invalid("Repeat has no previous figure")
+            listOf(last.repeated(repeatDelta(short = op == OP_REPEAT_SHORT), state.style))
         }
+
+        OP_EXTENDED -> extended(state, allowRaster)
+
+        else -> listOf(figure(op, state.style))
+    }
+
+    private inline fun noFigures(change: () -> Unit): List<Im4Figure> {
+        change()
         return emptyList()
     }
 
@@ -279,6 +289,7 @@ internal class DocumentDecoder(private val r: DocumentBits) {
     }
 
     private fun group(outer: State): Im4Figure.Group {
+        if (++groupDepth > MAX_GROUP_DEPTH) invalid("Groups are nested too deeply")
         val count = r.compactUint() + 1
         val state = State(outer.style, outer.text, mutableListOf())
         while (state.history.size < count) {
@@ -288,6 +299,7 @@ internal class DocumentDecoder(private val r: DocumentBits) {
             if (state.history.size + drawn.size > count) invalid("Group contains too many figures")
             state.history += drawn
         }
+        groupDepth--
         return Im4Figure.Group(outer.style, state.history)
     }
 
@@ -477,6 +489,8 @@ internal class DocumentDecoder(private val r: DocumentBits) {
         body[0] = (flags shl 4).toByte()
         for (i in 1 until body.size) body[i] = r.bits(8).toByte()
         val image = RasterDecoder(RasterBits(body), profile).decode(flags)
+        pixels += image.pixels.size
+        if (pixels > MAX_PIXELS) invalid("Raster layers hold too many pixels")
         return Im4Figure.Raster(origin.x, origin.y, image.width, image.height, image.pixels, image.transparent)
     }
 
