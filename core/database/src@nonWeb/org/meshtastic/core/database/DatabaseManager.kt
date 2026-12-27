@@ -1937,12 +1937,11 @@ open class DatabaseManager(private val datastore: DatabaseDataStore, private val
         private const val CORRUPT_PENDING_SUFFIX = "${CORRUPT_ASIDE_MARKER}pending"
 
         /**
-         * A main database file in the database directory, so each database appears once: not a Room sidecar
-         * (`-wal`/`-shm`/`-journal`), a lock file, or a corrupt file moved aside.
+         * A main database file in the database directory, so each database appears once. Everything kept beside one
+         * adds a `-` or `.` suffix to its name: Room's sidecars, a lock file, a staged restore, a file moved aside.
          */
-        fun isDatabaseFileName(name: String): Boolean = name.startsWith(DatabaseConstants.DB_PREFIX) &&
-            listOf("-wal", "-shm", "-journal", ".lck").none { name.endsWith(it) } &&
-            CORRUPT_ASIDE_MARKER !in name
+        fun isDatabaseFileName(name: String): Boolean =
+            name.startsWith(DatabaseConstants.DB_PREFIX) && name.removeSuffix(".db").none { it == '.' || it == '-' }
 
         /**
          * A damaged or non-SQLite file. Matches codes exactly, so `SQLITE_CORRUPT_VTAB` (267) and
@@ -2025,6 +2024,66 @@ open class DatabaseManager(private val datastore: DatabaseDataStore, private val
 
     override suspend fun cachedDeviceDbCount(): Int = withManagerOperation {
         withContext(dispatchers.io) { mutex.withLock { deviceDbNamesLocked().size } }
+    }
+
+    /**
+     * Holds [mutex] for one database at a time, so a switch, merge or eviction never meets a file opened here. Each of
+     * those waits meanwhile, for as long as that database takes to open, migrate and run [block].
+     */
+    override suspend fun withEachOtherDb(block: suspend (MeshtasticDatabase) -> Unit): Boolean =
+        withContext(dispatchers.io) {
+            val names = withManagerOperation { mutex.withLock { otherDbNamesLocked() } }
+            names
+                .map { name ->
+                    withManagerOperation {
+                        mutex.withLock {
+                            // The database can have been selected or evicted since it was listed.
+                            when {
+                                name !in otherDbNamesLocked() -> name !in listExistingDbNames()
+                                name !in dbCache && detachedDatabases.any { it.dbName == name } -> false
+                                else -> useOtherDatabase(name, block)
+                            }
+                        }
+                    }
+                }
+                .all { it }
+        }
+
+    /**
+     * Stored databases [withEachOtherDb] is for. A retired one is deleted at the next start, and a corrupt one is moved
+     * aside when next selected.
+     */
+    private fun otherDbNamesLocked(): List<String> = listExistingDbNames().filterNot { name ->
+        name == currentDbName ||
+            name == DatabaseConstants.LEGACY_DB_NAME ||
+            name in logicallyRetired ||
+            isMarkedCorrupt(name)
+    }
+
+    /**
+     * Runs [block] on [dbName], closing it afterwards when nothing else had it open, and returns whether it finished.
+     * Caller holds [mutex]. A detached pool without a replacement still holds its file open, so it is never passed
+     * here.
+     */
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun useOtherDatabase(dbName: String, block: suspend (MeshtasticDatabase) -> Unit): Boolean = try {
+        val isOpen = dbName in dbCache || dbName == DatabaseConstants.DEFAULT_DB_NAME
+        val database = if (isOpen) getOrOpenDatabase(dbName) else newDatabase(dbName)
+        try {
+            val timeoutMillis = withDbTimeoutMillis
+            val finished =
+                if (timeoutMillis <= 0) block(database) else withTimeoutOrNull(timeoutMillis) { block(database) }
+            if (finished == null) Logger.w { "Timed out working on ${anonymizeDbName(dbName)}" }
+            finished != null
+        } finally {
+            if (!isOpen) withContext(NonCancellable) { closeUnpublishedDatabase(dbName, database) }
+        }
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (failure: Exception) {
+        Logger.w(failure) { "Skipped ${anonymizeDbName(dbName)}" }
+        // No later try reads a damaged file either; it is moved aside when next selected.
+        isDbCorruptException(failure)
     }
 
     private suspend fun enforceCacheLimit() = withManagerOperation {

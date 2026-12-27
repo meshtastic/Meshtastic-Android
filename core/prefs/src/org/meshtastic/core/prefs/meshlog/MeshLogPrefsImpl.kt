@@ -54,23 +54,35 @@ class MeshLogPrefsImpl(private val dataStore: MeshLogDataStore, dispatchers: Cor
             .stateIn(scope, SharingStarted.Eagerly, DEFAULT_LOGGING_ENABLED)
 
     override fun setLoggingEnabled(enabled: Boolean) {
-        scope.launch { dataStore.edit { it[KEY_LOGGING_ENABLED_PREF] = enabled } }
+        scope.launch {
+            dataStore.edit {
+                it[KEY_LOGGING_ENABLED_PREF] = enabled
+                it[KEY_CLEAR_UNFINISHED_PREF] = !enabled
+            }
+        }
+    }
+
+    override suspend fun setClearFinished() {
+        dataStore.edit { it[KEY_CLEAR_UNFINISHED_PREF] = false }
     }
 
     override suspend fun awaitCleanupPolicy(): MeshLogCleanupPolicy = dataStore.data.first().let { preferences ->
         MeshLogCleanupPolicy(
             loggingEnabled = preferences[KEY_LOGGING_ENABLED_PREF] ?: DEFAULT_LOGGING_ENABLED,
             retentionDays = preferences[KEY_RETENTION_DAYS_PREF] ?: DEFAULT_RETENTION_DAYS,
+            isClearUnfinished = preferences[KEY_CLEAR_UNFINISHED_PREF] ?: false,
         )
     }
 
     companion object {
         const val RETENTION_DAYS_KEY = "meshlog_retention_days"
         const val LOGGING_ENABLED_KEY = "meshlog_logging_enabled"
+        const val CLEAR_UNFINISHED_KEY = "meshlog_clear_unfinished"
         const val DEFAULT_RETENTION_DAYS = 30
         const val DEFAULT_LOGGING_ENABLED = true
 
         val KEY_RETENTION_DAYS_PREF = intPrefsKey(RETENTION_DAYS_KEY)
         val KEY_LOGGING_ENABLED_PREF = booleanPrefsKey(LOGGING_ENABLED_KEY)
+        val KEY_CLEAR_UNFINISHED_PREF = booleanPrefsKey(CLEAR_UNFINISHED_KEY)
     }
 }

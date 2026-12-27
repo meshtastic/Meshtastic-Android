@@ -52,4 +52,13 @@ interface DatabaseProvider {
 
     /** Execute [block] against the current database, returning `null` if no database is available. */
     suspend fun <T> withDb(block: suspend (MeshtasticDatabase) -> T): T?
+
+    /**
+     * Runs [block] on every stored database except the current one, one at a time, without selecting it or changing
+     * when it was last used. One that fails is logged and skipped. A database waiting for a staged restore gets it
+     * first, as on any first open. Does nothing where all radios share one database.
+     *
+     * @return whether [block] finished on every one of them
+     */
+    suspend fun withEachOtherDb(block: suspend (MeshtasticDatabase) -> Unit): Boolean = true
 }

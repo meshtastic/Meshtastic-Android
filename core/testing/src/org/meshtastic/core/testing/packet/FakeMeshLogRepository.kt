@@ -133,6 +133,8 @@ class FakeMeshLogRepository :
         deleteAllCalled = true
     }
 
+    override suspend fun deleteAllOfEveryRadio() = deleteAll()
+
     override suspend fun deleteLog(uuid: String) {
         logsFlow.value = logsFlow.value.filter { it.uuid != uuid }
     }

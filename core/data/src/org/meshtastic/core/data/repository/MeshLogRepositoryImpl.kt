@@ -303,13 +303,21 @@ open class MeshLogRepositoryImpl(
     /** Clears all logs from the database. */
     override suspend fun deleteAll() {
         withContext(dispatchers.io) {
-            dbManager.withDb { db ->
-                db.inWriteTransaction {
-                    db.meshLogDao().deleteAll()
-                    db.packetLogDao().deleteAll()
-                }
-            }
+            dbManager.withDb { it.clearLogs() }
         }
+    }
+
+    override suspend fun deleteAllOfEveryRadio() {
+        val open = dbManager.currentDb.value
+        deleteAll()
+        val reachedOthers = dbManager.withEachOtherDb { it.clearLogs() }
+        // A radio selected meanwhile is in neither step.
+        if (reachedOthers && dbManager.currentDb.value === open) meshLogPrefs.setClearFinished()
+    }
+
+    private suspend fun MeshtasticDatabase.clearLogs() = inWriteTransaction {
+        meshLogDao().deleteAll()
+        packetLogDao().deleteAll()
     }
 
     /** Deletes a specific log entry by its [uuid]. */

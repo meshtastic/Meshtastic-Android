@@ -46,6 +46,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
@@ -155,13 +156,31 @@ class DebugViewModelTest {
     }
 
     @Test
-    fun `setLoggingEnabled false deletes all logs`() = runTest {
-        meshLogRepository.insert(org.meshtastic.core.model.MeshLog("123", "type", 1L, "raw"))
-        viewModel.setLoggingEnabled(false)
+    fun `turning logging off deletes the log only once confirmed`() = runTest {
+        meshLogRepository.insert(MeshLog("123", "type", 1L, "raw"))
+
+        viewModel.requestLoggingOff()
+
+        assertEquals(true, meshLogPrefs.loggingEnabled.value)
+        assertEquals(1, meshLogRepository.currentLogs.size)
+
+        assertNotNull(alertManager.currentAlert.value?.onConfirm).invoke()
 
         assertEquals(false, meshLogPrefs.loggingEnabled.value)
         assertEquals(emptyList(), meshLogRepository.currentLogs)
         assertEquals(false, viewModel.loggingEnabled.value)
+    }
+
+    @Test
+    fun `choosing a retention period turns logging back on`() = runTest {
+        meshLogPrefs.setLoggingEnabled(false)
+        val offViewModel = newViewModel(dispatchers)
+
+        offViewModel.setRetentionDays(14)
+
+        assertEquals(true, meshLogPrefs.loggingEnabled.value)
+        assertEquals(true, offViewModel.loggingEnabled.value)
+        assertEquals(14, meshLogPrefs.retentionDays.value)
     }
 
     @Test

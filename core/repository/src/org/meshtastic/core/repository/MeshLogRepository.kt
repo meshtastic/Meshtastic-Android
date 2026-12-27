@@ -82,6 +82,9 @@ interface MeshLogRepository {
     /** Clears all logs from the database. */
     suspend fun deleteAll()
 
+    /** Clears the logs of every radio, not only the one whose database is open. */
+    suspend fun deleteAllOfEveryRadio()
+
     /** Deletes a specific log entry by its [uuid]. */
     suspend fun deleteLog(uuid: String)
 

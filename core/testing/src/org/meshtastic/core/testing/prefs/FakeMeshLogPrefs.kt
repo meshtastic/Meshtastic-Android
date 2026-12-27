@@ -35,8 +35,15 @@ class FakeMeshLogPrefs :
 
     override fun setLoggingEnabled(enabled: Boolean) {
         _loggingEnabled.value = enabled
+        isClearUnfinished.value = !enabled
+    }
+
+    private val isClearUnfinished = mutableStateFlow(false)
+
+    override suspend fun setClearFinished() {
+        isClearUnfinished.value = false
     }
 
     override suspend fun awaitCleanupPolicy(): MeshLogCleanupPolicy =
-        MeshLogCleanupPolicy(loggingEnabled = loggingEnabled.value, retentionDays = retentionDays.value)
+        MeshLogCleanupPolicy(loggingEnabled.value, retentionDays.value, isClearUnfinished.value)
 }
