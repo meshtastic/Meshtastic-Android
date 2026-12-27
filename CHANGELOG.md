@@ -8,7 +8,56 @@ See [GitHub Releases](https://github.com/meshtastic/Meshtastic-Android/releases)
 <!-- UNRELEASED_START -->
 ## [Unreleased]
 
-*No changes yet.*
+### Internal (v2.8.7-internal.1)
+Changes since [`v2.8.6`](https://github.com/meshtastic/Meshtastic-Android/releases/tag/v2.8.6):
+
+#### 🏗️ Features
+* feat(label): print a badge on the B1's 50 x 70 mm labels by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8851
+* perf(database): stop storing a text copy of every packet by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8868
+* feat(map): control the F-Droid map with a TV remote by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8873
+* feat(database): add empty packet log tables by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8870
+* feat(database): write received and sent packets to the packet log by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8871
+* perf(database): stop logging every known node on each connect by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8875
+* feat(glasses): speak mesh status with tap and back support by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8867
+* feat(metrics): draw outages as gaps on every periodic chart by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8884
+* feat(metrics): show severity bands on the charts that have limits by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8885
+* feat(metrics): describe every chart to screen readers by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8886
+* perf(metrics): load a node's history once per metrics screen by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8897
+* feat(settings): turn the packet log off from its retention list by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8894
+* feat(metrics): chart the newest 10,000 telemetry readings by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8903
+#### 🖥️ Desktop
+* fix(desktop): load Skiko and SQLite from the Windows install and log failed starts by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8864
+#### 🛠️ Fixes
+* fix(play): upload the store listing during a staged rollout by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8847
+* fix(widget): remove Glance's second crash-on-launch activity by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8846
+* fix(l10n): keep the app name out of translation in store listings by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8849
+* fix(xr): leave out a cinema Earth image that cannot be read by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8835
+* fix(notifications): read only recent messages for a conversation notification by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8858
+* fix(database): rebuild the log indices when retention finds one corrupt by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8859
+* fix(ble): report scan registration failures as a disconnect reason by @jeremiah-k in https://github.com/meshtastic/Meshtastic-Android/pull/8805
+* fix(channel): keep position off when muting a primary on firmware 2.7.24 to 2.7.26 by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8857
+* fix(map): stop the traceroute map freezing on a large mesh by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8862
+* fix(map): move the scale bar out from under the map toolbar by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8863
+* fix(i18n): keep device role names in English by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8865
+* fix(map): keep node chip images while the F-Droid map zooms by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8866
+* fix(settings): leave no log rows behind when logging is turned off by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8869
+* fix(metrics): correct what the metrics charts show by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8876
+* fix(discovery): show a message when the report export fails by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8882
+* fix(ui): keep node metric values whole beside long labels by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8879
+* fix(settings): separate exported mesh-log entries with newlines by @jeremiah-k in https://github.com/meshtastic/Meshtastic-Android/pull/8839
+* fix(metrics): export everything the metrics charts plot by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8877
+* fix(mqtt): keep the proxy connected while the screen is off by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8852
+* fix(debug): stream the debug log export instead of holding it in memory by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8883
+* fix(ui): name the tab bar, menu button and node badges, and size emoji cells to 48dp by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8880
+* fix(ui): use the dark green for text on light backgrounds by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8881
+* fix(metrics): say so when an export could not be written by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8889
+* fix(metrics): make CO₂ severity text readable by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8892
+* fix(messaging): keep a message sheet open when new messages arrive by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8898
+* fix(database): store our own node's number on its packets by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8899
+* fix(database): clear a radio's leftover log while logging is off by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8893
+#### 📝 Other Changes
+* refactor(connections): read the connected card's strings in place by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8878
+* fix(ui): darken yellow and orange status text in light mode by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8891
 <!-- UNRELEASED_END -->
 
 <!-- RELEASED_START -->
