@@ -99,6 +99,7 @@ import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.QuickChatAction
 import org.meshtastic.core.model.effectiveLongName
+import org.meshtastic.core.model.isLicensedLocal
 import org.meshtastic.core.model.util.getChannel
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.archived_channel_read_only
@@ -467,7 +468,8 @@ fun MessageScreen(
             } else {
                 MessageTopBar(
                     title = title,
-                    channelIndex = channelIndex,
+                    // A licensed radio never encrypts, so its conversations carry no key lock.
+                    channelIndex = channelIndex.takeUnless { ourNode.isLicensedLocal },
                     mismatchKey = isMismatchKey,
                     onNavigateBack = { onEvent(MessageScreenEvent.NavigateBack) },
                     onOpenInPanel = onOpenInPanel,

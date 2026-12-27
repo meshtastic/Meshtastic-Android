@@ -422,6 +422,28 @@ class PacketHandlerImplTest {
         fixture.shutdown()
     }
 
+    // Firmware's Router answers PKI_FAILED when a licensed radio is asked for PKI.
+    @Test
+    fun `a direct message from a licensed radio goes out on the channel without PKI`() = runTest {
+        val fixture = fixture(licensed = true)
+        val packet =
+            DataPacket(
+                to = NodeAddress.numToDefaultId(PEER),
+                bytes = "hi".encodeUtf8(),
+                dataType = PortNum.TEXT_MESSAGE_APP.value,
+                channel = NodeAddress.PKC_CHANNEL_INDEX,
+            )
+
+        fixture.handler.sendData(packet)
+        runCurrent()
+
+        val sent = fixture.transport.outboundPackets().single { it.decoded?.portnum == PortNum.TEXT_MESSAGE_APP }
+        assertFalse(sent.pki_encrypted)
+        assertEquals(ByteString.EMPTY, sent.public_key)
+        assertEquals(PEER_CHANNEL, sent.channel)
+        fixture.shutdown()
+    }
+
     @Test
     fun `a data packet the session refuses is marked failed and throws`() = runTest {
         val fixture = fixture()
@@ -453,7 +475,7 @@ class PacketHandlerImplTest {
         fixture.shutdown()
     }
 
-    private suspend fun TestScope.fixture(): Fixture {
+    private suspend fun TestScope.fixture(licensed: Boolean = false): Fixture {
         val transport =
             FakeRadioTransport(TransportIdentity("fake:outgoing"), autoHandshake = true, nodeNum = LOCAL_NODE)
         val client =
@@ -485,7 +507,7 @@ class PacketHandlerImplTest {
                 databases,
                 radioService,
                 service,
-                nodeManager(),
+                nodeManager(licensed),
                 backgroundScope.asServiceScope(),
             )
         return Fixture(handler, repository, databases, service, radio, transport, client)
@@ -545,9 +567,16 @@ class PacketHandlerImplTest {
             transport.outboundPackets().filter { it.decoded?.portnum == PortNum.TEXT_MESSAGE_APP }.map { it.id }
     }
 
-    private fun nodeManager(): NodeManager = FakeNodeManager().also {
+    private fun nodeManager(licensed: Boolean): NodeManager = FakeNodeManager().also {
         it.setMyNodeNum(LOCAL_NODE)
-        it.putNode(Node(num = PEER, user = User.Builder().also { u -> u.public_key = PEER_KEY }.build()))
+        it.putNode(Node(num = LOCAL_NODE, user = User.Builder().also { u -> u.is_licensed = licensed }.build()))
+        it.putNode(
+            Node(
+                num = PEER,
+                user = User.Builder().also { u -> u.public_key = PEER_KEY }.build(),
+                channel = PEER_CHANNEL,
+            ),
+        )
     }
 
     private fun packet(id: Int, destination: Int = PEER): MeshPacket = MeshPacket.Builder()
@@ -563,6 +592,7 @@ class PacketHandlerImplTest {
     private companion object {
         const val LOCAL_NODE = 123
         const val PEER = 456
+        const val PEER_CHANNEL = 2
         val PEER_KEY = ByteArray(32) { 0x2B.toByte() }.toByteString()
         val PERSISTED_ID = PersistedPacketId(myNodeNum = LOCAL_NODE, uuid = 456L)
         const val EPOCH_MILLIS = 1_800_000_000_000L
