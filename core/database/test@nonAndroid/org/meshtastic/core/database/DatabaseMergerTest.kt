@@ -28,6 +28,7 @@ import org.meshtastic.core.database.entity.MyNodeEntity
 import org.meshtastic.core.database.entity.NodeEntity
 import org.meshtastic.core.database.entity.Packet
 import org.meshtastic.core.database.entity.ReactionEntity
+import org.meshtastic.core.database.entity.RxSessionEntity
 import org.meshtastic.core.database.entity.SignalSampleEntity
 import org.meshtastic.core.database.entity.SignalSurveySessionEntity
 import org.meshtastic.core.database.entity.TracerouteNodePositionEntity
@@ -113,6 +114,35 @@ class DatabaseMergerTest {
         fromNum = 30,
         portNum = portNum,
     )
+
+    /** Session ids count from 1 in every database, so a copied log's id names someone else's session here. */
+    @Test
+    fun aMergedLogNamesItsOwnSessionAndNotTheOneThatHadItsIdHere() = runTest {
+        fun session(startedAt: Long) = RxSessionEntity(
+            startedAt = startedAt,
+            link = "TCP",
+            myNodeNum = nodeNum,
+            firmwareVersion = null,
+            appVersion = "test",
+        )
+        suspend fun MeshtasticDatabase.store(uuid: String, startedAt: Long) {
+            val id = meshLogDao().insertSession(session(startedAt))
+            meshLogDao().insert(logEntry(uuid, PortNum.TELEMETRY_APP.value, time = startedAt).copy(sessionId = id))
+        }
+        dest.nodeInfoDao().setMyNodeInfo(myNode())
+        source.nodeInfoDao().setMyNodeInfo(myNode())
+        dest.store("destlog", startedAt = 50)
+        source.store("srclog", startedAt = 200)
+        source.meshLogDao().insert(logEntry("srcold", PortNum.TELEMETRY_APP.value, time = 10))
+
+        DatabaseMerger.merge(source, dest, sourceName)
+
+        val startedAt = dest.meshLogDao().getSessions().associate { it.id to it.startedAt }
+        assertEquals(
+            mapOf("destlog" to 50L, "srclog" to 200L, "srcold" to null),
+            dest.meshLogDao().getAllLogsSnapshot().associate { it.uuid to startedAt[it.sessionId] },
+        )
+    }
 
     @Test
     fun mergeFoldsSecondaryTransportIntoCanonical() = runTest {

@@ -29,6 +29,7 @@ import okio.ByteString.Companion.encodeUtf8
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.common.util.nowSeconds
+import org.meshtastic.core.model.InterfaceId
 import org.meshtastic.core.model.MeshLog
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.MeshDataHandler
@@ -550,6 +551,59 @@ class RadioSessionProjectionTest {
             AdminMessage.ADAPTER.decode(checkNotNull(logged.decoded).payload).session_passkey,
         )
         assertEquals("", row.raw_message)
+    }
+
+    @Test
+    fun `every log names the handshake it came in on and a packet of an earlier one names none`() = runTest {
+        val harness = Harness(backgroundScope)
+        suspend fun ready(sdkSession: Long) = harness.projection.installReady(
+            RadioSessionEvent.Ready(
+                sdkSession,
+                MyNodeInfo.Builder().also { it.my_node_num = LOCAL }.build(),
+                configBundle = null,
+                channels = emptyList(),
+                nodes = emptyMap(),
+            ),
+            harness.session,
+        )
+        suspend fun packet(sdkSession: Long, id: Int, rxTime: Int?) = harness.projection.project(
+            RadioSessionEvent.Packet(
+                sdkSession,
+                sequence = id.toLong(),
+                packet =
+                loraPacket(hopStart = 3, hopLimit = 3)
+                    .newBuilder()
+                    .also {
+                        it.id = id
+                        it.rx_time = rxTime
+                    }
+                    .build(),
+            ),
+            harness.session,
+        )
+
+        ready(SDK_SESSION)
+        packet(SDK_SESSION, id = 1, rxTime = 1_800_000_000)
+        packet(SDK_SESSION, id = 2, rxTime = null)
+        ready(SDK_SESSION + 1)
+        packet(SDK_SESSION, id = 3, rxTime = null)
+        packet(SDK_SESSION + 1, id = 4, rxTime = null)
+        harness.projection.onOutboundPacket(loraPacket(hopStart = 3, hopLimit = 3), harness.session)
+        runCurrent()
+
+        val (packets, others) = harness.logs.currentLogs.partition { it.message_type == "Packet" }
+        val first = packets[0].session
+        val second = packets[3].session
+        assertEquals(LOCAL, first?.myNodeNum)
+        assertEquals(InterfaceId.TCP, first?.link)
+        assertEquals(listOf(first, first, null, second, second), packets.map { it.session })
+        assertEquals(listOf(1L, 2L, null, 4L, null), packets.map { it.sequence })
+        // The stored packet's rx_time falls back to the phone's clock; this column keeps that the radio had none.
+        assertEquals(listOf(1_800_000_000, null), packets.take(2).map { it.rxTime })
+        assertEquals(
+            listOf(first, second),
+            others.filter { it.message_type == MeshLog.TYPE_MY_INFO }.map { it.session },
+        )
     }
 
     @Test

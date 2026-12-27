@@ -46,7 +46,9 @@ import org.meshtastic.core.database.buildDbName
 import org.meshtastic.core.database.di.DatabaseDataStore
 import org.meshtastic.core.database.di.asDatabaseDataStore
 import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.core.model.InterfaceId
 import org.meshtastic.core.model.MeshLog
+import org.meshtastic.core.model.ReceiveSession
 import org.meshtastic.core.repository.MeshLogCleanupPolicy
 import org.meshtastic.core.repository.MeshLogPrefs
 import org.meshtastic.core.repository.MeshLogRetention
@@ -257,7 +259,7 @@ class ClearEveryRadioLogTest {
     }
 
     private companion object {
-        val logTables = listOf("log")
+        val logTables = listOf("log", "rx_session")
         val keep = listOf("nodes", "packet")
         val LOG =
             MeshPacket.Builder()
@@ -273,6 +275,7 @@ class ClearEveryRadioLogTest {
                         7,
                         1,
                         FromRadio.Builder().also { it.packet = packet }.build(),
+                        session = ReceiveSession(1_600_000_000_000, InterfaceId.TCP, 7, null, "test"),
                     )
                 }
     }

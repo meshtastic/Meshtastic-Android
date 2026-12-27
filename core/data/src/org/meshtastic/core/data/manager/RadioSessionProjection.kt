@@ -22,12 +22,15 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.Job
+import org.meshtastic.core.common.BuildConfigProvider
 import org.meshtastic.core.common.di.ServiceScope
 import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.common.util.safeCatching
+import org.meshtastic.core.model.InterfaceId
 import org.meshtastic.core.model.MeshLog
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.model.ReceiveSession
 import org.meshtastic.core.model.util.RANGE_TEST_PORT
 import org.meshtastic.core.model.util.decodeOrNull
 import org.meshtastic.core.model.util.isLora
@@ -76,8 +79,14 @@ class RadioSessionProjection(
     private val eventHandler: Lazy<RadioSessionEventHandler>,
     private val displayMirrorManager: Lazy<DisplayMirrorManager>,
     private val radioInterfaceService: RadioInterfaceService,
+    private val buildConfig: BuildConfigProvider,
     private val scope: ServiceScope,
 ) {
+    /** The handshake [sessionId] of app session [generation], as the log stores it. */
+    private data class LoggedSession(val generation: Long, val sessionId: Long, val session: ReceiveSession)
+
+    private val loggedSession = atomic<LoggedSession?>(null)
+
     private data class LocalRefresh(val generation: Long, val atMillis: Long)
 
     private val lastLocalRefresh = atomic<LocalRefresh?>(null)
@@ -98,6 +107,18 @@ class RadioSessionProjection(
         val config = event.configBundle
         val installed = configFlowManager.value.installRadioSnapshot(session, event)
         if (installed) {
+            loggedSession.value =
+                LoggedSession(
+                    session.generation,
+                    event.sessionId,
+                    ReceiveSession(
+                        startedAt = nowMillis,
+                        link = session.address.firstOrNull()?.let(InterfaceId::forIdChar),
+                        myNodeNum = myInfo.my_node_num,
+                        firmwareVersion = config?.metadata?.firmware_version?.ifEmpty { null },
+                        appVersion = "${buildConfig.versionName} (${buildConfig.versionCode})",
+                    ),
+                )
             logFromRadio(session, MeshLog.TYPE_MY_INFO, myInfo.toOneLineString()) { it.my_info = myInfo }
             loggedConfig.value = null
             config?.let { logConfigChanges(session, it) }
@@ -232,8 +253,11 @@ class RadioSessionProjection(
                 fromNum = if (packet.from == myNodeNum) MeshLog.NODE_NUM_LOCAL else packet.from,
                 portNum = decoded.portnum.value,
                 fromRadio = FromRadio.Builder().also { wb -> wb.packet = loggedPacket }.build(),
+                sequence = event.sequence,
+                // The radio's own value: the packet passed on below has the phone's time where the radio had none.
+                rxTime = event.packet.rxTimeOrNull(),
             )
-        val logJob = insertMeshLog(log, session)
+        val logJob = insertMeshLog(log, session, event.sessionId)
         radioInterfaceService.launchSessionWork(scope, session) { serviceStateWriter.emitMeshPacket(packet) }
 
         if (packet.from != myNodeNum) refreshLocalNodeLastHeard(session, myNodeNum)
@@ -386,8 +410,18 @@ class RadioSessionProjection(
         withHandlerTimeout("SDK $label", block)
     }
 
-    private fun insertMeshLog(log: MeshLog, session: RadioSessionContext): Job =
-        radioInterfaceService.launchSessionWork(scope, session) { meshLogRepository.value.insert(log) }
+    /**
+     * Files [log] under the connection that wrote it. [sdkSessionId] is the handshake a received packet came in on: one
+     * from before the installed handshake is logged without a session, never under a later one.
+     */
+    private fun insertMeshLog(log: MeshLog, session: RadioSessionContext, sdkSessionId: Long? = null): Job {
+        val logged =
+            loggedSession.value?.takeIf {
+                it.generation == session.generation && (sdkSessionId == null || it.sessionId == sdkSessionId)
+            }
+        val row = log.copy(session = logged?.session, sequence = log.sequence.takeIf { logged != null })
+        return radioInterfaceService.launchSessionWork(scope, session) { meshLogRepository.value.insert(row) }
+    }
 
     private companion object {
         /** One local-node write per SDK heartbeat interval keeps the node fresh without database churn. */

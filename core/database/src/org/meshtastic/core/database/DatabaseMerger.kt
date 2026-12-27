@@ -181,7 +181,18 @@ object DatabaseMerger {
      * merging it is what actually unifies "metrics/telemetry/positions". uuid is a unique string, so IGNORE is safe.
      */
     private suspend fun mergeLogs(source: MeshtasticDatabase, dest: MeshtasticDatabase) {
-        dest.meshLogDao().insertIgnore(source.meshLogDao().getAllLogsSnapshot())
+        val logs = source.meshLogDao().getAllLogsSnapshot()
+        val named = logs.mapNotNullTo(HashSet()) { it.sessionId }
+        // Ids are per database, so a session copied here gets a new one, unless an earlier merge already brought it.
+        val sessionIds =
+            source
+                .meshLogDao()
+                .getSessions()
+                .filter { it.id in named }
+                .associate {
+                    it.id to dest.meshLogDao().sessionIdOf(it)
+                }
+        dest.meshLogDao().insertIgnore(logs.map { it.copy(sessionId = it.sessionId?.let(sessionIds::get)) })
     }
 
     /**

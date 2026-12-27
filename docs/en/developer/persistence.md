@@ -30,7 +30,7 @@ The primary structured data store:
 ### Key Points
 
 - Uses Room KMP for cross-platform compatibility
-- Schema changes use Room auto-migrations, plus manual `Migration`s (registered in `MeshtasticDatabase.configureCommon`) where an auto-migration would copy a large table, as with the `MeshLog` indexes added in version 68
+- Schema changes use Room auto-migrations, plus manual `Migration`s (registered in `MeshtasticDatabase.configureCommon`) where an auto-migration would copy a large table, as with the `MeshLog` indexes added in version 68 and its session columns in version 73. No release has version 72: a 2.8.7 pre-release used it, and `MIGRATION_72_73` drops what that build added
 - DAO interfaces live in `core:database`
 - Repository layer in `core:repository` provides the public API
 - Full-text message search is backed by an FTS5 content table (`PacketFts`) over `Packet`, kept in sync by Room-managed triggers
@@ -48,7 +48,8 @@ The primary structured data store:
 | `PacketFts` | FTS5 virtual table mirroring `Packet.messageText` for full-text message search (Room-managed INSERT/UPDATE/DELETE triggers keep it in sync) |
 | `ContactSettings` | Per-conversation settings: mute, read position, filter bypass, unsent draft, pin, and a retired channel's label |
 | `ReactionEntity` | Emoji reactions on messages |
-| `MeshLog` | Raw mesh protocol logs; telemetry history and other per-node logs are read back from it by port. Packets are stored without a text copy, so the Debug Panel and the exports build theirs from the stored packet |
+| `MeshLog` | Raw mesh protocol logs; telemetry history and other per-node logs are read back from it by port. Packets are stored without a text copy, so the Debug Panel and the exports build theirs from the stored packet. `session_id` names the `RxSessionEntity` the row was written under, `sequence` is the packet's place in what that connection delivered, and `rx_time` is the radio's own receive time; all three are null on rows from before version 73 |
+| `RxSessionEntity` | One connection to a radio: when it started, the link type, own node number, and firmware and app versions, never the radio's address. Written with the first row of a connection, so a connection that logs nothing leaves none |
 | `MetadataEntity` | Device metadata (firmware version, hardware model) |
 | `ChannelSetEntity` | The connected node's channel set (channel names and LoRa config), one row per device |
 | `QuickChatAction` | User-configured quick-chat messages |
@@ -69,7 +70,7 @@ The primary structured data store:
 
 > ℹ️ **Note:** Waypoints are stored within the `Packet` entity (the `port_num` field distinguishes packet types), alongside a `channel` index recording which channel each packet used. Telemetry isn't a `Packet`: `MeshLogRepository.getTelemetryFrom` reads it from `MeshLog`. Channel *configuration* (names and LoRa settings) lives separately, in `ChannelSetEntity`.
 
-Each radio's database holds its own log. `MeshLogCleanup` runs hourly on the open one: it applies retention, or clears the log when logging is off. Turning logging off and Clear Logs also clear the closed databases, opening them one at a time without selecting them. Both first store the time they clear up to. It stays until every database is cleared, and until then `MeshLogCleanup` deletes what was logged up to that time from every database, whatever the retention setting, and keeps newer packets.
+Each radio's database holds its own log. `MeshLogCleanup` runs hourly on the open one: it applies retention, or clears the log when logging is off. Turning logging off and Clear Logs also clear the closed databases, opening them one at a time without selecting them. Both first store the time they clear up to. It stays until every database is cleared, and until then `MeshLogCleanup` deletes what was logged up to that time from every database, whatever the retention setting, and keeps newer packets. Clearing a log also deletes its sessions, and retention deletes the sessions no row names, except the one the current connection writes under.
 
 ## DataStore Preferences
 

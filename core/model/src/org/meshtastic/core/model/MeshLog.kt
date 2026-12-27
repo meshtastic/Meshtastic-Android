@@ -37,6 +37,12 @@ data class MeshLog(
     val fromNum: Int = 0,
     val portNum: Int = 0,
     val fromRadio: FromRadio = FromRadio.Builder().build(),
+    /** The connection that wrote this entry. Set by the writer; null on entries read back. */
+    val session: ReceiveSession? = null,
+    /** The SDK's delivery sequence of a received packet within [session]. */
+    val sequence: Long? = null,
+    /** When the radio heard a received packet, by its own clock in epoch seconds; null when it had none. */
+    val rxTime: Int? = null,
 ) {
     val meshPacket = fromRadio.packet
 

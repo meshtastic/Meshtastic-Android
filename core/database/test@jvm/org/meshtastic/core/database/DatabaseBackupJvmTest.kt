@@ -182,7 +182,8 @@ class DatabaseBackupJvmTest {
     @Test
     fun `a backup from every accepted older schema keeps its log and nodes when the app opens it`() = runRealTimeTest {
         val live = dir / "live.db"
-        val older = DatabaseBackup.OLDEST_BACKUP_SCHEMA_VERSION until DatabaseBackup.SCHEMA_VERSION
+        // No release wrote 72, and its schema is not kept: MeshtasticDatabaseMigrationTest opens one built by hand.
+        val older = (DatabaseBackup.OLDEST_BACKUP_SCHEMA_VERSION until DatabaseBackup.SCHEMA_VERSION) - 72
         val kept = older.filter { version ->
             val staged = DatabaseBackup.stagedPath(live)
             createDatabaseAt(version, staged).use {
