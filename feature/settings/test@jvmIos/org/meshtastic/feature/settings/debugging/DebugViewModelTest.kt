@@ -31,7 +31,9 @@ import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.domain.usecase.settings.SetMeshLogSettingsUseCase
+import org.meshtastic.core.model.InterfaceId
 import org.meshtastic.core.model.MeshLog
+import org.meshtastic.core.model.ReceiveSession
 import org.meshtastic.core.repository.MeshLogRetention
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.debug_clear
@@ -41,6 +43,8 @@ import org.meshtastic.core.testing.packet.FakeMeshLogRepository
 import org.meshtastic.core.testing.platform.FakeApplicationCoroutineScope
 import org.meshtastic.core.testing.prefs.FakeMeshLogPrefs
 import org.meshtastic.core.ui.util.AlertManager
+import org.meshtastic.proto.FromRadio
+import org.meshtastic.proto.MeshPacket
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -181,6 +185,43 @@ class DebugViewModelTest {
         assertEquals(true, meshLogPrefs.loggingEnabled.value)
         assertEquals(true, offViewModel.loggingEnabled.value)
         assertEquals(14, meshLogPrefs.retentionDays.value)
+    }
+
+    @Test
+    fun `an entry names its link and marks a replay only when the radio delivered the packet`() = runTest {
+        fun packetLog(uuid: String, rssi: Int?) = MeshLog(
+            uuid = uuid,
+            message_type = "Packet",
+            received_date = uuid.toLong(),
+            raw_message = "",
+            fromRadio =
+            FromRadio.Builder()
+                .also { radio ->
+                    radio.packet =
+                        MeshPacket.Builder()
+                            .also {
+                                it.transport_mechanism = MeshPacket.TransportMechanism.TRANSPORT_LORA
+                                it.rx_rssi = rssi
+                            }
+                            .build()
+                }
+                .build(),
+        )
+        val session = ReceiveSession(1_000_000_000L, InterfaceId.BLUETOOTH, 1, null, "test")
+        meshLogRepository.setLogs(
+            listOf(
+                packetLog("3", rssi = null).copy(session = session, sequence = 1),
+                packetLog("2", rssi = -70).copy(session = session, sequence = 2),
+                // From before 2.8.7: no signal reading either, but nothing says the radio delivered it.
+                packetLog("1", rssi = null),
+            ),
+        )
+
+        val entries = viewModel.logsForExport().toList().sortedByDescending { it.uuid }
+
+        assertEquals(listOf(true, false, false), entries.map { it.isReplay })
+        assertEquals(listOf(InterfaceId.BLUETOOTH, InterfaceId.BLUETOOTH, null), entries.map { it.link })
+        assertEquals(listOf(true, true, false), entries.map { it.formattedConnectedDate != null })
     }
 
     @Test

@@ -37,7 +37,7 @@ data class MeshLog(
     val fromNum: Int = 0,
     val portNum: Int = 0,
     val fromRadio: FromRadio = FromRadio.Builder().build(),
-    /** The connection that wrote this entry. Set by the writer; null on entries read back. */
+    /** The connection that wrote this entry, or null when it is not known: entries from before 2.8.7 name none. */
     val session: ReceiveSession? = null,
     /** The SDK's delivery sequence of a received packet within [session]. */
     val sequence: Long? = null,

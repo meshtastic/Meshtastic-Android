@@ -2,7 +2,7 @@
 title: Settings — Modules & Admin
 parent: User Guide
 nav_order: 8
-last_updated: 2026-12-18
+last_updated: 2026-12-27
 description: Configure optional feature modules (MQTT, telemetry, canned messages, TAK, and more) and perform device administration.
 aliases:
   - modules
@@ -366,7 +366,7 @@ appears only when your own node is selected. It holds, in order:
   is dark in Full Space whatever **Theme** is set to.
 - **Show full message timestamps**.
 - **Device DB cache limit**, which sets how many radios' databases stay on this device. Past the limit, the least recently used radio's database is deleted, messages included.
-- **Export rangetest packets**, **Export all packets** and **Export node database**.
+- **Export rangetest packets**, **Export all packets** and **Export node database**. The two packet files end with the columns **link**, **connected** and **replay**: how the radio was connected, when that connection started, and whether the radio heard the packet before the app connected. They are empty on rows logged by a version before 2.8.7.
 - **Node Layout** — how much detail each row of the node list shows.
 - **Wi-Fi Provisioning for mPWRD-OS** — see [Connections](connections).
 - **Message Filter** — hides incoming messages that contain words you list. With no words

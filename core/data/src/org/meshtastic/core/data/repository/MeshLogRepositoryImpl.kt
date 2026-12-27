@@ -49,6 +49,7 @@ import org.meshtastic.core.database.indexNames
 import org.meshtastic.core.database.isCorruptIndexException
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.MeshLog
+import org.meshtastic.core.model.ReceiveSession
 import org.meshtastic.core.model.util.TELEMETRY_CHANNEL_COUNT
 import org.meshtastic.core.model.util.TimeConstants
 import org.meshtastic.core.model.util.adcVoltage
@@ -66,6 +67,7 @@ import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.MyNodeInfo
 import org.meshtastic.proto.PortNum
 import org.meshtastic.proto.Telemetry
+import org.meshtastic.core.database.entity.MeshLog as MeshLogEntity
 
 /**
  * Repository implementation for managing and retrieving logs from the local database.
@@ -85,9 +87,26 @@ open class MeshLogRepositoryImpl(
 
     /** Retrieves all [MeshLog]s in the database, up to [maxItem]. */
     override fun getAllLogs(maxItem: Int): Flow<List<MeshLog>> = dbManager
-        .observeCurrentDb("MeshLogRepository.getAllLogs") { it.meshLogDao().getAllLogs(maxItem) }
-        .map { list -> list.map { it.asExternalModel() } }
+        .observeCurrentDb("MeshLogRepository.getAllLogs") { db ->
+            val sessions = SessionReader(db.meshLogDao())
+            db.meshLogDao().getAllLogs(maxItem).map { list -> sessions.withSessions(list) }
+        }
         .flowOn(dispatchers.io)
+
+    /**
+     * Names the session of each log read. There is one session per connection, so they are all read at once, and again
+     * only when a log names one not read yet.
+     */
+    private class SessionReader(private val dao: MeshLogDao) {
+        private var sessions = emptyMap<Long, ReceiveSession>()
+
+        suspend fun withSessions(logs: List<MeshLogEntity>): List<MeshLog> {
+            if (logs.any { it.sessionId != null && it.sessionId !in sessions }) {
+                sessions = dao.getSessions().associate { it.id to it.asExternalModel() }
+            }
+            return logs.map { it.asExternalModel(it.sessionId?.let(sessions::get)) }
+        }
+    }
 
     override fun readAllLogsInReceiveOrder(): Flow<MeshLog> = pagedLogs(start = Long.MIN_VALUE) { date, rowId ->
         getLogsInReceiveOrderAfter(date, rowId, RECEIVE_ORDER_PAGE_SIZE)
@@ -107,11 +126,12 @@ open class MeshLogRepositoryImpl(
     ): Flow<MeshLog> = channelFlow {
         dbManager.withReadDb { db ->
             val dao = db.meshLogDao()
+            val sessions = SessionReader(dao)
             var receivedDate = start
             var rowId = start
             do {
                 val page = dao.readPage(receivedDate, rowId)
-                page.forEach { send(it.log.asExternalModel()) }
+                sessions.withSessions(page.map { it.log }).forEach { send(it) }
                 page.lastOrNull()?.let { last ->
                     receivedDate = last.log.received_date
                     rowId = last.rowId

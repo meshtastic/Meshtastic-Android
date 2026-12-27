@@ -19,8 +19,10 @@ package org.meshtastic.core.domain.usecase.settings
 import kotlinx.coroutines.test.runTest
 import okio.Buffer
 import okio.ByteString.Companion.encodeUtf8
+import org.meshtastic.core.model.InterfaceId
 import org.meshtastic.core.model.MeshLog
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.model.ReceiveSession
 import org.meshtastic.core.testing.node.FakeNodeRepository
 import org.meshtastic.core.testing.packet.FakeMeshLogRepository
 import org.meshtastic.proto.Data
@@ -289,6 +291,43 @@ class ExportDataUseCaseTest {
             .build(),
     )
 
+    @Test
+    fun `a row ends with link then connection time then replay and they are empty on a log that names no connection`() =
+        runTest {
+            val session = ReceiveSession(1_000_000_000L, InterfaceId.BLUETOOTH, 1, null, "test")
+            val replayed =
+                textLog(from = 30, payload = "replayed").let { log ->
+                    val packet = checkNotNull(log.fromRadio.packet)
+                    val lora =
+                        packet
+                            .newBuilder()
+                            .also { it.transport_mechanism = MeshPacket.TransportMechanism.TRANSPORT_LORA }
+                            .build()
+                    log.copy(uuid = "3", fromRadio = log.fromRadio.newBuilder().also { it.packet = lora }.build())
+                }
+            meshLogRepository.setLogs(
+                listOf(
+                    textLog(from = 10, payload = "old"),
+                    textLog(from = 20, payload = "new").copy(uuid = "2", session = session, sequence = 1),
+                    replayed.copy(session = session, sequence = 2),
+                    // Looks like a replay, but nothing says the radio delivered it.
+                    replayed.copy(uuid = "4"),
+                ),
+            )
+            val buffer = Buffer()
+
+            useCase(buffer, 1)
+
+            val lines = buffer.readUtf8().lines().filter { it.isNotEmpty() }
+            val connected = Regex("""\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}""")
+            val tails = lines.map { line -> line.split("\",\"").takeLast(4).map { it.trim('"') } }
+            assertEquals(listOf("payload", "link", "connected", "replay"), tails[0])
+            assertEquals(listOf("old", "", "", ""), tails[1])
+            assertEquals(listOf("new", "BLUETOOTH", "false"), tails[2].filterNot(connected::matches))
+            assertEquals(listOf("replayed", "BLUETOOTH", "true"), tails[3].filterNot(connected::matches))
+            assertEquals(listOf("replayed", "", "", ""), tails[4])
+        }
+
     private suspend fun exportRow(): String {
         val buffer = Buffer()
         useCase(buffer, 1)
@@ -320,7 +359,10 @@ class ExportDataUseCaseTest {
             val buffer = Buffer()
             useCase(buffer, 1)
             val output = buffer.readUtf8()
-            assertTrue(output.endsWith(",\"'$payload\"\n"), "payload ${payload.encodeUtf8().hex()} not prefixed")
+            assertTrue(
+                output.endsWith(",\"'$payload\"$NO_CONNECTION\n"),
+                "payload ${payload.encodeUtf8().hex()} not prefixed",
+            )
         }
     }
 
@@ -328,7 +370,7 @@ class ExportDataUseCaseTest {
     fun `payload with embedded quotes and plain text is only quote doubled`() = runTest {
         meshLogRepository.setLogs(listOf(textLog(1234, "say \"hi\" - ok")))
 
-        assertTrue(exportRow().endsWith(",\"say \"\"hi\"\" - ok\""))
+        assertTrue(exportRow().endsWith(",\"say \"\"hi\"\" - ok\"$NO_CONNECTION"))
     }
 
     @Test
@@ -410,3 +452,6 @@ class ExportDataUseCaseTest {
         )
     }
 }
+
+/** The link, connection time and replay cells of a log that names no connection. */
+private const val NO_CONNECTION = ",\"\",\"\",\"\""
