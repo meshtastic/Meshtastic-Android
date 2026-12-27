@@ -25,6 +25,7 @@ import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.model.Position
 import org.meshtastic.core.model.util.ChannelReplacementPlan
 import org.meshtastic.core.model.util.MalformedMeshtasticUrlException
+import org.meshtastic.core.model.util.keepingTransparentModeOf
 import org.meshtastic.core.model.util.toChannelReplacementPlan
 import org.meshtastic.core.model.util.toChannelSet
 import org.meshtastic.core.repository.AdminEditScope
@@ -70,7 +71,8 @@ open class InstallProfileUseCase(
         // Decode and validate before opening the radio transaction. A malformed channel URL must not leave an edit
         // session open or allow the rest of the profile to be partially applied.
         val channelSet = profile.channel_url?.takeIf { it.isNotBlank() }?.let(::parseProfileChannelSet)
-        val desiredLoraConfig = channelSet?.lora_config ?: profile.config?.lora
+        val desiredLoraConfig =
+            (channelSet?.lora_config ?: profile.config?.lora)?.keepingTransparentModeOf(currentLoraConfig)
         val replacementPlan = channelSet?.let {
             try {
                 it.toChannelReplacementPlan(

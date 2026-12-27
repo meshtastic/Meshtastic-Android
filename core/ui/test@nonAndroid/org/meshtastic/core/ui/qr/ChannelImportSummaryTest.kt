@@ -354,6 +354,15 @@ class ChannelImportSummaryTest {
     }
 
     @Test
+    fun replace_leaves_the_device_transparent_mode_as_it_was() {
+        val off = lora { transparent_mode = false }
+        val on = lora { transparent_mode = true }
+
+        assertFalse(loraConfigForReplace(incoming = on, current = off).transparent_mode)
+        assertTrue(loraConfigForReplace(incoming = off, current = on).transparent_mode)
+    }
+
+    @Test
     fun the_summary_describes_exactly_the_config_the_import_writes() = runTest {
         val current = lora {
             tx_power = 17
