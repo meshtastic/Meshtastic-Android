@@ -62,7 +62,10 @@ data class MeshPacketEntity(
     /** The connection that sent the packet. Null for a received one, whose receptions each name theirs. */
     @ColumnInfo(name = "session_id") val sessionId: Long?,
     @ColumnInfo(name = "outgoing") val outgoing: Boolean,
-    /** The sender, with the connected node stored as [MeshLog.NODE_NUM_LOCAL] as `log` does. */
+    /**
+     * The sender's own number, also for the connected node, which `log` stores as [MeshLog.NODE_NUM_LOCAL]. That marker
+     * is here only on a packet sent before the radio named its node, or logged by a snapshot build before 2.8.7.
+     */
     @ColumnInfo(name = "from_num") val fromNum: Int,
     @ColumnInfo(name = "to_num") val toNum: Int,
     @ColumnInfo(name = "packet_id") val packetId: Int,
@@ -105,7 +108,7 @@ data class PacketReceptionEntity(
     @ColumnInfo(name = "session_id") val sessionId: Long,
     /** The SDK's delivery sequence within the session, or null for a packet the SDK did not deliver. */
     @ColumnInfo(name = "sequence") val sequence: Long?,
-    /** Phone time in milliseconds, equal to the `received_date` of the `log` row this hearing has. */
+    /** Phone time in milliseconds. Deletes find a hearing by it, so it must equal its `log` row's `received_date`. */
     @ColumnInfo(name = "received_at") val receivedAt: Long,
     /** The radio's own reception time in epoch seconds, or null when it had no clock. */
     @ColumnInfo(name = "rx_time") val rxTime: Int?,

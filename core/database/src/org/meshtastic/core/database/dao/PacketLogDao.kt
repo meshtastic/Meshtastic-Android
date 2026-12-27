@@ -119,6 +119,15 @@ interface PacketLogDao {
     @Query("DELETE FROM mesh_packet WHERE from_num = :fromNum AND COALESCE(port_num, 0) = :portNum")
     suspend fun deletePackets(fromNum: Int, portNum: Int)
 
+    /** Deletes the connected node's packets under every number it has had, as `log` keeps them all under one. */
+    @Query(
+        """
+        DELETE FROM mesh_packet WHERE COALESCE(port_num, 0) = :portNum
+            AND from_num IN (SELECT 0 UNION ALL SELECT my_node_num FROM rx_session)
+        """,
+    )
+    suspend fun deleteOwnPackets(portNum: Int)
+
     /**
      * Deletes what the `log` rows [uuids] stand for: the one hearing a received packet's row is of, and the packet once
      * none is left. Call it before deleting those rows.
@@ -128,8 +137,9 @@ interface PacketLogDao {
         uuids.chunked(SQLITE_MAX_BIND_PARAMETERS).forEach { chunk ->
             getLogs(chunk).forEach { log ->
                 log.fromRadio.packet?.let {
-                    deleteReception(log.received_date, log.fromNum, it.id)
-                    deletePacketWithoutReceptions(log.received_date, log.fromNum, it.id)
+                    deleteReception(log.received_date, it.from, it.id)
+                    deleteReceivedPacketWithoutReceptions(it.from, it.id)
+                    if (log.fromNum == MeshLog.NODE_NUM_LOCAL) deleteSentPacket(log.received_date, it.id)
                 }
             }
         }
@@ -147,13 +157,14 @@ interface PacketLogDao {
     )
     suspend fun deleteReception(receivedAt: Long, fromNum: Int, packetId: Int)
 
-    /** A sent packet never has a reception, so it goes only when [loggedAt] says the row deleted is its own. */
     @Query(
         """
-        DELETE FROM mesh_packet WHERE from_num = :fromNum AND packet_id = :packetId
-            AND (outgoing = 0 OR logged_at = :loggedAt)
+        DELETE FROM mesh_packet WHERE from_num = :fromNum AND packet_id = :packetId AND outgoing = 0
             AND NOT EXISTS (SELECT 1 FROM packet_reception WHERE mesh_packet_id = mesh_packet.id)
         """,
     )
-    suspend fun deletePacketWithoutReceptions(loggedAt: Long, fromNum: Int, packetId: Int)
+    suspend fun deleteReceivedPacketWithoutReceptions(fromNum: Int, packetId: Int)
+
+    @Query("DELETE FROM mesh_packet WHERE logged_at = :loggedAt AND packet_id = :packetId AND outgoing = 1")
+    suspend fun deleteSentPacket(loggedAt: Long, packetId: Int)
 }

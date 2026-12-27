@@ -32,10 +32,13 @@ import org.meshtastic.proto.MeshPacket
 internal suspend fun PacketLogDao.insert(log: MeshLog, capture: PacketCapture) {
     val packet = log.fromRadio.packet ?: return
     when (capture) {
-        is PacketCapture.Sent -> insertPacket(packet.asEntity(log, true, capture.session?.let { sessionId(it) }))
+        is PacketCapture.Sent -> {
+            val fromNum = capture.session?.myNodeNum ?: packet.from
+            insertPacket(packet.asEntity(log, fromNum, true, capture.session?.let { sessionId(it) }))
+        }
 
         is PacketCapture.Received -> {
-            val packetId = findHeard(log.fromNum, packet) ?: insertPacket(packet.asEntity(log, false, null))
+            val packetId = findHeard(packet) ?: insertPacket(packet.asEntity(log, packet.from, false, null))
             insertReception(packet.asReception(packetId, sessionId(capture.session), capture, log.received_date))
         }
     }
@@ -47,10 +50,10 @@ internal suspend fun PacketLogDao.insert(log: MeshLog, capture: PacketCapture) {
  * id however long ago the first hearing was. A node with no clock keeps one id for changing values, which the payload
  * tells apart, as it does a traceroute that grew on the way.
  */
-private suspend fun PacketLogDao.findHeard(fromNum: Int, packet: MeshPacket): Long? {
+private suspend fun PacketLogDao.findHeard(packet: MeshPacket): Long? {
     val data = packet.decoded
     if (packet.id == 0 || data == null) return null
-    return getReceivedPackets(fromNum, packet.id)
+    return getReceivedPackets(packet.from, packet.id)
         .firstOrNull { it.data.portnum == data.portnum && it.data.payload == data.payload }
         ?.id
 }
@@ -67,11 +70,11 @@ private suspend fun PacketLogDao.sessionId(session: ReceiveSession): Long =
             ),
         )
 
-private fun MeshPacket.asEntity(log: MeshLog, outgoing: Boolean, sessionId: Long?) = MeshPacketEntity(
+private fun MeshPacket.asEntity(log: MeshLog, fromNum: Int, outgoing: Boolean, sessionId: Long?) = MeshPacketEntity(
     loggedAt = log.received_date,
     sessionId = sessionId,
     outgoing = outgoing,
-    fromNum = log.fromNum,
+    fromNum = fromNum,
     toNum = to,
     packetId = id,
     portNum = decoded?.portnum?.value,

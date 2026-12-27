@@ -324,7 +324,11 @@ open class MeshLogRepositoryImpl(
         dbManager.withDb { db ->
             db.inWriteTransaction {
                 db.meshLogDao().deleteLogs(logId, portNum)
-                db.packetLogDao().deletePackets(logId, portNum)
+                if (logId == MeshLog.NODE_NUM_LOCAL) {
+                    db.packetLogDao().deleteOwnPackets(portNum)
+                } else {
+                    db.packetLogDao().deletePackets(logId, portNum)
+                }
             }
         }
         Unit
