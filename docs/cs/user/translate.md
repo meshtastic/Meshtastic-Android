@@ -2,7 +2,7 @@
 title: Překlad aplikace
 parent: Uživatelská příručka
 nav_order: 17
-last_updated: 2026-10-21
+last_updated: 2026-12-26
 description: Jak se aplikace a její dokumentace překládají pomocí Crowdin a jak přispívat k překladům.
 aliases:
   - translate
@@ -81,6 +81,7 @@ A page that came from Crowdin is labeled **Community translated** under its titl
 ## Pokyny pro překlad
 
 - Technické výrazy jako „LoRa“, „MQTT“, „BLE“, „TAK“, „SNR“ nebo „RSSI“ nepřekládejte – jsou univerzální.
+- **Device role names stay in English.** Names such as **Client** and **Router** match the other apps and the Meshtastic docs, so they can't be translated. Their descriptions can.
 - \*\*Zástupné symboly ponechte beze změny. \*\* Řetězce jako `%1$s` nebo `%d`se doplňují za běhu aplikace. Neodstraňujte je ani neměňte jejich pořadí, pokud to nevyžaduje gramatika vašeho jazyka.
 - **Dodržujte tón komunikace.** Aplikace používá přátelský a přímý styl. Vyhněte se příliš formálnímu jazyku.
 - **Pokud můžete, překlad otestujte.** Přepněte jazyk telefonu a otevřete aplikaci, abyste viděli, jak překlady vypadají v kontextu.

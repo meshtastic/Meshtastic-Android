@@ -2,7 +2,7 @@
 title: Настільний додаток
 parent: Посібник користувача
 nav_order: 14
-last_updated: 2026-12-22
+last_updated: 2026-12-26
 description: Встановлення та використання настільного додатка Meshtastic на Linux, macOS і Windows — підключення, відповідність функцій і клавіатурні скорочення.
 aliases:
   - desktop
@@ -150,6 +150,12 @@ cd Meshtastic-Android
 - Деякі специфічні для Android функції (віджети, окремі канали сповіщень) недоступні
 - Продуктивність може відрізнятися на слабкому обладнанні під керуванням Compose Desktop. JVM сама визначає розмір купи — щонайбільше чверть оперативної пам'яті машини, тому на слабкій платі купа буде невеликою, а велика mesh-мережа працюватиме повільніше
 - Прив'язка BLE не підтримується на комп'ютері (сполучення працює без прив'язки)
+
+## If the app doesn't start
+
+Each launch writes a new `startup.log` to the `.meshtastic` folder in your home folder (`%USERPROFILE%\.meshtastic` on Windows). It lists the app version, the operating system, and the startup steps the app reached. If an error stops the app, a message names the cause and the file.
+
+Attach `startup.log` to your report on the [issue tracker](https://github.com/meshtastic/Meshtastic-Android/issues). Copy it before you start the app again, because the next launch replaces it.
 
 ## Пов'язані теми
 

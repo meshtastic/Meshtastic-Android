@@ -2,7 +2,7 @@
 title: Tõlgi rakendus
 parent: Kasutusjuhend
 nav_order: 17
-last_updated: 2026-10-21
+last_updated: 2026-12-26
 description: Kuidas rakendust ja selle dokumentatsiooni Crowdini kaudu tõlgitakse ja tõlgete panustamise juhised.
 aliases:
   - tõlgi
@@ -81,6 +81,7 @@ A page that came from Crowdin is labeled **Community translated** under its titl
 ## Translation Guidelines
 
 - **Ära tõlgi** tehnilisi termineid nagu "LoRa", "MQTT", "BLE", "TAK", "SNR", or "RSSI" — need on universaalsed.
+- **Device role names stay in English.** Names such as **Client** and **Router** match the other apps and the Meshtastic docs, so they can't be translated. Their descriptions can.
 - **Jäta kohatäited puutumata.** Stringid nagu `%1$s` või `%d` täidetakse käitusajal. Do not remove or reorder them unless the grammar of your language requires it.
 - **Match tone.** The app uses a friendly, direct voice. Avoid overly formal language.
 - **Test if possible.** Switch your phone's language and open the app to see how translations look in context.

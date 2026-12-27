@@ -2,7 +2,7 @@
 title: Отладочные журналы
 parent: Инструкция пользователя
 nav_order: 22
-last_updated: 2026-11-15
+last_updated: 2026-12-26
 description: Просматривайте и экспортируйте отладочные журналы приложения из самого приложения, а также прикрепляйте их к задаче на GitHub для помощи в диагностике ошибок — без необходимости в adb.
 aliases:
   - debug-logs
@@ -19,7 +19,7 @@ aliases:
 
 If you're filing an issue, export your logs (see [Exporting](#exporting)) and attach the `.txt` file to your report on the [Meshtastic-Android issue tracker](https://github.com/meshtastic/Meshtastic-Android/issues). Захват журнала, охватывающий момент возникновения проблемы, превращает «это не работает» в то, что разработчик действительно может отследить.
 
-## Две вкладки
+## The three tabs
 
 Панель отладки имеет три вкладки:
 
@@ -63,6 +63,8 @@ Mirroring needs firmware newer than 2.8.2 on a node running BaseUI. InkHUD nodes
 ## Экспорт
 
 Нажмите на значок **загрузки**, чтобы сохранить текущие журналы в файл. The app first shows a warning about what the file contains — confirm it, then choose where the file goes through the system file picker. The file is named with a timestamp (for example `meshtastic_logcat_20260701_143312.txt`) so repeated exports never overwrite each other. The same warning guards the **Packets** tab export.
+
+A large packet log takes a while to save. If a **Packets** export stops partway, the file ends with **Export stopped early: older entries are missing**. Export again to get the whole log.
 
 Прикрепите этот файл к своей задаче на GitHub.
 

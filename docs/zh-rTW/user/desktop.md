@@ -2,7 +2,7 @@
 title: 桌面版應用程式
 parent: 使用者指南
 nav_order: 14
-last_updated: 2026-12-22
+last_updated: 2026-12-26
 description: 在 Linux、macOS 及 Windows 上安裝並使用 Meshtastic 桌面版應用程式——涵蓋連線方式、功能對等性與鍵盤快速鍵。
 aliases:
   - 桌面
@@ -153,6 +153,12 @@ cd Meshtastic-Android
 - 部分 Android 專屬功能（小工具、特定通知頻道）無法使用
 - Performance may vary on low-spec hardware running Compose Desktop. The JVM sizes the heap itself, at most a quarter of the machine's RAM, so a small board gets a small heap and a large mesh slows it down
 - BLE bonding is not supported on desktop (pairing works without bonding)
+
+## If the app doesn't start
+
+Each launch writes a new `startup.log` to the `.meshtastic` folder in your home folder (`%USERPROFILE%\.meshtastic` on Windows). It lists the app version, the operating system, and the startup steps the app reached. If an error stops the app, a message names the cause and the file.
+
+Attach `startup.log` to your report on the [issue tracker](https://github.com/meshtastic/Meshtastic-Android/issues). Copy it before you start the app again, because the next launch replaces it.
 
 ## 相關主題
 
