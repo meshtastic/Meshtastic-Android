@@ -32,22 +32,17 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
-import okio.ByteString.Companion.encodeUtf8
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.common.util.MIN_PLAUSIBLE_EPOCH_SECONDS
 import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.data.datasource.FakeNodeInfoReadDataSource
 import org.meshtastic.core.database.DatabaseProvider
 import org.meshtastic.core.database.MeshtasticDatabase
-import org.meshtastic.core.database.entity.MeshPacketEntity
 import org.meshtastic.core.database.entity.MyNodeEntity
-import org.meshtastic.core.database.entity.PacketReceptionEntity
-import org.meshtastic.core.database.entity.RxSessionEntity
 import org.meshtastic.core.database.entity.TracerouteNodePositionEntity
 import org.meshtastic.core.database.entity.asEntity
 import org.meshtastic.core.database.isCorruptIndexException
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.model.InterfaceId
 import org.meshtastic.core.model.MeshLog
 import org.meshtastic.core.model.util.TELEMETRY_CHANNEL_COUNT
 import org.meshtastic.core.model.util.TimeConstants
@@ -55,8 +50,6 @@ import org.meshtastic.core.model.util.adcVoltage
 import org.meshtastic.core.model.util.oneWireTemperature
 import org.meshtastic.core.repository.MeshLogRepository.Companion.DEFAULT_MAX_LOGS
 import org.meshtastic.core.repository.MeshLogRetention
-import org.meshtastic.core.repository.PacketCapture
-import org.meshtastic.core.repository.ReceiveSession
 import org.meshtastic.core.testing.database.FakeDatabaseProvider
 import org.meshtastic.core.testing.prefs.FakeMeshLogPrefs
 import org.meshtastic.proto.Data
@@ -469,246 +462,6 @@ abstract class CommonMeshLogRepositoryTest {
         }
 
     @Test
-    fun `clearing the log clears the packet log`() = runTest(testDispatcher) {
-        storePackets(sessionId = 1, startedAt = 1, listOf(packet(id = 1, loggedAt = 2)))
-
-        repository.deleteAll()
-
-        assertPacketLog(packets = emptySet(), receptions = emptySet(), sessions = emptySet())
-    }
-
-    @Test
-    fun `retention trims the packet log past one batch and drops only sessions left empty`() = runTest(testDispatcher) {
-        val now = realNowMillis
-        val stale = now - 8.days.inWholeMilliseconds
-        val backlog = MeshLogRepositoryImpl.RETENTION_DELETE_BATCH_SIZE + 1L
-        storePackets(sessionId = 1, startedAt = stale, (1..backlog).map { packet(it, stale) })
-        // A session that began before the cutoff and is still receiving after it.
-        storePackets(sessionId = 2, startedAt = stale, listOf(packet(id = 9001, loggedAt = now)))
-        storePackets(sessionId = 3, startedAt = now, emptyList())
-        // First heard before the cutoff and again after it.
-        val dao = dbProvider.currentDb.value.packetLogDao()
-        dao.insertPacket(packet(id = 9002, loggedAt = stale))
-        dao.insertReceptions(listOf(reception(9002, 9002, 2, stale), reception(9003, 9002, 2, now)))
-        // A session whose only packet left is one it sent.
-        storePackets(sessionId = 4, startedAt = stale, emptyList())
-        dao.insertPacket(packet(id = 9004, loggedAt = now).copy(outgoing = true, sessionId = 4))
-
-        repository.deleteLogsOlderThan(7)
-
-        assertPacketLog(setOf(9001, 9002, 9004), receptions = setOf(9001, 9003), sessions = setOf(2, 3, 4))
-    }
-
-    @Test
-    fun `deleting one log entry deletes its packet and no other`() = runTest(testDispatcher) {
-        val packets =
-            listOf(packet(id = 1, loggedAt = 5), packet(id = 2, loggedAt = 5), packet(id = 3, loggedAt = 6))
-        storePackets(sessionId = 1, startedAt = 1, packets)
-        packets.forEach { repository.insert(logOf(it)) }
-
-        repository.deleteLog("log-2")
-
-        assertEquals(setOf("log-1", "log-3"), repository.getAllLogs().first().map { it.uuid }.toSet())
-        assertPacketLog(packets = setOf(1, 3), receptions = setOf(1, 3), sessions = setOf(1))
-    }
-
-    @Test
-    fun `a packet heard twice stays until the log entries of both hearings are deleted`() = runTest(testDispatcher) {
-        val heard = packet(id = 1, loggedAt = 5)
-        storePackets(sessionId = 1, startedAt = 1, listOf(heard))
-        dbProvider.currentDb.value.packetLogDao().insertReceptions(listOf(reception(2, 1, 1, receivedAt = 9)))
-        repository.insert(logOf(heard))
-        repository.insert(logOf(heard.copy(loggedAt = 9)).copy(uuid = "again"))
-
-        repository.deleteLog("log-1")
-        assertPacketLog(packets = setOf(1), receptions = setOf(2), sessions = setOf(1))
-
-        repository.deleteLog("again")
-        assertPacketLog(packets = emptySet(), receptions = emptySet(), sessions = setOf(1))
-    }
-
-    @Test
-    fun `deleting a node's logs on a port deletes the same packets`() = runTest(testDispatcher) {
-        storePackets(
-            sessionId = 1,
-            startedAt = 1,
-            listOf(
-                packet(id = 1, loggedAt = 5, fromNum = 7),
-                packet(id = 2, loggedAt = 5, fromNum = 8),
-                packet(id = 3, loggedAt = 5, fromNum = 7, port = PortNum.TELEMETRY_APP),
-            ),
-        )
-
-        repository.deleteLogs(nodeNum = 7, portNum = PortNum.POSITION_APP.value)
-
-        assertPacketLog(packets = setOf(2, 3), receptions = setOf(2, 3), sessions = setOf(1))
-    }
-
-    /** `log` keeps the connected node's rows under one marker, and the packet log under the number it had then. */
-    @Test
-    fun `deleting the connected node's logs deletes the packets it sent and received under any of its numbers`() =
-        runTest(testDispatcher) {
-            nodeInfoReadDataSource.myNodeInfo.value = MyNodeEntity(2, "model", "1.0", 0, hasWifi = false)
-            val dao = dbProvider.currentDb.value.packetLogDao()
-            val text = MeshPacket.Builder().also { it.decoded = Data.Builder().build() }.build()
-            insertReceived("own", sequence = 1, id = 5, fromNum = session.myNodeNum)
-            insertReceived("other", sequence = 2, id = 6, fromNum = 7)
-            val sent = text.newBuilder().also { it.id = 8 }.build()
-            repository.insertPacket(packetLog("sent", MeshLog.NODE_NUM_LOCAL, sent), PacketCapture.Sent(session))
-            val sentLater = text.newBuilder().also { it.id = 9 }.build()
-            repository.insertPacket(packetLog("later", MeshLog.NODE_NUM_LOCAL, sentLater), PacketCapture.Sent(session))
-            assertEquals(listOf(1, 7, 1, 1), dao.getPacketsAfter(0, 10).map { it.fromNum })
-
-            repository.deleteLog("sent")
-            assertEquals(listOf(5, 6, 9), dao.getPacketsAfter(0, 10).map { it.packetId })
-
-            repository.deleteLogs(nodeNum = 2, portNum = PortNum.UNKNOWN_APP.value)
-            assertEquals(listOf(6), dao.getPacketsAfter(0, 10).map { it.packetId })
-            assertEquals(listOf("other"), repository.getAllLogs().first().map { it.uuid })
-        }
-
-    @Test
-    fun `a received packet is stored with its reception and a sent one without`() = runTest(testDispatcher) {
-        val received =
-            MeshPacket.Builder()
-                .also {
-                    it.id = 77
-                    it.from = 7
-                    it.to = -1
-                    it.channel = 2
-                    it.hop_start = 5
-                    it.hop_limit = 3
-                    it.want_ack = true
-                    it.rx_snr = -7.5f
-                    it.rx_rssi = -112
-                    it.relay_node = 0xAB
-                    it.next_hop = 0xCD
-                    it.transport_mechanism = MeshPacket.TransportMechanism.TRANSPORT_LORA
-                    it.priority = MeshPacket.Priority.RELIABLE
-                    it.decoded =
-                        Data.Builder()
-                            .also { data ->
-                                data.portnum = PortNum.TEXT_MESSAGE_APP
-                                data.payload = "hi".encodeToByteArray().toByteString()
-                                data.request_id = 9
-                            }
-                            .build()
-                }
-                .build()
-        val sent =
-            received
-                .newBuilder()
-                .also {
-                    it.id = 78
-                    it.from = 0
-                }
-                .build()
-
-        repository.insertPacket(packetLog("in", 7, received), PacketCapture.Received(session, 41, rxTime = null))
-        repository.insertPacket(packetLog("out", MeshLog.NODE_NUM_LOCAL, sent), PacketCapture.Sent(session))
-
-        val dao = dbProvider.currentDb.value.packetLogDao()
-        val (inRow, outRow) = dao.getPacketsAfter(0, 10)
-        assertEquals(
-            MeshPacketEntity(
-                id = inRow.id,
-                loggedAt = nowMillis,
-                sessionId = null,
-                outgoing = false,
-                fromNum = 7,
-                toNum = -1,
-                packetId = 77,
-                portNum = PortNum.TEXT_MESSAGE_APP.value,
-                channel = 2,
-                hopStart = 5,
-                wantAck = true,
-                wantResponse = false,
-                pkiEncrypted = false,
-                priority = MeshPacket.Priority.RELIABLE.value,
-                requestId = 9,
-                data = received.decoded!!,
-            ),
-            inRow,
-        )
-        val stored = dao.getSessions().single()
-        assertEquals(
-            inRow.copy(id = outRow.id, sessionId = stored.id, packetId = 78, outgoing = true, fromNum = 1),
-            outRow,
-        )
-        assertEquals(RxSessionEntity(stored.id, 500, "TCP", 1, "2.7.0", "2.8.7 (1)"), stored)
-        val reception = dao.getReceptionsAfter(0, 10).single()
-        assertEquals(
-            PacketReceptionEntity(
-                id = reception.id,
-                meshPacketId = inRow.id,
-                sessionId = stored.id,
-                sequence = 41,
-                receivedAt = nowMillis,
-                rxTime = null,
-                snr = -7.5f,
-                rssi = -112,
-                hopLimit = 3,
-                relayNode = 0xAB,
-                nextHop = 0xCD,
-                transport = MeshPacket.TransportMechanism.TRANSPORT_LORA.value,
-                viaMqtt = false,
-                isReplay = false,
-            ),
-            reception,
-        )
-        assertEquals(setOf("in", "out"), repository.getAllLogs().first().map { it.uuid }.toSet())
-    }
-
-    /** Clearing the log deletes the open connection's session row, which the next packet needs again. */
-    @Test
-    fun `packets of one connection share a session and a clear in between does not lose the next one`() =
-        runTest(testDispatcher) {
-            val dao = dbProvider.currentDb.value.packetLogDao()
-            repeat(2) { insertReceived("before-$it", sequence = it + 1L) }
-            assertEquals(1, dao.getSessions().size)
-
-            repository.deleteAll()
-            insertReceived("after", sequence = 3)
-
-            assertEquals(listOf(3L), dao.getReceptionsAfter(0, 10).map { it.sequence })
-            assertEquals(listOf(500L), dao.getSessions().map { it.startedAt })
-        }
-
-    @Test
-    fun `a packet log that cannot be written keeps the log row and leaves nothing half stored`() =
-        runTest(testDispatcher) {
-            val db = dbProvider.currentDb.value
-            db.useWriterConnection {
-                it.executeSQL(
-                    "CREATE TRIGGER refuse BEFORE INSERT ON packet_reception BEGIN SELECT RAISE(ABORT, 'no'); END",
-                )
-            }
-
-            insertReceived("kept", sequence = 1)
-
-            assertEquals(listOf("kept"), repository.getAllLogs().first().map { it.uuid })
-            assertPacketLog(packets = emptySet(), receptions = emptySet(), sessions = emptySet())
-        }
-
-    @Test
-    fun `a packet heard again joins the stored one unless its sender or id or payload differs`() =
-        runTest(testDispatcher) {
-            insertReceived("first", sequence = 1, id = 5, payload = "a")
-            insertReceived("again", sequence = 2, id = 5, payload = "a")
-            insertReceived("other sender", sequence = 3, id = 5, payload = "a", fromNum = 8)
-            insertReceived("other id", sequence = 4, id = 6, payload = "a")
-            insertReceived("other payload", sequence = 5, id = 5, payload = "b")
-            insertReceived("no id", sequence = 6, id = 0, payload = "a")
-            insertReceived("no id either", sequence = 7, id = 0, payload = "a")
-
-            val receptions = dbProvider.currentDb.value.packetLogDao().getReceptionsAfter(0, 10)
-            assertEquals(
-                listOf(listOf(1L, 2L), listOf(3L), listOf(4L), listOf(5L), listOf(6L), listOf(7L)),
-                receptions.groupBy({ it.meshPacketId }, { it.sequence }).values.toList(),
-            )
-        }
-
-    @Test
     fun `an entry that cannot be stored fails alone and the rest of its batch is stored`() = runTest(testDispatcher) {
         dbProvider.currentDb.value.useWriterConnection {
             it.executeSQL(
@@ -720,137 +473,14 @@ abstract class CommonMeshLogRepositoryTest {
         val gate = CompletableDeferred<Unit>()
         dbProvider.beforeWithDb = { gate.await() }
         val writes =
-            listOf("open", "before", "bad", "after").mapIndexed { index, uuid ->
-                async { runCatching { insertReceived(uuid, sequence = index + 1L) } }
+            listOf("open", "before", "bad", "after").map { uuid ->
+                async { runCatching { repository.insert(retentionLog(uuid, nowMillis)) } }
             }
         runCurrent()
         gate.complete(Unit)
 
         assertEquals(listOf(true, true, false, true), writes.map { it.await().isSuccess })
         assertEquals(setOf("open", "before", "after"), repository.getAllLogs().first().map { it.uuid }.toSet())
-        val receptions = dbProvider.currentDb.value.packetLogDao().getReceptionsAfter(0, 10)
-        assertEquals(listOf(1L, 2L, 4L), receptions.map { it.sequence })
-    }
-
-    private val session =
-        ReceiveSession(
-            startedAt = 500,
-            link = InterfaceId.TCP,
-            myNodeNum = 1,
-            firmwareVersion = "2.7.0",
-            appVersion = "2.8.7 (1)",
-        )
-
-    private suspend fun insertReceived(
-        uuid: String,
-        sequence: Long,
-        id: Int = 0,
-        payload: String = "",
-        fromNum: Int = 7,
-    ) {
-        val packet =
-            MeshPacket.Builder()
-                .also {
-                    it.id = id
-                    it.from = fromNum
-                    it.decoded = Data.Builder().also { data -> data.payload = payload.encodeUtf8() }.build()
-                }
-                .build()
-        val capture = PacketCapture.Received(session, sequence, rxTime = null)
-        val logNum = if (fromNum == session.myNodeNum) MeshLog.NODE_NUM_LOCAL else fromNum
-        repository.insertPacket(packetLog(uuid, logNum, packet), capture)
-    }
-
-    private fun packetLog(uuid: String, fromNum: Int, packet: MeshPacket) = MeshLog(
-        uuid = uuid,
-        message_type = "Packet",
-        received_date = nowMillis,
-        raw_message = "",
-        fromNum = fromNum,
-        portNum = packet.decoded!!.portnum.value,
-        fromRadio = FromRadio.Builder().also { it.packet = packet }.build(),
-    )
-
-    /** Stores [packets] under one session, each with one reception that has the packet's id. */
-    private suspend fun storePackets(sessionId: Long, startedAt: Long, packets: List<MeshPacketEntity>) {
-        val dao = dbProvider.currentDb.value.packetLogDao()
-        dao.insertSession(
-            RxSessionEntity(
-                id = sessionId,
-                startedAt = startedAt,
-                link = null,
-                myNodeNum = 1,
-                firmwareVersion = null,
-                appVersion = "test",
-            ),
-        )
-        dao.insertPackets(packets)
-        dao.insertReceptions(packets.map { reception(it.id, it.id, sessionId, it.loggedAt) })
-    }
-
-    private fun reception(id: Long, packet: Long, sessionId: Long, receivedAt: Long) = PacketReceptionEntity(
-        id = id,
-        meshPacketId = packet,
-        sessionId = sessionId,
-        sequence = id,
-        receivedAt = receivedAt,
-        rxTime = null,
-        snr = null,
-        rssi = null,
-        hopLimit = 3,
-        relayNode = 0,
-        nextHop = 0,
-        transport = 0,
-        viaMqtt = false,
-        isReplay = false,
-    )
-
-    private fun packet(id: Long, loggedAt: Long, fromNum: Int = 7, port: PortNum = PortNum.POSITION_APP) =
-        MeshPacketEntity(
-            id = id,
-            loggedAt = loggedAt,
-            sessionId = null,
-            outgoing = false,
-            fromNum = fromNum,
-            toNum = -1,
-            packetId = 1000 + id.toInt(),
-            portNum = port.value,
-            channel = 0,
-            hopStart = 3,
-            wantAck = false,
-            wantResponse = false,
-            pkiEncrypted = false,
-            priority = 0,
-            requestId = 0,
-            data = Data.Builder().also { it.portnum = port }.build(),
-        )
-
-    private fun logOf(packet: MeshPacketEntity) = MeshLog(
-        uuid = "log-${packet.id}",
-        message_type = "Packet",
-        received_date = packet.loggedAt,
-        raw_message = "",
-        fromNum = packet.fromNum,
-        portNum = packet.portNum!!,
-        fromRadio =
-        FromRadio.Builder()
-            .also {
-                it.packet =
-                    MeshPacket.Builder()
-                        .also { wb ->
-                            wb.id = packet.packetId
-                            wb.from = packet.fromNum
-                        }
-                        .build()
-            }
-            .build(),
-    )
-
-    private suspend fun assertPacketLog(packets: Set<Long>, receptions: Set<Long>, sessions: Set<Long>) {
-        val dao = dbProvider.currentDb.value.packetLogDao()
-        assertEquals(packets, dao.getPacketsAfter(0, Int.MAX_VALUE).map { it.id }.toSet(), "packets")
-        assertEquals(receptions, dao.getReceptionsAfter(0, Int.MAX_VALUE).map { it.id }.toSet(), "receptions")
-        assertEquals(sessions, dao.getSessions().map { it.id }.toSet(), "sessions")
     }
 
     /** A delete cannot remove a row an index has no entry for, so every retention pass failed and nothing aged out. */

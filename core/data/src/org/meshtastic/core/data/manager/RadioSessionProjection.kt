@@ -22,12 +22,10 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.Job
-import org.meshtastic.core.common.BuildConfigProvider
 import org.meshtastic.core.common.di.ServiceScope
 import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.common.util.safeCatching
-import org.meshtastic.core.model.InterfaceId
 import org.meshtastic.core.model.MeshLog
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.util.RANGE_TEST_PORT
@@ -42,10 +40,8 @@ import org.meshtastic.core.repository.MeshDataHandler
 import org.meshtastic.core.repository.MeshLogRepository
 import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.NodeRepository
-import org.meshtastic.core.repository.PacketCapture
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioSessionContext
-import org.meshtastic.core.repository.ReceiveSession
 import org.meshtastic.core.repository.ServiceStateWriter
 import org.meshtastic.proto.AdminMessage
 import org.meshtastic.proto.Data
@@ -80,14 +76,8 @@ class RadioSessionProjection(
     private val eventHandler: Lazy<RadioSessionEventHandler>,
     private val displayMirrorManager: Lazy<DisplayMirrorManager>,
     private val radioInterfaceService: RadioInterfaceService,
-    private val buildConfig: BuildConfigProvider,
     private val scope: ServiceScope,
 ) {
-    /** The handshake [sessionId] of app session [generation], as the packet log stores it. */
-    private data class LoggedSession(val generation: Long, val sessionId: Long, val session: ReceiveSession)
-
-    private val loggedSession = atomic<LoggedSession?>(null)
-
     private data class LocalRefresh(val generation: Long, val atMillis: Long)
 
     private val lastLocalRefresh = atomic<LocalRefresh?>(null)
@@ -108,18 +98,6 @@ class RadioSessionProjection(
         val config = event.configBundle
         val installed = configFlowManager.value.installRadioSnapshot(session, event)
         if (installed) {
-            loggedSession.value =
-                LoggedSession(
-                    session.generation,
-                    event.sessionId,
-                    ReceiveSession(
-                        startedAt = nowMillis,
-                        link = session.address.firstOrNull()?.let(InterfaceId::forIdChar),
-                        myNodeNum = myInfo.my_node_num,
-                        firmwareVersion = config?.metadata?.firmware_version?.ifEmpty { null },
-                        appVersion = "${buildConfig.versionName} (${buildConfig.versionCode})",
-                    ),
-                )
             logFromRadio(session, MeshLog.TYPE_MY_INFO, myInfo.toOneLineString()) { it.my_info = myInfo }
             loggedConfig.value = null
             config?.let { logConfigChanges(session, it) }
@@ -203,7 +181,6 @@ class RadioSessionProjection(
                 fromRadio = FromRadio.Builder().also { wb -> wb.packet = loggedPacket }.build(),
             ),
             session,
-            PacketCapture.Sent(loggedSession.value?.takeIf { it.generation == session.generation }?.session),
         )
     }
 
@@ -256,7 +233,7 @@ class RadioSessionProjection(
                 portNum = decoded.portnum.value,
                 fromRadio = FromRadio.Builder().also { wb -> wb.packet = loggedPacket }.build(),
             )
-        val logJob = insertMeshLog(log, session, receivedCapture(event, session))
+        val logJob = insertMeshLog(log, session)
         radioInterfaceService.launchSessionWork(scope, session) { serviceStateWriter.emitMeshPacket(packet) }
 
         if (packet.from != myNodeNum) refreshLocalNodeLastHeard(session, myNodeNum)
@@ -268,12 +245,6 @@ class RadioSessionProjection(
         if (event.correlatedAdminResponse) applyCorrelatedAdminResponse(packet, myNodeNum, session)
         dataHandler.value.handleReceivedData(packet, myNodeNum, session, log.uuid, logJob)
     }
-
-    /** Null when [event]'s handshake is not the installed one, so its packet is never filed under another session. */
-    private fun receivedCapture(event: RadioSessionEvent.Packet, session: RadioSessionContext): PacketCapture? =
-        loggedSession.value
-            ?.takeIf { it.generation == session.generation && it.sessionId == event.sessionId }
-            ?.let { PacketCapture.Received(it.session, event.sequence, event.packet.rxTimeOrNull()) }
 
     /**
      * Link metrics and the hop count are the app's: the SDK tracks no RSSI or transport, reports SNR for relayed
@@ -415,11 +386,8 @@ class RadioSessionProjection(
         withHandlerTimeout("SDK $label", block)
     }
 
-    private fun insertMeshLog(log: MeshLog, session: RadioSessionContext, capture: PacketCapture? = null): Job =
-        radioInterfaceService.launchSessionWork(scope, session) {
-            val repository = meshLogRepository.value
-            if (capture == null) repository.insert(log) else repository.insertPacket(log, capture)
-        }
+    private fun insertMeshLog(log: MeshLog, session: RadioSessionContext): Job =
+        radioInterfaceService.launchSessionWork(scope, session) { meshLogRepository.value.insert(log) }
 
     private companion object {
         /** One local-node write per SDK heartbeat interval keeps the node fresh without database churn. */

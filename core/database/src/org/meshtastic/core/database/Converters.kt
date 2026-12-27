@@ -28,7 +28,6 @@ import org.meshtastic.core.model.util.decodeOrNull
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.ChannelSettings
 import org.meshtastic.proto.Config
-import org.meshtastic.proto.Data
 import org.meshtastic.proto.DeviceMetadata
 import org.meshtastic.proto.FromRadio
 import org.meshtastic.proto.Paxcount
@@ -57,11 +56,6 @@ class Converters {
         FromRadio.ADAPTER.decodeOrNull(bytes, Logger) ?: FromRadio.Builder().build()
 
     @ColumnTypeConverter fun fromRadioToBytes(value: FromRadio): ByteArray = FromRadio.ADAPTER.encode(value)
-
-    @ColumnTypeConverter
-    fun bytesToData(bytes: ByteArray): Data = Data.ADAPTER.decodeOrNull(bytes, Logger) ?: Data.Builder().build()
-
-    @ColumnTypeConverter fun dataToBytes(value: Data): ByteArray = Data.ADAPTER.encode(value)
 
     @ColumnTypeConverter
     fun bytesToUser(bytes: ByteArray): User = User.ADAPTER.decodeOrNull(bytes, Logger) ?: User.Builder().build()

@@ -61,7 +61,6 @@ import org.meshtastic.core.repository.MeshLogPrefs
 import org.meshtastic.core.repository.MeshLogRepository
 import org.meshtastic.core.repository.MeshLogRepository.Companion.DEFAULT_MAX_LOGS
 import org.meshtastic.core.repository.MeshLogRetention
-import org.meshtastic.core.repository.PacketCapture
 import org.meshtastic.proto.EnvironmentMetrics
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.MyNodeInfo
@@ -237,10 +236,9 @@ open class MeshLogRepositoryImpl(
         .distinctUntilChanged()
         .flowOn(dispatchers.io)
 
-    // Every delete here removes the same packets from the packet log.
     // Writes go through withDb so they register with the cross-transport merge drain barrier (see DatabaseProvider).
 
-    private class LogEntry(val log: MeshLog, val capture: PacketCapture?) {
+    private class LogEntry(val log: MeshLog) {
         /** Why this entry was not stored when others of its batch may have been. */
         var failure: SQLiteException? = null
     }
@@ -248,12 +246,8 @@ open class MeshLogRepositoryImpl(
     private val writer = GroupCommit(LOG_INSERT_BATCH_SIZE, ::commit)
 
     /** Persists a new log entry to the database if logging is enabled in preferences. */
-    override suspend fun insert(log: MeshLog) = write(LogEntry(log, capture = null))
-
-    /** Persists a packet to the log and the packet log if logging is enabled in preferences. */
-    override suspend fun insertPacket(log: MeshLog, capture: PacketCapture) = write(LogEntry(log, capture))
-
-    private suspend fun write(entry: LogEntry) {
+    override suspend fun insert(log: MeshLog) {
+        val entry = LogEntry(log)
         withContext(dispatchers.io) { if (meshLogPrefs.loggingEnabled.value) writer.write(entry) }
         entry.failure?.let { throw it }
     }
@@ -261,7 +255,7 @@ open class MeshLogRepositoryImpl(
     /**
      * After an SQLite error the entries are stored one by one, so one that cannot be stored costs no other. All tries
      * belong to one [DatabaseProvider.withDb] call, so a switch to another radio cannot come between them. A timeout of
-     * that call is not retried: its write may still land, and a second one would store the packets twice.
+     * that call is not retried: its write may still land, and a second one would fail on its rows.
      */
     private suspend fun commit(entries: List<LogEntry>) {
         dbManager.withDb { db ->
@@ -274,17 +268,11 @@ open class MeshLogRepositoryImpl(
         }
     }
 
-    /** Every screen reads `log`, so a packet the packet log refuses still gets its row there. */
     private suspend fun MeshtasticDatabase.insertAlone(entry: LogEntry) {
         try {
             insertLogs(listOf(entry))
         } catch (e: SQLiteException) {
-            Logger.w(e) { "Writing one log entry without the packet log" }
-            try {
-                insertLogs(listOf(entry), withPacketLog = false)
-            } catch (e: SQLiteException) {
-                entry.failure = e
-            }
+            entry.failure = e
         }
     }
 
@@ -292,53 +280,35 @@ open class MeshLogRepositoryImpl(
      * Writes the batch in one transaction. The preference is read while holding it: read any earlier, an insert could
      * land after the clear that follows turning logging off.
      */
-    private suspend fun MeshtasticDatabase.insertLogs(entries: List<LogEntry>, withPacketLog: Boolean = true) =
-        inWriteTransaction {
-            if (meshLogPrefs.loggingEnabled.value) {
-                meshLogDao().insertAll(entries.map { it.log.asEntity() })
-                if (withPacketLog) entries.forEach { e -> e.capture?.let { packetLogDao().insert(e.log, it) } }
-            }
+    private suspend fun MeshtasticDatabase.insertLogs(entries: List<LogEntry>) = useWriterConnection { connection ->
+        connection.immediateTransaction {
+            if (meshLogPrefs.loggingEnabled.value) meshLogDao().insertAll(entries.map { it.log.asEntity() })
         }
+    }
 
     /** Clears all logs from the database. */
     override suspend fun deleteAll() {
-        withContext(dispatchers.io) {
-            dbManager.withDb { it.clearLogs() }
-        }
+        withContext(dispatchers.io) { dbManager.withDb { it.meshLogDao().deleteAll() } }
     }
 
     override suspend fun deleteAllOfEveryRadio() {
         val open = dbManager.currentDb.value
         deleteAll()
-        val reachedOthers = dbManager.withEachOtherDb { it.clearLogs() }
+        val reachedOthers = dbManager.withEachOtherDb { it.meshLogDao().deleteAll() }
         // A radio selected meanwhile is in neither step.
         if (reachedOthers && dbManager.currentDb.value === open) meshLogPrefs.setClearFinished()
     }
 
-    private suspend fun MeshtasticDatabase.clearLogs() = inWriteTransaction {
-        meshLogDao().deleteAll()
-        packetLogDao().deleteAll()
-    }
-
     /** Deletes a specific log entry by its [uuid]. */
     override suspend fun deleteLog(uuid: String) {
-        withContext(dispatchers.io) { dbManager.withDb { it.deleteLogs(listOf(uuid)) } }
+        withContext(dispatchers.io) { dbManager.withDb { it.meshLogDao().deleteLogsByUuid(listOf(uuid)) } }
     }
 
     /** Deletes all logs associated with a specific [nodeNum] and [portNum]. */
     override suspend fun deleteLogs(nodeNum: Int, portNum: Int) = withContext(dispatchers.io) {
         val myNodeNum = nodeInfoReadDataSource.myNodeInfoFlow().firstOrNull()?.myNodeNum
         val logId = if (nodeNum == myNodeNum) MeshLog.NODE_NUM_LOCAL else nodeNum
-        dbManager.withDb { db ->
-            db.inWriteTransaction {
-                db.meshLogDao().deleteLogs(logId, portNum)
-                if (logId == MeshLog.NODE_NUM_LOCAL) {
-                    db.packetLogDao().deleteOwnPackets(portNum)
-                } else {
-                    db.packetLogDao().deletePackets(logId, portNum)
-                }
-            }
-        }
+        dbManager.withDb { it.meshLogDao().deleteLogs(logId, portNum) }
         Unit
     }
 
@@ -354,7 +324,7 @@ open class MeshLogRepositoryImpl(
                         .meshLogDao()
                         .getPortLogsBefore(logId, PortNum.TELEMETRY_APP.value, last, TELEMETRY_SNAPSHOT_PAGE_SIZE)
                 val match = page.firstOrNull { parseTelemetryLog(it.log.asExternalModel()) == telemetry }
-                match?.let { selectedDb.deleteLogs(listOf(it.log.uuid)) }
+                match?.let { selectedDb.meshLogDao().deleteLogsByUuid(listOf(it.log.uuid)) }
                 last = page.lastOrNull()
             } while (match == null && page.size == TELEMETRY_SNAPSHOT_PAGE_SIZE)
         }
@@ -399,7 +369,7 @@ open class MeshLogRepositoryImpl(
             } while (page.size == TELEMETRY_SNAPSHOT_PAGE_SIZE)
 
             if (uuidsToDelete.isNotEmpty()) {
-                selectedDb.deleteLogs(uuidsToDelete)
+                dao.deleteLogsByUuidAtomic(uuidsToDelete)
             }
         }
         Unit
@@ -427,12 +397,12 @@ open class MeshLogRepositoryImpl(
     }
 
     /**
-     * Rebuilds every index a retention delete writes: those of `log`, of the table its rows cascade into and of the
-     * packet log. Each index is its own write, so no single rebuild holds the database for the whole pass, and one that
-     * fails does not keep the rest from being rebuilt.
+     * Rebuilds every index a retention delete writes: those of `log` and of the table its rows cascade into. Each index
+     * is its own write, so no single rebuild holds the database for the whole pass, and one that fails does not keep
+     * the rest from being rebuilt.
      */
     private suspend fun reindexRetentionTables() {
-        val indices = dbManager.withReadDb { it.indexNames(*RETENTION_TABLES) }
+        val indices = dbManager.withReadDb { it.indexNames(LOG_TABLE, TRACEROUTE_POSITION_TABLE) }
         val failures = indices.mapNotNull { index ->
             safeCatching { dbManager.withDb { db -> db.useWriterConnection { it.executeSQL("REINDEX `$index`") } } }
                 .exceptionOrNull()
@@ -443,28 +413,10 @@ open class MeshLogRepositoryImpl(
     private suspend fun deleteOlderThan(cutoffTime: Long) {
         do {
             val deleted =
-                dbManager.withDb { db ->
-                    val packetLogDao = db.packetLogDao()
-                    val logs = db.meshLogDao().deleteOlderThan(cutoffTime, RETENTION_DELETE_BATCH_SIZE)
-                    val receptions = packetLogDao.deleteReceptionsOlderThan(cutoffTime, RETENTION_DELETE_BATCH_SIZE)
-                    val packets = packetLogDao.deletePacketsOlderThan(cutoffTime, RETENTION_DELETE_BATCH_SIZE)
-                    maxOf(logs, receptions, packets).also {
-                        if (it < RETENTION_DELETE_BATCH_SIZE) packetLogDao.deleteUnusedSessionsOlderThan(cutoffTime)
-                    }
-                } ?: 0
+                dbManager.withDb { it.meshLogDao().deleteOlderThan(cutoffTime, RETENTION_DELETE_BATCH_SIZE) } ?: 0
             yield()
         } while (deleted == RETENTION_DELETE_BATCH_SIZE)
     }
-
-    private suspend fun MeshtasticDatabase.deleteLogs(uuids: List<String>) = inWriteTransaction {
-        packetLogDao().deletePacketsOfLogs(uuids)
-        meshLogDao().deleteLogsByUuidAtomic(uuids)
-    }
-
-    private suspend fun MeshtasticDatabase.inWriteTransaction(block: suspend () -> Unit) =
-        useWriterConnection { connection ->
-            connection.immediateTransaction { block() }
-        }
 
     companion object {
         /** Log rows per insert transaction, which bounds how long a node list or a replay holds the write lock. */
@@ -482,8 +434,8 @@ open class MeshLogRepositoryImpl(
          */
         internal const val RETENTION_DELETE_BATCH_SIZE = 500
 
-        private val RETENTION_TABLES =
-            arrayOf("log", "traceroute_node_position", "mesh_packet", "packet_reception", "rx_session")
+        private const val LOG_TABLE = "log"
+        private const val TRACEROUTE_POSITION_TABLE = "traceroute_node_position"
 
         internal const val RECEIVE_ORDER_PAGE_SIZE = 500
     }
