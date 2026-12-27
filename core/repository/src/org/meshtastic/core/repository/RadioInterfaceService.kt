@@ -203,10 +203,10 @@ interface RadioInterfaceService : RadioSessionAuthority {
      * Takes startup admission ownership for [address] only while the selection still names it and the service has not
      * stopped: atomically refuses [LinkAdmissionState.Stopped], a moved selection, and admission already
      * [LinkAdmissionState.Ready] for another radio; otherwise replaces the current admission with
-     * [LinkAdmissionState.Pending] for [address]. False means a stop or a newer selection won and the caller performs
-     * no further startup step.
+     * [LinkAdmissionState.Pending] for [address], carrying [startupGeneration] as the claim's identity. False means a
+     * stop or a newer selection won and the caller performs no further startup step.
      */
-    fun claimStartupAdmission(address: String): Boolean
+    fun claimStartupAdmission(address: String, startupGeneration: Long = 0L): Boolean
 
     /**
      * Revokes app session admission and disconnects the selected radio's client after its session work drains. Safe to

@@ -19,10 +19,12 @@ package org.meshtastic.core.service
 import co.touchlab.kermit.Severity
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.meshtastic.core.repository.LinkAdmissionState
 import org.meshtastic.core.testing.radio.FakeServiceRepository
 import kotlin.test.Test
@@ -205,7 +207,7 @@ class MeshServiceOrchestratorTest : MeshServiceOrchestratorTestFixture() {
         orchestrator.start()
 
         assertTrue(DEFAULT_ADDRESS in databaseManager.switchedAddresses)
-        assertEquals(LinkAdmissionState.Pending(DEFAULT_ADDRESS), radioInterfaceService.linkAdmission.value)
+        assertEquals(LinkAdmissionState.Pending(DEFAULT_ADDRESS, 1), radioInterfaceService.linkAdmission.value)
         assertEquals(0, radioInterfaceService.connectSelectedCalls)
         assertEquals(0, radioInterfaceService.connectCount)
 
@@ -234,7 +236,7 @@ class MeshServiceOrchestratorTest : MeshServiceOrchestratorTestFixture() {
         val orchestrator = createOrchestrator()
         deviceSwitchMutex.withLock {
             orchestrator.start()
-            assertEquals(LinkAdmissionState.Pending(DEFAULT_ADDRESS), radioInterfaceService.linkAdmission.value)
+            assertEquals(LinkAdmissionState.Pending(DEFAULT_ADDRESS, 1), radioInterfaceService.linkAdmission.value)
             // Keep the collectors alive so cancellation cannot mask a stale startup or address-sync write.
             radioInterfaceService.stopLinkAdmission()
         }
@@ -263,7 +265,7 @@ class MeshServiceOrchestratorTest : MeshServiceOrchestratorTestFixture() {
 
         orchestrator.start()
         assertTrue(switchStarted.isCompleted)
-        assertEquals(LinkAdmissionState.Pending(DEFAULT_ADDRESS), radioInterfaceService.linkAdmission.value)
+        assertEquals(LinkAdmissionState.Pending(DEFAULT_ADDRESS, 1), radioInterfaceService.linkAdmission.value)
 
         orchestrator.stop()
         assertEquals(LinkAdmissionState.Stopped, radioInterfaceService.linkAdmission.value)
@@ -284,13 +286,81 @@ class MeshServiceOrchestratorTest : MeshServiceOrchestratorTestFixture() {
         val orchestrator = createOrchestrator()
         orchestrator.start()
         assertTrue(switchStarted.isCompleted)
-        assertEquals(LinkAdmissionState.Pending(DEFAULT_ADDRESS), radioInterfaceService.linkAdmission.value)
+        assertEquals(LinkAdmissionState.Pending(DEFAULT_ADDRESS, 1), radioInterfaceService.linkAdmission.value)
 
         radioInterfaceService.claimLinkAdmission(LinkAdmissionState.Ready("x:NEW"))
         releaseSwitch.complete(Unit)
 
         assertEquals(LinkAdmissionState.Ready("x:NEW"), radioInterfaceService.linkAdmission.value)
         assertEquals(0, radioInterfaceService.connectCount)
+        orchestrator.stop()
+    }
+
+    @Test
+    fun stopStartDuringPausedStartupKeepsTheReplacementClaim() {
+        val switchStarted = CompletableDeferred<Unit>()
+        val releaseSwitch = CompletableDeferred<Unit>()
+        var firstSwitch = true
+        databaseManager.onSwitchActiveDatabase = {
+            if (firstSwitch) {
+                firstSwitch = false
+                switchStarted.complete(Unit)
+                // Park through the stop's cancellation, so the replacement claims while this startup still holds the
+                // device-switch lock mid-activation.
+                withContext(NonCancellable) { releaseSwitch.await() }
+            }
+        }
+        val orchestrator = createOrchestrator()
+
+        orchestrator.start()
+        assertTrue(switchStarted.isCompleted)
+        assertEquals(LinkAdmissionState.Pending(DEFAULT_ADDRESS, 1), radioInterfaceService.linkAdmission.value)
+
+        orchestrator.stop()
+        assertEquals(LinkAdmissionState.Stopped, radioInterfaceService.linkAdmission.value)
+
+        orchestrator.start()
+        assertEquals(LinkAdmissionState.Pending(DEFAULT_ADDRESS, 2), radioInterfaceService.linkAdmission.value)
+
+        releaseSwitch.complete(Unit)
+
+        // The paused startup's completion cannot win the CAS against the replacement's claim; the replacement then
+        // completes normally and connects.
+        assertEquals(LinkAdmissionState.Ready(DEFAULT_ADDRESS), radioInterfaceService.linkAdmission.value)
+        assertEquals(1, radioInterfaceService.connectCount)
+        orchestrator.stop()
+    }
+
+    @Test
+    fun startupFailureDuringPausedStartupCannotFailTheReplacementClaim() {
+        val switchStarted = CompletableDeferred<Unit>()
+        val releaseSwitch = CompletableDeferred<Unit>()
+        var firstSwitch = true
+        databaseManager.onSwitchActiveDatabase = {
+            if (firstSwitch) {
+                firstSwitch = false
+                switchStarted.complete(Unit)
+                withContext(NonCancellable) {
+                    releaseSwitch.await()
+                    throw IllegalStateException("activation failed after the replacement claimed")
+                }
+            }
+        }
+        val orchestrator = createOrchestrator()
+
+        orchestrator.start()
+        assertTrue(switchStarted.isCompleted)
+
+        orchestrator.stop()
+        orchestrator.start()
+        assertEquals(LinkAdmissionState.Pending(DEFAULT_ADDRESS, 2), radioInterfaceService.linkAdmission.value)
+
+        releaseSwitch.complete(Unit)
+
+        // The paused startup's failure cannot overwrite the replacement's claim with Failed; the replacement then
+        // completes normally and connects.
+        assertEquals(LinkAdmissionState.Ready(DEFAULT_ADDRESS), radioInterfaceService.linkAdmission.value)
+        assertEquals(1, radioInterfaceService.connectCount)
         orchestrator.stop()
     }
 

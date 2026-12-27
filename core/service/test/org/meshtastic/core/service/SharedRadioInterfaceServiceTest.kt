@@ -459,6 +459,27 @@ class SharedRadioInterfaceServiceTest {
     }
 
     @Test
+    fun `a superseded startup completion cannot win the admission CAS`() = runTest(testDispatcher) {
+        val service = service(BLE)
+        assertTrue(service.claimStartupAdmission(BLE, startupGeneration = 1))
+        assertTrue(service.claimStartupAdmission(BLE, startupGeneration = 2))
+
+        assertFalse(
+            service.transitionLinkAdmission(LinkAdmissionState.Pending(BLE, 1), LinkAdmissionState.Ready(BLE)),
+            "a replacement startup's identical-address claim must not be completed by the superseded startup",
+        )
+        assertFalse(
+            service.transitionLinkAdmission(LinkAdmissionState.Pending(BLE, 1), LinkAdmissionState.Failed(BLE)),
+            "a replacement startup's claim must not be failed by the superseded startup either",
+        )
+        assertEquals(LinkAdmissionState.Pending(BLE, 2), service.linkAdmission.value)
+
+        assertTrue(
+            service.transitionLinkAdmission(LinkAdmissionState.Pending(BLE, 2), LinkAdmissionState.Ready(BLE)),
+        )
+    }
+
+    @Test
     fun `connect replaces a client that stopped trying`() = runTest(testDispatcher) {
         val service = service()
         service.connect()

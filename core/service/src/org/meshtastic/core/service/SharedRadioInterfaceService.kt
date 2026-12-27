@@ -481,20 +481,21 @@ class SharedRadioInterfaceService(
         }
     }
 
-    override fun claimStartupAdmission(address: String): Boolean = synchronized(admissionLock) {
-        val current = _linkAdmission.value
-        val readyForAnotherRadio = current is LinkAdmissionState.Ready && current.address != address
-        if (
-            current == LinkAdmissionState.Stopped ||
-            readyForAnotherRadio ||
-            currentDeviceAddressFlow.value != address
-        ) {
-            false
-        } else {
-            _linkAdmission.value = LinkAdmissionState.Pending(address)
-            true
+    override fun claimStartupAdmission(address: String, startupGeneration: Long): Boolean =
+        synchronized(admissionLock) {
+            val current = _linkAdmission.value
+            val readyForAnotherRadio = current is LinkAdmissionState.Ready && current.address != address
+            if (
+                current == LinkAdmissionState.Stopped ||
+                readyForAnotherRadio ||
+                currentDeviceAddressFlow.value != address
+            ) {
+                false
+            } else {
+                _linkAdmission.value = LinkAdmissionState.Pending(address, startupGeneration)
+                true
+            }
         }
-    }
 
     override suspend fun disconnect() {
         linkMutex.withLock {

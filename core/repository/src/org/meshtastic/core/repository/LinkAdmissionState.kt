@@ -27,8 +27,12 @@ sealed interface LinkAdmissionState {
     /** The service has stopped. A retained selection can request a new startup, not a direct link open. */
     data object Stopped : LinkAdmissionState
 
-    /** Preparing [address]; no link may open until preparation completes. */
-    data class Pending(val address: String?) : LinkAdmissionState
+    /**
+     * Preparing [address]; no link may open until preparation completes. [startupGeneration] identifies the startup
+     * that claimed preparation, so a completion or failure CAS matches only that startup's own claim and cannot win
+     * against the identical-address claim a stop/start replacement wrote; generic pending markers keep the default.
+     */
+    data class Pending(val address: String?, val startupGeneration: Long = 0L) : LinkAdmissionState
 
     /** Preparation completed for [address]; the service may admit its link. */
     data class Ready(val address: String) : LinkAdmissionState

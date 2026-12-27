@@ -97,6 +97,11 @@ class MeshServiceOrchestrator(
     /** The disconnect the last [stop] left running. A [start] waits for it, or it could close the new link. */
     private val pendingDisconnect = atomic<Job?>(null)
 
+    // Identity of each startup's admission claim. Pending admission carries the generation that claimed it, so a
+    // completion or failure CAS matches only the claim its own cold start wrote — never the identical-address claim
+    // a stop/start replacement installs while the old startup is paused mid-activation.
+    private val startupAdmissionGenerations = atomic(0L)
+
     // Cold-start lifecycle invariant: a transport must NOT start for a selected address until
     // the active DB has been switched to that same address. We enforce the ordering
     // (valid address -> DB switch -> connect) by waiting for currentDeviceAddressFlow to
@@ -118,20 +123,21 @@ class MeshServiceOrchestrator(
     // completion cannot reopen admission or start a cached-node load after ownership is lost.
     private suspend fun coldStartConnect(scope: CoroutineScope) {
         val address = radioInterfaceService.currentDeviceAddressFlow.first(::isValidDeviceAddress) ?: return
-        if (!radioInterfaceService.claimStartupAdmission(address)) {
+        val startupGeneration = startupAdmissionGenerations.incrementAndGet()
+        if (!radioInterfaceService.claimStartupAdmission(address, startupGeneration)) {
             Logger.i {
                 "Startup admission not claimed: stopped, ready for another radio, or the selection no longer names it"
             }
             return
         }
-        admitStartupLink(address, scope)
+        admitStartupLink(address, startupGeneration, scope)
     }
 
     /** Prepares the selected radio's database and opens link admission, failing the admission on any error. */
     @Suppress("TooGenericExceptionCaught")
-    private suspend fun admitStartupLink(address: String, scope: CoroutineScope) {
+    private suspend fun admitStartupLink(address: String, startupGeneration: Long, scope: CoroutineScope) {
         try {
-            if (!prepareStartupDatabase(address, scope)) {
+            if (!prepareStartupDatabase(address, startupGeneration, scope)) {
                 Logger.i { "Startup lost ownership before database activation; leaving admission to its current owner" }
                 return
             }
@@ -157,14 +163,14 @@ class MeshServiceOrchestrator(
             }
             pendingDisconnect.value?.join()
             deviceSwitchMutex.withLock {
-                // Pending(address) has structural equality, so the CAS below cannot tell this startup's claim from a
-                // replacement's identical claim written after a stop restarted the service: the scope identity can.
-                // A superseded startup therefore neither completes nor fails admission it no longer owns.
+                // The claim carries this startup's generation, so the CAS below cannot match the identical-address
+                // claim a replacement startup wrote after a stop restarted the service: a superseded startup neither
+                // completes nor fails admission it no longer owns.
                 if (
                     scopeRef.value === scope &&
                     radioInterfaceService.getDeviceAddress() == address &&
                     radioInterfaceService.transitionLinkAdmission(
-                        LinkAdmissionState.Pending(address),
+                        LinkAdmissionState.Pending(address, startupGeneration),
                         LinkAdmissionState.Ready(address),
                     )
                 ) {
@@ -180,7 +186,7 @@ class MeshServiceOrchestrator(
             deviceSwitchMutex.withLock {
                 if (scopeRef.value === scope && radioInterfaceService.getDeviceAddress() == address) {
                     radioInterfaceService.transitionLinkAdmission(
-                        LinkAdmissionState.Pending(address),
+                        LinkAdmissionState.Pending(address, startupGeneration),
                         LinkAdmissionState.Failed(address),
                     )
                 }
@@ -189,19 +195,22 @@ class MeshServiceOrchestrator(
         }
     }
 
-    private suspend fun prepareStartupDatabase(address: String, scope: CoroutineScope): Boolean =
-        deviceSwitchMutex.withLock {
-            val pending = LinkAdmissionState.Pending(address)
-            fun ownsStartup() = scopeRef.value === scope &&
-                radioInterfaceService.getDeviceAddress() == address &&
-                radioInterfaceService.linkAdmission.value == pending
+    private suspend fun prepareStartupDatabase(
+        address: String,
+        startupGeneration: Long,
+        scope: CoroutineScope,
+    ): Boolean = deviceSwitchMutex.withLock {
+        val pending = LinkAdmissionState.Pending(address, startupGeneration)
+        fun ownsStartup() = scopeRef.value === scope &&
+            radioInterfaceService.getDeviceAddress() == address &&
+            radioInterfaceService.linkAdmission.value == pending
 
-            if (!ownsStartup()) return@withLock false
-            databaseManager.switchActiveDatabase(address)
-            if (!ownsStartup()) return@withLock false
-            nodeManager.loadCachedNodeDB()
-            true
-        }
+        if (!ownsStartup()) return@withLock false
+        databaseManager.switchActiveDatabase(address)
+        if (!ownsStartup()) return@withLock false
+        nodeManager.loadCachedNodeDB()
+        true
+    }
 
     /** Whether the orchestrator is currently running. */
     val isRunning: Boolean

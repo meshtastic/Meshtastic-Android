@@ -98,7 +98,7 @@ class FakeRadioInterfaceService(val serviceScope: CoroutineScope = MainScope()) 
         return current
     }
 
-    override fun claimStartupAdmission(address: String): Boolean {
+    override fun claimStartupAdmission(address: String, startupGeneration: Long): Boolean {
         val current = linkAdmission.value
         val readyForAnotherRadio = current is LinkAdmissionState.Ready && current.address != address
         if (
@@ -106,7 +106,7 @@ class FakeRadioInterfaceService(val serviceScope: CoroutineScope = MainScope()) 
         ) {
             return false
         }
-        linkAdmission.value = LinkAdmissionState.Pending(address)
+        linkAdmission.value = LinkAdmissionState.Pending(address, startupGeneration)
         return true
     }
 
