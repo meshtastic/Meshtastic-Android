@@ -23,6 +23,7 @@ import androidx.room3.Ignore
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
 import co.touchlab.kermit.Logger
+import org.meshtastic.core.model.ReceiveSession
 import org.meshtastic.core.model.util.decodeOrNull
 import org.meshtastic.proto.FromRadio
 import org.meshtastic.proto.MeshPacket
@@ -43,6 +44,10 @@ import org.meshtastic.core.model.MeshLog as ExternalMeshLog
  * @property fromNum The node number that sent the packet.
  * @property portNum The application port number associated with the data.
  * @property fromRadio The decoded [FromRadio] protobuf object.
+ * @property sessionId The [RxSessionEntity] of the connection that wrote the row. Not a foreign key and not indexed:
+ *   either would rebuild or grow a table that holds every packet. Null on rows from before schema 73.
+ * @property sequence The SDK's delivery sequence of a received packet within its session.
+ * @property rxTime When the radio heard a received packet, by its own clock in epoch seconds.
  */
 @Suppress("EmptyCatchBlock", "SwallowedException", "ConstructorParameterNaming")
 @Entity(
@@ -65,6 +70,9 @@ data class MeshLog(
     @ColumnInfo(name = "port_num", defaultValue = "0") val portNum: Int = 0,
     @ColumnInfo(name = "from_radio", typeAffinity = ColumnInfo.BLOB, defaultValue = "x''")
     val fromRadio: FromRadio = FromRadio.Builder().build(),
+    @ColumnInfo(name = "session_id") val sessionId: Long? = null,
+    @ColumnInfo(name = "sequence") val sequence: Long? = null,
+    @ColumnInfo(name = "rx_time") val rxTime: Int? = null,
 ) {
 
     @Ignore
@@ -101,6 +109,18 @@ data class MeshLog(
     }
 }
 
+/** One connection to a radio. Holds the kind of link, never the radio's address. */
+@Entity(tableName = "rx_session", indices = [Index(value = ["started_at"])])
+data class RxSessionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "started_at") val startedAt: Long,
+    /** The name of the [org.meshtastic.core.model.InterfaceId] that carried the session, or null when unknown. */
+    @ColumnInfo(name = "link") val link: String?,
+    @ColumnInfo(name = "my_node_num") val myNodeNum: Int,
+    @ColumnInfo(name = "firmware_version") val firmwareVersion: String?,
+    @ColumnInfo(name = "app_version") val appVersion: String,
+)
+
 /** A [MeshLog] with its rowid, the cursor that continues a receive-order page read. */
 data class MeshLogRow(@ColumnInfo(name = "log_rowid") val rowId: Long, @Embedded val log: MeshLog)
 
@@ -112,9 +132,12 @@ fun MeshLog.asExternalModel() = ExternalMeshLog(
     fromNum = fromNum,
     portNum = portNum,
     fromRadio = fromRadio,
+    sequence = sequence,
+    rxTime = rxTime,
 )
 
-fun ExternalMeshLog.asEntity() = MeshLog(
+/** [sessionId] is the stored row of [ExternalMeshLog.session]. */
+fun ExternalMeshLog.asEntity(sessionId: Long? = null) = MeshLog(
     uuid = uuid,
     message_type = message_type,
     received_date = received_date,
@@ -122,4 +145,15 @@ fun ExternalMeshLog.asEntity() = MeshLog(
     fromNum = fromNum,
     portNum = portNum,
     fromRadio = fromRadio,
+    sessionId = sessionId,
+    sequence = sequence,
+    rxTime = rxTime,
+)
+
+fun ReceiveSession.asEntity() = RxSessionEntity(
+    startedAt = startedAt,
+    link = link?.name,
+    myNodeNum = myNodeNum,
+    firmwareVersion = firmwareVersion,
+    appVersion = appVersion,
 )

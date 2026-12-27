@@ -26,7 +26,7 @@ import kotlin.time.Instant
 /** Pure rules for backing up and restoring the app database: file naming, header validation and staging paths. */
 object DatabaseBackup {
     /** Must equal `@Database(version)` on [MeshtasticDatabase]; a jvmTest opens a real database and checks it. */
-    const val SCHEMA_VERSION: Int = 71
+    const val SCHEMA_VERSION: Int = 73
 
     /** The schema of the first release that made backups. */
     const val OLDEST_BACKUP_SCHEMA_VERSION: Int = 64

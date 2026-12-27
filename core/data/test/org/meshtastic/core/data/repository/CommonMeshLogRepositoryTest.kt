@@ -43,7 +43,9 @@ import org.meshtastic.core.database.entity.TracerouteNodePositionEntity
 import org.meshtastic.core.database.entity.asEntity
 import org.meshtastic.core.database.isCorruptIndexException
 import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.core.model.InterfaceId
 import org.meshtastic.core.model.MeshLog
+import org.meshtastic.core.model.ReceiveSession
 import org.meshtastic.core.model.util.TELEMETRY_CHANNEL_COUNT
 import org.meshtastic.core.model.util.TimeConstants
 import org.meshtastic.core.model.util.adcVoltage
@@ -593,6 +595,66 @@ abstract class CommonMeshLogRepositoryTest {
     private fun retentionLog(uuid: String, receivedDate: Long) =
         MeshLog(uuid = uuid, message_type = "TEXT", received_date = receivedDate, raw_message = "")
 
+    private fun connection(startedAt: Long) = ReceiveSession(startedAt, InterfaceId.TCP, 42, "2.7.0", "test")
+
+    /** When the session each log names started, or null for a log that names none or one that is not stored. */
+    private suspend fun sessionStartOfLogs(): Map<String, Long?> {
+        val dao = dbProvider.currentDb.value.meshLogDao()
+        val startedAt = dao.getSessions().associate { it.id to it.startedAt }
+        return dao.getAllLogsSnapshot().associate { it.uuid to startedAt[it.sessionId] }
+    }
+
+    private suspend fun storedSessionStarts() =
+        dbProvider.currentDb.value.meshLogDao().getSessions().map { it.startedAt }
+
+    @Test
+    fun `the logs of one connection share one stored session and another connection has its own`() =
+        runTest(testDispatcher) {
+            repository.insert(retentionLog("first", nowMillis).copy(session = connection(startedAt = 100)))
+            repository.insert(retentionLog("second", nowMillis).copy(session = connection(startedAt = 100)))
+            repository.insert(retentionLog("later", nowMillis).copy(session = connection(startedAt = 200)))
+            repository.insert(retentionLog("none", nowMillis))
+
+            assertEquals(listOf(100L, 200L), storedSessionStarts())
+            assertEquals(
+                mapOf("first" to 100L, "second" to 100L, "later" to 200L, "none" to null),
+                sessionStartOfLogs(),
+            )
+        }
+
+    @Test
+    fun `a log written after Clear Logs in the same connection names a stored session`() = runTest(testDispatcher) {
+        repository.insert(retentionLog("before", nowMillis).copy(session = connection(startedAt = 100)))
+        repository.deleteAll()
+        assertEquals(emptyList(), storedSessionStarts())
+
+        repository.insert(retentionLog("after", nowMillis).copy(session = connection(startedAt = 100)))
+
+        assertEquals(mapOf("after" to 100L), sessionStartOfLogs())
+    }
+
+    @Test
+    fun `retention drops every session no log is left of whenever it started`() = runTest(testDispatcher) {
+        val now = realNowMillis
+        fun daysAgo(days: Double) = now - (days * 1.days.inWholeMilliseconds).toLong()
+        val ended = connection(daysAgo(10.0))
+        // Its last log arrived after the next connection started, so no window of time says which session is in
+        // use.
+        val overlapping = connection(daysAgo(9.0))
+        val live = connection(daysAgo(8.0))
+        repository.insert(retentionLog("ended", daysAgo(9.5)).copy(session = ended))
+        repository.insert(retentionLog("early", daysAgo(8.5)).copy(session = overlapping))
+        repository.insert(retentionLog("live", daysAgo(7.5)).copy(session = live))
+        repository.insert(retentionLog("late", daysAgo(1.0)).copy(session = overlapping))
+        // The phone clock moved back after this one connected.
+        repository.insert(retentionLog("clock", daysAgo(8.0)).copy(session = connection(daysAgo(2.0))))
+
+        repository.deleteLogsOlderThan(7)
+
+        assertEquals(mapOf("late" to overlapping.startedAt), sessionStartOfLogs())
+        assertEquals(listOf(overlapping.startedAt), storedSessionStarts())
+    }
+
     @Test
     fun `paged reads return every log across pages in receive order and in its reverse`() = runTest(testDispatcher) {
         val count = MeshLogRepositoryImpl.RECEIVE_ORDER_PAGE_SIZE * 5 / 2
@@ -619,14 +681,14 @@ abstract class CommonMeshLogRepositoryTest {
     }
 
     @Test
-    fun `an insert waiting on the database when logging is turned off leaves no row behind the clear`() =
+    fun `an insert waiting on the database when logging is turned off leaves no row or session behind the clear`() =
         runTest(testDispatcher) {
             val db = dbProvider.currentDb.value
             lateinit var insert: Job
             db.useWriterConnection {
                 insert =
                     this@runTest.launch(start = CoroutineStart.UNDISPATCHED) {
-                        repository.insert(retentionLog("late", nowMillis))
+                        repository.insert(retentionLog("late", nowMillis).copy(session = connection(startedAt = 100)))
                     }
                 meshLogPrefs.setLoggingEnabled(false)
                 db.meshLogDao().deleteAll()
@@ -634,6 +696,7 @@ abstract class CommonMeshLogRepositoryTest {
             insert.join()
 
             assertEquals(emptyList(), db.meshLogDao().getAllLogsSnapshot().map { it.uuid })
+            assertEquals(emptyList(), storedSessionStarts())
         }
 
     @Test

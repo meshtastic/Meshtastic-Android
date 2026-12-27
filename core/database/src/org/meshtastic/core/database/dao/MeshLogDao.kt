@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.Flow
 import org.meshtastic.core.database.DatabaseConstants.SQLITE_MAX_BIND_PARAMETERS
 import org.meshtastic.core.database.entity.MeshLog
 import org.meshtastic.core.database.entity.MeshLogRow
+import org.meshtastic.core.database.entity.RxSessionEntity
 
 /** See [MeshLogDao.observeExtent]. */
 data class LogExtent(val count: Int, val newest: Long?)
@@ -167,8 +168,40 @@ interface MeshLogDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertIgnore(logs: List<MeshLog>)
 
+    /** Clears the log and the sessions its rows named. */
+    @Transaction
+    suspend fun deleteAll() {
+        deleteAllLogs()
+        deleteAllSessions()
+    }
+
     @Query("DELETE FROM log")
-    suspend fun deleteAll()
+    suspend fun deleteAllLogs()
+
+    @Query("DELETE FROM rx_session")
+    suspend fun deleteAllSessions()
+
+    @Insert suspend fun insertSession(session: RxSessionEntity): Long
+
+    /** The stored row of a session. A clear or a retention pass may have deleted it mid-connection. */
+    @Query(
+        """
+        SELECT id FROM rx_session
+        WHERE started_at = :startedAt AND my_node_num = :myNodeNum AND link IS :link LIMIT 1
+        """,
+    )
+    suspend fun findSession(startedAt: Long, myNodeNum: Int, link: String?): Long?
+
+    /** The id [session] has in this database, storing it first when it is not here. Its own id is ignored. */
+    suspend fun sessionIdOf(session: RxSessionEntity): Long =
+        findSession(session.startedAt, session.myNodeNum, session.link) ?: insertSession(session.copy(id = 0))
+
+    @Query("SELECT * FROM rx_session ORDER BY id")
+    suspend fun getSessions(): List<RxSessionEntity>
+
+    /** Deletes the sessions no log names. `log` has no index on its session, so this reads the whole table once. */
+    @Query("DELETE FROM rx_session WHERE id NOT IN (SELECT session_id FROM log WHERE session_id IS NOT NULL)")
+    suspend fun deleteUnusedSessions()
 
     @Query("DELETE FROM log WHERE uuid IN (:uuids)")
     suspend fun deleteLogsByUuid(uuids: List<String>)

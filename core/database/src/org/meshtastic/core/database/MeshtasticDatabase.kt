@@ -64,6 +64,7 @@ import org.meshtastic.core.database.entity.Packet
 import org.meshtastic.core.database.entity.PacketFts
 import org.meshtastic.core.database.entity.QuickChatAction
 import org.meshtastic.core.database.entity.ReactionEntity
+import org.meshtastic.core.database.entity.RxSessionEntity
 import org.meshtastic.core.database.entity.SignalSampleEntity
 import org.meshtastic.core.database.entity.SignalSurveySessionEntity
 import org.meshtastic.core.database.entity.TracerouteNodePositionEntity
@@ -95,6 +96,7 @@ import org.meshtastic.core.database.entity.TracerouteNodePositionEntity
         MqttRootsCacheEntity::class,
         SignalSurveySessionEntity::class,
         SignalSampleEntity::class,
+        RxSessionEntity::class,
     ],
     autoMigrations =
     [
@@ -167,8 +169,8 @@ import org.meshtastic.core.database.entity.TracerouteNodePositionEntity
         AutoMigration(from = 69, to = 70, spec = AutoMigration69to70::class),
         AutoMigration(from = 70, to = 71, spec = AutoMigration70to71::class),
     ],
-    // 72 shipped in 2.8.7 pre-releases, so the next schema is 73: see MIGRATION_72_71.
-    version = 71,
+    // There is no 72: 2.8.7 pre-releases used it for tables that were removed, see MIGRATION_72_73.
+    version = 73,
     exportSchema = true,
 )
 @androidx.room3.ConstructedBy(MeshtasticDatabaseConstructor::class)
@@ -296,18 +298,40 @@ abstract class MeshtasticDatabase : RoomDatabase() {
             }
 
         /**
-         * Opens a database a 2.8.7 pre-release took to 72, which is 71 plus three tables nothing read. Without this
-         * step the destructive fallback would empty every other table.
+         * Adds which connection wrote a log row. Written by hand because an automatic migration from 71 could not skip
+         * 72, and because `log` must only gain columns: it is the largest table, and a copy of it would take minutes.
          */
-        internal val MIGRATION_72_71: Migration =
-            object : Migration(72, 71) {
+        internal val MIGRATION_71_73: Migration =
+            object : Migration(71, 73) {
+                override suspend fun migrate(connection: SQLiteConnection) = connection.addLogSessions()
+            }
+
+        /**
+         * Opens a database a 2.8.7 pre-release took to 72, which was 71 plus three tables nothing read. Their sessions
+         * belonged to packets in those tables, so `rx_session` starts empty.
+         */
+        internal val MIGRATION_72_73: Migration =
+            object : Migration(72, 73) {
                 override suspend fun migrate(connection: SQLiteConnection) {
                     // The first refers to the other two.
                     connection.executeSQL("DROP TABLE IF EXISTS `packet_reception`")
                     connection.executeSQL("DROP TABLE IF EXISTS `mesh_packet`")
                     connection.executeSQL("DROP TABLE IF EXISTS `rx_session`")
+                    connection.addLogSessions()
                 }
             }
+
+        private suspend fun SQLiteConnection.addLogSessions() {
+            executeSQL(
+                "CREATE TABLE IF NOT EXISTS `rx_session` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`started_at` INTEGER NOT NULL, `link` TEXT, `my_node_num` INTEGER NOT NULL, " +
+                    "`firmware_version` TEXT, `app_version` TEXT NOT NULL)",
+            )
+            executeSQL("CREATE INDEX IF NOT EXISTS `index_rx_session_started_at` ON `rx_session` (`started_at`)")
+            executeSQL("ALTER TABLE `log` ADD COLUMN `session_id` INTEGER")
+            executeSQL("ALTER TABLE `log` ADD COLUMN `sequence` INTEGER")
+            executeSQL("ALTER TABLE `log` ADD COLUMN `rx_time` INTEGER")
+        }
 
         /**
          * Configures a [RoomDatabase.Builder] with standard settings for this project.
@@ -319,7 +343,7 @@ abstract class MeshtasticDatabase : RoomDatabase() {
          */
         fun <T : RoomDatabase> RoomDatabase.Builder<T>.configureCommon(): RoomDatabase.Builder<T> =
             this.fallbackToDestructiveMigration(dropAllTables = false)
-                .addMigrations(MIGRATION_52_53, MIGRATION_63_64, MIGRATION_67_68, MIGRATION_72_71)
+                .addMigrations(MIGRATION_52_53, MIGRATION_63_64, MIGRATION_67_68, MIGRATION_71_73, MIGRATION_72_73)
                 .setConnectionPoolTimeout(ROOM_POOL_ACQUIRE_TIMEOUT)
                 .setQueryCoroutineContext(ioDispatcher)
     }

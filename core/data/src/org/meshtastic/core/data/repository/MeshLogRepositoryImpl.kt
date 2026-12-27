@@ -278,12 +278,20 @@ open class MeshLogRepositoryImpl(
 
     /**
      * Writes the batch in one transaction. The preference is read while holding it: read any earlier, an insert could
-     * land after the clear that follows turning logging off.
+     * land after the clear that follows turning logging off. Each session is looked up here too, once per batch, so a
+     * clear or a retention pass between two batches of one connection costs the later rows nothing: their session is
+     * stored again.
      */
-    private suspend fun MeshtasticDatabase.insertLogs(entries: List<LogEntry>) = useWriterConnection { connection ->
-        connection.immediateTransaction {
-            if (meshLogPrefs.loggingEnabled.value) meshLogDao().insertAll(entries.map { it.log.asEntity() })
+    private suspend fun MeshtasticDatabase.insertLogs(entries: List<LogEntry>) {
+        useWriterConnection { connection ->
+            connection.immediateTransaction { if (meshLogPrefs.loggingEnabled.value) storeWithSessions(entries) }
         }
+    }
+
+    private suspend fun MeshtasticDatabase.storeWithSessions(entries: List<LogEntry>) {
+        val dao = meshLogDao()
+        val ids = entries.mapNotNull { it.log.session }.distinct().associateWith { dao.sessionIdOf(it.asEntity()) }
+        dao.insertAll(entries.map { entry -> entry.log.asEntity(entry.log.session?.let(ids::get)) })
     }
 
     /** Clears all logs from the database. */
@@ -311,6 +319,7 @@ open class MeshLogRepositoryImpl(
                     val deleted = db.meshLogDao().deleteOlderThan(cutoffTime, RETENTION_DELETE_BATCH_SIZE)
                     yield()
                 } while (deleted == RETENTION_DELETE_BATCH_SIZE)
+                db.meshLogDao().deleteUnusedSessions()
             },
         )
     }
@@ -434,12 +443,12 @@ open class MeshLogRepositoryImpl(
     }
 
     /**
-     * Rebuilds every index a retention delete writes: those of `log` and of the table its rows cascade into. Each index
-     * is its own write, so no single rebuild holds the database for the whole pass, and one that fails does not keep
-     * the rest from being rebuilt.
+     * Rebuilds every index a retention delete writes: those of `log`, of the table its rows cascade into and of its
+     * sessions. Each index is its own write, so no single rebuild holds the database for the whole pass, and one that
+     * fails does not keep the rest from being rebuilt.
      */
     private suspend fun reindexRetentionTables() {
-        val indices = dbManager.withReadDb { it.indexNames(LOG_TABLE, TRACEROUTE_POSITION_TABLE) }
+        val indices = dbManager.withReadDb { it.indexNames(LOG_TABLE, TRACEROUTE_POSITION_TABLE, SESSION_TABLE) }
         val failures = indices.mapNotNull { index ->
             safeCatching { dbManager.withDb { db -> db.useWriterConnection { it.executeSQL("REINDEX `$index`") } } }
                 .exceptionOrNull()
@@ -450,7 +459,11 @@ open class MeshLogRepositoryImpl(
     private suspend fun deleteOlderThan(cutoffTime: Long) {
         do {
             val deleted =
-                dbManager.withDb { it.meshLogDao().deleteOlderThan(cutoffTime, RETENTION_DELETE_BATCH_SIZE) } ?: 0
+                dbManager.withDb { db ->
+                    db.meshLogDao().deleteOlderThan(cutoffTime, RETENTION_DELETE_BATCH_SIZE).also {
+                        if (it < RETENTION_DELETE_BATCH_SIZE) db.meshLogDao().deleteUnusedSessions()
+                    }
+                } ?: 0
             yield()
         } while (deleted == RETENTION_DELETE_BATCH_SIZE)
     }
@@ -473,6 +486,7 @@ open class MeshLogRepositoryImpl(
 
         private const val LOG_TABLE = "log"
         private const val TRACEROUTE_POSITION_TABLE = "traceroute_node_position"
+        private const val SESSION_TABLE = "rx_session"
 
         internal const val RECEIVE_ORDER_PAGE_SIZE = 500
     }

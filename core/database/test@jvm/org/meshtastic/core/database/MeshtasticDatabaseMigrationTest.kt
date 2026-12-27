@@ -66,7 +66,8 @@ class MeshtasticDatabaseMigrationTest {
     @Test
     fun migrateAll() = runTest {
         helper.createDatabase(EARLIEST_SCHEMA_VERSION).close()
-        // Every bump is an @AutoMigration except the manual 52→53 (FTS rebuild) and 63→64 (no log table rebuild).
+        // Every bump is an @AutoMigration except the manual 52→53 (FTS rebuild) 63→64 (no log table rebuild) and 71→73
+        // (there is no 72).
         helper.runMigrationsAndValidate(latestSchemaVersion(), MANUAL_MIGRATIONS).close()
     }
 
@@ -857,25 +858,53 @@ class MeshtasticDatabaseMigrationTest {
         }
     }
 
-    /** 2.8.7 pre-releases took databases to 72; without a way back to 71 the destructive fallback empties them. */
+    /** `log` only gains columns: a rebuilt table would renumber the rowids its page cursors continue from. */
     @Test
-    fun aDatabaseFromAPreReleaseLosesOnlyItsPacketTables() = runTest {
-        helper.createDatabase(PRE_RELEASE_TO_VERSION).use { connection ->
-            FTS_SYNC_TRIGGERS.forEach(connection::execSQL)
+    fun aReleasedDatabaseKeepsEveryLogRowAndItsRowidWhenLogsGainTheirSession() = runTest {
+        helper.createDatabase(LOG_SESSION_FROM_VERSION).use { it.fillBeforeLogSessions() }
+
+        assertOpensWithLogSessions()
+    }
+
+    /** 2.8.7 pre-releases took databases to 72; without its migration the destructive fallback empties them. */
+    @Test
+    fun aDatabaseFromAPreReleaseLosesOnlyItsPacketTablesWhenLogsGainTheirSession() = runTest {
+        helper.createDatabase(LOG_SESSION_FROM_VERSION).use { connection ->
+            connection.fillBeforeLogSessions()
             PRE_RELEASE_SCHEMA.forEach(connection::execSQL)
-            connection.execSQL(
-                "INSERT INTO my_node (myNodeNum, minAppVersion, hasWifi) VALUES (42, 30000, 1)",
-            )
-            connection.execSQL(
-                "INSERT INTO packet (uuid, myNodeNum, port_num, contact_key, received_time, read, data, " +
-                    "message_text) VALUES (1, 42, 1, '0^all', 1000, 0, '{}', 'hello mesh world')",
-            )
-            connection.execSQL(
-                "INSERT INTO log (uuid, type, received_date, message, from_num, port_num, from_radio) " +
-                    "VALUES ('a', 'Packet', 1000, '', 7, 3, x'0A00')",
-            )
         }
 
+        assertOpensWithLogSessions()
+        BundledSQLiteDriver().open(dbFile.path).use { connection ->
+            assertEquals(
+                emptyList(),
+                queryColumn(
+                    connection,
+                    "SELECT name FROM sqlite_master WHERE tbl_name IN ('mesh_packet', 'packet_reception')",
+                ),
+            )
+        }
+    }
+
+    private fun SQLiteConnection.fillBeforeLogSessions() {
+        FTS_SYNC_TRIGGERS.forEach(::execSQL)
+        execSQL("INSERT INTO my_node (myNodeNum, minAppVersion, hasWifi) VALUES (42, 30000, 1)")
+        execSQL(
+            "INSERT INTO packet (uuid, myNodeNum, port_num, contact_key, received_time, read, data, " +
+                "message_text) VALUES (1, 42, 1, '0^all', 1000, 0, '{}', 'hello mesh world')",
+        )
+        listOf("a", "b", "c").forEach { uuid ->
+            execSQL(
+                "INSERT INTO log (uuid, type, received_date, message, from_num, port_num, from_radio) " +
+                    "VALUES ('$uuid', 'Packet', 1000, '', 7, 3, x'0A00')",
+            )
+        }
+        // Leaves a gap in the rowids, which a copy of the table would close.
+        execSQL("DELETE FROM log WHERE uuid = 'b'")
+    }
+
+    /** Opens the database as the app does and checks what the step to [LOG_SESSION_TO_VERSION] must keep. */
+    private suspend fun assertOpensWithLogSessions() {
         val database =
             Room.databaseBuilder<MeshtasticDatabase>(dbFile.path) { MeshtasticDatabaseConstructor.initialize() }
                 .configureCommon()
@@ -888,19 +917,20 @@ class MeshtasticDatabaseMigrationTest {
         }
 
         BundledSQLiteDriver().open(dbFile.path).use { connection ->
-            assertEquals(listOf("71"), queryColumn(connection, "PRAGMA user_version"))
-            assertEquals(listOf("a"), queryColumn(connection, "SELECT uuid FROM log"))
+            assertEquals(listOf("$LOG_SESSION_TO_VERSION"), queryColumn(connection, "PRAGMA user_version"))
+            assertEquals(
+                listOf("1|a|Packet|1000||7|3|0A00|||", "3|c|Packet|1000||7|3|0A00|||"),
+                queryColumn(
+                    connection,
+                    "SELECT concat_ws('|', rowid, uuid, type, received_date, message, from_num, port_num, " +
+                        "hex(from_radio), ifnull(session_id, ''), ifnull(sequence, ''), ifnull(rx_time, '')) " +
+                        "FROM log ORDER BY rowid",
+                ),
+            )
+            assertEquals(listOf("0"), queryColumn(connection, "SELECT count(*) FROM rx_session"))
             assertEquals(
                 listOf("1"),
                 queryColumn(connection, "SELECT rowid FROM packet_fts WHERE packet_fts MATCH 'hello'"),
-            )
-            assertEquals(
-                emptyList(),
-                queryColumn(
-                    connection,
-                    "SELECT name FROM sqlite_master " +
-                        "WHERE tbl_name IN ('rx_session', 'mesh_packet', 'packet_reception')",
-                ),
             )
         }
     }
@@ -966,7 +996,8 @@ class MeshtasticDatabaseMigrationTest {
         const val MY_NODE_COLUMNS_TO_VERSION = 70
         const val SOFT_DEVICE_FROM_VERSION = 70
         const val SOFT_DEVICE_TO_VERSION = 71
-        const val PRE_RELEASE_TO_VERSION = 71
+        const val LOG_SESSION_FROM_VERSION = 71
+        const val LOG_SESSION_TO_VERSION = 73
         const val QUERY_PLAN_DETAIL_COLUMN = 3
 
         /** What schema 72 had beyond 71, with a row in each table. Its exported schema is not kept. */
@@ -1010,12 +1041,13 @@ class MeshtasticDatabaseMigrationTest {
                 "PRAGMA user_version = 72",
             )
 
-        /** Every hand-written migration, which a walk across 52→53, 63→64 or 67→68 must be given. */
+        /** Every hand-written migration, which a walk across 52→53, 63→64, 67→68 or 71→73 must be given. */
         val MANUAL_MIGRATIONS =
             listOf(
                 MeshtasticDatabase.MIGRATION_52_53,
                 MeshtasticDatabase.MIGRATION_63_64,
                 MeshtasticDatabase.MIGRATION_67_68,
+                MeshtasticDatabase.MIGRATION_71_73,
             )
         const val PUBLIC_KEY_BYTES = 32
         const val STORED_CHANNEL_SET_HEX = "0A0612044D657368"
