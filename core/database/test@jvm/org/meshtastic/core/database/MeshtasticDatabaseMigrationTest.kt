@@ -934,7 +934,7 @@ class MeshtasticDatabaseMigrationTest {
     }
 
     private companion object {
-        const val EARLIEST_SCHEMA_VERSION = 3
+        const val EARLIEST_SCHEMA_VERSION = DatabaseBackup.OLDEST_MIGRATED_SCHEMA_VERSION
         const val FTS_REBUILD_TO_VERSION = 53
         const val MAINTENANCE_UF2_FROM_VERSION = 54
         const val MAINTENANCE_UF2_TO_VERSION = 55

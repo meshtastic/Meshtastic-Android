@@ -104,21 +104,17 @@ internal fun vacuumInto(dbFile: Path, target: Path) {
 }
 
 /**
- * Checks that [file] is a whole, undamaged SQLite database at exactly [expectedVersion]. An older version is rejected
- * too: Room's destructive fallback would empty it on open wherever a migration is missing.
+ * Checks that [file] is a whole, undamaged SQLite database that Room can migrate to the current schema when it opens.
  */
-internal fun validateBackupFile(
-    file: Path,
-    fileSystem: FileSystem,
-    expectedVersion: Int = DatabaseBackup.SCHEMA_VERSION,
-): Validation {
+internal fun validateBackupFile(file: Path, fileSystem: FileSystem): Validation {
     val headerVerdict = DatabaseBackup.validateHeader(fileSystem.read(file) { DatabaseBackup.readHeader(this) })
     if (headerVerdict != Validation.Valid) return headerVerdict
     return try {
         BundledSQLiteDriver().open(file.toString(), SQLITE_OPEN_READONLY).use { connection ->
-            val version = connection.firstColumn("PRAGMA user_version")?.toIntOrNull()
+            val version =
+                DatabaseBackup.validateVersion(connection.firstColumn("PRAGMA user_version")?.toIntOrNull() ?: -1)
             when {
-                version != expectedVersion -> Validation.SchemaMismatch(version ?: -1, expectedVersion)
+                version != Validation.Valid -> version
                 connection.firstColumn("PRAGMA integrity_check") == "ok" -> Validation.Valid
                 else -> Validation.Corrupt
             }

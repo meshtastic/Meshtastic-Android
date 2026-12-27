@@ -28,6 +28,12 @@ object DatabaseBackup {
     /** Must equal `@Database(version)` on [MeshtasticDatabase]; a jvmTest opens a real database and checks it. */
     const val SCHEMA_VERSION: Int = 71
 
+    /**
+     * The oldest schema with a migration for every step up to [SCHEMA_VERSION]. Opening an older one would empty it
+     * through Room's destructive fallback.
+     */
+    const val OLDEST_MIGRATED_SCHEMA_VERSION: Int = 3
+
     const val FILE_NAME_PREFIX: String = "meshtastic_backup"
     const val FILE_EXTENSION: String = "db"
     const val MIME_TYPE: String = "application/octet-stream"
@@ -72,8 +78,15 @@ object DatabaseBackup {
         return "${FILE_NAME_PREFIX}_${id}_$stamp.$FILE_EXTENSION"
     }
 
-    /** Checks the SQLite magic string and that `user_version` (where Room stores the schema version) matches. */
-    fun validateHeader(header: ByteArray, expectedVersion: Int = SCHEMA_VERSION): Validation {
+    /** Accepts the schema versions Room can open without losing data. */
+    fun validateVersion(found: Int): Validation = if (found in OLDEST_MIGRATED_SCHEMA_VERSION..SCHEMA_VERSION) {
+        Validation.Valid
+    } else {
+        Validation.SchemaMismatch(found, SCHEMA_VERSION)
+    }
+
+    /** Checks the SQLite magic string and `user_version`, where Room stores the schema version. */
+    fun validateHeader(header: ByteArray): Validation {
         val isSqlite =
             header.size >= HEADER_SIZE && header.copyOfRange(0, SQLITE_MAGIC.length).decodeToString() == SQLITE_MAGIC
         if (!isSqlite) return Validation.NotSqlite
@@ -81,7 +94,7 @@ object DatabaseBackup {
         for (i in 0 until BYTES_PER_INT) {
             found = (found shl BITS_PER_BYTE) or (header[USER_VERSION_OFFSET + i].toInt() and BYTE_MASK)
         }
-        return if (found == expectedVersion) Validation.Valid else Validation.SchemaMismatch(found, expectedVersion)
+        return validateVersion(found)
     }
 
     /** Reads up to [HEADER_SIZE] bytes without consuming [source]. */
