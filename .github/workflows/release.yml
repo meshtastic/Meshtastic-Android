@@ -371,8 +371,8 @@ jobs:
           MESHTASTIC_BUILD_CHANNEL: release
         run: ./kotlin build -m android-foss -p android -v release
 
-      # F-Droid and IzzyOnDroid ship these APKs as-is: deflated native libraries (the Toolchain stores them) and an APK
-      # per ABI beside the universal one, the sizes the Gradle build had. F-Droid's recipe runs the same repack.
+      # People download these APKs as they are, so their native libraries are deflated (the Toolchain stores them) and
+      # each ABI gets its own APK beside the universal one. IzzyOnDroid lists the arm64-v8a one.
       - name: Collect, repack and verify the FOSS files
         env:
           VERSION_NAME: ${{ inputs.version_name }}

@@ -40,7 +40,7 @@ import java.util.zip.Inflater;
  * byte for byte, in order, with its timestamp. With an ABI it keeps only lib/&lt;abi&gt;/, for a per-ABI APK. Stored
  * entries are 4-byte aligned, which {@code zipalign -p 4} leaves unchanged, and the output is unsigned. Run it with the
  * Toolchain's JDK: its bundled zlib deflates byte-identically on every host, where a system zlib (or zlib-ng) does not,
- * and F-Droid's rebuild has to reproduce these bytes.
+ * and a reproducible rebuild has to match these bytes.
  */
 public final class RepackNativeLibs {
     private static final int EXTRACT_NATIVE_LIBS = 0x010104EA;
