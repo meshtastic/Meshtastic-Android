@@ -36,13 +36,16 @@ class FakeMeshLogPrefs :
 
     override fun setLoggingEnabled(enabled: Boolean) {
         _loggingEnabled.value = enabled
-        if (!enabled) clearUpTo.value = nowMillis
+        if (!enabled) storeClearRequest()
     }
 
     private val clearUpTo = mutableStateFlow<Long?>(null)
 
-    override suspend fun requestClear() {
-        clearUpTo.value = nowMillis
+    override suspend fun requestClear() = storeClearRequest()
+
+    private fun storeClearRequest() {
+        val previous = clearUpTo.value
+        clearUpTo.value = if (previous == null) nowMillis else maxOf(nowMillis, previous + 1)
     }
 
     override suspend fun setClearFinished(upTo: Long) {

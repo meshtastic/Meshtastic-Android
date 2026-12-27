@@ -33,10 +33,12 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import okio.ByteString.Companion.encodeUtf8
 import okio.FileSystem
+import okio.IOException
 import okio.Path
 import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.data.datasource.FakeNodeInfoReadDataSource
 import org.meshtastic.core.database.DatabaseManager
+import org.meshtastic.core.database.DatabaseProvider
 import org.meshtastic.core.database.MeshtasticDatabase
 import org.meshtastic.core.database.MeshtasticDatabase.Companion.configureCommon
 import org.meshtastic.core.database.MeshtasticDatabaseConstructor
@@ -45,6 +47,8 @@ import org.meshtastic.core.database.di.DatabaseDataStore
 import org.meshtastic.core.database.di.asDatabaseDataStore
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.MeshLog
+import org.meshtastic.core.repository.MeshLogCleanupPolicy
+import org.meshtastic.core.repository.MeshLogPrefs
 import org.meshtastic.core.repository.MeshLogRetention
 import org.meshtastic.core.service.MeshLogCleanup
 import org.meshtastic.core.testing.prefs.FakeMeshLogPrefs
@@ -116,6 +120,37 @@ class ClearEveryRadioLogTest {
             assertNextCleanupClearsWhatIsLeft(newer = 1)
         }
 
+    @Test
+    fun `a radio in use only while the others were listed is cleared by the next cleanup`() = runTest(testDispatcher) {
+        storeThreeRadios()
+        logPrefs.requestClear()
+
+        withRadioC { manager ->
+            val switchingMeanwhile =
+                object : DatabaseProvider by manager {
+                    override suspend fun withEachOtherDb(block: suspend (MeshtasticDatabase) -> Unit): Boolean {
+                        manager.switchActiveDatabase("radioB")
+                        return manager.withEachOtherDb(block).also { manager.switchActiveDatabase("radioC") }
+                    }
+                }
+            repositoryOf(switchingMeanwhile).deleteAllOfEveryRadio()
+        }
+        assertNextCleanupClearsWhatIsLeft()
+    }
+
+    @Test
+    fun `clearing every radio still deletes when the preferences cannot be read`() = runTest(testDispatcher) {
+        storeThreeRadios()
+        val unreadable =
+            object : MeshLogPrefs by logPrefs {
+                override suspend fun awaitCleanupPolicy(): MeshLogCleanupPolicy = throw IOException("cannot read")
+            }
+
+        withRadioC { repositoryOf(it, unreadable).deleteAllOfEveryRadio() }
+
+        assertEquals(List(3) { logTables.map { 0L } }, radioFiles().map { it.count(logTables) })
+    }
+
     /** The radio in use holds [newer] packets logged since the clear. */
     private suspend fun assertNextCleanupClearsWhatIsLeft(newer: Long = 0) {
         val inUse = buildDbName("radioC")
@@ -153,10 +188,10 @@ class ClearEveryRadioLogTest {
         manager.close()
     }
 
-    private fun repositoryOf(manager: DatabaseManager) = MeshLogRepositoryImpl(
-        manager,
+    private fun repositoryOf(databases: DatabaseProvider, prefs: MeshLogPrefs = logPrefs) = MeshLogRepositoryImpl(
+        databases,
         dispatchers,
-        logPrefs,
+        prefs,
         FakeNodeInfoReadDataSource(),
     )
 

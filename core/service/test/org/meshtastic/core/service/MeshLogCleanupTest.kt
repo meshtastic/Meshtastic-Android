@@ -21,6 +21,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.meshtastic.core.model.MeshLog
 import org.meshtastic.core.repository.MeshLogRetention
 import org.meshtastic.core.testing.packet.FakeMeshLogRepository
 import org.meshtastic.core.testing.prefs.FakeMeshLogPrefs
@@ -98,10 +99,24 @@ class MeshLogCleanupTest {
     @Test
     fun testRunOnceClearsTheLogWhenLoggingIsDisabled() = runTest {
         prefs.setLoggingEnabled(false)
+        prefs.setClearFinished(checkNotNull(prefs.awaitCleanupPolicy().unfinishedClearUpTo))
 
         cleanup.runOnce()
 
         assertTrue(repository.deleteAllCalled)
+    }
+
+    @Test
+    fun finishingAClearKeepsPacketsLoggedAfterItWasRequested() = runTest {
+        prefs.setLoggingEnabled(false)
+        val clearedUpTo = checkNotNull(prefs.awaitCleanupPolicy().unfinishedClearUpTo)
+        listOf(clearedUpTo, clearedUpTo + 1).forEach {
+            repository.insert(MeshLog("$it", "Packet", received_date = it, raw_message = ""))
+        }
+
+        cleanup.runOnce()
+
+        assertEquals(listOf(clearedUpTo + 1), repository.currentLogs.map { it.received_date })
     }
 
     @Test

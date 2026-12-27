@@ -292,7 +292,11 @@ open class MeshLogRepositoryImpl(
     }
 
     override suspend fun deleteAllOfEveryRadio() {
-        val upTo = meshLogPrefs.awaitCleanupPolicy().unfinishedClearUpTo
+        val upTo = safeCatching {
+            meshLogPrefs.awaitCleanupPolicy().unfinishedClearUpTo
+        }
+            .onFailure { Logger.w(it) { "Clearing the logs without reading the stored request" } }
+            .getOrNull()
         clearEveryRadio(upTo, clearOpen = { deleteAll() }, clearOther = { it.meshLogDao().deleteAll() })
     }
 
@@ -317,10 +321,16 @@ open class MeshLogRepositoryImpl(
         clearOther: suspend (MeshtasticDatabase) -> Unit,
     ) {
         val open = dbManager.currentDb.value
+        var switched = false
         clearOpen()
-        val reachedOthers = dbManager.withEachOtherDb(clearOther)
-        // A radio selected meanwhile is in neither step.
-        if (upTo != null && reachedOthers && dbManager.currentDb.value === open) meshLogPrefs.setClearFinished(upTo)
+        val reachedOthers = dbManager.withEachOtherDb { db ->
+            if (db === open) switched = true
+            clearOther(db)
+        }
+        // A radio selected meanwhile is in neither step, even when the first one is selected again by now.
+        if (upTo != null && reachedOthers && !switched && dbManager.currentDb.value === open) {
+            meshLogPrefs.setClearFinished(upTo)
+        }
     }
 
     /** Deletes a specific log entry by its [uuid]. */
