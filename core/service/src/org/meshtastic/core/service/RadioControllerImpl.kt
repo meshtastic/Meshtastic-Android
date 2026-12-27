@@ -306,21 +306,29 @@ class RadioControllerImpl(
     // ── Device Address ──────────────────────────────────────────────────────
 
     override suspend fun connectSelected(expectedDeviceAddress: String) {
-        deviceSwitchMutex.withLock {
-            if (radioInterfaceService.getDeviceAddress() != expectedDeviceAddress) return
-            val admission = radioInterfaceService.linkAdmission.value
-            if (admission != LinkAdmissionState.Stopped) {
-                if (
+        // Reject rather than queue behind an in-flight switch or activation; the checks and any reopen stay atomic
+        // with it.
+        if (!deviceSwitchMutex.tryLock()) return
+        var startStoppedService = false
+        try {
+            if (radioInterfaceService.getDeviceAddress() == expectedDeviceAddress) {
+                val admission = radioInterfaceService.linkAdmission.value
+                if (admission == LinkAdmissionState.Stopped) {
+                    startStoppedService = true
+                } else if (
                     admission.isReadyFor(expectedDeviceAddress) &&
                     databaseManager.readyAddress.value == expectedDeviceAddress
                 ) {
                     radioInterfaceService.connectSelected(expectedDeviceAddress)
                 }
-                return
             }
+        } finally {
+            deviceSwitchMutex.unlock()
         }
         // As on reselect, start the platform service outside the switch lock. Its cold start owns admission.
-        deviceAddressChangeHook.onDeviceAddressChanged()
+        if (startStoppedService) {
+            deviceAddressChangeHook.onDeviceAddressChanged()
+        }
     }
 
     @Suppress("TooGenericExceptionCaught")

@@ -869,7 +869,8 @@ class RadioControllerImplTest {
         val retry = launch { controller.connectSelected("ble:A") }
         runCurrent()
 
-        assertTrue(retry.isActive, "the retry must wait for the in-flight switch")
+        val rejectedWhilePaused = retry.isCompleted
+        assertEquals(0, radioInterfaceService.connectSelectedCalls)
         assertEquals(0, radioInterfaceService.connectCount)
         assertNull(radioInterfaceService.activeSession.value)
 
@@ -878,11 +879,99 @@ class RadioControllerImplTest {
         switching.join()
         retry.join()
 
+        assertTrue(rejectedWhilePaused, "the retry must be rejected rather than wait for the in-flight switch")
         assertEquals("ble:B", radioInterfaceService.getDeviceAddress())
         assertEquals("ble:B", meshPrefs.deviceAddress.value)
         assertEquals(0, radioInterfaceService.connectSelectedCalls)
         assertEquals(0, radioInterfaceService.connectCount)
         assertNull(radioInterfaceService.activeSession.value)
+    }
+
+    @Test
+    fun sameAddressReactivationDoesNotQueueRetryUntilLaterManualRetry() = runTest {
+        val controller = createController(scope = backgroundScope, deviceAddress = "ble:A", activeSession = null)
+        radioInterfaceService.failLinkAdmission("ble:A")
+        val switchEntered = CompletableDeferred<Unit>()
+        val releaseSwitch = CompletableDeferred<Unit>()
+        databaseManager.onSwitchActiveDatabase = { address ->
+            if (address == "ble:A") {
+                switchEntered.complete(Unit)
+                releaseSwitch.await()
+            }
+        }
+        radioInterfaceService.setDeviceAddressResult = { it == "ble:A" }
+
+        val switching = launch { controller.setDeviceAddress("ble:A") }
+        switchEntered.await()
+
+        val retry = launch { controller.connectSelected("ble:A") }
+        runCurrent()
+
+        val rejectedWhilePaused = retry.isCompleted
+        assertEquals(0, radioInterfaceService.connectSelectedCalls)
+        assertEquals(0, radioInterfaceService.connectCount)
+
+        releaseSwitch.complete(Unit)
+        advanceUntilIdle()
+        switching.join()
+        retry.join()
+
+        assertTrue(
+            rejectedWhilePaused,
+            "the same-address retry must be rejected rather than wait for the reactivation switch",
+        )
+        assertEquals(0, radioInterfaceService.connectSelectedCalls)
+        assertEquals(0, radioInterfaceService.connectCount)
+        assertNull(radioInterfaceService.activeSession.value)
+        assertEquals(LinkAdmissionState.Ready("ble:A"), radioInterfaceService.linkAdmission.value)
+        assertEquals("ble:A", databaseManager.readyAddress.value)
+
+        controller.connectSelected("ble:A")
+
+        assertEquals(1, radioInterfaceService.connectSelectedCalls)
+        assertEquals(1, radioInterfaceService.connectCount)
+        assertEquals("ble:A", assertNotNull(radioInterfaceService.activeSession.value).address)
+    }
+
+    @Test
+    fun cancelledRetryReleasesSwitchMutexForTheNextSelection() = runTest {
+        val controller = createController(scope = backgroundScope, deviceAddress = "ble:A", activeSession = null)
+        radioInterfaceService.setDeviceAddressResult = { it == "ble:B" }
+        val retryEntered = CompletableDeferred<Unit>()
+        radioInterfaceService.onConnectSelected = {
+            retryEntered.complete(Unit)
+            awaitCancellation()
+        }
+
+        val retry = launch { controller.connectSelected("ble:A") }
+        retryEntered.await()
+        retry.cancel()
+        retry.join()
+
+        val switching = launch { controller.setDeviceAddress("ble:B") }
+        runCurrent()
+        val switchCompleted = switching.isCompleted
+        switching.cancel()
+        switching.join()
+
+        assertTrue(switchCompleted, "the cancelled retry must release the device-switch mutex")
+    }
+
+    @Test
+    fun connectSelectedReleasesSwitchMutexWhenTransportRetryThrows() = runTest {
+        val controller = createController(scope = backgroundScope, deviceAddress = "ble:A", activeSession = null)
+        radioInterfaceService.setDeviceAddressResult = { it == "ble:B" }
+        radioInterfaceService.onConnectSelected = { throw IllegalStateException("retry failed") }
+
+        assertFailsWith<IllegalStateException> { controller.connectSelected("ble:A") }
+
+        val switching = launch { controller.setDeviceAddress("ble:B") }
+        runCurrent()
+        val switchCompleted = switching.isCompleted
+        switching.cancel()
+        switching.join()
+
+        assertTrue(switchCompleted, "the failed retry must release the device-switch mutex")
     }
 
     @Test
