@@ -154,8 +154,11 @@ fun LogcatContent(modifier: Modifier = Modifier) {
 
     LaunchedEffect(Unit) { snapshots.refresh() }
 
-    // Redact sensitive keys before display, matching the export path (appendLogcat) so the on-screen view is safe too.
-    val lines = remember(capture, levels, query) { filterLogcat(redactText(capture?.entries.orEmpty()), levels, query) }
+    // Sanitised once per capture, exactly like the export: the lines shown, and anything a selection copies from
+    // them, stay inside what the exported file carries, and the search box filters the sanitised text — it can
+    // never resurface suppressed bytes. Query and level changes re-filter the sanitised text, not re-sanitise it.
+    val displayText = remember(capture) { capture?.displayText.orEmpty() }
+    val lines = remember(displayText, levels, query) { filterLogcat(displayText, levels, query) }
 
     // The viewer names what happened in the user's language; the English markers stay in the exported file.
     val statusText: String? =

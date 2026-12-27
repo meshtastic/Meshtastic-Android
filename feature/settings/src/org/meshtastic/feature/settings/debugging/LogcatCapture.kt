@@ -23,6 +23,16 @@ package org.meshtastic.feature.settings.debugging
  * and the export never diverges from what the viewer shows.
  */
 internal data class LogcatCapture(val status: LogcatCaptureStatus, val entries: String, val exportText: String) {
+
+    /**
+     * The entries as the viewer renders them: sanitised exactly like the export — sensitive keys redacted, raw payload
+     * bytes suppressed, a cut rendering to its line's end — so the lines on screen, and anything a selection copies
+     * from them, stay inside what the exported file carries. The English export markers stay out: they live in
+     * [exportText] alone, and the viewer names the status in the user's language instead.
+     */
+    val displayText: String
+        get() = sanitizeForExport(entries)
+
     companion object {
         /**
          * A capture with nothing to explain: its entries list as they are and export verbatim. The platforms without a

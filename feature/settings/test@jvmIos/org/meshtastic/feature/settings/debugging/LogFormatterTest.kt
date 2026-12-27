@@ -317,13 +317,6 @@ class LogFormatterTest {
     }
 
     @Test
-    fun `on-screen redaction keeps its existing scope for payload fields`() {
-        // redactText (the viewer path) redacts keys, not payload bytes; the export-only suppression must not
-        // change what the device owner sees on their own screen.
-        assertEquals("D/x: payload=[hex=$pskHex", redactText("D/x: payload=[hex=$pskHex"))
-    }
-
-    @Test
     fun `a malformed payload field without hex digits is left alone`() {
         // The suppression is anchored: without hex digits and without the line's end there is no cut rendering,
         // and the line must not be rewritten into a plausible-looking suppressed field.
@@ -452,17 +445,6 @@ class LogFormatterTest {
         assertTrue(result.contains("App Logcat"))
         assertTrue(result.contains("I/foo: hello world"))
         assertTrue(result.contains("private_key:<redacted>"))
-    }
-
-    @Test
-    fun `redactText redacts keys across lines and keeps the rest`() {
-        val result = redactText("D/x: session_passkey=[hex=dd8042fa0cfd7d17]\nD/x: region=US\nD/x: private_key: bb")
-
-        assertFalse(result.contains("dd8042fa0cfd7d17"), "hex secret must not survive")
-        assertFalse(result.contains(": bb"), "bare-token secret must not survive")
-        assertTrue(result.contains("session_passkey=<redacted>"))
-        assertTrue(result.contains("private_key:<redacted>"))
-        assertTrue(result.contains("region=US"))
     }
 
     private val privateKeyHex = "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0"

@@ -188,9 +188,6 @@ private fun appendRedactedPayload(out: Appendable, payload: String) {
     out.append("}\n")
 }
 
-/** Redacts sensitive-key values in every line of [text]; used to redact logcat both on screen and on export. */
-internal fun redactText(text: String): String = text.lineSequence().joinToString("\n") { redactLine(it) }
-
 /**
  * Full sanitisation for text leaving the app — the file export and the per-entry copy action both use this.
  *
