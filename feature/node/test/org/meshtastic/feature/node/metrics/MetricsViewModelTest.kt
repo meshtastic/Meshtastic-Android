@@ -129,6 +129,18 @@ class MetricsViewModelTest {
         }
     }
 
+    /** Each collection of the use case decodes the node's whole stored history. */
+    @Test
+    fun `a screen that shows both metrics states loads the node once`() = runTest(testDispatcher) {
+        val vm = createViewModel()
+        vm.availableTimeFrames.test {
+            awaitItem()
+            testScheduler.advanceUntilIdle()
+            assertEquals(listOf(1234), getNodeDetailsUseCase.requestedNodes)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     @Test
     fun `availableTimeFrames filters based on oldest data`() = runTest(testDispatcher) {
         val now = org.meshtastic.core.common.util.nowSeconds
