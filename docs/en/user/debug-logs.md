@@ -38,6 +38,8 @@ The **Packets** tab lists each logged packet; tap one to expand it, including it
 - **Settings** — the gear icon shows **Store mesh logs**, which turns writing packets to the log on or off, and **MeshLog retention period**, from one hour to a year, or **Never delete logs**.
 - **Clear Logs** — the delete icon removes every stored packet, after you confirm.
 
+In the Android and desktop apps, each radio has its own packet log. The log settings apply to the radio you are using at once, and to another radio's log within about an hour of switching to it.
+
 ## Viewing app logs
 
 The **App logs** tab shows the most recent log lines from **this app only** — never other apps on your phone.
