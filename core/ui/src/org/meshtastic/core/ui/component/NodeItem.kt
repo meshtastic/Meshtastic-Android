@@ -80,6 +80,7 @@ import org.meshtastic.core.ui.icon.Notes
 import org.meshtastic.core.ui.icon.SignalOff
 import org.meshtastic.core.ui.theme.StatusColors.StatusGreen
 import org.meshtastic.core.ui.theme.StatusColors.StatusOrange
+import org.meshtastic.core.ui.theme.StatusColors.StatusOrangeText
 import org.meshtastic.core.ui.util.LocalSnrLimit
 import org.meshtastic.core.ui.util.label
 import org.meshtastic.sdk.ConnectionState
@@ -338,7 +339,7 @@ private fun NodeSignalRow(thatNode: Node, isThisNode: Boolean, contentColor: Col
                                     IconInfo(
                                         icon = vectorResource(quality.icon),
                                         contentDescription = stringResource(Res.string.signal_quality),
-                                        contentColor = quality.color.invoke(),
+                                        contentColor = quality.textColor,
                                         text = stringResource(quality.nameRes),
                                     )
                                 }
@@ -490,7 +491,7 @@ internal fun StatusAwareLastHeard(
                 lastHeard = lastHeard,
                 showLabel = false,
                 relative = relative,
-                contentColor = MaterialTheme.colorScheme.StatusOrange,
+                contentColor = MaterialTheme.colorScheme.StatusOrangeText,
             )
         }
         return

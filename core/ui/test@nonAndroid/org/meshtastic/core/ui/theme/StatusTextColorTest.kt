@@ -18,13 +18,17 @@ package org.meshtastic.core.ui.theme
 
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import org.meshtastic.core.ui.component.NODE_TINT_EMPHASIZED
 import org.meshtastic.core.ui.theme.StatusColors.StatusGreen
+import org.meshtastic.core.ui.theme.StatusColors.StatusOrangeText
+import org.meshtastic.core.ui.theme.StatusColors.StatusYellowText
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Pins green text at WCAG AA contrast on the light surfaces it sits on, which Green 600 and Green 700 both miss. */
-class GreenTextColorTest {
+/** Pins status and primary text at WCAG AA contrast on the light surfaces it sits on, which the icon hues miss. */
+class StatusTextColorTest {
 
     private val light = lightColorScheme(primary = primaryLight, surface = surfaceLight)
 
@@ -45,6 +49,17 @@ class GreenTextColorTest {
     @Test
     fun onlineTintMeetsAaTextContrastOnTheLightSurfaceAndCard() {
         listOf(surfaceLight, surfaceContainerHighestLight).forEach { assertAaText(light.StatusGreen, it) }
+    }
+
+    @Test
+    fun warningTextMeetsAaTextContrastOnTheStrongestNodeTint() {
+        // A node's color can be any RGB, and the corners of the cube bound it.
+        val corners = (0 until 8).map { Color(0xFF * (it and 1), 0xFF * (it shr 1 and 1), 0xFF * (it shr 2)) }
+        corners.forEach { nodeColor ->
+            val card = lerp(surfaceContainerHighestLight, nodeColor, NODE_TINT_EMPHASIZED)
+            assertAaText(light.StatusYellowText, card)
+            assertAaText(light.StatusOrangeText, card)
+        }
     }
 
     private fun assertAaText(text: Color, surface: Color) {

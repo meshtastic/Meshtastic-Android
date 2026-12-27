@@ -54,6 +54,7 @@ import org.meshtastic.core.resources.xr_board_seconds
 import org.meshtastic.core.resources.xr_board_signal_unknown
 import org.meshtastic.core.resources.xr_link_title
 import org.meshtastic.core.ui.component.determineSignalQuality
+import org.meshtastic.core.ui.component.textColor
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Route
 import org.meshtastic.core.ui.util.LocalSnrLimit
@@ -170,7 +171,7 @@ private fun HopSignal(snr: Float?) {
         if (snr != null) MetricFormatter.snr(snr) else stringResource(Res.string.xr_board_signal_unknown),
         Modifier.padding(start = 24.dp),
         style = MaterialTheme.typography.titleLarge,
-        color = quality?.color?.invoke() ?: MaterialTheme.colorScheme.onSurfaceVariant,
+        color = quality?.textColor ?: MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 
