@@ -80,7 +80,7 @@ The primary structured data store:
 - Turning logging off, retention, and deleting an entry or a node's logs remove the same data from these tables as from `MeshLog`. A packet stays until its last reception is gone.
 - If these tables refuse a packet, its `MeshLog` row is still stored.
 
-Each radio's database holds its own log. `MeshLogCleanup` runs hourly on the open one: it applies retention, or clears the log when logging is off. Choosing Off also clears the closed databases, opening them one at a time without selecting them. A clear that did not reach every database is stored as unfinished, and `MeshLogCleanup` repeats it until it does.
+Each radio's database holds its own log. `MeshLogCleanup` runs hourly on the open one: it applies retention, or clears the log when logging is off. Turning logging off and Clear Logs also clear the closed databases, opening them one at a time without selecting them. When logging is turned off, a clear that did not reach every database is stored as unfinished, and `MeshLogCleanup` repeats it until it does.
 
 ## DataStore Preferences
 

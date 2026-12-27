@@ -44,6 +44,7 @@ class FakeMeshLogRepository :
         private set
 
     var deleteAllCalled = false
+    var deleteAllOfEveryRadioCalled = false
         private set
 
     var lastDeletedLocalStatsNodeNum: Int? = null
@@ -59,6 +60,7 @@ class FakeMeshLogRepository :
         super.reset()
         lastDeletedOlderThan = null
         deleteAllCalled = false
+        deleteAllOfEveryRadioCalled = false
         lastDeletedLocalStatsNodeNum = null
         deletedTelemetryLogs.clear()
         captures.clear()
@@ -133,7 +135,10 @@ class FakeMeshLogRepository :
         deleteAllCalled = true
     }
 
-    override suspend fun deleteAllOfEveryRadio() = deleteAll()
+    override suspend fun deleteAllOfEveryRadio() {
+        deleteAll()
+        deleteAllOfEveryRadioCalled = true
+    }
 
     override suspend fun deleteLog(uuid: String) {
         logsFlow.value = logsFlow.value.filter { it.uuid != uuid }

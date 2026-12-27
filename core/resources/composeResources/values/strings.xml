@@ -430,7 +430,7 @@
     <string name="debug">Debug</string>
     <string name="debug_active_filters">Active filters</string>
     <string name="debug_clear">Clear Logs</string>
-    <string name="debug_clear_logs_confirm">This permanently deletes the packet log stored for this radio. Node charts, position tracks and traceroutes are built from it.</string>
+    <string name="debug_clear_logs_confirm">This permanently deletes the stored packet logs of all your radios. Node charts, position tracks and traceroutes are built from these logs.</string>
     <string name="debug_decoded_payload">Decoded Payload:</string>
     <string name="debug_default_search">Search in logs…</string>
     <string name="debug_export_failed">Failed to write log file: %1$s</string>
@@ -1291,18 +1291,18 @@
     <string name="lockdown_submit">Submit</string>
     <string name="locked">Locked</string>
     <!-- LOG -->
-    <string name="log_retention_days">MeshLog retention period</string>
+    <string name="log_retention_days">Packet log</string>
     <plurals name="log_retention_days_quantity">
         <item quantity="one">%1$d day</item>
         <item quantity="other">%1$d days</item>
     </plurals>
-    <string name="log_retention_days_summary">Choose how long to keep logs. Select Never to keep all logs, or Off to store none.</string>
+    <string name="log_retention_days_summary">Choose how long to keep the packets each radio logs.</string>
     <plurals name="log_retention_hours">
         <item quantity="one">%1$d hour</item>
         <item quantity="other">%1$d hours</item>
     </plurals>
-    <string name="log_retention_never">Never delete logs</string>
-    <string name="log_retention_off">Off</string>
+    <string name="log_retention_never">Keep forever</string>
+    <string name="log_retention_off">Don't store</string>
     <string name="log_retention_off_confirm">This permanently deletes the stored packet logs of all your radios and stops saving new packets. Node charts, position tracks and traceroutes are built from these logs.</string>
     <string name="logs">Logs</string>
     <string name="long_name">Long Name</string>

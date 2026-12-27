@@ -32,8 +32,8 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * Use case for managing mesh log settings.
  *
- * The deletes a settings change triggers run on [applicationScope], not the caller's scope: a retention prune deletes
- * in batches and stops at cancellation, so closing the screen that asked for it must not cut the pass short.
+ * The deletes run on [applicationScope], not the caller's scope: a retention prune deletes in batches and stops at
+ * cancellation, so closing the screen that asked for it must not cut the pass short.
  */
 @SingleIn(AppScope::class)
 @Inject
@@ -64,6 +64,9 @@ open class SetMeshLogSettingsUseCase(
             meshLogRepository.deleteAllOfEveryRadio()
         }
     }
+
+    /** Clears the stored logs of every radio in the background. Logging stays as it is. */
+    fun clearLogs() = launchDeletion("clear the logs") { meshLogRepository.deleteAllOfEveryRadio() }
 
     private fun launchDeletion(action: String, block: suspend () -> Unit) {
         applicationScope.launch {
