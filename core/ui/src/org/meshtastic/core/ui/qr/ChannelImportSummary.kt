@@ -20,6 +20,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.meshtastic.core.common.util.NumberFormatter
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.schemaLabelRes
+import org.meshtastic.core.model.util.keepingTransparentModeOf
 import org.meshtastic.core.model.util.withOnWirePrecision
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.disabled
@@ -56,8 +57,9 @@ import org.meshtastic.proto.Config.LoRaConfig
 import org.meshtastic.sdk.LoRaFrequency
 
 /**
- * The LoRa config a Replace import writes: the incoming config, keeping the device's own `config_ok_to_mqtt` and
- * `tx_power` so a shared link cannot raise a hardware-specific power limit. Every other field is overwritten.
+ * The LoRa config a Replace import writes: the incoming config, keeping the device's own `config_ok_to_mqtt`,
+ * `tx_power` and `transparent_mode`, so a shared link cannot raise a hardware-specific power limit or cut the device
+ * off from the app. Every other field is overwritten.
  */
 internal fun loraConfigForReplace(incoming: LoRaConfig, current: LoRaConfig?): LoRaConfig = incoming
     .newBuilder()
@@ -66,6 +68,7 @@ internal fun loraConfigForReplace(incoming: LoRaConfig, current: LoRaConfig?): L
         wb.tx_power = current?.tx_power ?: 0
     }
     .build()
+    .keepingTransparentModeOf(current)
 
 /** The channel set a Replace import hands to `importChannelSet`; its LoRa config is [loraConfigForReplace]. */
 internal fun ChannelSet.forReplace(current: LoRaConfig?): ChannelSet =

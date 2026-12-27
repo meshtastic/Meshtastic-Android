@@ -487,6 +487,40 @@ class InstallProfileUseCaseTest {
     }
 
     @Test
+    fun `a profile saved with transparent mode on does not turn it on`() = runTest {
+        val current = LoRaConfig.Builder().also { wb -> wb.region = LoRaConfig.RegionCode.EU_868 }.build()
+        val expected = LoRaConfig.Builder().also { wb -> wb.region = LoRaConfig.RegionCode.US }.build()
+        val saved = expected.newBuilder().also { wb -> wb.transparent_mode = true }.build()
+        val profile =
+            DeviceProfile.Builder()
+                .also { wb ->
+                    wb.config = org.meshtastic.proto.LocalConfig.Builder().also { wb -> wb.lora = saved }.build()
+                }
+                .build()
+
+        useCase(4321, profile, User.Builder().build(), currentLoraConfig = current, isLocal = true)
+
+        assertEquals(listOf(expected), radioController.configWrites.map { it.config.lora })
+        assertEquals(expected, radioConfigRepository.currentChannelSet.lora_config)
+    }
+
+    // A remote node whose LoRa config was never read; transparent mode on would put it out of reach of remote admin.
+    @Test
+    fun `a profile saved with transparent mode on does not turn it on when the current config is unknown`() = runTest {
+        val saved = LoRaConfig.Builder().also { wb -> wb.transparent_mode = true }.build()
+        val profile =
+            DeviceProfile.Builder()
+                .also { wb ->
+                    wb.config = org.meshtastic.proto.LocalConfig.Builder().also { wb -> wb.lora = saved }.build()
+                }
+                .build()
+
+        useCase(4321, profile, User.Builder().build(), currentLoraConfig = null, isLocal = false)
+
+        assertEquals(listOf(false), radioController.configWrites.map { it.config.lora?.transparent_mode })
+    }
+
+    @Test
     fun `invoke skips redundant LoRa write when desired config is already active`() = runTest {
         val currentLoraConfig = LoRaConfig.Builder().also { wb -> wb.region = LoRaConfig.RegionCode.US }.build()
         val profile =
