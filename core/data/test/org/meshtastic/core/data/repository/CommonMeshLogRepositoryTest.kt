@@ -634,7 +634,7 @@ abstract class CommonMeshLogRepositoryTest {
     }
 
     @Test
-    fun `retention drops only the sessions no log is left of and never the newest`() = runTest(testDispatcher) {
+    fun `retention drops the sessions no log is left of and the newest too`() = runTest(testDispatcher) {
         val now = realNowMillis
         fun daysAgo(days: Double) = now - (days * 1.days.inWholeMilliseconds).toLong()
         val ended = connection(daysAgo(10.0))
@@ -650,7 +650,7 @@ abstract class CommonMeshLogRepositoryTest {
         repository.deleteLogsOlderThan(7)
 
         assertEquals(mapOf("late" to overlapping.startedAt), sessionStartOfLogs())
-        assertEquals(listOf(overlapping.startedAt, live.startedAt), storedSessionStarts())
+        assertEquals(listOf(overlapping.startedAt), storedSessionStarts())
     }
 
     @Test

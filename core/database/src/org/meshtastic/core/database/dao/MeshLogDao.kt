@@ -200,24 +200,24 @@ interface MeshLogDao {
     suspend fun getSessions(): List<RxSessionEntity>
 
     /**
-     * Deletes the sessions started before [cutoff] that no log names, except [keep]. `log` has no index on its session,
-     * so this reads the whole table once, unless no session is older than [cutoff].
+     * Deletes the sessions started before [cutoff] that no log names. `log` has no index on its session, so this reads
+     * the whole table once, unless no session is older than [cutoff].
      */
     @Transaction
-    suspend fun deleteUnusedSessionsOlderThan(cutoff: Long, keep: Long) {
-        if (hasSessionOlderThan(cutoff, keep)) deleteSessionsNoLogNames(cutoff, keep)
+    suspend fun deleteUnusedSessionsOlderThan(cutoff: Long) {
+        if (hasSessionOlderThan(cutoff)) deleteSessionsNoLogNames(cutoff)
     }
 
-    @Query("SELECT EXISTS(SELECT 1 FROM rx_session WHERE started_at < :cutoff AND id != :keep)")
-    suspend fun hasSessionOlderThan(cutoff: Long, keep: Long): Boolean
+    @Query("SELECT EXISTS(SELECT 1 FROM rx_session WHERE started_at < :cutoff)")
+    suspend fun hasSessionOlderThan(cutoff: Long): Boolean
 
     @Query(
         """
-        DELETE FROM rx_session WHERE started_at < :cutoff AND id != :keep
+        DELETE FROM rx_session WHERE started_at < :cutoff
             AND id NOT IN (SELECT session_id FROM log WHERE session_id IS NOT NULL)
         """,
     )
-    suspend fun deleteSessionsNoLogNames(cutoff: Long, keep: Long)
+    suspend fun deleteSessionsNoLogNames(cutoff: Long)
 
     @Query("DELETE FROM log WHERE uuid IN (:uuids)")
     suspend fun deleteLogsByUuid(uuids: List<String>)

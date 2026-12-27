@@ -24,8 +24,6 @@ import co.touchlab.kermit.Logger
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
-import kotlinx.atomicfu.atomic
-import kotlinx.atomicfu.update
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.conflate
@@ -51,7 +49,6 @@ import org.meshtastic.core.database.indexNames
 import org.meshtastic.core.database.isCorruptIndexException
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.MeshLog
-import org.meshtastic.core.model.ReceiveSession
 import org.meshtastic.core.model.util.TELEMETRY_CHANNEL_COUNT
 import org.meshtastic.core.model.util.TimeConstants
 import org.meshtastic.core.model.util.adcVoltage
@@ -279,48 +276,22 @@ open class MeshLogRepositoryImpl(
         }
     }
 
-    /** The newest session written to [db], which a retention pass must leave even when no log names it yet. */
-    private class LiveSession(val db: MeshtasticDatabase, val startedAt: Long, val id: Long)
-
-    private val liveSession = atomic<LiveSession?>(null)
-
     /**
      * Writes the batch in one transaction. The preference is read while holding it: read any earlier, an insert could
      * land after the clear that follows turning logging off. Each session is looked up here too, once per batch, so a
-     * clear between two batches of one connection costs the later rows nothing: their session is stored again.
+     * clear or a retention pass between two batches of one connection costs the later rows nothing: their session is
+     * stored again.
      */
     private suspend fun MeshtasticDatabase.insertLogs(entries: List<LogEntry>) {
-        var newest: Map.Entry<ReceiveSession, Long>? = null
         useWriterConnection { connection ->
-            connection.immediateTransaction {
-                if (meshLogPrefs.loggingEnabled.value) newest = storeWithSessions(entries)
-            }
-        }
-        val written = newest ?: return
-        liveSession.update { live ->
-            if (live != null && live.db === this && live.startedAt > written.key.startedAt) {
-                live
-            } else {
-                LiveSession(this, written.key.startedAt, written.value)
-            }
+            connection.immediateTransaction { if (meshLogPrefs.loggingEnabled.value) storeWithSessions(entries) }
         }
     }
 
-    /** Returns the newest session of [entries] with its id, or null when none has one. */
-    private suspend fun MeshtasticDatabase.storeWithSessions(
-        entries: List<LogEntry>,
-    ): Map.Entry<ReceiveSession, Long>? {
+    private suspend fun MeshtasticDatabase.storeWithSessions(entries: List<LogEntry>) {
         val dao = meshLogDao()
         val ids = entries.mapNotNull { it.log.session }.distinct().associateWith { dao.sessionIdOf(it.asEntity()) }
         dao.insertAll(entries.map { entry -> entry.log.asEntity(entry.log.session?.let(ids::get)) })
-        return ids.maxByOrNull { it.key.startedAt }
-    }
-
-    /** Drops the sessions from before [cutoffTime] whose logs are all gone. */
-    private suspend fun MeshtasticDatabase.deleteUnusedSessions(cutoffTime: Long) {
-        val live = liveSession.value?.takeIf { it.db === this && meshLogPrefs.loggingEnabled.value }
-        val keep = live?.id ?: NO_SESSION
-        meshLogDao().deleteUnusedSessionsOlderThan(cutoffTime, keep)
     }
 
     /** Clears all logs from the database. */
@@ -348,7 +319,7 @@ open class MeshLogRepositoryImpl(
                     val deleted = db.meshLogDao().deleteOlderThan(cutoffTime, RETENTION_DELETE_BATCH_SIZE)
                     yield()
                 } while (deleted == RETENTION_DELETE_BATCH_SIZE)
-                db.deleteUnusedSessions(cutoffTime)
+                db.meshLogDao().deleteUnusedSessionsOlderThan(cutoffTime)
             },
         )
     }
@@ -490,7 +461,7 @@ open class MeshLogRepositoryImpl(
             val deleted =
                 dbManager.withDb { db ->
                     db.meshLogDao().deleteOlderThan(cutoffTime, RETENTION_DELETE_BATCH_SIZE).also {
-                        if (it < RETENTION_DELETE_BATCH_SIZE) db.deleteUnusedSessions(cutoffTime)
+                        if (it < RETENTION_DELETE_BATCH_SIZE) db.meshLogDao().deleteUnusedSessionsOlderThan(cutoffTime)
                     }
                 } ?: 0
             yield()
@@ -516,9 +487,6 @@ open class MeshLogRepositoryImpl(
         private const val LOG_TABLE = "log"
         private const val TRACEROUTE_POSITION_TABLE = "traceroute_node_position"
         private const val SESSION_TABLE = "rx_session"
-
-        /** No stored session has this id. */
-        private const val NO_SESSION = 0L
 
         internal const val RECEIVE_ORDER_PAGE_SIZE = 500
     }
