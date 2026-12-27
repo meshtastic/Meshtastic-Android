@@ -17,6 +17,7 @@
 package org.meshtastic.core.service
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -477,6 +478,81 @@ class SharedRadioInterfaceServiceTest {
         assertTrue(
             service.transitionLinkAdmission(LinkAdmissionState.Pending(BLE, 2), LinkAdmissionState.Ready(BLE)),
         )
+    }
+
+    @Test
+    fun `a superseded startup cannot claim after its replacement installed`() = runTest(testDispatcher) {
+        val service = service(BLE)
+        val superseded = CoroutineScope(Job())
+        val replacement = CoroutineScope(Job())
+        var liveOwner: CoroutineScope? = superseded
+
+        assertTrue(service.installStartupScope(superseded) { liveOwner === superseded })
+        assertTrue(service.claimStartupAdmission(BLE, 1, superseded))
+        assertEquals(LinkAdmissionState.Pending(BLE, 1), service.linkAdmission.value)
+
+        service.stopLinkAdmission()
+        liveOwner = replacement
+        assertTrue(service.installStartupScope(replacement) { liveOwner === replacement })
+        assertTrue(service.claimStartupAdmission(BLE, 2, replacement))
+
+        assertFalse(
+            service.claimStartupAdmission(BLE, 1, superseded),
+            "a superseded startup must not claim over the replacement's claim",
+        )
+        assertEquals(LinkAdmissionState.Pending(BLE, 2), service.linkAdmission.value)
+
+        assertTrue(service.transitionLinkAdmission(LinkAdmissionState.Pending(BLE, 2), LinkAdmissionState.Ready(BLE)))
+        superseded.cancel()
+        replacement.cancel()
+    }
+
+    @Test
+    fun `a stale install after its replacement installed is refused`() = runTest(testDispatcher) {
+        val service = service(BLE)
+        val superseded = CoroutineScope(Job())
+        val replacement = CoroutineScope(Job())
+        var liveOwner: CoroutineScope? = superseded
+
+        assertTrue(service.installStartupScope(superseded) { liveOwner === superseded })
+        assertTrue(service.claimStartupAdmission(BLE, 1, superseded))
+
+        // The replacement takes the live-owner slot before the superseded launch resumes inside installStartupScope.
+        liveOwner = replacement
+        assertFalse(
+            service.installStartupScope(superseded) { liveOwner === superseded },
+            "a superseded startup must not install over the replacement",
+        )
+        assertTrue(service.installStartupScope(replacement) { liveOwner === replacement })
+        assertTrue(service.claimStartupAdmission(BLE, 2, replacement))
+
+        // The refused install left no claim ownership behind: the superseded scope still cannot claim, and the
+        // replacement's claim completes normally.
+        assertFalse(service.claimStartupAdmission(BLE, 1, superseded))
+        assertEquals(LinkAdmissionState.Pending(BLE, 2), service.linkAdmission.value)
+        assertTrue(service.transitionLinkAdmission(LinkAdmissionState.Pending(BLE, 2), LinkAdmissionState.Ready(BLE)))
+        superseded.cancel()
+        replacement.cancel()
+    }
+
+    @Test
+    fun `a stale install after a stop is refused`() = runTest(testDispatcher) {
+        val service = service(BLE)
+        val superseded = CoroutineScope(Job())
+        var liveOwner: CoroutineScope? = superseded
+
+        assertTrue(service.installStartupScope(superseded) { liveOwner === superseded })
+
+        service.stopLinkAdmission()
+        liveOwner = null
+
+        assertFalse(
+            service.installStartupScope(superseded) { liveOwner === superseded },
+            "a stop must end the superseded startup's install",
+        )
+        assertEquals(LinkAdmissionState.Stopped, service.linkAdmission.value)
+        assertFalse(service.claimStartupAdmission(BLE, 1, superseded))
+        superseded.cancel()
     }
 
     @Test

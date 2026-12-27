@@ -31,6 +31,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class MeshServiceOrchestratorTest : MeshServiceOrchestratorTestFixture() {
@@ -293,6 +294,21 @@ class MeshServiceOrchestratorTest : MeshServiceOrchestratorTestFixture() {
 
         assertEquals(LinkAdmissionState.Ready("x:NEW"), radioInterfaceService.linkAdmission.value)
         assertEquals(0, radioInterfaceService.connectCount)
+        orchestrator.stop()
+    }
+
+    @Test
+    fun startupClaimsAdmissionWithTheInstalledScope() {
+        val orchestrator = createOrchestrator()
+
+        orchestrator.start()
+
+        val installed = radioInterfaceService.installedStartupScopes.single()
+        val claim = radioInterfaceService.startupAdmissionClaims.single()
+        assertEquals(DEFAULT_ADDRESS, claim.address)
+        assertEquals(1L, claim.startupGeneration)
+        assertSame(installed, claim.startupScope)
+
         orchestrator.stop()
     }
 

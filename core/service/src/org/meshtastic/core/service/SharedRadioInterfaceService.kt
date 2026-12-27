@@ -448,9 +448,28 @@ class SharedRadioInterfaceService(
         initStateListeners()
     }
 
+    /** The one startup scope whose admission claim may take ownership; guarded by [admissionLock]. */
+    private var startupScope: CoroutineScope? = null
+
     override fun stopLinkAdmission() {
-        synchronized(admissionLock) { _linkAdmission.value = LinkAdmissionState.Stopped }
+        synchronized(admissionLock) {
+            startupScope = null
+            _linkAdmission.value = LinkAdmissionState.Stopped
+        }
     }
+
+    override fun installStartupScope(scope: CoroutineScope, isCurrentStartupScope: () -> Boolean): Boolean =
+        synchronized(admissionLock) {
+            if (!isCurrentStartupScope()) {
+                false
+            } else {
+                startupScope = scope
+                if (_linkAdmission.value == LinkAdmissionState.Stopped) {
+                    _linkAdmission.value = LinkAdmissionState.Pending(null)
+                }
+                true
+            }
+        }
 
     override fun beginLinkAdmission(address: String?) {
         synchronized(admissionLock) { _linkAdmission.value = LinkAdmissionState.Pending(address) }
@@ -481,11 +500,16 @@ class SharedRadioInterfaceService(
         }
     }
 
-    override fun claimStartupAdmission(address: String, startupGeneration: Long): Boolean =
+    override fun claimStartupAdmission(
+        address: String,
+        startupGeneration: Long,
+        startupScope: CoroutineScope?,
+    ): Boolean =
         synchronized(admissionLock) {
             val current = _linkAdmission.value
             val readyForAnotherRadio = current is LinkAdmissionState.Ready && current.address != address
             if (
+                this.startupScope !== startupScope ||
                 current == LinkAdmissionState.Stopped ||
                 readyForAnotherRadio ||
                 currentDeviceAddressFlow.value != address

@@ -69,8 +69,32 @@ class FakeRadioInterfaceService(val serviceScope: CoroutineScope = MainScope()) 
         linkAdmission.value = state
     }
 
+    /** The one startup scope whose admission claim may take ownership; mirrors the real service's guard. */
+    private var startupScope: CoroutineScope? = null
+
+    /** Every scope a successful [installStartupScope] installed, in call order. */
+    val installedStartupScopes = mutableListOf<CoroutineScope>()
+
+    /** Every [claimStartupAdmission] request, in call order. */
+    val startupAdmissionClaims = mutableListOf<StartupAdmissionClaim>()
+
+    data class StartupAdmissionClaim(val address: String, val startupGeneration: Long, val startupScope: CoroutineScope?)
+
     override fun stopLinkAdmission() {
+        startupScope = null
         linkAdmission.value = LinkAdmissionState.Stopped
+    }
+
+    override fun installStartupScope(scope: CoroutineScope, isCurrentStartupScope: () -> Boolean): Boolean {
+        if (!isCurrentStartupScope()) {
+            return false
+        }
+        startupScope = scope
+        installedStartupScopes += scope
+        if (linkAdmission.value == LinkAdmissionState.Stopped) {
+            linkAdmission.value = LinkAdmissionState.Pending(null)
+        }
+        return true
     }
 
     override fun beginLinkAdmission(address: String?) {
@@ -98,11 +122,19 @@ class FakeRadioInterfaceService(val serviceScope: CoroutineScope = MainScope()) 
         return current
     }
 
-    override fun claimStartupAdmission(address: String, startupGeneration: Long): Boolean {
+    override fun claimStartupAdmission(
+        address: String,
+        startupGeneration: Long,
+        startupScope: CoroutineScope?,
+    ): Boolean {
+        startupAdmissionClaims += StartupAdmissionClaim(address, startupGeneration, startupScope)
         val current = linkAdmission.value
         val readyForAnotherRadio = current is LinkAdmissionState.Ready && current.address != address
         if (
-            current == LinkAdmissionState.Stopped || readyForAnotherRadio || currentDeviceAddressFlow.value != address
+            this.startupScope !== startupScope ||
+            current == LinkAdmissionState.Stopped ||
+            readyForAnotherRadio ||
+            currentDeviceAddressFlow.value != address
         ) {
             return false
         }

@@ -124,9 +124,9 @@ class MeshServiceOrchestrator(
     private suspend fun coldStartConnect(scope: CoroutineScope) {
         val address = radioInterfaceService.currentDeviceAddressFlow.first(::isValidDeviceAddress) ?: return
         val startupGeneration = startupAdmissionGenerations.incrementAndGet()
-        if (!radioInterfaceService.claimStartupAdmission(address, startupGeneration)) {
+        if (!radioInterfaceService.claimStartupAdmission(address, startupGeneration, scope)) {
             Logger.i {
-                "Startup admission not claimed: stopped, ready for another radio, or the selection no longer names it"
+                "Startup admission not claimed: superseded, stopped, ready for another radio, or the selection no longer names it"
             }
             return
         }
@@ -258,16 +258,12 @@ class MeshServiceOrchestrator(
             .launchIn(newScope)
 
         newScope.handledLaunch {
-            // A stopped service's retained selection restarts through startup admission: raise Stopped atomically so
-            // the startup's claim can take ownership. The raise lives inside the new scope and re-checks scope
-            // ownership, so a stop that overlaps this start's wiring still wins: one that completed first has this
-            // raise restore Stopped, and one that lands later writes Stopped over this raise.
-            radioInterfaceService.transitionLinkAdmission(LinkAdmissionState.Stopped, LinkAdmissionState.Pending(null))
-            if (scopeRef.value !== newScope) {
-                radioInterfaceService.transitionLinkAdmission(
-                    LinkAdmissionState.Pending(null),
-                    LinkAdmissionState.Stopped,
-                )
+            // Install this start's scope as the only startup allowed to claim admission, raising a closed admission
+            // atomically in the same critical section the claim and stop write. The install validates — read-only,
+            // inside that same critical section — that this scope is still the live owner, so a stop or a replacement
+            // that lands while this launch sat preempted refuses the install and the startup aborts instead of
+            // taking ownership from the replacement.
+            if (!radioInterfaceService.installStartupScope(newScope) { scopeRef.value === newScope }) {
                 return@handledLaunch
             }
             coldStartConnect(newScope)
