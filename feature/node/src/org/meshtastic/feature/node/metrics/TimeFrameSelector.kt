@@ -16,7 +16,9 @@
  */
 package org.meshtastic.feature.node.metrics
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -25,6 +27,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import org.jetbrains.compose.resources.stringResource
+import org.meshtastic.core.repository.MeshLogRepository
+import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.telemetry_history_cut
 import org.meshtastic.feature.node.model.TimeFrame
 
 @Suppress("LambdaParameterEventTrailing")
@@ -34,22 +39,32 @@ fun TimeFrameSelector(
     availableTimeFrames: List<TimeFrame>,
     onTimeFrameSelected: (TimeFrame) -> Unit,
     modifier: Modifier = Modifier,
+    isTelemetryCut: Boolean = false,
 ) {
     if (availableTimeFrames.size <= 1) return
     // A frame longer than the history isn't offered, and it shows everything there is.
     val shownTimeFrame = selectedTimeFrame.takeIf { it in availableTimeFrames } ?: TimeFrame.ALL_TIME
 
-    // material3's ButtonGroup measures its overflow indicator with constraints.copy(maxWidth = remaining)
-    // without lowering minWidth, so under fillMaxWidth it throws once any chip overflows (#7141).
-    // Unfixed upstream: re-check that branch of ButtonGroup.kt before adopting it again.
-    SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
-        availableTimeFrames.forEachIndexed { index, timeFrame ->
-            val text = stringResource(timeFrame.strRes)
-            SegmentedButton(
-                shape = SegmentedButtonDefaults.itemShape(index, availableTimeFrames.size),
-                onClick = { onTimeFrameSelected(timeFrame) },
-                selected = timeFrame == shownTimeFrame,
-                label = { Text(text = text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+    Column(modifier = modifier) {
+        // material3's ButtonGroup measures its overflow indicator with constraints.copy(maxWidth = remaining)
+        // without lowering minWidth, so under fillMaxWidth it throws once any chip overflows (#7141).
+        // Unfixed upstream: re-check that branch of ButtonGroup.kt before adopting it again.
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            availableTimeFrames.forEachIndexed { index, timeFrame ->
+                val text = stringResource(timeFrame.strRes)
+                SegmentedButton(
+                    shape = SegmentedButtonDefaults.itemShape(index, availableTimeFrames.size),
+                    onClick = { onTimeFrameSelected(timeFrame) },
+                    selected = timeFrame == shownTimeFrame,
+                    label = { Text(text = text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                )
+            }
+        }
+        if (isTelemetryCut && shownTimeFrame == TimeFrame.ALL_TIME) {
+            Text(
+                text = stringResource(Res.string.telemetry_history_cut, MeshLogRepository.MAX_TELEMETRY_HISTORY),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

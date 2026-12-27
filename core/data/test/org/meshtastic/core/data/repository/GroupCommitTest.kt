@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.meshtastic.core.common.util.safeCatching
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -65,9 +66,9 @@ class GroupCommitTest {
         holdCommit().also { gate.complete(Unit) }.join()
         gate = CompletableDeferred()
         failure = IllegalStateException("disk full")
-        val writes = (1..2).map { async { runCatching { group.write(it) } } }
+        val writes = (1..2).map { async { safeCatching { group.write(it) } } }
         runCurrent()
-        val shared = async { runCatching { group.write(3) } }
+        val shared = async { safeCatching { group.write(3) } }
         runCurrent()
         gate.complete(Unit)
 
@@ -82,7 +83,7 @@ class GroupCommitTest {
     fun `a commit that was itself cancelled fails its writes instead of cancelling them`() = runTest {
         failure = CancellationException("pool closed")
 
-        val error = runCatching { group.write(1) }.exceptionOrNull()
+        val error = safeCatching { group.write(1) }.exceptionOrNull()
 
         assertEquals("The commit was cancelled", error?.message)
     }

@@ -189,6 +189,7 @@ fun PowerMetricsScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Unit) {
                     selectedTimeFrame = timeFrame,
                     availableTimeFrames = availableTimeFrames,
                     onTimeFrameSelected = viewModel::setTimeFrame,
+                    isTelemetryCut = state.isTelemetryCut,
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
                 Spacer(modifier = Modifier.height(8.dp))

@@ -155,7 +155,11 @@ open class MetricsViewModel(
     private val nodeDetails: SharedFlow<NodeDetailUiState> =
         activeNodeId
             .flatMapLatest { nodeId ->
-                if (nodeId == null) flowOf(NodeDetailUiState()) else getNodeDetailsUseCase(nodeId)
+                if (nodeId == null) {
+                    flowOf(NodeDetailUiState())
+                } else {
+                    getNodeDetailsUseCase(nodeId, MeshLogRepository.MAX_TELEMETRY_HISTORY)
+                }
             }
             .flowOn(dispatchers.default)
             .shareIn(viewModelScope, SharingStarted.WhileSubscribed(), replay = 1)

@@ -139,18 +139,18 @@ open class MeshLogRepositoryImpl(
     override fun getMeshPacketsFrom(nodeNum: Int, portNum: Int): Flow<List<MeshPacket>> =
         getLogsFrom(nodeNum, portNum).map { list -> list.mapNotNull { it.fromRadio.packet } }.flowOn(dispatchers.io)
 
-    /** Retrieves telemetry history for a specific node, automatically handling local node redirection. */
-    override fun getTelemetryFrom(nodeNum: Int): Flow<List<Telemetry>> = effectiveLogId(nodeNum)
+    override fun getTelemetryFrom(nodeNum: Int, maxItem: Int): Flow<List<Telemetry>> = effectiveLogId(nodeNum)
         .flatMapLatest { logId ->
-            dbManager
-                .observeCurrentDb("MeshLogRepository.getTelemetryFrom") {
-                    it.meshLogDao().getLogsFromPort(logId, PortNum.TELEMETRY_APP.value, DEFAULT_MAX_LOGS)
-                }
-                .distinctUntilChanged()
-                .mapLatest { list ->
-                    list.map { it.asExternalModel() }.mapNotNull(::parseTelemetryLog).sortedByDescending { it.time }
-                }
+            dbManager.observeCurrentDb("MeshLogRepository.getTelemetryFrom") { db ->
+                val history = TelemetryHistory(db.meshLogDao(), logId, maxItem, ::parseTelemetryLog)
+                db.meshLogDao()
+                    .observeExtent(logId, PortNum.TELEMETRY_APP.value)
+                    .distinctUntilChanged()
+                    .conflate()
+                    .map(history::follow)
+            }
         }
+        .distinctUntilChanged()
         .flowOn(dispatchers.io)
 
     /**
@@ -347,11 +347,16 @@ open class MeshLogRepositoryImpl(
         val myNodeNum = nodeInfoReadDataSource.myNodeInfoFlow().firstOrNull()?.myNodeNum
         val logId = if (nodeNum == myNodeNum) MeshLog.NODE_NUM_LOCAL else nodeNum
         dbManager.withDb { selectedDb ->
-            selectedDb
-                .meshLogDao()
-                .getLogsSnapshot(logId, PortNum.TELEMETRY_APP.value, DEFAULT_MAX_LOGS)
-                .firstOrNull { parseTelemetryLog(it.asExternalModel()) == telemetry }
-                ?.let { selectedDb.deleteLogs(listOf(it.uuid)) }
+            var last: MeshLogRow? = null
+            do {
+                val page =
+                    selectedDb
+                        .meshLogDao()
+                        .getPortLogsBefore(logId, PortNum.TELEMETRY_APP.value, last, TELEMETRY_SNAPSHOT_PAGE_SIZE)
+                val match = page.firstOrNull { parseTelemetryLog(it.log.asExternalModel()) == telemetry }
+                match?.let { selectedDb.deleteLogs(listOf(it.log.uuid)) }
+                last = page.lastOrNull()
+            } while (match == null && page.size == TELEMETRY_SNAPSHOT_PAGE_SIZE)
         }
         Unit
     }

@@ -26,7 +26,7 @@ class FakeGetNodeDetailsUseCase : GetNodeDetailsUseCase {
     var fallback: Flow<NodeDetailUiState> = emptyFlow()
     val requestedNodes = mutableListOf<Int>()
 
-    override fun invoke(nodeId: Int): Flow<NodeDetailUiState> {
+    override fun invoke(nodeId: Int, maxTelemetry: Int): Flow<NodeDetailUiState> {
         requestedNodes += nodeId
         return flows[nodeId] ?: fallback
     }

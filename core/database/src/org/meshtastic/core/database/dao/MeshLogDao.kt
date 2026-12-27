@@ -26,6 +26,9 @@ import org.meshtastic.core.database.DatabaseConstants.SQLITE_MAX_BIND_PARAMETERS
 import org.meshtastic.core.database.entity.MeshLog
 import org.meshtastic.core.database.entity.MeshLogRow
 
+/** See [MeshLogDao.observeExtent]. */
+data class LogExtent(val count: Int, val newest: Long?)
+
 @Dao
 @Suppress("TooManyFunctions")
 interface MeshLogDao {
@@ -89,6 +92,42 @@ interface MeshLogDao {
         """,
     )
     fun getLogsFromPort(fromNum: Int, portNum: Int, maxItem: Int): Flow<List<MeshLog>>
+
+    /** How many logs a node has on a port and when the newest arrived; both come from the index alone. */
+    @Query(
+        """
+        SELECT COUNT(*) AS count, MAX(received_date) AS newest FROM log
+        WHERE from_num = :fromNum AND port_num = :portNum
+        """,
+    )
+    fun observeExtent(fromNum: Int, portNum: Int): Flow<LogExtent>
+
+    /** One page of a node's logs on a port, newest first and in index order, so no page sorts the history. */
+    @Query(
+        """
+        SELECT rowid AS log_rowid, * FROM log
+        WHERE from_num = :fromNum AND port_num = :portNum
+            AND (received_date, rowid) < (:beforeReceivedDate, :beforeRowId)
+        ORDER BY received_date DESC, rowid DESC LIMIT :pageSize
+        """,
+    )
+    suspend fun getPortLogsBefore(
+        fromNum: Int,
+        portNum: Int,
+        beforeReceivedDate: Long,
+        beforeRowId: Long,
+        pageSize: Int,
+    ): List<MeshLogRow>
+
+    /** The page after [last], or the first one. */
+    suspend fun getPortLogsBefore(fromNum: Int, portNum: Int, last: MeshLogRow?, pageSize: Int): List<MeshLogRow> =
+        getPortLogsBefore(
+            fromNum,
+            portNum,
+            last?.log?.received_date ?: Long.MAX_VALUE,
+            last?.rowId ?: Long.MAX_VALUE,
+            pageSize,
+        )
 
     /** The newest log of [type], or null. Re-runs on every log write, so it reads one row through its index. */
     @Query("SELECT * FROM log WHERE type = :type ORDER BY received_date DESC LIMIT 1")

@@ -17,9 +17,11 @@
 package org.meshtastic.feature.node.domain.usecase
 
 import kotlinx.coroutines.flow.Flow
+import org.meshtastic.core.repository.MeshLogRepository
 import org.meshtastic.feature.node.detail.NodeDetailUiState
 
 /** Use case for retrieving comprehensive details for a specific node. */
 interface GetNodeDetailsUseCase {
-    operator fun invoke(nodeId: Int): Flow<NodeDetailUiState>
+    /** [maxTelemetry] is how many of the node's newest telemetry readings the metrics lists reach back. */
+    operator fun invoke(nodeId: Int, maxTelemetry: Int = MeshLogRepository.DEFAULT_MAX_LOGS): Flow<NodeDetailUiState>
 }

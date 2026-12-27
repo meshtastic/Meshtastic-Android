@@ -40,6 +40,8 @@ data class MetricsState(
     val isFahrenheit: Boolean = false,
     val displayUnits: MeasurementSystem = MeasurementSystem.METRIC,
     val node: Node? = null,
+    /** Older telemetry than the lists below hold is stored too. */
+    val isTelemetryCut: Boolean = false,
     val deviceMetrics: List<Telemetry> = emptyList(),
     val localStats: List<Telemetry> = emptyList(),
     val signalMetrics: List<MeshPacket> = emptyList(),

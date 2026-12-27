@@ -51,8 +51,8 @@ interface MeshLogRepository {
     /** Retrieves all [MeshLog]s containing [MeshPacket]s for a specific [nodeNum]. */
     fun getMeshPacketsFrom(nodeNum: Int, portNum: Int = -1): Flow<List<MeshPacket>>
 
-    /** Retrieves telemetry history for a specific node, automatically handling local node redirection. */
-    fun getTelemetryFrom(nodeNum: Int): Flow<List<Telemetry>>
+    /** The newest [maxItem] telemetry readings of [nodeNum], newest first. Once loaded, only added rows are read. */
+    fun getTelemetryFrom(nodeNum: Int, maxItem: Int = DEFAULT_MAX_LOGS): Flow<List<Telemetry>>
 
     /**
      * Retrieves all outgoing request logs for a specific [targetNodeNum] and [portNum].
@@ -105,5 +105,8 @@ interface MeshLogRepository {
 
     companion object {
         const val DEFAULT_MAX_LOGS = 5000
+
+        /** The most telemetry readings a history screen holds in memory. */
+        const val MAX_TELEMETRY_HISTORY = 10_000
     }
 }
