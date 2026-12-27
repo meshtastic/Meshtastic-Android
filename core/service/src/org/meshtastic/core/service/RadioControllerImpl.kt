@@ -30,15 +30,16 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.meshtastic.core.common.database.DatabaseManager
 import org.meshtastic.core.common.di.ServiceScope
 import org.meshtastic.core.common.state.RadioOperationLock
+import org.meshtastic.core.common.util.isValidDeviceAddress
 import org.meshtastic.core.repository.AdminController
 import org.meshtastic.core.repository.AdminEditScope
 import org.meshtastic.core.repository.ConnectionIdentity
+import org.meshtastic.core.repository.LinkAdmissionState
 import org.meshtastic.core.repository.MeshDataHandler
 import org.meshtastic.core.repository.MeshLocationManager
 import org.meshtastic.core.repository.MeshNotificationManager
@@ -59,6 +60,7 @@ import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.core.repository.TracerouteHandler
 import org.meshtastic.core.repository.UiPrefs
+import org.meshtastic.core.repository.isReadyFor
 import org.meshtastic.core.repository.runInSession
 import org.meshtastic.proto.Channel
 import org.meshtastic.proto.ClientNotification
@@ -128,6 +130,7 @@ class RadioControllerImpl(
     radioConfigRepository: RadioConfigRepository,
     scope: ServiceScope,
     private val deviceAddressChangeHook: DeviceAddressChangeHook,
+    deviceSwitchLock: DeviceSwitchMutex,
 ) : RadioController,
     AdminController by AdminControllerImpl(
         nodeManager = nodeManager,
@@ -169,9 +172,12 @@ class RadioControllerImpl(
         scope,
     ) {
 
-    private val deviceSwitchMutex = Mutex()
+    // The device-activation serialization shared with the service startup and database sync (see [DeviceSwitchMutex]).
+    private val deviceSwitchMutex = deviceSwitchLock.mutex
 
     override val sessionGeneration: StateFlow<Long> = radioInterfaceService.sessionGeneration
+
+    override val readyAddress: StateFlow<String?> = databaseManager.readyAddress
 
     init {
         // Reconcile the connection-session identity at every radio-session boundary (stop/start cycle), not only
@@ -299,6 +305,32 @@ class RadioControllerImpl(
 
     // ── Device Address ──────────────────────────────────────────────────────
 
+    override suspend fun connectSelected(expectedDeviceAddress: String) {
+        // Reject rather than queue behind an in-flight switch or activation; the checks and any reopen stay atomic
+        // with it.
+        if (!deviceSwitchMutex.tryLock()) return
+        var startStoppedService = false
+        try {
+            if (radioInterfaceService.getDeviceAddress() == expectedDeviceAddress) {
+                val admission = radioInterfaceService.linkAdmission.value
+                if (admission == LinkAdmissionState.Stopped) {
+                    startStoppedService = true
+                } else if (
+                    admission.isReadyFor(expectedDeviceAddress) &&
+                    databaseManager.readyAddress.value == expectedDeviceAddress
+                ) {
+                    radioInterfaceService.connectSelected(expectedDeviceAddress)
+                }
+            }
+        } finally {
+            deviceSwitchMutex.unlock()
+        }
+        // As on reselect, start the platform service outside the switch lock. Its cold start owns admission.
+        if (startStoppedService) {
+            deviceAddressChangeHook.onDeviceAddressChanged()
+        }
+    }
+
     @Suppress("TooGenericExceptionCaught")
     override suspend fun setDeviceAddress(address: String) {
         deviceSwitchMutex.withLock {
@@ -307,7 +339,7 @@ class RadioControllerImpl(
             // to a stale preference value; fall back to MeshPrefs during startup before the transport has a selection.
             val transportAddress = radioInterfaceService.getDeviceAddress()
             val previousAddress = transportAddress ?: meshPrefs.deviceAddress.value
-            if (address == previousAddress) {
+            if (address == previousAddress && !needsActivationRerun(address)) {
                 // This is intentionally more than a preference no-op: when the selected transport is disconnected,
                 // setDeviceAddress() cycles it as a repair attempt; when it is already connected, the transport
                 // reports a no-op and the postcondition below confirms that the requested address remains selected.
@@ -319,17 +351,65 @@ class RadioControllerImpl(
                 }
                 meshPrefs.setDeviceAddress(address)
             } else {
-                // Revoke the old radio session before publishing a different database. Otherwise the old session
-                // can deliver one last frame after switchDevice() has moved currentDb, writing stale-session data into
-                // the new device's database.
+                // Revoke the old radio session before switching or re-running the database. Otherwise a session
+                // replaced by the switch can deliver one last frame after switchDevice() has moved currentDb, writing
+                // stale-session data into the database that switch installs.
                 radioInterfaceService.disconnect()
+                var writtenAdmission: LinkAdmissionState? = null
+                var replacedAdmission: LinkAdmissionState? = null
+                val admissionBefore = radioInterfaceService.linkAdmission.value
                 try {
                     switchDevice(address)
+                    val tentativeAdmission =
+                        if (isValidDeviceAddress(address)) {
+                            LinkAdmissionState.Ready(address)
+                        } else {
+                            LinkAdmissionState.Pending(null)
+                        }
+                    val replaced = radioInterfaceService.claimLinkAdmission(tentativeAdmission)
+                    if (replaced != null) {
+                        replacedAdmission = replaced
+                        writtenAdmission = tentativeAdmission
+                    }
                     check(radioInterfaceService.setDeviceAddress(address)) {
                         "Transport rejected the new device address"
                     }
                 } catch (failure: Exception) {
-                    withContext(NonCancellable) { rollbackDeviceSwitch(previousAddress, failure) }
+                    val expectedWritten = writtenAdmission
+                    val restored = replacedAdmission
+                    val ownedAdmission =
+                        if (expectedWritten != null && restored != null) {
+                            if (radioInterfaceService.transitionLinkAdmission(expectedWritten, restored)) {
+                                restored
+                            } else {
+                                null
+                            }
+                        } else {
+                            null
+                        }
+                    // A same-selection activation that fails before any admission was replaced has not moved the
+                    // active database: rollback would re-run the identical activation, and a fault persisting across
+                    // both attempts would take rollback's fail-closed path and erase a selection the user never
+                    // changed. Retain the selection and the non-admitted state; the closed link and the rerun gate
+                    // keep a later reselect or a restart retrying.
+                    if (replacedAdmission != null || previousAddress != address) {
+                        withContext(NonCancellable) { rollbackDeviceSwitch(previousAddress, failure) }
+                    } else if (admissionBefore.isReadyFor(address)) {
+                        // A Ready admission whose activation just failed marks a database that did not activate as
+                        // ready to admit a link. Close it through the compare-and-set so a stop or a replacement
+                        // owner that landed meanwhile is never overwritten.
+                        radioInterfaceService.transitionLinkAdmission(
+                            admissionBefore,
+                            LinkAdmissionState.Failed(address),
+                        )
+                    }
+                    if (
+                        ownedAdmission != null &&
+                        ownedAdmission != LinkAdmissionState.Stopped &&
+                        radioInterfaceService.getDeviceAddress() != previousAddress
+                    ) {
+                        radioInterfaceService.transitionLinkAdmission(ownedAdmission, LinkAdmissionState.Pending(null))
+                    }
                     throw failure
                 }
             }
@@ -337,6 +417,24 @@ class RadioControllerImpl(
         // Keep callbacks outside the transition mutex so observers cannot deadlock by scheduling another selection.
         deviceAddressChangeHook.onDeviceAddressChanged()
     }
+
+    /**
+     * True when reselecting [address] must rerun activation instead of cycling the transport in place: admission for
+     * the radio failed, or the database publishes no ready address for it. Cycling the transport alone recovers neither
+     * — refused admission never re-claims and a missing ready address never republishes — so such a reselect runs the
+     * same switch path a fresh selection takes. A healthy selection, a stopped service, and a startup still preparing
+     * keep the transport-only path.
+     */
+    private fun needsActivationRerun(address: String): Boolean =
+        when (val admission = radioInterfaceService.linkAdmission.value) {
+            is LinkAdmissionState.Failed -> admission.address == address
+
+            is LinkAdmissionState.Ready -> databaseManager.readyAddress.value != address
+
+            LinkAdmissionState.Stopped,
+            is LinkAdmissionState.Pending,
+            -> false
+        }
 
     override fun requestGattCacheInvalidationOnNextConnect() {
         radioInterfaceService.requestGattCacheInvalidationOnNextConnect()

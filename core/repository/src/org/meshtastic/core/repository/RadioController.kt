@@ -53,6 +53,14 @@ interface RadioController :
     /** Monotonic radio-session generation used to reject work captured by a replaced connection. */
     val sessionGeneration: StateFlow<Long>
 
+    /**
+     * The active database's published ready address, or null while the database is switching, closed, or its last
+     * switch failed. Link admission can be Ready while readiness is revoked — a failed switch restores the replaced
+     * admission but not the database's ready address — so consumers that admit a link must consult both, and the
+     * connections card renders such a selection as pending instead of offering a Connect tap the controller declines.
+     */
+    val readyAddress: StateFlow<String?>
+
     /** Clears the current [clientNotification]. */
     fun clearClientNotification()
 
@@ -85,6 +93,20 @@ interface RadioController :
 
     /** Stops providing the phone's location to the mesh. */
     fun stopProvideLocation()
+
+    /**
+     * Retries only the still-selected [expectedDeviceAddress]. A stopped service is asked to start normally; a running
+     * service may reopen the link only after link admission and database activation have completed.
+     *
+     * The selection check, admission check and reopen run under the device-switch lock shared with [setDeviceAddress].
+     * A retry that arrives while a switch holds that lock is rejected immediately rather than waiting, so it never
+     * switches databases, runs after an in-flight activation, or queues itself to connect later. It also fails closed
+     * while startup activation is pending, after it fails, or when link admission or the active database belongs to
+     * another selection. The check uses the transport's current selection, not persisted preferences, and leaves
+     * selection untouched. The stopped-service start is requested after releasing the lock, and its cold start admits
+     * whichever selection is current.
+     */
+    suspend fun connectSelected(expectedDeviceAddress: String)
 
     /**
      * Changes the device address (e.g., BLE MAC, IP address) we are communicating with.

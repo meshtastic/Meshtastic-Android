@@ -51,7 +51,7 @@ import kotlin.time.Instant
  * @property status what the connection is doing, shown unless [retry] stands in for it.
  * @property retry the countdown to the next attempt while the client waits out a backoff.
  * @property failure why the last attempt failed, in plain words. The platform's own message stays in the log.
- * @property canConnect whether the client stopped trying, so only the user connecting again brings it back.
+ * @property canConnect whether the client is not trying, so only the user connecting again brings it back.
  */
 data class ConnectionStatusDetail(
     val status: StringResource,
@@ -130,6 +130,7 @@ fun ConnectionState.toConnectionStatusDetail(
             if (restartExpected) Res.string.node_restarting else Res.string.not_connected,
             retry = null,
             failure = null,
+            canConnect = !restartExpected,
         )
 }
 

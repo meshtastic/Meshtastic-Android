@@ -90,6 +90,7 @@ fun ConnectingDeviceInfoPreview() {
         ConnectingDeviceInfo(
             deviceName = "Meshtastic_abcd",
             deviceAddress = "AA:BB:CC:DD:EE:FF",
+            selectionKey = "xAA:BB:CC:DD:EE:FF",
             connectionState = ConnectionState.Connecting(attempt = 1),
             onClickDisconnect = {},
         )
@@ -103,6 +104,7 @@ private fun ConnectingDeviceInfoFailedPreview() {
         ConnectingDeviceInfo(
             deviceName = "Meshtastic_abcd",
             deviceAddress = "192.168.1.20",
+            selectionKey = "t192.168.1.20",
             connectionState = ConnectionState.Failed(MeshtasticException.Transport("Connection refused")),
             onClickDisconnect = {},
         )

@@ -151,10 +151,82 @@ interface RadioInterfaceService : RadioSessionAuthority {
     suspend fun deliverMqttProxy(message: MqttClientProxyMessage): Boolean = false
 
     /**
-     * Connects the selected radio: starts its client, or asks a client waiting out a reconnect backoff to try now. A
-     * client that failed or was disconnected is replaced by a fresh one.
+     * Whether startup or an explicit selection has prepared the selected radio's link for admission.
+     *
+     * Admission is [LinkAdmissionState.Pending] until the startup owner finishes database activation, cached-node
+     * loading, and any pending disconnect drain for the selected radio, then becomes [LinkAdmissionState.Ready] for
+     * that address, or [LinkAdmissionState.Failed] when preparation fails.
+     */
+    val linkAdmission: StateFlow<LinkAdmissionState>
+
+    /**
+     * Connects the selected radio once link admission is ready: starts its client, or asks a client waiting out a
+     * reconnect backoff to try now. A client that failed or was disconnected is replaced by a fresh one.
      */
     fun connect()
+
+    /**
+     * Connects the radio selected when the caller read it, unless the selection moved or link admission is not ready
+     * for it: starts its client, or asks a client waiting out a reconnect backoff to try now, replacing one that failed
+     * or stopped. The selection and admission are checked under the link lock, so a request overtaken by a selection
+     * change, a deselection, or pending/failed activation returns with no side effects. Returns once the client is
+     * admitted; the connection handshake itself is not awaited.
+     */
+    suspend fun connectSelected(expectedDeviceAddress: String)
+
+    /**
+     * Closes admission on service teardown without treating a retained selection as a startup in progress, and ends the
+     * installed startup scope: no claim from a scope installed before the teardown can take admission afterwards.
+     */
+    fun stopLinkAdmission()
+
+    /**
+     * Installs [scope] as the one startup whose admission claim can take ownership, and raises a closed admission to
+     * [LinkAdmissionState.Pending] so that claim can — but only while [isCurrentStartupScope] still holds, evaluated
+     * read-only inside the same critical section as the write: a scope the service has already replaced or torn down
+     * must not install, so a superseded startup preempted before installation cannot take ownership from a replacement.
+     * Installation and the raise share one critical section with [claimStartupAdmission] and [stopLinkAdmission].
+     * Returns false without mutating anything when the predicate no longer holds; the caller aborts its startup. Called
+     * once per start, from inside the scope it installs; the predicate only reads the caller's live scope reference.
+     */
+    fun installStartupScope(scope: CoroutineScope, isCurrentStartupScope: () -> Boolean): Boolean
+
+    /** Closes link admission while preparing [address] to connect; null closes it without an active selection. */
+    fun beginLinkAdmission(address: String?)
+
+    /** Opens link admission after preparation for [address] completed successfully. */
+    fun completeLinkAdmission(address: String)
+
+    /** Closes link admission after preparation for [address] failed. */
+    fun failLinkAdmission(address: String?)
+
+    /**
+     * Atomically moves link admission from [expectedCurrent] to [next] only while the current state still equals
+     * [expectedCurrent]. A concurrent stop or activation wins: the stale transition is refused and returns false.
+     */
+    fun transitionLinkAdmission(expectedCurrent: LinkAdmissionState, next: LinkAdmissionState): Boolean
+
+    /**
+     * Atomically takes admission ownership for an explicit switch to [next], replacing any pending or completed startup
+     * admission unless the service is [LinkAdmissionState.Stopped]. Returns the admission state replaced, or null when
+     * Stopped won and nothing changed.
+     */
+    fun claimLinkAdmission(next: LinkAdmissionState): LinkAdmissionState?
+
+    /**
+     * Takes startup admission ownership for [address] only while the selection still names it, the service has not
+     * stopped, and the installed startup scope is still [startupScope]: all four conditions are evaluated inside one
+     * critical section with the admission write, so a superseded startup preempted before its claim cannot take
+     * admission from a replacement that already claimed, and a stop or a moved selection cannot be overwritten.
+     * Otherwise replaces the current admission with [LinkAdmissionState.Pending] for [address], carrying
+     * [startupGeneration] as the claim's identity. False means the scope is superseded, a stop or a newer selection
+     * won, and the caller performs no further startup step.
+     */
+    fun claimStartupAdmission(
+        address: String,
+        startupGeneration: Long = 0L,
+        startupScope: CoroutineScope? = null,
+    ): Boolean
 
     /**
      * Revokes app session admission and disconnects the selected radio's client after its session work drains. Safe to

@@ -220,7 +220,11 @@ abstract class DatabaseManagerTestFixture {
          * No-op: in-memory test databases have no filesystem directory, so LRU eviction, legacy-DB cleanup, and FTS
          * search-index backfill would crash on Android host tests trying to access platform singletons.
          */
-        override fun schedulePostSwitchMaintenance(dbName: String, db: MeshtasticDatabase) = Unit
+        var afterReadyPublished: () -> Unit = {}
+
+        override fun schedulePostSwitchMaintenance(dbName: String, db: MeshtasticDatabase) {
+            afterReadyPublished()
+        }
 
         /** When non-null, [mergeDatabases] throws this before the merge commits, simulating a pre-commit failure. */
         var failMergeWith: Throwable? = null

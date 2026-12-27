@@ -17,11 +17,13 @@
 package org.meshtastic.core.service
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -41,6 +43,7 @@ import org.meshtastic.core.common.state.RadioOperationLock
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.MeshActivity
 import org.meshtastic.core.network.repository.SerialDevicePresence
+import org.meshtastic.core.repository.LinkAdmissionState
 import org.meshtastic.core.repository.RadioPrefs
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.TransportDisconnectReason
@@ -131,7 +134,10 @@ class SharedRadioInterfaceServiceTest {
             radioOperationLock = radioOperationLock,
             serviceStateWriter = serviceRepository,
         )
-            .also(services::add)
+            .also { service ->
+                if (address != null) service.completeLinkAdmission(address)
+                services += service
+            }
     }
 
     /** Connects [address] and admits its first session, as the pipeline does when the SDK session starts. */
@@ -396,6 +402,7 @@ class SharedRadioInterfaceServiceTest {
         val (service, first) = connectedService()
         val firstSession = assertNotNull(service.activeSession.value)
 
+        service.completeLinkAdmission(TCP)
         service.setDeviceAddress(TCP)
 
         val second = links.opened.last()
@@ -426,6 +433,135 @@ class SharedRadioInterfaceServiceTest {
         }
 
     @Test
+    fun `deselecting a stopped service keeps its stopped admission`() = runTest(testDispatcher) {
+        val service = service()
+        service.stopLinkAdmission()
+
+        service.setDeviceAddress(null)
+
+        assertEquals(LinkAdmissionState.Stopped, service.linkAdmission.value)
+    }
+
+    @Test
+    fun `an explicit switch claims admission unless the service is stopped`() = runTest(testDispatcher) {
+        val service = service()
+        service.beginLinkAdmission(BLE)
+
+        assertEquals(LinkAdmissionState.Pending(BLE), service.claimLinkAdmission(LinkAdmissionState.Ready(TCP)))
+        assertEquals(LinkAdmissionState.Ready(TCP), service.linkAdmission.value)
+        assertFalse(
+            service.transitionLinkAdmission(LinkAdmissionState.Pending(BLE), LinkAdmissionState.Ready(BLE)),
+            "a stale startup completion cannot overwrite the switch admission",
+        )
+        assertEquals(LinkAdmissionState.Ready(TCP), service.linkAdmission.value)
+
+        service.stopLinkAdmission()
+        assertNull(service.claimLinkAdmission(LinkAdmissionState.Ready(BLE)))
+        assertEquals(LinkAdmissionState.Stopped, service.linkAdmission.value)
+    }
+
+    @Test
+    fun `a superseded startup completion cannot win the admission CAS`() = runTest(testDispatcher) {
+        val service = service(BLE)
+        assertTrue(service.claimStartupAdmission(BLE, startupGeneration = 1))
+        assertTrue(service.claimStartupAdmission(BLE, startupGeneration = 2))
+
+        assertFalse(
+            service.transitionLinkAdmission(LinkAdmissionState.Pending(BLE, 1), LinkAdmissionState.Ready(BLE)),
+            "a replacement startup's identical-address claim must not be completed by the superseded startup",
+        )
+        assertFalse(
+            service.transitionLinkAdmission(LinkAdmissionState.Pending(BLE, 1), LinkAdmissionState.Failed(BLE)),
+            "a replacement startup's claim must not be failed by the superseded startup either",
+        )
+        assertEquals(LinkAdmissionState.Pending(BLE, 2), service.linkAdmission.value)
+
+        assertTrue(
+            service.transitionLinkAdmission(LinkAdmissionState.Pending(BLE, 2), LinkAdmissionState.Ready(BLE)),
+        )
+    }
+
+    @Test
+    fun `a superseded startup cannot claim after its replacement installed`() = runTest(testDispatcher) {
+        val service = service(BLE)
+        val superseded = CoroutineScope(Job())
+        val replacement = CoroutineScope(Job())
+        var liveOwner: CoroutineScope? = superseded
+
+        assertTrue(service.installStartupScope(superseded) { liveOwner === superseded })
+        assertTrue(service.claimStartupAdmission(BLE, 1, superseded))
+        assertEquals(LinkAdmissionState.Pending(BLE, 1), service.linkAdmission.value)
+
+        service.stopLinkAdmission()
+        liveOwner = replacement
+        assertTrue(service.installStartupScope(replacement) { liveOwner === replacement })
+        assertTrue(service.claimStartupAdmission(BLE, 2, replacement))
+
+        assertFalse(
+            service.claimStartupAdmission(BLE, 1, superseded),
+            "a superseded startup must not claim over the replacement's claim",
+        )
+        assertEquals(LinkAdmissionState.Pending(BLE, 2), service.linkAdmission.value)
+
+        assertTrue(
+            service.transitionLinkAdmission(LinkAdmissionState.Pending(BLE, 2), LinkAdmissionState.Ready(BLE)),
+        )
+        superseded.cancel()
+        replacement.cancel()
+    }
+
+    @Test
+    fun `a stale install after its replacement installed is refused`() = runTest(testDispatcher) {
+        val service = service(BLE)
+        val superseded = CoroutineScope(Job())
+        val replacement = CoroutineScope(Job())
+        var liveOwner: CoroutineScope? = superseded
+
+        assertTrue(service.installStartupScope(superseded) { liveOwner === superseded })
+        assertTrue(service.claimStartupAdmission(BLE, 1, superseded))
+
+        // The replacement takes the live-owner slot before the superseded launch resumes inside
+        // installStartupScope.
+        liveOwner = replacement
+        assertFalse(
+            service.installStartupScope(superseded) { liveOwner === superseded },
+            "a superseded startup must not install over the replacement",
+        )
+        assertTrue(service.installStartupScope(replacement) { liveOwner === replacement })
+        assertTrue(service.claimStartupAdmission(BLE, 2, replacement))
+
+        // The refused install left no claim ownership behind: the superseded scope still cannot claim, and the
+        // replacement's claim completes normally.
+        assertFalse(service.claimStartupAdmission(BLE, 1, superseded))
+        assertEquals(LinkAdmissionState.Pending(BLE, 2), service.linkAdmission.value)
+        assertTrue(
+            service.transitionLinkAdmission(LinkAdmissionState.Pending(BLE, 2), LinkAdmissionState.Ready(BLE)),
+        )
+        superseded.cancel()
+        replacement.cancel()
+    }
+
+    @Test
+    fun `a stale install after a stop is refused`() = runTest(testDispatcher) {
+        val service = service(BLE)
+        val superseded = CoroutineScope(Job())
+        var liveOwner: CoroutineScope? = superseded
+
+        assertTrue(service.installStartupScope(superseded) { liveOwner === superseded })
+
+        service.stopLinkAdmission()
+        liveOwner = null
+
+        assertFalse(
+            service.installStartupScope(superseded) { liveOwner === superseded },
+            "a stop must end the superseded startup's install",
+        )
+        assertEquals(LinkAdmissionState.Stopped, service.linkAdmission.value)
+        assertFalse(service.claimStartupAdmission(BLE, 1, superseded))
+        superseded.cancel()
+    }
+
+    @Test
     fun `connect replaces a client that stopped trying`() = runTest(testDispatcher) {
         val service = service()
         service.connect()
@@ -437,6 +573,139 @@ class SharedRadioInterfaceServiceTest {
         assertTrue(failed.closed)
         assertEquals(2, links.opened.size)
         assertEquals(1, links.opened.last().connects)
+    }
+
+    @Test
+    fun `connect replaces a client left Disconnected after its attempt ended`() = runTest(testDispatcher) {
+        val service = service()
+        service.connect()
+        val stopped = links.opened.single()
+        stopped.connection.value = ConnectionState.Disconnected
+
+        service.connect()
+
+        assertTrue(stopped.closed)
+        assertEquals(2, links.opened.size)
+        assertEquals(1, links.opened.last().connects)
+    }
+
+    @Test
+    fun `pending and failed link admission open nothing until completed`() = runTest(testDispatcher) {
+        val service = service()
+        service.beginLinkAdmission(BLE)
+
+        service.connect()
+        service.connectSelected(BLE)
+
+        assertTrue(links.opened.isEmpty())
+        assertEquals(LinkAdmissionState.Pending(BLE), service.linkAdmission.value)
+
+        service.failLinkAdmission(BLE)
+        service.connect()
+
+        assertTrue(links.opened.isEmpty())
+        assertEquals(LinkAdmissionState.Failed(BLE), service.linkAdmission.value)
+
+        service.completeLinkAdmission(BLE)
+        service.connectSelected(BLE)
+
+        assertEquals(1, links.opened.size)
+        assertEquals(BLE, links.opened.single().address)
+        assertEquals(1, links.opened.single().connects)
+    }
+
+    @Test
+    fun `ready link admission for another address opens nothing`() = runTest(testDispatcher) {
+        val service = service(BLE)
+        service.completeLinkAdmission(TCP)
+
+        service.connect()
+        service.connectSelected(BLE)
+
+        assertTrue(links.opened.isEmpty())
+        assertEquals(LinkAdmissionState.Ready(TCP), service.linkAdmission.value)
+    }
+
+    @Test
+    fun `a switched selection waits for its own link admission before opening`() = runTest(testDispatcher) {
+        val service = service(BLE)
+        service.connect()
+        val first = links.opened.single()
+
+        service.setDeviceAddress(TCP)
+
+        assertTrue(first.closed)
+        assertEquals(1, links.opened.size)
+
+        service.completeLinkAdmission(TCP)
+        service.connect()
+
+        assertEquals(2, links.opened.size)
+        val second = links.opened.last()
+        assertEquals(TCP, second.address)
+        assertEquals(1, second.connects)
+    }
+
+    @Test
+    fun `connectSelected replaces a stopped client for the still-selected radio`() = runTest(testDispatcher) {
+        val service = service()
+        service.connect()
+        val stopped = links.opened.single()
+        stopped.connection.value = ConnectionState.Failed(MeshtasticException.Transport("refused"))
+
+        service.connectSelected(BLE)
+
+        assertTrue(stopped.closed)
+        assertEquals(2, links.opened.size)
+        assertEquals(1, links.opened.last().connects)
+        assertNotNull(links.opened.last().host.openSession())
+    }
+
+    @Test
+    fun `a stale connectSelected after the selection moved opens nothing`() = runTest(testDispatcher) {
+        val service = service(BLE)
+        service.connect()
+        service.completeLinkAdmission(TCP)
+        service.setDeviceAddress(TCP)
+        val switched = links.opened.last()
+        val retries = switched.retries
+
+        service.connectSelected(BLE)
+
+        assertEquals(2, links.opened.size, "the stale tap must not reopen the deselected radio")
+        assertFalse(switched.closed)
+        assertEquals(retries, switched.retries, "the stale tap must not hurry the new radio's client")
+        assertEquals(TCP, service.getDeviceAddress())
+    }
+
+    @Test
+    fun `a stale connectSelected after a deselection never re-arms the radio`() = runTest(testDispatcher) {
+        val service = service()
+        service.connect()
+        service.setDeviceAddress(null)
+
+        service.connectSelected(BLE)
+        bluetoothRepository.setBluetoothEnabled(false)
+        bluetoothRepository.setBluetoothEnabled(true)
+
+        assertEquals(1, links.opened.size, "the deselected radio stays down however the environment recovers")
+        assertTrue(links.opened.single().closed)
+        assertEquals(ConnectionState.Disconnected, serviceRepository.connectionState.value)
+    }
+
+    @Test
+    fun `connectSelected hurries a live client instead of restarting it`() = runTest(testDispatcher) {
+        val (service, link) = connectedService()
+        val session = assertNotNull(service.activeSession.value)
+        link.connection.value = ConnectionState.Connected
+        val retries = link.retries
+
+        service.connectSelected(BLE)
+
+        assertEquals(1, links.opened.size)
+        assertFalse(link.closed)
+        assertEquals(retries + 1, link.retries)
+        assertSame(session, service.activeSession.value)
     }
 
     @Test
@@ -498,9 +767,12 @@ class SharedRadioInterfaceServiceTest {
         // A firmware update deselects the radio, asks for the refresh, then selects the radio again.
         service.setDeviceAddress(null)
         service.requestGattCacheInvalidationOnNextConnect()
+        service.completeLinkAdmission(BLE)
         service.setDeviceAddress(BLE)
         assertEquals(1, links.opened.last().gattRefreshes)
+        service.completeLinkAdmission(TCP)
         service.setDeviceAddress(TCP)
+        service.completeLinkAdmission(BLE)
         service.setDeviceAddress(BLE)
         assertEquals(0, links.opened.last().gattRefreshes, "one request refreshes one link")
 
@@ -510,6 +782,7 @@ class SharedRadioInterfaceServiceTest {
         service.setDeviceAddress(null)
         service.requestGattCacheInvalidationOnNextConnect()
         service.disconnect()
+        service.completeLinkAdmission(BLE)
         service.setDeviceAddress(BLE)
         assertEquals(0, links.opened.last().gattRefreshes, "a disconnect drops a pending request")
     }

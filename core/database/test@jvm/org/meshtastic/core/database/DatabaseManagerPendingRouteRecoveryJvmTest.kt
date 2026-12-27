@@ -153,9 +153,11 @@ class DatabaseManagerPendingRouteRecoveryJvmTest {
                     "source must not publish while marker is verified",
                 )
                 assertNull(recreated.currentAddress.value)
+                assertNull(recreated.readyAddress.value)
                 allowVerification.complete(Unit)
                 switchJob.join()
 
+                assertEquals("addrB", recreated.readyAddress.value)
                 assertEquals(buildDbName("addrB"), verifiedSource)
                 assertEquals(777, recreated.currentDb.value.nodeInfoDao().getMyNodeInfo().first()?.myNodeNum)
                 val repairedPrefs = armableDs.data.first()

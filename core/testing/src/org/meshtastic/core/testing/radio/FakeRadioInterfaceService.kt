@@ -34,8 +34,10 @@ import kotlinx.coroutines.withContext
 import org.meshtastic.core.model.DeviceType
 import org.meshtastic.core.model.InterfaceId
 import org.meshtastic.core.model.MeshActivity
+import org.meshtastic.core.repository.LinkAdmissionState
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioSessionContext
+import org.meshtastic.core.repository.isReadyFor
 import org.meshtastic.proto.LockdownAuth
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.MqttClientProxyMessage
@@ -58,6 +60,91 @@ class FakeRadioInterfaceService(val serviceScope: CoroutineScope = MainScope()) 
 
     override val currentDeviceAddressFlow: StateFlow<String?>
         field: MutableStateFlow<String?> = MutableStateFlow(null)
+
+    override val linkAdmission: StateFlow<LinkAdmissionState>
+        field: MutableStateFlow<LinkAdmissionState> = MutableStateFlow(LinkAdmissionState.Pending(null))
+
+    /** Test hook: sets link admission directly to exercise stale or mismatched states. */
+    fun setLinkAdmission(state: LinkAdmissionState) {
+        linkAdmission.value = state
+    }
+
+    /** The one startup scope whose admission claim may take ownership; mirrors the real service's guard. */
+    private var startupScope: CoroutineScope? = null
+
+    /** Every scope a successful [installStartupScope] installed, in call order. */
+    val installedStartupScopes = mutableListOf<CoroutineScope>()
+
+    /** Every [claimStartupAdmission] request, in call order. */
+    val startupAdmissionClaims = mutableListOf<StartupAdmissionClaim>()
+
+    data class StartupAdmissionClaim(
+        val address: String,
+        val startupGeneration: Long,
+        val startupScope: CoroutineScope?,
+    )
+
+    override fun stopLinkAdmission() {
+        startupScope = null
+        linkAdmission.value = LinkAdmissionState.Stopped
+    }
+
+    override fun installStartupScope(scope: CoroutineScope, isCurrentStartupScope: () -> Boolean): Boolean {
+        if (!isCurrentStartupScope()) {
+            return false
+        }
+        startupScope = scope
+        installedStartupScopes += scope
+        if (linkAdmission.value == LinkAdmissionState.Stopped) {
+            linkAdmission.value = LinkAdmissionState.Pending(null)
+        }
+        return true
+    }
+
+    override fun beginLinkAdmission(address: String?) {
+        linkAdmission.value = LinkAdmissionState.Pending(address)
+    }
+
+    override fun completeLinkAdmission(address: String) {
+        linkAdmission.value = LinkAdmissionState.Ready(address)
+    }
+
+    override fun failLinkAdmission(address: String?) {
+        linkAdmission.value = LinkAdmissionState.Failed(address)
+    }
+
+    override fun transitionLinkAdmission(expectedCurrent: LinkAdmissionState, next: LinkAdmissionState): Boolean {
+        if (linkAdmission.value != expectedCurrent) return false
+        linkAdmission.value = next
+        return true
+    }
+
+    override fun claimLinkAdmission(next: LinkAdmissionState): LinkAdmissionState? {
+        val current = linkAdmission.value
+        if (current == LinkAdmissionState.Stopped) return null
+        linkAdmission.value = next
+        return current
+    }
+
+    override fun claimStartupAdmission(
+        address: String,
+        startupGeneration: Long,
+        startupScope: CoroutineScope?,
+    ): Boolean {
+        startupAdmissionClaims += StartupAdmissionClaim(address, startupGeneration, startupScope)
+        val current = linkAdmission.value
+        val readyForAnotherRadio = current is LinkAdmissionState.Ready && current.address != address
+        if (
+            this.startupScope !== startupScope ||
+            current == LinkAdmissionState.Stopped ||
+            readyForAnotherRadio ||
+            currentDeviceAddressFlow.value != address
+        ) {
+            return false
+        }
+        linkAdmission.value = LinkAdmissionState.Pending(address, startupGeneration)
+        return true
+    }
 
     override val sessionGeneration: StateFlow<Long>
         field: MutableStateFlow<Long> = MutableStateFlow(0L)
@@ -146,6 +233,21 @@ class FakeRadioInterfaceService(val serviceScope: CoroutineScope = MainScope()) 
         revokeActiveSession()
     }
 
+    /** Number of [connectSelected] calls; every invocation counts, before the real service's selection check. */
+    var connectSelectedCalls: Int = 0
+        private set
+
+    /** Runs inside every [connectSelected] with the requested address, when set. */
+    var onConnectSelected: (suspend (String) -> Unit)? = null
+
+    override suspend fun connectSelected(expectedDeviceAddress: String) {
+        connectSelectedCalls++
+        onConnectSelected?.invoke(expectedDeviceAddress)
+        if (getDeviceAddress() == expectedDeviceAddress && linkAdmission.value.isReadyFor(expectedDeviceAddress)) {
+            connect()
+        }
+    }
+
     override fun getDeviceAddress(): String? = currentDeviceAddressFlow.value
 
     /** Every address passed to [setDeviceAddress], in call order. */
@@ -157,7 +259,12 @@ class FakeRadioInterfaceService(val serviceScope: CoroutineScope = MainScope()) 
     override fun setDeviceAddress(deviceAddr: String?): Boolean {
         deviceAddressRequests += deviceAddr
         val accepted = setDeviceAddressResult(deviceAddr)
-        if (accepted) currentDeviceAddressFlow.value = deviceAddr
+        if (accepted) {
+            currentDeviceAddressFlow.value = deviceAddr
+            if (deviceAddr == null && linkAdmission.value != LinkAdmissionState.Stopped) {
+                linkAdmission.value = LinkAdmissionState.Pending(null)
+            }
+        }
         return accepted
     }
 
