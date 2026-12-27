@@ -220,6 +220,76 @@ class MeshServiceOrchestratorTest : MeshServiceOrchestratorTestFixture() {
     }
 
     @Test
+    fun readinessRevokedDuringTheDisconnectWaitFailsTheStartupClaimWithoutConnecting() {
+        val disconnectStarted = CompletableDeferred<Unit>()
+        val releaseDisconnect = CompletableDeferred<Unit>()
+        val orchestrator = createOrchestrator()
+        radioInterfaceService.onDisconnect = {
+            disconnectStarted.complete(Unit)
+            releaseDisconnect.await()
+        }
+        orchestrator.stop()
+        assertTrue(disconnectStarted.isCompleted)
+        assertEquals(LinkAdmissionState.Stopped, radioInterfaceService.linkAdmission.value)
+
+        // The collector's emission runs while startup parks on the previous disconnect, outside the device-switch
+        // lock: startup's own activation switch passes, the next switch withdraws readiness and fails, and the
+        // withdrawal stands because the fake republishes only after the hook returns.
+        var switchCount = 0
+        databaseManager.onSwitchActiveDatabase = {
+            switchCount++
+            if (switchCount > 1) throw IllegalStateException("database switch failed mid-flight")
+        }
+
+        orchestrator.start()
+        assertEquals(LinkAdmissionState.Pending(DEFAULT_ADDRESS, 1), radioInterfaceService.linkAdmission.value)
+        assertNull(databaseManager.readyAddress.value)
+        assertEquals(0, radioInterfaceService.connectCount)
+
+        releaseDisconnect.complete(Unit)
+
+        // Completion refuses: admission fails for this radio instead of connecting against withdrawn readiness, and
+        // the selection itself is untouched for a retry.
+        assertEquals(LinkAdmissionState.Failed(DEFAULT_ADDRESS), radioInterfaceService.linkAdmission.value)
+        assertEquals(0, radioInterfaceService.connectCount)
+        assertEquals(DEFAULT_ADDRESS, radioInterfaceService.getDeviceAddress())
+
+        orchestrator.stop()
+        databaseManager.onSwitchActiveDatabase = {}
+        orchestrator.start()
+        assertEquals(LinkAdmissionState.Ready(DEFAULT_ADDRESS), radioInterfaceService.linkAdmission.value)
+        assertEquals(1, radioInterfaceService.connectCount)
+        orchestrator.stop()
+    }
+
+    @Test
+    fun revokedReadinessDoesNotOverwriteANewerAdmissionClaim() {
+        val disconnectStarted = CompletableDeferred<Unit>()
+        val releaseDisconnect = CompletableDeferred<Unit>()
+        val orchestrator = createOrchestrator()
+        radioInterfaceService.onDisconnect = {
+            disconnectStarted.complete(Unit)
+            releaseDisconnect.await()
+        }
+        orchestrator.stop()
+        assertTrue(disconnectStarted.isCompleted)
+
+        orchestrator.start()
+        assertEquals(LinkAdmissionState.Pending(DEFAULT_ADDRESS, 1), radioInterfaceService.linkAdmission.value)
+
+        // A newer claim takes admission while startup waits; revoking readiness in that window leaves the newer
+        // claim the owner: the resumed startup neither completes nor fails admission it no longer owns, and nothing
+        // connects against the withdrawn readiness.
+        radioInterfaceService.claimLinkAdmission(LinkAdmissionState.Ready("x:NEW"))
+        databaseManager.setReadyAddress(null)
+        releaseDisconnect.complete(Unit)
+
+        assertEquals(LinkAdmissionState.Ready("x:NEW"), radioInterfaceService.linkAdmission.value)
+        assertEquals(0, radioInterfaceService.connectCount)
+        orchestrator.stop()
+    }
+
+    @Test
     fun testFailedStartupClosesLinkAdmission() {
         databaseManager.onSwitchActiveDatabase = { throw IllegalStateException("database activation failed") }
         val orchestrator = createOrchestrator()

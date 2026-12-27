@@ -115,9 +115,12 @@ class MeshServiceOrchestrator(
     // by design the radio must not connect without a selected device. This mirrors
     // MeshService's foreground-service stay-alive gate (isValidDeviceAddress).
     //
-    // Link admission stays closed until the database switch, cached-node load and pending disconnect drain finish.
-    // A direct Connect retry therefore fails closed while startup is pending or after it fails, and the card can show
-    // activation as non-actionable instead of opening a link before startup reaches legitimate admission.
+    // Link admission stays closed until the database switch and the pending disconnect drain finish; the cached-node
+    // load is requested during preparation and continues in the background. Completion also revalidates the live
+    // ready address under the device-switch lock, so readiness that a concurrent collector switch revoked while
+    // startup waited fails the claim instead of connecting. A direct Connect retry therefore fails closed while
+    // startup is pending or after it fails, and the card can show activation as non-actionable instead of opening a
+    // link before startup reaches legitimate admission.
     //
     // A stop prevents queued work from starting. An already running database switch can finish, but its
     // completion cannot reopen admission or start a cached-node load after ownership is lost.
@@ -162,24 +165,7 @@ class MeshServiceOrchestrator(
                 )
             }
             pendingDisconnect.value?.join()
-            deviceSwitchMutex.withLock {
-                // The claim carries this startup's generation, so the CAS below cannot match the identical-address
-                // claim a replacement startup wrote after a stop restarted the service: a superseded startup neither
-                // completes nor fails admission it no longer owns.
-                if (
-                    scopeRef.value === scope &&
-                    radioInterfaceService.getDeviceAddress() == address &&
-                    radioInterfaceService.transitionLinkAdmission(
-                        LinkAdmissionState.Pending(address, startupGeneration),
-                        LinkAdmissionState.Ready(address),
-                    )
-                ) {
-                    Logger.i { "Per-device database initialized, connecting radio" }
-                    radioInterfaceService.connect()
-                } else {
-                    Logger.i { "Startup no longer owns admission at completion; leaving it to the current owner" }
-                }
-            }
+            completeStartupAdmission(address, startupGeneration, scope)
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (failure: Exception) {
@@ -192,6 +178,43 @@ class MeshServiceOrchestrator(
                 }
             }
             throw failure
+        }
+    }
+
+    /**
+     * Completes a claimed startup under the device-switch lock. Admission turns Ready and the radio connects only while
+     * this startup still owns its claim and the DatabaseManager still publishes readiness for [address]. The
+     * collector's switches hold this same mutex, so a switch that started and failed while this startup waited for the
+     * previous disconnect is observed here: revoked readiness fails this startup's own claim instead of connecting,
+     * leaving the selection retryable. Both transitions CAS on this startup's exact Pending claim, so a superseded
+     * startup neither completes nor fails admission a replacement or an explicit switch owns.
+     */
+    private suspend fun completeStartupAdmission(address: String, startupGeneration: Long, scope: CoroutineScope) {
+        deviceSwitchMutex.withLock {
+            val owned = scopeRef.value === scope && radioInterfaceService.getDeviceAddress() == address
+            val readinessRevoked = databaseManager.readyAddress.value != address
+            if (
+                owned &&
+                !readinessRevoked &&
+                radioInterfaceService.transitionLinkAdmission(
+                    LinkAdmissionState.Pending(address, startupGeneration),
+                    LinkAdmissionState.Ready(address),
+                )
+            ) {
+                Logger.i { "Per-device database initialized, connecting radio" }
+                radioInterfaceService.connect()
+            } else if (
+                owned &&
+                readinessRevoked &&
+                radioInterfaceService.transitionLinkAdmission(
+                    LinkAdmissionState.Pending(address, startupGeneration),
+                    LinkAdmissionState.Failed(address),
+                )
+            ) {
+                Logger.i { "Database readiness was revoked before admission; failing this startup's claim" }
+            } else {
+                Logger.i { "Startup no longer owns admission at completion; leaving it to the current owner" }
+            }
         }
     }
 
