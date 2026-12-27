@@ -16,11 +16,13 @@
  */
 package org.meshtastic.core.database
 
+import androidx.room3.Room
 import androidx.room3.testing.MigrationTestHelper
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import kotlinx.coroutines.test.runTest
+import org.meshtastic.core.database.MeshtasticDatabase.Companion.configureCommon
 import java.io.File
 import kotlin.io.path.Path
 import kotlin.test.AfterTest
@@ -855,46 +857,50 @@ class MeshtasticDatabaseMigrationTest {
         }
     }
 
-    /**
-     * 71→72 adds the packet log tables. `log` can hold more than a gigabyte, so the migration must leave it alone: a
-     * rebuild or a copy would run on every upgrade before the app can open.
-     */
+    /** 2.8.7 pre-releases took databases to 72; without a way back to 71 the destructive fallback empties them. */
     @Test
-    fun packetLogTablesStartEmptyAndLeaveTheLogAndTheSearchIndexAlone() = runTest {
-        val logDefinition = "SELECT sql || rootpage FROM sqlite_master WHERE tbl_name = 'log' ORDER BY name"
-        lateinit var logBefore: List<String?>
-        helper.createDatabase(PACKET_LOG_FROM_VERSION).use { connection ->
+    fun aDatabaseFromAPreReleaseLosesOnlyItsPacketTables() = runTest {
+        helper.createDatabase(PRE_RELEASE_TO_VERSION).use { connection ->
             FTS_SYNC_TRIGGERS.forEach(connection::execSQL)
-            // Rowids 5 and 9: a rebuilt table would renumber or reorder them.
+            PRE_RELEASE_SCHEMA.forEach(connection::execSQL)
             connection.execSQL(
-                "INSERT INTO log (rowid, uuid, type, received_date, message, from_num, port_num, from_radio) " +
-                    "VALUES (5, 'b', 'Packet', 2000, 'text', 7, 67, x'0A00'), " +
-                    "(9, 'a', 'Packet', 1000, 'text', 0, 3, x'0B')",
+                "INSERT INTO my_node (myNodeNum, minAppVersion, hasWifi) VALUES (42, 30000, 1)",
             )
             connection.execSQL(
                 "INSERT INTO packet (uuid, myNodeNum, port_num, contact_key, received_time, read, data, " +
                     "message_text) VALUES (1, 42, 1, '0^all', 1000, 0, '{}', 'hello mesh world')",
             )
-            logBefore = queryColumn(connection, logDefinition)
+            connection.execSQL(
+                "INSERT INTO log (uuid, type, received_date, message, from_num, port_num, from_radio) " +
+                    "VALUES ('a', 'Packet', 1000, '', 7, 3, x'0A00')",
+            )
         }
 
-        helper.runMigrationsAndValidate(PACKET_LOG_TO_VERSION, emptyList()).use { connection ->
-            assertEquals(logBefore, queryColumn(connection, logDefinition))
-            assertEquals(
-                listOf("5|b|2000|text|7|67|0A00", "9|a|1000|text|0|3|0B"),
-                queryColumn(
-                    connection,
-                    "SELECT rowid||'|'||uuid||'|'||received_date||'|'||message||'|'||from_num||'|'||port_num||'|'||" +
-                        "hex(from_radio) FROM log ORDER BY rowid",
-                ),
-            )
-            listOf("rx_session", "mesh_packet", "packet_reception").forEach { table ->
-                assertEquals(listOf("0"), queryColumn(connection, "SELECT COUNT(*) FROM $table"), table)
-            }
-            connection.execSQL("INSERT INTO packet_fts(packet_fts, rank) VALUES('integrity-check', 1)")
+        val database =
+            Room.databaseBuilder<MeshtasticDatabase>(dbFile.path) { MeshtasticDatabaseConstructor.initialize() }
+                .configureCommon()
+                .setDriver(BundledSQLiteDriver())
+                .build()
+        try {
+            assertEquals(42, database.nodeInfoDao().getMyNodeEntity()?.myNodeNum)
+        } finally {
+            database.close()
+        }
+
+        BundledSQLiteDriver().open(dbFile.path).use { connection ->
+            assertEquals(listOf("71"), queryColumn(connection, "PRAGMA user_version"))
+            assertEquals(listOf("a"), queryColumn(connection, "SELECT uuid FROM log"))
             assertEquals(
                 listOf("1"),
                 queryColumn(connection, "SELECT rowid FROM packet_fts WHERE packet_fts MATCH 'hello'"),
+            )
+            assertEquals(
+                emptyList(),
+                queryColumn(
+                    connection,
+                    "SELECT name FROM sqlite_master " +
+                        "WHERE tbl_name IN ('rx_session', 'mesh_packet', 'packet_reception')",
+                ),
             )
         }
     }
@@ -960,9 +966,49 @@ class MeshtasticDatabaseMigrationTest {
         const val MY_NODE_COLUMNS_TO_VERSION = 70
         const val SOFT_DEVICE_FROM_VERSION = 70
         const val SOFT_DEVICE_TO_VERSION = 71
-        const val PACKET_LOG_FROM_VERSION = 71
-        const val PACKET_LOG_TO_VERSION = 72
+        const val PRE_RELEASE_TO_VERSION = 71
         const val QUERY_PLAN_DETAIL_COLUMN = 3
+
+        /** What schema 72 had beyond 71, with a row in each table. Its exported schema is not kept. */
+        val PRE_RELEASE_SCHEMA =
+            listOf(
+                "CREATE TABLE IF NOT EXISTS `rx_session` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`started_at` INTEGER NOT NULL, `link` TEXT, `my_node_num` INTEGER NOT NULL, `firmware_version` " +
+                    "TEXT, `app_version` TEXT NOT NULL)",
+                "CREATE INDEX IF NOT EXISTS `index_rx_session_started_at` ON `rx_session` (`started_at`)",
+                "CREATE TABLE IF NOT EXISTS `mesh_packet` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`logged_at` INTEGER NOT NULL, `session_id` INTEGER, `outgoing` INTEGER NOT NULL, `from_num` " +
+                    "INTEGER NOT NULL, `to_num` INTEGER NOT NULL, `packet_id` INTEGER NOT NULL, `port_num` INTEGER, " +
+                    "`channel` INTEGER NOT NULL, `hop_start` INTEGER NOT NULL, `want_ack` INTEGER NOT NULL, " +
+                    "`want_response` INTEGER NOT NULL, `pki_encrypted` INTEGER NOT NULL, `priority` INTEGER NOT NULL," +
+                    " `request_id` INTEGER NOT NULL, `data` BLOB NOT NULL, FOREIGN KEY(`session_id`) REFERENCES " +
+                    "`rx_session`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+                "CREATE INDEX IF NOT EXISTS `index_mesh_packet_logged_at` ON `mesh_packet` (`logged_at`)",
+                "CREATE INDEX IF NOT EXISTS `index_mesh_packet_from_num_packet_id` ON `mesh_packet` (`from_num`, " +
+                    "`packet_id`)",
+                "CREATE INDEX IF NOT EXISTS `index_mesh_packet_session_id` ON `mesh_packet` (`session_id`)",
+                "CREATE TABLE IF NOT EXISTS `packet_reception` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`mesh_packet_id` INTEGER NOT NULL, `session_id` INTEGER NOT NULL, `sequence` INTEGER, " +
+                    "`received_at` INTEGER NOT NULL, `rx_time` INTEGER, `snr` REAL, `rssi` INTEGER, `hop_limit` " +
+                    "INTEGER NOT NULL, `relay_node` INTEGER NOT NULL, `next_hop` INTEGER NOT NULL, `transport` " +
+                    "INTEGER NOT NULL, `via_mqtt` INTEGER NOT NULL, `is_replay` INTEGER NOT NULL, FOREIGN " +
+                    "KEY(`mesh_packet_id`) REFERENCES `mesh_packet`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                    "FOREIGN KEY(`session_id`) REFERENCES `rx_session`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+                "CREATE INDEX IF NOT EXISTS `index_packet_reception_mesh_packet_id` ON `packet_reception` " +
+                    "(`mesh_packet_id`)",
+                "CREATE INDEX IF NOT EXISTS `index_packet_reception_session_id` ON `packet_reception` " +
+                    "(`session_id`)",
+                "CREATE INDEX IF NOT EXISTS `index_packet_reception_received_at` ON `packet_reception` " +
+                    "(`received_at`)",
+                "INSERT INTO rx_session (id, started_at, my_node_num, app_version) VALUES (1, 1000, 42, 'test')",
+                "INSERT INTO mesh_packet (id, logged_at, session_id, outgoing, from_num, to_num, packet_id, " +
+                    "channel, hop_start, want_ack, want_response, pki_encrypted, priority, request_id, data) VALUES " +
+                    "(1, 1000, 1, 0, 7, -1, 5, 0, 3, 0, 0, 0, 0, 0, x'')",
+                "INSERT INTO packet_reception (id, mesh_packet_id, session_id, received_at, hop_limit, " +
+                    "relay_node, next_hop, transport, via_mqtt, is_replay) VALUES (1, 1, 1, 1000, 3, 0, 0, 0, 0, 0)",
+                "UPDATE room_master_table SET identity_hash = 'f52d4ea24eb232a2c67b3c1c704e5096'",
+                "PRAGMA user_version = 72",
+            )
 
         /** Every hand-written migration, which a walk across 52→53, 63→64 or 67→68 must be given. */
         val MANUAL_MIGRATIONS =

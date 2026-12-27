@@ -44,8 +44,6 @@ import org.meshtastic.core.database.di.DatabaseDataStore
 import org.meshtastic.core.database.di.asDatabaseDataStore
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.MeshLog
-import org.meshtastic.core.repository.PacketCapture
-import org.meshtastic.core.repository.ReceiveSession
 import org.meshtastic.core.service.MeshLogCleanup
 import org.meshtastic.core.testing.prefs.FakeMeshLogPrefs
 import org.meshtastic.proto.Data
@@ -124,7 +122,7 @@ class ClearEveryRadioLogTest {
         val manager = FileManager(preferences.asDatabaseDataStore(), dispatchers, dir)
         listOf("radioA", "radioB", "radioC").forEach { address ->
             manager.switchActiveDatabase(address)
-            repositoryOf(manager).insertPacket(LOG, PacketCapture.Received(SESSION, sequence = 1, rxTime = null))
+            repositoryOf(manager).insert(LOG)
         }
         manager.close()
         radioFiles().forEach { file -> file.use { keep.forEach { insertRow(it) } } }
@@ -213,9 +211,8 @@ class ClearEveryRadioLogTest {
     }
 
     private companion object {
-        val logTables = listOf("log", "mesh_packet", "packet_reception", "rx_session")
+        val logTables = listOf("log")
         val keep = listOf("nodes", "packet")
-        val SESSION = ReceiveSession(1, null, 1, "2.8.0", "test")
         val LOG =
             MeshPacket.Builder()
                 .also { it.id = 5 }

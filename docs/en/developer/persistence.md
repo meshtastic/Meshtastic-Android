@@ -49,9 +49,6 @@ The primary structured data store:
 | `ContactSettings` | Per-conversation settings: mute, read position, filter bypass, unsent draft, pin, and a retired channel's label |
 | `ReactionEntity` | Emoji reactions on messages |
 | `MeshLog` | Raw mesh protocol logs; telemetry history and other per-node logs are read back from it by port. Packets are stored without a text copy, so the Debug Panel and the exports build theirs from the stored packet |
-| `MeshPacketEntity` | A packet, received or sent, stored once with its header fields and redacted payload |
-| `PacketReceptionEntity` | One hearing of a packet: signal, hops, relay, transport, and the node's own clock. A packet heard twice has two |
-| `RxSessionEntity` | One connection to a node: link type, own node, and firmware and app versions, never the node's address |
 | `MetadataEntity` | Device metadata (firmware version, hardware model) |
 | `ChannelSetEntity` | The connected node's channel set (channel names and LoRa config), one row per device |
 | `QuickChatAction` | User-configured quick-chat messages |
@@ -71,14 +68,6 @@ The primary structured data store:
 | `SignalSampleEntity` | One signal survey reading, deleted with its session |
 
 > ℹ️ **Note:** Waypoints are stored within the `Packet` entity (the `port_num` field distinguishes packet types), alongside a `channel` index recording which channel each packet used. Telemetry isn't a `Packet`: `MeshLogRepository.getTelemetryFrom` reads it from `MeshLog`. Channel *configuration* (names and LoRa settings) lives separately, in `ChannelSetEntity`.
-
-### Packet log tables
-
-`MeshPacketEntity`, `PacketReceptionEntity`, and `RxSessionEntity` are written in the same transaction as the packet's `MeshLog` row. No screen reads them yet, so `MeshLog` is still the source for every log and chart.
-
-- A packet with the same sender, ID, port, and payload as a stored one adds a reception, not a second packet.
-- Turning logging off, retention, and deleting an entry or a node's logs remove the same data from these tables as from `MeshLog`. A packet stays until its last reception is gone.
-- If these tables refuse a packet, its `MeshLog` row is still stored.
 
 Each radio's database holds its own log. `MeshLogCleanup` runs hourly on the open one: it applies retention, or clears the log when logging is off. Turning logging off and Clear Logs also clear the closed databases, opening them one at a time without selecting them. When logging is turned off, a clear that did not reach every database is stored as unfinished, and `MeshLogCleanup` repeats it until it does.
 
