@@ -19,7 +19,7 @@ Keep the last 5–8 entries and archive older ones by removing them.
 
 **December 2026** — [Debug Logs](user/debug-logs) — With the packet log turned off, packets another radio stored earlier are deleted once you use that radio again.
 
-**December 2026** — [Node Metrics](user/node-metrics) — Charts leave a gap where a node went quiet and shade severity bands, gas resistance is in kΩ, and every metrics screen exports all the readings it charts.
+**December 2026** — [Node Metrics](user/node-metrics) — Charts leave a gap where a node went quiet and shade severity bands, gas resistance is in kΩ, every metrics screen exports all the readings it charts, and telemetry charts go back 10,000 readings instead of 5,000.
 
 **December 2026** — [Map & Waypoints](user/map-and-waypoints#3d-map-on-android-xr) — On an Android XR headset, tap a node on the terrain table for its card, set the table on a desk, and dock the map, a conversation or a node beside the app.
 

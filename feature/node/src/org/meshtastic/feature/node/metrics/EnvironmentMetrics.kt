@@ -129,6 +129,7 @@ fun EnvironmentMetricsScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Un
                 selectedTimeFrame = timeFrame,
                 availableTimeFrames = availableTimeFrames,
                 onTimeFrameSelected = viewModel::setTimeFrame,
+                isTelemetryCut = state.isTelemetryCut,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         },

@@ -19,6 +19,7 @@ package org.meshtastic.core.data.repository
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import androidx.sqlite.SQLiteException
+import app.cash.turbine.test
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -52,6 +53,7 @@ import org.meshtastic.core.model.util.TELEMETRY_CHANNEL_COUNT
 import org.meshtastic.core.model.util.TimeConstants
 import org.meshtastic.core.model.util.adcVoltage
 import org.meshtastic.core.model.util.oneWireTemperature
+import org.meshtastic.core.repository.MeshLogRepository.Companion.DEFAULT_MAX_LOGS
 import org.meshtastic.core.repository.MeshLogRetention
 import org.meshtastic.core.repository.PacketCapture
 import org.meshtastic.core.repository.ReceiveSession
@@ -246,6 +248,50 @@ abstract class CommonMeshLogRepositoryTest {
         repository.deleteTelemetryLog(localNodeNum, shown)
 
         assertEquals(listOf("newer"), repository.getAllLogs().first().map { it.uuid })
+    }
+
+    @Test
+    fun `a telemetry history longer than the default limit can be read and deleted to its oldest reading`() =
+        runTest(testDispatcher) {
+            val count = DEFAULT_MAX_LOGS + 1
+            val logs = (1..count).map { hostLog("log-$it", 7, uptime = it, secondsAgo = it) }
+            dbProvider.currentDb.value.meshLogDao().insertAll(logs.map { it.asEntity() })
+
+            val all = repository.getTelemetryFrom(7, maxItem = 2 * count).first { it.size == count }
+            assertEquals((1..count).toList(), all.map { it.host_metrics?.uptime_seconds })
+
+            repository.deleteTelemetryLog(7, all.last())
+            assertEquals(count - 1, repository.getAllLogs(2 * count).first().size)
+        }
+
+    /** An open history adds new rows to what it holds, and has to notice when that is not all that changed. */
+    @Test
+    fun `an open telemetry history matches a fresh read after every kind of change`() = runTest(testDispatcher) {
+        fun log(id: Int, secondsAgo: Int) = hostLog("log-$id", 7, uptime = id, secondsAgo = secondsAgo)
+        (1..4).forEach { repository.insert(log(it, secondsAgo = 100 - it)) }
+        suspend fun fresh() = repository.getTelemetryFrom(7, maxItem = 5).first()
+        val changes: List<suspend () -> Unit> =
+            listOf(
+                { repository.insert(log(7, secondsAgo = 200)) },
+                { repository.insert(log(5, secondsAgo = 50)) },
+                { repository.insert(log(6, secondsAgo = 50)) },
+                { repository.deleteLog("log-6") },
+                { repository.deleteLog("log-3") },
+                { repository.insert(log(8, secondsAgo = 10)) },
+                { repository.deleteLogs(7, PortNum.TELEMETRY_APP.value) },
+                { repository.insert(log(9, secondsAgo = 5)) },
+            )
+
+        repository.getTelemetryFrom(7, maxItem = 5).test {
+            assertEquals(fresh(), awaitItem())
+            changes.forEachIndexed { index, change ->
+                val before = fresh()
+                change()
+                val after = fresh()
+                if (after != before) assertEquals(after, awaitItem(), "after change $index")
+            }
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     @Test

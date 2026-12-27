@@ -234,7 +234,7 @@ class TelemetryWidgetStateTest {
             }
         val logs =
             object : MeshLogRepository by FakeMeshLogRepository() {
-                override fun getTelemetryFrom(nodeNum: Int): Flow<List<Telemetry>> = flowOf(history)
+                override fun getTelemetryFrom(nodeNum: Int, maxItem: Int): Flow<List<Telemetry>> = flowOf(history)
             }
         val dataSource =
             TelemetryWidgetDataSource(

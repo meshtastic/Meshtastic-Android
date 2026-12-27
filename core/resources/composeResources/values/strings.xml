@@ -2500,6 +2500,7 @@
     <string name="tak_server_v1_fallback_notice">Connected node firmware doesn't support full TAK integration — only location and chat messages will bridge to ATAK. Markers and other event types need firmware 2.8.0 or newer.</string>
     <string name="telemetry">Telemetry</string>
     <string name="telemetry_config">Telemetry Config</string>
+    <string name="telemetry_history_cut">Showing the newest %1$d readings. The packet log can hold older ones.</string>
     <string name="temperature">Temp</string>
     <string name="theme">Theme</string>
     <string name="theme_dark">Dark</string>
