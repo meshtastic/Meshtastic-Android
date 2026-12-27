@@ -22,6 +22,7 @@ import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.connect_radio_for_remote_admin
 import org.meshtastic.core.resources.message_routing_error_admin_public_key_unauthorized_detail
 import org.meshtastic.core.resources.node_request_send_failed
+import org.meshtastic.core.resources.not_connected
 import org.meshtastic.core.resources.remote_admin_unreachable
 import org.meshtastic.core.ui.util.SnackbarManager
 
@@ -48,10 +49,10 @@ internal val resolveNodeRequestFailureUiText: suspend (UiText) -> String = { tex
         is UiText.DynamicString -> text.value
 
         is UiText.Resource ->
-            if (text.res == Res.string.node_request_send_failed) {
-                NODE_REQUEST_SEND_FAILED_TEXT
-            } else {
-                error("Unexpected UiText resource in test: ${text.res}")
+            when (text.res) {
+                Res.string.node_request_send_failed -> NODE_REQUEST_SEND_FAILED_TEXT
+                Res.string.not_connected -> "Not connected"
+                else -> error("Unexpected UiText resource in test: ${text.res}")
             }
     }
 }

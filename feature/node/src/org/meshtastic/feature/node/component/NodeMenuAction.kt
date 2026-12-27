@@ -44,6 +44,8 @@ sealed class NodeMenuAction {
 
     data class Share(val node: Node) : NodeMenuAction()
 
+    data class VerifyKey(val node: Node) : NodeMenuAction()
+
     data class Reboot(val node: Node) : NodeMenuAction()
 
     data class Shutdown(val node: Node) : NodeMenuAction()

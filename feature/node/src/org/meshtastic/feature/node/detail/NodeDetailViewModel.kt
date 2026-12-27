@@ -206,6 +206,8 @@ class NodeDetailViewModel(
 
             is NodeMenuAction.Favorite -> nodeManagementActions.requestFavoriteNode(viewModelScope, action.node)
 
+            is NodeMenuAction.VerifyKey -> nodeManagementActions.requestVerifyKey(viewModelScope, action.node)
+
             is NodeMenuAction.RequestUserInfo ->
                 safeLaunch(tag = "requestUserInfo") {
                     nodeRequestActions.requestUserInfo(action.node.num, action.node.effectiveLongName)

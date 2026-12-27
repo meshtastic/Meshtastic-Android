@@ -23,6 +23,7 @@ import okio.ByteString
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.repository.ActiveConversationTracker
 import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
 import org.meshtastic.core.repository.Notification
 import org.meshtastic.core.repository.RadioSessionContext
@@ -30,13 +31,17 @@ import org.meshtastic.core.testing.mqtt.FakeMqttManager
 import org.meshtastic.core.testing.node.FakeNodeRepository
 import org.meshtastic.core.testing.platform.FakeMeshNotificationManager
 import org.meshtastic.core.testing.platform.FakeMeshNotificationManager.ClientPost
+import org.meshtastic.core.testing.radio.FakeKeyVerifier
 import org.meshtastic.core.testing.radio.FakeRadioInterfaceService
 import org.meshtastic.core.testing.radio.FakeServiceRepository
+import org.meshtastic.core.testing.radio.keyVerificationControllerFor
 import org.meshtastic.proto.ClientNotification
 import org.meshtastic.proto.DuplicatedPublicKey
-import org.meshtastic.proto.KeyVerificationNumberRequest
+import org.meshtastic.proto.KeyVerificationNumberInform
 import org.meshtastic.proto.LogRecord
 import org.meshtastic.proto.User
+import org.meshtastic.sdk.KeyVerificationPeer
+import org.meshtastic.sdk.KeyVerificationState
 import org.meshtastic.sdk.MeshEvent
 import org.meshtastic.sdk.NodeId
 import kotlin.test.Test
@@ -47,7 +52,12 @@ import kotlin.test.assertTrue
 
 class RadioSessionEventHandlerTest {
 
-    private class Harness(scope: CoroutineScope) {
+    private class Harness(
+        scope: CoroutineScope,
+        answersRequests: Boolean = true,
+        val verifier: FakeKeyVerifier = FakeKeyVerifier(),
+    ) {
+        val foreground = ActiveConversationTracker()
         val radio =
             FakeRadioInterfaceService(scope).apply {
                 setDeviceAddress("tcp:events")
@@ -66,6 +76,8 @@ class RadioSessionEventHandlerTest {
                 serviceNotifications = notifications,
                 firmwareUpdateStatusRepository = firmwareUpdates,
                 radioInterfaceService = radio,
+                keyVerification = keyVerificationControllerFor(verifier, answersRequests),
+                foreground = foreground,
                 scope = scope.asServiceScope(),
             )
                 .apply { titleResolver = { resource -> resource.key } }
@@ -137,21 +149,81 @@ class RadioSessionEventHandlerTest {
         assertEquals(notification, harness.serviceRepository.clientNotification.value)
     }
 
-    @Test
-    fun `a key verification request posts under its own title as information`() = runTest {
-        val harness = Harness(backgroundScope)
-        val request =
-            ClientNotification.Builder()
-                .also { it.key_verification_number_request = KeyVerificationNumberRequest.Builder().build() }
-                .build()
+    private fun numberPrompt() = ClientNotification.Builder()
+        .also {
+            it.message = "Incoming Key Verification.\nSecurity Number\n017 387"
+            it.key_verification_number_inform =
+                KeyVerificationNumberInform.Builder().also { n -> n.security_number = 17_387 }.build()
+        }
+        .build()
 
-        harness.handler.handle(MeshEvent.Notification(request), harness.session)
+    private val showingNumber = KeyVerificationState.ShowNumber(KeyVerificationPeer(null, "Peer"), 17_387, nonce = 1)
+
+    @Test
+    fun `a key verification step stays out of the generic modal and leaves the tray when it is over`() = runTest {
+        val harness = Harness(backgroundScope)
+        harness.verifier.state.value = showingNumber
+
+        harness.handler.handle(MeshEvent.Notification(numberPrompt()), harness.session)
         runCurrent()
 
-        assertTrue(
-            ClientPost(request, "key_verification_request_title", Notification.Type.Info) in
-                harness.notifications.clientPosts,
-        )
+        assertNull(harness.serviceRepository.clientNotification.value)
+        val post = harness.notifications.clientPosts.single()
+        assertEquals("key_verification_notice_request", post.notification.message, "the number is not in the tray")
+        assertEquals(emptyList(), harness.notifications.clearedClientNotifications)
+
+        harness.verifier.state.value = KeyVerificationState.Idle
+        runCurrent()
+        assertEquals(listOf(post.notification), harness.notifications.clearedClientNotifications)
+    }
+
+    @Test
+    fun `a key verification step posts nothing while the app is on screen`() = runTest {
+        val harness = Harness(backgroundScope)
+        harness.foreground.setAppForeground(true)
+        harness.verifier.state.value = showingNumber
+
+        harness.handler.handle(MeshEvent.Notification(numberPrompt()), harness.session)
+        runCurrent()
+
+        assertEquals(emptyList(), harness.notifications.clientPosts)
+    }
+
+    // v2.8.3 puts the code only in the message text.
+    @Test
+    fun `firmware that cannot use the sheet keeps the generic modal`() = runTest {
+        val harness = Harness(backgroundScope, verifier = FakeKeyVerifier(isSupported = false))
+
+        harness.handler.handle(MeshEvent.Notification(numberPrompt()), harness.session)
+        runCurrent()
+
+        assertEquals(numberPrompt(), harness.serviceRepository.clientNotification.value)
+    }
+
+    // The radio also sends it when its own screen started the verification, and then no sheet is open to say so.
+    @Test
+    fun `a licensed notice without a verification in the app keeps the generic modal`() = runTest {
+        val harness = Harness(backgroundScope)
+        val notice =
+            ClientNotification.Builder()
+                .also { it.type = ClientNotification.NotificationType.KEY_VERIFICATION_LICENSED_UNAVAILABLE }
+                .build()
+
+        harness.handler.handle(MeshEvent.Notification(notice), harness.session)
+        runCurrent()
+
+        assertEquals(notice, harness.serviceRepository.clientNotification.value)
+    }
+
+    @Test
+    fun `a request the app does not answer keeps the generic modal`() = runTest {
+        val harness = Harness(backgroundScope, answersRequests = false)
+
+        harness.handler.handle(MeshEvent.Notification(numberPrompt()), harness.session)
+        runCurrent()
+
+        assertEquals(numberPrompt(), harness.serviceRepository.clientNotification.value)
+        assertEquals("key_verification_title", harness.notifications.clientPosts.single().title)
     }
 
     @Test

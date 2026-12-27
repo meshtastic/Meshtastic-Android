@@ -88,6 +88,12 @@ data class Capabilities(val firmwareVersion: String?, internal val forceEnableAl
      */
     val supportsRemoteShell = atLeast(V2_8_2)
 
+    /**
+     * Support for comparing keys with another node from the app (KEY_VERIFICATION_APP). Firmware v2.8.4 is the first
+     * whose radio tells the side that starts which code to compare (meshtastic/firmware#12725).
+     */
+    val supportsKeyVerification = atLeast(V2_8_4)
+
     /** Support for the Status Message module, from the `since_firmware` its `ModuleConfig` field declares. */
     val supportsStatusMessage = offers(ModuleConfig.statusmessage)
 
@@ -194,6 +200,7 @@ data class Capabilities(val firmwareVersion: String?, internal val forceEnableAl
         private val V2_8_0 = DeviceVersion("2.8.0")
         private val V2_8_1 = DeviceVersion("2.8.1")
         private val V2_8_2 = DeviceVersion("2.8.2")
+        private val V2_8_4 = DeviceVersion("2.8.4")
         private val UNRELEASED = DeviceVersion("9.9.9")
 
         private const val LONG_NAME_BYTES = 24 // firmware MAX_LONG_NAME_BYTES

@@ -44,9 +44,11 @@ import org.meshtastic.core.resources.actions
 import org.meshtastic.core.resources.direct_message
 import org.meshtastic.core.resources.favorite
 import org.meshtastic.core.resources.ignore
+import org.meshtastic.core.resources.key_verification_action
 import org.meshtastic.core.resources.live_update_track_in
 import org.meshtastic.core.resources.mute_notifications
 import org.meshtastic.core.resources.remove
+import org.meshtastic.core.resources.security_verified_contact
 import org.meshtastic.core.resources.share_contact
 import org.meshtastic.core.ui.component.ListItem
 import org.meshtastic.core.ui.component.SwitchListItem
@@ -57,6 +59,7 @@ import org.meshtastic.core.ui.icon.Message
 import org.meshtastic.core.ui.icon.NotFavorite
 import org.meshtastic.core.ui.icon.Notifications
 import org.meshtastic.core.ui.icon.QrCode2
+import org.meshtastic.core.ui.icon.ShieldCheck
 import org.meshtastic.core.ui.icon.VolumeMute
 import org.meshtastic.core.ui.icon.VolumeOff
 import org.meshtastic.core.ui.icon.VolumeUp
@@ -96,6 +99,7 @@ fun DeviceActions(
                 ManagementActions(
                     node = node,
                     canMute = canMuteFrom(ourNode),
+                    canVerifyKey = canVerifyKeyFrom(ourNode, node),
                     trackedInLiveUpdate = trackedInLiveUpdate,
                     onAction = onAction,
                 )
@@ -181,6 +185,7 @@ private fun PrimaryActionsRow(
 private fun ManagementActions(
     node: Node,
     canMute: Boolean,
+    canVerifyKey: Boolean,
     trackedInLiveUpdate: Boolean?,
     onAction: (NodeDetailAction) -> Unit,
 ) {
@@ -192,6 +197,16 @@ private fun ManagementActions(
                 leadingIcon = MeshtasticIcons.Notifications,
                 checked = trackedInLiveUpdate,
                 onClick = { onAction(NodeDetailAction.TrackInLiveUpdate(node.num, track = !trackedInLiveUpdate)) },
+            )
+        }
+
+        if (canVerifyKey) {
+            ListItem(
+                text = stringResource(Res.string.key_verification_action),
+                supportingText =
+                if (node.manuallyVerified) stringResource(Res.string.security_verified_contact) else null,
+                leadingIcon = MeshtasticIcons.ShieldCheck,
+                onClick = { onAction(NodeDetailAction.HandleNodeMenuAction(NodeMenuAction.VerifyKey(node))) },
             )
         }
 
@@ -231,3 +246,7 @@ private fun ManagementActions(
         )
     }
 }
+
+/** The connected radio runs the verification, and a licensed radio on either side has no key to compare. */
+internal fun canVerifyKeyFrom(ourNode: Node?, node: Node): Boolean =
+    ourNode?.capabilities?.supportsKeyVerification == true && !ourNode.isLicensedLocal && !node.user.is_licensed

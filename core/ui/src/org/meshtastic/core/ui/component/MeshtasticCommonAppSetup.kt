@@ -47,5 +47,6 @@ fun MeshtasticCommonAppSetup(
     )
     AlertHost(alertManager = uiViewModel.alertManager)
     TransparentModeNoticeHost(suppressed = isFirmwareUpdateOpen)
+    KeyVerificationHost(suppressed = isFirmwareUpdateOpen)
     TracerouteAlertHandler(uiViewModel = uiViewModel, onNavigateToMap = onNavigateToTracerouteMap)
 }

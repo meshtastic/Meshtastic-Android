@@ -20,12 +20,17 @@ import co.touchlab.kermit.Logger
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import okio.ByteString
 import org.jetbrains.compose.resources.StringResource
 import org.meshtastic.core.common.di.ServiceScope
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.util.isOtaStatusNotification
+import org.meshtastic.core.repository.ActiveConversationTracker
 import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
+import org.meshtastic.core.repository.KeyVerificationController
 import org.meshtastic.core.repository.MeshNotificationManager
 import org.meshtastic.core.repository.MqttManager
 import org.meshtastic.core.repository.NodeManager
@@ -33,16 +38,21 @@ import org.meshtastic.core.repository.Notification
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.ServiceStateWriter
+import org.meshtastic.core.repository.isOver
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.client_notification
 import org.meshtastic.core.resources.duplicated_public_key_title
 import org.meshtastic.core.resources.getStringSuspend
 import org.meshtastic.core.resources.key_verification_final_title
+import org.meshtastic.core.resources.key_verification_notice_compare
+import org.meshtastic.core.resources.key_verification_notice_number
+import org.meshtastic.core.resources.key_verification_notice_request
 import org.meshtastic.core.resources.key_verification_request_title
 import org.meshtastic.core.resources.key_verification_title
 import org.meshtastic.core.resources.low_entropy_key_title
 import org.meshtastic.proto.ClientNotification
 import org.meshtastic.sdk.MeshEvent
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Applies the [MeshEvent]s an SDK session delivers after Ready. Callers run it on the session collector only while the
@@ -57,6 +67,8 @@ class RadioSessionEventHandler(
     private val serviceNotifications: MeshNotificationManager,
     private val firmwareUpdateStatusRepository: FirmwareUpdateStatusRepository,
     private val radioInterfaceService: RadioInterfaceService,
+    private val keyVerification: KeyVerificationController,
+    private val foreground: ActiveConversationTracker,
     private val scope: ServiceScope,
 ) {
     fun handle(event: MeshEvent, session: RadioSessionContext) {
@@ -88,6 +100,11 @@ class RadioSessionEventHandler(
     private fun ByteString.isUsableKey(): Boolean = size == Node.PUBLIC_KEY_SIZE && this != Node.ERROR_BYTE_STRING
 
     private fun handleClientNotification(cn: ClientNotification, session: RadioSessionContext) {
+        if (keyVerification.presents(cn)) {
+            // Outside the session's own work, which may not wait this long; the verification ends with the connection.
+            scope.launch { announceKeyVerification(cn) }
+            return
+        }
         if (!serviceNotifications.suppressClientNotificationModal(cn)) serviceStateWriter.setClientNotification(cn)
         radioInterfaceService.launchSessionWork(
             scope = scope,
@@ -95,6 +112,29 @@ class RadioSessionEventHandler(
             onRejected = { Logger.d { "Skipping client alert from stale radio session" } },
         ) {
             dispatchClientNotification(cn)
+        }
+    }
+
+    /**
+     * Posts a step of a key verification to the tray while the app is out of sight, and takes it down once the
+     * verification moves on or ends. The firmware's own text is left out: it carries the security number.
+     */
+    private suspend fun announceKeyVerification(cn: ClientNotification) {
+        if (foreground.appForeground.value) return
+        val step = withTimeoutOrNull(VERIFICATION_START_WAIT) { keyVerification.state.first { !it.isOver } } ?: return
+        val text =
+            when {
+                cn.key_verification_number_inform != null -> Res.string.key_verification_notice_request
+                cn.key_verification_number_request != null -> Res.string.key_verification_notice_number
+                else -> Res.string.key_verification_notice_compare
+            }
+        val post = cn.newBuilder().also { it.message = titleResolver(text) }.build()
+        val title = titleResolver(Res.string.key_verification_title)
+        try {
+            serviceNotifications.showClientNotification(post, title, Notification.Type.Info)
+            keyVerification.state.first { it::class != step::class }
+        } finally {
+            serviceNotifications.clearClientNotification(post)
         }
     }
 
@@ -123,5 +163,10 @@ class RadioSessionEventHandler(
             }
         val title = titleResolver(resource)
         serviceNotifications.showClientNotification(cn, title, type)
+    }
+
+    private companion object {
+        /** The SDK reports the prompt a moment before its own state follows it. */
+        val VERIFICATION_START_WAIT = 5.seconds
     }
 }
