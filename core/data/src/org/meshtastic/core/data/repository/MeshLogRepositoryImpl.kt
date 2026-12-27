@@ -319,7 +319,7 @@ open class MeshLogRepositoryImpl(
                     val deleted = db.meshLogDao().deleteOlderThan(cutoffTime, RETENTION_DELETE_BATCH_SIZE)
                     yield()
                 } while (deleted == RETENTION_DELETE_BATCH_SIZE)
-                db.meshLogDao().deleteUnusedSessionsOlderThan(cutoffTime)
+                db.meshLogDao().deleteUnusedSessions()
             },
         )
     }
@@ -461,7 +461,7 @@ open class MeshLogRepositoryImpl(
             val deleted =
                 dbManager.withDb { db ->
                     db.meshLogDao().deleteOlderThan(cutoffTime, RETENTION_DELETE_BATCH_SIZE).also {
-                        if (it < RETENTION_DELETE_BATCH_SIZE) db.meshLogDao().deleteUnusedSessionsOlderThan(cutoffTime)
+                        if (it < RETENTION_DELETE_BATCH_SIZE) db.meshLogDao().deleteUnusedSessions()
                     }
                 } ?: 0
             yield()

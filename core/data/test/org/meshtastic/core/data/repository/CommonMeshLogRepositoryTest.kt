@@ -634,7 +634,7 @@ abstract class CommonMeshLogRepositoryTest {
     }
 
     @Test
-    fun `retention drops the sessions no log is left of and the newest too`() = runTest(testDispatcher) {
+    fun `retention drops every session no log is left of whenever it started`() = runTest(testDispatcher) {
         val now = realNowMillis
         fun daysAgo(days: Double) = now - (days * 1.days.inWholeMilliseconds).toLong()
         val ended = connection(daysAgo(10.0))
@@ -646,6 +646,8 @@ abstract class CommonMeshLogRepositoryTest {
         repository.insert(retentionLog("early", daysAgo(8.5)).copy(session = overlapping))
         repository.insert(retentionLog("live", daysAgo(7.5)).copy(session = live))
         repository.insert(retentionLog("late", daysAgo(1.0)).copy(session = overlapping))
+        // The phone clock moved back after this one connected.
+        repository.insert(retentionLog("clock", daysAgo(8.0)).copy(session = connection(daysAgo(2.0))))
 
         repository.deleteLogsOlderThan(7)
 

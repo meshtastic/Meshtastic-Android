@@ -199,25 +199,9 @@ interface MeshLogDao {
     @Query("SELECT * FROM rx_session ORDER BY id")
     suspend fun getSessions(): List<RxSessionEntity>
 
-    /**
-     * Deletes the sessions started before [cutoff] that no log names. `log` has no index on its session, so this reads
-     * the whole table once, unless no session is older than [cutoff].
-     */
-    @Transaction
-    suspend fun deleteUnusedSessionsOlderThan(cutoff: Long) {
-        if (hasSessionOlderThan(cutoff)) deleteSessionsNoLogNames(cutoff)
-    }
-
-    @Query("SELECT EXISTS(SELECT 1 FROM rx_session WHERE started_at < :cutoff)")
-    suspend fun hasSessionOlderThan(cutoff: Long): Boolean
-
-    @Query(
-        """
-        DELETE FROM rx_session WHERE started_at < :cutoff
-            AND id NOT IN (SELECT session_id FROM log WHERE session_id IS NOT NULL)
-        """,
-    )
-    suspend fun deleteSessionsNoLogNames(cutoff: Long)
+    /** Deletes the sessions no log names. `log` has no index on its session, so this reads the whole table once. */
+    @Query("DELETE FROM rx_session WHERE id NOT IN (SELECT session_id FROM log WHERE session_id IS NOT NULL)")
+    suspend fun deleteUnusedSessions()
 
     @Query("DELETE FROM log WHERE uuid IN (:uuids)")
     suspend fun deleteLogsByUuid(uuids: List<String>)
