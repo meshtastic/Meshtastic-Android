@@ -19,6 +19,7 @@ package org.meshtastic.core.database
 import androidx.room3.Room
 import androidx.room3.testing.MigrationTestHelper
 import androidx.room3.useWriterConnection
+import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import okio.FileSystem
@@ -179,20 +180,31 @@ class DatabaseBackupJvmTest {
     }
 
     @Test
-    fun `a backup from every accepted older schema keeps its log when the app opens it`() = runRealTimeTest {
+    fun `a backup from every accepted older schema keeps its log and nodes when the app opens it`() = runRealTimeTest {
         val live = dir / "live.db"
-        val older = DatabaseBackup.OLDEST_MIGRATED_SCHEMA_VERSION until DatabaseBackup.SCHEMA_VERSION
+        val older = DatabaseBackup.OLDEST_BACKUP_SCHEMA_VERSION until DatabaseBackup.SCHEMA_VERSION
         val kept = older.filter { version ->
             val staged = DatabaseBackup.stagedPath(live)
             createDatabaseAt(version, staged).use {
-                it.execSQL("INSERT INTO log (uuid, type, received_date, message) VALUES ('kept', 'Packet', 1, '')")
+                it.execSQL("INSERT INTO log (uuid, type, received_date, message) VALUES ('$version', 'Packet', 1, '')")
+                it.insertNode(num = version)
             }
             applyStagedRestore("live", live, fileSystem)
             createRealDatabase(live)
-            countRows(live, "log") == 1L
+            // Each version's own rows: a refused backup leaves those of the one before it.
+            countRows(live, "log WHERE uuid = '$version'") == 1L && countRows(live, "nodes WHERE num = $version") == 1L
         }
 
         assertEquals(older.toList(), kept)
+    }
+
+    /** Fills every column that must have a value, since those differ between versions. */
+    private fun SQLiteConnection.insertNode(num: Int) {
+        val values =
+            prepare("SELECT name, type FROM pragma_table_info('nodes') WHERE `notnull` AND name != 'num'").use {
+                buildMap { while (it.step()) put(it.getText(0), if (it.getText(1) == "BLOB") "x''" else "0") }
+            }
+        execSQL("INSERT INTO nodes (num, ${values.keys.joinToString()}) VALUES ($num, ${values.values.joinToString()})")
     }
 
     private suspend fun createDatabaseAt(version: Int, file: Path) = MigrationTestHelper(
