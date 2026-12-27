@@ -17,7 +17,7 @@
 package org.meshtastic.feature.settings.debugging
 
 /**
- * The app's own logs: Android logcat (filtered to this process) on Android, an in-memory Kermit buffer on desktop.
- * Empty on platforms with no log capture (currently iOS).
+ * The app's own logs: Android logcat (filtered to this process) on Android, an in-memory Kermit buffer on desktop. A
+ * plain capture with no entries on platforms with no log capture (currently iOS).
  */
-expect fun captureAppLogcat(): String
+internal expect fun captureAppLogcat(): LogcatCapture
