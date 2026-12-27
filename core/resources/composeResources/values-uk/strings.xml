@@ -440,7 +440,6 @@
     <string name="debug">Debug</string>
     <string name="debug_active_filters">Активні фільтри</string>
     <string name="debug_clear">Очистити журнал</string>
-    <string name="debug_clear_logs_confirm">Це видалить усі пакети логів та записи бази даних із вашого пристрою. Це повне скидання, воно є незворотним.</string>
     <string name="debug_decoded_payload">Розшифровані дані:</string>
     <string name="debug_default_search">Пошук в журналах…</string>
     <string name="debug_export_failed">Не вдалося записати файл журналу: %1$s</string>
@@ -460,8 +459,6 @@
     <string name="debug_search_clear">Очистити пошук</string>
     <string name="debug_search_next">Наступний збіг</string>
     <string name="debug_search_prev">Попередій збіг</string>
-    <string name="debug_store_logs_summary">Вимкнути запис логів мережі на диск</string>
-    <string name="debug_store_logs_title">Сховище для логування</string>
     <string name="debug_tab_app_logs">Журнали програми</string>
     <string name="debug_tab_mirror">Дзеркало</string>
     <string name="debug_tab_packets">Пакетів</string>
@@ -1311,7 +1308,6 @@
         <item quantity="many">%1$d дні</item>
         <item quantity="other">%1$d днів</item>
     </plurals>
-    <string name="log_retention_days_summary">Оберіть термін зберігання логів. Виберіть «Ніколи», щоб зберігати всі записи.</string>
     <plurals name="log_retention_hours">
         <item quantity="one">%1$d година</item>
         <item quantity="few">%1$d години</item>
@@ -1319,6 +1315,7 @@
         <item quantity="other">%1$d годин</item>
     </plurals>
     <string name="log_retention_never">Ніколи не видаляти журнали</string>
+    <string name="log_retention_off">Вимкнено</string>
     <string name="logs">Журнали подій</string>
     <string name="long_name">Довга назва</string>
     <string name="longitude">Довгота</string>

@@ -302,7 +302,6 @@
     <string name="debug">Silumine</string>
     <string name="debug_active_filters">Aktiivsed filtrid</string>
     <string name="debug_clear">Puhasta logid</string>
-    <string name="debug_clear_logs_confirm">See eemaldab seadmest kõik logipaketid ja andmebaasikirjed – see on täielik lähtestamine ja see on püsiv.</string>
     <string name="debug_decoded_payload">Dekodeeritud sõnumi maht:</string>
     <string name="debug_default_search">Otsi logist…</string>
     <string name="debug_export_failed">Ebaõnnestus kirjutada logi faili: %1$s</string>
@@ -321,8 +320,6 @@
     <string name="debug_search_clear">Puhasta otsing</string>
     <string name="debug_search_next">Järgmine</string>
     <string name="debug_search_prev">Eelmine</string>
-    <string name="debug_store_logs_summary">Keela võrgusõlme logide kettale kirjutamise vahele jätmine</string>
-    <string name="debug_store_logs_title">Salvesta võrgusõlme logiid</string>
     <string name="debug_tab_app_logs">Rakenduse logi</string>
     <string name="debug_tab_packets">Paketid</string>
     <!-- DEEP -->
@@ -870,12 +867,12 @@
         <item quantity="one">%1$d päev</item>
         <item quantity="other">%1$d päeva</item>
     </plurals>
-    <string name="log_retention_days_summary">Vali, kaua logisid säilitada. Logide säilitamiseks vali „Mitte kunagi”.</string>
     <plurals name="log_retention_hours">
         <item quantity="one">%1$d tund</item>
         <item quantity="other">%1$d tundi</item>
     </plurals>
     <string name="log_retention_never">Ära kunagi kustuta logisid</string>
+    <string name="log_retention_off">Väljas</string>
     <string name="logs">Logi kirjet</string>
     <string name="long_name">Täis nimi</string>
     <string name="longitude">Pikkuskraad</string>

@@ -35,8 +35,10 @@ The **Packets** tab lists each logged packet; tap one to expand it, including it
 
 - **Search** — type in **Search in logs…** to highlight matches, and step between them with the arrows.
 - **Filters** — add your own text filters, or pick from **Preset Filters**: your own node ID, the broadcast address `!ffffffff`, `decoded`, today's date, and each port name. The match toggle switches between matching any filter and matching all of them.
-- **Settings** — the gear icon shows **Store mesh logs**, which turns writing packets to the log on or off, and **MeshLog retention period**, from one hour to a year, or **Never delete logs**.
+- **Settings** — the gear icon shows **MeshLog retention period**: from one hour to a year, **Never delete logs**, or **Off**, which deletes the stored packets of every radio, after you confirm, and saves no new ones. Choosing a period again turns the log back on. Node charts, position tracks and traceroutes are built from this log.
 - **Clear Logs** — the delete icon removes every stored packet, after you confirm.
+
+In the Android and desktop apps, each radio has its own packet log. **Off** clears them all. A shorter period applies to the radio you are using at once, and to another radio's log within about an hour of switching to it.
 
 ## Sovelluslokitietojen tarkastelu
 

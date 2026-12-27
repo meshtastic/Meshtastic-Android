@@ -208,7 +208,6 @@
     <string name="debug">Felsökning</string>
     <string name="debug_active_filters">Aktiva filter</string>
     <string name="debug_clear">Töm loggar</string>
-    <string name="debug_clear_logs_confirm">Detta kommer att ta bort alla loggpaket och databasposter från din enhet - Det är en fullständig återställning och är permanent.</string>
     <string name="debug_decoded_payload">Avkodad nyttolast:</string>
     <string name="debug_default_search">Sök i loggar…</string>
     <string name="debug_export_failed">Det gick inte att skriva loggfil: %1$s</string>
@@ -226,8 +225,6 @@
     <string name="debug_search_clear">Rensa sökning</string>
     <string name="debug_search_next">Nästa träff</string>
     <string name="debug_search_prev">Föregående träff</string>
-    <string name="debug_store_logs_summary">Inaktivera för att inte spara nätloggar till disk</string>
-    <string name="debug_store_logs_title">Spara meshnätsloggar</string>
     <string name="debug_tab_app_logs">Applikationsloggar</string>
     <string name="debug_tab_packets">Paket</string>
     <!-- DEEP -->
@@ -566,6 +563,7 @@
         <item quantity="other">%1$d timmar</item>
     </plurals>
     <string name="log_retention_never">Radera aldrig loggar</string>
+    <string name="log_retention_off">Av</string>
     <string name="logs">Loggar</string>
     <string name="long_name">Långt namn</string>
     <string name="longitude">Longitud</string>

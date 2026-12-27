@@ -146,7 +146,6 @@
     <string name="debug">Debug</string>
     <string name="debug_active_filters">Aktív szűrők</string>
     <string name="debug_clear">Naplók törlése</string>
-    <string name="debug_clear_logs_confirm">Ez eltávolítja az összes naplócsomagot és adatbázis-bejegyzést az eszközről – teljes visszaállítás, amely végleges.</string>
     <string name="debug_decoded_payload">Dekódolt adat:</string>
     <string name="debug_default_search">Keresés a naplókban…</string>
     <string name="debug_export_failed">Nem sikerült a naplófájl írása: %1$s</string>
@@ -329,7 +328,6 @@
         <item quantity="one">%1$d nap</item>
         <item quantity="other">%1$d nap</item>
     </plurals>
-    <string name="log_retention_days_summary">Válaszd ki, meddig tartsuk meg a naplókat. A „Soha” választásával minden napló megmarad.</string>
     <plurals name="log_retention_hours">
         <item quantity="one">%1$d óra</item>
         <item quantity="other">%1$d óra</item>

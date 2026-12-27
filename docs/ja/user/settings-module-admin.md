@@ -324,7 +324,7 @@ ATAK および WinTAK と相互運用するための、Team Awareness Kit 連携
 - 「**言語設定**」「**テーマ**」「**単位**」。「**単位**」はメートル法、ヤード・ポンド法、またはシステムに従うのいずれかで、[単位・計測・ロケール](units-and-locale)から案内される項目です。 On an Android XR headset the app
   is dark in Full Space whatever **Theme** is set to.
 - 「**メッセージの日時を常に表示**」。
-- 「**デバイス DB キャッシュの上限**」：保持する履歴の量を設定します。
+- **Device DB cache limit**, which sets how many radios' databases stay on this device. Past the limit, the least recently used radio's database is deleted, messages included.
 - 「**レンジテストのパケットをエクスポート**」「**すべてのパケットをエクスポート**」「**ノードデータベースをエクスポート**」。
 - 「**ノードレイアウト**」：ノードリストの各行に表示する情報の量。
 - 「**mPWRD-OS の Wi-Fi プロビジョニング**」：[接続](connections)を参照してください。

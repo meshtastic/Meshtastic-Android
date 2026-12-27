@@ -272,7 +272,6 @@
     <string name="debug">调试</string>
     <string name="debug_active_filters">启用的过滤器</string>
     <string name="debug_clear">清除日志</string>
-    <string name="debug_clear_logs_confirm">这将从您的设备中移除所有日志数据包和数据库条目 - 完整重置，永久失去所有内容。</string>
     <string name="debug_decoded_payload">解码Payload：</string>
     <string name="debug_default_search">搜索日志…</string>
     <string name="debug_export_failed">写入日志文件失败： %1$s</string>
@@ -291,8 +290,6 @@
     <string name="debug_search_clear">清除搜索</string>
     <string name="debug_search_next">下一匹配</string>
     <string name="debug_search_prev">上一匹配</string>
-    <string name="debug_store_logs_summary">禁用以跳过将msh日志写入磁盘。</string>
-    <string name="debug_store_logs_title">储存mesh日志</string>
     <string name="debug_tab_app_logs">应用日志</string>
     <string name="debug_tab_packets">数据包</string>
     <!-- DEEP -->
@@ -794,11 +791,11 @@
     <plurals name="log_retention_days_quantity">
         <item quantity="other">%1$d 天</item>
     </plurals>
-    <string name="log_retention_days_summary">选择保存日志的长度。选择永远不要保留所有日志。</string>
     <plurals name="log_retention_hours">
         <item quantity="other">%1$d 小时</item>
     </plurals>
     <string name="log_retention_never">永不删除日志</string>
+    <string name="log_retention_off">关闭</string>
     <string name="logs">日志</string>
     <string name="long_name">长名称</string>
     <string name="longitude">经度</string>

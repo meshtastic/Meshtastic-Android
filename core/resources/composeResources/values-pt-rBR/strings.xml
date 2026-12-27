@@ -156,7 +156,6 @@
     <!-- DEBUG -->
     <string name="debug_active_filters">Filtros ativos</string>
     <string name="debug_clear">Limpar Logs</string>
-    <string name="debug_clear_logs_confirm">Isto removerá todos os pacotes de log e entradas de banco de dados do seu dispositivo - É uma redefinição completa e permanente.</string>
     <string name="debug_decoded_payload">Pacote Decodificado:</string>
     <string name="debug_default_search">Pesquisar nos logs…</string>
     <string name="debug_filter_add">Adicionar filtro</string>

@@ -44,6 +44,8 @@ aliases:
 
 デバイスメトリクスには、ノードの詳細画面のカードはありません。その行のグラフボタンでデバイスメトリクスの画面を開くと、バッテリー残量、電圧、ChUtil、AirUtil が時系列でグラフ表示され、その下に連続稼働時間を含むすべての測定値がタイムスタンプとともに一覧表示されます。画面上部で期間を選び、アプリバーの保存アイコンで、表示中の履歴を CSV でエクスポートできます。
 
+Charts, lists and exports of telemetry cover the newest 10,000 readings the packet log holds for a node. Past that, **All** says so under the time frames.
+
 > 💡 **ヒント：** カードがあるカテゴリー（環境、大気質、電力）では、カードを長押しすると値をクリップボードにコピーできます。グラフの画面では、ピンチ操作で時間軸を拡大・縮小できます。 A break in a line means the node went quiet for longer than usual, and a dot is a reading with a break on both sides.
 
 ## 環境メトリクス

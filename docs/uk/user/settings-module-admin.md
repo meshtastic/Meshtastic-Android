@@ -364,7 +364,7 @@ aliases:
   сюди спрямовує розділ [Одиниці та локаль](units-and-locale). On an Android XR headset the app
   is dark in Full Space whatever **Theme** is set to.
 - **Показувати повні позначки часу повідомлень**.
-- **Ліміт кешу бази даних пристрою**, який визначає, скільки історії зберігається.
+- **Device DB cache limit**, which sets how many radios' databases stay on this device. Past the limit, the least recently used radio's database is deleted, messages included.
 - **Експорт пакетів тесту дальності**, **Експорт усіх пакетів** та **Експорт бази даних вузлів**.
 - **Макет вузлів** — скільки відомостей показує кожен рядок списку вузлів.
 - **Налаштування Wi-Fi для mPWRD-OS** — див. [Підключення](connections).

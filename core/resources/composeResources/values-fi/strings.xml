@@ -318,7 +318,6 @@
     <string name="debug">Vianetsintä</string>
     <string name="debug_active_filters">Aktiiviset suodattimet</string>
     <string name="debug_clear">Tyhjennä lokitiedot</string>
-    <string name="debug_clear_logs_confirm">Tämä poistaa kaikki lokipaketit ja tietokantamerkinnät laitteestasi – Kyseessä on täydellinen nollaus, ja se on pysyvä.</string>
     <string name="debug_decoded_payload">Dekoodattu data:</string>
     <string name="debug_default_search">Hae lokitiedoista…</string>
     <string name="debug_export_failed">Lokitiedoston kirjoittaminen epäonnistui: %1$s</string>
@@ -337,8 +336,6 @@
     <string name="debug_search_clear">Tyhjennä haku</string>
     <string name="debug_search_next">Seuraava osuma</string>
     <string name="debug_search_prev">Edellinen osuma</string>
-    <string name="debug_store_logs_summary">Poista käytöstä, jos et halua kirjoittaa mesh-lokitietoja levylle</string>
-    <string name="debug_store_logs_title">Tallenna mesh-verkon lokitiedot</string>
     <string name="debug_tab_app_logs">Sovelluslokitiedot</string>
     <string name="debug_tab_packets">Paketit</string>
     <!-- DEEP -->
@@ -901,12 +898,12 @@
         <item quantity="one">%1$d päivä</item>
         <item quantity="other">%1$d päivää</item>
     </plurals>
-    <string name="log_retention_days_summary">Valitse lokitietojen säilytysaika. Valitse Ei koskaan, jos haluat säilyttää lokitiedot pysyvästi.</string>
     <plurals name="log_retention_hours">
         <item quantity="one">%1$d tunti</item>
         <item quantity="other">%1$d tuntia</item>
     </plurals>
     <string name="log_retention_never">Älä koskaan poista lokitietoja</string>
+    <string name="log_retention_off">Pois</string>
     <string name="logs">Lokitiedot</string>
     <string name="long_name">Pitkä nimi</string>
     <string name="longitude">Pituuspiiri</string>

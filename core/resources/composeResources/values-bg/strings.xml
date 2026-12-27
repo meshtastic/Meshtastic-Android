@@ -265,8 +265,6 @@
     <string name="debug_search_clear">Изчистване на търсенето</string>
     <string name="debug_search_next">Следващо съответствие</string>
     <string name="debug_search_prev">Предишно съответствие</string>
-    <string name="debug_store_logs_summary">Деактивирайте, за да пропуснете записването на журналите на mesh мрежата на диска</string>
-    <string name="debug_store_logs_title">Съхраняване на mesh мрежови журнали</string>
     <string name="debug_tab_mirror">Огледало</string>
     <string name="debug_tab_packets">Пакети</string>
     <!-- DEEP -->
@@ -675,7 +673,6 @@
         <item quantity="one">%1$d ден</item>
         <item quantity="other">%1$d дни</item>
     </plurals>
-    <string name="log_retention_days_summary">Изберете колко дълго да се съхраняват журналите. Изберете "Никога", за да се съхраняват всички журнали.</string>
     <plurals name="log_retention_hours">
         <item quantity="one">%1$d час</item>
         <item quantity="other">%1$d часа</item>
