@@ -173,6 +173,7 @@ internal fun ReactionRow(
 internal fun AddReactionButton(modifier: Modifier = Modifier, onSendReaction: (String) -> Unit = {}) {
     var showEmojiPickerDialog by remember { mutableStateOf(false) }
     if (showEmojiPickerDialog) {
+        KeepRowInList()
         EmojiPickerDialog(
             onConfirm = { selectedEmoji ->
                 showEmojiPickerDialog = false

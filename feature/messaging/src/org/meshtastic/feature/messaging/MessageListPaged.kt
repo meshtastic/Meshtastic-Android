@@ -296,33 +296,11 @@ private fun MessageListPagedContent(
                             state.messages.loadState.append.endOfPaginationReached
                         }
 
-                    if (isFirstUnread || startsNewDay) {
-                        // Wrap in Column to prevent overlapping of divider and message item
-                        // Apply animation to the container Column once
-                        Column(modifier = itemModifier) {
-                            if (startsNewDay) DateSeparator(timestampMillis = message.displayTime)
-                            if (isFirstUnread) UnreadMessagesDivider()
-                            RenderPagedChatMessageRow(
-                                message = message,
-                                state = state,
-                                nodeMap = nodeMap,
-                                handlers = handlers,
-                                inSelectionMode = inSelectionMode,
-                                coroutineScope = coroutineScope,
-                                haptics = haptics,
-                                isDirectMessageConversation = isDirectMessageConversation,
-                                listState = listState,
-                                onShowStatusDialog = onShowStatusDialog,
-                                onShowReactions = onShowReactions,
-                                showUserName = !hasSamePrev,
-                                hasSamePrev = hasSamePrev,
-                                hasSameNext = hasSameNext,
-                                quickEmojis = quickEmojis,
-                                openReactionBarFor = openReactionBarFor,
-                                onOpenReactionBarChange = { openReactionBarFor = it },
-                            )
-                        }
-                    } else {
+                    // One layout with or without the labels: they come and go as pages reload, and a row that changed
+                    // layout would lose its open sheet.
+                    Column(modifier = itemModifier) {
+                        if (startsNewDay) DateSeparator(timestampMillis = message.displayTime)
+                        if (isFirstUnread) UnreadMessagesDivider()
                         RenderPagedChatMessageRow(
                             message = message,
                             state = state,
@@ -335,7 +313,6 @@ private fun MessageListPagedContent(
                             listState = listState,
                             onShowStatusDialog = onShowStatusDialog,
                             onShowReactions = onShowReactions,
-                            modifier = itemModifier,
                             showUserName = !hasSamePrev,
                             hasSamePrev = hasSamePrev,
                             hasSameNext = hasSameNext,
