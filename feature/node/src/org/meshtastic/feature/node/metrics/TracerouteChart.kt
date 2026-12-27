@@ -124,10 +124,10 @@ internal fun tracerouteRequestState(
 }
 
 /**
- * Chart series colours for the three traceroute metrics. Forward and return use the same colours as the routes on the
- * traceroute map, and the round trip is purple so it isn't mistaken for either direction.
+ * Colours of the three traceroute metrics, in the chart and on the cards. Forward and return use the same colours as
+ * the routes on the traceroute map, and the round trip is purple so it isn't mistaken for either direction.
  */
-private enum class TracerouteMetric(val color: Color) {
+internal enum class TracerouteMetric(val color: Color) {
     FORWARD_HOPS(TracerouteColors.OutgoingRoute),
     RETURN_HOPS(TracerouteColors.ReturnRoute),
     ROUND_TRIP(GraphColors.Purple),

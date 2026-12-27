@@ -83,4 +83,16 @@ class ChartGapsTest {
             model.series.map { run -> run.map { it.x } },
         )
     }
+
+    /** meshtastic/design#194: a sample with no known battery percentage is a gap, however short. */
+    @Test
+    fun gapSeriesCutsALineAtAReadingWithNoValue() {
+        val values = mapOf(0 to 80, 60 to 79, 120 to null, 180 to 90, 240 to 91)
+        val model = LineCartesianLayerModel.build { gapSeries(values.keys.toList(), { it }) { values[it] } }
+
+        assertEquals(
+            listOf(listOf(0.0, 60.0), listOf(180.0, 240.0)),
+            model.series.map { run -> run.map { it.x } },
+        )
+    }
 }

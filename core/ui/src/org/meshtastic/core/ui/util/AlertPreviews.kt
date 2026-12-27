@@ -39,7 +39,7 @@ import org.meshtastic.core.ui.component.QrDialog
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Warning
 import org.meshtastic.core.ui.theme.AppTheme
-import org.meshtastic.core.ui.theme.SemanticColors
+import org.meshtastic.core.ui.theme.StatusColors.StatusGreen
 
 /** A helper component that renders an [AlertManager.AlertData] using the same logic as MainScreen. */
 @Composable
@@ -133,7 +133,7 @@ fun PreviewNfcWriteSuccessAlert() {
                 onDismiss = {},
                 titleRes = Res.string.write_nfc,
                 messageRes = Res.string.write_nfc_success,
-                messageColor = SemanticColors.Success,
+                messageColor = MaterialTheme.colorScheme.StatusGreen,
                 onConfirm = {},
                 confirmTextRes = Res.string.okay,
             )
