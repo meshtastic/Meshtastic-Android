@@ -356,6 +356,17 @@ class DebugViewModelTest {
         assertEquals(Res.string.debug_clear_logs_confirm, alertManager.currentAlert.value?.messageRes)
     }
 
+    @Test
+    fun `Clear Logs clears every radio once confirmed and keeps logging on`() {
+        viewModel.requestDeleteAllLogs()
+        assertEquals(false, meshLogRepository.deleteAllOfEveryRadioCalled)
+
+        assertNotNull(alertManager.currentAlert.value?.onConfirm).invoke()
+
+        assertEquals(true, meshLogRepository.deleteAllOfEveryRadioCalled)
+        assertEquals(true, meshLogPrefs.loggingEnabled.value)
+    }
+
     // Regression tests for #6520: Wire's toString prints int fields SIGNED and `=`-delimited
     // (`from=-559038737,`), which the annotation regexes — written for protobuf-java's
     // unsigned, whitespace-bounded text format — silently stopped matching. These go through

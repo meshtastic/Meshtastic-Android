@@ -446,11 +446,9 @@ class DebugViewModel(
         alertManager.showAlert(
             titleRes = Res.string.debug_clear,
             messageRes = Res.string.debug_clear_logs_confirm,
-            onConfirm = { deleteAllLogs() },
+            onConfirm = setMeshLogSettingsUseCase::clearLogs,
         )
     }
-
-    fun deleteAllLogs() = safeLaunch(context = ioDispatcher, tag = "deleteAllLogs") { meshLogRepository.deleteAll() }
 
     @Immutable
     data class UiMeshLog(
