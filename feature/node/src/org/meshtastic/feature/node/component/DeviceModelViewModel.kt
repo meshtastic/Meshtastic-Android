@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -138,6 +139,18 @@ class DeviceModelViewModel(
     init {
         // The dialog can open before the handshake has delivered the display; arm once it does.
         viewModelScope.launch { supported.collect { if (it) arm() } }
+        // Firmware ends the stream with the connection, so the frame is stale once it drops and each new connection
+        // has to be armed again.
+        viewModelScope.launch {
+            connectionStateProvider.connectionState
+                .map { it is ConnectionState.Connected }
+                .distinctUntilChanged()
+                .collect { connected ->
+                    if (mirroring && !connected) displayMirrorManager.reset()
+                    mirroring = false
+                    if (connected) arm()
+                }
+        }
     }
 
     fun load(imageFile: String) = loadModel(imageFile) { repository.getModel(imageFile) }

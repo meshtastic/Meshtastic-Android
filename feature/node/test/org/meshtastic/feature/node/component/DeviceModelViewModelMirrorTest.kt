@@ -130,6 +130,40 @@ class DeviceModelViewModelMirrorTest {
         assertTrue(radioController.displayMirrorCalls.isEmpty())
     }
 
+    @Test
+    fun `a dropped connection clears the live screen`() {
+        radioController.setConnectionState(ConnectionState.Connected)
+        mirroringViewModel()
+        assertEquals(1, mirrorManager.resets)
+
+        radioController.setConnectionState(ConnectionState.Disconnected)
+
+        assertEquals(2, mirrorManager.resets)
+    }
+
+    @Test
+    fun `a new connection arms the open live screen again`() {
+        radioController.setConnectionState(ConnectionState.Connected)
+        mirroringViewModel()
+
+        radioController.setConnectionState(ConnectionState.Disconnected)
+        radioController.setConnectionState(ConnectionState.Connected)
+
+        assertEquals(listOf(true, true), radioController.displayMirrorCalls)
+    }
+
+    @Test
+    fun `a reconnect after the dialog closed arms nothing`() {
+        radioController.setConnectionState(ConnectionState.Connected)
+        val viewModel = mirroringViewModel()
+        radioController.setConnectionState(ConnectionState.Disconnected)
+        viewModel.setMirror(false)
+
+        radioController.setConnectionState(ConnectionState.Connected)
+
+        assertEquals(listOf(true), radioController.displayMirrorCalls)
+    }
+
     private fun setManaged() = radioConfigRepository.setLocalConfigDirect(
         LocalConfig.Builder()
             .also { wb -> wb.security = Config.SecurityConfig.Builder().also { s -> s.is_managed = true }.build() }
