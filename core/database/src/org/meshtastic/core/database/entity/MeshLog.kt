@@ -23,6 +23,7 @@ import androidx.room3.Ignore
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
 import co.touchlab.kermit.Logger
+import org.meshtastic.core.model.InterfaceId
 import org.meshtastic.core.model.ReceiveSession
 import org.meshtastic.core.model.util.decodeOrNull
 import org.meshtastic.proto.FromRadio
@@ -124,7 +125,7 @@ data class RxSessionEntity(
 /** A [MeshLog] with its rowid, the cursor that continues a receive-order page read. */
 data class MeshLogRow(@ColumnInfo(name = "log_rowid") val rowId: Long, @Embedded val log: MeshLog)
 
-fun MeshLog.asExternalModel() = ExternalMeshLog(
+fun MeshLog.asExternalModel(session: ReceiveSession? = null) = ExternalMeshLog(
     uuid = uuid,
     message_type = message_type,
     received_date = received_date,
@@ -132,8 +133,17 @@ fun MeshLog.asExternalModel() = ExternalMeshLog(
     fromNum = fromNum,
     portNum = portNum,
     fromRadio = fromRadio,
+    session = session,
     sequence = sequence,
     rxTime = rxTime,
+)
+
+fun RxSessionEntity.asExternalModel() = ReceiveSession(
+    startedAt = startedAt,
+    link = InterfaceId.entries.firstOrNull { it.name == link },
+    myNodeNum = myNodeNum,
+    firmwareVersion = firmwareVersion,
+    appVersion = appVersion,
 )
 
 /** [sessionId] is the stored row of [ExternalMeshLog.session]. */

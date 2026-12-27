@@ -44,11 +44,13 @@ import org.meshtastic.core.common.util.MetricFormatter
 import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.core.common.util.nowInstant
 import org.meshtastic.core.domain.usecase.settings.SetMeshLogSettingsUseCase
+import org.meshtastic.core.model.InterfaceId
 import org.meshtastic.core.model.MeshLog
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.getTracerouteResponse
 import org.meshtastic.core.model.util.decodeOrNull
+import org.meshtastic.core.model.util.isNodeDbReplay
 import org.meshtastic.core.model.util.toReadableString
 import org.meshtastic.core.repository.MeshLogPrefs
 import org.meshtastic.core.repository.MeshLogRepository
@@ -347,6 +349,10 @@ class DebugViewModel(
                 formattedReceivedDate = DateFormatter.formatDateTime(it.received_date),
                 logMessage = annotateMeshLogMessage(it, nodeList, myNodeNum),
                 decodedPayload = decodePayloadFromMeshLog(it),
+                link = it.session?.link,
+                formattedConnectedDate = it.session?.let { session -> DateFormatter.formatDateTime(session.startedAt) },
+                // Only a packet the radio delivered has a sequence; older entries do not say which they were.
+                isReplay = it.sequence != null && it.meshPacket?.isNodeDbReplay() == true,
             )
         }
     }
@@ -457,6 +463,12 @@ class DebugViewModel(
         val formattedReceivedDate: String,
         val logMessage: String,
         val decodedPayload: String? = null,
+        /** How the radio that delivered or sent this entry was connected, or null when the entry does not say. */
+        val link: InterfaceId? = null,
+        /** When that connection started. */
+        val formattedConnectedDate: String? = null,
+        /** The radio heard this packet before the app connected and passed it on from its node database. */
+        val isReplay: Boolean = false,
     )
 
     val presetFilters: List<String>

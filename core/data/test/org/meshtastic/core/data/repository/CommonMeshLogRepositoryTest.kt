@@ -634,6 +634,17 @@ abstract class CommonMeshLogRepositoryTest {
     }
 
     @Test
+    fun `a log read back names the connection that wrote it and a log from before names none`() =
+        runTest(testDispatcher) {
+            repository.insert(retentionLog("new", nowMillis).copy(session = connection(startedAt = 100)))
+            dbProvider.currentDb.value.meshLogDao().insertIgnore(listOf(retentionLog("old", nowMillis - 1).asEntity()))
+            val expected = mapOf("old" to null, "new" to connection(startedAt = 100))
+
+            assertEquals(expected, repository.getAllLogs().first().associate { it.uuid to it.session })
+            assertEquals(expected, repository.readAllLogsInReceiveOrder().toList().associate { it.uuid to it.session })
+        }
+
+    @Test
     fun `retention drops every session no log is left of whenever it started`() = runTest(testDispatcher) {
         val now = realNowMillis
         fun daysAgo(days: Double) = now - (days * 1.days.inWholeMilliseconds).toLong()

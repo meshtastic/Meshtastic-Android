@@ -311,6 +311,7 @@ internal fun DebugItem(
         SelectionContainer {
             Column(modifier = Modifier.padding(if (isSelected) 12.dp else 8.dp).fillMaxWidth()) {
                 DebugItemHeader(log = log, searchTerms = searchTerms, isSelected = isSelected, theme = colorScheme)
+                DebugItemConnection(log = log, isSelected = isSelected)
                 val messageAnnotatedString = rememberAnnotatedLogMessage(log, searchTerms)
                 Text(
                     text = messageAnnotatedString,
