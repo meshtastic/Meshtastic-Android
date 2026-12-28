@@ -20,9 +20,15 @@ package org.meshtastic.feature.messaging.image
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.os.Build
 import org.meshtastic.core.common.util.safeCatching
+import java.io.ByteArrayInputStream
 import java.nio.ByteBuffer
+
+private const val QUARTER_TURN = 90f
+private const val HALF_TURN = 180f
 
 internal actual fun decodePhoto(bytes: ByteArray, maxSide: Int): ArgbPhoto? {
     val bitmap =
@@ -30,7 +36,7 @@ internal actual fun decodePhoto(bytes: ByteArray, maxSide: Int): ArgbPhoto? {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 decodeOriented(bytes, maxSide)
             } else {
-                decodeUnoriented(bytes, maxSide)
+                decodeByTag(bytes, maxSide)
             }
         }
             .getOrNull() ?: return null
@@ -46,14 +52,55 @@ private fun decodeOriented(bytes: ByteArray, maxSide: Int): Bitmap =
         decoder.setTargetSampleSize(sampleSize(info.size.width, info.size.height, maxSide))
     }
 
-private fun decodeUnoriented(bytes: ByteArray, maxSide: Int): Bitmap? {
+/** BitmapFactory ignores the EXIF orientation, so it is read and applied here. */
+private fun decodeByTag(bytes: ByteArray, maxSide: Int): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
     val options =
         BitmapFactory.Options().apply {
             inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, maxSide)
         }
-    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.turnedUpright(orientationMatrix(bytes))
+}
+
+private fun Bitmap.turnedUpright(turn: Matrix?): Bitmap = if (turn == null) {
+    this
+} else {
+    Bitmap.createBitmap(this, 0, 0, width, height, turn, true).also { if (it !== this) recycle() }
+}
+
+/** What turns the stored pixels upright, or null when they already are. */
+private fun orientationMatrix(bytes: ByteArray): Matrix? {
+    val orientation = safeCatching {
+        ExifInterface(ByteArrayInputStream(bytes))
+            .getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+    }
+        .getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+    return Matrix()
+        .apply {
+            when (orientation) {
+                ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> postScale(-1f, 1f)
+
+                ExifInterface.ORIENTATION_ROTATE_180 -> postRotate(HALF_TURN)
+
+                ExifInterface.ORIENTATION_FLIP_VERTICAL -> postScale(1f, -1f)
+
+                ExifInterface.ORIENTATION_TRANSPOSE -> {
+                    postRotate(QUARTER_TURN)
+                    postScale(-1f, 1f)
+                }
+
+                ExifInterface.ORIENTATION_ROTATE_90 -> postRotate(QUARTER_TURN)
+
+                ExifInterface.ORIENTATION_TRANSVERSE -> {
+                    postRotate(-QUARTER_TURN)
+                    postScale(-1f, 1f)
+                }
+
+                ExifInterface.ORIENTATION_ROTATE_270 -> postRotate(-QUARTER_TURN)
+            }
+        }
+        .takeUnless { it.isIdentity }
 }
 
 /** The smallest power of two that brings both sides to [maxSide] or less. */
