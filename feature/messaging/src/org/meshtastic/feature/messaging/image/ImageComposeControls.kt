@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -36,6 +38,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -155,9 +160,20 @@ private fun ToolRow(selected: ImageTool, onAction: (ImageAction) -> Unit) {
                 } else {
                     Modifier
                 }
+            val inView = remember { BringIntoViewRequester() }
+            // A short, wide screen leaves the row narrower than the tools, and the open one must not be cut off.
+            LaunchedEffect(chosen) {
+                if (chosen) {
+                    withFrameNanos {}
+                    inView.bringIntoView()
+                }
+            }
             Box(
                 modifier =
-                Modifier.size(48.dp).clip(shape).then(mark).selectable(selected = chosen, role = Role.RadioButton) {
+                Modifier.bringIntoViewRequester(inView).size(48.dp).clip(shape).then(mark).selectable(
+                    selected = chosen,
+                    role = Role.RadioButton,
+                ) {
                     onAction(ImageAction.SelectTool(tool))
                 },
                 contentAlignment = Alignment.Center,

@@ -24,9 +24,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -44,11 +49,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
@@ -82,6 +89,12 @@ import org.meshtastic.kim4.Im4Encoding
 import org.meshtastic.kim4.Im4Look
 
 private val THUMBNAIL = 64.dp
+
+/** How far outside its thumb a finger lands when taking hold of it. */
+private val THUMB_REACH = 12.dp
+
+/** The editor's own margin at the sides of the screen. */
+private val SCREEN_MARGIN = 16.dp
 
 private val LOOKS =
     mapOf(
@@ -273,7 +286,7 @@ private fun LabeledSlider(
 ) {
     val slide by rememberUpdatedState(onSlide)
     val done by rememberUpdatedState(onDone)
-    Column(modifier) {
+    Column(modifier.clearOfBackGesture()) {
         Text(label, style = MaterialTheme.typography.labelMedium)
         Slider(
             state = rememberHoistedSliderState(value, valueRange = range),
@@ -282,4 +295,20 @@ private fun LabeledSlider(
             onValueChangeFinished = { done() },
         )
     }
+}
+
+/**
+ * Keeps a slider's ends where a drag is not the system's back gesture. Excluding them from the gesture instead would
+ * spend the 200 dp an edge that Android allows, which the canvas already takes.
+ */
+@Composable
+private fun Modifier.clearOfBackGesture(): Modifier {
+    val direction = LocalLayoutDirection.current
+    val gestures = WindowInsets.systemGestures.asPaddingValues()
+
+    fun extra(inset: Dp) = if (inset > 0.dp) (inset + THUMB_REACH - SCREEN_MARGIN).coerceAtLeast(0.dp) else 0.dp
+    return padding(
+        start = extra(gestures.calculateStartPadding(direction)),
+        end = extra(gestures.calculateEndPadding(direction)),
+    )
 }

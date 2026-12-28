@@ -78,7 +78,6 @@ import org.meshtastic.core.ui.icon.Close
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Redo
 import org.meshtastic.core.ui.icon.Undo
-import org.meshtastic.core.ui.util.rememberOpenFileLauncher
 
 /** Where a text goes when it was not placed by a tap. */
 private const val TEXT_INSET = 16f
@@ -93,7 +92,7 @@ private val EXPANDED_WIDTH = 840.dp
 @Composable
 fun ImageComposeScreen(viewModel: ImageComposeViewModel, onClose: () -> Unit, modifier: Modifier = Modifier) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val pickPhoto = rememberOpenFileLauncher { uri -> uri?.let(viewModel::pickPhoto) }
+    val pickPhoto = rememberImagePicker(viewModel::pickPhoto)
     val close by rememberUpdatedState(onClose)
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(state.sent) { if (state.sent) close() }
@@ -108,7 +107,7 @@ fun ImageComposeScreen(viewModel: ImageComposeViewModel, onClose: () -> Unit, mo
     ImageComposeContent(
         state = state,
         onAction = viewModel::onAction,
-        onPickPhoto = { pickPhoto("image/*") },
+        onPickPhoto = pickPhoto,
         onSend = viewModel::send,
         onClose = { if (state.sketch.isEmpty) onClose() else confirmDiscard = true },
         modifier = modifier,
