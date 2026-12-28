@@ -1134,6 +1134,46 @@ class RadioControllerImplTest {
     }
 
     @Test
+    fun `a firmware restore arms the GATT cache refresh for a Bluetooth address only - bluetooth armed`() = runTest {
+        withRealRadio {
+            nodeManager.myNodeNum.value = 1234
+            nodeManager.connectionIdentity.value = null
+            meshPrefs.deviceAddress.value = "n"
+            val controller = createController()
+            val target = "xAA:BB:CC:DD:EE:FF"
+
+            val authorization = controller.beginFirmwareUpdate(target)
+            assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
+            advanceUntilIdle()
+
+            assertEquals(target, shared.getDeviceAddress())
+            assertEquals(1, links.opened.single().gattRefreshes, "the opened Bluetooth link takes the refresh")
+        }
+    }
+
+    @Test
+    fun `a firmware restore arms the GATT cache refresh for a Bluetooth address only - tcp not armed`() = runTest {
+        withRealRadio {
+            nodeManager.myNodeNum.value = 1234
+            nodeManager.connectionIdentity.value = null
+            meshPrefs.deviceAddress.value = "n"
+            val controller = createController()
+            val target = "tcp:192.168.1.2"
+
+            val authorization = controller.beginFirmwareUpdate(target)
+            assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
+            advanceUntilIdle()
+
+            assertEquals(target, shared.getDeviceAddress())
+            assertNull(
+                shared.pendingGattCacheInvalidationAddress,
+                "production arms the cache refresh for Bluetooth addresses only",
+            )
+            assertTrue(links.opened.isEmpty() || links.opened.all { it.gattRefreshes == 0 })
+        }
+    }
+
+    @Test
     fun `a spent GATT refresh is not re-armed by a same-address reactivation`() = runTest {
         val target = "xAA:BB:CC:DD:EE:FF"
         withRealRadio(prefsAddress = target) {

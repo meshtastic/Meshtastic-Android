@@ -28,6 +28,7 @@ import org.meshtastic.core.model.DeviceAddress
 import org.meshtastic.core.model.InterfaceId
 import org.meshtastic.core.model.Position
 import org.meshtastic.core.model.TelemetryType
+import org.meshtastic.core.model.isBluetoothAddress
 import org.meshtastic.core.repository.AdminEditScope
 import org.meshtastic.core.repository.EditSettingsTransactionException
 import org.meshtastic.core.repository.FirmwareUpdateAuthorization
@@ -764,7 +765,7 @@ class FakeRadioController :
                 return@withLock false
             }
         }
-        if (refreshGattCache) {
+        if (refreshGattCache && address.isBluetoothAddress) {
             beforeGattCacheInvalidation(address)
             gattCacheInvalidationRequestedForState.value = address
         }
