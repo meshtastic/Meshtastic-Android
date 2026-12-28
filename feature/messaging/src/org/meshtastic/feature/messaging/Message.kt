@@ -102,12 +102,14 @@ import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.util.getChannel
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.archived_channel_read_only
+import org.meshtastic.core.resources.image_compose_open
 import org.meshtastic.core.resources.send
 import org.meshtastic.core.resources.transparent_mode_send_blocked
 import org.meshtastic.core.resources.type_a_message
 import org.meshtastic.core.resources.unknown_channel
 import org.meshtastic.core.ui.component.InlineStyle
 import org.meshtastic.core.ui.component.ShareContactDialog
+import org.meshtastic.core.ui.icon.AddPhotoAlternate
 import org.meshtastic.core.ui.icon.History
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Send
@@ -154,6 +156,8 @@ private val SEND_BUTTON_TOP_PADDING = 8.dp
  * @param navigateToFilterSettings Callback to navigate to the message filter settings screen.
  * @param onNavigateBack Callback to navigate back from this screen.
  * @param onOpenInPanel Opens this conversation beside the main window; null hides the action.
+ * @param onOpenImageComposer Opens the image composer for this conversation and the message being replied to; null
+ *   hides the button.
  */
 @Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
@@ -167,6 +171,7 @@ fun MessageScreen(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenInPanel: (() -> Unit)? = null,
+    onOpenImageComposer: ((replyId: Int?) -> Unit)? = null,
 ) {
     val coroutineScope = rememberCoroutineScope()
     val clipboardManager = LocalClipboard.current
@@ -518,6 +523,7 @@ fun MessageScreen(
                         isHomoglyphEncodingEnabled = homoglyphEncodingEnabled,
                         textFieldState = messageInputState,
                         mentionCandidates = mentionCandidates,
+                        onOpenImageComposer = onOpenImageComposer?.let { open -> { open(replyingToPacketId) } },
                         onSendMessage = {
                             val messageText = messageInputState.text.toString().trim { it.isWhitespace() }
                             if (messageText.isNotEmpty()) {
@@ -871,6 +877,7 @@ private fun ComposerNotice(icon: ImageVector, text: String, modifier: Modifier =
  * @param modifier The modifier for this composable.
  * @param maxByteSize The maximum allowed size of the message in bytes.
  * @param onSendMessage Callback invoked when the send button is pressed or send IME action is triggered.
+ * @param onOpenImageComposer Callback for the add image button, which is not shown when this is null.
  */
 @Suppress("LongMethod", "CyclomaticComplexMethod") // Due to multiple parts of the OutlinedTextField
 @Composable
@@ -881,6 +888,7 @@ internal fun MessageInput(
     mentionCandidates: ImmutableMap<String, MentionCandidate>,
     modifier: Modifier = Modifier,
     maxByteSize: Int = MESSAGE_CHARACTER_LIMIT_BYTES,
+    onOpenImageComposer: (() -> Unit)? = null,
     onSendMessage: () -> Unit,
 ) {
     val currentTextRaw = textFieldState.text.toString()
@@ -960,6 +968,19 @@ internal fun MessageInput(
             MentionSuggestions(suggestions = suggestions, onPick = ::insertMention)
         }
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            // Beside the field, not inside it, so that D-pad focus reaches it on a TV.
+            if (onOpenImageComposer != null) {
+                IconButton(
+                    onClick = onOpenImageComposer,
+                    modifier = Modifier.padding(top = SEND_BUTTON_TOP_PADDING, start = 8.dp),
+                    enabled = isEnabled,
+                ) {
+                    Icon(
+                        imageVector = MeshtasticIcons.AddPhotoAlternate,
+                        contentDescription = stringResource(Res.string.image_compose_open),
+                    )
+                }
+            }
             OutlinedTextField(
                 modifier =
                 Modifier.weight(1f)
