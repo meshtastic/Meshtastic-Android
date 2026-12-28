@@ -58,6 +58,9 @@ private fun gradient(): ArgbPhoto = ArgbPhoto(
     },
 )
 
+private val CAPTION =
+    SketchItem.Label("North gate", Offset(48f, 200f), TEXT_MEDIUM, RED, captionBox(RED), 190f, Im4Align.Left)
+
 /** The screen as it is once [sketch] has been encoded to the end. */
 private fun encoded(sketch: ImageSnapshot): ImageComposeUiState {
     val state = ImageComposeUiState(maxBytes = PREVIEW_BYTES, sketch = sketch, canUndo = true)
@@ -111,6 +114,24 @@ fun ImageComposeSelectedSample() {
 }
 
 @Composable
+fun ImageComposeSelectedCaptionSample() {
+    Screen(
+        remember { encoded(ImageSnapshot(items = DRAWING + CAPTION)).copy(tool = ImageTool.Text, selected = 3) },
+    )
+}
+
+/** A caption being typed on the canvas, where the keyboard would cover the rest. */
+@Composable
+fun ImageComposeTypingSample() {
+    Screen(
+        remember {
+            val typing = Typing(index = null, anchor = CAPTION.at, draft = CAPTION)
+            encoded(ImageSnapshot(items = DRAWING)).copy(tool = ImageTool.Text, typing = typing)
+        },
+    )
+}
+
+@Composable
 fun ImageComposeTooBigSample() {
     val labels =
         List(PREVIEW_LABELS) {
@@ -148,6 +169,18 @@ private fun ImageComposePhotoPreview() {
 @Composable
 private fun ImageComposeSelectedPreview() {
     ImageComposeSelectedSample()
+}
+
+@PreviewLightDark
+@Composable
+private fun ImageComposeSelectedCaptionPreview() {
+    ImageComposeSelectedCaptionSample()
+}
+
+@PreviewLightDark
+@Composable
+private fun ImageComposeTypingPreview() {
+    ImageComposeTypingSample()
 }
 
 @PreviewLightDark
