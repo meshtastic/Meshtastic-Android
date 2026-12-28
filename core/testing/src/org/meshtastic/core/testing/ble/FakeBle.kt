@@ -392,7 +392,7 @@ class FakeBluetoothRepository :
         get() = adapterReadingSequence
 
     init {
-        _adapterAvailability.tryEmit(AdapterAvailability(true, adapterReadingSequence))
+        emitAdapterAvailability(AdapterAvailability(true, adapterReadingSequence))
         registerResetAction {
             bondOutcome = BondOutcome.Success
             bondCalls.clear()
@@ -402,13 +402,25 @@ class FakeBluetoothRepository :
             adapterEnabledReads = 0
             adapterReadingSequence = 1L
             _adapterAvailability.resetReplayCache()
-            _adapterAvailability.tryEmit(AdapterAvailability(true, adapterReadingSequence))
+            emitAdapterAvailability(AdapterAvailability(true, adapterReadingSequence))
         }
     }
 
     private fun publishAdapterAvailability(enabled: Boolean) {
         adapterReadingSequence++
-        _adapterAvailability.tryEmit(AdapterAvailability(enabled, adapterReadingSequence))
+        emitAdapterAvailability(AdapterAvailability(enabled, adapterReadingSequence))
+    }
+
+    /**
+     * Emits an adapter reading or throws: the fake never drops a reading silently. The flow holds a single replayed
+     * reading plus a 16-reading buffer, so [MutableSharedFlow.tryEmit] only fails when a subscribed collector stopped
+     * consuming — a test that would otherwise read stale adapter state.
+     */
+    private fun emitAdapterAvailability(availability: AdapterAvailability) {
+        check(_adapterAvailability.tryEmit(availability)) {
+            "the fake dropped an adapter availability reading ($availability): the adapterAvailability buffer " +
+                "(replay 1 + 16) is full because a subscribed collector stopped consuming"
+        }
     }
 
     override fun refreshState() {}
