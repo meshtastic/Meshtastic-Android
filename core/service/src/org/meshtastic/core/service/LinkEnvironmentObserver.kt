@@ -58,16 +58,18 @@ class LinkEnvironmentObserver(
     /**
      * Starts once. [onBluetoothRestored] runs with true when the Bluetooth adapter turns on, which ends a client's
      * backoff or starts its connect over, and with false for the adapter's state at start, which is not a return from
-     * off but can still find a link held moments earlier; the reading sequence identifies when the adapter published it
-     * so a delayed return cannot act on a newer link; it returns without waiting so the adapter watch keeps collecting
-     * while the supervisor handles the report; [onRecovered] runs when the network or the selected USB device comes
-     * back, which ends a backoff early; [onTransportSuppressed] runs with true when a firmware-maintenance operation
-     * takes the port and false when it ends.
+     * off but can still find a link held moments earlier. It receives the on reading's sequence and the latest observed
+     * off reading's sequence (0 when none was observed): the on sequence identifies when the adapter published it so a
+     * delayed return cannot act on a newer link, and the off sequence tells a link opened after that off apart from one
+     * stalled before it. The callback returns without waiting so the adapter watch keeps collecting while the
+     * supervisor handles the report; [onRecovered] runs when the network or the selected USB device comes back, which
+     * ends a backoff early; [onTransportSuppressed] runs with true when a firmware-maintenance operation takes the port
+     * and false when it ends.
      */
     fun start(
         selectedAddress: Flow<String?>,
         onRecovered: () -> Unit,
-        onBluetoothRestored: (returnedFromOff: Boolean, readingSequence: Long) -> Unit,
+        onBluetoothRestored: (returnedFromOff: Boolean, readingSequence: Long, lastOffSequence: Long) -> Unit,
         onTransportSuppressed: suspend (Boolean) -> Unit,
     ) {
         if (!started.compareAndSet(expect = false, update = true)) return
@@ -78,11 +80,17 @@ class LinkEnvironmentObserver(
         // return from off, so an adapter that was off at start still reports its first on as a return, and a repeated
         // enabled reading with no off in between is not one either. The stream still carries the platform's adapter
         // readings in order, so a cycle that the cached state only shows as enabled again reaches the callback.
+        var lastOffSequence = 0L
         bluetoothRepository.adapterAvailability
             .distinctUntilChanged { old, new -> old.enabled == new.enabled }
             .withIndex()
-            .filter { it.value.enabled }
-            .onEach { (index, reading) -> onBluetoothRestored(index > 0, reading.sequence) }
+            .onEach { (index, reading) ->
+                if (!reading.enabled) {
+                    lastOffSequence = reading.sequence
+                } else {
+                    onBluetoothRestored(index > 0, reading.sequence, lastOffSequence)
+                }
+            }
             .catch { Logger.e(it) { "bluetoothRepository.adapterAvailability flow crashed" } }
             .launchIn(processLifecycle.coroutineScope)
 

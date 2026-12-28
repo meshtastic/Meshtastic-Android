@@ -1105,6 +1105,119 @@ class SharedRadioInterfaceServiceTest {
     }
 
     @Test
+    fun `a link opened after the observed off is not replaced by its delayed on`() = runTest(testDispatcher) {
+        val delayed =
+            BufferedAvailabilityBluetoothRepository(FakeBluetoothRepository().apply { setBluetoothEnabled(true) })
+        links.retryEndsBackoff = false
+        val service = service(bluetooth = delayed)
+        service.connect()
+        val first = links.opened.single()
+
+        val lease = radioOperationLock.acquire(RadioOperation.FirmwareMaintenance)
+        assertTrue(first.closed)
+        delayed.queue(false)
+        delayed.deliver()
+        // The adapter turns on before Android delivers the matching ON broadcast; a live read opens the
+        // replacement.
+        delayed.setLiveEnabled(true)
+        radioOperationLock.release(lease)
+        val replacement = links.opened.last()
+        assertEquals(2, links.opened.size)
+        assertFalse(replacement.closed)
+
+        delayed.queue(true)
+        delayed.deliver()
+
+        assertFalse(
+            replacement.closed,
+            "the delayed on that permitted this link's open is not evidence that it stalled across the cycle",
+        )
+        assertEquals(2, links.opened.size)
+
+        delayed.queue(false)
+        delayed.queue(true)
+        delayed.deliver()
+
+        assertTrue(replacement.closed, "a later adapter cycle still replaces the stalled link")
+        assertEquals(3, links.opened.size)
+    }
+
+    @Test
+    fun `a delayed return nudges a parked Bluetooth replacement without restarting it`() =
+        runTest(testDispatcher) {
+            val delayed =
+                BufferedAvailabilityBluetoothRepository(FakeBluetoothRepository().apply { setBluetoothEnabled(true) })
+            links.retryEndsBackoff = false
+            val service = service(bluetooth = delayed)
+            service.connect()
+            val first = links.opened.single()
+            delayed.queue(false)
+            delayed.queue(true)
+            service.setDeviceAddress(BLE)
+            val replacement = links.opened.last()
+            val retriesBefore = replacement.retries
+            val connectsBefore = replacement.connects
+
+            delayed.deliver()
+
+            assertTrue(first.closed)
+            assertEquals(2, links.opened.size, "the delayed return preserves the replacement link")
+            assertFalse(replacement.closed)
+            assertEquals(connectsBefore, replacement.connects, "the replacement starts no second connect")
+            assertEquals(retriesBefore + 1, replacement.retries, "the delayed return nudges the parked link")
+        }
+
+    @Test
+    fun `a delayed return does not wake an unrelated TCP link`() = runTest(testDispatcher) {
+        val delayed =
+            BufferedAvailabilityBluetoothRepository(FakeBluetoothRepository().apply { setBluetoothEnabled(true) })
+        links.retryEndsBackoff = false
+        val service = service(TCP, bluetooth = delayed)
+        service.connect()
+        delayed.queue(false)
+        delayed.queue(true)
+        service.setDeviceAddress(TCP)
+        val replacement = links.opened.last()
+        val retriesBefore = replacement.retries
+        val connectsBefore = replacement.connects
+
+        delayed.deliver()
+
+        assertEquals(2, links.opened.size, "the delayed Bluetooth return leaves the TCP link in place")
+        assertFalse(replacement.closed)
+        assertEquals(connectsBefore, replacement.connects)
+        assertEquals(retriesBefore, replacement.retries, "an unrelated TCP link is not woken")
+    }
+
+    @Test
+    fun `an off reading published while a link opens does not guard it from its return`() = runTest(testDispatcher) {
+        val delayed =
+            BufferedAvailabilityBluetoothRepository(FakeBluetoothRepository().apply { setBluetoothEnabled(true) })
+        links.retryEndsBackoff = false
+        delayed.onEnabledRead = {
+            delayed.queue(false)
+            delayed.deliver()
+        }
+        val service = service(bluetooth = delayed)
+        service.connect()
+        runCurrent()
+        val first = links.opened.single()
+        assertFalse(first.closed)
+
+        delayed.setLiveEnabled(true)
+        delayed.queue(true)
+        delayed.deliver()
+        runCurrent()
+
+        assertTrue(
+            first.closed,
+            "the off reading published during the open does not mark the link as opened after it",
+        )
+        assertEquals(2, links.opened.size)
+        assertEquals(1, links.opened.last().connects)
+    }
+
+    @Test
     fun `an unsupported Bluetooth transport is not parked by the adapter's hold`() = runTest(testDispatcher) {
         // Regression guard: the hold needs a platform that can report the adapter turning on. FakeLinks admits the
         // address regardless of support; real BaseRadioLinks refuses a saved BLE address during admission instead,
@@ -1842,6 +1955,23 @@ class SharedRadioInterfaceServiceTest {
             base.setAdapterEnabled(enabled)
             sequence++
             pending.addLast(AdapterAvailability(enabled = enabled, sequence = sequence))
+        }
+
+        /** Runs once after reading the live adapter state, so a test can publish an off reading during the open. */
+        var onEnabledRead: (() -> Unit)? = null
+
+        override fun isAdapterEnabled(): Boolean {
+            val enabled = base.isAdapterEnabled()
+            onEnabledRead?.let { hook ->
+                onEnabledRead = null
+                hook()
+            }
+            return enabled
+        }
+
+        /** Updates the live adapter read without assigning or publishing a reading. */
+        fun setLiveEnabled(enabled: Boolean) {
+            base.setAdapterEnabled(enabled)
         }
 
         fun deliver() {

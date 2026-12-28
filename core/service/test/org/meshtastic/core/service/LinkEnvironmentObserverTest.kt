@@ -75,7 +75,7 @@ class LinkEnvironmentObserverTest {
         observer.start(
             flowOf("xAA:BB:CC:DD:EE:FF"),
             onRecovered = {},
-            onBluetoothRestored = { returned, _ -> returnsFromOff += returned },
+            onBluetoothRestored = { returned, _, _ -> returnsFromOff += returned },
         ) {}
     }
 

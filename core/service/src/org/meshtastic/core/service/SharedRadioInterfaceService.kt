@@ -383,13 +383,19 @@ class SharedRadioInterfaceService(
 
             !linkAdmission.value.isReadyFor(address) -> Logger.d { "No link while link admission is not ready" }
 
-            bluetoothAdapterHoldsOff(address) -> {
-                // A connect held while the adapter is off is idle, not the failure a dead link left showing.
-                idleState.value = ConnectionState.Disconnected
-                Logger.i { "Bluetooth is off; the link opens once the adapter is on" }
+            else -> {
+                // Sample the ordered adapter sequence before the live read that admits this open. An off reading
+                // published while the link is built or started belongs after that read, so it must not make the link
+                // look like it opened after the observed off.
+                val openedAtAdapterSequence = bluetoothRepository.adapterAvailabilitySequence
+                if (bluetoothAdapterHoldsOff(address)) {
+                    // A connect held while the adapter is off is idle, not the failure a dead link left showing.
+                    idleState.value = ConnectionState.Disconnected
+                    Logger.i { "Bluetooth is off; the link opens once the adapter is on" }
+                } else {
+                    openLink(address, openedAtAdapterSequence)
+                }
             }
-
-            else -> openLink(address)
         }
     }
 
@@ -403,7 +409,7 @@ class SharedRadioInterfaceService(
     private fun bluetoothAdapterHoldsOff(address: String): Boolean =
         address.isBluetoothAddress && bluetoothRepository.isSupported && !bluetoothRepository.isAdapterEnabled()
 
-    private fun openLink(address: String) {
+    private fun openLink(address: String, openedAtAdapterSequence: Long) {
         val scope = CoroutineScope(dispatchers.io + SupervisorJob())
         val link = safeCatching {
             links.open(address, scope)
@@ -416,13 +422,7 @@ class SharedRadioInterfaceService(
                 ConnectionState.Failed(MeshtasticException.Transport("No link could be opened for the selected radio"))
             return
         }
-        val active =
-            ActiveLink(
-                address,
-                link,
-                scope,
-                openedAtAdapterSequence = bluetoothRepository.adapterAvailabilitySequence,
-            )
+        val active = ActiveLink(address, link, scope, openedAtAdapterSequence = openedAtAdapterSequence)
         offerGattRefresh(gattRefreshFor.value, active)
         activeLink.value = active
         Logger.i { "Opened the link for ${address.anonymize}" }
@@ -501,14 +501,17 @@ class SharedRadioInterfaceService(
     /**
      * The adapter turned on while this radio is selected, or its state was read for the first time. A Bluetooth link
      * held while the adapter was off opens on either: the adapter's return can land between the hold and the first
-     * read. A first read leaves an active link alone. A return from off ends a client's backoff, and for a Bluetooth
-     * link starts over a client parked in a fresh connect, which has no backoff to end; a network or USB link gets the
-     * backoff nudge and nothing else. The callback returns before waiting for [linkMutex], so it records the active
-     * link the reading saw; once it runs, a return acts only on that same link, leaving a replacement a queued return
-     * or another caller opened alone. A delivery that waited while the adapter cycled again re-checks the adapter as of
-     * now: a return that arrives when it is off again does nothing, and its next on is the one that acts.
+     * read. A first read leaves an active link alone. A return from off ends a client's backoff on the link it observed,
+     * and for a Bluetooth link starts over a client parked in a fresh connect, which has no backoff to end, unless the
+     * link opened after the observed off; a network or USB link gets the backoff nudge and nothing else. The callback
+     * returns before waiting for [linkMutex], so it records the active link the reading saw. A stale or delayed return
+     * leaves an active replacement or newer link open and restarts nothing, but still nudges a parked Bluetooth link;
+     * an unrelated network or USB link is not woken. A delivery that waited while the adapter cycled again re-checks
+     * the adapter as of now: a return that arrives when it is off again does nothing, and its next on is the one that
+     * acts. An on reading delayed behind the live read that opened a link after the observed off belongs to that link's
+     * opening return, not a stall across the cycle, so it ends a backoff without replacing the link.
      */
-    private fun onBluetoothRestored(returnedFromOff: Boolean, readingSequence: Long) {
+    private fun onBluetoothRestored(returnedFromOff: Boolean, readingSequence: Long, lastOffSequence: Long) {
         val observed = activeLink.value
         processLifecycle.coroutineScope.launch {
             linkMutex.withLock {
@@ -518,13 +521,18 @@ class SharedRadioInterfaceService(
                     if (connectionRequested && getBondedDeviceAddress().isBluetoothAddress) openLinkLocked()
                     return@withLock
                 }
-                if (!returnedFromOff || observed !== active) return@withLock
-                // A reading published before this link opened is a delayed return from an older link, not a reason to
-                // start the healthy handshaking replacement over.
-                if (readingSequence > 0 && active.openedAtAdapterSequence >= readingSequence) return@withLock
+                if (!returnedFromOff) return@withLock
+                val observedCurrent = observed === active
+                val readingBeforeLinkOpened = readingSequence > 0 && active.openedAtAdapterSequence >= readingSequence
+                if (!observedCurrent || readingBeforeLinkOpened) {
+                    active.nudgeParkedBluetooth()
+                    return@withLock
+                }
+                val openedAfterObservedOff = lastOffSequence > 0 && active.openedAtAdapterSequence >= lastOffSequence
                 val endedBackoff = active.link.retryNow()
                 if (
                     !endedBackoff &&
+                    !openedAfterObservedOff &&
                     active.address.isBluetoothAddress &&
                     active.link.connection.value is ConnectionState.Connecting
                 ) {
@@ -535,12 +543,25 @@ class SharedRadioInterfaceService(
         }
     }
 
+    /** Nudges a parked Bluetooth link a stale or delayed return still reaches, without waking another transport. */
+    private fun ActiveLink.nudgeParkedBluetooth() {
+        if (!address.isBluetoothAddress) return
+        val state = link.connection.value
+        if (
+            state is ConnectionState.Connecting ||
+            state is ConnectionState.Reconnecting ||
+            state is ConnectionState.DeviceSleeping
+        ) {
+            link.retryNow()
+        }
+    }
+
     private fun initStateListeners() {
         environment.start(
             currentDeviceAddressFlow,
             ::retryNow,
-            { returned, sequence ->
-                onBluetoothRestored(returned, sequence)
+            { returned, sequence, offSequence ->
+                onBluetoothRestored(returned, sequence, offSequence)
             },
         ) { suppressed ->
             linkMutex.withLock {

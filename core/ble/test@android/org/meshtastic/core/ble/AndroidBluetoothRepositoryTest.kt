@@ -26,7 +26,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -175,23 +174,31 @@ class AndroidBluetoothRepositoryTest {
         val adapter = FakeAdapterAccess().apply { enabledState = true }
         val broadcasts = FakeAdapterStateBroadcasts()
         val repository = repository(adapter, broadcasts)
-        val readings = mutableListOf<Boolean>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler), start = CoroutineStart.UNDISPATCHED) {
-            repository.adapterAvailability.collect { readings += it.enabled }
+        val readings = mutableListOf<AdapterAvailability>()
+        backgroundScope.launch(testDispatcher, start = CoroutineStart.UNDISPATCHED) {
+            repository.adapterAvailability.collect { readings += it }
         }
-        advanceUntilIdle()
+        runCurrent()
         assertTrue(repository.state.value.enabled)
 
         adapter.enabledState = false
         broadcasts.deliver(BluetoothAdapter.STATE_OFF)
-        advanceUntilIdle()
+        runCurrent()
         assertFalse(repository.state.value.enabled)
 
         adapter.enabledState = true
         broadcasts.deliver(BluetoothAdapter.STATE_ON)
-        advanceUntilIdle()
+        runCurrent()
         assertTrue(repository.state.value.enabled)
-        assertEquals(listOf(true, false, true), readings)
+        assertEquals(
+            listOf(
+                AdapterAvailability(enabled = true, sequence = 1L),
+                AdapterAvailability(enabled = false, sequence = 2L),
+                AdapterAvailability(enabled = true, sequence = 3L),
+            ),
+            readings,
+            "each settled broadcast publishes its own reading in order",
+        )
     }
 
     @Test
@@ -200,21 +207,27 @@ class AndroidBluetoothRepositoryTest {
         val broadcasts = FakeAdapterStateBroadcasts()
         val repository = repository(adapter, broadcasts)
         val readings = mutableListOf<AdapterAvailability>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler), start = CoroutineStart.UNDISPATCHED) {
+        backgroundScope.launch(testDispatcher, start = CoroutineStart.UNDISPATCHED) {
             repository.adapterAvailability.collect { readings += it }
         }
-        advanceUntilIdle()
+        runCurrent()
 
         adapter.enabledState = false
         broadcasts.deliver(BluetoothAdapter.STATE_OFF)
-        advanceUntilIdle()
+        runCurrent()
         adapter.enabledState = true
         broadcasts.deliver(BluetoothAdapter.STATE_ON)
-        advanceUntilIdle()
+        runCurrent()
 
-        assertEquals(listOf(true, false, true), readings.map { it.enabled })
-        assertTrue(readings.zipWithNext().all { (older, newer) -> older.sequence < newer.sequence })
-        assertEquals(readings.last().sequence, repository.adapterAvailabilitySequence)
+        assertEquals(
+            listOf(
+                AdapterAvailability(enabled = true, sequence = 1L),
+                AdapterAvailability(enabled = false, sequence = 2L),
+                AdapterAvailability(enabled = true, sequence = 3L),
+            ),
+            readings,
+        )
+        assertEquals(3L, repository.adapterAvailabilitySequence)
     }
 
     @Test
@@ -222,21 +235,25 @@ class AndroidBluetoothRepositoryTest {
         val adapter = FakeAdapterAccess().apply { enabledState = true }
         val broadcasts = FakeAdapterStateBroadcasts()
         val repository = repository(adapter, broadcasts)
-        val readings = mutableListOf<Boolean>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler), start = CoroutineStart.UNDISPATCHED) {
-            repository.adapterAvailability.collect { readings += it.enabled }
+        val readings = mutableListOf<AdapterAvailability>()
+        backgroundScope.launch(testDispatcher, start = CoroutineStart.UNDISPATCHED) {
+            repository.adapterAvailability.collect { readings += it }
         }
-        advanceUntilIdle()
+        runCurrent()
 
         // Both callbacks run while the adapter is already back on, as when broadcasts wait behind a slow receiver
         // loop.
         adapter.enabledState = true
         broadcasts.deliver(BluetoothAdapter.STATE_OFF)
         broadcasts.deliver(BluetoothAdapter.STATE_ON)
-        advanceUntilIdle()
+        runCurrent()
 
         assertEquals(
-            listOf(true, false, true),
+            listOf(
+                AdapterAvailability(enabled = true, sequence = 1L),
+                AdapterAvailability(enabled = false, sequence = 2L),
+                AdapterAvailability(enabled = true, sequence = 3L),
+            ),
             readings,
             "a broadcast carries the state it reported, not the live read",
         )
@@ -247,19 +264,23 @@ class AndroidBluetoothRepositoryTest {
         val adapter = FakeAdapterAccess().apply { enabledState = true }
         val broadcasts = FakeAdapterStateBroadcasts()
         val repository = repository(adapter, broadcasts)
-        val readings = mutableListOf<Boolean>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler), start = CoroutineStart.UNDISPATCHED) {
-            repository.adapterAvailability.collect { readings += it.enabled }
+        val readings = mutableListOf<AdapterAvailability>()
+        backgroundScope.launch(testDispatcher, start = CoroutineStart.UNDISPATCHED) {
+            repository.adapterAvailability.collect { readings += it }
         }
-        advanceUntilIdle()
+        runCurrent()
 
         broadcasts.deliver(BluetoothAdapter.STATE_TURNING_OFF)
         broadcasts.deliver(BluetoothAdapter.STATE_TURNING_ON)
         broadcasts.deliver(BluetoothAdapter.ERROR)
         broadcasts.deliver(null)
-        advanceUntilIdle()
+        runCurrent()
 
-        assertEquals(listOf(true), readings, "only settled on and off readings change availability")
+        assertEquals(
+            listOf(AdapterAvailability(enabled = true, sequence = 1L)),
+            readings,
+            "only settled on and off readings change availability",
+        )
         assertTrue(repository.state.value.enabled)
     }
 
@@ -268,11 +289,11 @@ class AndroidBluetoothRepositoryTest {
         val adapter = FakeAdapterAccess().apply { enabledState = true }
         val broadcasts = FakeAdapterStateBroadcasts()
         val repository = repository(adapter, broadcasts)
-        val readings = mutableListOf<Boolean>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler), start = CoroutineStart.UNDISPATCHED) {
-            repository.adapterAvailability.collect { readings += it.enabled }
+        val readings = mutableListOf<AdapterAvailability>()
+        backgroundScope.launch(testDispatcher, start = CoroutineStart.UNDISPATCHED) {
+            repository.adapterAvailability.collect { readings += it }
         }
-        advanceUntilIdle()
+        runCurrent()
         val bondedReadsBefore = adapter.bondedReads
         val gate = CompletableDeferred<Unit>()
         adapter.bondedGate = gate
@@ -281,17 +302,23 @@ class AndroidBluetoothRepositoryTest {
         broadcasts.deliver(BluetoothAdapter.STATE_ON)
         broadcasts.deliver(BluetoothAdapter.STATE_OFF)
         broadcasts.deliver(BluetoothAdapter.STATE_ON)
-        advanceUntilIdle()
+        runCurrent()
 
         assertEquals(
-            listOf(true, false, true, false, true),
+            listOf(
+                AdapterAvailability(enabled = true, sequence = 1L),
+                AdapterAvailability(enabled = false, sequence = 2L),
+                AdapterAvailability(enabled = true, sequence = 3L),
+                AdapterAvailability(enabled = false, sequence = 4L),
+                AdapterAvailability(enabled = true, sequence = 5L),
+            ),
             readings,
             "availability follows each broadcast while the first bonded refresh is still blocked",
         )
         assertEquals(bondedReadsBefore + 1, adapter.bondedReads, "the first reading started its refresh")
 
         gate.complete(Unit)
-        advanceUntilIdle()
+        runCurrent()
 
         assertEquals(
             bondedReadsBefore + 2,
@@ -309,14 +336,14 @@ class AndroidBluetoothRepositoryTest {
         val readings = mutableListOf<AdapterAvailability>()
         val sawFirst = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler), start = CoroutineStart.UNDISPATCHED) {
+        backgroundScope.launch(testDispatcher, start = CoroutineStart.UNDISPATCHED) {
             repository.adapterAvailability.collect { reading ->
                 readings += reading
                 sawFirst.complete(Unit)
                 release.await()
             }
         }
-        advanceUntilIdle()
+        runCurrent()
         assertTrue(sawFirst.isCompleted)
         assertTrue(readings.single().enabled, "the stalled collector has the registration reading")
 
@@ -327,17 +354,28 @@ class AndroidBluetoothRepositoryTest {
             adapter.enabledState = true
             broadcasts.deliver(BluetoothAdapter.STATE_ON)
         }
-        advanceUntilIdle()
+        runCurrent()
 
         assertEquals(1, readings.size, "a stalled consumer is not given a synthetic recovery while paused")
-        assertTrue(repository.adapterAvailabilitySequence >= readings.single().sequence + 18)
+        assertEquals(
+            19L,
+            repository.adapterAvailabilitySequence,
+            "the registration read plus every cycle reading were produced while paused",
+        )
 
         release.complete(Unit)
-        advanceUntilIdle()
+        runCurrent()
 
-        assertEquals(19, readings.size, "every ordered reading reaches the consumer after it resumes")
-        assertTrue(readings.last().enabled, "the final adapter return is never dropped")
-        assertTrue(readings.zipWithNext().all { (older, newer) -> older.sequence < newer.sequence })
+        assertEquals(
+            (1L..19L).toList(),
+            readings.map { it.sequence },
+            "every ordered reading reaches the consumer after it resumes",
+        )
+        assertEquals(
+            List(19) { it % 2 == 0 },
+            readings.map { it.enabled },
+            "the registration read and the final adapter return are never dropped",
+        )
     }
 
     @Test
@@ -348,14 +386,14 @@ class AndroidBluetoothRepositoryTest {
         val readings = mutableListOf<AdapterAvailability>()
         val sawFirst = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler), start = CoroutineStart.UNDISPATCHED) {
+        backgroundScope.launch(testDispatcher, start = CoroutineStart.UNDISPATCHED) {
             repository.adapterAvailability.collect { reading ->
                 readings += reading
                 sawFirst.complete(Unit)
                 release.await()
             }
         }
-        advanceUntilIdle()
+        runCurrent()
         assertTrue(sawFirst.isCompleted)
         assertEquals(1, readings.single().sequence)
 
@@ -367,22 +405,32 @@ class AndroidBluetoothRepositoryTest {
             adapter.enabledState = true
             broadcasts.deliver(BluetoothAdapter.STATE_ON)
         }
-        advanceUntilIdle()
+        runCurrent()
+        assertEquals(
+            101L,
+            repository.adapterAvailabilitySequence,
+            "every cycle reading was produced while the consumer was paused",
+        )
         assertEquals(1, readings.size, "the paused consumer receives no synthetic recovery")
 
         release.complete(Unit)
-        advanceUntilIdle()
+        runCurrent()
 
-        val finalSequence = 1L + newReadings
-        assertTrue(readings.size < finalSequence, "dropped intermediate cycles are not replayed")
-        assertEquals(finalSequence, readings.last().sequence)
-        assertTrue(readings.last().enabled, "the final on is retained")
+        // Survivors: the registration reading the collector already holds, plus sequence 2, which the first trySend
+        // handed straight to the emitter waiting on an empty handoff. Of the 99 cycle readings that entered the
+        // DROP_OLDEST handoff it kept the newest ADAPTER_HANDOFF_CAPACITY (64), sequences 38 through 101; the
+        // availability SharedFlow buffered 17 of those survivors (sequence 2 plus 38 through 53), sequence 54 was
+        // suspended mid-emission, and the rest complete in order once the consumer resumes.
         assertEquals(
-            listOf(false, true),
-            readings.takeLast(2).map { it.enabled },
-            "the final off remains beside the final on",
+            listOf(1L, 2L) + (38L..101L).toList(),
+            readings.map { it.sequence },
+            "dropped intermediate cycles are not replayed and the survivors are the newest handoff tail",
         )
-        assertTrue(readings.zipWithNext().all { (older, newer) -> older.sequence < newer.sequence })
+        assertEquals(
+            listOf(true, false) + List(64) { it % 2 == 1 },
+            readings.map { it.enabled },
+            "the final off remains beside the final on and the final return is retained",
+        )
     }
 
     @Test
@@ -479,17 +527,21 @@ class AndroidBluetoothRepositoryTest {
     fun `the watch's registration read catches a change made after construction`() = runTest(testDispatcher) {
         val adapter = FakeAdapterAccess().apply { enabledState = true }
         val repository = repository(adapter)
-        val readings = mutableListOf<Boolean>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler), start = CoroutineStart.UNDISPATCHED) {
-            repository.adapterAvailability.collect { readings += it.enabled }
+        val readings = mutableListOf<AdapterAvailability>()
+        backgroundScope.launch(testDispatcher, start = CoroutineStart.UNDISPATCHED) {
+            repository.adapterAvailability.collect { readings += it }
         }
 
         // The adapter turns off after the constructor read but before the watch registers.
         adapter.enabledState = false
-        advanceUntilIdle()
+        runCurrent()
 
         assertFalse(repository.state.value.enabled, "a change before registration is published")
-        assertEquals(listOf(false), readings, "the registration read reports the adapter as it is now")
+        assertEquals(
+            listOf(AdapterAvailability(enabled = false, sequence = 1L)),
+            readings,
+            "the registration read reports the adapter as it is now",
+        )
     }
 
     @Test
