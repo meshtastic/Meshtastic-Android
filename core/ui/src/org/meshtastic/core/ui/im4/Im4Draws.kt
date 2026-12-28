@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
-import org.meshtastic.kim4.Im4Align
 import org.meshtastic.kim4.Im4Document
 import org.meshtastic.kim4.Im4FontFamily
 import org.meshtastic.kim4.Im4PathSink
@@ -60,7 +59,7 @@ internal fun im4Draws(
             when (figure) {
                 is Im4Shape -> shapeDraw(figure, scale)
                 is Im4Raster -> rasterDraw(figure, scale)
-                is Im4Text -> textDraw(figure, scale, document.height, measurer, fontFamily(figure.fontFamily))
+                is Im4Text -> textDraw(figure, scale, measurer, fontFamily(figure.fontFamily))
             }
         }
 }
@@ -110,13 +109,7 @@ private fun rasterDraw(raster: Im4Raster, scale: Float): Draw {
     return { drawImage(image, dstOffset = topLeft, dstSize = size, filterQuality = FilterQuality.None) }
 }
 
-private fun textDraw(
-    text: Im4Text,
-    scale: Float,
-    imageHeight: Int,
-    measurer: TextMeasurer,
-    fontFamily: FontFamily,
-): Draw {
+private fun textDraw(text: Im4Text, scale: Float, measurer: TextMeasurer, fontFamily: FontFamily): Draw {
     val style =
         TextStyle(
             fontSize = (text.fontSize * scale).sp,
@@ -128,35 +121,19 @@ private fun textDraw(
     val measure = { line: String ->
         measurer.measure(line, style, softWrap = false, maxLines = 1, density = Density(1f))
     }
-    val lines = text.wrap { measure(it).multiParagraph.maxIntrinsicWidth / scale }
+    val layout = text.layout { measure(it).multiParagraph.maxIntrinsicWidth / scale }
     val glyphs = Color(text.glyphArgb)
     val placed =
-        lines
-            .takeWhileIndexed { index -> text.y + index * text.lineHeight < imageHeight }
-            .mapIndexed { index, line ->
-                val layout = measure(line)
-                val free = text.boxWidth * scale - layout.multiParagraph.maxIntrinsicWidth
-                val indent =
-                    when (text.align) {
-                        Im4Align.Left -> 0f
-                        Im4Align.Center -> free / 2
-                        Im4Align.Right -> free
-                    }
-                val baseline = (text.y + index * text.lineHeight + text.baseline) * scale
-                layout to Offset(text.x * scale + indent, baseline - layout.firstBaseline)
-            }
+        layout.lines.map { line ->
+            val measured = measure(line.text)
+            measured to Offset(line.x * scale, line.baseline * scale - measured.firstBaseline)
+        }
     return {
         drawRect(
             color = Color(text.boxArgb),
             topLeft = Offset(text.x * scale, text.y * scale),
-            size = Size(text.boxWidth * scale, lines.size * text.lineHeight * scale),
+            size = Size(text.boxWidth * scale, layout.boxHeight * scale),
         )
-        if (text.glyphArgb != 0) placed.forEach { (layout, topLeft) -> drawText(layout, glyphs, topLeft) }
+        if (text.glyphArgb != 0) placed.forEach { (measured, topLeft) -> drawText(measured, glyphs, topLeft) }
     }
-}
-
-private inline fun <T> List<T>.takeWhileIndexed(predicate: (Int) -> Boolean): List<T> {
-    var count = 0
-    while (count < size && predicate(count)) count++
-    return take(count)
 }
