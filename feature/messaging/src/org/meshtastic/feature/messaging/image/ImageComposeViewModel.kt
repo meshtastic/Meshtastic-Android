@@ -45,6 +45,7 @@ import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.model.ContactKey
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.repository.FileService
+import org.meshtastic.core.repository.RadioPrefs
 import org.meshtastic.kim4.ExperimentalIm4Api
 import org.meshtastic.kim4.Im4Carrier
 import org.meshtastic.kim4.Im4EncodeOptions
@@ -95,13 +96,28 @@ class ImageComposeViewModel(
     private val sender: PacketMediaSender,
     private val encoder: SketchEncoder = SketchEncoder(Im4Encoder::start),
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    radioPrefs: RadioPrefs,
+    draftStore: ImageDraftStore = NoImageDrafts(),
 ) : ViewModel() {
     private val mutableState =
-        MutableStateFlow(ImageComposeUiState(maxBytes = imageByteBudget(contactKey, replyId != null)))
+        MutableStateFlow(
+            ImageComposeUiState(
+                maxBytes = imageByteBudget(contactKey, replyId != null),
+                canSaveDraft = draftStore.keeps,
+            ),
+        )
     internal val state: StateFlow<ImageComposeUiState> = mutableState.asStateFlow()
 
     private val history = ImageHistory()
     private var encodeJob: Job? = null
+    private val drafts = ImageDraftKeeper(draftStore, radioPrefs, contactKey, dispatcher)
+    private val restoring: Job = viewModelScope.launch {
+        val sketch = drafts.load() ?: return@launch
+        mutableState.update { it.copy(hasDraft = true) }
+        // Anything drawn while it was being read wins.
+        if (state.value.sketch.isEmpty && state.value.typing == null) show(sketch)
+    }
+
     init {
         viewModelScope.launch { encoder.previewLooks(mutableState, dispatcher) }
     }
@@ -185,8 +201,28 @@ class ImageComposeViewModel(
         mutableState.update { it.copy(sending = true) }
         viewModelScope.launch {
             safeCatching { sender.sendIm4(fits.encoding.toByteArray(), contactKey, replyId) }
-                .onSuccess { mutableState.update { it.copy(sent = true) } }
+                .onSuccess {
+                    drafts.drop()
+                    mutableState.update { it.copy(sent = true) }
+                }
                 .onFailure { mutableState.update { it.copy(sending = false, sendFailed = true) } }
+        }
+    }
+
+    /** Keeps what is here, the open caption included, as the conversation's draft. [close] then lets the editor go. */
+    internal fun saveDraft(close: Boolean = false) {
+        viewModelScope.launch {
+            // Until the draft has been read, an empty editor would delete it.
+            restoring.join()
+            drafts.keep(state.value.applied(ImageAction.FinishTyping).sketch)
+            if (close) mutableState.update { it.copy(closed = true) }
+        }
+    }
+
+    internal fun discardDraft() {
+        viewModelScope.launch {
+            drafts.drop()
+            mutableState.update { it.copy(closed = true) }
         }
     }
 

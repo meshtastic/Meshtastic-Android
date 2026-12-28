@@ -48,11 +48,12 @@ import org.meshtastic.core.resources.image_compose_align_left
 import org.meshtastic.core.resources.image_compose_align_right
 import org.meshtastic.core.resources.image_compose_almost_full
 import org.meshtastic.core.resources.image_compose_bytes
-import org.meshtastic.core.resources.image_compose_cancel
+import org.meshtastic.core.resources.image_compose_close_title
 import org.meshtastic.core.resources.image_compose_discard
 import org.meshtastic.core.resources.image_compose_discard_body
-import org.meshtastic.core.resources.image_compose_discard_title
 import org.meshtastic.core.resources.image_compose_improving
+import org.meshtastic.core.resources.image_compose_keep_editing
+import org.meshtastic.core.resources.image_compose_save_draft
 import org.meshtastic.core.resources.image_compose_size_large
 import org.meshtastic.core.resources.image_compose_size_medium
 import org.meshtastic.core.resources.image_compose_size_small
@@ -207,16 +208,20 @@ private fun Overflowing(closest: Im4Encoding?, maxBytes: Int) {
     }
 }
 
+/** Asks what to do with unsent work: keep it for later where drafts are kept, lose it, or stay. */
 @Composable
-internal fun DiscardImageDialog(onDiscard: () -> Unit, onDismiss: () -> Unit) {
+internal fun CloseImageDialog(canSave: Boolean, onSave: () -> Unit, onDiscard: () -> Unit, onDismiss: () -> Unit) {
+    val save = stringResource(Res.string.image_compose_save_draft)
+    val discard = stringResource(Res.string.image_compose_discard)
+    val stay = stringResource(Res.string.image_compose_keep_editing)
     MeshtasticDialog(
-        titleRes = Res.string.image_compose_discard_title,
+        titleRes = Res.string.image_compose_close_title,
         messageRes = Res.string.image_compose_discard_body,
-        confirmTextRes = Res.string.image_compose_discard,
-        dismissTextRes = Res.string.image_compose_cancel,
-        onConfirm = {
-            onDismiss()
-            onDiscard()
+        choices =
+        buildMap {
+            if (canSave) put(save, onSave)
+            put(discard, onDiscard)
+            put(stay) {}
         },
         onDismiss = onDismiss,
     )

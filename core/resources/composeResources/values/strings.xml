@@ -1094,10 +1094,10 @@
     <string name="image_compose_alternative">%1$d x %2$d, %3$d colors</string>
     <string name="image_compose_brightness">Brightness</string>
     <string name="image_compose_bytes">%1$d of %2$d bytes</string>
-    <string name="image_compose_cancel">Cancel</string>
     <string name="image_compose_clear">Clear</string>
     <string name="image_compose_cleared">Cleared</string>
     <string name="image_compose_close">Close</string>
+    <string name="image_compose_close_title">Close the image?</string>
     <string name="image_compose_color">Color</string>
     <string name="image_compose_color_black">Black</string>
     <string name="image_compose_color_blue">Blue</string>
@@ -1115,8 +1115,7 @@
     <string name="image_compose_crop">Crop</string>
     <string name="image_compose_delete">Delete</string>
     <string name="image_compose_discard">Discard</string>
-    <string name="image_compose_discard_body">This removes the photo and everything drawn.</string>
-    <string name="image_compose_discard_title">Discard the image?</string>
+    <string name="image_compose_discard_body">Discarding removes the photo and everything drawn.</string>
     <string name="image_compose_duplicate">Duplicate</string>
     <string name="image_compose_edit_text">Edit text</string>
     <string name="image_compose_element">Element %1$d of %2$d</string>
@@ -1124,6 +1123,7 @@
     <string name="image_compose_eyedropper">Pick a color from the photo</string>
     <string name="image_compose_fill">Fill</string>
     <string name="image_compose_improving">Improving…</string>
+    <string name="image_compose_keep_editing">Keep editing</string>
     <string name="image_compose_larger">Larger</string>
     <string name="image_compose_look">Look</string>
     <string name="image_compose_look_auto">Auto</string>
@@ -1150,6 +1150,7 @@
     <string name="image_compose_replace_photo">Replace photo</string>
     <string name="image_compose_rotate">Rotate</string>
     <string name="image_compose_saturation">Saturation</string>
+    <string name="image_compose_save_draft">Save draft</string>
     <string name="image_compose_send">Send</string>
     <string name="image_compose_send_failed">The image was not sent. Try again.</string>
     <string name="image_compose_shape">Shape</string>

@@ -26,6 +26,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.testing.platform.FakeFileService
+import org.meshtastic.core.testing.prefs.FakeRadioPrefs
 import org.meshtastic.kim4.Im4Encoder
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -61,6 +62,10 @@ abstract class ImageComposeViewModelFixture {
         Dispatchers.resetMain()
     }
 
+    internal val radioPrefs = FakeRadioPrefs()
+
+    internal var draftStore: ImageDraftStore = NoImageDrafts()
+
     internal fun viewModel(
         contactKey: String = DIRECT,
         replyId: Int? = null,
@@ -72,6 +77,8 @@ abstract class ImageComposeViewModelFixture {
         sender = sender,
         encoder = encoder,
         dispatcher = dispatcher,
+        radioPrefs = radioPrefs,
+        draftStore = draftStore,
     )
 
     internal fun run(body: suspend TestScope.() -> Unit) = runTest(dispatcher, timeout = 30.seconds, testBody = body)

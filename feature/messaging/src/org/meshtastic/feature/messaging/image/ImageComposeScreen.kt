@@ -60,6 +60,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
@@ -113,23 +115,35 @@ fun ImageComposeScreen(viewModel: ImageComposeViewModel, onClose: () -> Unit, mo
     val pickPhoto = rememberImagePicker(viewModel::pickPhoto)
     val close by rememberUpdatedState(onClose)
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(state.sent) { if (state.sent) close() }
+    LaunchedEffect(state.sent, state.closed) { if (state.sent || state.closed) close() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.saveDraft() }
     val typing = state.typing != null
     val unsaved = !state.sketch.isEmpty || state.typing?.draft?.text?.isNotBlank() == true
     NavigationBackHandler(
         state = rememberNavigationEventState(NavigationEventInfo.None),
-        isBackEnabled = typing || unsaved,
-        onBackCompleted = { if (typing) viewModel.onAction(ImageAction.CancelTyping) else confirmDiscard = true },
+        isBackEnabled = typing || unsaved || state.hasDraft,
+        onBackCompleted = {
+            when {
+                typing -> viewModel.onAction(ImageAction.CancelTyping)
+                unsaved -> confirmDiscard = true
+                else -> viewModel.saveDraft(close = true)
+            }
+        },
     )
     if (confirmDiscard) {
-        DiscardImageDialog(onDiscard = onClose, onDismiss = { confirmDiscard = false })
+        CloseImageDialog(
+            canSave = state.canSaveDraft,
+            onSave = { viewModel.saveDraft(close = true) },
+            onDiscard = viewModel::discardDraft,
+            onDismiss = { confirmDiscard = false },
+        )
     }
     ImageComposeContent(
         state = state,
         onAction = viewModel::onAction,
         onPickPhoto = pickPhoto,
         onSend = viewModel::send,
-        onClose = { if (unsaved) confirmDiscard = true else onClose() },
+        onClose = { if (unsaved) confirmDiscard = true else viewModel.saveDraft(close = true) },
         modifier = modifier,
     )
 }

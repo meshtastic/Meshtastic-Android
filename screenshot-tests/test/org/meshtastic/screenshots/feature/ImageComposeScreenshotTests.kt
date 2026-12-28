@@ -19,6 +19,7 @@ package org.meshtastic.screenshots.feature
 
 import androidx.compose.runtime.Composable
 import org.meshtastic.feature.messaging.image.ImageComposeAdjustSample
+import org.meshtastic.feature.messaging.image.ImageComposeCloseSample
 import org.meshtastic.feature.messaging.image.ImageComposeCropSample
 import org.meshtastic.feature.messaging.image.ImageComposeDrawingSample
 import org.meshtastic.feature.messaging.image.ImageComposeEmptySample
@@ -54,6 +55,8 @@ class ImageComposeScreenshotTests {
     @Test fun screenshotImageComposeCrop() = tall("Crop") { ImageComposeCropSample() }
 
     @Test fun screenshotImageComposeAdjust() = tall("Adjust") { ImageComposeAdjustSample() }
+
+    @Test fun screenshotImageComposeClose() = screen("Close") { ImageComposeCloseSample() }
 
     @Test fun screenshotImageComposeSelected() = screen("Selected") { ImageComposeSelectedSample() }
 

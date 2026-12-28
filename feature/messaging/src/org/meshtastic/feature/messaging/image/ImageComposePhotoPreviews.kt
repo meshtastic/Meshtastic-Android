@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.kim4.Im4EncodeOptionsBuilder
 import org.meshtastic.kim4.Im4EncodeResult
 import org.meshtastic.kim4.Im4Encoder
@@ -69,6 +70,11 @@ fun ImageComposeAdjustSample() {
     PhotoScreen(PhotoGroup.Adjust, Modifier)
 }
 
+@Composable
+fun ImageComposeCloseSample() {
+    AppTheme { CloseImageDialog(canSave = true, onSave = {}, onDiscard = {}, onDismiss = {}) }
+}
+
 @PreviewLightDark
 @Composable
 private fun ImageComposePhotoPreview() {
@@ -85,4 +91,10 @@ private fun ImageComposeCropPreview() {
 @Composable
 private fun ImageComposeAdjustPreview() {
     ImageComposeAdjustSample()
+}
+
+@PreviewLightDark
+@Composable
+private fun ImageComposeClosePreview() {
+    ImageComposeCloseSample()
 }

@@ -253,6 +253,11 @@ internal data class ImageComposeUiState(
     val sent: Boolean = false,
     val photoGroup: PhotoGroup = PhotoGroup.Look,
     val looks: LookPreviews = LookPreviews(),
+    val canSaveDraft: Boolean = false,
+    /** A draft was opened, so leaving has to write it back or delete it. */
+    val hasDraft: Boolean = false,
+    /** The draft is dealt with and the editor can go. */
+    val closed: Boolean = false,
 ) {
     /** What the item at [index] covers on the canvas. */
     fun boundsOf(index: Int): Rect = encodedCaptionBounds(index) ?: sketch.boundsOf(index)

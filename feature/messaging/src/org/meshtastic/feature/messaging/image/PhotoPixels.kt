@@ -29,6 +29,33 @@ internal class ArgbPhoto(val width: Int, val height: Int, val argb: IntArray) {
 
 private class Turned(val source: ArgbPhoto, val quarterTurns: Int, val photo: ArgbPhoto)
 
+/** This photo, or a smaller one with no side over [maxSide], each pixel the average of a block. */
+internal fun ArgbPhoto.reduced(maxSide: Int): ArgbPhoto {
+    val factor = (maxOf(width, height) + maxSide - 1) / maxSide
+    if (factor <= 1) return this
+    val outWidth = (width / factor).coerceAtLeast(1)
+    val outHeight = (height / factor).coerceAtLeast(1)
+    val across = minOf(factor, width)
+    val down = minOf(factor, height)
+    val out =
+        IntArray(outWidth * outHeight) { index ->
+            val sums = IntArray(CHANNELS)
+            for (y in 0 until down) {
+                for (x in 0 until across) {
+                    val pixel = argb[(index / outWidth * factor + y) * width + index % outWidth * factor + x]
+                    for (channel in 0 until CHANNELS) {
+                        sums[channel] += pixel ushr channel * Byte.SIZE_BITS and CHANNEL_MASK
+                    }
+                }
+            }
+            sums.foldIndexed(0) { channel, pixel, sum -> pixel or (sum / (across * down) shl channel * Byte.SIZE_BITS) }
+        }
+    return ArgbPhoto(outWidth, outHeight, out)
+}
+
+private const val CHANNELS = 4
+private const val CHANNEL_MASK = 0xFF
+
 // One entry, so that undo history holds a count of turns instead of a turned copy a step.
 @Volatile private var lastTurned: Turned? = null
 
