@@ -47,6 +47,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.meshtastic.core.common.util.currentLocaleCode
@@ -372,6 +373,15 @@ class MessageViewModel(
 
     // endregion
 
+    private val _translationDialogState = MutableStateFlow<TranslationDialogState>(TranslationDialogState.Hidden)
+    val translationDialogState: StateFlow<TranslationDialogState> = _translationDialogState.asStateFlow()
+
+    /**
+     * The one translation or model-download operation whose dialog effects may still act. Declared before [init]
+     * because the publication collector's first emission runs during construction under `Dispatchers.Main.immediate`.
+     */
+    private var pendingTranslationJob: Job? = null
+
     init {
         viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             sendErrorEvents.collect { snackbarManager.showSnackbar(MessagingUiTextResolver.resolve(it)) }
@@ -382,6 +392,9 @@ class MessageViewModel(
         viewModelScope.launch {
             packetRepository.currentMessageSource.collect { published ->
                 _searchResultIndex.value = 0
+                // The pending translation or download work was taken under the superseded database: cancel it,
+                // and its guarded completion acts on nothing, exactly like the captured dialog dropped below.
+                invalidateTranslationWork()
                 when (val dialog = _translationDialogState.value) {
                     is TranslationDialogState.DownloadPrompt ->
                         if (dialog.message.source != published) {
@@ -503,14 +516,29 @@ class MessageViewModel(
 
     // region ── Translation ──
 
+    /** Installs [job] as the one translation work in flight, superseding any pending work. */
+    private fun beginTranslationWork(job: Job) {
+        pendingTranslationJob?.cancel()
+        pendingTranslationJob = job
+        // The dialog described the superseded work: a replacement that needs no download or raises its own prompt
+        // later must never leave a Downloading state from work this call just cancelled on the screen.
+        _translationDialogState.value = TranslationDialogState.Hidden
+    }
+
+    /** Drops the pending translation work: its dialog effects must not outlive a dismissal or a database switch. */
+    private fun invalidateTranslationWork() {
+        pendingTranslationJob?.cancel()
+        pendingTranslationJob = null
+    }
+
+    /** Whether [job]'s completions may still act: a superseded or invalidated operation never does. */
+    private fun translationWorkCurrent(job: Job): Boolean = pendingTranslationJob === job
+
     /** Whether on-device translation into the current locale is possible (always false on FOSS/desktop). */
     val translationAvailable: StateFlow<Boolean> = flow {
         emit(messageTranslationService.isLanguageAvailable(currentLocaleCode()))
     }
         .stateInWhileSubscribed(initialValue = false)
-
-    private val _translationDialogState = MutableStateFlow<TranslationDialogState>(TranslationDialogState.Hidden)
-    val translationDialogState: StateFlow<TranslationDialogState> = _translationDialogState.asStateFlow()
 
     /** Translates [message] into the device language, or just re-shows a previously persisted translation. */
     // Translation methods use plain safeLaunch (like sendMessage): every call inside is a main-safe suspend
@@ -518,6 +546,11 @@ class MessageViewModel(
     fun translateMessage(message: Message) = safeLaunch(tag = "translateMessage") {
         // The write carries the row's own database token: a row captured before a database switch must not
         // write its translation onto a replacement row that reused its uuid in the newly active database.
+        // Starting the work also supersedes any pending translation or download, and every effect below re-checks
+        // that this operation still stands before it renders, notifies, or reports an error, so a delayed or
+        // non-cooperative completion can neither recreate a superseded row's prompt nor dismiss a newer one.
+        val job = coroutineContext.job
+        beginTranslationWork(job)
         if (message.translatedText != null) {
             packetRepository.setShowTranslated(message.uuid, true, message.source)
             return@safeLaunch
@@ -527,18 +560,24 @@ class MessageViewModel(
                 packetRepository.setMessageTranslation(message.uuid, result.translatedText, message.source)
 
             is TranslationResult.NotRequired ->
-                snackbarManager.showSnackbar(
-                    MessagingUiTextResolver.resolve(UiText.Resource(Res.string.translation_not_required)),
-                )
+                if (translationWorkCurrent(job)) {
+                    snackbarManager.showSnackbar(
+                        MessagingUiTextResolver.resolve(UiText.Resource(Res.string.translation_not_required)),
+                    )
+                }
 
             is TranslationResult.ModelDownloadRequired ->
-                _translationDialogState.value =
-                    TranslationDialogState.DownloadPrompt(message, result.languageTags, result.estimatedSizeMb)
+                if (translationWorkCurrent(job)) {
+                    _translationDialogState.value =
+                        TranslationDialogState.DownloadPrompt(message, result.languageTags, result.estimatedSizeMb)
+                }
 
             is TranslationResult.Unavailable ->
-                snackbarManager.showSnackbar(
-                    MessagingUiTextResolver.resolve(UiText.Resource(Res.string.translation_failed)),
-                )
+                if (translationWorkCurrent(job)) {
+                    snackbarManager.showSnackbar(
+                        MessagingUiTextResolver.resolve(UiText.Resource(Res.string.translation_failed)),
+                    )
+                }
         }
     }
 
@@ -549,21 +588,31 @@ class MessageViewModel(
     fun confirmTranslationModelDownload() {
         val prompt = _translationDialogState.value as? TranslationDialogState.DownloadPrompt ?: return
         safeLaunch(tag = "downloadTranslationModel") {
+            val job = coroutineContext.job
+            beginTranslationWork(job)
             _translationDialogState.value = TranslationDialogState.Downloading(prompt.message)
             val result = messageTranslationService.downloadLanguageModels(prompt.languageTags)
-            _translationDialogState.value = TranslationDialogState.Hidden
-            when (result) {
-                is DownloadResult.Success -> translateMessage(prompt.message)
+            // Cancellation from a source switch, a dismissal, or a newer operation is cooperative; this check is
+            // the guard for a completion that lands anyway: a finished download cannot dismiss a newer dialog,
+            // and its error or auto-continue acts on nothing once the work was invalidated.
+            if (translationWorkCurrent(job)) {
+                _translationDialogState.value = TranslationDialogState.Hidden
+                when (result) {
+                    is DownloadResult.Success -> translateMessage(prompt.message)
 
-                is DownloadResult.Failed ->
-                    snackbarManager.showSnackbar(
-                        MessagingUiTextResolver.resolve(UiText.Resource(Res.string.translation_model_download_failed)),
-                    )
+                    is DownloadResult.Failed ->
+                        snackbarManager.showSnackbar(
+                            MessagingUiTextResolver.resolve(
+                                UiText.Resource(Res.string.translation_model_download_failed),
+                            ),
+                        )
+                }
             }
         }
     }
 
     fun dismissTranslationDialog() {
+        invalidateTranslationWork()
         _translationDialogState.value = TranslationDialogState.Hidden
     }
 

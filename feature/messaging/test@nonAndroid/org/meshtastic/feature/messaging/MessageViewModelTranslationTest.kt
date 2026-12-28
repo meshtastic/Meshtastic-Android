@@ -18,12 +18,16 @@ package org.meshtastic.feature.messaging
 
 import androidx.compose.material3.SnackbarDuration
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import app.cash.turbine.test
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -143,38 +147,46 @@ class MessageViewModelTranslationTest {
 
         uiPrefs.showQuickChat.value = false
 
-        viewModel =
-            MessageViewModel(
-                savedStateHandle = SavedStateHandle(mapOf("contactKey" to "0!12345678")),
-                nodeRepository = FakeNodeRepository(),
-                radioConfigRepository = radioConfigRepository,
-                quickChatActionRepository = quickChatActionRepository,
-                connectionStateProvider = connectionStateProvider,
-                messagingController = messagingController,
-                packetRepository = packetRepository,
-                sendMessageUseCase = sendMessageUseCase,
-                customEmojiPrefs = customEmojiPrefs,
-                homoglyphEncodingPrefs = homoglyphPrefs,
-                filterPrefs = FakeFilterPrefs(),
-                uiPrefs = uiPrefs,
-                meshNotificationManager = meshNotificationManager,
-                activeConversationTracker = ActiveConversationTracker(),
-                messageTranslationService = translationService,
-                snackbarManager = snackbarManager,
-                transparentModeController =
-                TransparentModeController(
-                    FakeRadioConfigRepository(),
-                    FakeServiceRepository(),
-                    FakeRadioController(),
-                    FakeNodeManager(),
-                    TestScope(),
-                ),
-            )
+        viewModel = buildViewModel()
     }
+
+    /** The language tags of the prompt currently on screen, once one is. */
+    private fun promptLanguageTags(): List<String> =
+        (viewModel.translationDialogState.value as TranslationDialogState.DownloadPrompt).languageTags
+
+    private fun buildViewModel(): MessageViewModel = MessageViewModel(
+        savedStateHandle = SavedStateHandle(mapOf("contactKey" to "0!12345678")),
+        nodeRepository = FakeNodeRepository(),
+        radioConfigRepository = radioConfigRepository,
+        quickChatActionRepository = quickChatActionRepository,
+        connectionStateProvider = connectionStateProvider,
+        messagingController = messagingController,
+        packetRepository = packetRepository,
+        sendMessageUseCase = sendMessageUseCase,
+        customEmojiPrefs = customEmojiPrefs,
+        homoglyphEncodingPrefs = homoglyphPrefs,
+        filterPrefs = FakeFilterPrefs(),
+        uiPrefs = uiPrefs,
+        meshNotificationManager = meshNotificationManager,
+        activeConversationTracker = ActiveConversationTracker(),
+        messageTranslationService = translationService,
+        snackbarManager = snackbarManager,
+        transparentModeController =
+        TransparentModeController(
+            FakeRadioConfigRepository(),
+            FakeServiceRepository(),
+            FakeRadioController(),
+            FakeNodeManager(),
+            TestScope(),
+        ),
+    )
 
     @AfterTest
     fun tearDown() {
         MessagingUiTextResolver.resolve = { it.resolve() }
+        // Queued view-model work still references the Main test dispatcher: cancel the scope it owns before the
+        // dispatcher is reset, so no leftover coroutine resumes against stale fixtures.
+        viewModel.viewModelScope.cancel()
         Dispatchers.resetMain()
     }
 
@@ -379,5 +391,259 @@ class MessageViewModelTranslationTest {
         advanceUntilIdle()
 
         assertTrue(packetRepository.showTranslatedWrites.isEmpty())
+    }
+
+    @Test
+    fun downloadCompletionAfterASourceSwitchCannotHideANewerPromptOrContinueStaleWork() = runTest {
+        translationService.translateResult =
+            TranslationResult.ModelDownloadRequired(languageTags = listOf("es"), estimatedSizeMb = 30)
+        viewModel.translateMessage(admittedMessage())
+        advanceUntilIdle()
+
+        val gate = CompletableDeferred<DownloadResult>()
+        translationService.forcedDownloadResult = gate
+        translationService.downloadResult = DownloadResult.Success
+        viewModel.confirmTranslationModelDownload()
+        advanceUntilIdle()
+        assertIs<TranslationDialogState.Downloading>(viewModel.translationDialogState.value)
+
+        // B publishes and the user opens B's own prompt while A's download is still in flight.
+        packetRepository.publishMessageSource(DatabaseSource())
+        advanceUntilIdle()
+        assertEquals(TranslationDialogState.Hidden, viewModel.translationDialogState.value)
+        translationService.translateResult =
+            TranslationResult.ModelDownloadRequired(languageTags = listOf("fr"), estimatedSizeMb = 10)
+        viewModel.translateMessage(admittedMessage())
+        advanceUntilIdle()
+        assertEquals(listOf("fr"), promptLanguageTags())
+
+        // A's download completes anyway — delayed and non-cooperative — and must act on nothing: it can neither
+        // dismiss B's prompt nor auto-continue A's translation against the replacement database.
+        gate.complete(DownloadResult.Success)
+        advanceUntilIdle()
+
+        assertEquals(listOf("fr"), promptLanguageTags())
+        assertEquals(2, translationService.translateCalls)
+        assertEquals(listOf(listOf("es")), translationService.downloadedTags)
+        assertTrue(packetRepository.translationWrites.isEmpty())
+    }
+
+    @Test
+    fun delayedTranslationCompletionAfterASourceSwitchCannotRecreateItsPrompt() = runTest {
+        translationService.translateResult =
+            TranslationResult.ModelDownloadRequired(languageTags = listOf("es"), estimatedSizeMb = 30)
+        val gate = CompletableDeferred<TranslationResult>()
+        translationService.forcedTranslationResult = gate
+        viewModel.translateMessage(admittedMessage())
+        advanceUntilIdle()
+        assertEquals(TranslationDialogState.Hidden, viewModel.translationDialogState.value)
+
+        packetRepository.publishMessageSource(DatabaseSource())
+        advanceUntilIdle()
+
+        // The stale translation completes anyway and still asks for a model download: its prompt must not be
+        // recreated against the replacement database.
+        gate.complete(TranslationResult.ModelDownloadRequired(languageTags = listOf("es"), estimatedSizeMb = 30))
+        advanceUntilIdle()
+
+        assertEquals(TranslationDialogState.Hidden, viewModel.translationDialogState.value)
+        assertTrue(packetRepository.translationWrites.isEmpty())
+    }
+
+    @Test
+    fun delayedFailedDownloadAfterASourceSwitchShowsNoStaleError() = runTest {
+        translationService.translateResult =
+            TranslationResult.ModelDownloadRequired(languageTags = listOf("es"), estimatedSizeMb = 30)
+        viewModel.translateMessage(admittedMessage())
+        advanceUntilIdle()
+
+        val gate = CompletableDeferred<DownloadResult>()
+        translationService.forcedDownloadResult = gate
+        viewModel.confirmTranslationModelDownload()
+        advanceUntilIdle()
+        assertIs<TranslationDialogState.Downloading>(viewModel.translationDialogState.value)
+
+        packetRepository.publishMessageSource(DatabaseSource())
+        advanceUntilIdle()
+        assertEquals(TranslationDialogState.Hidden, viewModel.translationDialogState.value)
+
+        gate.complete(DownloadResult.Failed("offline"))
+        advanceUntilIdle()
+
+        assertTrue(snackbarManager.messages.isEmpty())
+        assertEquals(TranslationDialogState.Hidden, viewModel.translationDialogState.value)
+        // The initial prompt request runs the model download and one translate call; the delayed failure adds none.
+        assertEquals(1, translationService.translateCalls)
+    }
+
+    @Test
+    fun dismissalInvalidatesThePendingDownloadAndItsCompletionActsOnNothing() = runTest {
+        translationService.translateResult =
+            TranslationResult.ModelDownloadRequired(languageTags = listOf("es"), estimatedSizeMb = 30)
+        viewModel.translateMessage(admittedMessage())
+        advanceUntilIdle()
+
+        val gate = CompletableDeferred<DownloadResult>()
+        translationService.forcedDownloadResult = gate
+        viewModel.confirmTranslationModelDownload()
+        advanceUntilIdle()
+        assertIs<TranslationDialogState.Downloading>(viewModel.translationDialogState.value)
+
+        viewModel.dismissTranslationDialog()
+        assertEquals(TranslationDialogState.Hidden, viewModel.translationDialogState.value)
+
+        gate.complete(DownloadResult.Success)
+        advanceUntilIdle()
+
+        assertEquals(TranslationDialogState.Hidden, viewModel.translationDialogState.value)
+        // The initial prompt request runs the model download and one translate call; the dismissed completion adds
+        // none.
+        assertEquals(1, translationService.translateCalls)
+        assertTrue(packetRepository.translationWrites.isEmpty())
+    }
+
+    @Test
+    fun aSuccessfulTranslationSupersedingAPendingDownloadRetiresItsDialog() = runTest {
+        translationService.translateResult =
+            TranslationResult.ModelDownloadRequired(languageTags = listOf("es"), estimatedSizeMb = 30)
+        viewModel.translateMessage(admittedMessage())
+        advanceUntilIdle()
+
+        val gate = CompletableDeferred<DownloadResult>()
+        translationService.forcedDownloadResult = gate
+        viewModel.confirmTranslationModelDownload()
+        advanceUntilIdle()
+        assertIs<TranslationDialogState.Downloading>(viewModel.translationDialogState.value)
+
+        // A newer translation on the same database needs no download: the Downloading state described the work the
+        // replacement just cancelled, so it retires when the replacement begins.
+        translationService.translateResult = TranslationResult.Success("Hello, how are you?")
+        viewModel.translateMessage(admittedMessage())
+        advanceUntilIdle()
+
+        assertEquals(TranslationDialogState.Hidden, viewModel.translationDialogState.value)
+        assertTrue((7L to "Hello, how are you?") in packetRepository.translationWrites)
+
+        // The superseded download cannot recreate the retired dialog when it completes.
+        gate.complete(DownloadResult.Success)
+        advanceUntilIdle()
+        assertEquals(TranslationDialogState.Hidden, viewModel.translationDialogState.value)
+    }
+
+    @Test
+    fun aCachedTranslationSupersedingAPendingDownloadRetiresItsDialog() = runTest {
+        translationService.translateResult =
+            TranslationResult.ModelDownloadRequired(languageTags = listOf("es"), estimatedSizeMb = 30)
+        viewModel.translateMessage(admittedMessage())
+        advanceUntilIdle()
+
+        val gate = CompletableDeferred<DownloadResult>()
+        translationService.forcedDownloadResult = gate
+        viewModel.confirmTranslationModelDownload()
+        advanceUntilIdle()
+        assertIs<TranslationDialogState.Downloading>(viewModel.translationDialogState.value)
+
+        // A replacement that only re-shows a persisted translation never touches the dialog on its own paths, so the
+        // retirement happens when the replacement work begins.
+        viewModel.translateMessage(admittedMessage().copy(translatedText = "Hello", showTranslated = false))
+        advanceUntilIdle()
+
+        assertEquals(TranslationDialogState.Hidden, viewModel.translationDialogState.value)
+        assertTrue(packetRepository.translationWrites.isEmpty())
+
+        gate.complete(DownloadResult.Failed("offline"))
+        advanceUntilIdle()
+        assertEquals(TranslationDialogState.Hidden, viewModel.translationDialogState.value)
+        assertTrue(snackbarManager.messages.isEmpty())
+    }
+
+    @Test
+    fun aNewerTranslationSupersedesThePendingDownload() = runTest {
+        translationService.translateResult =
+            TranslationResult.ModelDownloadRequired(languageTags = listOf("es"), estimatedSizeMb = 30)
+        viewModel.translateMessage(admittedMessage())
+        advanceUntilIdle()
+
+        val gate = CompletableDeferred<DownloadResult>()
+        translationService.forcedDownloadResult = gate
+        viewModel.confirmTranslationModelDownload()
+        advanceUntilIdle()
+        assertIs<TranslationDialogState.Downloading>(viewModel.translationDialogState.value)
+
+        // The user starts a newer translation on the same database: the older download's completion must not
+        // dismiss the newer prompt or continue into a second translation of its own row.
+        translationService.translateResult =
+            TranslationResult.ModelDownloadRequired(languageTags = listOf("fr"), estimatedSizeMb = 10)
+        viewModel.translateMessage(admittedMessage())
+        advanceUntilIdle()
+        assertEquals(listOf("fr"), promptLanguageTags())
+
+        gate.complete(DownloadResult.Success)
+        advanceUntilIdle()
+
+        assertEquals(listOf("fr"), promptLanguageTags())
+        // The initial prompt request translated once and the superseding operation translated again; the cancelled
+        // download adds none.
+        assertEquals(2, translationService.translateCalls)
+        assertEquals(listOf(listOf("es")), translationService.downloadedTags)
+        assertTrue(packetRepository.translationWrites.isEmpty())
+    }
+
+    @Test
+    fun delayedNotRequiredCompletionAfterASourceSwitchShowsNoStaleSnackbar() = runTest {
+        val gate = CompletableDeferred<TranslationResult>()
+        translationService.forcedTranslationResult = gate
+        viewModel.translateMessage(admittedMessage())
+        advanceUntilIdle()
+
+        packetRepository.publishMessageSource(DatabaseSource())
+        advanceUntilIdle()
+
+        gate.complete(TranslationResult.NotRequired)
+        advanceUntilIdle()
+
+        assertTrue(snackbarManager.messages.isEmpty())
+        assertEquals(TranslationDialogState.Hidden, viewModel.translationDialogState.value)
+    }
+
+    @Test
+    fun delayedUnavailableCompletionAfterASourceSwitchShowsNoStaleSnackbar() = runTest {
+        val gate = CompletableDeferred<TranslationResult>()
+        translationService.forcedTranslationResult = gate
+        viewModel.translateMessage(admittedMessage())
+        advanceUntilIdle()
+
+        packetRepository.publishMessageSource(DatabaseSource())
+        advanceUntilIdle()
+
+        gate.complete(TranslationResult.Unavailable)
+        advanceUntilIdle()
+
+        assertTrue(snackbarManager.messages.isEmpty())
+        assertEquals(TranslationDialogState.Hidden, viewModel.translationDialogState.value)
+    }
+
+    @Test
+    fun translationDialogStateInitializesBeforeTheCollectorAndKeepsObservingPublications() = runTest {
+        // The publication collector's first emission runs during construction under an eager main: the dialog state
+        // must already be initialized, and the collector must still observe a real later source switch.
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        val eagerViewModel = buildViewModel()
+        try {
+            assertEquals(TranslationDialogState.Hidden, eagerViewModel.translationDialogState.value)
+
+            translationService.translateResult =
+                TranslationResult.ModelDownloadRequired(languageTags = listOf("es"), estimatedSizeMb = 30)
+            eagerViewModel.translateMessage(admittedMessage())
+            advanceUntilIdle()
+            assertIs<TranslationDialogState.DownloadPrompt>(eagerViewModel.translationDialogState.value)
+
+            packetRepository.publishMessageSource(DatabaseSource())
+            advanceUntilIdle()
+            assertEquals(TranslationDialogState.Hidden, eagerViewModel.translationDialogState.value)
+        } finally {
+            Dispatchers.setMain(testDispatcher)
+            eagerViewModel.viewModelScope.cancel()
+        }
     }
 }
