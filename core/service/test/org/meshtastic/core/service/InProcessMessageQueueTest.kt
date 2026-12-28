@@ -26,6 +26,7 @@ import kotlinx.coroutines.test.runTest
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.testing.packet.FakePacketRepository
@@ -133,6 +134,22 @@ class InProcessMessageQueueTest {
 
         assertEquals(emptyList(), radio.sentPackets)
         assertEquals(emptyList(), repository.claimQueuedPacketCalls)
+    }
+
+    @Test
+    fun `the claimed row binds its database token onto the queue send`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val repository = FakePacketRepository()
+        val source = DatabaseSource()
+        repository.publishMessageSource(source)
+        repository.seedPacket(PersistedPacketId(myNodeNum = 42, uuid = 99L), CONTACT, queuedPacket())
+        val radio = connectedRadio()
+
+        queue(repository, radio, dispatcher).enqueue(PersistedPacketId(myNodeNum = 42, uuid = 99L))
+        advanceUntilIdle()
+
+        assertEquals(listOf(7), radio.sentPackets.map { it.id })
+        assertEquals(listOf(source), radio.sentAdmittedSources)
     }
 
     @Test

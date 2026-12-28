@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.repository.PersistedPacket
 import org.meshtastic.core.repository.PersistedPacketId
@@ -82,8 +83,23 @@ class SendQueuedMessageTest {
 
         assertEquals(WorkOutcome.Success, outcome)
         assertEquals(listOf(packet), radioController.sentPackets)
+        // An unbound claim carries no token: only the queue's own row identity binds a send.
+        assertEquals(listOf(null), radioController.sentAdmittedSources)
         assertEquals(listOf(packetId), claims.claimed)
         assertEquals(emptyList(), claims.rolledBack)
+    }
+
+    @Test
+    fun `a claimed row sends under the database token it was claimed from`() = runTest {
+        val packetId = PersistedPacketId(myNodeNum = 123, uuid = 12345L)
+        val source = DatabaseSource()
+        claims.byId[packetId] = PersistedPacket(packetId, queued("Hello"), source)
+
+        val outcome = sender.run(packetId.uuid, packetId.myNodeNum, 0)
+
+        assertEquals(WorkOutcome.Success, outcome)
+        assertEquals(listOf(packetId), claims.claimed)
+        assertEquals(listOf(source), radioController.sentAdmittedSources)
     }
 
     @Test

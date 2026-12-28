@@ -629,7 +629,8 @@ class MessageViewModelTest {
 
         withTransparentModeReason {
             snackbarManager.events.test {
-                viewModel.sendReaction("❤️", 123, "0!12345678")
+                val rowSource = packetRepository.currentMessageSource.first()
+                viewModel.sendReaction("❤️", 123, "0!12345678", rowSource)
                 advanceUntilIdle()
                 assertEquals(TRANSPARENT_REASON, awaitItem().message)
                 cancelAndIgnoreRemainingEvents()
@@ -641,12 +642,19 @@ class MessageViewModelTest {
 
     @Test
     fun testSendReaction() = runTest {
-        viewModel.sendReaction("❤️", 123, "0!12345678")
+        // The captured row token is forwarded verbatim: a publication that moved on must not relabel the call.
+        val rowSource = packetRepository.currentMessageSource.first()
+        packetRepository.publishMessageSource(DatabaseSource())
+
+        viewModel.sendReaction("❤️", 123, "0!12345678", rowSource)
 
         advanceUntilIdle()
 
         eventually {
-            assertTrue(FakeMessagingController.Reaction("❤️", 123, "0!12345678") in messagingController.reactions)
+            assertEquals(
+                listOf(FakeMessagingController.Reaction("❤️", 123, "0!12345678", rowSource)),
+                messagingController.reactions,
+            )
         }
     }
 

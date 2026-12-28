@@ -20,6 +20,7 @@ import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.common.util.safeCatching
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.repository.MeshNotificationManager
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.repository.usecase.SendMessageOutcome
@@ -31,6 +32,8 @@ class ConversationActionHandler(
     private val radioController: RadioController,
     private val notifications: MeshNotificationManager,
     private val clearUnreadCount: suspend (contactKey: String, timestamp: Long) -> Unit,
+    /** Resolves the database a reaction is admitted against at the moment the notification action runs. */
+    private val reactionSource: suspend () -> DatabaseSource?,
 ) {
     /** [replyText] is the typed reply, [emoji] and [replyId] describe a reaction; each applies to its own action. */
     suspend fun handle(action: String?, contactKey: String?, replyText: String?, emoji: String?, replyId: Int) {
@@ -96,7 +99,9 @@ class ConversationActionHandler(
     private suspend fun react(emoji: String?, replyId: Int, contactKey: String) {
         if (emoji == null) return
         try {
-            radioController.sendReaction(emoji, replyId, contactKey)
+            // A notification action captures no row token, so the reaction is admitted against the database current
+            // at action time — the same scope as this handler's reply and mark-as-read writes.
+            radioController.sendReaction(emoji, replyId, contactKey, reactionSource())
             safeCatching { notifications.refreshConversationAfterReply(contactKey) }
                 .onFailure { Logger.e(tag = TAG, throwable = it) { "Refresh after reaction failed" } }
         } catch (e: CancellationException) {

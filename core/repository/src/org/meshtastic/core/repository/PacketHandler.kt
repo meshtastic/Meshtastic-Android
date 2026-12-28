@@ -17,6 +17,7 @@
 package org.meshtastic.core.repository
 
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.DatabaseSource
 
 /**
  * Sends packets through the session's SDK paced queue and projects each send's delivery status onto its durable Room
@@ -34,8 +35,13 @@ interface PacketHandler {
      * admission, the packet is marked [org.meshtastic.core.model.MessageStatus.ERROR] and
      * [RadioRequestRejectedException] is thrown so the persistence owner can requeue or fail its durable record instead
      * of treating a normal return as successful admission.
+     *
+     * A non-null [admittedSource] binds the send to one database generation: the token is compared against the database
+     * current at the radio submit, and a mismatch refuses the send the same way without transmitting, so a row admitted
+     * under one database can never go out through a replacement database's session. Null leaves the send unbound, which
+     * is the shape for sends carrying no database-row identity of their own.
      */
-    suspend fun sendData(p: DataPacket)
+    suspend fun sendData(p: DataPacket, admittedSource: DatabaseSource? = null)
 
     /**
      * Re-arms the send-ACK timeout for every persisted packet still awaiting its routing ACK/NAK, so sends orphaned by

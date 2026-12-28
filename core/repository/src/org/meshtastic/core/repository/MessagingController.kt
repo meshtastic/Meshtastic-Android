@@ -17,6 +17,7 @@
 package org.meshtastic.core.repository
 
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.proto.RemoteShell
 import org.meshtastic.proto.SharedContact
 
@@ -29,11 +30,15 @@ import org.meshtastic.proto.SharedContact
  */
 interface MessagingController {
 
-    /** Sends a data packet to the mesh. */
-    suspend fun sendMessage(packet: DataPacket)
+    /** Sends a data packet to the mesh. [admittedSource] binds the send to the database the row was claimed from. */
+    suspend fun sendMessage(packet: DataPacket, admittedSource: DatabaseSource? = null)
 
-    /** Sends an emoji reaction to a message. Awaits local DB persistence. */
-    suspend fun sendReaction(emoji: String, replyId: Int, contactKey: String)
+    /**
+     * Sends an emoji reaction to a message. [source] is the token of the database that supplied the reacted row: a null
+     * or superseded token sends and persists nothing, and no admission is held across the radio send. Awaits local DB
+     * persistence.
+     */
+    suspend fun sendReaction(emoji: String, replyId: Int, contactKey: String, source: DatabaseSource?)
 
     /** Imports a shared contact into the firmware's NodeDB. */
     suspend fun importContact(contact: SharedContact)

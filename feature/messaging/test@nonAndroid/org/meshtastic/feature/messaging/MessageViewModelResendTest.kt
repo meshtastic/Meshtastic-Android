@@ -26,6 +26,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.repository.ActiveConversationTracker
 import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.TransparentModeController
@@ -120,8 +121,10 @@ class MessageViewModelResendTest {
     @Test
     fun `resend forwards the row's own database token to the use case`() = runTest {
         packetRepository.seedPacket(PersistedPacketId(myNodeNum = 1, uuid = 42L), LIVE_CONTACT, sentPacket())
-        // The row was displayed under the token captured here; the call must carry exactly it.
+        // The row was displayed under the token captured here; the call must carry exactly it, even though the
+        // repository has since published a different token a re-resolving call would pick up instead.
         val rowToken = packetRepository.currentMessageSource.first()
+        packetRepository.publishMessageSource(DatabaseSource())
 
         viewModel.resendMessage(uuid = 42L, contactKey = LIVE_CONTACT, source = rowToken)
         advanceUntilIdle()
@@ -141,7 +144,8 @@ class MessageViewModelResendTest {
         advanceUntilIdle()
 
         assertTrue(packetRepository.deleteMessagesCalls.isEmpty())
-        assertEquals(1, packetRepository.storedPackets.size)
+        // The exact original row survives: a size check alone could hide a replacement under a colliding uuid.
+        assertEquals(listOf(42L), packetRepository.storedPackets.map { it.id.uuid })
     }
 
     private fun sentPacket() = DataPacket(to = LIVE_CONTACT, bytes = null, dataType = 1, id = 5)

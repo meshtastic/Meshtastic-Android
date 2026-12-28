@@ -34,6 +34,7 @@ import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.database.DatabaseProvider
 import org.meshtastic.core.database.MeshtasticDatabase
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.LocalSendError
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.NodeAddress
@@ -123,9 +124,14 @@ class PacketHandlerImpl(
     // A resend keeps the row's original timestamp, so the re-arm deadline counts from the latest attempt instead.
     private val attemptSentAt = mutableMapOf<PersistedStatusTarget, Long>()
 
-    override suspend fun sendData(p: DataPacket) {
+    private fun rejectPermanentData(p: DataPacket, reason: String): Nothing {
+        p.status = MessageStatus.ERROR
+        throw RadioRequestRejectedException(reason, permanent = true)
+    }
+
+    override suspend fun sendData(p: DataPacket, admittedSource: DatabaseSource?) {
         if (p.id == 0) p.id = generatePacketId()
-        require(p.dataType != 0) { "Port numbers must be non-zero!" }
+        if (p.dataType == 0) rejectPermanentData(p, "Port numbers must be non-zero!")
         val data =
             Data.Builder()
                 .also { wb ->
@@ -136,12 +142,16 @@ class PacketHandlerImpl(
                 }
                 .build()
         if (!Data.ADAPTER.isWithinSizeLimit(data, Constants.DATA_PAYLOAD_LEN.value)) {
-            p.status = MessageStatus.ERROR
-            error("Message too long: ${Data.ADAPTER.encodedSize(data)} bytes")
+            rejectPermanentData(p, "Message too long: ${Data.ADAPTER.encodedSize(data)} bytes")
         }
         p.status = MessageStatus.QUEUED
-        val packet = meshPacketFor(p, data)
-        if (packet == null || !sendToRadio(packet)) {
+        val packet =
+            try {
+                meshPacketFor(p, data)
+            } catch (e: IllegalArgumentException) {
+                rejectPermanentData(p, e.message ?: "Unknown destination node")
+            }
+        if (packet == null || !sendToRadio(packet, admittedSource)) {
             p.status = MessageStatus.ERROR
             // Persistence owners treat a normal return as successful admission; throw so they can requeue or fail it.
             throw RadioRequestRejectedException("Data packet")
@@ -198,9 +208,9 @@ class PacketHandlerImpl(
     }
 
     /** Queues [packet] and returns whether the SDK admitted it; a duplicate ID still in flight is refused. */
-    internal suspend fun sendToRadio(packet: MeshPacket): Boolean {
+    internal suspend fun sendToRadio(packet: MeshPacket, admittedSource: DatabaseSource? = null): Boolean {
         if (packet.id == 0) return false
-        return safeCatching { submit(packet)?.awaitAdmission() == true }
+        return safeCatching { submit(packet, admittedSource)?.awaitAdmission() == true }
             .onFailure { Logger.w(it) { "SDK send submission failed for packet ${packet.id.toUInt()}" } }
             .getOrDefault(false)
     }
@@ -211,10 +221,14 @@ class PacketHandlerImpl(
         radioInterfaceService.isSessionActive(session) || isSelected(database)
 
     @Suppress("ReturnCount")
-    private fun submit(packet: MeshPacket): PacedMessageHandle? {
+    private fun submit(packet: MeshPacket, admittedSource: DatabaseSource?): PacedMessageHandle? {
         if (!scope.isActive) return null
-        val database = databaseProvider.currentDb.value
+        // The session is read before the database so an admitted replacement session can only be paired with the
+        // database published for it; a bound send then refuses when that database no longer carries the token the
+        // caller acted under. sendPaced re-checks that session's admission at the submit itself.
         val session = radioInterfaceService.activeSession.value ?: return null
+        val database = databaseProvider.currentDb.value
+        if (admittedSource != null && database.source != admittedSource) return null
         if (connectionStateProvider.connectionState.value != ConnectionState.Connected) return null
 
         val handle = radioInterfaceService.sendPaced(session, packet) ?: return null

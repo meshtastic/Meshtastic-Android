@@ -23,6 +23,7 @@ import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.model.ContactKey
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.Reaction
@@ -63,9 +64,14 @@ internal class MessagingControllerImpl(
     private val myNodeNum: Int
         get() = nodeManager.myNodeNum.value ?: 0
 
-    override suspend fun sendMessage(packet: DataPacket) {
-        packetHandler.sendData(packet)
-        dataHandler.value.rememberDataPacket(packet, myNodeNum, false)
+    override suspend fun sendMessage(packet: DataPacket, admittedSource: DatabaseSource?) {
+        packetHandler.sendData(packet, admittedSource)
+        // A non-null admittedSource names a queued row persisted before the queue claimed it, so its history exists.
+        // The unbound rememberDataPacket launches work accepted by whichever database is current when it runs, which
+        // can insert this row into a replacement database after a switch.
+        if (admittedSource == null) {
+            dataHandler.value.rememberDataPacket(packet, myNodeNum, false)
+        }
         val bytes = packet.bytes ?: ByteString.EMPTY
         analytics.track("data_send", DataPair("num_bytes", bytes.size), DataPair("type", packet.dataType))
         // Text messages report their own action from SendMessageUseCase, where the user acted; this path runs on
@@ -89,12 +95,25 @@ internal class MessagingControllerImpl(
         }
     }
 
-    override suspend fun sendReaction(emoji: String, replyId: Int, contactKey: String) {
+    override suspend fun sendReaction(emoji: String, replyId: Int, contactKey: String, source: DatabaseSource?) {
         val myNum = nodeManager.myNodeNum.value ?: return
         val parsedKey = ContactKey(contactKey)
         // A retired conversation has no live slot; its absent channel prefix would otherwise read as the primary.
-        if (parsedKey.isRetired) {
-            Logger.w { "Refusing to react in a retired conversation" }
+        // A null or superseded token at this check refuses before any radio work, so it neither transmits nor
+        // persists, even when the replacement reuses its packet id. The token also rides into the radio submit,
+        // which re-checks it against the database current at that instant: a switch before radio admission still
+        // refuses transmission, while a switch after admission cannot recall the reaction but the insert re-admits
+        // against the token so the reaction is never attached to the replacement database.
+        val refusal =
+            if (parsedKey.isRetired) {
+                "Refusing to react in a retired conversation"
+            } else if (source == null || packetRepository.value.activeSource() != source) {
+                "Refusing to react without the row's database token"
+            } else {
+                null
+            }
+        if (refusal != null) {
+            Logger.w { refusal }
             return
         }
         val channel = parsedKey.channel
@@ -110,12 +129,12 @@ internal class MessagingControllerImpl(
                 emoji = EMOJI_INDICATOR,
             )
                 .apply { from = nodeManager.getMyId().takeIf { it.isNotEmpty() } ?: NodeAddress.ID_LOCAL }
-        packetHandler.sendData(dataPacket)
+        packetHandler.sendData(dataPacket, source)
         analytics.trackAction("reaction_send")
         val user =
             nodeManager.nodeDBbyNodeNum[myNum]?.user
                 ?: User.Builder().also { wb -> wb.id = nodeManager.getMyId() }.build()
-        packetRepository.value.insertReaction(
+        packetRepository.value.insertLocalReaction(
             Reaction(
                 replyId = replyId,
                 user = user,
@@ -131,6 +150,7 @@ internal class MessagingControllerImpl(
                 channel = channel,
             ),
             myNum,
+            source,
         )
     }
 

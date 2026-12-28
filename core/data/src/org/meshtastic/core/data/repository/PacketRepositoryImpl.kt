@@ -282,18 +282,21 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
                     !includeFiltered -> dao.getMessagesFrom(contact, includeFiltered = false)
                     else -> dao.getMessagesFrom(contact)
                 }
-            // The latch carries raw rows only; decoration below stays outside its first-emission watchdog.
-            packetsFlow.map { packets -> dao to packets }
+            // The latch carries raw rows only; decoration below stays outside its first-emission watchdog. The
+            // generation's own database handle rides along, so every mapped row names its supplying database and
+            // the
+            // reply-parent reads stay admitted to the exact database the rows came from.
+            packetsFlow.map { packets -> Triple(db, packets, db.source) }
         }
-        .mapLatest { (dao, packets) ->
+        .mapLatest { (database, packets, dbSource) ->
             val cachedGetNode = memoize(getNode)
             val replyIds = packets.mapNotNull { it.packet.data.replyId?.takeIf { id -> id != 0 } }.distinct()
             // Reply parents come from the same database as the emission they decorate, even mid-switch.
-            val replyMap = batchGetReplyParents(dao, replyIds, contact)
+            val replyMap = batchGetReplyParents(database, replyIds, contact)
             packets.map { packet ->
-                val message = packet.toMessage(cachedGetNode)
+                val message = packet.toMessage(cachedGetNode, dbSource)
                 val replyId = message.replyId?.takeIf { it != 0 }
-                val originalMessage = replyId?.let { replyMap[it] }?.toMessage(cachedGetNode)
+                val originalMessage = replyId?.let { replyMap[it] }?.toMessage(cachedGetNode, dbSource)
                 if (originalMessage != null) message.copy(originalMessage = originalMessage) else message
             }
         }
@@ -680,16 +683,28 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
 
     override suspend fun claimQueuedPacket(id: PersistedPacketId): PersistedPacket? =
         withContext(dispatchers.io + NonCancellable) {
-            dbManager
-                .withDb { it.packetDao().claimQueuedPacket(id.myNodeNum, id.uuid) }
-                ?.let { packet -> PersistedPacket(PersistedPacketId(packet.myNodeNum, packet.uuid), packet.data) }
+            dbManager.withDb { database ->
+                database.packetDao().claimQueuedPacket(id.myNodeNum, id.uuid)?.let { packet ->
+                    PersistedPacket(
+                        PersistedPacketId(packet.myNodeNum, packet.uuid),
+                        packet.data,
+                        database.source,
+                    )
+                }
+            }
         }
 
     override suspend fun claimQueuedPacketByPacketIdIfUnique(packetId: Int): PersistedPacket? =
         withContext(dispatchers.io + NonCancellable) {
-            dbManager
-                .withDb { it.packetDao().claimQueuedPacketByPacketIdIfUnique(packetId) }
-                ?.let { packet -> PersistedPacket(PersistedPacketId(packet.myNodeNum, packet.uuid), packet.data) }
+            dbManager.withDb { database ->
+                database.packetDao().claimQueuedPacketByPacketIdIfUnique(packetId)?.let { packet ->
+                    PersistedPacket(
+                        PersistedPacketId(packet.myNodeNum, packet.uuid),
+                        packet.data,
+                        database.source,
+                    )
+                }
+            }
         }
 
     override suspend fun rollbackEnroutePacket(id: PersistedPacketId): Boolean =
@@ -779,20 +794,29 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
     }
 
     private suspend fun batchGetReplyParents(
-        dao: PacketDao,
+        database: MeshtasticDatabase,
         ids: List<Int>,
         contactKey: String,
     ): Map<Int, PacketEntity> = if (ids.isEmpty()) {
         emptyMap()
     } else {
-        withContext(dispatchers.io) {
-            ids.chunked(NodeInfoDao.MAX_BIND_PARAMS)
-                .flatMap { dao.getPacketsByPacketIdsAndContact(it, contactKey) }
-                .groupBy { it.packet.packetId }
-                .mapNotNull { (packetId, candidates) -> candidates.singleOrNull()?.let { packetId to it } }
-                .toMap()
+        // Same retirement rule as the paged preview: a retained generation whose read target has moved on omits
+        // its
+        // reply parents rather than attaching rows from the newly active radio or touching a closed pool. The
+        // read
+        // stays batched — one admitted pass over all chunked ids per emission, never per-row.
+        dbManager.withReadDb { active ->
+            if (active !== database) return@withReadDb null
+            withContext(dispatchers.io) {
+                ids.chunked(NodeInfoDao.MAX_BIND_PARAMS)
+                    .flatMap { active.packetDao().getPacketsByPacketIdsAndContact(it, contactKey) }
+                    .groupBy { it.packet.packetId }
+                    .mapNotNull { (packetId, candidates) -> candidates.singleOrNull()?.let { packetId to it } }
+                    .toMap()
+            }
         }
     }
+        .orEmpty()
 
     private fun memoize(getNode: suspend (String?) -> Node): suspend (String?) -> Node {
         val cache = mutableMapOf<String?, Node>()
@@ -822,6 +846,16 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
 
     override suspend fun insertReaction(reaction: Reaction, myNodeNum: Int) {
         withContext(dispatchers.io) { dbManager.withDb { it.packetDao().insert(reaction.toEntity(myNodeNum)) } }
+    }
+
+    override suspend fun insertLocalReaction(reaction: Reaction, myNodeNum: Int, source: DatabaseSource?) {
+        withContext(dispatchers.io) {
+            // Identity is re-verified against the database the insert is admitted to, so a reaction captured on one
+            // database can never land on a replacement database's row that reused its packet id.
+            dbManager.withDb { database ->
+                if (database.source == source) database.packetDao().insert(reaction.toEntity(myNodeNum))
+            }
+        }
     }
 
     override suspend fun updateReaction(reaction: Reaction) {
@@ -860,6 +894,10 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
     }
 
     override val currentMessageSource: Flow<DatabaseSource> = dbManager.currentDb.map { it.source }
+
+    override suspend fun activeSource(): DatabaseSource =
+        // Admission authority for pre-send refusals: a plain read, never held past the call.
+        dbManager.withReadDb { it.source }
 
     override suspend fun deleteMessages(uuidList: List<Long>, source: DatabaseSource?) {
         withContext(dispatchers.io) {

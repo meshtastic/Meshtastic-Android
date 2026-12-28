@@ -89,6 +89,7 @@ class ConversationActionService : Service() {
             radioController = radioController,
             notifications = serviceNotifications,
             clearUnreadCount = packetRepository::clearUnreadCount,
+            reactionSource = packetRepository::activeSource,
         )
             .handle(
                 action = intent.action,

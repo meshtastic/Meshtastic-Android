@@ -17,13 +17,14 @@
 package org.meshtastic.core.testing.message
 
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.repository.MessagingController
 import org.meshtastic.proto.RemoteShell
 import org.meshtastic.proto.SharedContact
 
 /** Recording [MessagingController]. */
 class FakeMessagingController : MessagingController {
-    data class Reaction(val emoji: String, val replyId: Int, val contactKey: String)
+    data class Reaction(val emoji: String, val replyId: Int, val contactKey: String, val source: DatabaseSource?)
 
     data class Shell(val destNum: Int, val frame: RemoteShell)
 
@@ -39,12 +40,12 @@ class FakeMessagingController : MessagingController {
     /** What [newRemoteShellSessionId] answers. */
     var remoteShellSessionId: Int? = null
 
-    override suspend fun sendMessage(packet: DataPacket) {
+    override suspend fun sendMessage(packet: DataPacket, admittedSource: DatabaseSource?) {
         sentMessages += packet
     }
 
-    override suspend fun sendReaction(emoji: String, replyId: Int, contactKey: String) {
-        reactions += Reaction(emoji, replyId, contactKey)
+    override suspend fun sendReaction(emoji: String, replyId: Int, contactKey: String, source: DatabaseSource?) {
+        reactions += Reaction(emoji, replyId, contactKey, source)
     }
 
     override suspend fun importContact(contact: SharedContact) {

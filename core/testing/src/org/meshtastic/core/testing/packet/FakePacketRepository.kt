@@ -446,6 +446,9 @@ class FakePacketRepository :
         includeFiltered: Boolean,
         getNode: suspend (String?) -> Node,
     ): Flow<List<Message>> = combine(rows, reactions) { _, _ ->
+        // Every mapped row names the database this emission was mapped from, decorated reply parents included, like
+        // the real repository's generations do.
+        val source = messageSourceState.value
         val matching =
             textRows()
                 .filter { it.contactKey == contact && (includeFiltered || !it.filtered) }
@@ -455,7 +458,7 @@ class FakePacketRepository :
             val node = getNode(row.packet.from)
             val fromLocal =
                 node.user.id == NodeAddress.ID_LOCAL || (row.id.myNodeNum != 0 && node.num == row.id.myNodeNum)
-            val message = row.toMessage(node, fromLocal)
+            val message = row.toMessage(node, fromLocal).stampedWith(source)
             val parent =
                 row.packet.replyId
                     ?.takeIf { it != 0 }
@@ -469,7 +472,7 @@ class FakePacketRepository :
                 val parentLocal =
                     parentNode.user.id == NodeAddress.ID_LOCAL ||
                         (parent.id.myNodeNum != 0 && parentNode.num == parent.id.myNodeNum)
-                message.copy(originalMessage = parent.toMessage(parentNode, parentLocal))
+                message.copy(originalMessage = parent.toMessage(parentNode, parentLocal).stampedWith(source))
             }
         }
     }
@@ -520,7 +523,7 @@ class FakePacketRepository :
         if (row?.packet?.status == MessageStatus.QUEUED) {
             updateRow(id) { it.copy(packet = it.packet.copy(status = MessageStatus.ENROUTE)) }
         }
-        return row?.persisted
+        return row?.persisted?.copy(source = messageSourceState.value)
     }
 
     override suspend fun claimQueuedPacketByPacketIdIfUnique(packetId: Int): PersistedPacket? {
@@ -533,7 +536,7 @@ class FakePacketRepository :
         if (row?.packet?.status == MessageStatus.QUEUED) {
             updateRow(row.id) { it.copy(packet = it.packet.copy(status = MessageStatus.ENROUTE)) }
         }
-        return row?.persisted
+        return row?.persisted?.copy(source = messageSourceState.value)
     }
 
     override suspend fun rollbackEnroutePacket(id: PersistedPacketId): Boolean {
@@ -846,6 +849,14 @@ class FakePacketRepository :
         insertedReactions += reaction to myNodeNum
         val stored = StoredReaction(myNodeNum, reaction)
         reactions.update { list -> list.filterNot { it.id == stored.id } + stored }
+    }
+
+    override suspend fun activeSource(): DatabaseSource = messageSourceState.value
+
+    override suspend fun insertLocalReaction(reaction: Reaction, myNodeNum: Int, source: DatabaseSource?) {
+        // Like the real repository: admitted only under the active token.
+        if (source != messageSourceState.value) return
+        insertReaction(reaction, myNodeNum)
     }
 
     override suspend fun updateReaction(reaction: Reaction) {

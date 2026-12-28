@@ -436,6 +436,54 @@ class PacketHandlerImplTest {
     }
 
     @Test
+    fun `a send bound to a database that has switched away refuses at the submit`() = runTest {
+        val fixture = fixture()
+        val admitted = fixture.databases.currentDb.value.source
+        val packet =
+            DataPacket(
+                to = NodeAddress.numToDefaultId(PEER),
+                bytes = "👍".encodeUtf8(),
+                dataType = PortNum.TEXT_MESSAGE_APP.value,
+                replyId = 77,
+                wantAck = true,
+                emoji = 1,
+            )
+                .also { it.id = 905 }
+        // The caller read its token while this database was current and the switch lands before the submit reads the
+        // current one. The send must refuse instead of riding the replacement database's radio session.
+        fixture.databases.switchToNewDatabase()
+
+        assertFailsWith<RadioRequestRejectedException> { fixture.handler.sendData(packet, admitted) }
+
+        assertEquals(MessageStatus.ERROR, packet.status)
+        assertTrue(fixture.sentTextIds().isEmpty())
+        assertTrue(fixture.repository.applyOutgoingQueueStatusCalls.isEmpty())
+        fixture.shutdown()
+    }
+
+    @Test
+    fun `a send bound to the database that is still current transmits exactly once`() = runTest {
+        val fixture = fixture()
+        val admitted = fixture.databases.currentDb.value.source
+        val packet =
+            DataPacket(
+                to = NodeAddress.numToDefaultId(PEER),
+                bytes = "👍".encodeUtf8(),
+                dataType = PortNum.TEXT_MESSAGE_APP.value,
+                replyId = 77,
+                wantAck = true,
+                emoji = 1,
+            )
+                .also { it.id = 906 }
+
+        fixture.handler.sendData(packet, admitted)
+        runCurrent()
+
+        assertEquals(listOf(906), fixture.sentTextIds())
+        fixture.shutdown()
+    }
+
+    @Test
     fun `a data packet over the encoded Data limit is refused before it is queued`() = runTest {
         val fixture = fixture()
         val packet =
@@ -445,11 +493,70 @@ class PacketHandlerImplTest {
                 dataType = PortNum.TEXT_MESSAGE_APP.value,
             )
 
-        val failure = assertFailsWith<IllegalStateException> { fixture.handler.sendData(packet) }
+        val failure = assertFailsWith<RadioRequestRejectedException> { fixture.handler.sendData(packet) }
 
+        assertTrue(failure.permanent)
         assertTrue(failure.message.orEmpty().contains("Message too long"))
         assertEquals(MessageStatus.ERROR, packet.status)
         assertTrue(fixture.sentTextIds().isEmpty())
+        fixture.shutdown()
+    }
+
+    @Test
+    fun `a zero port packet is permanently rejected with error status before any dispatch`() = runTest {
+        val fixture = fixture()
+        val packet = DataPacket(to = NodeAddress.ID_BROADCAST, bytes = "x".encodeUtf8(), dataType = 0)
+
+        val failure = assertFailsWith<RadioRequestRejectedException> { fixture.handler.sendData(packet) }
+
+        assertTrue(failure.permanent)
+        assertEquals(MessageStatus.ERROR, packet.status)
+        assertTrue(fixture.sentTextIds().isEmpty())
+        fixture.shutdown()
+    }
+
+    @Test
+    fun `a direct message to an unknown node ID is permanently rejected before any dispatch`() = runTest {
+        val fixture = fixture()
+        val packet =
+            DataPacket(
+                to = "!peer-name",
+                bytes = "x".encodeUtf8(),
+                dataType = PortNum.TEXT_MESSAGE_APP.value,
+            )
+
+        val failure = assertFailsWith<RadioRequestRejectedException> { fixture.handler.sendData(packet) }
+
+        assertTrue(failure.permanent)
+        assertEquals(
+            "Unknown node ID !peer-name was not accepted by the app's radio session",
+            failure.message,
+        )
+        assertEquals(MessageStatus.ERROR, packet.status)
+        assertTrue(fixture.sentTextIds().isEmpty())
+        assertTrue(fixture.repository.applyOutgoingQueueStatusCalls.isEmpty())
+        fixture.shutdown()
+    }
+
+    @Test
+    fun `a direct message to an unseen numeric node transmits`() = runTest {
+        val fixture = fixture()
+        val unseen = 999
+        val packet =
+            DataPacket(
+                to = NodeAddress.numToDefaultId(unseen),
+                bytes = "x".encodeUtf8(),
+                dataType = PortNum.TEXT_MESSAGE_APP.value,
+            )
+                .also { it.id = 907 }
+
+        fixture.handler.sendData(packet)
+        runCurrent()
+
+        val sent = fixture.transport.outboundPackets().single { it.decoded?.portnum == PortNum.TEXT_MESSAGE_APP }
+        assertEquals(907, sent.id)
+        assertEquals(unseen, sent.to)
+        assertEquals(MessageStatus.QUEUED, packet.status)
         fixture.shutdown()
     }
 

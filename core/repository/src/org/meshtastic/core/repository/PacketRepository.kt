@@ -38,8 +38,12 @@ data class PersistedPacketId(val myNodeNum: Int, val uuid: Long)
  */
 data class UnreadAnchor(val source: DatabaseSource, val uuid: Long?)
 
-/** A persisted packet paired with the stable row identity needed by durable background work. */
-data class PersistedPacket(val id: PersistedPacketId, val packet: DataPacket)
+/**
+ * A persisted packet paired with the stable row identity needed by durable background work. [source] is the token of
+ * the database whose read produced it, so work claimed under one database can re-admit its send against that same
+ * generation at the radio submit.
+ */
+data class PersistedPacket(val id: PersistedPacketId, val packet: DataPacket, val source: DatabaseSource? = null)
 
 /** Stable identity of one persisted reaction row within its owning node database. */
 data class PersistedReactionId(val myNodeNum: Int, val replyId: Int, val userId: String, val emoji: String)
@@ -268,6 +272,14 @@ interface PacketRepository {
     val currentMessageSource: Flow<DatabaseSource>
 
     /**
+     * Token of the database one-shot writes are admitted against right now. This is admission authority, read fresh at
+     * the acting moment — not the published [currentMessageSource], which exists for UI invalidation. A caller that
+     * must refuse stale work before an effect runs compares against it and never holds it across a suspended network
+     * operation; the effect's own write re-admits through its source-bound operation.
+     */
+    suspend fun activeSource(): DatabaseSource
+
+    /**
      * Requeues message [uuid] in place: the row keeps its uuid and timestamp and takes the fresh [packetId] with a
      * QUEUED status, then [enqueue] hands it to the send queue. If [enqueue] throws, the row is restored exactly as it
      * was and the exception propagates. Returns the row's id, or null when it no longer exists (or the active database
@@ -348,8 +360,16 @@ interface PacketRepository {
     /** Updates an existing packet in the database, optionally setting a routing error code. */
     suspend fun update(packet: DataPacket, routingError: Int = -1)
 
-    /** Persists a message reaction (emoji). */
+    /** Persists a message reaction (emoji) received over the air, against whichever database is current. */
     suspend fun insertReaction(reaction: Reaction, myNodeNum: Int)
+
+    /**
+     * Persists our own reaction, admitted only when [source] is the token of the database the insert is admitted to; a
+     * null or superseded token inserts nothing, so a reaction captured on one database can never land on a replacement
+     * database's row that reused its packet id. Distinct from [insertReaction]: an incoming reaction carries no
+     * captured token and is admitted against whichever database is current.
+     */
+    suspend fun insertLocalReaction(reaction: Reaction, myNodeNum: Int, source: DatabaseSource?)
 
     /** Updates an existing reaction. */
     suspend fun updateReaction(reaction: Reaction)

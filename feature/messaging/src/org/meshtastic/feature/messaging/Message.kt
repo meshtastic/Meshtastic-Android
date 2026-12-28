@@ -385,7 +385,7 @@ fun MessageScreen(
                     }
 
                     is MessageScreenEvent.SendReaction ->
-                        viewModel.sendReaction(event.emoji, event.messageId, contactKey)
+                        viewModel.sendReaction(event.emoji, event.messageId, contactKey, event.source)
 
                     is MessageScreenEvent.ClearUnreadCount ->
                         viewModel.clearUnreadCount(contactKey, event.messageUuid, event.lastReadTimestamp, event.source)
@@ -550,9 +550,10 @@ fun MessageScreen(
                     // them.
                     onSendReaction =
                     if (isRetiredChannel) {
-                        { _, _ -> }
+                        { _, _, _ -> }
                     } else {
-                        { emoji, id -> onEvent(MessageScreenEvent.SendReaction(emoji, id)) }
+                        // The row's own database token rides along; the controller refuses a superseded one.
+                        { emoji, id, source -> onEvent(MessageScreenEvent.SendReaction(emoji, id, source)) }
                     },
                     onClickChip = { onEvent(MessageScreenEvent.NodeDetails(it)) },
                     onDeleteMessages = { message ->

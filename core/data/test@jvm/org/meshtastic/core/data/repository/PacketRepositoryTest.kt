@@ -38,6 +38,7 @@ import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.model.Reaction
 import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.testing.database.FakeDatabaseProvider
 import org.meshtastic.core.testing.paging.PagingDataTestPresenter
@@ -56,6 +57,54 @@ import kotlin.test.assertTrue
  * from, and a delete is admitted only when its token names the database the write actually reaches.
  */
 class PacketRepositoryTest : CommonPacketRepositoryTest() {
+
+    @Test
+    fun `nonpaged reply parents carry their supplying database's token across replacement`() = runTest(testDispatcher) {
+        val contact = "0^all"
+        val dbA = dbProvider.currentDb.value
+        val dbB = getInMemoryDatabaseBuilder().build()
+        try {
+            repository.savePacket(0, contact, textPacket(id = 10, text = "parent in A"), 1L)
+            repository.savePacket(
+                0,
+                contact,
+                textPacket(id = 20, text = "reply in A").copy(replyId = 10),
+                2L,
+            )
+            assertEquals(
+                dbA.source,
+                repository
+                    .getMessagesFrom(contact, getNode = ::testNode)
+                    .first()
+                    .single { it.packetId == 20 }
+                    .originalMessage
+                    ?.source,
+                "a reply's parent carries the database that supplied the parent row",
+            )
+
+            // After the replacement database publishes, its own colliding parent decorates B's reply
+            // with B's token: the preview never carries the superseded database's source.
+            seedRow(db = dbB, contact = contact, uuid = 1L, text = "parent in B", packetId = 10)
+            dbProvider.switchTo(dbB)
+            repository.savePacket(
+                0,
+                contact,
+                textPacket(id = 20, text = "reply in B").copy(replyId = 10),
+                3L,
+            )
+            val decorated =
+                repository.getMessagesFrom(contact, getNode = ::testNode).first().single { it.packetId == 20 }
+            assertEquals("parent in B", decorated.originalMessage?.text)
+            assertEquals(
+                dbB.source,
+                decorated.originalMessage?.source,
+                "a replacement database decorates its own reply parent with its own token",
+            )
+        } finally {
+            dbProvider.switchTo(dbA)
+            dbB.close()
+        }
+    }
 
     @Test
     fun `paged rows carry the token of their supplying database across databases sharing a uuid`() =
@@ -596,6 +645,107 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
         }
 
     @Test
+    fun `a local reaction insert scoped to a stale or missing token persists nothing on the replacement database`() =
+        runTest(testDispatcher) {
+            val dbA = dbProvider.currentDb.value
+            val dbB = getInMemoryDatabaseBuilder().build()
+            try {
+                val staleToken = dbA.source
+                dbProvider.switchTo(dbB)
+
+                repository.insertLocalReaction(ourReaction(), myNodeNum = 0, source = staleToken)
+                repository.insertLocalReaction(ourReaction(), myNodeNum = 0, source = null)
+                assertTrue(
+                    repository.findReactionsWithId(LOCAL_REACTION_PACKET_ID).isEmpty(),
+                    "a stale or missing token inserts nothing on the replacement database",
+                )
+
+                repository.insertLocalReaction(ourReaction(), myNodeNum = 0, source = repository.activeSource())
+                assertEquals(
+                    1,
+                    repository.findReactionsWithId(LOCAL_REACTION_PACKET_ID).size,
+                    "the admitted token persists our own reaction",
+                )
+            } finally {
+                closeAll(dbProvider, dbA, dbB)
+            }
+        }
+
+    @Test
+    fun `activeSource is the token writes are admitted against and moves on a switch`() = runTest(testDispatcher) {
+        val dbA = dbProvider.currentDb.value
+        val dbB = getInMemoryDatabaseBuilder().build()
+        try {
+            assertEquals(dbA.source, repository.activeSource())
+
+            dbProvider.switchTo(dbB)
+            assertEquals(dbB.source, repository.activeSource())
+            assertNotEquals(dbA.source, repository.activeSource(), "a token captured before a switch is stale")
+        } finally {
+            closeAll(dbProvider, dbA, dbB)
+        }
+    }
+
+    @Test
+    fun `filtered rows carry the token of their supplying database across databases sharing a uuid`() =
+        runTest(testDispatcher) {
+            val contact = "0^all"
+            val dbA = dbProvider.currentDb.value
+            val dbB = getInMemoryDatabaseBuilder().build()
+            val cachingJob = Job()
+            val cachingScope = CoroutineScope(Dispatchers.Default + cachingJob)
+            val presenter = PagingDataTestPresenter<Message>()
+            val collector =
+                launch(Dispatchers.Default) {
+                    repository
+                        .getMessagesFromPaged(contact, showFiltered = true, getNode = ::testNode)
+                        .cachedIn(cachingScope)
+                        .collectLatest { presenter.collectFrom(it) }
+                }
+            try {
+                repository.savePacket(0, contact, textPacket(id = 1, text = "filtered A"), 1L, filtered = true)
+                awaitRowTokens(presenter) { it == listOf(dbA.source) }
+
+                dbProvider.switchTo(dbB)
+                repository.savePacket(0, contact, textPacket(id = 1, text = "device B"), 1L)
+                // Same uuid under the show-filtered path: B's generation stamps B's own token, so A's filtered row
+                // identity cannot name B's row.
+                awaitRowTokens(presenter) { it == listOf(dbB.source) }
+                assertEquals(listOf("device B"), texts(presenter))
+            } finally {
+                collector.cancel()
+                cachingJob.cancel()
+                dbProvider.switchTo(dbA)
+                dbB.close()
+            }
+        }
+
+    @Test
+    fun `nonpaged message rows carry their supplying database's token`() = runTest(testDispatcher) {
+        val contact = "0^all"
+        val dbA = dbProvider.currentDb.value
+        val dbB = getInMemoryDatabaseBuilder().build()
+        try {
+            repository.savePacket(0, contact, textPacket(id = 1, text = "from A"), 1L)
+            assertEquals(
+                listOf(dbA.source),
+                repository.getMessagesFrom(contact, getNode = ::testNode).first().map { it.source },
+                "rows stamp the database that supplied them, not the acting one",
+            )
+
+            dbProvider.switchTo(dbB)
+            repository.savePacket(0, contact, textPacket(id = 1, text = "from B"), 2_000L)
+            assertEquals(
+                listOf(dbB.source),
+                repository.getMessagesFrom(contact, getNode = ::testNode).first().map { it.source },
+                "a later generation stamps its own database",
+            )
+        } finally {
+            closeAll(dbProvider, dbA, dbB)
+        }
+    }
+
+    @Test
     fun `the supplying token is stable between same-database publications and moves on a switch`() =
         runTest(testDispatcher) {
             val dbA = dbProvider.currentDb.value
@@ -634,6 +784,55 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
             secondProvider.close()
         }
     }
+
+    @Test
+    fun `getMessagesFrom omits reply parents once the read target has moved off their database`() =
+        runTest(testDispatcher) {
+            val contact = "0^all"
+            val dbA = dbProvider.currentDb.value
+            val dbB = getInMemoryDatabaseBuilder().build()
+            try {
+                val parent = textPacket(id = 10, text = "parent in A")
+                val reply = parent.copy(id = 20, bytes = "reply in A".encodeToByteArray().toByteString(), replyId = 10)
+                repository.savePacket(0, contact, parent, 1L)
+                repository.savePacket(0, contact, reply, 2L)
+                assertEquals(
+                    "parent in A",
+                    repository
+                        .getMessagesFrom(contact, getNode = ::testNode)
+                        .first()
+                        .single { it.packetId == 20 }
+                        .originalMessage
+                        ?.text,
+                    "an admitted generation decorates its own parent",
+                )
+
+                // B holds a colliding parent id. Once the read target silently moves to B, the retained generation's
+                // batched reply-parent read is retired: it attaches neither its own superseded parents nor B's
+                // replacement row.
+                seedRow(db = dbB, contact = contact, uuid = 1L, text = "parent in B", packetId = 10)
+                dbProvider.switchReadTargetTo(dbB)
+                val message =
+                    repository.getMessagesFrom(contact, getNode = ::testNode).first().single { it.packetId == 20 }
+                assertNull(message.originalMessage)
+            } finally {
+                dbProvider.switchReadTargetTo(dbA)
+                dbB.close()
+            }
+        }
+
+    /** Our own queued reaction as the send path persists it. */
+    private fun ourReaction() = Reaction(
+        replyId = 42,
+        user = User.Builder().also { wb -> wb.id = "!local0001" }.build(),
+        emoji = "👍",
+        timestamp = 1L,
+        snr = 0f,
+        rssi = null,
+        hopsAway = 0,
+        packetId = LOCAL_REACTION_PACKET_ID,
+        status = MessageStatus.QUEUED,
+    )
 
     /** Writes this node's own row, which the FTS search queries join against. */
     private suspend fun seedMyNode(db: MeshtasticDatabase) {
@@ -682,6 +881,10 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
 
     private suspend fun messagesOf(db: MeshtasticDatabase, contact: String): List<String> =
         db.packetDao().getMessagesFrom(contact, includeFiltered = true).first().map { it.toMessage(::testNode).text }
+
+    private companion object {
+        private const val LOCAL_REACTION_PACKET_ID = 9001
+    }
 
     private fun textPacket(id: Int, text: String) = DataPacket(
         from = "!aaaa0001",

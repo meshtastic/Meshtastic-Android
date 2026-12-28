@@ -17,6 +17,7 @@
 package org.meshtastic.core.service
 
 import kotlinx.coroutines.test.runTest
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.repository.usecase.SendMessageOutcome
 import org.meshtastic.core.testing.message.FakeSendMessageUseCase
 import org.meshtastic.core.testing.platform.FakeMeshNotificationManager
@@ -31,12 +32,17 @@ class ConversationActionHandlerTest {
     private val notifications = FakeMeshNotificationManager()
     private val markedRead = mutableListOf<String>()
     private val contactKey = "0!12345678"
+
+    /** Stands in for the database current at action time; a notification action captures no row token. */
+    private var reactionSource: DatabaseSource? = DatabaseSource()
+
     private val handler =
         ConversationActionHandler(
             sendMessageUseCase = sendMessageUseCase,
             radioController = radioController,
             notifications = notifications,
             clearUnreadCount = { key, _ -> markedRead += key },
+            reactionSource = { reactionSource },
         )
 
     private suspend fun reply(text: String?) = handler.handle(
@@ -121,7 +127,7 @@ class ConversationActionHandlerTest {
         react("\uD83D\uDC4D")
 
         assertEquals(
-            listOf(FakeRadioController.ReactionSend("\uD83D\uDC4D", 42, contactKey)),
+            listOf(FakeRadioController.ReactionSend("\uD83D\uDC4D", 42, contactKey, reactionSource)),
             radioController.reactions,
         )
         assertEquals(listOf(contactKey), notifications.refreshedConversations)

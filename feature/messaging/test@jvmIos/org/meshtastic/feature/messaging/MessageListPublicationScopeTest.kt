@@ -23,8 +23,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -49,13 +51,16 @@ import org.meshtastic.core.ui.component.preview.NodePreviewParameterProvider
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
  * State the message list captures from a row — the open quick-reaction bar, the reactions dialog, the unread divider —
  * is keyed to the database that supplied the row: a different database publishing drops or refuses it, because its bare
  * uuid or packet id would otherwise resolve against a replacement row, while a same-database reload re-carries the
- * token and keeps it.
+ * token and keeps it. What the rows emit — a quick reaction, a dialog retry, a row-sheet delete — rides the emitting
+ * row's own token and identity, never the token the list happens to be published under.
  */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class MessageListPublicationScopeTest {
@@ -97,7 +102,7 @@ class MessageListPublicationScopeTest {
         chat.publish(listOf(message(1, sourceA, emojis = listOf(ownReaction()))))
         val sent = mutableListOf<Pair<String, Int>>()
         val published = mutableStateOf<DatabaseSource?>(sourceA)
-        show(chat, published) { emoji, id -> sent += emoji to id }
+        show(chat, published) { emoji, id, _ -> sent += emoji to id }
         chat.finishReload()
 
         onNodeWithText(EMOJI).performClick()
@@ -166,6 +171,140 @@ class MessageListPublicationScopeTest {
         waitUntil { onAllNodesWithText(DIVIDER_TEXT).fetchSemanticsNodes().isNotEmpty() }
     }
 
+    @Test
+    fun quickReactionSendsOnceWithTheRowPacketIdAndRowSource() = runComposeUiTest {
+        val source = DatabaseSource()
+        val chat = Chat()
+        // A packet id distinct from the uuid pins the send to the packet id, not to the row uuid.
+        chat.publish(listOf(message(2, source), message(1, source).copy(packetId = 31)))
+        val sent = mutableListOf<Triple<String, Int, DatabaseSource?>>()
+        val published = mutableStateOf<DatabaseSource?>(source)
+        show(chat, published) { emoji, packetId, rowSource -> sent += Triple(emoji, packetId, rowSource) }
+        chat.finishReload()
+
+        onNodeWithText("message 1").performTouchInput { longClick() }
+        waitUntil { onAllNodesWithText(EMOJI).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodesWithText(EMOJI)[0].performClick()
+
+        // Token equality resolves by identity: a minted token, a null, or the published slot's value all fail here.
+        assertEquals(listOf(Triple<String, Int, DatabaseSource?>(EMOJI, 31, source)), sent)
+    }
+
+    @Test
+    fun quickReactionSendsTheRowSourceEvenWhenADifferentTokenIsPublished() = runComposeUiTest {
+        val sourceA = DatabaseSource()
+        val sourceB = DatabaseSource()
+        val chat = Chat()
+        chat.publish(listOf(message(2, sourceA), message(1, sourceA)))
+        val sent = mutableListOf<Triple<String, Int, DatabaseSource?>>()
+        val published = mutableStateOf<DatabaseSource?>(sourceA)
+        show(chat, published) { emoji, packetId, rowSource -> sent += Triple(emoji, packetId, rowSource) }
+        chat.finishReload()
+
+        // The stale presentation the unread-divider guard covers: the published token moves before the replaced rows
+        // arrive. The send must ride the tapped row's own token, never the token the list is published under.
+        published.value = sourceB
+        onNodeWithText("message 1").performTouchInput { longClick() }
+        waitUntil { onAllNodesWithText(EMOJI).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodesWithText(EMOJI)[0].performClick()
+
+        assertEquals(listOf(Triple<String, Int, DatabaseSource?>(EMOJI, 1, sourceA)), sent)
+    }
+
+    @Test
+    fun quickReactionDoesNotResendAnEmojiTheRowAlreadyCarries() = runComposeUiTest {
+        val source = DatabaseSource()
+        val chat = Chat()
+        chat.publish(listOf(message(1, source, emojis = listOf(ownReaction()))))
+        val sent = mutableListOf<Triple<String, Int, DatabaseSource?>>()
+        val published = mutableStateOf<DatabaseSource?>(source)
+        show(chat, published) { emoji, packetId, rowSource -> sent += Triple(emoji, packetId, rowSource) }
+        chat.finishReload()
+
+        onNodeWithText("message 1").performTouchInput { longClick() }
+        // The bar's quick emoji and the carried chip share the label; the bar composes before the bubble.
+        waitUntil { onAllNodesWithText(EMOJI).fetchSemanticsNodes().size == 2 }
+        onAllNodesWithText(EMOJI)[0].performClick()
+
+        // The bar closed — its copy left, the carried chip stayed — and no dialog opened, so the tap reached the
+        // bar's emoji and the row's own reaction check refused the duplicate.
+        waitUntil { onAllNodesWithText(EMOJI).fetchSemanticsNodes().size == 1 }
+        assertTrue(onAllNodesWithText(DIALOG_CHIP).fetchSemanticsNodes().isEmpty())
+        assertTrue(sent.isEmpty(), "an emoji the row already carries must not be sent again from the bar")
+    }
+
+    @Test
+    fun reactionsDialogRetrySendsTheCapturedReplyIdAndRowSourceOnce() = runComposeUiTest {
+        val sourceA = DatabaseSource()
+        val sourceB = DatabaseSource()
+        val chat = Chat()
+        // A reply id distinct from the row's packet id pins the retry to the captured reaction's reply id.
+        chat.publish(listOf(message(1, sourceA, emojis = listOf(ownReaction().copy(replyId = 7)))))
+        val sent = mutableListOf<Triple<String, Int, DatabaseSource?>>()
+        val published = mutableStateOf<DatabaseSource?>(sourceA)
+        show(chat, published) { emoji, replyId, rowSource -> sent += Triple(emoji, replyId, rowSource) }
+        chat.finishReload()
+
+        // Open the dialog over the stale presentation: the published token moved before the replaced rows arrived,
+        // so the retry proves it acts on the token the dialog was displayed under, not the published one.
+        published.value = sourceB
+        onNodeWithText(EMOJI).performClick()
+        waitUntil { onAllNodesWithText(DIALOG_CHIP).fetchSemanticsNodes().isNotEmpty() }
+
+        // The failed reaction's own-row status entry routes to the retry affordance.
+        onNodeWithContentDescription("Message delivery status").performClick()
+        onNodeWithText("Resend").performClick()
+        waitForIdle()
+
+        assertEquals(listOf(Triple<String, Int, DatabaseSource?>(EMOJI, 7, sourceA)), sent)
+        waitUntil { onAllNodesWithText(DIALOG_CHIP).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
+    fun rowSheetDeleteEmitsOnlyTheIntendedRowWithItsUuidAndSource() = runComposeUiTest {
+        val source = DatabaseSource()
+        val chat = Chat()
+        chat.publish(listOf(message(2, source), message(1, source)))
+        val deleted = mutableListOf<Message>()
+        val published = mutableStateOf<DatabaseSource?>(source)
+        show(chat, published, onDeleteMessages = { deleted += it })
+        chat.finishReload()
+
+        onNodeWithText("message 1").performTouchInput { longClick() }
+        waitUntil { onAllNodesWithText(EMOJI).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithContentDescription("More message actions").performClick()
+        onNodeWithText("Delete").assertIsDisplayed().performClick()
+
+        // Exactly one emission, and it names the tapped row — uuid and token together, not its neighbor's.
+        assertEquals(1, deleted.size)
+        assertEquals(1L, deleted[0].uuid)
+        assertSame(source, deleted[0].source)
+    }
+
+    @Test
+    fun rowSheetDeleteUnderAStalePublicationNamesTheStaleRowToken() = runComposeUiTest {
+        val sourceA = DatabaseSource()
+        val sourceB = DatabaseSource()
+        val chat = Chat()
+        chat.publish(listOf(message(2, sourceA), message(1, sourceA)))
+        val deleted = mutableListOf<Message>()
+        val published = mutableStateOf<DatabaseSource?>(sourceA)
+        show(chat, published, onDeleteMessages = { deleted += it })
+        chat.finishReload()
+
+        // The published token moves while the stale generation is still on screen: a delete from that generation
+        // names the stale row's uuid AND its token, so the replacement that reuses the uuid stays untouched.
+        published.value = sourceB
+        onNodeWithText("message 1").performTouchInput { longClick() }
+        waitUntil { onAllNodesWithText(EMOJI).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithContentDescription("More message actions").performClick()
+        onNodeWithText("Delete").assertIsDisplayed().performClick()
+
+        assertEquals(1, deleted.size)
+        assertEquals(1L, deleted[0].uuid)
+        assertSame(sourceA, deleted[0].source)
+    }
+
     /** Reloads from the start on every publish, and takes a while, as the message database does. */
     private class Chat {
         var rows: List<Message> = emptyList()
@@ -197,7 +336,9 @@ class MessageListPublicationScopeTest {
         chat: Chat,
         published: MutableState<DatabaseSource?>,
         firstUnread: Long? = null,
-        onSendReaction: (String, Int) -> Unit = { _, _ -> },
+        onDeleteMessages: (Message) -> Unit = {},
+        // Last, so the existing trailing-lambda call sites keep binding their send-reaction capture here.
+        onSendReaction: (String, Int, DatabaseSource?) -> Unit = { _, _, _ -> },
     ) = setContent {
         MaterialTheme {
             MessageListPaged(
@@ -217,7 +358,7 @@ class MessageListPublicationScopeTest {
                     onUnreadChanged = { _, _ -> },
                     onSendReaction = onSendReaction,
                     onClickChip = {},
-                    onDeleteMessages = {},
+                    onDeleteMessages = onDeleteMessages,
                     onResendMessage = {},
                     onReply = {},
                 ),

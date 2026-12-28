@@ -20,10 +20,12 @@ import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.meshtastic.core.common.util.NO_DEVICE_SELECTED
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.DeviceAddress
 import org.meshtastic.core.model.InterfaceId
 import org.meshtastic.core.model.Position
@@ -86,6 +88,13 @@ class FakeRadioController :
     }
 
     val sentPackets = mutableListOf<DataPacket>()
+
+    private val sentAdmittedSourceLog = mutableStateFlow<List<DatabaseSource?>>(emptyList())
+
+    /** The admitted database token each [sendMessage] carried, aligned with [sentPackets]. */
+    val sentAdmittedSources: List<DatabaseSource?>
+        get() = sentAdmittedSourceLog.value
+
     val favoritedNodes = mutableListOf<Int>()
     val sentSharedContacts = mutableListOf<Int>()
 
@@ -210,7 +219,7 @@ class FakeRadioController :
     var onNodeRequest: suspend (NodeRequestCall) -> NodeRequest = { NodeRequest.NONE }
 
     /** One [sendReaction] call. */
-    data class ReactionSend(val emoji: String, val replyId: Int, val contactKey: String)
+    data class ReactionSend(val emoji: String, val replyId: Int, val contactKey: String, val source: DatabaseSource?)
 
     val reactions = mutableListOf<ReactionSend>()
 
@@ -428,10 +437,11 @@ class FakeRadioController :
         }
     }
 
-    override suspend fun sendMessage(packet: DataPacket) {
+    override suspend fun sendMessage(packet: DataPacket, admittedSource: DatabaseSource?) {
         onSendMessage(packet)
         if (throwOnSend) error("Fake send failure")
         sentPackets.add(packet)
+        sentAdmittedSourceLog.update { it + admittedSource }
     }
 
     override fun clearClientNotification() {
@@ -453,8 +463,8 @@ class FakeRadioController :
 
     override suspend fun toggleMuted(nodeNum: Int) {}
 
-    override suspend fun sendReaction(emoji: String, replyId: Int, contactKey: String) {
-        reactions += ReactionSend(emoji, replyId, contactKey)
+    override suspend fun sendReaction(emoji: String, replyId: Int, contactKey: String, source: DatabaseSource?) {
+        reactions += ReactionSend(emoji, replyId, contactKey, source)
         sendReactionFailure?.let { throw it }
     }
 

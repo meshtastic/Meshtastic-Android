@@ -34,8 +34,12 @@ internal sealed interface MessageScreenEvent {
      */
     data class SendMessage(val text: String) : MessageScreenEvent
 
-    /** Send an emoji reaction to a specific message. */
-    data class SendReaction(val emoji: String, val messageId: Int) : MessageScreenEvent
+    /**
+     * Send an emoji reaction to a specific message. The event carries the row's own database token: the controller
+     * refuses a null or superseded token before any radio work, so a captured reaction can neither send against nor
+     * persist onto a replacement row that reused its packet id.
+     */
+    data class SendReaction(val emoji: String, val messageId: Int, val source: DatabaseSource?) : MessageScreenEvent
 
     /**
      * Mark messages up to a certain message as read. The acknowledgment carries the resolved row's own database token:

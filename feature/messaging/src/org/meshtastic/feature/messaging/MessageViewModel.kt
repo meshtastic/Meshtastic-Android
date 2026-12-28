@@ -477,13 +477,16 @@ class MessageViewModel(
         }
     }
 
-    fun sendReaction(emoji: String, replyId: Int, contactKey: String) = safeLaunch(tag = "sendReaction") {
-        if (transparentModeController.active.first()) {
-            reportTransparentMode(SendMessageOutcome.TransparentMode)
-            return@safeLaunch
+    fun sendReaction(emoji: String, replyId: Int, contactKey: String, source: DatabaseSource?) =
+        safeLaunch(tag = "sendReaction") {
+            if (transparentModeController.active.first()) {
+                reportTransparentMode(SendMessageOutcome.TransparentMode)
+                return@safeLaunch
+            }
+            // Forwarded verbatim: admission runs against the active database in the controller, never the published
+            // token.
+            messagingController.sendReaction(emoji, replyId, contactKey, source)
         }
-        messagingController.sendReaction(emoji, replyId, contactKey)
-    }
 
     fun deleteMessages(uuidList: List<Long>, source: DatabaseSource?) =
         safeLaunch(context = ioDispatcher, tag = "deleteMessages") { packetRepository.deleteMessages(uuidList, source) }

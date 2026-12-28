@@ -50,6 +50,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
@@ -73,7 +74,7 @@ class MessageStatusDialogDatabaseScopeTest {
         val sourceB = DatabaseSource()
         val chat = Chat()
         chat.publish(listOf(failedMessage(1, sourceA)))
-        val resent = mutableListOf<Long>()
+        val resent = mutableListOf<Message>()
         val published = mutableStateOf<DatabaseSource?>(sourceA)
         show(chat, published, onResend = { resent += it })
         chat.finishReload()
@@ -119,7 +120,7 @@ class MessageStatusDialogDatabaseScopeTest {
         val sourceA = DatabaseSource()
         val chat = Chat()
         chat.publish(listOf(failedMessage(1, sourceA)))
-        val resent = mutableListOf<Long>()
+        val resent = mutableListOf<Message>()
         val published = mutableStateOf<DatabaseSource?>(sourceA)
         show(chat, published, onResend = { resent += it })
         chat.finishReload()
@@ -128,7 +129,9 @@ class MessageStatusDialogDatabaseScopeTest {
         onNodeWithText("Resend").performClick()
         waitForIdle()
 
-        assertEquals(listOf(1L), resent)
+        assertEquals(1, resent.size)
+        assertEquals(1L, resent[0].uuid)
+        assertSame(sourceA, resent[0].source)
     }
 
     private fun ComposeUiTest.openStatusDialog() {
@@ -164,7 +167,7 @@ class MessageStatusDialogDatabaseScopeTest {
         }
     }
 
-    private fun ComposeUiTest.show(chat: Chat, published: MutableState<DatabaseSource?>, onResend: (Long) -> Unit) =
+    private fun ComposeUiTest.show(chat: Chat, published: MutableState<DatabaseSource?>, onResend: (Message) -> Unit) =
         setContent {
             MaterialTheme {
                 MessageListPaged(
@@ -180,10 +183,10 @@ class MessageStatusDialogDatabaseScopeTest {
                     handlers =
                     MessageListHandlers(
                         onUnreadChanged = { _, _ -> },
-                        onSendReaction = { _, _ -> },
+                        onSendReaction = { _, _, _ -> },
                         onClickChip = {},
                         onDeleteMessages = {},
-                        onResendMessage = { message -> onResend(message.uuid) },
+                        onResendMessage = onResend,
                         onReply = {},
                     ),
                     modifier = Modifier.height(600.dp),

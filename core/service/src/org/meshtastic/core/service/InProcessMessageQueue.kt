@@ -67,7 +67,7 @@ class InProcessMessageQueue(
         if (claimed?.packet?.status != MessageStatus.QUEUED) return
 
         try {
-            radioController.sendMessage(claimed.packet)
+            radioController.sendMessage(claimed.packet, claimed.source)
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             Logger.w(e) { "Failed to send packet ${claimed.packet.id}, re-queuing" }
             packetRepository.rollbackEnroutePacket(claimed.id)

@@ -91,6 +91,8 @@ internal class ScriptedPacketRepository : PacketRepository {
         source: DatabaseSource?,
     ): Boolean = error("not used")
 
+    override suspend fun activeSource(): DatabaseSource = error("not used")
+
     override suspend fun getQueuedPackets(): List<PersistedPacket> = error("not used")
 
     override suspend fun getEnroutePackets(): List<PersistedPacket> = error("not used")
@@ -216,6 +218,9 @@ internal class ScriptedPacketRepository : PacketRepository {
     override suspend fun update(packet: DataPacket, routingError: Int) = error("not used")
 
     override suspend fun insertReaction(reaction: Reaction, myNodeNum: Int) = error("not used")
+
+    override suspend fun insertLocalReaction(reaction: Reaction, myNodeNum: Int, source: DatabaseSource?) =
+        error("not used")
 
     override suspend fun updateReaction(reaction: Reaction) = error("not used")
 

@@ -21,7 +21,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.model.FirmwareRelease
 import org.meshtastic.core.model.MessageStatus
@@ -34,8 +36,10 @@ import org.meshtastic.core.testing.device.FakeFirmwareReleaseRepository
 import org.meshtastic.core.testing.message.FakeQuickChatActionRepository
 import org.meshtastic.core.testing.node.FakeTracerouteSnapshotRepository
 import org.meshtastic.core.testing.packet.FakePacketHandler
+import org.meshtastic.core.testing.packet.FakePacketRepository
 import org.meshtastic.core.testing.radio.FakeRadioConfigRepository
 import org.meshtastic.core.testing.radio.FakeRadioController
+import org.meshtastic.core.testing.support.TestDataFactory
 import org.meshtastic.proto.Channel
 import org.meshtastic.proto.ChannelSettings
 import org.meshtastic.proto.Config
@@ -487,5 +491,35 @@ class RepositoryFakesTest {
 
         repo.clearChannelSet()
         assertTrue(repo.currentChannelSet.settings.isEmpty())
+    }
+
+    @Test
+    fun `FakePacketRepository stamps non-paged messages and their reply parents with the published source`() = runTest {
+        val fake = FakePacketRepository()
+        val node = TestDataFactory.createTestNodes(1).first()
+        val parent =
+            DataPacket(
+                from = node.user.id,
+                to = "^all",
+                bytes = "parent".encodeToByteArray().toByteString(),
+                dataType = PortNum.TEXT_MESSAGE_APP.value,
+                id = 10,
+                status = MessageStatus.RECEIVED,
+            )
+        val reply = parent.copy(id = 11, bytes = "reply".encodeToByteArray().toByteString(), replyId = 10)
+        fake.savePacket(0, "0^all", parent, 1L)
+        fake.savePacket(0, "0^all", reply, 2L)
+
+        val message = fake.getMessagesFrom("0^all", getNode = { node }).first().single { it.replyId != null }
+        val published = fake.currentMessageSource.first()
+        assertEquals(published, message.source)
+        assertEquals(published, message.originalMessage?.source)
+
+        // A later emission names the database that is published when it is mapped, decorated parents included.
+        fake.publishMessageSource(DatabaseSource())
+        fake.savePacket(0, "0^all", parent.copy(id = 12), 3L)
+        val next = fake.getMessagesFrom("0^all", getNode = { node }).first().single { it.replyId != null }
+        assertEquals(fake.currentMessageSource.first(), next.source)
+        assertEquals(fake.currentMessageSource.first(), next.originalMessage?.source)
     }
 }

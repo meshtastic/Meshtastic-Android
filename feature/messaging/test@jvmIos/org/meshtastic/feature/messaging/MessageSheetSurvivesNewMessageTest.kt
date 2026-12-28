@@ -108,7 +108,7 @@ class MessageSheetSurvivesNewMessageTest {
                     selection = MessageSelection(),
                     contactKey = "0^all",
                 ),
-                handlers = MessageListHandlers({ _, _ -> }, { _, _ -> }, {}, {}, {}, {}),
+                handlers = MessageListHandlers({ _, _ -> }, { _, _, _ -> }, {}, {}, {}, {}),
                 modifier = Modifier.height(height),
                 quickEmojis = listOf("👍"),
             )

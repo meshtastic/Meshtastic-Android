@@ -54,7 +54,7 @@ class SendQueuedMessage(private val claims: QueuedPacketClaims, private val radi
         if (claimed.packet.status != MessageStatus.QUEUED) return WorkOutcome.Success
 
         return try {
-            radioController.sendMessage(claimed.packet)
+            radioController.sendMessage(claimed.packet, claimed.source)
             WorkOutcome.Success
         } catch (e: Exception) {
             claims.rollbackEnroutePacket(claimed.id)

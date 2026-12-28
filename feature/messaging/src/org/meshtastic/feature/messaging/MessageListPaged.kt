@@ -90,7 +90,8 @@ internal fun isSameGroup(older: Message, newer: Message): Boolean = older.fromLo
 internal data class MessageListHandlers(
     /** The resolved row is passed with its own database token, which the read acknowledgment is admitted against. */
     val onUnreadChanged: (Message, Long) -> Unit,
-    val onSendReaction: (String, Int) -> Unit,
+    /** Sends a reaction for a row; the row's own database token rides along and is admitted before the send. */
+    val onSendReaction: (String, Int, DatabaseSource?) -> Unit,
     val onClickChip: (Node) -> Unit,
     val onDeleteMessages: (Message) -> Unit,
     /** Replaces a failed message with a fresh send of its text; the action decides whether sending is allowed. */
@@ -171,7 +172,8 @@ internal fun MessageListPaged(
             state = state,
             reactions = target.reactions,
             onSendReaction = {
-                handlers.onSendReaction(it.emoji, it.replyId)
+                // The retry acts on the token the dialog was displayed under.
+                handlers.onSendReaction(it.emoji, it.replyId, target.source)
                 showReactionDialog = null
             },
             onDismiss = { showReactionDialog = null },
@@ -455,7 +457,7 @@ private fun RenderPagedChatMessageRow(
                         ) && reaction.emoji == emoji
                 }
             if (!hasReacted) {
-                handlers.onSendReaction(emoji, message.packetId)
+                handlers.onSendReaction(emoji, message.packetId, message.source)
             }
         },
         onShowReactions = { onShowReactions(message.emojis, message.source) },

@@ -16,8 +16,10 @@
  */
 package org.meshtastic.core.testing.packet
 
+import kotlinx.coroutines.flow.update
 import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.repository.PacketHandler
 import org.meshtastic.core.repository.RadioRequestRejectedException
@@ -33,6 +35,12 @@ class FakePacketHandler :
     /** Snapshots of every data packet [sendData] accepted, in order. */
     val sentPackets: List<DataPacket>
         get() = mutableSentPackets.map { it.snapshot() }
+
+    private val sentSourceLog = mutableStateFlow<List<DatabaseSource?>>(emptyList())
+
+    /** The admitted database token each accepted [sendData] carried, aligned with [sentPackets]. */
+    val sentAdmittedSources: List<DatabaseSource?>
+        get() = sentSourceLog.value
 
     /** Thrown by [sendData] after it marks the packet [MessageStatus.ERROR], when set. */
     var sendDataFailure: RadioRequestRejectedException? = null
@@ -50,7 +58,7 @@ class FakePacketHandler :
 
     override fun generatePacketId(): Int = nextPacketId++
 
-    override suspend fun sendData(p: DataPacket) {
+    override suspend fun sendData(p: DataPacket, admittedSource: DatabaseSource?) {
         require(p.dataType != 0) { "Port numbers must be non-zero!" }
         if (p.id == 0) p.id = generatePacketId()
         sendDataFailure?.let { failure ->
@@ -60,6 +68,7 @@ class FakePacketHandler :
         p.status = MessageStatus.QUEUED
         p.time = nowMillis
         mutableSentPackets += p.snapshot()
+        sentSourceLog.update { it + admittedSource }
         onSendData(p)
     }
 

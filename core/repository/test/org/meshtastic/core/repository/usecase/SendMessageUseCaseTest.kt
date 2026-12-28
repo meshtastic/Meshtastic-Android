@@ -266,7 +266,14 @@ class SendMessageUseCaseTest {
         val row = sentPacket()
         packetRepository.seedPacket(PersistedPacketId(myNodeNum = 1, uuid = 77L), "0${NodeAddress.ID_BROADCAST}", row)
 
-        assertEquals(SendMessageOutcome.Refused, useCase.resend(77L, ContactKey.retiredBroadcast("token").value, null))
+        assertEquals(
+            SendMessageOutcome.Refused,
+            useCase.resend(
+                77L,
+                ContactKey.retiredBroadcast("token").value,
+                packetRepository.currentMessageSource.first(),
+            ),
+        )
 
         assertEquals(row, packetRepository.storedPackets.single().packet)
     }
