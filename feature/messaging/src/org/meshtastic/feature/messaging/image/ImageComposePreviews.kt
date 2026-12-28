@@ -27,10 +27,8 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.kim4.Im4Align
-import org.meshtastic.kim4.Im4EncodeOptionsBuilder
 import org.meshtastic.kim4.Im4EncodeResult
 import org.meshtastic.kim4.Im4Encoder
-import org.meshtastic.kim4.Im4Look
 
 private const val PREVIEW_BYTES = 163
 private const val PREVIEW_PHOTO_SIDE = 64
@@ -61,10 +59,9 @@ private fun gradient(): ArgbPhoto = ArgbPhoto(
 )
 
 /** The screen as it is once [sketch] has been encoded to the end. */
-private fun encoded(sketch: ImageSnapshot, look: Im4Look = Im4Look.Auto): ImageComposeUiState {
-    val options = Im4EncodeOptionsBuilder(PREVIEW_BYTES).apply { look(look) }.build()
+private fun encoded(sketch: ImageSnapshot): ImageComposeUiState {
     val encode =
-        when (val result = Im4Encoder.fit(sketch.toSketch(), options)) {
+        when (val result = Im4Encoder.fit(sketch.toSketch(), PREVIEW_BYTES)) {
             is Im4EncodeResult.Encoded ->
                 EncodeState.Fits(result.encoding, listOf(result.encoding) + result.alternatives, refined = true)
 
@@ -102,7 +99,7 @@ fun ImageComposeDrawingSample() {
 
 @Composable
 fun ImageComposePhotoSample() {
-    Screen(remember { encoded(ImageSnapshot(photo = gradient()), Im4Look.Photo).copy(tab = ImageTab.Photo) })
+    Screen(remember { encoded(ImageSnapshot(photo = gradient())).copy(tab = ImageTab.Photo) })
 }
 
 @Composable
@@ -123,7 +120,7 @@ fun ImageComposeTooBigSample() {
 /** The drawing on a window wide enough to set the controls beside the canvas. */
 @Composable
 fun ImageComposeWideSample() {
-    Screen(remember { encoded(ImageSnapshot(items = DRAWING, shape = ImageShape.Landscape)) }, Modifier)
+    Screen(remember { encoded(ImageSnapshot(items = DRAWING)) }, Modifier)
 }
 
 @PreviewLightDark

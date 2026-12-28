@@ -163,7 +163,7 @@ private fun Thumbnail(encoding: Im4Encoding, selected: Boolean, onClick: () -> U
             Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant)
         }
     Column(
-        Modifier.width(THUMBNAIL + 32.dp).selectable(selected, role = Role.RadioButton, onClick = onClick),
+        Modifier.width(THUMBNAIL + 40.dp).selectable(selected, role = Role.RadioButton, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(border.padding(3.dp).size(THUMBNAIL), contentAlignment = Alignment.Center) {
