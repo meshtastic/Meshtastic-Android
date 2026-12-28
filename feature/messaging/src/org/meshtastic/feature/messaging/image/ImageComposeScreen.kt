@@ -18,27 +18,35 @@
 package org.meshtastic.feature.messaging.image
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -51,16 +59,31 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.image_compose_clear
 import org.meshtastic.core.resources.image_compose_close
 import org.meshtastic.core.resources.image_compose_photo_unreadable
+import org.meshtastic.core.resources.image_compose_redo
 import org.meshtastic.core.resources.image_compose_send
+import org.meshtastic.core.resources.image_compose_tab_draw
+import org.meshtastic.core.resources.image_compose_tab_photo
 import org.meshtastic.core.resources.image_compose_title
+import org.meshtastic.core.resources.image_compose_undo
+import org.meshtastic.core.ui.component.LabelTooltipIcon
+import org.meshtastic.core.ui.icon.ClearAll
 import org.meshtastic.core.ui.icon.Close
 import org.meshtastic.core.ui.icon.MeshtasticIcons
+import org.meshtastic.core.ui.icon.Redo
+import org.meshtastic.core.ui.icon.Undo
 import org.meshtastic.core.ui.util.rememberOpenFileLauncher
 
 /** Where a text goes when it was not placed by a tap. */
 private const val TEXT_INSET = 16f
+
+private const val CANVAS_SHARE = 0.45f
+private val CANVAS_MAX = 480.dp
+private val PANEL_WIDTH = 360.dp
+private val MEDIUM_WIDTH = 600.dp
+private val EXPANDED_WIDTH = 840.dp
 
 /** Composes an im4 image for one conversation. */
 @Composable
@@ -79,7 +102,6 @@ fun ImageComposeScreen(viewModel: ImageComposeViewModel, onClose: () -> Unit, mo
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ImageComposeContent(
     state: ImageComposeUiState,
@@ -108,54 +130,150 @@ internal fun ImageComposeContent(
     Scaffold(
         modifier = modifier,
         snackbarHost = { SnackbarHost(snackbar) },
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(Res.string.image_compose_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onClose) {
-                        Icon(MeshtasticIcons.Close, stringResource(Res.string.image_compose_close))
-                    }
-                },
-                actions = {
-                    TextButton(onClick = onSend, enabled = state.canSend) {
-                        Text(stringResource(Res.string.image_compose_send))
-                    }
-                },
-            )
-        },
+        topBar = { ImageTopBar(state, onAction, onSend, onClose) { confirmClear = true } },
     ) { padding ->
-        Column(
+        ImageEditor(
+            state = state,
+            onAction = onAction,
+            onTextAt = ::addTextAt,
+            onPickPhoto = onPickPhoto,
             modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Box(Modifier.weight(1f, fill = false).widthIn(max = 480.dp)) {
-                ImageCanvas(
-                    state = state,
-                    onAction = onAction,
-                    onTextAt = ::addTextAt,
-                    modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                )
-            }
-            ByteMeter(state.encode, state.maxBytes, Modifier.padding(vertical = 8.dp))
-            ImageComposeControls(
-                state = state,
-                onAction = onAction,
-                onPickPhoto = onPickPhoto,
-                onAddText = { addTextAt(Offset(TEXT_INSET, TEXT_INSET)) },
-                onClear = { confirmClear = true },
-                modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
-            )
-        }
+        )
     }
     textX?.let { x ->
         ImageTextDialog(
             at = Offset(x, textY),
             argb = state.argb,
+            sketchWidth = state.sketch.shape.width,
             onAdd = { onAction(ImageAction.Add(it)) },
             onDismiss = { textX = null },
         )
     }
     if (confirmClear) {
         ClearImageDialog(onClear = { onAction(ImageAction.Clear) }, onDismiss = { confirmClear = false })
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ImageTopBar(
+    state: ImageComposeUiState,
+    onAction: (ImageAction) -> Unit,
+    onSend: () -> Unit,
+    onClose: () -> Unit,
+    onClear: () -> Unit,
+) {
+    TopAppBar(
+        title = { Text(stringResource(Res.string.image_compose_title)) },
+        navigationIcon = {
+            IconButton(onClick = onClose) {
+                LabelTooltipIcon(MeshtasticIcons.Close, stringResource(Res.string.image_compose_close))
+            }
+        },
+        actions = {
+            IconButton(onClick = { onAction(ImageAction.Undo) }, enabled = state.canUndo) {
+                LabelTooltipIcon(MeshtasticIcons.Undo, stringResource(Res.string.image_compose_undo))
+            }
+            IconButton(onClick = { onAction(ImageAction.Redo) }, enabled = state.canRedo) {
+                LabelTooltipIcon(MeshtasticIcons.Redo, stringResource(Res.string.image_compose_redo))
+            }
+            IconButton(onClick = onClear, enabled = !state.sketch.isEmpty) {
+                LabelTooltipIcon(MeshtasticIcons.ClearAll, stringResource(Res.string.image_compose_clear))
+            }
+            TextButton(onClick = onSend, enabled = state.canSend) {
+                Text(stringResource(Res.string.image_compose_send))
+            }
+        },
+    )
+}
+
+/**
+ * The canvas and its meter stay in view and only the panel scrolls: under them on a phone, where the canvas takes at
+ * most [CANVAS_SHARE] of the height, and beside them on a wide window.
+ */
+@Composable
+private fun ImageEditor(
+    state: ImageComposeUiState,
+    onAction: (ImageAction) -> Unit,
+    onTextAt: (Offset) -> Unit,
+    onPickPhoto: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val addText = { onTextAt(Offset(TEXT_INSET, TEXT_INSET)) }
+    BoxWithConstraints(modifier) {
+        val wide = maxWidth >= EXPANDED_WIDTH || (maxWidth > maxHeight && maxWidth >= MEDIUM_WIDTH)
+        val panelWidth = minOf(PANEL_WIDTH, maxWidth / 2)
+        val canvasCap = maxHeight * CANVAS_SHARE
+        if (wide) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.weight(1f, fill = false)) {
+                        EditorCanvas(state, onAction, onTextAt, onPickPhoto, Modifier.sizeIn(maxWidth = CANVAS_MAX))
+                    }
+                    ByteMeter(state.encode, state.maxBytes, Modifier.widthIn(max = CANVAS_MAX).padding(vertical = 8.dp))
+                }
+                ImagePanel(state, onAction, onPickPhoto, addText, Modifier.width(panelWidth).fillMaxHeight())
+            }
+        } else {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                val capped = Modifier.sizeIn(maxWidth = CANVAS_MAX, maxHeight = canvasCap)
+                EditorCanvas(state, onAction, onTextAt, onPickPhoto, capped)
+                ByteMeter(state.encode, state.maxBytes, Modifier.padding(vertical = 8.dp))
+                ImagePanel(state, onAction, onPickPhoto, addText, Modifier.fillMaxWidth().weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorCanvas(
+    state: ImageComposeUiState,
+    onAction: (ImageAction) -> Unit,
+    onTextAt: (Offset) -> Unit,
+    onPickPhoto: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    ImageCanvas(
+        state = state,
+        onAction = onAction,
+        onTextAt = onTextAt,
+        onPickPhoto = onPickPhoto,
+        modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh),
+    )
+}
+
+/** The Draw and Photo tabs, and the scrolling controls of the one that is open. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ImagePanel(
+    state: ImageComposeUiState,
+    onAction: (ImageAction) -> Unit,
+    onPickPhoto: () -> Unit,
+    onAddText: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier) {
+        PrimaryTabRow(selectedTabIndex = state.tab.ordinal) {
+            ImageTab.entries.forEach { tab ->
+                val name =
+                    when (tab) {
+                        ImageTab.Draw -> Res.string.image_compose_tab_draw
+                        ImageTab.Photo -> Res.string.image_compose_tab_photo
+                    }
+                Tab(
+                    selected = tab == state.tab,
+                    onClick = { onAction(ImageAction.SelectTab(tab)) },
+                    text = { Text(stringResource(name)) },
+                )
+            }
+        }
+        // Each tab keeps its own scroll position.
+        key(state.tab) {
+            val scrolling = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)
+            when (state.tab) {
+                ImageTab.Draw -> DrawPanel(state, onAction, onAddText, scrolling)
+                ImageTab.Photo -> PhotoPanel(state, onAction, onPickPhoto, scrolling)
+            }
+        }
     }
 }

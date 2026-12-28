@@ -17,6 +17,8 @@
 
 package org.meshtastic.feature.messaging.image
 
+import androidx.compose.ui.geometry.Offset
+
 /** A photo as unpremultiplied `0xAARRGGBB` pixels, row by row. */
 internal class ArgbPhoto(val width: Int, val height: Int, val argb: IntArray) {
     /** The photo turned 90 degrees clockwise. */
@@ -26,30 +28,38 @@ internal class ArgbPhoto(val width: Int, val height: Int, val argb: IntArray) {
     }
 }
 
-/** The square part of a photo that fills the sketch, in the photo's pixels. */
-internal data class PhotoCrop(val left: Float, val top: Float, val side: Float)
+/** The part of a photo that fills the sketch, in the photo's pixels. */
+internal data class PhotoCrop(val left: Float, val top: Float, val width: Float, val height: Float)
 
 /** How the photo sits in the sketch: the crop's center as a fraction of the photo, and how far it is zoomed in. */
 internal data class PhotoTransform(val zoom: Float = 1f, val centerX: Float = 0.5f, val centerY: Float = 0.5f) {
-    fun crop(photo: ArgbPhoto): PhotoCrop {
-        val side = minOf(photo.width, photo.height) / zoom
-        return PhotoCrop(centerX * photo.width - side / 2, centerY * photo.height - side / 2, side)
+    /** The crop of the shape [aspect], width over height, kept inside the photo. */
+    fun crop(photo: ArgbPhoto, aspect: Float): PhotoCrop {
+        val width = minOf(photo.width.toFloat(), photo.height * aspect) / zoom
+        val height = width / aspect
+        val x = clampCenter(centerX, width / photo.width)
+        val y = clampCenter(centerY, height / photo.height)
+        return PhotoCrop(x * photo.width - width / 2, y * photo.height - height / 2, width, height)
     }
 
     /**
      * Zoomed by [zoomChange], then moved so that the picture follows a drag of ([panX], [panY]) canvas widths. The crop
      * stays inside the photo.
      */
-    fun moved(photo: ArgbPhoto, panX: Float, panY: Float, zoomChange: Float): PhotoTransform {
+    fun moved(photo: ArgbPhoto, aspect: Float, panX: Float, panY: Float, zoomChange: Float): PhotoTransform {
         val zoomed = (zoom * zoomChange).coerceIn(1f, MAX_ZOOM)
-        val side = minOf(photo.width, photo.height) / zoomed
-        val halfX = side / 2 / photo.width
-        val halfY = side / 2 / photo.height
+        val crop = copy(zoom = zoomed).crop(photo, aspect)
         return PhotoTransform(
             zoom = zoomed,
-            centerX = (centerX - panX * side / photo.width).coerceIn(halfX, 1 - halfX),
-            centerY = (centerY - panY * side / photo.height).coerceIn(halfY, 1 - halfY),
+            centerX = clampCenter(centerX - panX * crop.width / photo.width, crop.width / photo.width),
+            centerY = clampCenter(centerY - panY * crop.width / photo.height, crop.height / photo.height),
         )
+    }
+
+    // [share] is how much of the photo's side the crop takes, which rounding can put just over 1.
+    private fun clampCenter(center: Float, share: Float): Float {
+        val half = minOf(share, 1f) / 2
+        return center.coerceIn(half, 1 - half)
     }
 
     companion object {
@@ -62,3 +72,15 @@ internal data class PhotoTransform(val zoom: Float = 1f, val centerX: Float = 0.
  * Android applies the EXIF orientation; the other targets do not.
  */
 internal expect fun decodePhoto(bytes: ByteArray, maxSide: Int): ArgbPhoto?
+
+private const val OPAQUE = 0xFF000000.toInt()
+
+/** Takes the photo's color under [at], a point of the sketch, as the drawing color. */
+internal fun ImageComposeUiState.eyedropped(at: Offset): ImageComposeUiState {
+    val photo = sketch.photo ?: return this
+    val crop = sketch.transform.crop(photo, sketch.shape.aspect)
+    val x = (crop.left + at.x / sketch.shape.width * crop.width).toInt().coerceIn(0, photo.width - 1)
+    val y = (crop.top + at.y / sketch.shape.height * crop.height).toInt().coerceIn(0, photo.height - 1)
+    val color = photo.argb[y * photo.width + x] or OPAQUE
+    return copy(argb = color, picked = color, eyedropping = false)
+}

@@ -22,12 +22,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.kim4.Im4Align
+import org.meshtastic.kim4.Im4EncodeOptionsBuilder
 import org.meshtastic.kim4.Im4EncodeResult
 import org.meshtastic.kim4.Im4Encoder
+import org.meshtastic.kim4.Im4Look
 
 private const val PREVIEW_BYTES = 163
 private const val PREVIEW_PHOTO_SIDE = 64
@@ -58,18 +61,22 @@ private fun gradient(): ArgbPhoto = ArgbPhoto(
 )
 
 /** The screen as it is once [sketch] has been encoded to the end. */
-private fun encoded(sketch: ImageSnapshot): ImageComposeUiState {
+private fun encoded(sketch: ImageSnapshot, look: Im4Look = Im4Look.Auto): ImageComposeUiState {
+    val options = Im4EncodeOptionsBuilder(PREVIEW_BYTES).apply { look(look) }.build()
     val encode =
-        when (val result = Im4Encoder.fit(sketch.toSketch(), PREVIEW_BYTES)) {
-            is Im4EncodeResult.Encoded -> EncodeState.Fits(result.encoding, result.alternatives, refined = true)
+        when (val result = Im4Encoder.fit(sketch.toSketch(), options)) {
+            is Im4EncodeResult.Encoded ->
+                EncodeState.Fits(result.encoding, listOf(result.encoding) + result.alternatives, refined = true)
+
             is Im4EncodeResult.TooBig -> EncodeState.TooBig(result.closest, last = null)
+
             is Im4EncodeResult.Pending -> EncodeState.Empty
         }
     return ImageComposeUiState(maxBytes = PREVIEW_BYTES, sketch = sketch, encode = encode, canUndo = true)
 }
 
 @Composable
-private fun Screen(state: ImageComposeUiState) {
+private fun Screen(state: ImageComposeUiState, modifier: Modifier = Modifier.height(800.dp)) {
     AppTheme {
         ImageComposeContent(
             state = state,
@@ -77,7 +84,7 @@ private fun Screen(state: ImageComposeUiState) {
             onPickPhoto = {},
             onSend = {},
             onClose = {},
-            modifier = Modifier.height(800.dp),
+            modifier = modifier,
         )
     }
 }
@@ -95,7 +102,12 @@ fun ImageComposeDrawingSample() {
 
 @Composable
 fun ImageComposePhotoSample() {
-    Screen(remember { encoded(ImageSnapshot(photo = gradient())) })
+    Screen(remember { encoded(ImageSnapshot(photo = gradient()), Im4Look.Photo).copy(tab = ImageTab.Photo) })
+}
+
+@Composable
+fun ImageComposeSelectedSample() {
+    Screen(remember { encoded(ImageSnapshot(items = DRAWING)).copy(tool = ImageTool.Select, selected = 1) })
 }
 
 @Composable
@@ -106,6 +118,12 @@ fun ImageComposeTooBigSample() {
             SketchItem.Label("Checkpoint $it", at, PREVIEW_LABEL_SIZE, RED, 0, SKETCH_SIDE, Im4Align.Left)
         }
     Screen(remember { encoded(ImageSnapshot(items = labels)) })
+}
+
+/** The drawing on a window wide enough to set the controls beside the canvas. */
+@Composable
+fun ImageComposeWideSample() {
+    Screen(remember { encoded(ImageSnapshot(items = DRAWING, shape = ImageShape.Landscape)) }, Modifier)
 }
 
 @PreviewLightDark
@@ -128,6 +146,18 @@ private fun ImageComposePhotoPreview() {
 
 @PreviewLightDark
 @Composable
+private fun ImageComposeSelectedPreview() {
+    ImageComposeSelectedSample()
+}
+
+@PreviewLightDark
+@Composable
 private fun ImageComposeTooBigPreview() {
     ImageComposeTooBigSample()
+}
+
+@Preview(widthDp = 960, heightDp = 600)
+@Composable
+private fun ImageComposeWidePreview() {
+    ImageComposeWideSample()
 }

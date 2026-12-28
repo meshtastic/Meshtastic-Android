@@ -20,8 +20,10 @@ package org.meshtastic.feature.messaging.image
 import androidx.compose.ui.geometry.Offset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -36,6 +38,7 @@ import org.meshtastic.kim4.im4Sketch
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -49,6 +52,9 @@ private const val CHANNEL = "0^all"
 private const val OVERFLOWING_TEXTS = 200
 private const val BLACK = 0xFF000000.toInt()
 private const val DEBOUNCE_MARGIN = 200L
+private const val DRAG_EVENTS = 3
+private const val PHOTO_SIDE = 32
+private const val PHOTO_STEP = 8
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ImageComposeViewModelTest {
@@ -195,6 +201,70 @@ class ImageComposeViewModelTest {
         assertEquals(listOf(163), offered)
         assertNotNull(viewModel.state.value.encode.preview)
     }
+
+    @Test
+    fun movingAnElementIsOneUndoStep() = run {
+        val viewModel = viewModel()
+        viewModel.add(dot(10f))
+        viewModel.onAction(ImageAction.SelectAt(Offset(10f, 10f)))
+
+        repeat(DRAG_EVENTS) { viewModel.onAction(ImageAction.Drag(Offset(20f, 0f))) }
+        viewModel.onAction(ImageAction.DragEnd)
+
+        val moved = dot(10f).moved(Offset(DRAG_EVENTS * 20f, 0f))
+        assertEquals(listOf(moved), viewModel.state.value.sketch.items)
+        viewModel.onAction(ImageAction.Undo)
+        assertEquals(listOf<SketchItem>(dot(10f)), viewModel.state.value.sketch.items)
+    }
+
+    @Test
+    fun choosingAnAlternativeSurvivesAnEdit() = run {
+        val viewModel = viewModel()
+        viewModel.setPhoto(gradient())
+        advanceUntilIdle()
+        val first = assertIs<EncodeState.Fits>(viewModel.state.value.encode)
+        val other = first.choices.first { it.photoColors != first.encoding.photoColors }
+        viewModel.onAction(ImageAction.Choose(other))
+
+        viewModel.add(dot(10f))
+        advanceUntilIdle()
+
+        val next = assertIs<EncodeState.Fits>(viewModel.state.value.encode)
+        assertEquals(other.photoColors, next.encoding.photoColors)
+        assertEquals(other.look, next.encoding.look)
+    }
+
+    @Test
+    fun sendBeforeRefinedSendsWhatIsShown() = run {
+        val viewModel = viewModel()
+        var shown: ByteArray? = null
+        val watcher =
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                viewModel.state.collect {
+                    val fits = it.encode as? EncodeState.Fits
+                    if (shown == null && fits != null && !fits.refined) {
+                        shown = fits.encoding.toByteArray()
+                        viewModel.send()
+                    }
+                }
+            }
+
+        viewModel.setPhoto(gradient())
+        advanceUntilIdle()
+        watcher.cancel()
+
+        val refined = assertIs<EncodeState.Fits>(viewModel.state.value.encode)
+        assertFalse(refined.encoding.toByteArray().contentEquals(shown), "Refining has to change the bytes")
+        assertContentEquals(shown, sent.single())
+    }
+
+    private fun gradient() = ArgbPhoto(
+        PHOTO_SIDE,
+        PHOTO_SIDE,
+        IntArray(PHOTO_SIDE * PHOTO_SIDE) {
+            BLACK or (it % PHOTO_SIDE * PHOTO_STEP shl 16) or (it / PHOTO_SIDE * PHOTO_STEP shl 8) or 0x80
+        },
+    )
 
     private fun recordingBudget() = SketchEncoder { sketch: Im4Sketch, options: Im4EncodeOptions ->
         offered += options.maxBytes

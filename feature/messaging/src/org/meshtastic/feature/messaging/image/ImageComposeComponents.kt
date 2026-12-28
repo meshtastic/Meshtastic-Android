@@ -17,14 +17,21 @@
 
 package org.meshtastic.feature.messaging.image
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.maxLengthReject
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -49,6 +56,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.image_compose_align_center
@@ -70,6 +78,7 @@ import org.meshtastic.core.resources.image_compose_text_hint
 import org.meshtastic.core.resources.image_compose_too_big
 import org.meshtastic.core.resources.image_compose_too_much
 import org.meshtastic.core.ui.component.MeshtasticDialog
+import org.meshtastic.core.ui.icon.Check
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Warning
 import org.meshtastic.kim4.Im4Align
@@ -81,6 +90,7 @@ private const val TEXT_MAX_LENGTH = 60
 private const val BOX_SLACK = 0.25f
 
 private const val HALF_LUMINANCE = 0.5f
+private val METER_HEIGHT = 40.dp
 private const val BLACK_ARGB = 0xFF000000.toInt()
 private const val WHITE_ARGB = 0xFFFFFFFF.toInt()
 
@@ -98,15 +108,42 @@ private val ALIGNMENTS =
         Im4Align.Right to Res.string.image_compose_align_right,
     )
 
-/** How many bytes the image takes of what it may. */
+/** One chip for each of [choices], of which one is selected and check-marked. */
+@Composable
+internal fun <T> ChoiceRow(
+    choices: Map<T, StringResource>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        choices.forEach { (value, name) ->
+            val check: @Composable () -> Unit = {
+                Icon(MeshtasticIcons.Check, contentDescription = null, Modifier.size(18.dp))
+            }
+            FilterChip(
+                selected = value == selected,
+                onClick = { onSelect(value) },
+                label = { Text(stringResource(name)) },
+                leadingIcon = check.takeIf { value == selected },
+            )
+        }
+    }
+}
+
+/** How many bytes the image takes of what it may. It keeps its height while there is nothing to count. */
 @Composable
 internal fun ByteMeter(encode: EncodeState, maxBytes: Int, modifier: Modifier = Modifier) {
-    if (encode == EncodeState.Empty) return
-    Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+    Column(
+        modifier.fillMaxWidth().heightIn(min = METER_HEIGHT).semantics(mergeDescendants = true) {
+            liveRegion = LiveRegionMode.Polite
+        },
+    ) {
         when (encode) {
+            EncodeState.Empty -> Unit
+            is EncodeState.Working -> LinearProgressIndicator(Modifier.fillMaxWidth())
             is EncodeState.Fits -> Fitting(encode.encoding, maxBytes, encode.refined)
             is EncodeState.TooBig -> Overflowing(encode.closest, maxBytes)
-            else -> LinearProgressIndicator(Modifier.fillMaxWidth())
         }
     }
 }
@@ -115,7 +152,7 @@ internal fun ByteMeter(encode: EncodeState, maxBytes: Int, modifier: Modifier = 
 private fun Fitting(encoding: Im4Encoding, maxBytes: Int, refined: Boolean) {
     Column {
         LinearProgressIndicator(progress = { encoding.byteCount.toFloat() / maxBytes }, Modifier.fillMaxWidth())
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = stringResource(Res.string.image_compose_bytes, encoding.byteCount, maxBytes),
                 style = MaterialTheme.typography.bodySmall,
@@ -124,22 +161,22 @@ private fun Fitting(encoding: Im4Encoding, maxBytes: Int, refined: Boolean) {
                 Text(
                     text = stringResource(Res.string.image_compose_improving),
                     style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            if (encoding.photoColors > 0) {
+                Text(
+                    text =
+                    stringResource(
+                        Res.string.image_compose_photo_detail,
+                        encoding.document.width,
+                        encoding.document.height,
+                        encoding.photoColors,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        }
-        if (encoding.photoColors > 0) {
-            Text(
-                text =
-                stringResource(
-                    Res.string.image_compose_photo_detail,
-                    encoding.document.width,
-                    encoding.document.height,
-                    encoding.photoColors,
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }
@@ -175,7 +212,13 @@ private fun Overflowing(closest: Im4Encoding?, maxBytes: Int) {
  * kept inside the sketch.
  */
 @Composable
-internal fun ImageTextDialog(at: Offset, argb: Int, onAdd: (SketchItem.Label) -> Unit, onDismiss: () -> Unit) {
+internal fun ImageTextDialog(
+    at: Offset,
+    argb: Int,
+    sketchWidth: Float,
+    onAdd: (SketchItem.Label) -> Unit,
+    onDismiss: () -> Unit,
+) {
     val field = rememberTextFieldState()
     var size by rememberSaveable { mutableStateOf(TEXT_MEDIUM) }
     var background by rememberSaveable { mutableStateOf(false) }
@@ -199,25 +242,37 @@ internal fun ImageTextDialog(at: Offset, argb: Int, onAdd: (SketchItem.Label) ->
                         maxLines = 1,
                         density = Density(1f),
                     )
-                onAdd(labelItem(text, at, size, argb, background, align, measured.size.width.toFloat()))
+                val width = measured.size.width.toFloat()
+                onAdd(labelItem(text, at, size, argb, background, align, width, sketchWidth))
             }
             onDismiss()
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The dialog does not scroll a body of its own, and a phone on its side cuts it off.
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     state = field,
                     lineLimits = TextFieldLineLimits.SingleLine,
                     inputTransformation = InputTransformation.maxLengthReject(TEXT_MAX_LENGTH),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                ChoiceRow(choices = TEXT_SIZES, selected = size, onSelect = { size = it })
+                ChoiceRow(
+                    choices = TEXT_SIZES,
+                    selected = size,
+                    onSelect = { size = it },
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                )
                 FilterChip(
                     selected = background,
                     onClick = { background = !background },
                     label = { Text(stringResource(Res.string.image_compose_text_background)) },
                 )
-                ChoiceRow(choices = ALIGNMENTS, selected = align, onSelect = { align = it })
+                ChoiceRow(
+                    choices = ALIGNMENTS,
+                    selected = align,
+                    onSelect = { align = it },
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                )
             }
         },
     )
@@ -231,15 +286,16 @@ private fun labelItem(
     background: Boolean,
     align: Im4Align,
     textWidth: Float,
+    sketchWidth: Float,
 ): SketchItem.Label {
-    val width = minOf(textWidth + size * BOX_SLACK, SKETCH_SIDE)
+    val width = minOf(textWidth + size * BOX_SLACK, sketchWidth)
     val anchor =
         when (align) {
             Im4Align.Left -> 0f
             Im4Align.Center -> width / 2
             Im4Align.Right -> width
         }
-    val left = (at.x - anchor).coerceIn(0f, SKETCH_SIDE - width)
+    val left = (at.x - anchor).coerceIn(0f, sketchWidth - width)
     val contrast = if (Color(argb).luminance() > HALF_LUMINANCE) BLACK_ARGB else WHITE_ARGB
     return SketchItem.Label(text, Offset(left, at.y), size, argb, if (background) contrast else 0, width, align)
 }

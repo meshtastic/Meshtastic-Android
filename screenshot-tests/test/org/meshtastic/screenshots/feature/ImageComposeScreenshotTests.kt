@@ -21,8 +21,11 @@ import androidx.compose.runtime.Composable
 import org.meshtastic.feature.messaging.image.ImageComposeDrawingSample
 import org.meshtastic.feature.messaging.image.ImageComposeEmptySample
 import org.meshtastic.feature.messaging.image.ImageComposePhotoSample
+import org.meshtastic.feature.messaging.image.ImageComposeSelectedSample
 import org.meshtastic.feature.messaging.image.ImageComposeTooBigSample
+import org.meshtastic.feature.messaging.image.ImageComposeWideSample
 import org.meshtastic.screenshots.LightDark
+import org.meshtastic.screenshots.Variant
 import org.meshtastic.screenshots.capture
 import kotlin.test.Test
 
@@ -36,5 +39,15 @@ class ImageComposeScreenshotTests {
 
     @Test fun screenshotImageComposePhoto() = screen("Photo") { ImageComposePhotoSample() }
 
+    @Test fun screenshotImageComposeSelected() = screen("Selected") { ImageComposeSelectedSample() }
+
     @Test fun screenshotImageComposeTooBig() = screen("TooBig") { ImageComposeTooBigSample() }
+
+    @Test
+    fun screenshotImageComposeWide() = capture(
+        "ImageComposeScreenshotTests/ScreenshotImageComposeWide",
+        listOf(Variant("Light", widthDp = 960, heightDp = 600)),
+    ) {
+        ImageComposeWideSample()
+    }
 }
