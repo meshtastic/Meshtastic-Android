@@ -115,7 +115,7 @@ fun ImageComposeTooBigSample() {
     val labels =
         List(PREVIEW_LABELS) {
             val at = Offset(0f, it * PREVIEW_LABEL_SIZE)
-            SketchItem.Label("Checkpoint $it", at, PREVIEW_LABEL_SIZE, RED, 0, SKETCH_SIDE, Im4Align.Left)
+            SketchItem.Label("Checkpoint $it", at, PREVIEW_LABEL_SIZE, RED, 0, SKETCH_SIDE / 2, Im4Align.Left)
         }
     Screen(remember { encoded(ImageSnapshot(items = labels)) })
 }
