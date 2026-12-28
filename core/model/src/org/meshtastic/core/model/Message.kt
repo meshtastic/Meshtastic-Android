@@ -342,6 +342,12 @@ data class Message(
     val translatedText: String? = null,
     /** Whether the bubble currently displays [translatedText] instead of [text]. */
     val showTranslated: Boolean = false,
+    /**
+     * Opaque token of the loaded database that supplied this row, stamped by the message pager inside the generation it
+     * mapped. It scopes selection, copy, and delete actions to the database the acting composition displayed and is
+     * never persisted or saved; null on rows that did not come from the pager.
+     */
+    val source: DatabaseSource? = null,
 ) {
     /**
      * Epoch millis behind the displayed [time]: mesh time when the radio stamped one, otherwise the local

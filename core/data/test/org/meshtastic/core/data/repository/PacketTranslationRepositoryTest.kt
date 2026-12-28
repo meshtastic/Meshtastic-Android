@@ -94,7 +94,7 @@ class PacketTranslationRepositoryTest {
     fun setMessageTranslationPersistsAndShowsTranslation() = runTest(testDispatcher) {
         val uuid = seedTextPacket()
 
-        repository.setMessageTranslation(uuid, "Hello")
+        repository.setMessageTranslation(uuid, "Hello", dbProvider.currentDb.value.source)
 
         val updated = packet()
         assertEquals("Hello", updated.translatedText)
@@ -104,13 +104,13 @@ class PacketTranslationRepositoryTest {
     @Test
     fun setShowTranslatedTogglesDisplayState() = runTest(testDispatcher) {
         val uuid = seedTextPacket()
-        repository.setMessageTranslation(uuid, "Hello")
+        repository.setMessageTranslation(uuid, "Hello", dbProvider.currentDb.value.source)
 
-        repository.setShowTranslated(uuid, false)
+        repository.setShowTranslated(uuid, false, dbProvider.currentDb.value.source)
         assertFalse(packet().showTranslated)
         assertEquals("Hello", packet().translatedText)
 
-        repository.setShowTranslated(uuid, true)
+        repository.setShowTranslated(uuid, true, dbProvider.currentDb.value.source)
         assertTrue(packet().showTranslated)
     }
 }

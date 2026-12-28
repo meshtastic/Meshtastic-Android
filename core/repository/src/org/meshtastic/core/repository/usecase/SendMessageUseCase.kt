@@ -24,6 +24,7 @@ import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.model.Capabilities
 import org.meshtastic.core.model.ContactKey
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
@@ -59,9 +60,11 @@ interface SendMessageUseCase {
     /**
      * Sends the stored message [uuid] again in place. The row keeps its uuid, timestamp, text and reply link and gets a
      * fresh packet id and a queued status, so it stays where it was in the conversation and delivery status updates on
-     * it. A refused or failed send leaves the row as it was.
+     * it. A refused or failed send leaves the row as it was. The requeue is admitted only against [source], the token
+     * of the database that supplied the row: a null or superseded token is refused, since a captured row must never
+     * resend a replacement row that reused its uuid.
      */
-    suspend fun resend(uuid: Long, contactKey: String): SendMessageOutcome
+    suspend fun resend(uuid: Long, contactKey: String, source: DatabaseSource?): SendMessageOutcome
 }
 
 /** What [SendMessageUseCase] did with a message. */
@@ -197,7 +200,7 @@ class SendMessageUseCaseImpl(
         else -> null
     }
 
-    override suspend fun resend(uuid: Long, contactKey: String): SendMessageOutcome {
+    override suspend fun resend(uuid: Long, contactKey: String, source: DatabaseSource?): SendMessageOutcome {
         val parsedKey = ContactKey(contactKey)
         refusalFor(parsedKey)?.let {
             return it
@@ -206,7 +209,7 @@ class SendMessageUseCaseImpl(
         val packetId = Random.nextInt(1, Int.MAX_VALUE)
         // Side effects run only once the repository has found the row, so a missing message touches nothing.
         val requeued =
-            packetRepository.resendMessage(uuid, packetId) {
+            packetRepository.resendMessage(uuid, packetId, source) {
                 sendDirectMessageSideEffects(
                     parsedKey.channelOrNull,
                     parsedKey.addressString,

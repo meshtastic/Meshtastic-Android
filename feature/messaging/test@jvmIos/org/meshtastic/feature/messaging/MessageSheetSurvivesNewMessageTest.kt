@@ -18,7 +18,6 @@ package org.meshtastic.feature.messaging
 
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -106,7 +105,7 @@ class MessageSheetSurvivesNewMessageTest {
                     nodes = listOf(node),
                     ourNode = node,
                     messages = chat.pager.flow.collectAsLazyPagingItems(),
-                    selectedIds = mutableStateOf(emptySet()),
+                    selection = MessageSelection(),
                     contactKey = "0^all",
                 ),
                 handlers = MessageListHandlers({ _, _ -> }, { _, _ -> }, {}, {}, {}, {}),

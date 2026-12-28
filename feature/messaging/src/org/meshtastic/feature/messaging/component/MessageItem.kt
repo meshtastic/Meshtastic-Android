@@ -189,7 +189,9 @@ fun MessageItem(
             },
         ),
 ) {
-    var activeSheet by remember { mutableStateOf<ActiveSheet?>(null) }
+    // Keyed on the row's own database token: a same-uuid row from another database is a different row and cannot
+    // inherit this slot's sheet, while a same-database reload re-carries the token and keeps the sheet open.
+    var activeSheet by remember(message.source) { mutableStateOf<ActiveSheet?>(null) }
     val clipboardManager = LocalClipboard.current
     val coroutineScope = rememberCoroutineScope()
     val sheetState =

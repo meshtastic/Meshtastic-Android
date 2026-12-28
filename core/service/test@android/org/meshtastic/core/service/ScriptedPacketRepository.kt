@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import org.meshtastic.core.model.ContactSettings
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
@@ -79,6 +80,13 @@ internal class ScriptedPacketRepository : PacketRepository {
 
     override suspend fun updateLastReadMessage(contact: String, messageUuid: Long, lastReadTimestamp: Long) =
         error("not used")
+
+    override suspend fun markConversationRead(
+        contact: String,
+        messageUuid: Long,
+        lastReadTimestamp: Long,
+        source: DatabaseSource?,
+    ): Boolean = error("not used")
 
     override suspend fun getQueuedPackets(): List<PersistedPacket> = error("not used")
 
@@ -139,15 +147,21 @@ internal class ScriptedPacketRepository : PacketRepository {
 
     override suspend fun updateMessageId(d: DataPacket, id: Int) = error("not used")
 
-    override suspend fun setMessageTranslation(uuid: Long, translatedText: String) = error("not used")
+    override suspend fun setMessageTranslation(uuid: Long, translatedText: String, source: DatabaseSource?) =
+        error("not used")
 
-    override suspend fun setShowTranslated(uuid: Long, showTranslated: Boolean) = error("not used")
+    override suspend fun setShowTranslated(uuid: Long, showTranslated: Boolean, source: DatabaseSource?) =
+        error("not used")
 
-    override suspend fun deleteMessages(uuidList: List<Long>) = error("not used")
+    override val currentMessageSource: Flow<DatabaseSource>
+        get() = error("not used")
+
+    override suspend fun deleteMessages(uuidList: List<Long>, source: DatabaseSource?) = error("not used")
 
     override suspend fun resendMessage(
         uuid: Long,
         packetId: Int,
+        source: DatabaseSource?,
         enqueue: suspend (PersistedPacketId) -> Unit,
     ): PersistedPacketId? = error("not used")
 

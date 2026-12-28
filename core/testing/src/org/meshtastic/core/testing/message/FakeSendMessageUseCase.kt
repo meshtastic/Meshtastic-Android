@@ -16,6 +16,7 @@
  */
 package org.meshtastic.core.testing.message
 
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.repository.usecase.SendMessageOutcome
 import org.meshtastic.core.repository.usecase.SendMessageUseCase
 
@@ -27,9 +28,11 @@ class FakeSendMessageUseCase : SendMessageUseCase {
     var outcome: SendMessageOutcome = SendMessageOutcome.Queued(1)
     var failure: Throwable? = null
 
-    /** Every [resend] call as the uuid and contact key. */
-    val resent = mutableListOf<Pair<Long, String>>()
+    /** Every [resend] call as the uuid, contact key and the row's database token. */
+    val resent = mutableListOf<Resent>()
     var resendFailure: Throwable? = null
+
+    data class Resent(val uuid: Long, val contactKey: String, val source: DatabaseSource?)
 
     override suspend fun invoke(text: String, contactKey: String, replyId: Int?): SendMessageOutcome {
         sent += Sent(text, contactKey, replyId)
@@ -37,8 +40,8 @@ class FakeSendMessageUseCase : SendMessageUseCase {
         return outcome
     }
 
-    override suspend fun resend(uuid: Long, contactKey: String): SendMessageOutcome {
-        resent += uuid to contactKey
+    override suspend fun resend(uuid: Long, contactKey: String, source: DatabaseSource?): SendMessageOutcome {
+        resent += Resent(uuid, contactKey, source)
         resendFailure?.let { throw it }
         return outcome
     }

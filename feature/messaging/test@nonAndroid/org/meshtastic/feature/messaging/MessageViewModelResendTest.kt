@@ -18,6 +18,7 @@ package org.meshtastic.feature.messaging
 
 import androidx.lifecycle.SavedStateHandle
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -105,12 +106,30 @@ class MessageViewModelResendTest {
     fun `resend asks the use case to resend the stored row in place`() = runTest {
         packetRepository.seedPacket(PersistedPacketId(myNodeNum = 1, uuid = 42L), LIVE_CONTACT, sentPacket())
 
-        viewModel.resendMessage(uuid = 42L, contactKey = LIVE_CONTACT)
+        viewModel.resendMessage(uuid = 42L, contactKey = LIVE_CONTACT, packetRepository.currentMessageSource.first())
         advanceUntilIdle()
 
-        assertEquals(listOf(42L to LIVE_CONTACT), sendMessageUseCase.resent)
+        assertEquals(
+            listOf(FakeSendMessageUseCase.Resent(42L, LIVE_CONTACT, packetRepository.currentMessageSource.first())),
+            sendMessageUseCase.resent,
+        )
         assertTrue(sendMessageUseCase.sent.isEmpty())
         assertTrue(packetRepository.deleteMessagesCalls.isEmpty())
+    }
+
+    @Test
+    fun `resend forwards the row's own database token to the use case`() = runTest {
+        packetRepository.seedPacket(PersistedPacketId(myNodeNum = 1, uuid = 42L), LIVE_CONTACT, sentPacket())
+        // The row was displayed under the token captured here; the call must carry exactly it.
+        val rowToken = packetRepository.currentMessageSource.first()
+
+        viewModel.resendMessage(uuid = 42L, contactKey = LIVE_CONTACT, source = rowToken)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(FakeSendMessageUseCase.Resent(uuid = 42L, contactKey = LIVE_CONTACT, source = rowToken)),
+            sendMessageUseCase.resent,
+        )
     }
 
     @Test
@@ -118,7 +137,7 @@ class MessageViewModelResendTest {
         packetRepository.seedPacket(PersistedPacketId(myNodeNum = 1, uuid = 42L), LIVE_CONTACT, sentPacket())
         sendMessageUseCase.resendFailure = IllegalStateException("queue refused the message")
 
-        viewModel.resendMessage(uuid = 42L, contactKey = LIVE_CONTACT)
+        viewModel.resendMessage(uuid = 42L, contactKey = LIVE_CONTACT, packetRepository.currentMessageSource.first())
         advanceUntilIdle()
 
         assertTrue(packetRepository.deleteMessagesCalls.isEmpty())

@@ -20,6 +20,7 @@ import androidx.paging.PagingData
 import kotlinx.coroutines.flow.Flow
 import org.meshtastic.core.model.ContactSettings
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
@@ -81,6 +82,20 @@ interface PacketRepository {
 
     /** Updates the identifier of the last read message in a conversation. */
     suspend fun updateLastReadMessage(contact: String, messageUuid: Long, lastReadTimestamp: Long)
+
+    /**
+     * Admits the automatic read acknowledgment for [contact] as one write against the database whose token is [source]:
+     * the watermark guard is read from that database's own contact settings, and the unread clear and the last-read
+     * marker land together or not at all, so a database switch mid-flight can never mark unseen rows read or split the
+     * acknowledgment across two databases. Returns false without writing when [source] is null or superseded, and true
+     * when the acknowledgment was admitted (applied, or already covered by the watermark).
+     */
+    suspend fun markConversationRead(
+        contact: String,
+        messageUuid: Long,
+        lastReadTimestamp: Long,
+        source: DatabaseSource?,
+    ): Boolean
 
     /** Returns all packets currently queued for transmission, including their stable persisted-row identities. */
     suspend fun getQueuedPackets(): List<PersistedPacket>
@@ -210,24 +225,44 @@ interface PacketRepository {
     /** Updates the identifier of a persisted packet. */
     suspend fun updateMessageId(d: DataPacket, id: Int)
 
-    /** Persists the on-device translation of a message and switches it to display the translation. */
-    suspend fun setMessageTranslation(uuid: Long, translatedText: String)
+    /**
+     * Persists the on-device translation of a message and switches it to display the translation, admitted only when
+     * [source] is the token of the database the write is admitted against. A null or superseded token writes nothing,
+     * even when the active database changed while the request was in flight.
+     */
+    suspend fun setMessageTranslation(uuid: Long, translatedText: String, source: DatabaseSource?)
 
-    /** Toggles whether a translated message displays the translation or the original text. */
-    suspend fun setShowTranslated(uuid: Long, showTranslated: Boolean)
+    /**
+     * Toggles whether a translated message displays the translation or the original text, admitted only when [source]
+     * is the token of the database the write is admitted against. A null or superseded token writes nothing.
+     */
+    suspend fun setShowTranslated(uuid: Long, showTranslated: Boolean, source: DatabaseSource?)
 
-    /** Deletes messages by their database UUIDs. */
-    suspend fun deleteMessages(uuidList: List<Long>)
+    /**
+     * Deletes messages by their database UUIDs, admitted only when [source] is the token of the database the write is
+     * admitted against. A null or superseded token deletes nothing, even when the active database changed while the
+     * request was in flight.
+     */
+    suspend fun deleteMessages(uuidList: List<Long>, source: DatabaseSource?)
+
+    /**
+     * Opaque token of the database currently supplying paged message rows. Invalidation only — never a row label: rows
+     * carry their own token from the mapping inside their generation.
+     */
+    val currentMessageSource: Flow<DatabaseSource>
 
     /**
      * Requeues message [uuid] in place: the row keeps its uuid and timestamp and takes the fresh [packetId] with a
      * QUEUED status, then [enqueue] hands it to the send queue. If [enqueue] throws, the row is restored exactly as it
      * was and the exception propagates. Returns the row's id, or null when it no longer exists (or the active database
-     * changed meanwhile, since uuids are only unique within one database).
+     * changed meanwhile, since uuids are only unique within one database). The requeue reads and requeues only the
+     * database whose token is [source]: a null or superseded token requeues nothing and runs no side effect, so a
+     * captured row can never resend a replacement row that reused its uuid.
      */
     suspend fun resendMessage(
         uuid: Long,
         packetId: Int,
+        source: DatabaseSource?,
         enqueue: suspend (PersistedPacketId) -> Unit,
     ): PersistedPacketId?
 

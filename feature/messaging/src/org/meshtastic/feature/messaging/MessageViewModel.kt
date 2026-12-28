@@ -52,6 +52,7 @@ import kotlinx.coroutines.withContext
 import org.meshtastic.core.common.util.currentLocaleCode
 import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.core.model.ContactSettings
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
@@ -235,6 +236,12 @@ class MessageViewModel(
 
     val contactSettings: StateFlow<Map<String, ContactSettings>> =
         packetRepository.getContactSettings().stateInWhileSubscribed(initialValue = emptyMap())
+
+    /**
+     * Token the repository currently publishes for paged rows. Invalidation only: the screen drops a selection scoped
+     * to a superseded database with it; rows are never labeled from it — they carry their own token.
+     */
+    val messageSource: StateFlow<DatabaseSource?> = packetRepository.currentMessageSource.stateInWhileSubscribed(null)
 
     private val contactKeyForPagedMessages: MutableStateFlow<String?> = MutableStateFlow(null)
     private val pagedMessagesForContactKey: Flow<PagingData<Message>> =
@@ -444,16 +451,16 @@ class MessageViewModel(
         messagingController.sendReaction(emoji, replyId, contactKey)
     }
 
-    fun deleteMessages(uuidList: List<Long>) =
-        safeLaunch(context = ioDispatcher, tag = "deleteMessages") { packetRepository.deleteMessages(uuidList) }
+    fun deleteMessages(uuidList: List<Long>, source: DatabaseSource?) =
+        safeLaunch(context = ioDispatcher, tag = "deleteMessages") { packetRepository.deleteMessages(uuidList, source) }
 
     /**
      * Sends message [uuid] again in place: it keeps its position and reply link, and a refused or failed send leaves
      * the row as it was.
      */
-    fun resendMessage(uuid: Long, contactKey: String) {
+    fun resendMessage(uuid: Long, contactKey: String, source: DatabaseSource?) {
         safeLaunch(errorEvents = sendErrorEvents, tag = "resendMessage") {
-            reportTransparentMode(sendMessageUseCase.resend(uuid, contactKey))
+            reportTransparentMode(sendMessageUseCase.resend(uuid, contactKey, source))
         }
     }
 
@@ -472,13 +479,15 @@ class MessageViewModel(
     // Translation methods use plain safeLaunch (like sendMessage): every call inside is a main-safe suspend
     // function (the repository hops to IO internally), and tests stay on the deterministic test scheduler.
     fun translateMessage(message: Message) = safeLaunch(tag = "translateMessage") {
+        // The write carries the row's own database token: a row captured before a database switch must not
+        // write its translation onto a replacement row that reused its uuid in the newly active database.
         if (message.translatedText != null) {
-            packetRepository.setShowTranslated(message.uuid, true)
+            packetRepository.setShowTranslated(message.uuid, true, message.source)
             return@safeLaunch
         }
         when (val result = messageTranslationService.translate(message.text, currentLocaleCode())) {
             is TranslationResult.Success ->
-                packetRepository.setMessageTranslation(message.uuid, result.translatedText)
+                packetRepository.setMessageTranslation(message.uuid, result.translatedText, message.source)
 
             is TranslationResult.NotRequired ->
                 snackbarManager.showSnackbar(
@@ -497,7 +506,7 @@ class MessageViewModel(
     }
 
     fun toggleShowTranslated(message: Message) = safeLaunch(tag = "toggleShowTranslated") {
-        packetRepository.setShowTranslated(message.uuid, !message.showTranslated)
+        packetRepository.setShowTranslated(message.uuid, !message.showTranslated, message.source)
     }
 
     fun confirmTranslationModelDownload() {
@@ -532,14 +541,16 @@ class MessageViewModel(
 
     fun onConversationHidden(contactKey: String) = activeConversationTracker.clearActive(contactKey)
 
-    fun clearUnreadCount(contact: String, messageUuid: Long, lastReadTimestamp: Long) =
+    fun clearUnreadCount(contact: String, messageUuid: Long, lastReadTimestamp: Long, source: DatabaseSource?) =
         safeLaunch(context = ioDispatcher, tag = "clearUnreadCount") {
-            val existingTimestamp = contactSettings.value[contact]?.lastReadMessageTimestamp ?: Long.MIN_VALUE
-            if (lastReadTimestamp <= existingTimestamp) {
+            // One admitted write guards the watermark against the admitted database's own settings and lands both
+            // the unread clear and the last-read marker together: the contact-settings snapshot this used to read
+            // belongs to neither database across a switch, so the two separately admitted writes could mark unseen
+            // rows read or split the acknowledgment across databases.
+            val admitted = packetRepository.markConversationRead(contact, messageUuid, lastReadTimestamp, source)
+            if (!admitted) {
                 return@safeLaunch
             }
-            packetRepository.clearUnreadCount(contact, lastReadTimestamp)
-            packetRepository.updateLastReadMessage(contact, messageUuid, lastReadTimestamp)
             val unreadCount = packetRepository.getUnreadCount(contact)
             // The count is read before this suspends, so it can be stale by the time the cancel lands. Re-checking
             // that the conversation is still on screen closes the window: while it is, an arriving message posts no

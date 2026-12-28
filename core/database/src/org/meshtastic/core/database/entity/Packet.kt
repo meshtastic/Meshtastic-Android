@@ -27,6 +27,7 @@ import okio.ByteString
 import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.model.ContactKey
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
@@ -39,7 +40,11 @@ data class PacketEntity(
     @Relation(entity = ReactionEntity::class, parentColumns = ["packet_id"], entityColumns = ["reply_id"])
     val reactions: List<ReactionEntity>,
 ) {
-    suspend fun toMessage(getNode: suspend (userId: String?) -> Node) = with(packet) {
+    /**
+     * Maps this row to the message the UI displays. [source] is the opaque token of the database the row came from; the
+     * pager passes the generation's own database so the row's token always names its actual supplier.
+     */
+    suspend fun toMessage(getNode: suspend (userId: String?) -> Node, source: DatabaseSource? = null) = with(packet) {
         val node = getNode(data.from)
         val isFromLocal = node.user.id == NodeAddress.ID_LOCAL || (myNodeNum != 0 && node.num == myNodeNum)
         Message(
@@ -81,6 +86,7 @@ data class PacketEntity(
             ackProofStatus = data.ackProofStatus,
             translatedText = translatedText,
             showTranslated = showTranslated,
+            source = source,
         )
     }
 }

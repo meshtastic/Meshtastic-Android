@@ -17,6 +17,7 @@
 package org.meshtastic.core.repository.usecase
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.model.ContactKey
@@ -114,7 +115,10 @@ class SendMessageUseCaseTest {
         val stored = sentPacket()
         packetRepository.seedPacket(persistedId, "0${NodeAddress.ID_BROADCAST}", stored)
 
-        assertEquals(SendMessageOutcome.TransparentMode, useCase.resend(77L, "0${NodeAddress.ID_BROADCAST}"))
+        assertEquals(
+            SendMessageOutcome.TransparentMode,
+            useCase.resend(77L, "0${NodeAddress.ID_BROADCAST}", packetRepository.currentMessageSource.first()),
+        )
 
         assertEquals(stored, packetRepository.getPacketByPersistedId(persistedId))
         assertEquals(0, messageQueue.enqueued.size)
@@ -228,7 +232,7 @@ class SendMessageUseCaseTest {
         val persistedId = PersistedPacketId(myNodeNum = 1, uuid = 77L)
         packetRepository.seedPacket(persistedId, "0${NodeAddress.ID_BROADCAST}", sentPacket())
 
-        val outcome = useCase.resend(77L, "0${NodeAddress.ID_BROADCAST}")
+        val outcome = useCase.resend(77L, "0${NodeAddress.ID_BROADCAST}", packetRepository.currentMessageSource.first())
 
         assertIs<SendMessageOutcome.Queued>(outcome)
         assertEquals(listOf(persistedId), messageQueue.enqueued)
@@ -237,14 +241,20 @@ class SendMessageUseCaseTest {
 
     @Test
     fun `resend of a row that no longer exists is refused`() = runTest {
-        assertEquals(SendMessageOutcome.Refused, useCase.resend(77L, "0${NodeAddress.ID_BROADCAST}"))
+        assertEquals(
+            SendMessageOutcome.Refused,
+            useCase.resend(77L, "0${NodeAddress.ID_BROADCAST}", packetRepository.currentMessageSource.first()),
+        )
     }
 
     @Test
     fun `resend of a missing direct message runs no side effects`() = runTest {
         setUpDirectMessage(firmwareVersion = "2.7.12")
 
-        assertEquals(SendMessageOutcome.Refused, useCase.resend(77L, "!dest"))
+        assertEquals(
+            SendMessageOutcome.Refused,
+            useCase.resend(77L, "!dest", packetRepository.currentMessageSource.first()),
+        )
 
         assertEquals(0, radioController.sentSharedContacts.size)
         assertEquals(0, radioController.favoritedNodes.size)
@@ -256,7 +266,7 @@ class SendMessageUseCaseTest {
         val row = sentPacket()
         packetRepository.seedPacket(PersistedPacketId(myNodeNum = 1, uuid = 77L), "0${NodeAddress.ID_BROADCAST}", row)
 
-        assertEquals(SendMessageOutcome.Refused, useCase.resend(77L, ContactKey.retiredBroadcast("token").value))
+        assertEquals(SendMessageOutcome.Refused, useCase.resend(77L, ContactKey.retiredBroadcast("token").value, null))
 
         assertEquals(row, packetRepository.storedPackets.single().packet)
     }
@@ -270,7 +280,9 @@ class SendMessageUseCaseTest {
         )
         messageQueue.failure = IllegalStateException("queue refused")
 
-        assertFailsWith<IllegalStateException> { useCase.resend(77L, "0${NodeAddress.ID_BROADCAST}") }
+        assertFailsWith<IllegalStateException> {
+            useCase.resend(77L, "0${NodeAddress.ID_BROADCAST}", packetRepository.currentMessageSource.first())
+        }
     }
 
     private fun sentPacket() =

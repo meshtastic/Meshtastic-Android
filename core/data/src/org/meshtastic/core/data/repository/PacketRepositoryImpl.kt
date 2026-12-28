@@ -32,6 +32,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -46,6 +47,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -61,6 +63,7 @@ import org.meshtastic.core.database.retryOnDbPoolFailure
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.ContactSettings
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
@@ -149,6 +152,30 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
         withContext(dispatchers.io + NonCancellable) {
             dbManager.withDb { it.packetDao().updateLastReadMessage(contact, messageUuid, lastReadTimestamp) }
         }
+    }
+
+    override suspend fun markConversationRead(
+        contact: String,
+        messageUuid: Long,
+        lastReadTimestamp: Long,
+        source: DatabaseSource?,
+    ): Boolean {
+        var admitted = false
+        withContext(dispatchers.io + NonCancellable) {
+            dbManager.withDb { database ->
+                if (database.source == source) {
+                    admitted = true
+                    // The watermark guard reads the admitted database's own settings, not a flow snapshot that may
+                    // belong to either side of a switch, and both writes land inside this one admission.
+                    val watermark =
+                        database.packetDao().getContactSettings(contact)?.lastReadMessageTimestamp ?: Long.MIN_VALUE
+                    if (lastReadTimestamp <= watermark) return@withDb
+                    database.packetDao().clearUnreadCount(contact, lastReadTimestamp)
+                    database.packetDao().updateLastReadMessage(contact, messageUuid, lastReadTimestamp)
+                }
+            }
+        }
+        return admitted
     }
 
     override suspend fun getQueuedPackets(): List<PersistedPacket> = dbManager.withReadDb { db ->
@@ -492,6 +519,7 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
     private class PagedSettingsHub {
         private val lock = SynchronizedObject()
         private val liveLatches = mutableListOf<Pair<MeshtasticDatabase, Long>>()
+        private var completedLatch: Pair<MeshtasticDatabase, Long>? = null
         private var failure: PagedSettingsRead? = null
         private var nextLatch = 0L
         private val _latest = MutableStateFlow<PagedSettingsRead?>(null)
@@ -505,9 +533,17 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
         }
 
         fun startLatch(database: MeshtasticDatabase): Long = synchronized(lock) {
+            completedLatch = null
             val latch = ++nextLatch
             liveLatches += database to latch
             latch
+        }
+
+        fun completeLatch(database: MeshtasticDatabase, latch: Long) {
+            synchronized(lock) {
+                liveLatches.removeAll { it.first === database && it.second == latch }
+                completedLatch = database to latch
+            }
         }
 
         fun endLatch(database: MeshtasticDatabase, latch: Long) {
@@ -525,8 +561,12 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
         fun accepts(read: PagedSettingsRead, database: MeshtasticDatabase): Boolean = synchronized(lock) {
             when {
                 read.database !== database -> false
+
                 read.includeFiltered == null -> failure?.latchId == read.latchId
-                else -> liveLatches.any { it.first === read.database && it.second == read.latchId }
+
+                else ->
+                    liveLatches.any { it.first === read.database && it.second == read.latchId } ||
+                        completedLatch?.let { it.first === read.database && it.second == read.latchId } == true
             }
         }
 
@@ -534,6 +574,7 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
             val read =
                 synchronized(lock) {
                     liveLatches.removeAll { it.first === database }
+                    if (completedLatch?.first === database) completedLatch = null
                     PagedSettingsRead(database, ++nextLatch, includeFiltered = null).also { failure = it }
                 }
             _latest.value = read
@@ -554,9 +595,10 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
 
     /**
      * One database generation of the settings-driven filtered pager. The shared observation already owns the provider's
-     * pool recovery policy, while this generation presents its clearing shell and consumes only live settings or the
-     * current failure tagged with its own database identity. A null filter is a terminal settings failure and presents
-     * the empty page; ordinary completion leaves the last value in [PagedSettingsHub], retaining the live pager.
+     * pool recovery policy, while this generation presents its clearing shell and consumes only accepted settings or
+     * the current failure tagged with its own database identity. A null filter is a terminal settings failure and
+     * presents the empty page; ordinary completion leaves the last value accepted in [PagedSettingsHub], retaining the
+     * live pager.
      */
     private fun settingsDrivenPagedMessages(
         database: MeshtasticDatabase,
@@ -602,12 +644,14 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
         val cachedGetNode = memoize(getNode)
         val replyCache = mutableMapOf<Int, PacketEntity?>()
         return pagingData.map { packet ->
-            val message = packet.toMessage(cachedGetNode)
+            // The token comes from the generation's own captured database, never from currentDb: an in-flight
+            // generation can still be presenting while another database is already published.
+            val message = packet.toMessage(cachedGetNode, database.source)
             val replyId = message.replyId?.takeIf { it != 0 }
             val originalMessage =
                 replyId
                     ?.let { id -> replyCache.getOrPut(id) { getReplyParent(database, id, contactKey) } }
-                    ?.toMessage(cachedGetNode)
+                    ?.toMessage(cachedGetNode, database.source)
             if (originalMessage != null) message.copy(originalMessage = originalMessage) else message
         }
     }
@@ -681,12 +725,20 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
         withContext(dispatchers.io) { dbManager.withDb { it.packetDao().updateMessageId(d, id) } }
     }
 
-    override suspend fun setMessageTranslation(uuid: Long, translatedText: String) {
-        withContext(dispatchers.io) { dbManager.withDb { it.packetDao().setTranslation(uuid, translatedText) } }
+    override suspend fun setMessageTranslation(uuid: Long, translatedText: String, source: DatabaseSource?) {
+        withContext(dispatchers.io) {
+            dbManager.withDb { database ->
+                if (database.source == source) database.packetDao().setTranslation(uuid, translatedText)
+            }
+        }
     }
 
-    override suspend fun setShowTranslated(uuid: Long, showTranslated: Boolean) {
-        withContext(dispatchers.io) { dbManager.withDb { it.packetDao().setShowTranslated(uuid, showTranslated) } }
+    override suspend fun setShowTranslated(uuid: Long, showTranslated: Boolean, source: DatabaseSource?) {
+        withContext(dispatchers.io) {
+            dbManager.withDb { database ->
+                if (database.source == source) database.packetDao().setShowTranslated(uuid, showTranslated)
+            }
+        }
     }
 
     override suspend fun getPacketById(id: Int): DataPacket? =
@@ -795,20 +847,37 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
         }
     }
 
-    override suspend fun deleteMessages(uuidList: List<Long>) {
-        withContext(dispatchers.io) { dbManager.withDb { it.packetDao().deleteMessagesAtomic(uuidList) } }
+    override val currentMessageSource: Flow<DatabaseSource> = dbManager.currentDb.map { it.source }
+
+    override suspend fun deleteMessages(uuidList: List<Long>, source: DatabaseSource?) {
+        withContext(dispatchers.io) {
+            // Identity is re-verified against the database the write is admitted to, so a token captured under the
+            // database that supplied the rows can never delete another database's rows reusing the same uuid.
+            dbManager.withDb { database ->
+                if (database.source == source) database.packetDao().deleteMessagesAtomic(uuidList)
+            }
+        }
     }
 
     override suspend fun resendMessage(
         uuid: Long,
         packetId: Int,
+        source: DatabaseSource?,
         enqueue: suspend (PersistedPacketId) -> Unit,
     ): PersistedPacketId? {
+        // The token is checked before the row is read: a switch that completed before the call resolved this uuid
+        // against whatever is current now, and requeueing it would resend a replacement row that reused the uuid.
         val active = dbManager.withReadDb { it }
         val original =
-            withContext(dispatchers.io + NonCancellable) {
-                dbManager.withDb { db -> if (db === active) db.packetDao().requeueMessage(uuid, packetId) else null }
-            } ?: return null
+            active
+                .takeIf { it.source == source }
+                ?.let {
+                    withContext(dispatchers.io + NonCancellable) {
+                        dbManager.withDb { db ->
+                            if (db === active) db.packetDao().requeueMessage(uuid, packetId) else null
+                        }
+                    }
+                } ?: return null
         val id = PersistedPacketId(myNodeNum = original.myNodeNum, uuid = uuid)
         var enqueued = false
         try {
@@ -973,6 +1042,9 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
                             packetId = packet.packetId,
                             emojis = emptyList(),
                             replyId = packet.data.replyId,
+                            // The token of the database this emission was mapped from, so a captured search result
+                            // can never navigate to a replacement row that reused its uuid.
+                            source = db.source,
                         )
                     },
                 )

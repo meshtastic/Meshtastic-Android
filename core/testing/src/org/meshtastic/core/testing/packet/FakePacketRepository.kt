@@ -18,6 +18,7 @@ package org.meshtastic.core.testing.packet
 
 import androidx.paging.PagingData
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -29,6 +30,7 @@ import org.meshtastic.core.database.dao.shouldApplyOutgoingQueueStatus
 import org.meshtastic.core.model.ContactKey
 import org.meshtastic.core.model.ContactSettings
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
@@ -146,11 +148,11 @@ class FakePacketRepository :
     /** Every [setShowTranslated] call as the uuid and flag, in call order. */
     val showTranslatedWrites = mutableListOf<Pair<Long, Boolean>>()
 
-    /** Every [deleteMessages] uuid list, in call order. */
-    val deleteMessagesCalls: List<List<Long>>
+    /** Every [deleteMessages] call as the uuid list and the source token it carried, in call order. */
+    val deleteMessagesCalls: List<DeleteMessagesCall>
         get() = deleteLog.value
 
-    private val deleteLog = mutableStateFlow(emptyList<List<Long>>())
+    private val deleteLog = mutableStateFlow(emptyList<DeleteMessagesCall>())
 
     /** Every [clearUnreadCount] call as the contact and timestamp, in call order. */
     val clearUnreadCountCalls: List<Pair<String, Long>>
@@ -381,6 +383,23 @@ class FakePacketRepository :
         }
     }
 
+    override suspend fun markConversationRead(
+        contact: String,
+        messageUuid: Long,
+        lastReadTimestamp: Long,
+        source: DatabaseSource?,
+    ): Boolean {
+        // Like the real repository: one admission for both writes, the watermark guard read from the admitted
+        // database's own settings, and a null or superseded token writes nothing.
+        if (source != messageSourceState.value) return false
+        val watermark = settings.value[contact]?.lastReadMessageTimestamp ?: Long.MIN_VALUE
+        if (lastReadTimestamp > watermark) {
+            clearUnreadCount(contact, lastReadTimestamp)
+            updateLastReadMessage(contact, messageUuid, lastReadTimestamp)
+        }
+        return true
+    }
+
     override suspend fun getQueuedPackets(): List<PersistedPacket> =
         rows.value.filter { it.packet.status == MessageStatus.QUEUED }.map { it.persisted }
 
@@ -464,7 +483,11 @@ class FakePacketRepository :
     }
 
     override fun getMessagesFromPaged(contact: String, getNode: suspend (String?) -> Node): Flow<PagingData<Message>> =
-        getMessagesFrom(contact, getNode = getNode).map { PagingData.from(it) }
+        messageSourceState.flatMapLatest { source ->
+            getMessagesFrom(contact, getNode = getNode).map { rows ->
+                PagingData.from(rows.map { it.stampedWith(source) })
+            }
+        }
 
     override fun getMessagesFromPaged(
         contactKey: String,
@@ -472,15 +495,24 @@ class FakePacketRepository :
         getNode: suspend (String?) -> Node,
     ): Flow<PagingData<Message>> {
         pagedRequestLog.update { it + (contactKey to showFiltered) }
-        return getContactSettings()
-            .map { settings -> showFiltered || (settings[contactKey]?.filteringDisabled ?: false) }
+        return combine(
+            getContactSettings().map { settings ->
+                showFiltered || (settings[contactKey]?.filteringDisabled ?: false)
+            },
+            messageSourceState,
+        ) { includeFiltered, source ->
+            includeFiltered to source
+        }
             .distinctUntilChanged()
-            .flatMapLatest { includeFiltered ->
-                getMessagesFrom(contactKey, includeFiltered = includeFiltered, getNode = getNode).map {
-                    PagingData.from(it)
+            .flatMapLatest { (includeFiltered, source) ->
+                getMessagesFrom(contactKey, includeFiltered = includeFiltered, getNode = getNode).map { rows ->
+                    PagingData.from(rows.map { it.stampedWith(source) })
                 }
             }
     }
+
+    private fun Message.stampedWith(source: DatabaseSource): Message =
+        copy(source = source, originalMessage = originalMessage?.copy(source = source))
 
     override suspend fun updateMessageStatus(d: DataPacket, m: MessageStatus) {
         updateFirstRowWithKey(d) { it.copy(packet = d.copy(status = m)) }
@@ -577,7 +609,9 @@ class FakePacketRepository :
         updateFirstRowWithKey(d) { it.copy(packet = d.copy(id = id)) }
     }
 
-    override suspend fun setMessageTranslation(uuid: Long, translatedText: String) {
+    override suspend fun setMessageTranslation(uuid: Long, translatedText: String, source: DatabaseSource?) {
+        // Like the real repository, the write is admitted only against the published token.
+        if (source != messageSourceState.value) return
         translationWrites += uuid to translatedText
         rows.update { list ->
             list.map {
@@ -586,13 +620,28 @@ class FakePacketRepository :
         }
     }
 
-    override suspend fun setShowTranslated(uuid: Long, showTranslated: Boolean) {
+    override suspend fun setShowTranslated(uuid: Long, showTranslated: Boolean, source: DatabaseSource?) {
+        if (source != messageSourceState.value) return
         showTranslatedWrites += uuid to showTranslated
         rows.update { list -> list.map { if (it.id.uuid == uuid) it.copy(showTranslated = showTranslated) else it } }
     }
 
-    override suspend fun deleteMessages(uuidList: List<Long>) {
-        deleteLog.update { it + listOf(uuidList) }
+    /**
+     * The token standing in for the active database. Like the real repository, [deleteMessages] admits only this one; a
+     * null or superseded token deletes nothing.
+     */
+    private val messageSourceState = MutableStateFlow(DatabaseSource())
+
+    override val currentMessageSource: Flow<DatabaseSource> = messageSourceState
+
+    /** Simulates the active database moving: the previous token stops being admitted. */
+    fun publishMessageSource(source: DatabaseSource) {
+        messageSourceState.value = source
+    }
+
+    override suspend fun deleteMessages(uuidList: List<Long>, source: DatabaseSource?) {
+        deleteLog.update { it + DeleteMessagesCall(uuidList, source) }
+        if (source != messageSourceState.value) return
         val doomed = rows.value.filter { it.id.uuid in uuidList }.map { it.packet.id }.toSet()
         reactions.update { list -> list.filterNot { it.reaction.replyId in doomed } }
         rows.update { list -> list.filterNot { it.id.uuid in uuidList } }
@@ -601,9 +650,11 @@ class FakePacketRepository :
     override suspend fun resendMessage(
         uuid: Long,
         packetId: Int,
+        source: DatabaseSource?,
         enqueue: suspend (PersistedPacketId) -> Unit,
     ): PersistedPacketId? {
-        val original = rows.value.firstOrNull { it.id.uuid == uuid } ?: return null
+        val original =
+            rows.value.firstOrNull { it.id.uuid == uuid }?.takeIf { source == messageSourceState.value } ?: return null
         updateRow(original.id) {
             it.copy(
                 packet = it.packet.copy(id = packetId, status = MessageStatus.QUEUED),
@@ -632,7 +683,7 @@ class FakePacketRepository :
             rows.value
                 .filter { it.packet.dataType == PortNum.WAYPOINT_APP.value && it.packet.waypoint?.id == id }
                 .map { it.id.uuid }
-        deleteMessages(uuids)
+        deleteMessages(uuids, messageSourceState.value)
     }
 
     override fun getContactSettings(): Flow<Map<String, ContactSettings>> = settings.map { map ->
@@ -805,11 +856,11 @@ class FakePacketRepository :
 
     override fun searchMessages(query: String, contactKey: String?, getNode: (String?) -> Node): Flow<List<Message>> {
         if (query.isBlank()) return flowOf(emptyList())
-        return combine(rows, reactions) { _, _ ->
+        return combine(rows, reactions, messageSourceState) { _, _, source ->
             textRows()
                 .filter { (contactKey == null || it.contactKey == contactKey) }
                 .filter { it.packet.text.orEmpty().contains(query.trim(), ignoreCase = true) }
-                .map { it.toMessage(getNode) }
+                .map { it.toMessage(getNode).copy(source = source) }
         }
     }
 
@@ -817,3 +868,6 @@ class FakePacketRepository :
         const val TEXT_PORT = 1
     }
 }
+
+/** One recorded [PacketRepository.deleteMessages] call. */
+data class DeleteMessagesCall(val uuidList: List<Long>, val source: DatabaseSource?)

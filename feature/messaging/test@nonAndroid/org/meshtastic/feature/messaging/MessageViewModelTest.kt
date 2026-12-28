@@ -20,14 +20,21 @@ import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
+import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.DatabaseSource
+import org.meshtastic.core.model.Message
 import org.meshtastic.core.repository.ActiveConversationTracker
 import org.meshtastic.core.repository.ConnectionIdentity
 import org.meshtastic.core.repository.PersistedPacketId
@@ -42,6 +49,7 @@ import org.meshtastic.core.testing.message.FakeSendMessageUseCase
 import org.meshtastic.core.testing.node.FakeNodeManager
 import org.meshtastic.core.testing.node.FakeNodeRepository
 import org.meshtastic.core.testing.packet.FakePacketRepository
+import org.meshtastic.core.testing.paging.PagingDataTestPresenter
 import org.meshtastic.core.testing.platform.FakeMeshNotificationManager
 import org.meshtastic.core.testing.prefs.FakeCustomEmojiPrefs
 import org.meshtastic.core.testing.prefs.FakeFilterPrefs
@@ -145,6 +153,9 @@ class MessageViewModelTest {
      * runs on real `Dispatchers.IO` and an assertion straight after `advanceUntilIdle` races it. That is why these
      * tests pass locally and fail on a loaded CI machine. Retries [verification] in real time until it holds, then
      * gives up with the assertion's own error.
+     *
+     * Assert on collection contents rather than calling `single()` inside [verification]: `single()` throws
+     * `NoSuchElementException`, not `AssertionError`, so a transient empty collection would escape the retry.
      */
     private suspend fun eventually(timeout: Duration = 5.seconds, verification: () -> Unit) {
         withContext(Dispatchers.Default) {
@@ -225,6 +236,210 @@ class MessageViewModelTest {
         assertEquals("abc", savedStateHandle.get<String>("draftMessage:$draftContact"))
         advanceUntilIdle()
         eventually { assertTrue((draftContact to "abc") in packetRepository.draftWrites) }
+    }
+
+    @Test
+    fun draftPersistenceDoesNotRestartThePagedMessagesFlow() = runTest {
+        loadDraftAndAwait()
+        var pagingEmissions = 0
+        val collector =
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                viewModel.getMessagesFromPaged(draftContact).collect { pagingEmissions++ }
+            }
+        testDispatcher.scheduler.advanceUntilIdle()
+        val beforeDraft = pagingEmissions
+        assertTrue(beforeDraft >= 1, "collecting the paged messages starts a pager")
+
+        viewModel.setDraftMessage("typed")
+        testDispatcher.scheduler.advanceTimeBy(300L)
+        testDispatcher.scheduler.runCurrent()
+        eventually { assertTrue((draftContact to "typed") in packetRepository.draftWrites) }
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(
+            beforeDraft,
+            pagingEmissions,
+            "persisting a draft must not replace the pager and reload the message list",
+        )
+
+        packetRepository.setContactFilteringDisabled(draftContact, true)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertTrue(
+            pagingEmissions > beforeDraft,
+            "a change to whether filtered messages are included must replace the pager",
+        )
+        collector.cancel()
+    }
+
+    /** Presents the pager like production [androidx.paging.LazyPagingItems] and counts its PagingData generations. */
+    private fun TestScope.awaitPagedMessages(
+        contact: String,
+        presenter: PagingDataTestPresenter<Message>,
+        onPagingData: () -> Unit = {},
+    ) = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+        viewModel.getMessagesFromPaged(contact).collectLatest {
+            onPagingData()
+            presenter.collectFrom(it)
+        }
+    }
+
+    @Test
+    fun draftReadAndMuteSettingsKeepThePagerAndItsContent() = runTest {
+        packetRepository.seedPacket(PersistedPacketId(0, 1L), draftContact, textPacket("older"), receivedTime = 1L)
+        packetRepository.seedPacket(PersistedPacketId(0, 2L), draftContact, textPacket("newer"), receivedTime = 2L)
+        packetRepository.seedPacket(
+            PersistedPacketId(0, 3L),
+            draftContact,
+            textPacket("filtered"),
+            receivedTime = 3L,
+            filtered = true,
+        )
+        // The composer ignores draft edits until the stored value has been read back.
+        loadDraftAndAwait()
+
+        val presenter = PagingDataTestPresenter<Message>()
+        var pagingDataCount = 0
+        val collector = awaitPagedMessages(draftContact, presenter) { pagingDataCount++ }
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(listOf("newer", "older"), presenter.snapshots.value.map { it.text })
+        val beforeSettingsChanges = pagingDataCount
+
+        viewModel.setDraftMessage("typed")
+        testDispatcher.scheduler.advanceTimeBy(300L)
+        testDispatcher.scheduler.runCurrent()
+        eventually { assertTrue((draftContact to "typed") in packetRepository.draftWrites) }
+        packetRepository.updateLastReadMessage(draftContact, messageUuid = 1L, lastReadTimestamp = 2L)
+        packetRepository.setMuteUntil(listOf(draftContact), Long.MAX_VALUE)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(
+            beforeSettingsChanges,
+            pagingDataCount,
+            "draft, read-marker and mute updates must not replace the pager",
+        )
+        assertEquals(listOf("newer", "older"), presenter.snapshots.value.map { it.text })
+
+        // A change to what the query includes still replaces the pager and its content.
+        packetRepository.setContactFilteringDisabled(draftContact, true)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertTrue(
+            pagingDataCount > beforeSettingsChanges,
+            "an effective filter change must replace the pager",
+        )
+        assertEquals(listOf("filtered", "newer", "older"), presenter.snapshots.value.map { it.text })
+        collector.cancel()
+    }
+
+    @Test
+    fun contactKeyChangeReplacesThePagerContent() = runTest {
+        val otherContact = "0!87654321"
+        packetRepository.seedPacket(PersistedPacketId(0, 1L), draftContact, textPacket("a older"), receivedTime = 1L)
+        packetRepository.seedPacket(PersistedPacketId(0, 2L), draftContact, textPacket("a newer"), receivedTime = 2L)
+        packetRepository.seedPacket(PersistedPacketId(0, 3L), otherContact, textPacket("b only"), receivedTime = 1L)
+
+        val presenter = PagingDataTestPresenter<Message>()
+        val collector = awaitPagedMessages(draftContact, presenter)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(listOf("a newer", "a older"), presenter.snapshots.value.map { it.text })
+
+        viewModel.getMessagesFromPaged(otherContact)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(listOf("b only"), presenter.snapshots.value.map { it.text })
+
+        viewModel.getMessagesFromPaged(draftContact)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(listOf("a newer", "a older"), presenter.snapshots.value.map { it.text })
+
+        // Each contact switch must issue exactly one repository request carrying the screen toggle;
+        // request-counting proves the pager is replaced per switch instead of only asserting the
+        // rows that come back.
+        assertEquals(
+            listOf(
+                draftContact to false,
+                otherContact to false,
+                draftContact to false,
+            ),
+            packetRepository.pagedMessageRequests,
+            "each contact switch must issue exactly one repository request with the screen toggle",
+        )
+
+        // Rows keep streaming live after a round trip between contacts.
+        packetRepository.seedPacket(PersistedPacketId(0, 4L), draftContact, textPacket("a live"), receivedTime = 3L)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(listOf("a live", "a newer", "a older"), presenter.snapshots.value.map { it.text })
+        collector.cancel()
+    }
+
+    @Test
+    fun toggleShowFilteredForwardedToTheRepositoryOnAndOff() = runTest {
+        // Filtering stays enabled for this contact, so the screen toggle alone decides inclusion.
+        packetRepository.seedPacket(PersistedPacketId(0, 1L), draftContact, textPacket("normal"), receivedTime = 1L)
+        packetRepository.seedPacket(
+            PersistedPacketId(0, 2L),
+            draftContact,
+            textPacket("filtered"),
+            receivedTime = 2L,
+            filtered = true,
+        )
+
+        val presenter = PagingDataTestPresenter<Message>()
+        var pagingDataCount = 0
+        val collector = awaitPagedMessages(draftContact, presenter) { pagingDataCount++ }
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(listOf("normal"), presenter.snapshots.value.map { it.text })
+        val beforeToggle = pagingDataCount
+
+        viewModel.toggleShowFiltered()
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertTrue(pagingDataCount > beforeToggle, "toggling must request a new pager generation")
+        assertEquals(listOf("filtered", "normal"), presenter.snapshots.value.map { it.text })
+
+        viewModel.toggleShowFiltered()
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertTrue(pagingDataCount > beforeToggle + 1, "toggling back must request a new pager generation")
+        assertEquals(listOf("normal"), presenter.snapshots.value.map { it.text })
+        collector.cancel()
+    }
+
+    @Test
+    fun toggleShowFilteredForwardsTheRawToggleWhenContactFilteringIsDisabled() = runTest {
+        // The contact keeps filtering disabled, so the effective filter includes filtered rows under
+        // both toggle positions and the presented rows alone cannot distinguish the forwarded values.
+        packetRepository.seedPacket(PersistedPacketId(0, 1L), draftContact, textPacket("normal"), receivedTime = 1L)
+        packetRepository.seedPacket(
+            PersistedPacketId(0, 2L),
+            draftContact,
+            textPacket("filtered"),
+            receivedTime = 2L,
+            filtered = true,
+        )
+        packetRepository.setContactFilteringDisabled(draftContact, true)
+
+        val presenter = PagingDataTestPresenter<Message>()
+        val collector = awaitPagedMessages(draftContact, presenter)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(listOf(draftContact to false), packetRepository.pagedMessageRequests)
+
+        viewModel.toggleShowFiltered()
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.toggleShowFiltered()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(
+            listOf(
+                draftContact to false,
+                draftContact to true,
+                draftContact to false,
+            ),
+            packetRepository.pagedMessageRequests,
+            "the repository must receive the screen's raw toggle, not a value composed with contact settings",
+        )
+        assertEquals(
+            listOf("filtered", "normal"),
+            presenter.snapshots.value.map { it.text },
+            "a filtering-disabled contact presents its filtered rows under both toggle positions",
+        )
+        collector.cancel()
     }
 
     @Test
@@ -347,7 +562,7 @@ class MessageViewModelTest {
                 advanceUntilIdle()
                 assertEquals(TRANSPARENT_REASON, awaitItem().message)
 
-                viewModel.resendMessage(7L, "0!12345678")
+                viewModel.resendMessage(7L, "0!12345678", packetRepository.currentMessageSource.first())
                 advanceUntilIdle()
                 assertEquals(TRANSPARENT_REASON, awaitItem().message)
                 cancelAndIgnoreRemainingEvents()
@@ -384,14 +599,68 @@ class MessageViewModelTest {
 
     @Test
     fun testDeleteMessages() = runTest {
-        viewModel.deleteMessages(listOf(1L, 2L))
+        val rowSource = packetRepository.currentMessageSource.first()
+
+        viewModel.deleteMessages(listOf(1L, 2L), rowSource)
 
         advanceUntilIdle()
 
-        eventually { assertTrue(listOf(1L, 2L) in packetRepository.deleteMessagesCalls) }
+        eventually {
+            assertEquals(
+                listOf(listOf(1L, 2L) to rowSource),
+                packetRepository.deleteMessagesCalls.map { it.uuidList to it.source },
+            )
+        }
+    }
+
+    @Test
+    fun testDeleteMessagesCarriesRowSource() = runTest {
+        packetRepository.seedPacket(PersistedPacketId(1, 1L), "0!12345678", textPacket())
+        val rowSource = packetRepository.currentMessageSource.first()
+
+        viewModel.deleteMessages(listOf(1L), rowSource)
+
+        advanceUntilIdle()
+
+        eventually {
+            assertEquals(
+                listOf(listOf(1L) to rowSource),
+                packetRepository.deleteMessagesCalls.map { it.uuidList to it.source },
+            )
+            assertTrue(packetRepository.storedPackets.isEmpty(), "the admitted source deletes the row")
+        }
+    }
+
+    @Test
+    fun testDeleteMessagesUnderSupersededSourceDeletesNothing() = runTest {
+        packetRepository.seedPacket(PersistedPacketId(1, 1L), "0!12345678", textPacket())
+        val superseded = packetRepository.currentMessageSource.first()
+        packetRepository.publishMessageSource(DatabaseSource())
+
+        viewModel.deleteMessages(listOf(1L), superseded)
+
+        advanceUntilIdle()
+
+        eventually {
+            assertEquals(
+                listOf(listOf(1L) to superseded),
+                packetRepository.deleteMessagesCalls.map { it.uuidList to it.source },
+            )
+            assertEquals(
+                listOf(1L),
+                packetRepository.storedPackets.map { it.id.uuid },
+                "a superseded source deletes nothing",
+            )
+        }
     }
 
     private fun textPacket() = DataPacket(to = "0!12345678", bytes = null, dataType = 1)
+
+    private fun textPacket(text: String, to: String = "0!12345678") = DataPacket(
+        to = to,
+        bytes = text.encodeToByteArray().toByteString(),
+        dataType = 1,
+    )
 
     @Test
     fun testUnreadCount() = runTest {
@@ -419,7 +688,7 @@ class MessageViewModelTest {
         val contact = "0!12345678"
         activeConversationTracker.setActive(contact)
 
-        viewModel.clearUnreadCount(contact, 1L, 1000L)
+        viewModel.clearUnreadCount(contact, 1L, 1000L, packetRepository.currentMessageSource.first())
 
         advanceUntilIdle()
 
@@ -431,13 +700,47 @@ class MessageViewModelTest {
     }
 
     @Test
+    fun testClearUnreadCountCarriesTheRowSource() = runTest {
+        val contact = "0!12345678"
+        activeConversationTracker.setActive(contact)
+        val rowSource = packetRepository.currentMessageSource.first()
+
+        viewModel.clearUnreadCount(contact, 1L, 1000L, rowSource)
+
+        advanceUntilIdle()
+
+        eventually {
+            assertEquals(listOf(contact to 1000L), packetRepository.clearUnreadCountCalls)
+            assertEquals(listOf(Triple(contact, 1L, 1000L)), packetRepository.lastReadUpdates)
+        }
+    }
+
+    @Test
+    fun testClearUnreadCountUnderSupersededSourceWritesNothing() = runTest {
+        val contact = "0!12345678"
+        activeConversationTracker.setActive(contact)
+        val superseded = packetRepository.currentMessageSource.first()
+        packetRepository.publishMessageSource(DatabaseSource())
+
+        viewModel.clearUnreadCount(contact, 1L, 1000L, superseded)
+
+        advanceUntilIdle()
+
+        eventually {
+            assertTrue(packetRepository.clearUnreadCountCalls.isEmpty())
+            assertTrue(packetRepository.lastReadUpdates.isEmpty())
+        }
+        assertEquals(emptyList(), meshNotificationManager.cancelledMessages)
+    }
+
+    @Test
     fun testClearUnreadCountLeavesNotificationAloneOnceTheUserHasLeft() = runTest {
         // The count was read before this coroutine suspended. If the user left in the meantime, a message that
         // arrived since posted a notification that is legitimately theirs to see — cancelling would erase it.
         val contact = "0!12345678"
         activeConversationTracker.clearActive(contact)
 
-        viewModel.clearUnreadCount(contact, 1L, 1000L)
+        viewModel.clearUnreadCount(contact, 1L, 1000L, packetRepository.currentMessageSource.first())
 
         advanceUntilIdle()
         // A negative assertion cannot be retried into correctness — retrying would pass on the first attempt and

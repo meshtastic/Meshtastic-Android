@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.messaging
 
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.Node
 
@@ -33,11 +34,13 @@ internal sealed interface MessageScreenEvent {
     /** Send an emoji reaction to a specific message. */
     data class SendReaction(val emoji: String, val messageId: Int) : MessageScreenEvent
 
-    /** Delete one or more selected messages. */
-    data class DeleteMessages(val ids: List<Long>) : MessageScreenEvent
-
-    /** Mark messages up to a certain message as read. */
-    data class ClearUnreadCount(val messageUuid: Long, val lastReadTimestamp: Long) : MessageScreenEvent
+    /**
+     * Mark messages up to a certain message as read. The acknowledgment carries the resolved row's own database token:
+     * the repository admits both of its writes against it as one, so a switch mid-flight cannot mark unseen rows read
+     * or split the acknowledgment across two databases.
+     */
+    data class ClearUnreadCount(val messageUuid: Long, val lastReadTimestamp: Long, val source: DatabaseSource?) :
+        MessageScreenEvent
 
     /** Handle an action from a node's context menu. */
     data class NodeDetails(val node: Node) : MessageScreenEvent
@@ -50,7 +53,4 @@ internal sealed interface MessageScreenEvent {
 
     /** Navigate back to the previous screen. */
     data object NavigateBack : MessageScreenEvent
-
-    /** Copy the given text to the clipboard. */
-    data class CopyToClipboard(val text: String) : MessageScreenEvent
 }

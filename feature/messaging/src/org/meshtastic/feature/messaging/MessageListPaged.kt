@@ -30,7 +30,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -89,10 +88,11 @@ internal fun isSameGroup(older: Message, newer: Message): Boolean = older.fromLo
     abs(newer.displayTime - older.displayTime) <= GROUPING_WINDOW_MILLIS
 
 internal data class MessageListHandlers(
-    val onUnreadChanged: (Long, Long) -> Unit,
+    /** The resolved row is passed with its own database token, which the read acknowledgment is admitted against. */
+    val onUnreadChanged: (Message, Long) -> Unit,
     val onSendReaction: (String, Int) -> Unit,
     val onClickChip: (Node) -> Unit,
-    val onDeleteMessages: (List<Long>) -> Unit,
+    val onDeleteMessages: (Message) -> Unit,
     /** Replaces a failed message with a fresh send of its text; the action decides whether sending is allowed. */
     val onResendMessage: (Message) -> Unit,
     val onReply: (Message?) -> Unit,
@@ -104,7 +104,7 @@ internal data class MessageListPagedState(
     val nodes: List<Node>,
     val ourNode: Node?,
     val messages: LazyPagingItems<Message>,
-    val selectedIds: MutableState<Set<Long>>,
+    val selection: MessageSelection,
     val contactKey: String,
     val firstUnreadMessageUuid: Long? = null,
     val hasUnreadMessages: Boolean = false,
@@ -120,15 +120,6 @@ internal data class MessageListPagedState(
     val canSend: Boolean = true,
 )
 
-private fun MutableState<Set<Long>>.toggle(uuid: Long) {
-    value =
-        if (value.contains(uuid)) {
-            value - uuid
-        } else {
-            value + uuid
-        }
-}
-
 @Composable
 internal fun MessageListPaged(
     state: MessageListPagedState,
@@ -138,7 +129,7 @@ internal fun MessageListPaged(
     quickEmojis: List<String> = emptyList(),
 ) {
     val haptics = LocalHapticFeedback.current
-    val inSelectionMode by remember { derivedStateOf { state.selectedIds.value.isNotEmpty() } }
+    val inSelectionMode by remember { derivedStateOf { state.selection.selectedIds.value.isNotEmpty() } }
 
     // Optimization: Pre-calculate map for O(1) lookup in list items to avoid O(N) linear search during scrolling.
     val nodeMap = remember(state.nodes) { state.nodes.associateBy { it.num } }
@@ -363,8 +354,8 @@ private fun RenderPagedChatMessageRow(
 ) {
     val ourNode = state.ourNode ?: return
     val selected by
-        remember(message.uuid, state.selectedIds.value) {
-            derivedStateOf { state.selectedIds.value.contains(message.uuid) }
+        remember(message.uuid, state.selection.selectedIds.value) {
+            derivedStateOf { state.selection.selectedIds.value.contains(message.uuid) }
         }
     val node = nodeMap[message.node.num] ?: message.node
 
@@ -387,17 +378,17 @@ private fun RenderPagedChatMessageRow(
         onClick = {
             when {
                 openReactionBarFor != null -> onOpenReactionBarChange(null)
-                inSelectionMode -> state.selectedIds.toggle(message.uuid)
+                inSelectionMode -> state.selection.toggle(message)
             }
         },
         onLongClick = {
             if (inSelectionMode) {
-                state.selectedIds.toggle(message.uuid)
+                state.selection.toggle(message)
             }
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         },
-        onSelect = { state.selectedIds.toggle(message.uuid) },
-        onDelete = { handlers.onDeleteMessages(listOf(message.uuid)) },
+        onSelect = { state.selection.toggle(message) },
+        onDelete = { handlers.onDeleteMessages(message) },
         onClickChip = handlers.onClickChip,
         resolveMention = resolveMention,
         onStatusClick = { onShowStatusDialog(message) },
@@ -528,7 +519,7 @@ private fun findLastUnreadMessageIndex(messages: LazyPagingItems<Message>): Int?
 private fun UpdateUnreadCountPaged(
     listState: LazyListState,
     messages: LazyPagingItems<Message>,
-    onUnreadChange: (Long, Long) -> Unit,
+    onUnreadChange: (Message, Long) -> Unit,
 ) {
     val currentOnUnreadChange by rememberUpdatedState(onUnreadChange)
     var isResumed by remember { mutableStateOf(false) }
@@ -568,7 +559,9 @@ private fun UpdateUnreadCountPaged(
                     // will batch-mark all older messages via SQL: WHERE received_time <= timestamp
                     if (lastUnreadIndex != null && index <= lastUnreadIndex) {
                         val firstVisibleUnread = findFirstVisibleUnreadMessage(messages, index)
-                        firstVisibleUnread?.let { currentOnUnreadChange(it.uuid, it.receivedTime) }
+                        // The row carries its own database token with it, so the acknowledgment this triggers is
+                        // admitted against the database that supplied the row.
+                        firstVisibleUnread?.let { currentOnUnreadChange(it, it.receivedTime) }
                     }
                 }
             }

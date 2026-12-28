@@ -68,6 +68,7 @@ import org.meshtastic.core.database.entity.RxSessionEntity
 import org.meshtastic.core.database.entity.SignalSampleEntity
 import org.meshtastic.core.database.entity.SignalSurveySessionEntity
 import org.meshtastic.core.database.entity.TracerouteNodePositionEntity
+import org.meshtastic.core.model.DatabaseSource
 
 @Database(
     entities =
@@ -178,6 +179,14 @@ import org.meshtastic.core.database.entity.TracerouteNodePositionEntity
 @androidx.room3.DaoReturnTypeConverters(androidx.room3.paging.PagingSourceDaoReturnTypeConverter::class)
 @Suppress("TooManyFunctions") // One accessor per DAO; the count grows with the schema, not with class complexity.
 abstract class MeshtasticDatabase : RoomDatabase() {
+    /**
+     * Opaque, ephemeral token identifying this loaded database instance, minted when the instance is opened. A database
+     * switch or re-open mints a fresh one and nothing survives the process that minted it. Rows the message pager maps
+     * from this database carry it, and admitted writes compare against it instead of trusting uuids, which are only
+     * unique within one database.
+     */
+    val source: DatabaseSource = DatabaseSource()
+
     abstract fun nodeInfoDao(): NodeInfoDao
 
     abstract fun packetDao(): PacketDao

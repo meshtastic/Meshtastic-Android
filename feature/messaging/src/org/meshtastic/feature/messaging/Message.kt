@@ -68,7 +68,6 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -114,13 +113,9 @@ import org.meshtastic.core.ui.icon.Send
 import org.meshtastic.core.ui.icon.Warning
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.core.ui.util.LocalTvMode
-import org.meshtastic.core.ui.util.createClipEntry
 import org.meshtastic.core.ui.util.isFromSoftKeyboard
-import org.meshtastic.feature.messaging.component.ActionModeTopBar
-import org.meshtastic.feature.messaging.component.DeleteMessageDialog
 import org.meshtastic.feature.messaging.component.FormattingToolbar
 import org.meshtastic.feature.messaging.component.MESSAGE_CHARACTER_LIMIT_BYTES
-import org.meshtastic.feature.messaging.component.MessageMenuAction
 import org.meshtastic.feature.messaging.component.MessageSearchBar
 import org.meshtastic.feature.messaging.component.MessageTopBar
 import org.meshtastic.feature.messaging.component.QuickChatRow
@@ -169,7 +164,6 @@ fun MessageScreen(
     onOpenInPanel: (() -> Unit)? = null,
 ) {
     val coroutineScope = rememberCoroutineScope()
-    val clipboardManager = LocalClipboard.current
     val focusManager = LocalFocusManager.current
 
     val nodes by viewModel.nodeList.collectAsStateWithLifecycle()
@@ -191,9 +185,20 @@ fun MessageScreen(
 
     // UI State managed within this Composable
     var replyingToPacketId by rememberSaveable { mutableStateOf<Int?>(null) }
-    var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
     var sharedContact by rememberSaveable { mutableStateOf<Node?>(null) }
-    val selectedMessageIds = rememberSaveable { mutableStateOf(emptySet<Long>()) }
+
+    val messageSource by viewModel.messageSource.collectAsStateWithLifecycle()
+
+    // Screen-lifetime selection flow (see MessageSelectionUi): the selection and the dialog acting on it are
+    // screen-lifetime state — a process restart starts clean instead of re-adopting rows a fresh process never
+    // displayed, and an Activity recreation clears them too, unlike a same-database list reload, which re-carries
+    // the row token and keeps both. Bare local row ids are never restored, so they can never be re-adopted under an
+    // unrelated database.
+    val selectionUi =
+        rememberMessageSelectionUi(
+            messageSource = messageSource,
+            deleteMessages = viewModel::deleteMessages,
+        )
     val messageInputState = rememberTextFieldState(message)
     val showQuickChat by viewModel.showQuickChat.collectAsStateWithLifecycle()
     val showFullMessageTimestamps by viewModel.showFullMessageTimestamps.collectAsStateWithLifecycle()
@@ -264,8 +269,6 @@ fun MessageScreen(
         remember(channelIndex, nodeId, viewModel) {
             channelIndex == NodeAddress.PKC_CHANNEL_INDEX && viewModel.getNode(nodeId).mismatchKey
         }
-
-    val inSelectionMode by remember { derivedStateOf { selectedMessageIds.value.isNotEmpty() } }
 
     // No cache window here: this pane renders inside ThreePaneScaffold's LookaheadScope, where a
     // prefetched item can reach the main placement pass before the lookahead pass has measured it.
@@ -362,14 +365,8 @@ fun MessageScreen(
                     is MessageScreenEvent.SendReaction ->
                         viewModel.sendReaction(event.emoji, event.messageId, contactKey)
 
-                    is MessageScreenEvent.DeleteMessages -> {
-                        viewModel.deleteMessages(event.ids)
-                        selectedMessageIds.value = emptySet()
-                        showDeleteDialog = false
-                    }
-
                     is MessageScreenEvent.ClearUnreadCount ->
-                        viewModel.clearUnreadCount(contactKey, event.messageUuid, event.lastReadTimestamp)
+                        viewModel.clearUnreadCount(contactKey, event.messageUuid, event.lastReadTimestamp, event.source)
 
                     is MessageScreenEvent.NodeDetails -> navigateToNodeDetails(event.node.num)
 
@@ -378,11 +375,6 @@ fun MessageScreen(
                     is MessageScreenEvent.NavigateToNodeDetails -> navigateToNodeDetails(event.nodeNum)
 
                     MessageScreenEvent.NavigateBack -> onNavigateBack()
-
-                    is MessageScreenEvent.CopyToClipboard -> {
-                        coroutineScope.launch { clipboardManager.setClipEntry(createClipEntry(event.text, event.text)) }
-                        selectedMessageIds.value = emptySet()
-                    }
 
                     is MessageScreenEvent.TranslateMessage -> viewModel.translateMessage(event.message)
 
@@ -393,13 +385,7 @@ fun MessageScreen(
             ::handle
         }
 
-    if (showDeleteDialog) {
-        DeleteMessageDialog(
-            count = selectedMessageIds.value.size,
-            onConfirm = { onEvent(MessageScreenEvent.DeleteMessages(selectedMessageIds.value.toList())) },
-            onDismiss = { showDeleteDialog = false },
-        )
-    }
+    selectionUi.DeleteDialogIfPending()
 
     TranslationModelDownloadDialog(
         state = translationDialogState,
@@ -419,40 +405,12 @@ fun MessageScreen(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
-            if (inSelectionMode) {
-                ActionModeTopBar(
-                    selectedCount = selectedMessageIds.value.size,
-                    onAction = { action ->
-                        when (action) {
-                            MessageMenuAction.ClipboardCopy -> {
-                                val copiedText =
-                                    (0 until pagedMessages.itemCount)
-                                        .mapNotNull { pagedMessages[it] }
-                                        .filter { it.uuid in selectedMessageIds.value }
-                                        .joinToString("\n") {
-                                            // Copy what the bubble displays (matches the sheet's Copy action)
-                                            it.displayedText(searching = isSearchActive && searchQuery.isNotEmpty())
-                                        }
-                                onEvent(MessageScreenEvent.CopyToClipboard(copiedText))
-                            }
-
-                            MessageMenuAction.Delete -> showDeleteDialog = true
-
-                            MessageMenuAction.Dismiss -> selectedMessageIds.value = emptySet()
-
-                            MessageMenuAction.SelectAll -> {
-                                // Note: Select All is disabled with pagination since we don't have
-                                // access to the full message list. This would need to be reworked
-                                // to select all currently loaded items instead.
-                                selectedMessageIds.value =
-                                    if (selectedMessageIds.value.size == pagedMessages.itemCount) {
-                                        emptySet()
-                                    } else {
-                                        (0 until pagedMessages.itemCount).mapNotNull { pagedMessages[it]?.uuid }.toSet()
-                                    }
-                            }
-                        }
-                    },
+            if (selectionUi.inSelectionMode) {
+                selectionUi.SelectionTopBar(
+                    // Copy what the bubble displays (matches the sheet's Copy action); read at action time.
+                    searching = { isSearchActive && searchQuery.isNotEmpty() },
+                    // The snapshot is read as the copy or select-all acts, never per recomposition.
+                    visibleSnapshot = { pagedMessages.itemSnapshotList.filterNotNull() },
                 )
             } else if (isSearchActive) {
                 MessageSearchBar(
@@ -540,7 +498,7 @@ fun MessageScreen(
                     nodes = nodes,
                     ourNode = ourNode,
                     messages = pagedMessages,
-                    selectedIds = selectedMessageIds,
+                    selection = selectionUi.selection,
                     contactKey = contactKey,
                     firstUnreadMessageUuid = firstUnreadMessageUuid,
                     hasUnreadMessages = hasUnreadMessages == true,
@@ -555,8 +513,8 @@ fun MessageScreen(
                 ),
                 handlers =
                 MessageListHandlers(
-                    onUnreadChanged = { messageUuid, timestamp ->
-                        onEvent(MessageScreenEvent.ClearUnreadCount(messageUuid, timestamp))
+                    onUnreadChanged = { message, timestamp ->
+                        onEvent(MessageScreenEvent.ClearUnreadCount(message.uuid, timestamp, message.source))
                     },
                     // A retired conversation is read-only; the send path refuses these anyway, so do not offer
                     // them.
@@ -567,9 +525,11 @@ fun MessageScreen(
                         { emoji, id -> onEvent(MessageScreenEvent.SendReaction(emoji, id)) }
                     },
                     onClickChip = { onEvent(MessageScreenEvent.NodeDetails(it)) },
-                    onDeleteMessages = { viewModel.deleteMessages(it) },
+                    onDeleteMessages = { message ->
+                        viewModel.deleteMessages(listOf(message.uuid), message.source)
+                    },
                     onResendMessage = { message ->
-                        viewModel.resendMessage(message.uuid, contactKey)
+                        viewModel.resendMessage(message.uuid, contactKey, message.source)
                     },
                     onReply = { message -> if (!isRetiredChannel) replyingToPacketId = message?.packetId },
                     onTranslate = { onEvent(MessageScreenEvent.TranslateMessage(it)) },
