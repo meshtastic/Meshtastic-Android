@@ -233,15 +233,61 @@ class FakeRadioController :
     var stopProvideLocationCalled = false
     private val gattCacheInvalidationRequestedForState = atomic<String?>(null)
 
+    /** Selection changes published by the fake, matching the shared service's selection and stop generations. */
+    private var selectionGeneration = 0L
+    private var stopGeneration = 0L
+
     /** Test hook that can suspend before a GATT refresh request is recorded. */
     var beforeGattCacheInvalidation: suspend (String) -> Unit = {}
 
-    /** The address [requestGattCacheInvalidationOnNextConnect] armed, or null when no request is pending. */
+    /**
+     * The address a pending GATT cache refresh is armed for, or null when no request is pending. Selection changes and
+     * restores clear a refresh bound to another radio, while a reselection of its target preserves it.
+     */
     val gattCacheInvalidationRequestedFor: String?
         get() = gattCacheInvalidationRequestedForState.value
 
     val gattCacheInvalidationRequested: Boolean
         get() = gattCacheInvalidationRequestedFor != null
+
+    private fun selectedTarget(address: String?): String? = address?.takeUnless {
+        it.isBlank() || it == NO_DEVICE_SELECTED
+    }
+
+    private fun clearMismatchedGattCacheInvalidation(address: String?) {
+        val selected = selectedTarget(address)
+        val request = gattCacheInvalidationRequestedForState.value
+        if (request != null && request != selected) gattCacheInvalidationRequestedForState.value = null
+    }
+
+    /**
+     * Publishes the fake's selection and advances its generation when the target changes or is deselected. A non-null
+     * reselection of the same target preserves pending refresh ownership, while an address move or deselect ends it.
+     * [stopLink] marks a selection switch that also stops the previous link, matching the controller's switch path.
+     */
+    private fun publishSelection(address: String?, stopLink: Boolean) {
+        val previous = selectedTarget(selectedDeviceAddress)
+        val selected = selectedTarget(address)
+        if (selected == null || selected != previous) {
+            selectionGeneration++
+            if (stopLink) stopGeneration++
+        }
+        selectedDeviceAddress = address
+        lastSetDeviceAddress = address
+        clearMismatchedGattCacheInvalidation(address)
+    }
+
+    /**
+     * Arms the refresh for [address] only when no selection switch or stop happened while the hook suspended, as the
+     * shared service rejects an arm overtaken by a selection change or stop.
+     */
+    private suspend fun armGattCacheInvalidation(address: String) {
+        val selectionAtArm = selectionGeneration
+        val stopAtArm = stopGeneration
+        beforeGattCacheInvalidation(address)
+        if (selectionGeneration != selectionAtArm || stopGeneration != stopAtArm) return
+        gattCacheInvalidationRequestedForState.value = address
+    }
 
     override val sessionGeneration: StateFlow<Long>
         field: MutableStateFlow<Long> = mutableStateFlow(0L)
@@ -760,9 +806,8 @@ class FakeRadioController :
     override suspend fun setDeviceAddress(address: String) = deviceSwitchMutex.withLock {
         firmwareRestoreGrant = null
         userSelectionWrites++
-        selectedDeviceAddress = address
-        lastSetDeviceAddress = address
         activeSession.value = null
+        publishSelection(address, stopLink = true)
     }
 
     override suspend fun beginFirmwareUpdate(address: String): FirmwareUpdateAuthorization =
@@ -789,9 +834,8 @@ class FakeRadioController :
                 firmwareRestoreGrant = grant.copy(released = true)
                 return@withLock
             }
-            selectedDeviceAddress = NO_DEVICE_SELECTED
-            lastSetDeviceAddress = NO_DEVICE_SELECTED
             activeSession.value = null
+            publishSelection(NO_DEVICE_SELECTED, stopLink = true)
         }
     }
 
@@ -821,12 +865,13 @@ class FakeRadioController :
                 return@withLock false
             }
         }
-        if (refreshGattCache && address.isBluetoothAddress) {
-            beforeGattCacheInvalidation(address)
-            gattCacheInvalidationRequestedForState.value = address
+        val switchingSelection = live != address
+        if (switchingSelection) stopGeneration++
+        val armGattRefresh = refreshGattCache && address.isBluetoothAddress
+        if (armGattRefresh) {
+            armGattCacheInvalidation(address)
         }
-        selectedDeviceAddress = address
-        lastSetDeviceAddress = address
+        publishSelection(address, stopLink = false)
         if (connectionState.value is ConnectionState.Connected) admitActiveSession()
         val grant = firmwareRestoreGrant
         if (grant != null && grant.address == address && grant.authorization == authorization) {
@@ -872,8 +917,7 @@ class FakeRadioController :
     }
 
     override suspend fun requestGattCacheInvalidationOnNextConnect(address: String) {
-        beforeGattCacheInvalidation(address)
-        gattCacheInvalidationRequestedForState.value = address
+        armGattCacheInvalidation(address)
     }
 
     // --- Helper methods for testing ---
@@ -888,7 +932,7 @@ class FakeRadioController :
     }
 
     private fun admitActiveSession() {
-        val address = selectedDeviceAddress ?: return
+        val address = selectedTarget(selectedDeviceAddress) ?: return
         if (activeSession.value?.address != address) {
             sessionGeneration.value += 1
             val session = RadioSessionContext(sessionGeneration.value, address)

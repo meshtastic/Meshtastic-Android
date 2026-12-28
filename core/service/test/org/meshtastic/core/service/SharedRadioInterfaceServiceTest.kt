@@ -1148,29 +1148,28 @@ class SharedRadioInterfaceServiceTest {
     }
 
     @Test
-    fun `a delayed return nudges a parked Bluetooth replacement without restarting it`() =
-        runTest(testDispatcher) {
-            val delayed =
-                BufferedAvailabilityBluetoothRepository(FakeBluetoothRepository().apply { setBluetoothEnabled(true) })
-            links.retryEndsBackoff = false
-            val service = service(bluetooth = delayed)
-            service.connect()
-            val first = links.opened.single()
-            delayed.queue(false)
-            delayed.queue(true)
-            service.setDeviceAddress(BLE)
-            val replacement = links.opened.last()
-            val retriesBefore = replacement.retries
-            val connectsBefore = replacement.connects
+    fun `a delayed return nudges a parked Bluetooth replacement without restarting it`() = runTest(testDispatcher) {
+        val delayed =
+            BufferedAvailabilityBluetoothRepository(FakeBluetoothRepository().apply { setBluetoothEnabled(true) })
+        links.retryEndsBackoff = false
+        val service = service(bluetooth = delayed)
+        service.connect()
+        val first = links.opened.single()
+        delayed.queue(false)
+        delayed.queue(true)
+        service.setDeviceAddress(BLE)
+        val replacement = links.opened.last()
+        val retriesBefore = replacement.retries
+        val connectsBefore = replacement.connects
 
-            delayed.deliver()
+        delayed.deliver()
 
-            assertTrue(first.closed)
-            assertEquals(2, links.opened.size, "the delayed return preserves the replacement link")
-            assertFalse(replacement.closed)
-            assertEquals(connectsBefore, replacement.connects, "the replacement starts no second connect")
-            assertEquals(retriesBefore + 1, replacement.retries, "the delayed return nudges the parked link")
-        }
+        assertTrue(first.closed)
+        assertEquals(2, links.opened.size, "the delayed return preserves the replacement link")
+        assertFalse(replacement.closed)
+        assertEquals(connectsBefore, replacement.connects, "the replacement starts no second connect")
+        assertEquals(retriesBefore + 1, replacement.retries, "the delayed return nudges the parked link")
+    }
 
     @Test
     fun `a delayed return does not wake an unrelated TCP link`() = runTest(testDispatcher) {
@@ -1509,6 +1508,105 @@ class SharedRadioInterfaceServiceTest {
         service.setDeviceAddress(BLE)
         assertEquals(0, links.opened.last().gattRefreshes, "a request queued across the stop is not stored")
     }
+
+    @Test
+    fun `disconnect returns a pending GATT refresh after its link drains`() = runTest(testDispatcher) {
+        val service = service()
+        service.connect()
+        val link = links.opened.single()
+        service.requestGattCacheInvalidationOnNextConnect(BLE)
+        assertEquals(1, link.gattRefreshes)
+        val gate = CompletableDeferred<Unit>()
+        link.disconnectGate = gate
+        var transferred: String? = null
+        var stopReturned = false
+
+        val stopping = launch {
+            transferred = service.disconnect()
+            stopReturned = true
+        }
+        try {
+            runCurrent()
+            assertEquals(1, link.disconnects)
+            assertFalse(stopReturned, "the stop waits for the link's disconnect to drain")
+            assertEquals(BLE, service.pendingGattCacheInvalidationAddress)
+        } finally {
+            gate.complete(Unit)
+        }
+
+        stopping.join()
+        assertTrue(stopReturned)
+        assertEquals(BLE, transferred, "the untouched request is handed back to the switch")
+        assertNull(service.pendingGattCacheInvalidationAddress, "the stop clears the request slot")
+        assertTrue(link.closed)
+    }
+
+    @Test
+    fun `a lifecycle stop during the drain cancels the pending GATT refresh transfer`() = runTest(testDispatcher) {
+        val service = service()
+        service.connect()
+        val link = links.opened.single()
+        service.requestGattCacheInvalidationOnNextConnect(BLE)
+        assertEquals(1, link.gattRefreshes)
+        val gate = CompletableDeferred<Unit>()
+        link.disconnectGate = gate
+        var transferred: String? = null
+        var stopReturned = false
+
+        val stopping = launch {
+            transferred = service.disconnect()
+            stopReturned = true
+        }
+        try {
+            runCurrent()
+            assertEquals(1, link.disconnects)
+            assertFalse(stopReturned)
+            service.stopLinkAdmission()
+            assertNull(service.pendingGattCacheInvalidationAddress)
+        } finally {
+            gate.complete(Unit)
+        }
+
+        stopping.join()
+        assertTrue(stopReturned)
+        assertNull(transferred, "the lifecycle stop cancels the request the stop was draining")
+        assertNull(service.pendingGattCacheInvalidationAddress)
+        assertTrue(link.closed)
+    }
+
+    @Test
+    fun `a connection observed during the drain supersedes the pending GATT refresh transfer`() =
+        runTest(testDispatcher) {
+            val service = service()
+            service.connect()
+            val link = links.opened.single()
+            service.requestGattCacheInvalidationOnNextConnect(BLE)
+            assertEquals(1, link.gattRefreshes)
+            val gate = CompletableDeferred<Unit>()
+            link.disconnectGate = gate
+            var transferred: String? = null
+            var stopReturned = false
+
+            val stopping = launch {
+                transferred = service.disconnect()
+                stopReturned = true
+            }
+            try {
+                runCurrent()
+                assertEquals(1, link.disconnects)
+                assertFalse(stopReturned)
+                link.connection.value = ConnectionState.Connected
+                runCurrent()
+            } finally {
+                gate.complete(Unit)
+            }
+
+            stopping.join()
+            assertTrue(stopReturned)
+            assertNull(transferred, "a connection after binding spends the request before it can transfer")
+            assertNull(service.pendingGattCacheInvalidationAddress)
+            assertTrue(link.closed)
+        }
 
     @Test
     fun `a GATT refresh request made after a stop reaches the next link`() = runTest(testDispatcher) {

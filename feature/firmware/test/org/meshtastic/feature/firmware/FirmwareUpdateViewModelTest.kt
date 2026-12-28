@@ -1108,7 +1108,9 @@ class FirmwareUpdateViewModelTest : FirmwareUpdateViewModelTestFixture() {
         advanceUntilIdle()
         val restoring = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
-        radioController.beforeGattCacheInvalidation = {
+        val armed = mutableListOf<String>()
+        radioController.beforeGattCacheInvalidation = { address ->
+            armed += address
             restoring.complete(Unit)
             release.await()
         }
@@ -1132,7 +1134,8 @@ class FirmwareUpdateViewModelTest : FirmwareUpdateViewModelTestFixture() {
         advanceUntilIdle()
         selecting.join()
 
-        assertEquals(target, radioController.gattCacheInvalidationRequestedFor)
+        assertEquals(listOf(target), armed, "the restore armed the refresh before the user selected another radio")
+        assertNull(radioController.gattCacheInvalidationRequestedFor, "the later selection clears the pending refresh")
         assertEquals(other, radioController.lastSetDeviceAddress)
         assertEquals(other, radioController.selectedDeviceAddress)
         assertEquals(other, radioPrefs.devAddr.value)
@@ -2169,7 +2172,7 @@ class FirmwareUpdateViewModelTest : FirmwareUpdateViewModelTestFixture() {
 
         val failed = assertIs<FirmwareUpdateState.VerificationFailed>(viewModel.state.value)
         assertTrue(
-            failed.restoreRefusedForSelection,
+            failed.restoreRefused,
             "a selection made during the flash is why verification was skipped, so the screen says the updated " +
                 "radio must be selected to reconnect",
         )
@@ -2193,13 +2196,13 @@ class FirmwareUpdateViewModelTest : FirmwareUpdateViewModelTestFixture() {
 
         val failed = assertIs<FirmwareUpdateState.VerificationFailed>(viewModel.state.value)
         assertFalse(
-            failed.restoreRefusedForSelection,
+            failed.restoreRefused,
             "the restore ran, so the plain reconnection timeout carries no select-to-reconnect disclosure",
         )
     }
 
     @Test
-    fun `a restore refused with no radio selected reports no selection disclosure`() = runTest {
+    fun `a restore refused with no radio selected still reports the neutral selection guidance`() = runTest {
         val saved = "x1234abcd"
         val before = "x11:22:33:44:55:66"
         radioPrefs.devAddr.value = null
@@ -2225,9 +2228,10 @@ class FirmwareUpdateViewModelTest : FirmwareUpdateViewModelTestFixture() {
         advanceUntilIdle()
 
         val failed = assertIs<FirmwareUpdateState.VerificationFailed>(viewModel.state.value)
-        assertFalse(
-            failed.restoreRefusedForSelection,
-            "a refusal with nothing selected has a cause the disclosure does not describe",
+        assertTrue(
+            failed.restoreRefused,
+            "a refusal with nothing selected is still not a timeout: the neutral guidance names the updated " +
+                "radio as the one to select, without claiming another radio is selected",
         )
     }
 
