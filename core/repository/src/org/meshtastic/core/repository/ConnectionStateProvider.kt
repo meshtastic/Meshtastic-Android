@@ -36,4 +36,11 @@ interface ConnectionStateProvider {
      * @see ServiceRepository.connectionState
      */
     val connectionState: StateFlow<ConnectionState>
+
+    /**
+     * Whether a connect is requested and the service will open the link by itself once the environment allows it — the
+     * adapter returning, or a transport suppression lifting. Read beside [connectionState]: only a
+     * [ConnectionState.Disconnected] selected radio with this flag set is waiting to resume, not stopped.
+     */
+    val connectPending: StateFlow<Boolean>
 }

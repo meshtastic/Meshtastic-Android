@@ -119,6 +119,8 @@ class BoardsFeedTest {
             object : ConnectionStateProvider {
                 override val connectionState: StateFlow<ConnectionState> =
                     MutableStateFlow(ConnectionState.Connected)
+
+                override val connectPending: StateFlow<Boolean> = MutableStateFlow(false)
             }
         val sources =
             BoardsSources(FakeNodeRepository(), FakeMeshLogRepository(), connection, FakeLocaleUnitsProvider())
