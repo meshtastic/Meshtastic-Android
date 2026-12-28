@@ -2,7 +2,7 @@
 title: デスクトップアプリ
 parent: User Guide
 nav_order: 14
-last_updated: 2026-12-26
+last_updated: 2026-12-27
 description: Linux、macOS、Windows で Meshtastic デスクトップアプリをインストールして使う方法。接続、機能の対応状況、キーボードショートカットを説明します。
 aliases:
   - desktop
@@ -21,7 +21,7 @@ aliases:
 ### Linux
 
 - [リリースページ](https://github.com/meshtastic/Meshtastic-Android/releases)から、`.deb`、`.rpm`、`.AppImage` のいずれかのパッケージをダウンロードします。それぞれ、x86_64 と arm64（aarch64）のビルドがあります。
-- `.deb` は、`fonts-noto-color-emoji` パッケージを推奨パッケージにしています。絵文字はシステムのフォントで描かれるため、Raspberry Pi OS のようなカラー絵文字のフォントがない最小構成のデスクトップでは、これをインストールしないと絵文字が四角で表示されます。 `.rpm` と `.AppImage` には、このような推奨はありません。
+- `.deb` は、`fonts-noto-color-emoji` パッケージを推奨パッケージにしています。絵文字はシステムのフォントで描かれるため、Raspberry Pi OS のようなカラー絵文字のフォントがない最小構成のデスクトップでは、これをインストールしないと絵文字が四角で表示されます。 It also recommends `libnotify4`, which desktop notifications need. The `.rpm` and `.AppImage` carry no such recommendations.
 - AppImage には独自の更新情報が含まれているため、AppImageUpdate など zsync ベースの更新ツールで、最新の正式リリースにその場で更新できます。
 - または、Flathub からインストールします：`flatpak install flathub org.meshtastic.MeshtasticDesktop`
 - Or build from source using `./kotlin run -m desktopApp`

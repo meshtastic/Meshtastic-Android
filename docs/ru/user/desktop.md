@@ -2,7 +2,7 @@
 title: Настольное приложение
 parent: Руководство пользователя
 nav_order: 14
-last_updated: 2026-12-26
+last_updated: 2026-12-27
 description: Установка и использование приложения Meshtastic Desktop на Linux, macOS и Windows — подключения, функционал и сочетания клавиш.
 aliases:
   - desktop
@@ -21,7 +21,7 @@ aliases:
 ### Linux
 
 - Скачай `.deb`, `.rpm`, или `.AppImage` со [страницы релизов](https://github.com/meshtastic/Meshtastic-Android/releases). Каждый из них содержит сборку x86_64 и arm64 (aarch64).
-- `.deb` пакет рекомендует `fonts-noto-color-emoji`. Эмодзи рисуются из системных шрифтов, поэтому на минимальном десктопе без шрифта цветовых эмодзи, таких как Raspberry Pi OS, установи его или эмодзи будут отображаться как коробки. `.rpm` и `.AppImage` не содержат такой рекомендации.
+- `.deb` пакет рекомендует `fonts-noto-color-emoji`. Эмодзи рисуются из системных шрифтов, поэтому на минимальном десктопе без шрифта цветовых эмодзи, таких как Raspberry Pi OS, установи его или эмодзи будут отображаться как коробки. It also recommends `libnotify4`, which desktop notifications need. The `.rpm` and `.AppImage` carry no such recommendations.
 - AppImage содержит свою собственную информацию об обновлении, так что AppImageUpdate и другие обновляющие серверы могут обновить её до последнего выпуска продукта.
 - Или установи из Flathub: `flatpak install flathub org.meshtastic.MeshtasticDesktop`
 - Or build from source using `./kotlin run -m desktopApp`
