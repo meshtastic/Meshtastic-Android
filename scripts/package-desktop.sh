@@ -239,8 +239,9 @@ finish_deb() {
     grep -qxF "$dep" <(sed -n 's/^Depends: //p' "$control" | tr ',|' '\n' | awk '{print $1}') ||
       sed -i "/^Depends:/ s/\$/, $dep/" "$control"
   done
-  # Emoji come from the system fonts, and Raspberry Pi OS ships no color emoji font.
-  grep -q '^Recommends:' "$control" || sed -i '/^Depends:/a Recommends: fonts-noto-color-emoji' "$control"
+  # Emoji come from the system fonts, and Raspberry Pi OS ships no color emoji font. Notifications load libnotify at
+  # run time, and the app runs without it.
+  grep -q '^Recommends:' "$control" || sed -i '/^Depends:/a Recommends: fonts-noto-color-emoji, libnotify4' "$control"
   dpkg-deb -b --root-owner-group "$dir" "$deb"
 }
 
