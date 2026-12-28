@@ -236,7 +236,7 @@ class ImageComposeViewModelTest {
         val next = assertIs<EncodeState.Fits>(viewModel.state.value.encode)
         assertEquals(colorBand(other.photoColors), colorBand(next.encoding.photoColors))
         assertTrue(viewModel.state.value.choices.map { colorBand(it.photoColors) }.toSet().size > 1)
-        assertEquals(Im4Look.Auto, viewModel.state.value.sketch.look)
+        assertEquals(Im4Look.Automatic, viewModel.state.value.sketch.look)
     }
 
     @Test

@@ -137,7 +137,7 @@ internal data class ImageSnapshot(
     val transform: PhotoTransform = PhotoTransform(),
     val adjust: PhotoAdjust = PhotoAdjust(),
     val shape: ImageShape = ImageShape.Square,
-    val look: Im4Look = Im4Look.Auto,
+    val look: Im4Look = Im4Look.Automatic,
     /** The color band of the alternative picked, or null to show the encoder's winner. */
     val band: Int? = null,
 ) {
@@ -298,7 +298,7 @@ internal sealed interface ImageAction {
             quarterTurns = 0,
             transform = PhotoTransform(),
             adjust = PhotoAdjust(),
-            look = Im4Look.Auto,
+            look = Im4Look.Automatic,
             band = null,
         )
     }

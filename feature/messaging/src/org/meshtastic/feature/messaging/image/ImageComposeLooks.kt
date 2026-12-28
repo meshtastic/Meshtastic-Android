@@ -85,7 +85,7 @@ private val THUMBNAIL = 64.dp
 
 private val LOOKS =
     mapOf(
-        Im4Look.Auto to Res.string.image_compose_look_auto,
+        Im4Look.Automatic to Res.string.image_compose_look_auto,
         Im4Look.Photo to Res.string.image_compose_look_photo,
         Im4Look.Graphic to Res.string.image_compose_look_graphic,
         Im4Look.LineArt to Res.string.image_compose_look_line_art,
