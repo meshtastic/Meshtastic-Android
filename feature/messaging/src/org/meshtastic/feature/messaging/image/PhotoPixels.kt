@@ -104,5 +104,5 @@ internal fun ImageComposeUiState.eyedropped(at: Offset): ImageComposeUiState {
     val x = (crop.left + at.x / sketch.shape.width * crop.width).toInt().coerceIn(0, photo.width - 1)
     val y = (crop.top + at.y / sketch.shape.height * crop.height).toInt().coerceIn(0, photo.height - 1)
     val color = photo.argb[y * photo.width + x] or OPAQUE
-    return copy(argb = color, picked = color, eyedropping = false)
+    return copy(picked = color).withColor(color)
 }

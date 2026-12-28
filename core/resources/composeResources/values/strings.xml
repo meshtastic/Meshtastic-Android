@@ -1084,10 +1084,6 @@
     <string name="im4_invalid">This image can't be shown</string>
     <string name="im4_unsupported">This image uses a format this app version can't show</string>
     <!-- IMAGE -->
-    <string name="image_compose_discard">Discard</string>
-    <string name="image_compose_discard_title">Discard the image?</string>
-    <string name="image_compose_discard_body">This removes the photo and everything drawn.</string>
-    <string name="image_compose_send_failed">The image was not sent. Try again.</string>
     <string name="image_compose_add_photo">Add photo</string>
     <string name="image_compose_add_text">Add text</string>
     <string name="image_compose_adjust">Adjust</string>
@@ -1099,8 +1095,7 @@
     <string name="image_compose_bytes">%1$d of %2$d bytes</string>
     <string name="image_compose_cancel">Cancel</string>
     <string name="image_compose_clear">Clear</string>
-    <string name="image_compose_clear_body">This removes the photo and everything drawn. You can undo it.</string>
-    <string name="image_compose_clear_title">Clear the image?</string>
+    <string name="image_compose_cleared">Cleared</string>
     <string name="image_compose_close">Close</string>
     <string name="image_compose_color">Color</string>
     <string name="image_compose_color_black">Black</string>
@@ -1117,11 +1112,17 @@
     <string name="image_compose_color_yellow">Yellow</string>
     <string name="image_compose_contrast">Contrast</string>
     <string name="image_compose_delete">Delete</string>
+    <string name="image_compose_discard">Discard</string>
+    <string name="image_compose_discard_body">This removes the photo and everything drawn.</string>
+    <string name="image_compose_discard_title">Discard the image?</string>
+    <string name="image_compose_duplicate">Duplicate</string>
+    <string name="image_compose_edit_text">Edit text</string>
     <string name="image_compose_element">Element %1$d of %2$d</string>
     <string name="image_compose_empty">Draw here, or add a photo</string>
     <string name="image_compose_eyedropper">Pick a color from the photo</string>
     <string name="image_compose_fill">Fill</string>
     <string name="image_compose_improving">Improving…</string>
+    <string name="image_compose_larger">Larger</string>
     <string name="image_compose_look">Look</string>
     <string name="image_compose_look_auto">Auto</string>
     <string name="image_compose_look_black_and_white">Black and white</string>
@@ -1129,6 +1130,11 @@
     <string name="image_compose_look_graphic">Graphic</string>
     <string name="image_compose_look_line_art">Line art</string>
     <string name="image_compose_look_photo">Photo</string>
+    <string name="image_compose_move_down">Move down</string>
+    <string name="image_compose_move_left">Move left</string>
+    <string name="image_compose_move_resize">Move and resize</string>
+    <string name="image_compose_move_right">Move right</string>
+    <string name="image_compose_move_up">Move up</string>
     <string name="image_compose_next_element">Next element</string>
     <string name="image_compose_open">Add image</string>
     <string name="image_compose_photo_detail">%1$d x %2$d cells, %3$d colors</string>
@@ -1141,6 +1147,7 @@
     <string name="image_compose_rotate">Rotate</string>
     <string name="image_compose_saturation">Saturation</string>
     <string name="image_compose_send">Send</string>
+    <string name="image_compose_send_failed">The image was not sent. Try again.</string>
     <string name="image_compose_shape">Shape</string>
     <string name="image_compose_shape_landscape">Landscape</string>
     <string name="image_compose_shape_portrait">Portrait</string>
@@ -1148,9 +1155,9 @@
     <string name="image_compose_size_large">Large</string>
     <string name="image_compose_size_medium">Medium</string>
     <string name="image_compose_size_small">Small</string>
+    <string name="image_compose_smaller">Smaller</string>
     <string name="image_compose_tab_draw">Draw</string>
     <string name="image_compose_tab_photo">Photo</string>
-    <string name="image_compose_text_add">Add</string>
     <string name="image_compose_text_background">Background</string>
     <string name="image_compose_text_hint">Text</string>
     <string name="image_compose_title">Image</string>

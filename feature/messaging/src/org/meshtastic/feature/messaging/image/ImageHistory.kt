@@ -55,9 +55,11 @@ internal class ImageHistory {
 
     fun redo(current: ImageSnapshot): ImageSnapshot? = step(current, from = redoStack, to = undoStack)
 
-    fun startDrag(current: ImageSnapshot) {
-        if (dragOrigin == null) dragOrigin = current
-    }
+    /** Starts a drag unless one is in progress, and returns the sketch as it was before it. */
+    fun startDrag(current: ImageSnapshot): ImageSnapshot = dragOrigin ?: current.also { dragOrigin = it }
+
+    /** Gives up the drag in progress, returning what to show again. */
+    fun cancelDrag(): ImageSnapshot? = dragOrigin.also { dragOrigin = null }
 
     /** Ends the drag in progress, if any, and reports whether it made a step. */
     fun endDrag(current: ImageSnapshot): Boolean {

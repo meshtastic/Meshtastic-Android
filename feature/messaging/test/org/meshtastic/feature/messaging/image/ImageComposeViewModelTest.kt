@@ -18,6 +18,7 @@
 package org.meshtastic.feature.messaging.image
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -30,6 +31,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.testing.platform.FakeFileService
+import org.meshtastic.kim4.Im4Align
 import org.meshtastic.kim4.Im4EncodeOptions
 import org.meshtastic.kim4.Im4EncodeOptionsBuilder
 import org.meshtastic.kim4.Im4EncodeSession
@@ -53,6 +55,7 @@ private const val DIRECT = "0!abcd1234"
 private const val CHANNEL = "0^all"
 private const val OVERFLOWING_TEXTS = 200
 private const val BLACK = 0xFF000000.toInt()
+private const val RED = 0xFFDD2222.toInt()
 private const val DEBOUNCE_MARGIN = 200L
 private const val DRAG_EVENTS = 3
 private const val PHOTO_SIDE = 32
@@ -387,6 +390,143 @@ class ImageComposeViewModelTest {
 
     /** For tests of the editor's state, where encoding a photo would only take time. */
     private fun drawingOnly() = SketchEncoder { _, options -> Im4Encoder.start(small, options) }
+
+    @Test
+    fun aNewShapeIsSelectedAndAPenStrokeIsNot() = run {
+        val viewModel = viewModel(encoder = drawingOnly())
+
+        viewModel.add(square())
+        assertEquals(0, viewModel.state.value.selected)
+
+        viewModel.add(dot(10f))
+        assertNull(viewModel.state.value.selected)
+    }
+
+    @Test
+    fun restylingTheSelectionIsOneUndoStep() = run {
+        val viewModel = viewModel(encoder = drawingOnly())
+        viewModel.add(square())
+
+        viewModel.onAction(ImageAction.SelectColor(RED))
+        assertEquals(RED, viewModel.state.value.sketch.items.single().argb)
+        assertEquals(RED, viewModel.state.value.argb)
+        viewModel.onAction(ImageAction.Undo)
+
+        assertEquals(listOf<SketchItem>(square()), viewModel.state.value.sketch.items)
+    }
+
+    @Test
+    fun aCanceledGestureChangesNothing() = run {
+        val viewModel = viewModel(encoder = drawingOnly())
+        viewModel.add(square())
+
+        viewModel.onAction(ImageAction.Drag(Offset(20f, 0f)))
+        viewModel.onAction(ImageAction.GestureCancel)
+        viewModel.onAction(ImageAction.Undo)
+
+        // The only step left was adding the square.
+        assertEquals(emptyList(), viewModel.state.value.sketch.items)
+        assertFalse(viewModel.state.value.canUndo)
+    }
+
+    @Test
+    fun aPinchIsMeasuredFromWhereItBegan() = run {
+        val viewModel = viewModel(encoder = drawingOnly())
+        viewModel.add(square())
+
+        listOf(1.5f, 2f).forEach { viewModel.onAction(ImageAction.Pinch(it)) }
+        viewModel.onAction(ImageAction.GestureEnd)
+
+        val pinched = viewModel.state.value.sketch.items.single() as SketchItem.Box
+        assertEquals(Offset(0f, 0f), pinched.start)
+        assertEquals(Offset(200f, 200f), pinched.end)
+    }
+
+    @Test
+    fun aTypedCaptionIsAddedAndSelectedAndEmptyTextAddsNothing() = run {
+        val viewModel = viewModel(encoder = drawingOnly())
+
+        viewModel.onAction(ImageAction.StartTyping(Offset(16f, 16f)))
+        viewModel.onAction(ImageAction.FinishTyping)
+        assertEquals(emptyList(), viewModel.state.value.sketch.items)
+        assertFalse(viewModel.state.value.canUndo)
+
+        viewModel.onAction(ImageAction.StartTyping(Offset(16f, 16f)))
+        viewModel.type("hi ")
+        viewModel.onAction(ImageAction.FinishTyping)
+
+        assertEquals("hi", (viewModel.state.value.sketch.items.single() as SketchItem.Label).text)
+        assertEquals(0, viewModel.state.value.selected)
+    }
+
+    @Test
+    fun emptyingAnEditedCaptionDeletesItAndCancelKeepsIt() = run {
+        val viewModel = viewModel(encoder = drawingOnly())
+        viewModel.add(caption())
+
+        viewModel.onAction(ImageAction.EditText(0))
+        viewModel.type("")
+        viewModel.onAction(ImageAction.CancelTyping)
+        assertEquals(listOf<SketchItem>(caption()), viewModel.state.value.sketch.items)
+
+        viewModel.onAction(ImageAction.EditText(0))
+        viewModel.type("")
+        viewModel.onAction(ImageAction.FinishTyping)
+        assertEquals(emptyList(), viewModel.state.value.sketch.items)
+    }
+
+    @Test
+    fun closingAnUnchangedCaptionRecordsNothing() = run {
+        val viewModel = viewModel(encoder = drawingOnly())
+        viewModel.add(caption())
+
+        viewModel.onAction(ImageAction.EditText(0))
+        // Another measurement of the same text places its box a little differently.
+        val draft = checkNotNull(viewModel.state.value.typing).draft
+        viewModel.onAction(ImageAction.Type(draft.copy(boxWidth = draft.boxWidth + 1f)))
+        viewModel.onAction(ImageAction.FinishTyping)
+        viewModel.onAction(ImageAction.Undo)
+
+        assertEquals(emptyList(), viewModel.state.value.sketch.items)
+    }
+
+    @Test
+    fun anyOtherActionFinishesTheCaption() = run {
+        val viewModel = viewModel(encoder = drawingOnly())
+        viewModel.onAction(ImageAction.StartTyping(Offset(16f, 16f)))
+        viewModel.type("hi")
+
+        viewModel.onAction(ImageAction.SelectTab(ImageTab.Photo))
+
+        assertNull(viewModel.state.value.typing)
+        assertEquals(1, viewModel.state.value.sketch.items.size)
+    }
+
+    @Test
+    fun shortcutsAreSilentWhileTyping() = run {
+        val viewModel = viewModel(encoder = drawingOnly())
+        viewModel.add(square())
+        val selected = viewModel.state.value
+        assertEquals(ImageAction.Delete(0), selected.shortcut(Key.Backspace, command = false, shift = false))
+
+        viewModel.onAction(ImageAction.StartTyping(Offset(16f, 16f)))
+
+        assertNull(viewModel.state.value.shortcut(Key.Z, command = true, shift = false))
+    }
+
+    private fun square() = SketchItem.Box(
+        Offset(50f, 50f),
+        Offset(150f, 150f),
+        BLACK,
+        WIDTH_MEDIUM,
+        ellipse = false,
+        fill = false,
+    )
+
+    private fun caption() = SketchItem.Label("old", Offset(20f, 20f), TEXT_MEDIUM, BLACK, 0, 70f, Im4Align.Left)
+
+    private fun ImageComposeViewModel.type(text: String) =
+        onAction(ImageAction.Type(checkNotNull(state.value.typing).draft.copy(text = text)))
 
     /** A tight budget and one look, which the encoder gets through in a fraction of the time. */
     private fun quickly() = SketchEncoder { sketch, _ ->

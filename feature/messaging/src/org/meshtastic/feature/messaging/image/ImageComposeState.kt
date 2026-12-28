@@ -19,6 +19,8 @@ package org.meshtastic.feature.messaging.image
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import org.meshtastic.kim4.Im4Align
 import org.meshtastic.kim4.Im4Encoding
 import org.meshtastic.kim4.Im4Look
@@ -30,6 +32,9 @@ import org.meshtastic.kim4.im4Sketch
 internal const val SKETCH_SIDE = 320f
 
 private const val SHORT_SIDE = 240f
+
+/** How far from an element a tap still selects it, in sketch units. */
+internal const val SELECT_SLOP = 12f
 
 internal const val WIDTH_THIN = 4f
 internal const val WIDTH_MEDIUM = 10f
@@ -90,43 +95,6 @@ internal enum class ImageShape(val width: Float, val height: Float) {
 @Immutable
 internal data class PhotoAdjust(val brightness: Float = 0f, val contrast: Float = 0f, val saturation: Float = 0f)
 
-/** One thing drawn, in sketch units. */
-@Immutable
-internal sealed interface SketchItem {
-    data class Stroke(val points: List<Offset>, val argb: Int, val width: Float, val fill: Boolean) : SketchItem
-
-    data class Line(val start: Offset, val end: Offset, val argb: Int, val width: Float, val arrow: Boolean) :
-        SketchItem
-
-    /** A rectangle or ellipse between two opposite corners. */
-    data class Box(
-        val start: Offset,
-        val end: Offset,
-        val argb: Int,
-        val width: Float,
-        val ellipse: Boolean,
-        val fill: Boolean,
-    ) : SketchItem
-
-    data class Label(
-        val text: String,
-        val at: Offset,
-        val size: Float,
-        val argb: Int,
-        val boxArgb: Int,
-        val boxWidth: Float,
-        val align: Im4Align,
-    ) : SketchItem
-
-    /** The same item moved by [by]. */
-    fun moved(by: Offset): SketchItem = when (this) {
-        is Stroke -> copy(points = points.map { it + by })
-        is Line -> copy(start = start + by, end = end + by)
-        is Box -> copy(start = start + by, end = end + by)
-        is Label -> copy(at = at + by)
-    }
-}
-
 /** What undo and redo move between. */
 @Immutable
 internal data class ImageSnapshot(
@@ -167,7 +135,30 @@ internal data class ImageSnapshot(
 
     /** The drawing alone, whose element numbers are the indexes of [items]. For hit tests and outlines. */
     fun itemsSketch(): Im4Sketch = im4Sketch(shape.width, shape.height) { items.forEach { add(it) } }
+
+    val frame: Size
+        get() = Size(shape.width, shape.height)
+
+    /** What the item at [index] covers, strokes and all. */
+    fun boundsOf(index: Int): Rect {
+        val item = items[index]
+        if (item is SketchItem.Label) return Rect(item.at, Size(item.boxWidth, item.height))
+        return itemsSketch().boundsOf(index).let { Rect(it.left, it.top, it.right, it.bottom) }
+    }
+
+    /** The topmost item within [slop] of [at], or null. */
+    fun itemAt(at: Offset, slop: Float = SELECT_SLOP): Int? = items.indices.lastOrNull { index ->
+        val item = items[index]
+        if (item is SketchItem.Label) {
+            boundsOf(index).inflate(slop).contains(at)
+        } else {
+            im4Sketch(shape.width, shape.height) { add(item) }.elementAt(at.x, at.y, slop) >= 0
+        }
+    }
 }
+
+/** A caption being typed on the canvas. [index] is the item being edited, or null for a new one. */
+@Immutable internal data class Typing(val index: Int?, val anchor: Offset, val draft: SketchItem.Label)
 
 private fun Im4SketchBuilder.add(item: SketchItem) {
     when (item) {
@@ -243,6 +234,10 @@ internal data class ImageComposeUiState(
     val fill: Boolean = false,
     /** The index in the sketch's items of the selected one. */
     val selected: Int? = null,
+    val textSize: Float = TEXT_MEDIUM,
+    val textBackground: Boolean = false,
+    val textAlign: Im4Align = Im4Align.Left,
+    val typing: Typing? = null,
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
     val photoUnreadable: Boolean = false,
@@ -251,7 +246,7 @@ internal data class ImageComposeUiState(
     val sent: Boolean = false,
 ) {
     val canSend: Boolean
-        get() = encode is EncodeState.Fits && !sending
+        get() = encode is EncodeState.Fits && !sending && typing == null
 
     /** The offered encoding that is marked as picked. */
     val marked: Im4Encoding?
@@ -259,110 +254,4 @@ internal data class ImageComposeUiState(
             (encode as? EncodeState.Fits)?.encoding
                 ?: choices.firstOrNull { colorBand(it.photoColors) == sketch.band }
                 ?: offered.firstOrNull()
-}
-
-internal sealed interface ImageAction {
-    /** An action that makes a new sketch, as one undo step. */
-    sealed interface Edit : ImageAction {
-        fun applyTo(sketch: ImageSnapshot): ImageSnapshot
-    }
-
-    data class Add(val item: SketchItem) : Edit {
-        override fun applyTo(sketch: ImageSnapshot) = sketch.copy(items = sketch.items + item)
-    }
-
-    data class Transform(val transform: PhotoTransform) : Edit {
-        override fun applyTo(sketch: ImageSnapshot) = sketch.copy(transform = transform)
-    }
-
-    /** Keeps the zoom and centers the photo. */
-    data object RotatePhoto : Edit {
-        override fun applyTo(sketch: ImageSnapshot) = sketch.copy(
-            quarterTurns = (sketch.quarterTurns + 1) % 4,
-            transform = PhotoTransform(zoom = sketch.transform.zoom),
-        )
-    }
-
-    data class Choose(val encoding: Im4Encoding) : Edit {
-        override fun applyTo(sketch: ImageSnapshot) = sketch.copy(band = colorBand(encoding.photoColors))
-    }
-
-    data class SetPhoto(val photo: ArgbPhoto) : Edit {
-        override fun applyTo(sketch: ImageSnapshot) =
-            RemovePhoto.applyTo(sketch).copy(photo = photo, band = sketch.band)
-    }
-
-    data object RemovePhoto : Edit {
-        override fun applyTo(sketch: ImageSnapshot) = sketch.copy(
-            photo = null,
-            quarterTurns = 0,
-            transform = PhotoTransform(),
-            adjust = PhotoAdjust(),
-            look = Im4Look.Automatic,
-            band = null,
-        )
-    }
-
-    data class Adjust(val adjust: PhotoAdjust) : Edit {
-        override fun applyTo(sketch: ImageSnapshot) = sketch.copy(adjust = adjust)
-    }
-
-    /** Picking a look also gives the pick back to the encoder. */
-    data class SetLook(val look: Im4Look) : Edit {
-        override fun applyTo(sketch: ImageSnapshot) = sketch.copy(look = look, band = null)
-    }
-
-    /** Keeps what is drawn centered. */
-    data class SetShape(val shape: ImageShape) : Edit {
-        override fun applyTo(sketch: ImageSnapshot): ImageSnapshot {
-            val by = Offset((shape.width - sketch.shape.width) / 2, (shape.height - sketch.shape.height) / 2)
-            return sketch.copy(shape = shape, items = sketch.items.map { it.moved(by) })
-        }
-    }
-
-    data class Delete(val index: Int) : Edit {
-        override fun applyTo(sketch: ImageSnapshot) =
-            sketch.copy(items = sketch.items.filterIndexed { at, _ -> at != index })
-    }
-
-    data object Clear : Edit {
-        override fun applyTo(sketch: ImageSnapshot) = ImageSnapshot(shape = sketch.shape)
-    }
-
-    data class SelectTab(val tab: ImageTab) : ImageAction
-
-    data class SelectTool(val tool: ImageTool) : ImageAction
-
-    data class SelectColor(val argb: Int) : ImageAction
-
-    data class SelectWidth(val width: Float) : ImageAction
-
-    data object ToggleFill : ImageAction
-
-    data object ToggleEyedropper : ImageAction
-
-    /** Takes the photo's color under [at], a point of the sketch. */
-    data class Eyedrop(val at: Offset) : ImageAction
-
-    /** Selects the item at [at], a point of the sketch, or nothing when there is none. */
-    data class SelectAt(val at: Offset) : ImageAction
-
-    /** Selects the item [step] places on from the selected one. */
-    data class StepSelection(val step: Int) : ImageAction
-
-    /** Moves the selected item. Every [Drag] up to the next [GestureEnd] is one undo step. */
-    data class Drag(val by: Offset) : ImageAction
-
-    /** A [change] shown while a slider is held. Every [Slide] up to the next [GestureEnd] is one undo step. */
-    data class Slide(val change: Edit) : ImageAction
-
-    data object GestureEnd : ImageAction
-
-    data object Undo : ImageAction
-
-    data object Redo : ImageAction
-
-    data object PhotoErrorShown : ImageAction
-
-    data object SendErrorShown : ImageAction
 }

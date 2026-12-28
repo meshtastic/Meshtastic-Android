@@ -31,12 +31,13 @@ import kotlin.test.assertEquals
 class ImageComposeControlsTest {
     @Test
     fun theSelectedToolIsScrolledIntoARowTooNarrowForAllOfThem() = runComposeUiTest {
-        val state = ImageComposeUiState(maxBytes = 163, tool = ImageTool.Text)
-        setContent { AppTheme { DrawPanel(state, onAction = {}, onAddText = {}, Modifier.width(300.dp)) } }
+        setContent {
+            AppTheme { ToolBar(ImageTool.Text, onAction = {}, vertical = false, Modifier.width(300.dp)) }
+        }
         waitForIdle()
 
-        // Bounds are clipped to what shows, so a tool that is cut off measures less than its 48 dp.
-        val shown = onNodeWithContentDescription("Text").fetchSemanticsNode().boundsInRoot.width
-        assertEquals(with(density) { 48.dp.toPx() }, shown)
+        // Bounds are clipped to what shows, so a tool that is cut off measures less than it takes.
+        val tool = onNodeWithContentDescription("Text").fetchSemanticsNode()
+        assertEquals(tool.size.width.toFloat(), tool.boundsInRoot.width)
     }
 }

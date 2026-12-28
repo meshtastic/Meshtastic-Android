@@ -214,7 +214,7 @@ private fun LookChoice(selected: Im4Look, onAction: (ImageAction) -> Unit) {
 @Composable
 private fun ShapeChoice(selected: ImageShape, onAction: (ImageAction) -> Unit) {
     val name = stringResource(Res.string.image_compose_shape)
-    ChoiceRow(
+    SegmentedChoice(
         choices = SHAPES,
         selected = selected,
         onSelect = { onAction(ImageAction.SetShape(it)) },

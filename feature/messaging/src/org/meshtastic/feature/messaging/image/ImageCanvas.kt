@@ -18,10 +18,6 @@
 package org.meshtastic.feature.messaging.image
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculatePan
-import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,12 +36,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -58,9 +56,6 @@ import org.meshtastic.core.resources.image_compose_preview
 import org.meshtastic.core.ui.im4.Im4Image
 import org.meshtastic.core.ui.im4.argbImageBitmap
 
-/** A line or shape shorter than this, in sketch units, is a slipped finger. */
-private const val MIN_SHAPE = 4f
-
 /**
  * What the image is composed on. It shows what the receiver gets, with the shape under the finger or the selection
  * drawn over it, and the source photo while that is being moved. On the Photo tab the finger moves the photo.
@@ -69,7 +64,6 @@ private const val MIN_SHAPE = 4f
 internal fun ImageCanvas(
     state: ImageComposeUiState,
     onAction: (ImageAction) -> Unit,
-    onTextAt: (Offset) -> Unit,
     onPickPhoto: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -78,7 +72,6 @@ internal fun ImageCanvas(
     var dragging by remember { mutableStateOf(false) }
     val current by rememberUpdatedState(state)
     val action by rememberUpdatedState(onAction)
-    val textAt by rememberUpdatedState(onTextAt)
     val photo = remember(state.sketch.photo, state.sketch.quarterTurns) { state.sketch.turnedPhoto() }
     val measurer = rememberTextMeasurer()
     val sans = MaterialTheme.typography.bodyMedium.fontFamily
@@ -87,65 +80,118 @@ internal fun ImageCanvas(
     val preview = stringResource(Res.string.image_compose_preview)
     val description = (listOf(preview) + state.encode.preview?.document?.texts.orEmpty()).joinToString(" ")
     val selected = state.selectedItem()
+    val typing = state.typing
     val outline =
-        remember(state.sketch.items, shape, state.selected) {
-            state.selected?.takeIf { it in state.sketch.items.indices }?.let { state.sketch.itemsSketch().boundsOf(it) }
+        remember(state.sketch.items, shape, state.selected, typing == null) {
+            state.selected
+                ?.takeIf { typing == null && it in state.sketch.items.indices }
+                ?.let { index ->
+                    val bounds = state.sketch.boundsOf(index)
+                    bounds to state.sketch.items[index].handles(bounds)
+                }
         }
+    val actions = selectionActions(state, onAction)
     // The moved photo stays put until the state has caught up, which then shows the source itself.
     LaunchedEffect(state.sketch.transform) { moving = null }
+    val gestures =
+        Modifier.pointerInput(state.tab, state.tool, state.eyedropping, typing != null, photo, shape) {
+            canvasGestures(
+                photo,
+                state = { current },
+                onAction = { action(it) },
+                onFraming = { moving = it },
+                onLive = { live = it },
+                onDragging = { dragging = it },
+            )
+        }
     Box(
-        modifier =
-        modifier.aspectRatio(shape.aspect).excludeSystemGestures().pointerInput(
-            state.tab,
-            state.tool,
-            state.eyedropping,
-            photo,
-            shape,
-        ) {
-            when {
-                current.tab == ImageTab.Photo ->
-                    if (photo != null) {
-                        movePhoto(photo, shape, { current.sketch.transform }, { moving = it }) {
-                            if (it == current.sketch.transform) moving = null
-                            action(ImageAction.Transform(it))
-                        }
-                    }
-
-                current.eyedropping -> tap(shape) { action(ImageAction.Eyedrop(it)) }
-
-                current.tool == ImageTool.Select -> select(shape, { action(it) }) { dragging = it }
-
-                else ->
-                    draw(shape, { current }, { live = it }, { textAt(it) }) {
-                        action(ImageAction.Add(it))
-                        live = null
-                    }
-            }
-        },
+        modifier = modifier.aspectRatio(shape.aspect).excludeSystemGestures(),
         contentAlignment = Alignment.Center,
     ) {
-        state.encode.preview?.let {
-            // The canvas below names itself for the whole stack.
-            Box(Modifier.fillMaxSize().semantics(mergeDescendants = true) {}) {
-                Im4Image(it.document, Modifier.fillMaxSize())
+        // The encoded image still has the caption being edited, so the canvas draws the source without it.
+        val hidden = typing?.index
+        state.encode.preview
+            ?.takeIf { hidden == null }
+            ?.let {
+                // The canvas below names itself for the whole stack.
+                Box(Modifier.fillMaxSize().semantics(mergeDescendants = true) {}) {
+                    Im4Image(it.document, Modifier.fillMaxSize())
+                }
             }
-        }
-        Canvas(Modifier.fillMaxSize().semantics { contentDescription = description }) {
+        Canvas(
+            Modifier.fillMaxSize().then(gestures).semantics {
+                contentDescription = description
+                customActions = actions
+            },
+        ) {
             val scale = size.width / shape.width
             fun draw(item: SketchItem) = drawItem(item, scale, measurer, sans)
             clipRect {
-                val transform = moving ?: state.sketch.transform.takeIf { state.showSource }
-                if (transform != null && photo != null && bitmap != null) {
-                    // The source as it will be framed, with the drawing over it, until the encoder has caught up.
-                    drawCrop(bitmap, transform.crop(photo, shape.aspect))
-                    state.sketch.items.forEach(::draw)
-                }
+                drawSource(state, photo, bitmap, moving, ::draw)
                 live?.let(::draw)
                 if (dragging) selected?.let(::draw)
             }
-            outline?.let { drawSelection(it, scale) }
+            outline?.let { (bounds, handles) -> drawSelection(bounds, handles, scale) }
         }
-        if (state.sketch.isEmpty && live == null) EmptyCanvas(onPickPhoto)
+        typing?.let { CaptionField(it, state.sketch.frame, sans, onAction, Modifier.matchParentSize()) }
+        if (state.sketch.isEmpty && live == null && typing == null) EmptyCanvas(onPickPhoto)
+    }
+}
+
+/**
+ * The source as it will be framed, with the drawing over it, until the encoder has caught up. The caption being edited
+ * is left out of it.
+ */
+private fun DrawScope.drawSource(
+    state: ImageComposeUiState,
+    photo: ArgbPhoto?,
+    bitmap: ImageBitmap?,
+    moving: PhotoTransform?,
+    draw: (SketchItem) -> Unit,
+) {
+    val hidden = state.typing?.index
+    val transform = moving ?: state.sketch.transform.takeIf { state.showSource || hidden != null }
+    val source = transform != null && photo != null && bitmap != null
+    if (source) drawCrop(bitmap, transform.crop(photo, state.sketch.shape.aspect))
+    if (!source && hidden != null) drawRect(Color.White)
+    if (source || hidden != null) {
+        state.sketch.items.forEachIndexed { index, item -> if (index != hidden) draw(item) }
+    }
+}
+
+/** What the fingers on the canvas do, which depends on the tab, the eyedropper and whether a caption is open. */
+private suspend fun PointerInputScope.canvasGestures(
+    photo: ArgbPhoto?,
+    state: () -> ImageComposeUiState,
+    onAction: (ImageAction) -> Unit,
+    onFraming: (PhotoTransform?) -> Unit,
+    onLive: (SketchItem?) -> Unit,
+    onDragging: (Boolean) -> Unit,
+) {
+    val opened = state()
+    val shape = opened.sketch.shape
+    when {
+        opened.tab == ImageTab.Photo ->
+            if (photo != null) {
+                movePhoto(
+                    photo,
+                    shape,
+                    start = { state().sketch.transform },
+                    onMove = onFraming,
+                    onDone = {
+                        if (it == state().sketch.transform) onFraming(null)
+                        onAction(ImageAction.Transform(it))
+                    },
+                    onCancel = { onFraming(null) },
+                )
+            }
+
+        opened.eyedropping -> tap(shape) { onAction(ImageAction.Eyedrop(it)) }
+
+        // A tap outside the field finishes the caption.
+        opened.typing != null -> tap(shape) { onAction(ImageAction.FinishTyping) }
+
+        else -> compose(shape, CanvasInput(state, onAction, onLive, onDragging))
     }
 }
 
@@ -163,87 +209,5 @@ private fun EmptyCanvas(onPickPhoto: () -> Unit) {
             textAlign = TextAlign.Center,
         )
         OutlinedButton(onClick = onPickPhoto) { Text(stringResource(Res.string.image_compose_add_photo)) }
-    }
-}
-
-/** Follows one pointer from down to up and makes the current tool's item from it, in sketch units. */
-private suspend fun PointerInputScope.draw(
-    shape: ImageShape,
-    state: () -> ImageComposeUiState,
-    onLive: (SketchItem?) -> Unit,
-    onTextAt: (Offset) -> Unit,
-    onDone: (SketchItem) -> Unit,
-) {
-    awaitEachGesture {
-        val scale = shape.width / size.width
-        val down = awaitFirstDown()
-        down.consume()
-        val points = mutableListOf(down.position * scale)
-        do {
-            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-            if (change.positionChanged()) points += change.position * scale
-            change.consume()
-            onLive(gestureItem(state(), points.toList()))
-        } while (change.pressed)
-        val item = gestureItem(state(), points.toList())
-        onLive(null)
-        if (state().tool == ImageTool.Text) onTextAt(down.position * scale) else item?.let(onDone)
-    }
-}
-
-private suspend fun PointerInputScope.tap(shape: ImageShape, onTap: (Offset) -> Unit) {
-    awaitEachGesture {
-        val down = awaitFirstDown()
-        down.consume()
-        onTap(down.position * (shape.width / size.width))
-    }
-}
-
-/** What a drag through [points] draws, or null when the tool draws nothing from it. */
-internal fun gestureItem(state: ImageComposeUiState, points: List<Offset>): SketchItem? {
-    val start = points.first()
-    val end = points.last()
-    val long = (end - start).getDistance() >= MIN_SHAPE
-    val spansArea = long && start.x != end.x && start.y != end.y
-    return when (state.tool) {
-        ImageTool.Pen -> SketchItem.Stroke(points, state.argb, state.width, state.fill)
-
-        ImageTool.Line,
-        ImageTool.Arrow,
-        ->
-            SketchItem.Line(start, end, state.argb, state.width, state.tool == ImageTool.Arrow).takeIf { long }
-
-        ImageTool.Rectangle,
-        ImageTool.Ellipse,
-        ->
-            SketchItem.Box(start, end, state.argb, state.width, state.tool == ImageTool.Ellipse, state.fill).takeIf {
-                spansArea
-            }
-
-        ImageTool.Select,
-        ImageTool.Text,
-        -> null
-    }
-}
-
-/** Drags and pinches the photo, and hands over the result when the last finger lifts. */
-private suspend fun PointerInputScope.movePhoto(
-    photo: ArgbPhoto,
-    shape: ImageShape,
-    start: () -> PhotoTransform,
-    onMove: (PhotoTransform) -> Unit,
-    onDone: (PhotoTransform) -> Unit,
-) {
-    awaitEachGesture {
-        awaitFirstDown().consume()
-        var transform = start()
-        do {
-            val event = awaitPointerEvent()
-            val pan = event.calculatePan() / size.width.toFloat()
-            transform = transform.moved(photo, shape.aspect, pan.x, pan.y, event.calculateZoom())
-            event.changes.forEach { it.consume() }
-            onMove(transform)
-        } while (event.changes.any { it.pressed })
-        onDone(transform)
     }
 }

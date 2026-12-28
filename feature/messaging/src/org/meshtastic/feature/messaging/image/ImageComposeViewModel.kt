@@ -17,7 +17,6 @@
 
 package org.meshtastic.feature.messaging.image
 
-import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.zacsweers.metro.AppScope
@@ -60,8 +59,6 @@ private const val DEBOUNCE_MILLIS = 150L
 private const val PHOTO_SIDE = 2048
 private const val MAX_FILE_BYTES = 32L * 1024 * 1024
 
-/** How far from an element a tap still selects it, in sketch units. */
-private const val SELECT_SLOP = 12f
 private const val OPAQUE = 0xFF000000.toInt()
 
 /** Starts an encode. The app uses [Im4Encoder.start]; a test puts its own sessions here. */
@@ -98,37 +95,53 @@ class ImageComposeViewModel(
     private var encodeJob: Job? = null
 
     internal fun onAction(action: ImageAction) {
-        val held = action is ImageAction.Drag || action is ImageAction.Slide
-        if (!held && history.endDrag(state.value.sketch)) {
+        if (state.value.typing != null && action !is ImageAction.WhileTyping) onAction(ImageAction.FinishTyping)
+        val inGesture = action is ImageAction.Held || action == ImageAction.GestureCancel
+        if (!inGesture && history.endDrag(state.value.sketch)) {
             mutableState.update { it.copy(canUndo = true, canRedo = false) }
         }
         when (action) {
-            is ImageAction.Delete -> {
-                edit(action::applyTo)
-                mutableState.update { it.copy(selected = null) }
-            }
-
             // Picking what is marked keeps a remembered band that is not on offer, and records nothing.
             is ImageAction.Choose ->
                 if (
                     action.encoding !== state.value.marked &&
                     colorBand(action.encoding.photoColors) != state.value.sketch.band
                 ) {
-                    edit(action::applyTo)
+                    perform(action)
                 }
 
-            is ImageAction.Edit -> edit(action::applyTo)
+            is ImageAction.Held -> hold(action)
 
-            is ImageAction.Drag -> state.value.selected?.let { index -> live { it.moved(index, action.by) } }
-
-            is ImageAction.Slide -> live(action.change::applyTo)
+            ImageAction.GestureCancel -> history.cancelDrag()?.let(::show)
 
             ImageAction.Undo -> restore(history.undo(state.value.sketch))
 
             ImageAction.Redo -> restore(history.redo(state.value.sketch))
 
-            else -> mutableState.update { it.applied(action) }
+            else -> perform(action)
         }
+    }
+
+    /** Applies [action], as one undo step when it changes the sketch. */
+    private fun perform(action: ImageAction) {
+        val before = state.value.sketch
+        val after = state.value.applied(action).sketch
+        mutableState.update { it.applied(action).copy(sketch = before) }
+        if (after == before) return
+        history.record(before)
+        show(after)
+    }
+
+    /** Shows a change that a gesture is still making. */
+    private fun hold(action: ImageAction.Held) {
+        val sketch = state.value.sketch
+        val origin = history.startDrag(sketch)
+        val next =
+            when (action) {
+                is ImageAction.Slide -> action.change.applyTo(sketch)
+                else -> state.value.selected?.let { sketch.held(origin, it, action) } ?: return
+            }
+        show(next)
     }
 
     internal fun pickPhoto(uri: CommonUri) {
@@ -160,12 +173,6 @@ class ImageComposeViewModel(
         forgetTurnedPhoto()
     }
 
-    /** Shows a change that a gesture is still making. */
-    private fun live(change: (ImageSnapshot) -> ImageSnapshot) {
-        history.startDrag(state.value.sketch)
-        show(change(state.value.sketch))
-    }
-
     private suspend fun readPhoto(uri: CommonUri): ArgbPhoto? = safeCatching {
         var photo: ArgbPhoto? = null
         fileService.readAtMost(uri, MAX_FILE_BYTES + 1) { source ->
@@ -174,14 +181,6 @@ class ImageComposeViewModel(
         photo
     }
         .getOrNull()
-
-    private fun edit(change: (ImageSnapshot) -> ImageSnapshot) {
-        val old = state.value.sketch
-        val new = change(old)
-        if (new == old) return
-        history.record(old)
-        show(new)
-    }
 
     private fun restore(sketch: ImageSnapshot?) {
         if (sketch == null) return
@@ -216,8 +215,23 @@ class ImageComposeViewModel(
     }
 }
 
-private fun ImageSnapshot.moved(index: Int, by: Offset): ImageSnapshot =
-    copy(items = items.mapIndexed { at, item -> if (at == index) item.moved(by) else item })
+/**
+ * [this] sketch with the gesture [action] applied to item [index]. Handles and pinches are measured from [origin], so
+ * that the limits on size do not pile up over a gesture.
+ */
+private fun ImageSnapshot.held(origin: ImageSnapshot, index: Int, action: ImageAction.Held): ImageSnapshot? {
+    val item = origin.items.getOrNull(index) ?: return null
+    return when (action) {
+        is ImageAction.Drag -> items.getOrNull(index)?.let { replacing(index, it.moved(action.by)) }
+
+        is ImageAction.DragHandle ->
+            replacing(index, item.resized(action.handle, action.to, origin.boundsOf(index), frame))
+
+        is ImageAction.Pinch -> replacing(index, item.scaled(action.factor, origin.boundsOf(index), frame))
+
+        is ImageAction.Slide -> null
+    }
+}
 
 /** The state that shows [sketch], before anything has been encoded for it. */
 private fun ImageComposeUiState.showing(sketch: ImageSnapshot): ImageComposeUiState {
@@ -291,19 +305,3 @@ private fun ImageComposeUiState.published(session: Im4EncodeSession): ImageCompo
                 showSource = false,
             )
     }
-
-/** The state after an action that changes only how the editor is used. */
-private fun ImageComposeUiState.applied(action: ImageAction): ImageComposeUiState = when (action) {
-    is ImageAction.SelectTab -> copy(tab = action.tab, eyedropping = false, selected = null)
-    is ImageAction.SelectTool -> copy(tool = action.tool, eyedropping = false, selected = null)
-    is ImageAction.SelectColor -> copy(argb = action.argb, eyedropping = false)
-    is ImageAction.SelectWidth -> copy(width = action.width)
-    ImageAction.ToggleFill -> copy(fill = !fill)
-    ImageAction.ToggleEyedropper -> copy(eyedropping = !eyedropping)
-    ImageAction.PhotoErrorShown -> copy(photoUnreadable = false)
-    ImageAction.SendErrorShown -> copy(sendFailed = false)
-    is ImageAction.SelectAt -> selectedAt(action.at)
-    is ImageAction.StepSelection -> steppedSelection(action.step)
-    is ImageAction.Eyedrop -> eyedropped(action.at)
-    else -> this
-}

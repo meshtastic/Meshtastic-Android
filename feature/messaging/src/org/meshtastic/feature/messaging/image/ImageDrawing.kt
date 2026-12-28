@@ -32,11 +32,9 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import org.meshtastic.kim4.Im4Align
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -92,18 +90,12 @@ internal fun DrawScope.drawItem(item: SketchItem, scale: Float, measurer: TextMe
 }
 
 private fun DrawScope.drawLabel(label: SketchItem.Label, scale: Float, measurer: TextMeasurer, sans: FontFamily?) {
-    val align =
-        when (label.align) {
-            Im4Align.Left -> TextAlign.Left
-            Im4Align.Center -> TextAlign.Center
-            Im4Align.Right -> TextAlign.Right
-        }
     val style =
         TextStyle(
             color = Color(label.argb),
             fontSize = (label.size * scale).toSp(),
             fontFamily = sans,
-            textAlign = align,
+            textAlign = label.align.textAlign,
         )
     val width = (label.boxWidth * scale).roundToInt().coerceAtLeast(1)
     val layout = measurer.measure(label.text, style, constraints = Constraints.fixedWidth(width))
