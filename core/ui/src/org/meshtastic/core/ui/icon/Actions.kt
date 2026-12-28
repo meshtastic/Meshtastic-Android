@@ -23,11 +23,17 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.ic_add
 import org.meshtastic.core.resources.ic_add_photo_alternate
 import org.meshtastic.core.resources.ic_add_reaction
+import org.meshtastic.core.resources.ic_arrow_selector_tool
 import org.meshtastic.core.resources.ic_bar_chart
 import org.meshtastic.core.resources.ic_check
+import org.meshtastic.core.resources.ic_circle
 import org.meshtastic.core.resources.ic_close
+import org.meshtastic.core.resources.ic_colorize
 import org.meshtastic.core.resources.ic_content_copy
+import org.meshtastic.core.resources.ic_crop_square
 import org.meshtastic.core.resources.ic_delete_fill1
+import org.meshtastic.core.resources.ic_delete_sweep
+import org.meshtastic.core.resources.ic_diagonal_line
 import org.meshtastic.core.resources.ic_download
 import org.meshtastic.core.resources.ic_drag_handle
 import org.meshtastic.core.resources.ic_edit
@@ -36,11 +42,13 @@ import org.meshtastic.core.resources.ic_filter_alt
 import org.meshtastic.core.resources.ic_filter_alt_off
 import org.meshtastic.core.resources.ic_folder
 import org.meshtastic.core.resources.ic_folder_open
+import org.meshtastic.core.resources.ic_format_color_fill
 import org.meshtastic.core.resources.ic_keep
 import org.meshtastic.core.resources.ic_list
 import org.meshtastic.core.resources.ic_mark_chat_read
 import org.meshtastic.core.resources.ic_mark_chat_unread
 import org.meshtastic.core.resources.ic_more_vert
+import org.meshtastic.core.resources.ic_north_east
 import org.meshtastic.core.resources.ic_offline_share
 import org.meshtastic.core.resources.ic_output
 import org.meshtastic.core.resources.ic_play_arrow
@@ -48,11 +56,13 @@ import org.meshtastic.core.resources.ic_power_settings_new
 import org.meshtastic.core.resources.ic_qr_code
 import org.meshtastic.core.resources.ic_qr_code_2
 import org.meshtastic.core.resources.ic_qr_code_scanner
+import org.meshtastic.core.resources.ic_redo
 import org.meshtastic.core.resources.ic_refresh
 import org.meshtastic.core.resources.ic_remove
 import org.meshtastic.core.resources.ic_reply
 import org.meshtastic.core.resources.ic_restart_alt
 import org.meshtastic.core.resources.ic_restore
+import org.meshtastic.core.resources.ic_rotate_90_degrees_cw
 import org.meshtastic.core.resources.ic_save
 import org.meshtastic.core.resources.ic_search
 import org.meshtastic.core.resources.ic_select_all
@@ -61,7 +71,9 @@ import org.meshtastic.core.resources.ic_share
 import org.meshtastic.core.resources.ic_sort
 import org.meshtastic.core.resources.ic_system_update
 import org.meshtastic.core.resources.ic_thumb_up
+import org.meshtastic.core.resources.ic_title
 import org.meshtastic.core.resources.ic_translate
+import org.meshtastic.core.resources.ic_undo
 import org.meshtastic.core.resources.ic_upload
 
 val MeshtasticIcons.Add: ImageVector
@@ -153,3 +165,27 @@ val MeshtasticIcons.List: ImageVector
     @Composable get() = vectorResource(Res.drawable.ic_list)
 val MeshtasticIcons.Translate: ImageVector
     @Composable get() = vectorResource(Res.drawable.ic_translate)
+val MeshtasticIcons.SelectPointer: ImageVector
+    @Composable get() = vectorResource(Res.drawable.ic_arrow_selector_tool)
+val MeshtasticIcons.LineTool: ImageVector
+    @Composable get() = vectorResource(Res.drawable.ic_diagonal_line)
+val MeshtasticIcons.ArrowTool: ImageVector
+    @Composable get() = vectorResource(Res.drawable.ic_north_east)
+val MeshtasticIcons.RectangleTool: ImageVector
+    @Composable get() = vectorResource(Res.drawable.ic_crop_square)
+val MeshtasticIcons.EllipseTool: ImageVector
+    @Composable get() = vectorResource(Res.drawable.ic_circle)
+val MeshtasticIcons.TextTool: ImageVector
+    @Composable get() = vectorResource(Res.drawable.ic_title)
+val MeshtasticIcons.FillColor: ImageVector
+    @Composable get() = vectorResource(Res.drawable.ic_format_color_fill)
+val MeshtasticIcons.Eyedropper: ImageVector
+    @Composable get() = vectorResource(Res.drawable.ic_colorize)
+val MeshtasticIcons.Undo: ImageVector
+    @Composable get() = vectorResource(Res.drawable.ic_undo)
+val MeshtasticIcons.Redo: ImageVector
+    @Composable get() = vectorResource(Res.drawable.ic_redo)
+val MeshtasticIcons.ClearAll: ImageVector
+    @Composable get() = vectorResource(Res.drawable.ic_delete_sweep)
+val MeshtasticIcons.Rotate: ImageVector
+    @Composable get() = vectorResource(Res.drawable.ic_rotate_90_degrees_cw)
