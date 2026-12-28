@@ -1016,7 +1016,8 @@ class SharedRadioInterfaceServiceTest {
         val service = service()
         service.connect()
         val closed = links.opened.single()
-        closed.disconnectGate = CompletableDeferred()
+        val gate = CompletableDeferred<Unit>()
+        closed.disconnectGate = gate
         runCurrent()
         val adapterReadsBefore = bluetoothRepository.adapterEnabledReads
 
@@ -1025,14 +1026,17 @@ class SharedRadioInterfaceServiceTest {
         // races past while it waits. Each delivery re-reads the active link when it runs, and the queued
         // return observed the original closing link, so it acts on nothing: the replacement the first
         // return opened stays alone.
-        val lease = radioOperationLock.acquire(RadioOperation.FirmwareMaintenance)
-        bluetoothRepository.setBluetoothEnabled(false)
-        bluetoothRepository.setBluetoothEnabled(true)
-        bluetoothRepository.setBluetoothEnabled(false)
-        bluetoothRepository.setBluetoothEnabled(true)
+        try {
+            val lease = radioOperationLock.acquire(RadioOperation.FirmwareMaintenance)
+            bluetoothRepository.setBluetoothEnabled(false)
+            bluetoothRepository.setBluetoothEnabled(true)
+            bluetoothRepository.setBluetoothEnabled(false)
+            bluetoothRepository.setBluetoothEnabled(true)
 
-        radioOperationLock.release(lease)
-        closed.disconnectGate?.complete(Unit)
+            radioOperationLock.release(lease)
+        } finally {
+            gate.complete(Unit)
+        }
 
         assertTrue(closed.closed)
         assertEquals(
@@ -1187,6 +1191,84 @@ class SharedRadioInterfaceServiceTest {
         assertFalse(replacement.closed)
         assertEquals(connectsBefore, replacement.connects)
         assertEquals(retriesBefore, replacement.retries, "an unrelated TCP link is not woken")
+    }
+
+    @Test
+    fun `a connection published after the arm spends the refresh without a scheduler step`() = runTest {
+        val service = standardSteppedService()
+        service.connect()
+        runCurrent()
+        val link = links.opened.single()
+        service.requestGattCacheInvalidationOnNextConnect(BLE)
+        assertEquals(1, link.gattRefreshes)
+        assertEquals(BLE, service.pendingGattCacheInvalidationAddress)
+
+        link.connection.value = ConnectionState.Connected
+
+        assertNull(
+            service.pendingGattCacheInvalidationAddress,
+            "the post-arm connection spends the request at publication",
+        )
+        runCurrent()
+        assertNull(service.pendingGattCacheInvalidationAddress)
+        assertNull(service.disconnect(), "a post-arm connection does not transfer")
+    }
+
+    @Test
+    fun `a connection published before the arm stays pending across scheduler steps`() = runTest {
+        val service = standardSteppedService()
+        service.connect()
+        runCurrent()
+        val link = links.opened.single()
+        assertNotNull(link.host.openSession())
+        link.connection.value = ConnectionState.Connected
+        service.requestGattCacheInvalidationOnNextConnect(BLE)
+        assertEquals(BLE, service.pendingGattCacheInvalidationAddress, "the queued connection predates the arm")
+
+        runCurrent()
+
+        assertEquals(1, link.gattRefreshes)
+        assertEquals(BLE, service.pendingGattCacheInvalidationAddress, "scheduler steps leave it pending")
+        assertEquals(BLE, service.disconnect(), "the connection before arming does not spend the transfer")
+    }
+
+    @Test
+    fun `a reconnect after arming spends the refresh when a pre-arm connection was published`() = runTest {
+        val service = standardSteppedService()
+        service.connect()
+        runCurrent()
+        val link = links.opened.single()
+        link.connection.value = ConnectionState.Connected
+        service.requestGattCacheInvalidationOnNextConnect(BLE)
+        assertEquals(1, link.gattRefreshes)
+        assertEquals(BLE, service.pendingGattCacheInvalidationAddress, "the pre-arm connection does not spend it")
+
+        link.connection.value = ConnectionState.Reconnecting(MeshtasticException.Transport("dropped"), attempt = 1)
+        link.connection.value = ConnectionState.Connected
+
+        assertNull(service.pendingGattCacheInvalidationAddress, "the reconnect after arming spends the request")
+        runCurrent()
+        assertNull(service.pendingGattCacheInvalidationAddress)
+        assertNull(service.disconnect(), "a spent reconnect does not transfer the request")
+    }
+
+    @Test
+    fun `a connection superseded before the next scheduler step spends the refresh`() = runTest {
+        val service = standardSteppedService()
+        service.connect()
+        runCurrent()
+        val link = links.opened.single()
+        service.requestGattCacheInvalidationOnNextConnect(BLE)
+        assertEquals(1, link.gattRefreshes)
+        assertEquals(BLE, service.pendingGattCacheInvalidationAddress)
+
+        link.connection.value = ConnectionState.Connected
+        link.connection.value = ConnectionState.Disconnected
+
+        assertNull(service.pendingGattCacheInvalidationAddress, "the post-arm connection still spends the request")
+        runCurrent()
+        assertNull(service.pendingGattCacheInvalidationAddress)
+        assertNull(service.disconnect(), "a spent request does not transfer")
     }
 
     @Test
@@ -1407,16 +1489,21 @@ class SharedRadioInterfaceServiceTest {
         val service = service()
         service.connect()
         val link = links.opened.single()
-        link.disconnectGate = CompletableDeferred()
+        val gate = CompletableDeferred<Unit>()
+        link.disconnectGate = gate
 
-        val stopping = launch { service.disconnect() }
-        val request =
-            launch(start = CoroutineStart.UNDISPATCHED) {
-                service.requestGattCacheInvalidationOnNextConnect(BLE)
-            }
-        link.disconnectGate?.complete(Unit)
-        stopping.join()
-        request.join()
+        try {
+            val stopping = launch { service.disconnect() }
+            val request =
+                launch(start = CoroutineStart.UNDISPATCHED) {
+                    service.requestGattCacheInvalidationOnNextConnect(BLE)
+                }
+            gate.complete(Unit)
+            stopping.join()
+            request.join()
+        } finally {
+            gate.complete(Unit)
+        }
 
         service.setDeviceAddress(BLE)
         assertEquals(0, links.opened.last().gattRefreshes, "a request queued across the stop is not stored")
@@ -1500,6 +1587,34 @@ class SharedRadioInterfaceServiceTest {
     }
 
     @Test
+    fun `a GATT refresh armed while admission is published is preserved`() = runTest(testDispatcher) {
+        val service = service()
+        service.connect()
+        val link = links.opened.single()
+        var armed = false
+        backgroundScope.launch(Dispatchers.Unconfined) {
+            service.activeSession.collect { session ->
+                if (session != null && !armed) {
+                    armed = true
+                    service.requestGattCacheInvalidationOnNextConnect(BLE)
+                }
+            }
+        }
+        runCurrent()
+
+        assertNotNull(link.host.openSession())
+        runCurrent()
+
+        assertTrue(armed)
+        assertEquals(1, link.gattRefreshes)
+        assertEquals(
+            BLE,
+            service.pendingGattCacheInvalidationAddress,
+            "a request armed while admission is published belongs to the next connect",
+        )
+    }
+
+    @Test
     fun `selecting another radio ends a request bound to the deselected one`() = runTest(testDispatcher) {
         val service = service(BLE)
         service.setDeviceAddress(null)
@@ -1555,17 +1670,22 @@ class SharedRadioInterfaceServiceTest {
         val service = service()
         service.connect()
         val link = links.opened.single()
-        link.disconnectGate = CompletableDeferred()
+        val gate = CompletableDeferred<Unit>()
+        link.disconnectGate = gate
 
-        val disconnecting = launch { service.disconnect() }
-        val request =
-            launch(start = CoroutineStart.UNDISPATCHED) {
-                service.requestGattCacheInvalidationOnNextConnect(BLE)
-            }
-        service.setDeviceAddress(null)
-        link.disconnectGate?.complete(Unit)
-        disconnecting.join()
-        request.join()
+        try {
+            val disconnecting = launch { service.disconnect() }
+            val request =
+                launch(start = CoroutineStart.UNDISPATCHED) {
+                    service.requestGattCacheInvalidationOnNextConnect(BLE)
+                }
+            service.setDeviceAddress(null)
+            gate.complete(Unit)
+            disconnecting.join()
+            request.join()
+        } finally {
+            gate.complete(Unit)
+        }
         runCurrent()
         service.completeLinkAdmission(BLE)
 

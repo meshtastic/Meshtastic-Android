@@ -1010,6 +1010,45 @@ class RadioControllerImplTest {
     }
 
     @Test
+    fun `a connection observed while the switch stops does not re-arm its GATT refresh`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        withRealRadio(prefsAddress = target) {
+            nodeManager.myNodeNum.value = 1234
+            nodeManager.connectionIdentity.value = null
+            meshPrefs.deviceAddress.value = target
+            shared.completeLinkAdmission(target)
+            shared.connect()
+            val first = links.opened.single()
+            shared.requestGattCacheInvalidationOnNextConnect(target)
+            assertEquals(1, first.gattRefreshes)
+            databaseManager.setReadyAddress(null)
+            val controller = createController()
+            val gate = CompletableDeferred<Unit>()
+            first.disconnectGate = gate
+
+            val switching = launch { controller.setDeviceAddress(target) }
+            try {
+                runCurrent()
+                assertEquals(1, first.disconnects, "the switch's stop is parked inside the link disconnect")
+                first.connection.value = ConnectionState.Connected
+                runCurrent()
+            } finally {
+                gate.complete(Unit)
+            }
+            advanceUntilIdle()
+            switching.join()
+
+            assertEquals(2, links.opened.size)
+            assertEquals(
+                0,
+                links.opened.last().gattRefreshes,
+                "a connection observed during the stop spends the request before it can transfer",
+            )
+            assertNull(shared.pendingGattCacheInvalidationAddress)
+        }
+    }
+
+    @Test
     fun setDeviceAddressRestoresPreviousSelectionWhenTransportRejectsNewAddress() = runTest {
         val selectedAddress = meshPrefs.deviceAddress
         val controller = createController(scope = backgroundScope, deviceAddress = "old:addr")

@@ -230,11 +230,13 @@ class FakeRadioInterfaceService(val serviceScope: CoroutineScope = MainScope()) 
         if (connectAdmitsSession && activeSession.value == null) admitSelectedSession()
     }
 
-    override suspend fun disconnect() {
+    override suspend fun disconnect(): String? {
         disconnectCount++
         onDisconnect()
+        val pending = gattCacheInvalidationRequestedForState.value
         gattCacheInvalidationRequestedForState.value = null
         revokeActiveSession()
+        return pending
     }
 
     /** Number of [connectSelected] calls; every invocation counts, before the real service's selection check. */

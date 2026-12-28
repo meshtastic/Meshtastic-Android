@@ -457,27 +457,26 @@ private class DeviceSwitchTransaction(
     private val meshPrefs: MeshPrefs,
 ) {
     /**
-     * Captures a pending refresh for the incoming radio before the stop (the stop clears the armed request), revokes
-     * the old radio session, activates the radio's database, completes its admission so the gate cannot refuse the
-     * radio this switch deliberately targets, re-arms the refresh after activation and before the transport publishes
-     * the selection, and rolls the switch back — admission included — on failure. A same-selection activation that
-     * fails before replacing admission keeps the selection and closes a Ready admission that no longer matches the
-     * database. Never admits a radio other than [address]. Every call enters from [RadioControllerImpl] under its
-     * device-switch mutex.
+     * Takes the pending refresh the stop returns for the incoming radio, revokes the old radio session, activates the
+     * radio's database, completes its admission so the gate cannot refuse the radio this switch deliberately targets,
+     * re-arms the refresh after activation and before the transport publishes the selection, and rolls the switch back
+     * — admission included — on failure. A same-selection activation that fails before replacing admission keeps the
+     * selection and closes a Ready admission that no longer matches the database. Never admits a radio other than
+     * [address]. Every call enters from [RadioControllerImpl] under its device-switch mutex.
      */
     @Suppress("TooGenericExceptionCaught")
     suspend fun switchSelectionTo(address: String, previousAddress: String?, armGattRefresh: Boolean) {
+        // Revoke the old radio session before switching or re-running the database. Otherwise a session replaced by
+        // the switch can deliver one last frame after switchDevice() has moved currentDb, writing stale-session data
+        // into the database that switch installs. The stop also takes any request still eligible after the old link
+        // has closed, so a connection or admission landing before the stop cannot resurrect a spent refresh.
+        val stoppedGattRefresh = radioInterfaceService.disconnect()
         val pendingGattRefresh =
             if (armGattRefresh) {
                 address
             } else {
-                radioInterfaceService.pendingGattCacheInvalidationAddress?.takeIf { it == address }
+                stoppedGattRefresh?.takeIf { it == address }
             }
-
-        // Revoke the old radio session before switching or re-running the database. Otherwise a session replaced by
-        // the switch can deliver one last frame after switchDevice() has moved currentDb, writing stale-session data
-        // into the database that switch installs.
-        radioInterfaceService.disconnect()
         var writtenAdmission: LinkAdmissionState? = null
         var replacedAdmission: LinkAdmissionState? = null
         val admissionBefore = radioInterfaceService.linkAdmission.value

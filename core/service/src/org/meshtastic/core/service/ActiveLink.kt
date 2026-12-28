@@ -44,8 +44,22 @@ internal class ActiveLink(
     /** Whether this link has reached [ConnectionState.Connected]; failures before that name a connect problem. */
     @Volatile var connected = false
 
-    /** Counts [ConnectionState.Connected] observations, so a GATT refresh can tell progress made after it bound. */
-    val connectionProgress = atomic(0L)
+    /**
+     * Count of [ConnectionState.Connected] publications observed before their state write returns. The link state is
+     * observed without batching, so a disconnect and reconnect cannot collapse into one latest state.
+     */
+    private val connectionProgress = atomic(0L)
+
+    /** Records [state] as published by the link's connection state flow. */
+    fun onConnectionStateObserved(state: ConnectionState) {
+        if (state is ConnectionState.Connected) connectionProgress.incrementAndGet()
+    }
+
+    /** Captures the connection progress published before a GATT refresh binds. */
+    fun connectionBaseline(): Long = connectionProgress.value
+
+    /** True once a connection is published after [baseline]. */
+    fun connectionProgressedAfter(baseline: Long): Boolean = connectionProgress.value > baseline
 
     /** The reason last shown for this link, so an attempt that fails the same way stays quiet. */
     @Volatile var shownReason: TransportDisconnectReason? = null

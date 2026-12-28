@@ -27,6 +27,7 @@ import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
@@ -48,6 +49,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -184,11 +186,11 @@ class SharedRadioInterfaceService(
         val address: String,
         val boundLink: ActiveLink?,
         val reOffered: Boolean,
-        val progressAtBind: Long = 0L,
+        val baseline: Long = 0L,
     ) {
-        /** True until the bound link observes a connection after binding; the request is then spent. */
+        /** True until the bound link produces a connection after binding; the request is then spent. */
         val isPending: Boolean
-            get() = boundLink == null || boundLink.connectionProgress.value == progressAtBind
+            get() = boundLink?.let { !it.connectionProgressedAfter(baseline) } ?: true
     }
 
     /** The pending GATT cache refresh request, or null. Replaced wholesale when the firmware arms a newer request. */
@@ -281,12 +283,14 @@ class SharedRadioInterfaceService(
         val session = ActiveRadioSession(sessionGenerationCounter.incrementAndGet(), active.address)
         // Derived from the link's scope, so the session's work is a child of the link and ends with it.
         val scope = active.link.sessionScope(active.scope, dispatchers.default)
+        // Snapshot the request before admission becomes visible: a request armed while the admission is published
+        // belongs to that newer arm, and the compare-and-set below must leave it standing.
+        val request = gattRefreshFor.value
         activeRadioSession = OpenSession(session, scope, active)
         activeSession.value = session.context
         sessionGeneration.value = session.generation
-        // The admission ends the request this link took; the compare-and-set keeps a request armed meanwhile standing,
-        // and a pending request for another radio is untouched.
-        val request = gattRefreshFor.value
+        // The admission ends the request this link took; the compare-and-set clears only the captured request, and a
+        // pending request for another radio is untouched.
         if (request != null && request.boundLink === active) gattRefreshFor.compareAndSet(request, null)
         Logger.i { "Admitted session ${session.generation} for ${active.address.anonymize}" }
         return session.context
@@ -356,9 +360,9 @@ class SharedRadioInterfaceService(
     // ── The selected radio's link ───────────────────────────────────────────
 
     private fun onLinkState(active: ActiveLink, state: ConnectionState) {
+        active.onConnectionStateObserved(state)
         if (state is ConnectionState.Connected) {
             active.connected = true
-            active.connectionProgress.incrementAndGet()
             active.shownReason = null
         }
         val reason = active.failureReason(state) ?: return
@@ -427,10 +431,12 @@ class SharedRadioInterfaceService(
         activeLink.value = active
         Logger.i { "Opened the link for ${address.anonymize}" }
         active.pipeline = scope.handledLaunch { link.run(LinkHost(active)) }
+        // Unconfined resumes this non-suspending observer inline on the producer's state write, so every publication
+        // advances the link's progress before the write returns instead of collapsing into a later latest value.
         link.connection
             .onEach { onLinkState(active, it) }
             .catch { Logger.e(it) { "Link state handling failed for ${address.anonymize}" } }
-            .launchIn(scope)
+            .launchIn(scope + Dispatchers.Unconfined)
         active.connect = scope.launch {
             // With auto-reconnect on, connect() returns at the first Connected and throws only on Failed, which
             // the state already shows.
@@ -445,11 +451,11 @@ class SharedRadioInterfaceService(
      */
     private fun offerGattRefresh(request: GattRefreshRequest?, active: ActiveLink) {
         if (request == null || request.address != active.address || request.boundLink != null) return
-        val progressAtBind = active.connectionProgress.value
+        val baseline = active.connectionBaseline()
         if (!active.link.refreshGattCacheOnNextConnect()) return
         gattRefreshFor.compareAndSet(
             request,
-            GattRefreshRequest(request.address, active, request.reOffered, progressAtBind),
+            GattRefreshRequest(request.address, active, request.reOffered, baseline),
         )
     }
 
@@ -470,8 +476,12 @@ class SharedRadioInterfaceService(
         gattRefreshFor.compareAndSet(request, reOffer)
     }
 
-    /** Drains the open link's session, disconnects its client and releases it. Must be called under [linkMutex]. */
-    private suspend fun closeLinkLocked() = withContext(NonCancellable) {
+    /**
+     * Drains the open link's session, disconnects its client and releases it. A replacement hands a request bound to
+     * the closing link to the next link unless [releaseRequest] is disabled, in which case the stop takes the request
+     * itself once the link has closed. Must be called under [linkMutex].
+     */
+    private suspend fun closeLinkLocked(releaseRequest: Boolean = true) = withContext(NonCancellable) {
         val active = activeLink.value
         if (active == null) {
             // A link that never opened, or one closed after its install failed, left Failed with nothing to close.
@@ -487,7 +497,7 @@ class SharedRadioInterfaceService(
             active.pipeline?.cancelAndJoin()
             idleState.value = ConnectionState.Disconnected
             activeLink.value = null
-            releaseGattRefresh(active)
+            if (releaseRequest) releaseGattRefresh(active)
             ignoreExceptionSuspend { active.link.close() }
             active.scope.cancel("link closed")
             Logger.i { "Closed the link for ${active.address.anonymize}" }
@@ -692,13 +702,22 @@ class SharedRadioInterfaceService(
         }
     }
 
-    override suspend fun disconnect() {
+    override suspend fun disconnect(): String? {
+        var transferred: String? = null
         linkMutex.withLock {
             connectionRequested = false
-            gattRefreshFor.value = null
-            ignoreExceptionSuspend { closeLinkLocked() }
+            val request = gattRefreshFor.value
+            ignoreExceptionSuspend { closeLinkLocked(releaseRequest = false) }
             synchronized(selectionLock) { stopGeneration++ }
+            // The stop owns the request only when it is still the stored request after the link's callbacks have
+            // stopped and its bound link has made no connection progress. An admission racing through the close clears
+            // its captured request; a connection observed while closing leaves the bound link progressed.
+            if (request != null && gattRefreshFor.value === request && request.isPending) {
+                transferred = request.address
+            }
+            gattRefreshFor.value = null
         }
+        return transferred
     }
 
     override suspend fun requestGattCacheInvalidationOnNextConnect(address: String) {
@@ -715,16 +734,17 @@ class SharedRadioInterfaceService(
             if (overtaken) return
             val active = activeLink.value
             var bound: ActiveLink? = null
-            var progressAtBind = 0L
+            var baseline = 0L
             if (active != null && active.address == address) {
-                progressAtBind = active.connectionProgress.value
+                baseline = active.connectionBaseline()
                 if (active.link.refreshGattCacheOnNextConnect()) bound = active
             }
             // Check and store under the same lock as selection publication and stops, with no foreign call in it, so
             // neither can land after the check and before the request is stored.
             synchronized(selectionLock) {
                 if (selectionGeneration != selectionAtCall || stopGeneration != stopAtCall) return
-                gattRefreshFor.value = GattRefreshRequest(address, bound, reOffered = false, progressAtBind)
+                gattRefreshFor.value =
+                    GattRefreshRequest(address = address, boundLink = bound, reOffered = false, baseline = baseline)
             }
         }
         Logger.d { "GATT cache refresh requested for the next Bluetooth connect to ${address.anonymize}" }

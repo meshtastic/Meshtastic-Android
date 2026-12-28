@@ -235,9 +235,11 @@ interface RadioInterfaceService : RadioSessionAuthority {
 
     /**
      * Revokes app session admission and disconnects the selected radio's client after its session work drains. Safe to
-     * call with nothing connected. Suspends until teardown completes.
+     * call with nothing connected. Suspends until teardown completes. Returns the address of the pending GATT cache
+     * refresh carried across this stop when the request was still eligible after the link stopped, or null; the stop
+     * clears the request and the caller may re-arm the returned address before selecting the radio again.
      */
-    suspend fun disconnect()
+    suspend fun disconnect(): String?
 
     /**
      * Requests that the next Bluetooth connection to [address] refreshes Android's GATT service cache before service
@@ -251,8 +253,7 @@ interface RadioInterfaceService : RadioSessionAuthority {
 
     /**
      * The radio address whose next Bluetooth connection still has an armed GATT cache refresh, or null when none is
-     * armed or the link the request bound to has observed a connection since arming. Exposed so the device controller
-     * can carry a pre-armed firmware refresh across its own stop before reselecting the target radio.
+     * armed or the link the request bound to has observed a connection since arming.
      */
     val pendingGattCacheInvalidationAddress: String?
         get() = null
