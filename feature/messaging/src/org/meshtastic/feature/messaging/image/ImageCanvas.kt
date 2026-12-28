@@ -32,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,25 +41,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Fill
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
@@ -67,14 +57,9 @@ import org.meshtastic.core.resources.image_compose_empty
 import org.meshtastic.core.resources.image_compose_preview
 import org.meshtastic.core.ui.im4.Im4Image
 import org.meshtastic.core.ui.im4.argbImageBitmap
-import kotlin.math.PI
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.roundToInt
-import kotlin.math.sin
 
-private const val ARROW_TURN = 150.0 * PI / 180.0
-private const val ARROW_HEAD_WIDTHS = 3
+/** A line or shape shorter than this, in sketch units, is a slipped finger. */
+private const val MIN_SHAPE = 4f
 
 /**
  * What the image is composed on. It shows what the receiver gets, with the shape under the finger or the selection
@@ -94,7 +79,9 @@ internal fun ImageCanvas(
     val current by rememberUpdatedState(state)
     val action by rememberUpdatedState(onAction)
     val textAt by rememberUpdatedState(onTextAt)
-    val photo = state.sketch.photo
+    val photo = remember(state.sketch.photo, state.sketch.quarterTurns) { state.sketch.turnedPhoto() }
+    val measurer = rememberTextMeasurer()
+    val sans = MaterialTheme.typography.bodyMedium.fontFamily
     val shape = state.sketch.shape
     val bitmap = remember(photo) { photo?.let { argbImageBitmap(it.argb, it.width, it.height) } }
     val preview = stringResource(Res.string.image_compose_preview)
@@ -104,15 +91,23 @@ internal fun ImageCanvas(
         remember(state.sketch.items, shape, state.selected) {
             state.selected?.takeIf { it in state.sketch.items.indices }?.let { state.sketch.itemsSketch().boundsOf(it) }
         }
+    // The moved photo stays put until the state has caught up, which then shows the source itself.
+    LaunchedEffect(state.sketch.transform) { moving = null }
     Box(
         modifier =
-        modifier.aspectRatio(shape.aspect).pointerInput(state.tab, state.tool, state.eyedropping, photo, shape) {
+        modifier.aspectRatio(shape.aspect).excludeSystemGestures().pointerInput(
+            state.tab,
+            state.tool,
+            state.eyedropping,
+            photo,
+            shape,
+        ) {
             when {
                 current.tab == ImageTab.Photo ->
                     if (photo != null) {
                         movePhoto(photo, shape, { current.sketch.transform }, { moving = it }) {
+                            if (it == current.sketch.transform) moving = null
                             action(ImageAction.Transform(it))
-                            moving = null
                         }
                     }
 
@@ -137,13 +132,16 @@ internal fun ImageCanvas(
         }
         Canvas(Modifier.fillMaxSize().semantics { contentDescription = description }) {
             val scale = size.width / shape.width
+            fun draw(item: SketchItem) = drawItem(item, scale, measurer, sans)
             clipRect {
-                val transform = moving
+                val transform = moving ?: state.sketch.transform.takeIf { state.showSource }
                 if (transform != null && photo != null && bitmap != null) {
+                    // The source as it will be framed, with the drawing over it, until the encoder has caught up.
                     drawCrop(bitmap, transform.crop(photo, shape.aspect))
+                    state.sketch.items.forEach(::draw)
                 }
-                live?.let { drawItem(it, scale) }
-                if (dragging) selected?.let { drawItem(it, scale) }
+                live?.let(::draw)
+                if (dragging) selected?.let(::draw)
             }
             outline?.let { drawSelection(it, scale) }
         }
@@ -166,15 +164,6 @@ private fun EmptyCanvas(onPickPhoto: () -> Unit) {
         )
         OutlinedButton(onClick = onPickPhoto) { Text(stringResource(Res.string.image_compose_add_photo)) }
     }
-}
-
-private fun DrawScope.drawCrop(bitmap: ImageBitmap, crop: PhotoCrop) {
-    drawImage(
-        image = bitmap,
-        srcOffset = IntOffset(crop.left.roundToInt(), crop.top.roundToInt()),
-        srcSize = IntSize(crop.width.roundToInt(), crop.height.roundToInt()),
-        dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
-    )
 }
 
 /** Follows one pointer from down to up and makes the current tool's item from it, in sketch units. */
@@ -211,17 +200,18 @@ private suspend fun PointerInputScope.tap(shape: ImageShape, onTap: (Offset) -> 
 }
 
 /** What a drag through [points] draws, or null when the tool draws nothing from it. */
-private fun gestureItem(state: ImageComposeUiState, points: List<Offset>): SketchItem? {
+internal fun gestureItem(state: ImageComposeUiState, points: List<Offset>): SketchItem? {
     val start = points.first()
     val end = points.last()
-    val spansArea = start.x != end.x && start.y != end.y
+    val long = (end - start).getDistance() >= MIN_SHAPE
+    val spansArea = long && start.x != end.x && start.y != end.y
     return when (state.tool) {
         ImageTool.Pen -> SketchItem.Stroke(points, state.argb, state.width, state.fill)
 
         ImageTool.Line,
         ImageTool.Arrow,
         ->
-            SketchItem.Line(start, end, state.argb, state.width, state.tool == ImageTool.Arrow).takeIf { start != end }
+            SketchItem.Line(start, end, state.argb, state.width, state.tool == ImageTool.Arrow).takeIf { long }
 
         ImageTool.Rectangle,
         ImageTool.Ellipse,
@@ -255,59 +245,5 @@ private suspend fun PointerInputScope.movePhoto(
             onMove(transform)
         } while (event.changes.any { it.pressed })
         onDone(transform)
-    }
-}
-
-/** Draws [item] as a gesture previews it. Text shows only as its selection outline. */
-private fun DrawScope.drawItem(item: SketchItem, scale: Float) {
-    fun stroke(width: Float) = Stroke(width = width * scale, cap = StrokeCap.Square, join = StrokeJoin.Miter)
-
-    when (item) {
-        is SketchItem.Stroke -> {
-            val path = pathThrough(item.points, scale)
-            if (item.fill) {
-                path.close()
-                drawPath(path, Color(item.argb))
-            }
-            drawPath(path, Color(item.argb), style = stroke(item.width))
-        }
-
-        is SketchItem.Line -> {
-            drawPath(pathThrough(listOf(item.start, item.end), scale), Color(item.argb), style = stroke(item.width))
-            if (item.arrow) drawArrowHead(item, scale)
-        }
-
-        is SketchItem.Box -> {
-            val bounds = Rect(item.start * scale, item.end * scale).normalized()
-            val styles = listOfNotNull(stroke(item.width), Fill.takeIf { item.fill })
-            styles.forEach {
-                if (item.ellipse) {
-                    drawOval(Color(item.argb), bounds.topLeft, Size(bounds.width, bounds.height), style = it)
-                } else {
-                    drawRect(Color(item.argb), bounds.topLeft, Size(bounds.width, bounds.height), style = it)
-                }
-            }
-        }
-
-        // Text is placed by its dialog.
-        is SketchItem.Label -> Unit
-    }
-}
-
-private fun Rect.normalized() = Rect(minOf(left, right), minOf(top, bottom), maxOf(left, right), maxOf(top, bottom))
-
-private fun pathThrough(points: List<Offset>, scale: Float): Path = Path().apply {
-    val first = points.first() * scale
-    moveTo(first.x, first.y)
-    // A single point still has to paint a dot.
-    points.forEach { lineTo(it.x * scale, it.y * scale) }
-}
-
-private fun DrawScope.drawArrowHead(line: SketchItem.Line, scale: Float) {
-    val travel = atan2((line.end.y - line.start.y).toDouble(), (line.end.x - line.start.x).toDouble())
-    listOf(travel + ARROW_TURN, travel - ARROW_TURN).forEach { angle ->
-        val length = ARROW_HEAD_WIDTHS * line.width
-        val tip = line.end + Offset((length * cos(angle)).toFloat(), (length * sin(angle)).toFloat())
-        drawLine(Color(line.argb), line.end * scale, tip * scale, line.width * scale, StrokeCap.Square)
     }
 }

@@ -60,16 +60,19 @@ private fun gradient(): ArgbPhoto = ArgbPhoto(
 
 /** The screen as it is once [sketch] has been encoded to the end. */
 private fun encoded(sketch: ImageSnapshot): ImageComposeUiState {
-    val encode =
-        when (val result = Im4Encoder.fit(sketch.toSketch(), PREVIEW_BYTES)) {
-            is Im4EncodeResult.Encoded ->
-                EncodeState.Fits(result.encoding, listOf(result.encoding) + result.alternatives, refined = true)
+    val state = ImageComposeUiState(maxBytes = PREVIEW_BYTES, sketch = sketch, canUndo = true)
+    return when (val result = Im4Encoder.fit(sketch.toSketch(), PREVIEW_BYTES)) {
+        is Im4EncodeResult.Encoded ->
+            state.copy(
+                encode = EncodeState.Fits(result.encoding, refined = true),
+                offered = listOf(result.encoding) + result.alternatives,
+                choices = (listOf(result.encoding) + result.alternatives).inRow(),
+            )
 
-            is Im4EncodeResult.TooBig -> EncodeState.TooBig(result.closest, last = null)
+        is Im4EncodeResult.TooBig -> state.copy(encode = EncodeState.TooBig(result.closest, last = null))
 
-            is Im4EncodeResult.Pending -> EncodeState.Empty
-        }
-    return ImageComposeUiState(maxBytes = PREVIEW_BYTES, sketch = sketch, encode = encode, canUndo = true)
+        is Im4EncodeResult.Pending -> state
+    }
 }
 
 @Composable

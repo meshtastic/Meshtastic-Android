@@ -67,6 +67,9 @@ import org.meshtastic.core.resources.image_compose_cancel
 import org.meshtastic.core.resources.image_compose_clear
 import org.meshtastic.core.resources.image_compose_clear_body
 import org.meshtastic.core.resources.image_compose_clear_title
+import org.meshtastic.core.resources.image_compose_discard
+import org.meshtastic.core.resources.image_compose_discard_body
+import org.meshtastic.core.resources.image_compose_discard_title
 import org.meshtastic.core.resources.image_compose_improving
 import org.meshtastic.core.resources.image_compose_photo_detail
 import org.meshtastic.core.resources.image_compose_size_large
@@ -87,6 +90,7 @@ import org.meshtastic.kim4.Im4Encoding
 private const val TEXT_MAX_LENGTH = 60
 
 /** Room beyond the measured line, so that rounding to cells does not wrap it. */
+private const val ALIGNED_SLACK = 1.2f
 private const val BOX_SLACK = 0.25f
 
 private const val HALF_LUMINANCE = 0.5f
@@ -288,7 +292,9 @@ private fun labelItem(
     textWidth: Float,
     sketchWidth: Float,
 ): SketchItem.Label {
-    val width = minOf(textWidth + size * BOX_SLACK, sketchWidth)
+    // Another device's font can be wider, and a centered or right-aligned caption should not wrap for that.
+    val boxWidth = if (align == Im4Align.Left) textWidth + size * BOX_SLACK else textWidth * ALIGNED_SLACK
+    val width = minOf(boxWidth, sketchWidth)
     val anchor =
         when (align) {
             Im4Align.Left -> 0f
@@ -298,6 +304,21 @@ private fun labelItem(
     val left = (at.x - anchor).coerceIn(0f, sketchWidth - width)
     val contrast = if (Color(argb).luminance() > HALF_LUMINANCE) BLACK_ARGB else WHITE_ARGB
     return SketchItem.Label(text, Offset(left, at.y), size, argb, if (background) contrast else 0, width, align)
+}
+
+@Composable
+internal fun DiscardImageDialog(onDiscard: () -> Unit, onDismiss: () -> Unit) {
+    MeshtasticDialog(
+        titleRes = Res.string.image_compose_discard_title,
+        messageRes = Res.string.image_compose_discard_body,
+        confirmTextRes = Res.string.image_compose_discard,
+        dismissTextRes = Res.string.image_compose_cancel,
+        onConfirm = {
+            onDismiss()
+            onDiscard()
+        },
+        onDismiss = onDismiss,
+    )
 }
 
 @Composable

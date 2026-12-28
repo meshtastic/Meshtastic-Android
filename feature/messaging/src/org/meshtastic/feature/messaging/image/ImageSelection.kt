@@ -97,7 +97,7 @@ internal suspend fun PointerInputScope.select(
             change.consume()
         } while (change.pressed)
         onDrag(false)
-        onAction(ImageAction.DragEnd)
+        onAction(ImageAction.GestureEnd)
     }
 }
 

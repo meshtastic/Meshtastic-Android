@@ -19,6 +19,9 @@ package org.meshtastic.feature.messaging.image
 
 private const val UNDO_DEPTH = 50
 
+/** How many source photos the history keeps alive. */
+private const val PHOTO_DEPTH = 3
+
 /** The snapshots that undo and redo move between. A drag is one step however many moves it takes. */
 internal class ImageHistory {
     private val undoStack = ArrayDeque<ImageSnapshot>()
@@ -38,6 +41,14 @@ internal class ImageHistory {
         undoStack.addLast(before)
         if (undoStack.size > UNDO_DEPTH) undoStack.removeFirst()
         redoStack.clear()
+        forgetOldPhotos()
+    }
+
+    private fun forgetOldPhotos() {
+        while (undoStack.mapNotNull { it.photo }.distinct().size > PHOTO_DEPTH) {
+            val oldest = undoStack.firstNotNullOf { it.photo }
+            repeat(undoStack.indexOfLast { it.photo === oldest } + 1) { undoStack.removeFirst() }
+        }
     }
 
     fun undo(current: ImageSnapshot): ImageSnapshot? = step(current, from = undoStack, to = redoStack)

@@ -41,9 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -110,7 +108,7 @@ internal fun PhotoPanel(
     onPickPhoto: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val photo = state.sketch.photo
+    val photo = state.sketch.turnedPhoto()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (photo == null) {
             Button(onClick = onPickPhoto, modifier = Modifier.fillMaxWidth()) {
@@ -118,7 +116,7 @@ internal fun PhotoPanel(
             }
             ShapeChoice(state.sketch.shape, onAction)
         } else {
-            (state.encode as? EncodeState.Fits)?.let { Alternatives(it, onAction) }
+            if (state.choices.isNotEmpty()) Alternatives(state.choices, state.marked, onAction)
             LookChoice(state.sketch.look, onAction)
             ShapeChoice(state.sketch.shape, onAction)
             ZoomAndRotate(state.sketch, photo, onAction)
@@ -135,13 +133,13 @@ internal fun PhotoPanel(
 
 /** Pictures of what else fits, each as it would arrive. */
 @Composable
-private fun Alternatives(fits: EncodeState.Fits, onAction: (ImageAction) -> Unit) {
+private fun Alternatives(choices: List<Im4Encoding>, marked: Im4Encoding?, onAction: (ImageAction) -> Unit) {
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        fits.choices.forEach { choice ->
-            Thumbnail(choice, selected = choice == fits.encoding) { onAction(ImageAction.Choose(choice)) }
+        choices.forEach { choice ->
+            Thumbnail(choice, selected = choice === marked) { onAction(ImageAction.Choose(choice)) }
         }
     }
 }
@@ -216,10 +214,11 @@ private fun ZoomAndRotate(sketch: ImageSnapshot, photo: ArgbPhoto, onAction: (Im
             label = stringResource(Res.string.image_compose_zoom),
             value = transform.zoom,
             range = 1f..PhotoTransform.MAX_ZOOM,
-            onDone = {
+            onSlide = {
                 val zoomed = transform.moved(photo, sketch.shape.aspect, 0f, 0f, it / transform.zoom)
-                onAction(ImageAction.Transform(zoomed))
+                onAction(ImageAction.Slide(ImageAction.Transform(zoomed)))
             },
+            onDone = { onAction(ImageAction.GestureEnd) },
             modifier = Modifier.weight(1f),
         )
         IconButton(onClick = { onAction(ImageAction.RotatePhoto) }) {
@@ -230,6 +229,8 @@ private fun ZoomAndRotate(sketch: ImageSnapshot, photo: ArgbPhoto, onAction: (Im
 
 @Composable
 private fun Adjustments(adjust: PhotoAdjust, onAction: (ImageAction) -> Unit) {
+    fun slide(to: PhotoAdjust) = onAction(ImageAction.Slide(ImageAction.Adjust(to)))
+    val done = { onAction(ImageAction.GestureEnd) }
     Column {
         Text(stringResource(Res.string.image_compose_adjust), style = MaterialTheme.typography.titleSmall)
         val range = -1f..1f
@@ -237,40 +238,45 @@ private fun Adjustments(adjust: PhotoAdjust, onAction: (ImageAction) -> Unit) {
             label = stringResource(Res.string.image_compose_brightness),
             value = adjust.brightness,
             range = range,
-            onDone = { onAction(ImageAction.Adjust(adjust.copy(brightness = it))) },
+            onSlide = { slide(adjust.copy(brightness = it)) },
+            onDone = done,
         )
         LabeledSlider(
             label = stringResource(Res.string.image_compose_contrast),
             value = adjust.contrast,
             range = range,
-            onDone = { onAction(ImageAction.Adjust(adjust.copy(contrast = it))) },
+            onSlide = { slide(adjust.copy(contrast = it)) },
+            onDone = done,
         )
         LabeledSlider(
             label = stringResource(Res.string.image_compose_saturation),
             value = adjust.saturation,
             range = range,
-            onDone = { onAction(ImageAction.Adjust(adjust.copy(saturation = it))) },
+            onSlide = { slide(adjust.copy(saturation = it)) },
+            onDone = done,
         )
     }
 }
 
-/** Reports its value when the thumb is let go, so that a drag is one undo step. */
+/** [onSlide] follows the thumb and [onDone] marks where it is let go. */
 @Composable
 private fun LabeledSlider(
     label: String,
     value: Float,
     range: ClosedFloatingPointRange<Float>,
-    onDone: (Float) -> Unit,
+    onSlide: (Float) -> Unit,
+    onDone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var held by remember(value) { mutableFloatStateOf(value) }
+    val slide by rememberUpdatedState(onSlide)
+    val done by rememberUpdatedState(onDone)
     Column(modifier) {
         Text(label, style = MaterialTheme.typography.labelMedium)
         Slider(
-            state = rememberHoistedSliderState(held, valueRange = range),
-            onValueChange = { held = it },
+            state = rememberHoistedSliderState(value, valueRange = range),
+            onValueChange = { slide(it) },
             modifier = Modifier.semantics { contentDescription = label },
-            onValueChangeFinished = { onDone(held) },
+            onValueChangeFinished = { done() },
         )
     }
 }

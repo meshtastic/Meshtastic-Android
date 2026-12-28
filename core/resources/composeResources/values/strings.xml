@@ -1084,6 +1084,10 @@
     <string name="im4_invalid">This image can't be shown</string>
     <string name="im4_unsupported">This image uses a format this app version can't show</string>
     <!-- IMAGE -->
+    <string name="image_compose_discard">Discard</string>
+    <string name="image_compose_discard_title">Discard the image?</string>
+    <string name="image_compose_discard_body">This removes the photo and everything drawn.</string>
+    <string name="image_compose_send_failed">The image was not sent. Try again.</string>
     <string name="image_compose_add_photo">Add photo</string>
     <string name="image_compose_add_text">Add text</string>
     <string name="image_compose_adjust">Adjust</string>

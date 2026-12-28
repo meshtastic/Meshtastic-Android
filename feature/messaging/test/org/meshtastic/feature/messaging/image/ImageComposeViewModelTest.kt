@@ -32,7 +32,9 @@ import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.testing.platform.FakeFileService
 import org.meshtastic.kim4.Im4EncodeOptions
 import org.meshtastic.kim4.Im4EncodeOptionsBuilder
+import org.meshtastic.kim4.Im4EncodeSession
 import org.meshtastic.kim4.Im4Encoder
+import org.meshtastic.kim4.Im4Look
 import org.meshtastic.kim4.Im4Sketch
 import org.meshtastic.kim4.im4Sketch
 import kotlin.test.AfterTest
@@ -61,12 +63,14 @@ class ImageComposeViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val sent = mutableListOf<ByteArray>()
     private val offered = mutableListOf<Int>()
+    private var sendFails = false
 
     private val sender =
         object : PacketMediaSender {
             override val isAvailable = true
 
             override suspend fun sendIm4(im4: ByteArray, contactKey: String, replyId: Int?) {
+                check(!sendFails) { "The radio refused" }
                 sent += im4
             }
         }
@@ -209,7 +213,7 @@ class ImageComposeViewModelTest {
         viewModel.onAction(ImageAction.SelectAt(Offset(10f, 10f)))
 
         repeat(DRAG_EVENTS) { viewModel.onAction(ImageAction.Drag(Offset(20f, 0f))) }
-        viewModel.onAction(ImageAction.DragEnd)
+        viewModel.onAction(ImageAction.GestureEnd)
 
         val moved = dot(10f).moved(Offset(DRAG_EVENTS * 20f, 0f))
         assertEquals(listOf(moved), viewModel.state.value.sketch.items)
@@ -222,16 +226,124 @@ class ImageComposeViewModelTest {
         val viewModel = viewModel()
         viewModel.setPhoto(gradient())
         advanceUntilIdle()
-        val first = assertIs<EncodeState.Fits>(viewModel.state.value.encode)
-        val other = first.choices.first { it.photoColors != first.encoding.photoColors }
+        val winner = assertIs<EncodeState.Fits>(viewModel.state.value.encode).encoding
+        val other = viewModel.state.value.choices.first { it !== winner }
         viewModel.onAction(ImageAction.Choose(other))
 
         viewModel.add(dot(10f))
         advanceUntilIdle()
 
         val next = assertIs<EncodeState.Fits>(viewModel.state.value.encode)
-        assertEquals(other.photoColors, next.encoding.photoColors)
-        assertEquals(other.look, next.encoding.look)
+        assertEquals(colorBand(other.photoColors), colorBand(next.encoding.photoColors))
+        assertTrue(viewModel.state.value.choices.map { colorBand(it.photoColors) }.toSet().size > 1)
+        assertEquals(Im4Look.Auto, viewModel.state.value.sketch.look)
+    }
+
+    @Test
+    fun theRowKeepsItsBandsInOrderWhileSearching() = run {
+        val viewModel = viewModel()
+        viewModel.setPhoto(gradient())
+        advanceUntilIdle()
+        val rows = mutableListOf<List<Int>>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.state.collect { state -> rows += state.choices.map { it.photoColors } }
+        }
+
+        viewModel.add(dot(10f))
+        advanceUntilIdle()
+
+        val before = rows.first().map(::colorBand).toSet()
+        val after = rows.last().map(::colorBand).toSet()
+        rows.forEach { row ->
+            assertEquals(row.sorted(), row)
+            assertTrue(row.map(::colorBand).containsAll(before intersect after), "A band left the row: $rows")
+        }
+    }
+
+    @Test
+    fun replacingThePhotoKeepsThePickedBand() = run {
+        val viewModel = viewModel()
+        viewModel.setPhoto(gradient())
+        advanceUntilIdle()
+        val other = viewModel.state.value.choices.first { it !== viewModel.state.value.marked }
+        viewModel.onAction(ImageAction.Choose(other))
+
+        viewModel.setPhoto(gradient())
+
+        assertEquals(colorBand(other.photoColors), viewModel.state.value.sketch.band)
+    }
+
+    @Test
+    fun anOvertakenSessionIsCanceled() = run {
+        lateinit var viewModel: ImageComposeViewModel
+        val sessions = mutableListOf<Im4EncodeSession>()
+        viewModel =
+            viewModel(
+                encoder = { sketch, options ->
+                    if (sessions.isEmpty()) viewModel.add(dot(20f))
+                    Im4Encoder.start(sketch, options).also { sessions += it }
+                },
+            )
+        viewModel.add(dot(10f))
+        advanceUntilIdle()
+
+        assertTrue(sessions.first().isFinished)
+        assertFalse(sessions.first().isRefined)
+    }
+
+    @Test
+    fun aSliderDragIsOneUndoStep() = run {
+        val viewModel = viewModel()
+        viewModel.setPhoto(ArgbPhoto(2, 2, IntArray(4) { BLACK }))
+
+        listOf(0.1f, 0.2f, 0.3f).forEach {
+            viewModel.onAction(ImageAction.Slide(ImageAction.Adjust(PhotoAdjust(brightness = it))))
+        }
+        viewModel.onAction(ImageAction.GestureEnd)
+        viewModel.onAction(ImageAction.Undo)
+
+        assertEquals(PhotoAdjust(), viewModel.state.value.sketch.adjust)
+    }
+
+    @Test
+    fun undoHistoryKeepsThreePhotos() = run {
+        val viewModel = viewModel()
+        val photos = List(5) { ArgbPhoto(2, 2, IntArray(4) { BLACK }) }
+        photos.forEach { viewModel.setPhoto(it) }
+
+        val restored = buildList {
+            while (viewModel.state.value.canUndo) {
+                viewModel.onAction(ImageAction.Undo)
+                add(viewModel.state.value.sketch.photo)
+            }
+        }
+
+        assertEquals(listOf<ArgbPhoto?>(photos[3], photos[2], photos[1]), restored)
+    }
+
+    @Test
+    fun aFailedSendKeepsTheImage() = run {
+        val viewModel = viewModel()
+        sendFails = true
+        viewModel.add(dot(10f))
+        advanceUntilIdle()
+
+        viewModel.send()
+        advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertFalse(state.sent)
+        assertTrue(state.sendFailed)
+        assertTrue(state.canSend)
+        assertEquals(listOf<SketchItem>(dot(10f)), state.sketch.items)
+    }
+
+    @Test
+    fun aSlippedFingerDrawsNoShape() {
+        val state = ImageComposeUiState(maxBytes = 163, tool = ImageTool.Line)
+
+        assertNull(gestureItem(state, listOf(Offset(10f, 10f), Offset(13f, 10f))))
+        assertNotNull(gestureItem(state, listOf(Offset(10f, 10f), Offset(14f, 10f))))
     }
 
     @Test

@@ -18,6 +18,7 @@
 package org.meshtastic.feature.messaging.image
 
 import androidx.compose.ui.geometry.Offset
+import kotlin.concurrent.Volatile
 
 /** A photo as unpremultiplied `0xAARRGGBB` pixels, row by row. */
 internal class ArgbPhoto(val width: Int, val height: Int, val argb: IntArray) {
@@ -26,6 +27,28 @@ internal class ArgbPhoto(val width: Int, val height: Int, val argb: IntArray) {
         val turned = IntArray(argb.size) { index -> argb[(height - 1 - index % height) * width + index / height] }
         return ArgbPhoto(height, width, turned)
     }
+}
+
+private class Turned(val source: ArgbPhoto, val quarterTurns: Int, val photo: ArgbPhoto)
+
+// One entry, so that undo history holds a count of turns instead of a turned copy a step.
+@Volatile private var lastTurned: Turned? = null
+
+/** The photo turned [quarterTurns] times 90 degrees clockwise. */
+internal fun ArgbPhoto.turned(quarterTurns: Int): ArgbPhoto {
+    if (quarterTurns == 0) return this
+    val cached = lastTurned?.takeIf { it.source === this && it.quarterTurns == quarterTurns }
+    return cached?.photo ?: turnedAnew(quarterTurns).also { lastTurned = Turned(this, quarterTurns, it) }
+}
+
+private fun ArgbPhoto.turnedAnew(quarterTurns: Int): ArgbPhoto {
+    var photo = this
+    repeat(quarterTurns) { photo = photo.rotated() }
+    return photo
+}
+
+internal fun forgetTurnedPhoto() {
+    lastTurned = null
 }
 
 /** The part of a photo that fills the sketch, in the photo's pixels. */
@@ -69,7 +92,7 @@ internal data class PhotoTransform(val zoom: Float = 1f, val centerX: Float = 0.
 
 /**
  * Decodes an image file to at most [maxSide] pixels on its long side, or returns null when this platform can't read it.
- * Android applies the EXIF orientation; the other targets do not.
+ * The EXIF orientation is applied.
  */
 internal expect fun decodePhoto(bytes: ByteArray, maxSide: Int): ArgbPhoto?
 
@@ -77,7 +100,7 @@ private const val OPAQUE = 0xFF000000.toInt()
 
 /** Takes the photo's color under [at], a point of the sketch, as the drawing color. */
 internal fun ImageComposeUiState.eyedropped(at: Offset): ImageComposeUiState {
-    val photo = sketch.photo ?: return this
+    val photo = sketch.turnedPhoto() ?: return this
     val crop = sketch.transform.crop(photo, sketch.shape.aspect)
     val x = (crop.left + at.x / sketch.shape.width * crop.width).toInt().coerceIn(0, photo.width - 1)
     val y = (crop.top + at.y / sketch.shape.height * crop.height).toInt().coerceIn(0, photo.height - 1)

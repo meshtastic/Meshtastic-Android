@@ -41,6 +41,25 @@ internal const val TEXT_LARGE = 56f
 
 private const val BLACK = 0xFF000000.toInt()
 
+/** The most colors of each band the encoder offers alternatives from. */
+private val COLOR_BANDS = listOf(2, 4, 8, 16)
+
+/** Which band of color counts [colors] is in. */
+internal fun colorBand(colors: Int): Int = COLOR_BANDS.indexOfFirst { colors <= it }
+
+/** The encoding of [band], or the first one, which is the winner, when that band is not offered. */
+internal fun List<Im4Encoding>.ofBand(band: Int?): Im4Encoding? =
+    firstOrNull { colorBand(it.photoColors) == band } ?: firstOrNull()
+
+/**
+ * The thumbnail row for these encodings, few colors to many so that none swaps places. A band of [previous] that these
+ * do not offer keeps its thumbnail.
+ */
+internal fun List<Im4Encoding>.inRow(previous: List<Im4Encoding> = emptyList()): List<Im4Encoding> {
+    val bands = map { colorBand(it.photoColors) }
+    return (this + previous.filter { colorBand(it.photoColors) !in bands }).sortedBy { it.photoColors }
+}
+
 internal enum class ImageTool {
     Select,
     Pen,
@@ -113,18 +132,31 @@ internal sealed interface SketchItem {
 internal data class ImageSnapshot(
     val items: List<SketchItem> = emptyList(),
     val photo: ArgbPhoto? = null,
+    /** How many quarter turns clockwise [photo] is shown at. */
+    val quarterTurns: Int = 0,
     val transform: PhotoTransform = PhotoTransform(),
     val adjust: PhotoAdjust = PhotoAdjust(),
     val shape: ImageShape = ImageShape.Square,
     val look: Im4Look = Im4Look.Auto,
-    /** The photo colors of the alternative picked, or 0 to leave the choice to the encoder. */
-    val chosenColors: Int = 0,
+    /** The color band of the alternative picked, or null to show the encoder's winner. */
+    val band: Int? = null,
 ) {
     val isEmpty: Boolean
         get() = items.isEmpty() && photo == null
 
+    fun turnedPhoto(): ArgbPhoto? = photo?.turned(quarterTurns)
+
+    /** Whether [other] encodes to the same choices: they differ at most in which one is picked. */
+    fun sameImage(other: ImageSnapshot): Boolean = copy(band = null) == other.copy(band = null)
+
+    /** Whether [other] places the same part of the same photo. */
+    fun sameFraming(other: ImageSnapshot): Boolean = photo === other.photo &&
+        quarterTurns == other.quarterTurns &&
+        transform == other.transform &&
+        shape == other.shape
+
     fun toSketch(): Im4Sketch = im4Sketch(shape.width, shape.height) {
-        photo?.let {
+        turnedPhoto()?.let {
             photo(it.argb, it.width, it.height)
             val crop = transform.crop(it, shape.aspect)
             photoCrop(crop.left, crop.top, crop.left + crop.width, crop.top + crop.height)
@@ -178,8 +210,8 @@ internal sealed interface EncodeState {
 
     data class Working(override val preview: Im4Encoding?) : EncodeState
 
-    /** [encoding] is what Send sends. [choices] are the encodings offered, [encoding] among them. */
-    data class Fits(val encoding: Im4Encoding, val choices: List<Im4Encoding>, val refined: Boolean) : EncodeState {
+    /** [encoding] is what Send sends. */
+    data class Fits(val encoding: Im4Encoding, val refined: Boolean) : EncodeState {
         override val preview: Im4Encoding
             get() = encoding
     }
@@ -195,6 +227,12 @@ internal data class ImageComposeUiState(
     val maxBytes: Int,
     val sketch: ImageSnapshot = ImageSnapshot(),
     val encode: EncodeState = EncodeState.Empty,
+    /** The encodings last offered for the photo, the winner first. */
+    val offered: List<Im4Encoding> = emptyList(),
+    /** The thumbnail row. It stays while the next encode runs. */
+    val choices: List<Im4Encoding> = emptyList(),
+    /** Whether the photo's framing has changed since the last result, so the canvas shows the source instead. */
+    val showSource: Boolean = false,
     val tab: ImageTab = ImageTab.Draw,
     val tool: ImageTool = ImageTool.Pen,
     val argb: Int = BLACK,
@@ -209,10 +247,18 @@ internal data class ImageComposeUiState(
     val canRedo: Boolean = false,
     val photoUnreadable: Boolean = false,
     val sending: Boolean = false,
+    val sendFailed: Boolean = false,
     val sent: Boolean = false,
 ) {
     val canSend: Boolean
         get() = encode is EncodeState.Fits && !sending
+
+    /** The offered encoding that is marked as picked. */
+    val marked: Im4Encoding?
+        get() =
+            (encode as? EncodeState.Fits)?.encoding
+                ?: choices.firstOrNull { colorBand(it.photoColors) == sketch.band }
+                ?: offered.firstOrNull()
 }
 
 internal sealed interface ImageAction {
@@ -229,22 +275,31 @@ internal sealed interface ImageAction {
         override fun applyTo(sketch: ImageSnapshot) = sketch.copy(transform = transform)
     }
 
+    /** Keeps the zoom and centers the photo. */
     data object RotatePhoto : Edit {
-        override fun applyTo(sketch: ImageSnapshot) =
-            sketch.copy(photo = sketch.photo?.rotated(), transform = PhotoTransform())
+        override fun applyTo(sketch: ImageSnapshot) = sketch.copy(
+            quarterTurns = (sketch.quarterTurns + 1) % 4,
+            transform = PhotoTransform(zoom = sketch.transform.zoom),
+        )
+    }
+
+    data class Choose(val encoding: Im4Encoding) : Edit {
+        override fun applyTo(sketch: ImageSnapshot) = sketch.copy(band = colorBand(encoding.photoColors))
     }
 
     data class SetPhoto(val photo: ArgbPhoto) : Edit {
-        override fun applyTo(sketch: ImageSnapshot) = RemovePhoto.applyTo(sketch).copy(photo = photo)
+        override fun applyTo(sketch: ImageSnapshot) =
+            RemovePhoto.applyTo(sketch).copy(photo = photo, band = sketch.band)
     }
 
     data object RemovePhoto : Edit {
         override fun applyTo(sketch: ImageSnapshot) = sketch.copy(
             photo = null,
+            quarterTurns = 0,
             transform = PhotoTransform(),
             adjust = PhotoAdjust(),
             look = Im4Look.Auto,
-            chosenColors = 0,
+            band = null,
         )
     }
 
@@ -252,9 +307,9 @@ internal sealed interface ImageAction {
         override fun applyTo(sketch: ImageSnapshot) = sketch.copy(adjust = adjust)
     }
 
-    /** Picking a look also gives the number of colors back to the encoder. */
+    /** Picking a look also gives the pick back to the encoder. */
     data class SetLook(val look: Im4Look) : Edit {
-        override fun applyTo(sketch: ImageSnapshot) = sketch.copy(look = look, chosenColors = 0)
+        override fun applyTo(sketch: ImageSnapshot) = sketch.copy(look = look, band = null)
     }
 
     /** Keeps what is drawn centered. */
@@ -289,22 +344,25 @@ internal sealed interface ImageAction {
     /** Takes the photo's color under [at], a point of the sketch. */
     data class Eyedrop(val at: Offset) : ImageAction
 
-    data class Choose(val encoding: Im4Encoding) : ImageAction
-
     /** Selects the item at [at], a point of the sketch, or nothing when there is none. */
     data class SelectAt(val at: Offset) : ImageAction
 
     /** Selects the item [step] places on from the selected one. */
     data class StepSelection(val step: Int) : ImageAction
 
-    /** Moves the selected item. Every [Drag] up to the next [DragEnd] is one undo step. */
+    /** Moves the selected item. Every [Drag] up to the next [GestureEnd] is one undo step. */
     data class Drag(val by: Offset) : ImageAction
 
-    data object DragEnd : ImageAction
+    /** A [change] shown while a slider is held. Every [Slide] up to the next [GestureEnd] is one undo step. */
+    data class Slide(val change: Edit) : ImageAction
+
+    data object GestureEnd : ImageAction
 
     data object Undo : ImageAction
 
     data object Redo : ImageAction
 
     data object PhotoErrorShown : ImageAction
+
+    data object SendErrorShown : ImageAction
 }

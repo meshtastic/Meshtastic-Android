@@ -28,8 +28,11 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -50,7 +53,6 @@ import org.meshtastic.kim4.Im4EncodeOptionsBuilder
 import org.meshtastic.kim4.Im4EncodeResult
 import org.meshtastic.kim4.Im4EncodeSession
 import org.meshtastic.kim4.Im4Encoder
-import org.meshtastic.kim4.Im4Encoding
 import org.meshtastic.kim4.Im4PacketBudget
 import org.meshtastic.kim4.Im4Sketch
 
@@ -95,11 +97,9 @@ class ImageComposeViewModel(
     private val history = ImageHistory()
     private var encodeJob: Job? = null
 
-    /** Counts the encodes started, so that an overtaken one publishes nothing. */
-    private var generation = 0
-
     internal fun onAction(action: ImageAction) {
-        if (action !is ImageAction.Drag && history.endDrag(state.value.sketch)) {
+        val held = action is ImageAction.Drag || action is ImageAction.Slide
+        if (!held && history.endDrag(state.value.sketch)) {
             mutableState.update { it.copy(canUndo = true, canRedo = false) }
         }
         when (action) {
@@ -108,11 +108,20 @@ class ImageComposeViewModel(
                 mutableState.update { it.copy(selected = null) }
             }
 
+            // Picking what is marked keeps a remembered band that is not on offer, and records nothing.
+            is ImageAction.Choose ->
+                if (
+                    action.encoding !== state.value.marked &&
+                    colorBand(action.encoding.photoColors) != state.value.sketch.band
+                ) {
+                    edit(action::applyTo)
+                }
+
             is ImageAction.Edit -> edit(action::applyTo)
 
-            is ImageAction.Choose -> choose(action.encoding)
+            is ImageAction.Drag -> state.value.selected?.let { index -> live { it.moved(index, action.by) } }
 
-            is ImageAction.Drag -> drag(action.by)
+            is ImageAction.Slide -> live(action.change::applyTo)
 
             ImageAction.Undo -> restore(history.undo(state.value.sketch))
 
@@ -141,34 +150,20 @@ class ImageComposeViewModel(
         if (current.sending || !sender.isAvailable) return
         mutableState.update { it.copy(sending = true) }
         viewModelScope.launch {
-            sender.sendIm4(fits.encoding.toByteArray(), contactKey, replyId)
-            mutableState.update { it.copy(sent = true) }
+            safeCatching { sender.sendIm4(fits.encoding.toByteArray(), contactKey, replyId) }
+                .onSuccess { mutableState.update { it.copy(sent = true) } }
+                .onFailure { mutableState.update { it.copy(sending = false, sendFailed = true) } }
         }
     }
 
-    /** Shows an offered encoding at once, and keeps its look and colors for the edits to come. */
-    private fun choose(encoding: Im4Encoding) {
-        val current = state.value
-        val fits = current.encode as? EncodeState.Fits ?: return
-        if (encoding !in fits.choices) return
-        val sketch = current.sketch.copy(look = encoding.look, chosenColors = encoding.photoColors)
-        if (sketch != current.sketch) history.record(current.sketch)
-        mutableState.update {
-            it.copy(
-                sketch = sketch,
-                encode = fits.copy(encoding = encoding),
-                canUndo = history.canUndo,
-                canRedo = history.canRedo,
-            )
-        }
+    override fun onCleared() {
+        forgetTurnedPhoto()
     }
 
-    private fun drag(by: Offset) {
-        val current = state.value
-        val index = current.selected ?: return
-        history.startDrag(current.sketch)
-        val items = current.sketch.items.mapIndexed { at, item -> if (at == index) item.moved(by) else item }
-        show(current.sketch.copy(items = items))
+    /** Shows a change that a gesture is still making. */
+    private fun live(change: (ImageSnapshot) -> ImageSnapshot) {
+        history.startDrag(state.value.sketch)
+        show(change(state.value.sketch))
     }
 
     private suspend fun readPhoto(uri: CommonUri): ArgbPhoto? = safeCatching {
@@ -195,26 +190,19 @@ class ImageComposeViewModel(
     }
 
     private fun show(sketch: ImageSnapshot) {
-        mutableState.update {
-            val encode = if (sketch.isEmpty) EncodeState.Empty else EncodeState.Working(preview = it.encode.preview)
-            it.copy(
-                sketch = sketch,
-                encode = encode,
-                eyedropping = it.eyedropping && sketch.photo != null,
-                selected = it.selected?.takeIf { index -> index in sketch.items.indices },
-                canUndo = history.canUndo,
-                canRedo = history.canRedo,
-            )
-        }
+        val old = state.value.sketch
+        mutableState.update { it.showing(sketch).copy(canUndo = history.canUndo, canRedo = history.canRedo) }
+        if (sketch.sameImage(old)) return
         encodeJob?.cancel()
-        val started = ++generation
         if (sketch.isEmpty) return
         encodeJob = viewModelScope.launch {
             delay(DEBOUNCE_MILLIS)
             withContext(dispatcher) {
-                encoder.run(sketch, state.value.maxBytes) { result, refined ->
+                encoder.run(sketch, state.value.maxBytes) { session ->
                     // An encode that was overtaken by an edit can still be inside a step when it is canceled.
-                    mutableState.update { if (started == generation) it.published(result, refined) else it }
+                    mutableState.update {
+                        if (it.sketch.sameImage(sketch)) it.published(session) else it
+                    }
                 }
             }
         }
@@ -228,37 +216,81 @@ class ImageComposeViewModel(
     }
 }
 
-/** Encodes [sketch] to the end, reporting every better result. */
-private suspend fun SketchEncoder.run(
-    sketch: ImageSnapshot,
-    maxBytes: Int,
-    publish: (Im4EncodeResult, Boolean) -> Unit,
-) {
-    val options =
-        Im4EncodeOptionsBuilder(maxBytes)
-            .apply {
-                look(sketch.look)
-                photoColors(sketch.chosenColors)
-            }
-            .build()
-    val session = start(sketch.toSketch(), options)
-    while (!session.isFinished) {
-        if (session.advance()) publish(session.result, session.isRefined)
-        yield()
+private fun ImageSnapshot.moved(index: Int, by: Offset): ImageSnapshot =
+    copy(items = items.mapIndexed { at, item -> if (at == index) item.moved(by) else item })
+
+/** The state that shows [sketch], before anything has been encoded for it. */
+private fun ImageComposeUiState.showing(sketch: ImageSnapshot): ImageComposeUiState {
+    if (sketch.sameImage(this.sketch)) {
+        val fits = encode as? EncodeState.Fits
+        val picked = offered.ofBand(sketch.band)
+        return copy(sketch = sketch, encode = if (fits != null && picked != null) fits.copy(picked) else encode)
     }
-    // A session may set isRefined on a step that reports no change.
-    publish(session.result, session.isRefined)
+    return copy(
+        sketch = sketch,
+        encode = if (sketch.isEmpty) EncodeState.Empty else EncodeState.Working(preview = encode.preview),
+        offered = if (sketch.photo === this.sketch.photo) offered else emptyList(),
+        choices = if (sketch.photo === this.sketch.photo) choices else emptyList(),
+        showSource = sketch.photo != null && (showSource || !sketch.sameFraming(this.sketch)),
+        eyedropping = eyedropping && sketch.photo != null,
+        selected = selected?.takeIf { it in sketch.items.indices },
+    )
 }
 
-/** The state once the encode of its sketch has made [result]. */
-private fun ImageComposeUiState.published(result: Im4EncodeResult, refined: Boolean): ImageComposeUiState = copy(
-    encode =
-    when (result) {
-        is Im4EncodeResult.Pending -> encode
-        is Im4EncodeResult.Encoded -> fitting(result, refined)
-        is Im4EncodeResult.TooBig -> EncodeState.TooBig(result.closest, last = encode.preview)
-    },
-)
+/**
+ * Encodes [sketch] to the end, reporting every better result. The encoder is left to choose the colors, so that every
+ * alternative stays on offer. Canceling the caller cancels the session, which stops the step in progress.
+ */
+private suspend fun SketchEncoder.run(sketch: ImageSnapshot, maxBytes: Int, publish: (Im4EncodeSession) -> Unit) =
+    coroutineScope {
+        val options = Im4EncodeOptionsBuilder(maxBytes).apply { look(sketch.look) }.build()
+        val session = start(sketch.toSketch(), options)
+        // Unconfined and started at once, so that it runs on the canceling thread while this one is inside a step.
+        val canceller =
+            launch(Dispatchers.Unconfined, CoroutineStart.UNDISPATCHED) {
+                try {
+                    awaitCancellation()
+                } finally {
+                    session.cancel()
+                }
+            }
+        while (!session.isFinished) {
+            if (session.advance()) publish(session)
+            yield()
+        }
+        // A session may set isRefined on a step that reports no change.
+        publish(session)
+        canceller.cancel()
+    }
+
+/** The state once the encode of its sketch has got as far as [session]. */
+private fun ImageComposeUiState.published(session: Im4EncodeSession): ImageComposeUiState =
+    when (val result = session.result) {
+        is Im4EncodeResult.Pending -> this
+
+        is Im4EncodeResult.Encoded -> {
+            val offered = listOf(result.encoding) + result.alternatives
+            copy(
+                encode = EncodeState.Fits(offered.ofBand(sketch.band) ?: result.encoding, session.isRefined),
+                offered = if (sketch.photo != null) offered else emptyList(),
+                choices =
+                if (sketch.photo != null) {
+                    offered.inRow(if (session.isFinished) emptyList() else choices)
+                } else {
+                    emptyList()
+                },
+                showSource = false,
+            )
+        }
+
+        is Im4EncodeResult.TooBig ->
+            copy(
+                encode = EncodeState.TooBig(result.closest, last = encode.preview),
+                offered = emptyList(),
+                choices = emptyList(),
+                showSource = false,
+            )
+    }
 
 /** The state after an action that changes only how the editor is used. */
 private fun ImageComposeUiState.applied(action: ImageAction): ImageComposeUiState = when (action) {
@@ -269,25 +301,9 @@ private fun ImageComposeUiState.applied(action: ImageAction): ImageComposeUiStat
     ImageAction.ToggleFill -> copy(fill = !fill)
     ImageAction.ToggleEyedropper -> copy(eyedropping = !eyedropping)
     ImageAction.PhotoErrorShown -> copy(photoUnreadable = false)
+    ImageAction.SendErrorShown -> copy(sendFailed = false)
     is ImageAction.SelectAt -> selectedAt(action.at)
     is ImageAction.StepSelection -> steppedSelection(action.step)
     is ImageAction.Eyedrop -> eyedropped(action.at)
     else -> this
-}
-
-/**
- * The encodings offered by [result], with the one to send: the winner, unless an alternative was picked. A picked one
- * stays when a session that is still searching no longer offers it, since it fits the same image.
- */
-private fun ImageComposeUiState.fitting(result: Im4EncodeResult.Encoded, refined: Boolean): EncodeState.Fits {
-    val offered = listOf(result.encoding) + result.alternatives
-    if (sketch.chosenColors == 0) return EncodeState.Fits(result.encoding, offered, refined)
-
-    fun Im4Encoding.isPicked() = photoColors == sketch.chosenColors && look == sketch.look
-    val current =
-        offered.firstOrNull { it.isPicked() }
-            ?: (encode as? EncodeState.Fits)?.encoding?.takeIf { it.isPicked() }
-            ?: result.encoding
-    val choices = if (current in offered) offered else listOf(current) + offered
-    return EncodeState.Fits(current, choices, refined)
 }

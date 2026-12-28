@@ -57,6 +57,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.image_compose_clear
@@ -64,6 +67,7 @@ import org.meshtastic.core.resources.image_compose_close
 import org.meshtastic.core.resources.image_compose_photo_unreadable
 import org.meshtastic.core.resources.image_compose_redo
 import org.meshtastic.core.resources.image_compose_send
+import org.meshtastic.core.resources.image_compose_send_failed
 import org.meshtastic.core.resources.image_compose_tab_draw
 import org.meshtastic.core.resources.image_compose_tab_photo
 import org.meshtastic.core.resources.image_compose_title
@@ -91,13 +95,22 @@ fun ImageComposeScreen(viewModel: ImageComposeViewModel, onClose: () -> Unit, mo
     val state by viewModel.state.collectAsStateWithLifecycle()
     val pickPhoto = rememberOpenFileLauncher { uri -> uri?.let(viewModel::pickPhoto) }
     val close by rememberUpdatedState(onClose)
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(state.sent) { if (state.sent) close() }
+    NavigationBackHandler(
+        state = rememberNavigationEventState(NavigationEventInfo.None),
+        isBackEnabled = !state.sketch.isEmpty,
+        onBackCompleted = { confirmDiscard = true },
+    )
+    if (confirmDiscard) {
+        DiscardImageDialog(onDiscard = onClose, onDismiss = { confirmDiscard = false })
+    }
     ImageComposeContent(
         state = state,
         onAction = viewModel::onAction,
         onPickPhoto = { pickPhoto("image/*") },
         onSend = viewModel::send,
-        onClose = onClose,
+        onClose = { if (state.sketch.isEmpty) onClose() else confirmDiscard = true },
         modifier = modifier,
     )
 }
@@ -117,6 +130,13 @@ internal fun ImageComposeContent(
     val snackbar = remember { SnackbarHostState() }
     val unreadable = stringResource(Res.string.image_compose_photo_unreadable)
     val action by rememberUpdatedState(onAction)
+    val sendFailed = stringResource(Res.string.image_compose_send_failed)
+    LaunchedEffect(state.sendFailed) {
+        if (state.sendFailed) {
+            snackbar.showSnackbar(sendFailed)
+            action(ImageAction.SendErrorShown)
+        }
+    }
     LaunchedEffect(state.photoUnreadable) {
         if (state.photoUnreadable) {
             snackbar.showSnackbar(unreadable)
