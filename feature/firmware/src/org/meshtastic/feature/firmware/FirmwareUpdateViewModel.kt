@@ -1702,10 +1702,17 @@ class FirmwareUpdateViewModel(
             nodeRepository.myNodeInfo.value?.firmwareVersion?.let { currentFirmwareVersion.value = it }
             pendingRecovery = null
             firmwareRecoveryDataSource.clear()
-            val wiped = factoryResetAfterVerify && sendPostUpdateFactoryReset(admitted.session, nodeNum)
+            val resetResult =
+                if (factoryResetAfterVerify) sendPostUpdateFactoryReset(admitted.session, nodeNum) else null
             state.value =
                 errorOnceVerified?.also { errorOnceVerified = null }
-                    ?: FirmwareUpdateState.Success(wasLowSpeedTransfer, deviceWasWiped = wiped, verified = true)
+                    ?: FirmwareUpdateState.Success(
+                        wasLowSpeedTransfer,
+                        deviceWasWiped = resetResult == PostUpdateFactoryResetResult.Wiped,
+                        verified = true,
+                        factoryResetNotApplied = resetResult == PostUpdateFactoryResetResult.NotApplied,
+                        factoryResetUnconfirmed = resetResult == PostUpdateFactoryResetResult.Unconfirmed,
+                    )
         } finally {
             // Covers timeout/cancellation discarding the timeout result after lease capture and cleanup failures.
             admission?.ownership?.release()
@@ -1818,17 +1825,35 @@ class FirmwareUpdateViewModel(
     } ?: TargetWait.Ready()
 
     /**
+     * Outcome of the opted-in post-update factory reset.
+     *
+     * [Wiped] means the reset was sent and the local node database was cleared. [NotApplied] means the reset was
+     * refused or rejected without being applied. [Unconfirmed] means the dispatch or local cleanup could not be
+     * confirmed, so neither a wipe nor a refusal is claimed.
+     */
+    private enum class PostUpdateFactoryResetResult {
+        Wiped,
+        NotApplied,
+        Unconfirmed,
+    }
+
+    /**
      * Sends the factory reset the user opted into alongside a BLE/WiFi update, once the updated firmware is verified.
      * It runs outside the verification deadline under the caller's device-switch ownership lease, so the deadline can
      * never cancel a started reset and a user cancellation still can.
      *
-     * @return true when the reset was actually sent — the Success screen only claims a wipe that happened.
+     * @return the dispatch and local-clear outcome; only [PostUpdateFactoryResetResult.Wiped] claims a wipe in the
+     *   Success state, [PostUpdateFactoryResetResult.NotApplied] reports a requested reset that was not applied, and
+     *   [PostUpdateFactoryResetResult.Unconfirmed] leaves both claims unset.
      */
     @Suppress("ReturnCount", "TooGenericExceptionCaught")
-    private suspend fun sendPostUpdateFactoryReset(session: RadioSessionContext, nodeNum: Int?): Boolean {
+    private suspend fun sendPostUpdateFactoryReset(
+        session: RadioSessionContext,
+        nodeNum: Int?,
+    ): PostUpdateFactoryResetResult {
         if (nodeNum == null) {
             Logger.w { "Post-update factory reset skipped: local node number unknown after reconnect" }
-            return false
+            return PostUpdateFactoryResetResult.NotApplied
         }
         // The reset reboots the device and drops the transport; mark it expected before the dispatch so
         // the UI shows "restarting" instead of a surprise disconnect (same treatment as the settings
@@ -1844,25 +1869,28 @@ class FirmwareUpdateViewModel(
                 throw e
             } catch (e: Exception) {
                 Logger.e(e) { "Post-update factory reset failed" }
-                restartWindow.cancel()
-                return false
+                return PostUpdateFactoryResetResult.Unconfirmed
             }
+        if (result == AdminResult.Timeout) {
+            Logger.w { "Post-update factory reset outcome unconfirmed: $result" }
+            return PostUpdateFactoryResetResult.Unconfirmed
+        }
         if (result !is AdminResult.Success) {
             Logger.w { "Post-update factory reset was not applied: $result" }
             restartWindow.cancel()
-            return false
+            return PostUpdateFactoryResetResult.NotApplied
         }
         // The reset was dispatched, so the reboot's disconnect stays expected even if the clear below
         // fails.
         return try {
             // The phone-side node DB describes a configuration that no longer exists.
             nodeRepository.clearNodeDB()
-            true
+            PostUpdateFactoryResetResult.Wiped
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Logger.e(e) { "Post-update factory reset failed" }
-            false
+            Logger.e(e) { "Post-update factory reset cleared the radio but not the local node database" }
+            PostUpdateFactoryResetResult.Unconfirmed
         }
     }
 

@@ -880,6 +880,8 @@ firmware_update_stop
 firmware_update_stop_text
 firmware_update_stop_title
 firmware_update_stopping
+firmware_update_success_reset_not_applied
+firmware_update_success_reset_unconfirmed
 firmware_update_success_wiped
 firmware_update_target
 firmware_update_title

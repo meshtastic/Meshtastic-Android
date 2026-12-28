@@ -49,6 +49,7 @@ import org.meshtastic.proto.SharedContact
 import org.meshtastic.proto.User
 import org.meshtastic.sdk.AdminResult
 import org.meshtastic.sdk.ConnectionState
+import org.meshtastic.sdk.MeshtasticException
 
 /**
  * A test double for [RadioController] that provides a no-op implementation and tracks calls for assertions in tests.
@@ -298,6 +299,8 @@ class FakeRadioController :
             sentSharedContacts.clear()
             factoryResetCalls.clear()
             factoryResetResolvedSessions.clear()
+            factoryResetFailure = null
+            localNodeNum = null
             displayMirrorCalls.clear()
             displayFrameRequests = 0
             inputEvents.clear()
@@ -602,17 +605,31 @@ class FakeRadioController :
     /** Session used by each dispatched reset; rejected requests record nothing. */
     val factoryResetResolvedSessions = mutableListOf<RadioSessionContext?>()
 
+    /** Failure thrown after recording a reset dispatch, for post-dispatch transport-loss tests. */
+    var factoryResetFailure: Throwable? = null
+
+    /** Local node number the local-only reset guard accepts; null refuses every destination, as production does. */
+    var localNodeNum: Int? = null
+
     override suspend fun factoryReset(destNum: Int): AdminResult<Unit> = recordReset(activeSession.value, destNum)
 
     override suspend fun factoryResetOn(session: RadioSessionContext, destNum: Int): AdminResult<Unit> {
-        if (session != activeSession.value) return AdminResult.NodeUnreachable
-        return recordReset(session, destNum)
+        if (destNum != localNodeNum || session != activeSession.value) return AdminResult.NodeUnreachable
+        val result =
+            try {
+                recordReset(session, destNum)
+            } catch (_: MeshtasticException) {
+                // CancellationException is not a MeshtasticException and still propagates to the caller.
+                AdminResult.Timeout
+            }
+        return if (result == AdminResult.NodeUnreachable) AdminResult.Timeout else result
     }
 
     private suspend fun recordReset(session: RadioSessionContext?, destNum: Int): AdminResult<Unit> {
         beforeFactoryReset()
         factoryResetResolvedSessions += session
         factoryResetCalls += destNum
+        factoryResetFailure?.let { throw it }
         return writeResult
     }
 

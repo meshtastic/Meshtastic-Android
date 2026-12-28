@@ -160,11 +160,19 @@ sealed interface FirmwareUpdateState {
      *   Success screen can offer a one-time OTAFIX upgrade tip for faster future updates.
      * @property verified False when a transfer handler reports the flash done, which is followed by [Verifying]; true
      *   once the device has reconnected and the update is final.
+     * @property deviceWasWiped True when the opted-in post-update factory reset was sent and the local node database
+     *   cleared.
+     * @property factoryResetNotApplied True when the user opted into a post-update factory reset and it was refused or
+     *   rejected without being applied.
+     * @property factoryResetUnconfirmed True when the user opted into a post-update factory reset but its outcome could
+     *   not be confirmed, so the success screen reports neither a wipe nor a refusal.
      */
     data class Success(
         val wasLowSpeedTransfer: Boolean = false,
         val deviceWasWiped: Boolean = false,
         val verified: Boolean = false,
+        val factoryResetNotApplied: Boolean = false,
+        val factoryResetUnconfirmed: Boolean = false,
     ) : FirmwareUpdateState
 
     /**

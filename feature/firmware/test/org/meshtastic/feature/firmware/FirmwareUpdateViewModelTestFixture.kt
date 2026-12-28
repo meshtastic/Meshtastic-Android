@@ -107,6 +107,7 @@ abstract class FirmwareUpdateViewModelTestFixture {
                 hwModel = org.meshtastic.proto.HardwareModel.TLORA_V2,
             )
         nodeRepository.setOurNode(node)
+        radioController.localNodeNum = 123
 
         // Setup file handler
 

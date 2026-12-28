@@ -931,6 +931,8 @@
     <string name="firmware_update_stop_text">If the device is mid-update it stays in update mode until you finish or recover it.</string>
     <string name="firmware_update_stop_title">Stop update?</string>
     <string name="firmware_update_stopping">Stopping the update...</string>
+    <string name="firmware_update_success_reset_not_applied">Firmware update verified, but the factory reset was not applied.</string>
+    <string name="firmware_update_success_reset_unconfirmed">Firmware update verified, but the factory reset outcome could not be confirmed.</string>
     <string name="firmware_update_success_wiped">The device was reset to factory defaults and needs to be set up (and paired) again.</string>
     <string name="firmware_update_target">Target: %1$s</string>
     <string name="firmware_update_title">Firmware Update</string>

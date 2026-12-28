@@ -144,6 +144,8 @@ import org.meshtastic.core.resources.firmware_update_stable
 import org.meshtastic.core.resources.firmware_update_stop
 import org.meshtastic.core.resources.firmware_update_stop_text
 import org.meshtastic.core.resources.firmware_update_stop_title
+import org.meshtastic.core.resources.firmware_update_success_reset_not_applied
+import org.meshtastic.core.resources.firmware_update_success_reset_unconfirmed
 import org.meshtastic.core.resources.firmware_update_success_wiped
 import org.meshtastic.core.resources.firmware_update_target
 import org.meshtastic.core.resources.firmware_update_title
@@ -563,6 +565,8 @@ private fun OtherStateContent(
                     onDone = actions.onDone,
                     wasLowSpeedTransfer = state.wasLowSpeedTransfer,
                     deviceWasWiped = state.deviceWasWiped,
+                    factoryResetNotApplied = state.factoryResetNotApplied,
+                    factoryResetUnconfirmed = state.factoryResetUnconfirmed,
                 )
 
             is FirmwareUpdateState.ReviewingBootloader ->
@@ -1680,7 +1684,13 @@ internal fun ErrorState(
 }
 
 @Composable
-internal fun SuccessState(wasLowSpeedTransfer: Boolean = false, deviceWasWiped: Boolean = false, onDone: () -> Unit) {
+internal fun SuccessState(
+    wasLowSpeedTransfer: Boolean = false,
+    deviceWasWiped: Boolean = false,
+    factoryResetNotApplied: Boolean = false,
+    factoryResetUnconfirmed: Boolean = false,
+    onDone: () -> Unit,
+) {
     val haptic = LocalHapticFeedback.current
     val openUrl = rememberOpenUrl()
     LaunchedEffect(Unit) { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
@@ -1703,6 +1713,22 @@ internal fun SuccessState(wasLowSpeedTransfer: Boolean = false, deviceWasWiped: 
             Spacer(Modifier.height(16.dp))
             Text(
                 text = stringResource(Res.string.firmware_update_success_wiped),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        } else if (factoryResetNotApplied) {
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = stringResource(Res.string.firmware_update_success_reset_not_applied),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        } else if (factoryResetUnconfirmed) {
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = stringResource(Res.string.firmware_update_success_reset_unconfirmed),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,

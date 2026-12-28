@@ -22,6 +22,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
@@ -2527,6 +2528,118 @@ class RadioControllerImplTest {
     }
 
     @Test
+    fun postUpdateResetLinkLossAfterDispatchIsUnconfirmed() = runTest {
+        val outcomes =
+            listOf<suspend () -> AdminResult<Unit>>(
+                { throw MeshtasticException.Transport("reset link dropped after write") },
+                { AdminResult.NodeUnreachable },
+            )
+        for (outcome in outcomes) {
+            val admin =
+                recordingAdmin().apply {
+                    factoryResetHandler = { preserve ->
+                        commands += "factoryReset:$preserve"
+                        outcome()
+                    }
+                }
+            val controller = editController(backgroundScope, admin)
+
+            assertEquals(AdminResult.Timeout, controller.factoryResetOn(EDIT_SESSION, destNum = 1234))
+            assertEquals(
+                listOf("factoryReset:false"),
+                admin.commands,
+                "a post-dispatch link loss is unconfirmed and never retried",
+            )
+            assertEquals(AdminResult.NodeUnreachable, controller.factoryResetOn(EDIT_SESSION, destNum = 101))
+        }
+    }
+
+    @Test
+    fun postUpdateResetRefusesAReconnectedClientWhoseLocalNodeChanged() = runTest {
+        val transport =
+            FakeRadioTransport(
+                identity = TransportIdentity("fake:reset-reconnect"),
+                autoHandshake = true,
+                autoQueueStatus = true,
+                nodeNum = 123,
+            )
+        val client =
+            RadioClient.Builder()
+                .transport(transport)
+                .storage(InMemoryStorageProvider())
+                .autoSyncTimeOnConnect(false)
+                .coroutineContext(backgroundScope.coroutineContext)
+                .rpcTimeout(60.seconds)
+                .sendAckTimeout(60.seconds)
+                .build()
+        val controller =
+            createController(
+                scope = backgroundScope,
+                myNodeNum = 123,
+                deviceAddress = EDIT_SESSION.address,
+                activeSession = null,
+            )
+        radioInterfaceService.client = client
+        radioInterfaceService.adminApi = null
+        radioInterfaceService.sessionActiveResolver = null
+        radioInterfaceService.sessionScopeResolver = null
+        radioInterfaceService.setActiveSession(EDIT_SESSION, backgroundScope)
+        client.connect()
+        runCurrent()
+        assertEquals(123, client.ownNode.value?.num)
+
+        transport.nodeNum = 456
+        client.disconnect()
+        runCurrent()
+        client.connect()
+        runCurrent()
+        assertEquals(456, client.ownNode.value?.num)
+
+        assertEquals(AdminResult.NodeUnreachable, controller.factoryResetOn(EDIT_SESSION, destNum = 123))
+        assertTrue(factoryResetPackets(transport).isEmpty(), "the reconnected node must not receive the reset")
+        assertTrue(radioInterfaceService.isSessionActive(EDIT_SESSION), "the refusal leaves the app session open")
+    }
+    @Test
+    fun postUpdateResetIsRejectedWhenTheVerifiedSessionIsReplacedDuringDispatch() = runTest {
+        val admin = recordingAdmin()
+        val controller = editController(backgroundScope, admin)
+        val sessionScope =
+            CoroutineScope(backgroundScope.coroutineContext + SupervisorJob(backgroundScope.coroutineContext[Job]))
+        radioInterfaceService.sessionActiveResolver = null
+        radioInterfaceService.sessionScopeResolver = null
+        radioInterfaceService.setActiveSession(EDIT_SESSION, sessionScope)
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val attempts = mutableListOf<RadioSessionContext?>()
+        val submissions = mutableListOf<RadioSessionContext?>()
+        admin.factoryResetHandler = { preserve ->
+            attempts += radioInterfaceService.activeSession.value
+            entered.complete(Unit)
+            release.await()
+            admin.commands += "factoryReset:$preserve"
+            submissions += radioInterfaceService.activeSession.value
+            AdminResult.Success(Unit)
+        }
+
+        val reset = async { controller.factoryResetOn(EDIT_SESSION, destNum = 1234) }
+        runCurrent()
+        entered.await()
+        // A closes and drains its session work; B is then admitted on the same link before the paused call resumes.
+        radioInterfaceService.disconnect()
+        val replacement = EDIT_SESSION.copy(generation = EDIT_SESSION.generation + 1)
+        radioInterfaceService.setActiveSession(replacement, sessionScope)
+        release.complete(Unit)
+        val result = reset.await()
+
+        assertEquals(listOf<RadioSessionContext?>(EDIT_SESSION), attempts, "the reset started on the verified session")
+        assertEquals(AdminResult.Timeout, result, "a closed session leaves an attempted dispatch unconfirmed")
+        assertTrue(submissions.isEmpty(), "the replacement session must never receive the reset")
+        assertTrue(admin.commands.isEmpty(), "the paused dispatch was cancelled before submission")
+        assertEquals(replacement, radioInterfaceService.activeSession.value)
+        sessionScope.cancel()
+    }
+
+    @Test
     fun lifecycleCommandsReachTheTargetNodeWithTheirArguments() = runTest {
         val admin = recordingAdmin()
         val controller = editController(backgroundScope, admin)
@@ -2584,6 +2697,7 @@ class RadioControllerImplTest {
         val commands = mutableListOf<String>()
         val rpcTimeouts = mutableListOf<Duration>()
         var contactResult: AdminResult<Unit> = AdminResult.Success(Unit)
+        var factoryResetHandler: (suspend (Boolean) -> AdminResult<Unit>)? = null
 
         override fun forNode(dest: NodeId): AdminApi = also { targets += dest }
 
@@ -2615,7 +2729,10 @@ class RadioControllerImplTest {
 
         override suspend fun shutdown(after: Duration) = record("shutdown:$after")
 
-        override suspend fun factoryReset(preserveBleBonds: Boolean) = record("factoryReset:$preserveBleBonds")
+        override suspend fun factoryReset(preserveBleBonds: Boolean): AdminResult<Unit> {
+            val handler = factoryResetHandler
+            return if (handler != null) handler(preserveBleBonds) else record("factoryReset:$preserveBleBonds")
+        }
 
         override suspend fun nodeDbReset(preserveFavorites: Boolean) = record("nodeDbReset:$preserveFavorites")
 

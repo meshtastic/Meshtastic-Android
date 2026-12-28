@@ -47,6 +47,7 @@ import org.meshtastic.proto.Config
 import org.meshtastic.proto.DeviceMetadata
 import org.meshtastic.sdk.AdminResult
 import org.meshtastic.sdk.ConnectionState
+import org.meshtastic.sdk.MeshtasticException
 import org.meshtastic.sdk.firmwareupdate.FirmwareImageException
 import org.meshtastic.sdk.firmwareupdate.UpdateEvent
 import org.meshtastic.sdk.firmwareupdate.UpdateFailure
@@ -217,6 +218,8 @@ class FirmwareUpdateViewModelTest : FirmwareUpdateViewModelTestFixture() {
         val state = viewModel.state.value
         assertIs<FirmwareUpdateState.Success>(state)
         assertTrue(state.deviceWasWiped, "Success must report the wipe it performed")
+        assertFalse(state.factoryResetNotApplied, "a sent reset is never reported as not applied")
+        assertFalse(state.factoryResetUnconfirmed, "a sent reset is never reported as unconfirmed")
         assertTrue(
             analytics.actions.any { (name, attributes) ->
                 name == "firmware_update_start" && attributes["wipe_device"] == true
@@ -595,6 +598,8 @@ class FirmwareUpdateViewModelTest : FirmwareUpdateViewModelTestFixture() {
         val state = viewModel.state.value
         assertIs<FirmwareUpdateState.Success>(state)
         assertFalse(state.deviceWasWiped)
+        assertFalse(state.factoryResetNotApplied, "an update without a wipe opt-in has no reset to report")
+        assertFalse(state.factoryResetUnconfirmed, "an update without a wipe opt-in has no reset to report")
         assertTrue(radioController.factoryResetCalls.isEmpty(), "default update path must not wipe")
         // The USB permission preflight is serial-only; a BLE verify must not touch the USB stack.
         assertTrue(usbManager.ensureSerialPermissionCalls.isEmpty())
@@ -1332,7 +1337,7 @@ class FirmwareUpdateViewModelTest : FirmwareUpdateViewModelTestFixture() {
         radioPrefs.devAddr.value = target
         viewModel = createViewModel()
         advanceUntilIdle()
-        radioController.writeResult = AdminResult.NodeUnreachable
+        radioController.writeResult = AdminResult.Unauthorized
         var windowAtDispatch = false
         radioController.beforeFactoryReset = { windowAtDispatch = nodeRestartTracker.restartExpected.value }
         firmwareUpdateManager.startUpdateHandler = { _, _, _, updateState, _ ->
@@ -1351,6 +1356,8 @@ class FirmwareUpdateViewModelTest : FirmwareUpdateViewModelTestFixture() {
         val state = viewModel.state.value
         assertIs<FirmwareUpdateState.Success>(state)
         assertFalse(state.deviceWasWiped, "a reset that was not applied is never reported as a wipe")
+        assertTrue(state.factoryResetNotApplied, "a refused reset is reported as not applied")
+        assertFalse(state.factoryResetUnconfirmed, "a refused reset is not reported as unconfirmed")
         assertEquals(listOf(123), radioController.factoryResetCalls)
         assertTrue(
             windowAtDispatch,
@@ -1359,6 +1366,60 @@ class FirmwareUpdateViewModelTest : FirmwareUpdateViewModelTestFixture() {
         assertFalse(
             nodeRestartTracker.restartExpected.value,
             "a reset that was not applied reboots nothing, so a later disconnect still reads as one",
+        )
+    }
+
+    @Test
+    fun `a refused factory reset leaves an earlier settings restart expectation armed`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        radioPrefs.devAddr.value = target
+        viewModel = createViewModel()
+        advanceUntilIdle()
+        // A settings action armed its own local reboot before the update flow ran, the way
+        // RadioConfigViewModel arms any local save that reboots the node. The update arms a second,
+        // independent window for its own opted-in reset.
+        val settingsWindow = nodeRestartTracker.expectRestart()
+        // Park the completion inside the recovery-record clear and replace the session at the same
+        // address, so factoryResetOn refuses with NodeUnreachable without dispatching: the verified
+        // session can no longer own the reset, the proven pre-dispatch refusal.
+        val parkedInClear = CompletableDeferred<Unit>()
+        val releaseClear = CompletableDeferred<Unit>()
+        firmwareRecoveryDataSource.clearGate = {
+            parkedInClear.complete(Unit)
+            releaseClear.await()
+        }
+        firmwareUpdateManager.startUpdateHandler = { _, _, _, updateState, _ ->
+            updateState(FirmwareUpdateState.Success())
+            null
+        }
+
+        viewModel.startUpdate(wipeDevice = true)
+        runCurrent()
+        radioController.setConnectionState(ConnectionState.Connected)
+        // Well inside both windows' 90 seconds; the verification settle delay is 2 seconds.
+        advanceTimeBy(10.seconds)
+        runCurrent()
+        assertTrue(parkedInClear.isCompleted, "the completion is parked in the recovery clear")
+        radioController.replaceSessionAtSameAddress()
+        releaseClear.complete(Unit)
+        advanceTimeBy(10.seconds)
+        runCurrent()
+
+        val state = viewModel.state.value
+        assertIs<FirmwareUpdateState.Success>(state)
+        assertTrue(
+            radioController.factoryResetCalls.isEmpty(),
+            "the reset never dispatches on a session that cannot own it",
+        )
+        assertFalse(state.deviceWasWiped, "a refused reset is never reported as a wipe")
+        assertTrue(
+            nodeRestartTracker.restartExpected.value,
+            "the refused firmware window closed, but the settings reboot's own window stays armed",
+        )
+        settingsWindow.cancel()
+        assertFalse(
+            nodeRestartTracker.restartExpected.value,
+            "only the settings window's own cancellation settles the shared state",
         )
     }
 
@@ -1382,6 +1443,8 @@ class FirmwareUpdateViewModelTest : FirmwareUpdateViewModelTestFixture() {
         val state = viewModel.state.value
         assertIs<FirmwareUpdateState.Success>(state)
         assertTrue(state.deviceWasWiped, "Success must report the wipe it performed")
+        assertFalse(state.factoryResetNotApplied, "a sent reset is never reported as not applied")
+        assertFalse(state.factoryResetUnconfirmed, "a sent reset is never reported as unconfirmed")
         assertTrue(
             nodeRestartTracker.restartExpected.value,
             "the dispatched reset reboots the device, so its disconnect stays expected",
@@ -1432,6 +1495,78 @@ class FirmwareUpdateViewModelTest : FirmwareUpdateViewModelTestFixture() {
         val state = viewModel.state.value
         assertIs<FirmwareUpdateState.Success>(state)
         assertFalse(state.deviceWasWiped, "a reset that did not happen is never reported as a wipe")
+        assertTrue(state.factoryResetNotApplied, "the requested reset was not applied on the replacement session")
+        assertFalse(state.factoryResetUnconfirmed, "the replacement refusal is not reported as unconfirmed")
+        assertFalse(
+            nodeRestartTracker.restartExpected.value,
+            "the proven refusal reboots nothing, so the window it armed closes again",
+        )
+    }
+
+    @Test
+    fun `an unconfirmed factory reset outcome keeps the reboot expected`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        radioPrefs.devAddr.value = target
+        viewModel = createViewModel()
+        advanceUntilIdle()
+        radioController.writeResult = AdminResult.Timeout
+        firmwareUpdateManager.startUpdateHandler = { _, _, _, updateState, _ ->
+            updateState(FirmwareUpdateState.Success())
+            null
+        }
+
+        viewModel.startUpdate(wipeDevice = true)
+        runCurrent()
+        radioController.setConnectionState(ConnectionState.Connected)
+        advanceTimeBy(4.seconds)
+        runCurrent()
+
+        val state = viewModel.state.value
+        assertIs<FirmwareUpdateState.Success>(state)
+        assertFalse(state.deviceWasWiped, "an unconfirmed reset is never reported as a wipe")
+        assertFalse(
+            state.factoryResetNotApplied,
+            "a timed-out dispatch may have reached the device, so it is not reported as not applied",
+        )
+        assertTrue(
+            state.factoryResetUnconfirmed,
+            "a timed-out dispatch is reported as unconfirmed",
+        )
+        assertEquals(listOf(123), radioController.factoryResetCalls)
+        assertTrue(
+            nodeRestartTracker.restartExpected.value,
+            "a timed-out dispatch may have rebooted the device, so its restart stays expected",
+        )
+    }
+
+    @Test
+    fun `a post-dispatch factory reset link loss keeps the reboot expected`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        radioPrefs.devAddr.value = target
+        viewModel = createViewModel()
+        advanceUntilIdle()
+        radioController.factoryResetFailure = MeshtasticException.Transport("reset link dropped after write")
+        firmwareUpdateManager.startUpdateHandler = { _, _, _, updateState, _ ->
+            updateState(FirmwareUpdateState.Success())
+            null
+        }
+
+        viewModel.startUpdate(wipeDevice = true)
+        runCurrent()
+        radioController.setConnectionState(ConnectionState.Connected)
+        advanceTimeBy(4.seconds)
+        runCurrent()
+
+        val state = viewModel.state.value
+        assertIs<FirmwareUpdateState.Success>(state)
+        assertFalse(state.deviceWasWiped, "a post-dispatch link loss is never reported as a wipe")
+        assertFalse(state.factoryResetNotApplied, "a post-dispatch link loss may have applied the reset")
+        assertTrue(state.factoryResetUnconfirmed, "a post-dispatch link loss is reported as unconfirmed")
+        assertEquals(listOf(123), radioController.factoryResetCalls, "the reset is never retried")
+        assertTrue(
+            nodeRestartTracker.restartExpected.value,
+            "a post-dispatch link loss may be the reset rebooting, so its restart stays expected",
+        )
     }
 
     @Test
