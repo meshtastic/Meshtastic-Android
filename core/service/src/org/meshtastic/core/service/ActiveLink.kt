@@ -25,7 +25,13 @@ import org.meshtastic.sdk.MeshtasticException
 import kotlin.concurrent.Volatile
 
 /** The selected radio's open link. Each one gets its own scope, cancelled when the link closes. */
-internal class ActiveLink(val address: String, val link: RadioLink, val scope: CoroutineScope) {
+internal class ActiveLink(
+    val address: String,
+    val link: RadioLink,
+    val scope: CoroutineScope,
+    /** Latest adapter reading sequence published when this link opened; delayed older returns are stale for it. */
+    val openedAtAdapterSequence: Long = 0L,
+) {
     /** Set when teardown starts, so the link's pipeline cannot open another session. */
     @Volatile var closing = false
 

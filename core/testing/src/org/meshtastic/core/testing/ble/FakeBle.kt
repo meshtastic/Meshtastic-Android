@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onStart
+import org.meshtastic.core.ble.AdapterAvailability
 import org.meshtastic.core.ble.BleCharacteristic
 import org.meshtastic.core.ble.BleConnection
 import org.meshtastic.core.ble.BleConnectionFactory
@@ -376,16 +377,46 @@ class FakeBluetoothRepository :
     /** Set false to model hardware with no Bluetooth LE, such as an Android XR headset. */
     override var isSupported: Boolean = true
 
+    private var adapterEnabled = true
+
+    /** How many times [isAdapterEnabled] was read directly, separate from the published [state]. */
+    var adapterEnabledReads: Int = 0
+        private set
+
+    private var adapterReadingSequence = 1L
+    private val _adapterAvailability = MutableSharedFlow<AdapterAvailability>(replay = 1, extraBufferCapacity = 16)
+
+    override val adapterAvailability: Flow<AdapterAvailability> = _adapterAvailability
+
+    override val adapterAvailabilitySequence: Long
+        get() = adapterReadingSequence
+
     init {
+        _adapterAvailability.tryEmit(AdapterAvailability(true, adapterReadingSequence))
         registerResetAction {
             bondOutcome = BondOutcome.Success
             bondCalls.clear()
             bondPins.clear()
             isSupported = true
+            adapterEnabled = true
+            adapterEnabledReads = 0
+            adapterReadingSequence = 1L
+            _adapterAvailability.resetReplayCache()
+            _adapterAvailability.tryEmit(AdapterAvailability(true, adapterReadingSequence))
         }
     }
 
+    private fun publishAdapterAvailability(enabled: Boolean) {
+        adapterReadingSequence++
+        _adapterAvailability.tryEmit(AdapterAvailability(enabled, adapterReadingSequence))
+    }
+
     override fun refreshState() {}
+
+    override fun isAdapterEnabled(): Boolean {
+        adapterEnabledReads++
+        return adapterEnabled
+    }
 
     override fun isValid(bleAddress: String): Boolean = bleAddress.isNotBlank()
 
@@ -421,7 +452,15 @@ class FakeBluetoothRepository :
     }
 
     fun setBluetoothEnabled(enabled: Boolean) {
+        adapterEnabled = enabled
         _state.value = _state.value.copy(enabled = enabled)
+        publishAdapterAvailability(enabled)
+    }
+
+    /** Reports [enabled] from a direct adapter read and adapter event without changing the published [state]. */
+    fun setAdapterEnabled(enabled: Boolean) {
+        adapterEnabled = enabled
+        publishAdapterAvailability(enabled)
     }
 
     /** Replaces the devices the OS reports as already paired, in the order the platform returns them. */

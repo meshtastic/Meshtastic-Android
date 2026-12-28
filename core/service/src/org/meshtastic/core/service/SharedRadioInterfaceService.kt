@@ -52,6 +52,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.meshtastic.core.ble.BluetoothRepository
 import org.meshtastic.core.common.di.PROCESS_LIFECYCLE
 import org.meshtastic.core.common.state.RadioOperation
 import org.meshtastic.core.common.state.RadioOperationLock
@@ -62,6 +63,7 @@ import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.DeviceType
 import org.meshtastic.core.model.InterfaceId
 import org.meshtastic.core.model.MeshActivity
+import org.meshtastic.core.model.isBluetoothAddress
 import org.meshtastic.core.model.util.anonymize
 import org.meshtastic.core.repository.LinkAdmissionState
 import org.meshtastic.core.repository.PlatformAnalytics
@@ -108,6 +110,7 @@ private class OpenSession(val active: ActiveRadioSession, val scope: CoroutineSc
 class SharedRadioInterfaceService(
     private val dispatchers: CoroutineDispatchers,
     private val environment: LinkEnvironmentObserver,
+    private val bluetoothRepository: BluetoothRepository,
     @Named(PROCESS_LIFECYCLE) private val processLifecycle: Lifecycle,
     private val radioPrefs: RadioPrefs,
     private val links: RadioLinks,
@@ -332,12 +335,35 @@ class SharedRadioInterfaceService(
         val address = getBondedDeviceAddress()
         when {
             activeLink.value != null -> Unit
-            radioOperationLock.suppressesTransport -> Logger.d { "No link while an operation holds the port" }
+
+            radioOperationLock.suppressesTransport -> {
+                // A connect held while an operation owns the port is idle, not the failure a dead link left showing.
+                idleState.value = ConnectionState.Disconnected
+                Logger.d { "No link while an operation holds the port" }
+            }
+
             address == null -> Logger.d { "No valid address to connect to" }
             !linkAdmission.value.isReadyFor(address) -> Logger.d { "No link while link admission is not ready" }
+
+            bluetoothAdapterHoldsOff(address) -> {
+                // A connect held while the adapter is off is idle, not the failure a dead link left showing.
+                idleState.value = ConnectionState.Disconnected
+                Logger.i { "Bluetooth is off; the link opens once the adapter is on" }
+            }
+
             else -> openLink(address)
         }
     }
+
+    /**
+     * A Bluetooth link asked for while the adapter is off: a client asked to connect then has nothing to wait on and
+     * nothing scheduled, so it sits in Connecting until the process ends. The link waits for the adapter instead. A
+     * saved BLE address on a platform without Bluetooth is refused during address admission before this point, so no
+     * link is opened and no transport [ConnectionState.Failed] is published; the support check here keeps the hold to a
+     * platform that can report the adapter turning on.
+     */
+    private fun bluetoothAdapterHoldsOff(address: String): Boolean =
+        address.isBluetoothAddress && bluetoothRepository.isSupported && !bluetoothRepository.isAdapterEnabled()
 
     private fun openLink(address: String) {
         val scope = CoroutineScope(dispatchers.io + SupervisorJob())
@@ -353,7 +379,13 @@ class SharedRadioInterfaceService(
             return
         }
         if (gattRefreshPending.value && link.refreshGattCacheOnNextConnect()) gattRefreshPending.value = false
-        val active = ActiveLink(address, link, scope)
+        val active =
+            ActiveLink(
+                address,
+                link,
+                scope,
+                openedAtAdapterSequence = bluetoothRepository.adapterAvailabilitySequence,
+            )
         activeLink.value = active
         Logger.i { "Opened the link for ${address.anonymize}" }
         active.pipeline = scope.handledLaunch { link.run(LinkHost(active)) }
@@ -395,8 +427,51 @@ class SharedRadioInterfaceService(
         activeLink.value?.link?.retryNow()
     }
 
+    /**
+     * The adapter turned on while this radio is selected, or its state was read for the first time. A Bluetooth link
+     * held while the adapter was off opens on either: the adapter's return can land between the hold and the first
+     * read. A first read leaves an active link alone. A return from off ends a client's backoff, and for a Bluetooth
+     * link starts over a client parked in a fresh connect, which has no backoff to end; a network or USB link gets the
+     * backoff nudge and nothing else. The callback returns before waiting for [linkMutex], so it records the active
+     * link the reading saw; once it runs, a return acts only on that same link, leaving a replacement a queued return
+     * or another caller opened alone. A delivery that waited while the adapter cycled again re-checks the adapter as of
+     * now: a return that arrives when it is off again does nothing, and its next on is the one that acts.
+     */
+    private fun onBluetoothRestored(returnedFromOff: Boolean, readingSequence: Long) {
+        val observed = activeLink.value
+        processLifecycle.coroutineScope.launch {
+            linkMutex.withLock {
+                if (!bluetoothRepository.isAdapterEnabled()) return@withLock
+                val active = activeLink.value
+                if (active == null) {
+                    if (connectionRequested && getBondedDeviceAddress().isBluetoothAddress) openLinkLocked()
+                    return@withLock
+                }
+                if (!returnedFromOff || observed !== active) return@withLock
+                // A reading published before this link opened is a delayed return from an older link, not a reason to
+                // start the healthy handshaking replacement over.
+                if (readingSequence > 0 && active.openedAtAdapterSequence >= readingSequence) return@withLock
+                val endedBackoff = active.link.retryNow()
+                if (
+                    !endedBackoff &&
+                    active.address.isBluetoothAddress &&
+                    active.link.connection.value is ConnectionState.Connecting
+                ) {
+                    ignoreExceptionSuspend { closeLinkLocked() }
+                    openLinkLocked()
+                }
+            }
+        }
+    }
+
     private fun initStateListeners() {
-        environment.start(currentDeviceAddressFlow, ::retryNow) { suppressed ->
+        environment.start(
+            currentDeviceAddressFlow,
+            ::retryNow,
+            { returned, sequence ->
+                onBluetoothRestored(returned, sequence)
+            },
+        ) { suppressed ->
             linkMutex.withLock {
                 if (suppressed) {
                     ignoreExceptionSuspend { closeLinkLocked() }
