@@ -32,6 +32,7 @@ import org.meshtastic.core.repository.PersistedPacket
 import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.PersistedReaction
 import org.meshtastic.core.repository.PersistedReactionId
+import org.meshtastic.core.repository.UnreadAnchor
 import org.meshtastic.proto.MeshPacket
 
 /** Serves a scripted message history, contact list and unread count; every other query is not used by these tests. */
@@ -70,7 +71,7 @@ internal class ScriptedPacketRepository : PacketRepository {
 
     override fun getUnreadCountFlow(contact: String): Flow<Int> = error("not used")
 
-    override fun getFirstUnreadMessageUuid(contact: String): Flow<Long?> = error("not used")
+    override fun getFirstUnreadMessageAnchor(contact: String): Flow<UnreadAnchor> = error("not used")
 
     override fun hasUnreadMessages(contact: String): Flow<Boolean> = error("not used")
 

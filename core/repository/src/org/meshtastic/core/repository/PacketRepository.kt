@@ -30,6 +30,14 @@ import org.meshtastic.proto.MeshPacket
 /** Stable identity of one persisted packet row within its owning node database. */
 data class PersistedPacketId(val myNodeNum: Int, val uuid: Long)
 
+/**
+ * The uuid of a conversation's first unread row together with the token of the database whose query produced it. Row
+ * uuids are only unique within one database, so a consumer that marks a row by this uuid must check [source] against
+ * the token its rows were published with: an anchor from a superseded database must never name a replacement row that
+ * reused the uuid.
+ */
+data class UnreadAnchor(val source: DatabaseSource, val uuid: Long?)
+
 /** A persisted packet paired with the stable row identity needed by durable background work. */
 data class PersistedPacket(val id: PersistedPacketId, val packet: DataPacket)
 
@@ -65,8 +73,8 @@ interface PacketRepository {
     /** Reactive flow of the unread message count in a conversation. */
     fun getUnreadCountFlow(contact: String): Flow<Int>
 
-    /** Reactive flow of the UUID of the first unread message in a conversation. */
-    fun getFirstUnreadMessageUuid(contact: String): Flow<Long?>
+    /** Reactive flow of the conversation's first unread row, tagged with the database that supplied it. */
+    fun getFirstUnreadMessageAnchor(contact: String): Flow<UnreadAnchor>
 
     /** Reactive flow indicating whether a conversation has any unread messages. */
     fun hasUnreadMessages(contact: String): Flow<Boolean>

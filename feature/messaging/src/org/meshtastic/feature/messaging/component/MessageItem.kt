@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.DateFormatter
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
@@ -151,6 +152,11 @@ fun MessageItem(
     canReact: Boolean = true,
     /** False for an archived conversation: its channel is gone, so there is nothing to reply into. */
     canReply: Boolean = true,
+    /**
+     * The row's own database token, keyed into the emoji picker's state so a same-uuid row from another database cannot
+     * inherit an open picker (same lifetime rule as [activeSheet]).
+     */
+    rowSource: DatabaseSource? = null,
     /**
      * Hoisted so the list can keep at most one bar open and close it on a tap anywhere else; owning it here would leave
      * every row's bar independent, and none of them able to see a tap outside their own bubble.
@@ -608,6 +614,7 @@ fun MessageItem(
         reactions = if (message.fromLocal) emojis.reversed() else emojis,
         myId = ourNode.user.id,
         canReact = canReact,
+        rowSource = rowSource,
         onSendReaction = sendReaction,
         onShowReactions = onShowReactions,
         onReact = { if (!inSelectionMode) onQuickReactionsOpenChange(true) },

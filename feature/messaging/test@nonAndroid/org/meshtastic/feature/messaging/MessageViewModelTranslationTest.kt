@@ -21,12 +21,14 @@ import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.repository.ActiveConversationTracker
@@ -98,6 +100,10 @@ class MessageViewModelTranslationTest {
     private val meshNotificationManager = FakeMeshNotificationManager()
 
     private val testDispatcher = StandardTestDispatcher()
+
+    /** The test row, stamped with the token the fake repository currently admits. */
+    private suspend fun admittedMessage(): Message =
+        message.copy(source = packetRepository.currentMessageSource.first())
 
     private val message =
         Message(
@@ -199,7 +205,7 @@ class MessageViewModelTranslationTest {
     fun translateSuccessPersistsTranslation() = runTest {
         translationService.translateResult = TranslationResult.Success("Hello, how are you?")
 
-        viewModel.translateMessage(message)
+        viewModel.translateMessage(admittedMessage())
         advanceUntilIdle()
 
         assertEquals(1, translationService.translateCalls)
@@ -208,8 +214,34 @@ class MessageViewModelTranslationTest {
     }
 
     @Test
+    fun translateWithASupersededRowTokenWritesNothing() = runTest {
+        translationService.translateResult = TranslationResult.Success("Hello, how are you?")
+        // The row was captured under a database that has since been replaced; the write must be refused.
+        val staleToken = packetRepository.currentMessageSource.first()
+        packetRepository.publishMessageSource(DatabaseSource())
+
+        viewModel.translateMessage(message.copy(source = staleToken))
+        advanceUntilIdle()
+
+        assertEquals(1, translationService.translateCalls)
+        assertTrue(packetRepository.translationWrites.isEmpty())
+        assertTrue(packetRepository.showTranslatedWrites.isEmpty())
+    }
+
+    @Test
+    fun translateWithoutATokenWritesNothing() = runTest {
+        translationService.translateResult = TranslationResult.Success("Hello, how are you?")
+
+        viewModel.translateMessage(message.copy(source = null))
+        advanceUntilIdle()
+
+        assertTrue(packetRepository.translationWrites.isEmpty())
+        assertTrue(packetRepository.showTranslatedWrites.isEmpty())
+    }
+
+    @Test
     fun translateWithCachedTranslationOnlyTogglesDisplay() = runTest {
-        viewModel.translateMessage(message.copy(translatedText = "Hello", showTranslated = false))
+        viewModel.translateMessage(admittedMessage().copy(translatedText = "Hello", showTranslated = false))
         advanceUntilIdle()
 
         assertEquals(0, translationService.translateCalls)
@@ -243,7 +275,7 @@ class MessageViewModelTranslationTest {
         translationService.translateResult =
             TranslationResult.ModelDownloadRequired(languageTags = listOf("es", "en"), estimatedSizeMb = 60)
 
-        viewModel.translateMessage(message)
+        viewModel.translateMessage(admittedMessage())
         advanceUntilIdle()
 
         val state = assertIs<TranslationDialogState.DownloadPrompt>(viewModel.translationDialogState.value)
@@ -256,7 +288,7 @@ class MessageViewModelTranslationTest {
     fun confirmDownloadSuccessAutoContinuesToTranslation() = runTest {
         translationService.translateResult =
             TranslationResult.ModelDownloadRequired(languageTags = listOf("es"), estimatedSizeMb = 30)
-        viewModel.translateMessage(message)
+        viewModel.translateMessage(admittedMessage())
         advanceUntilIdle()
 
         translationService.translateResult = TranslationResult.Success("Hello, how are you?")
@@ -272,7 +304,7 @@ class MessageViewModelTranslationTest {
     fun confirmDownloadFailureShowsSnackbarAndHidesDialog() = runTest {
         translationService.translateResult =
             TranslationResult.ModelDownloadRequired(languageTags = listOf("es"), estimatedSizeMb = 30)
-        viewModel.translateMessage(message)
+        viewModel.translateMessage(admittedMessage())
         advanceUntilIdle()
 
         translationService.downloadResult = DownloadResult.Failed("no network")
@@ -288,7 +320,7 @@ class MessageViewModelTranslationTest {
     fun dismissTranslationDialogHidesPrompt() = runTest {
         translationService.translateResult =
             TranslationResult.ModelDownloadRequired(languageTags = listOf("es"), estimatedSizeMb = 30)
-        viewModel.translateMessage(message)
+        viewModel.translateMessage(admittedMessage())
         advanceUntilIdle()
 
         viewModel.dismissTranslationDialog()
@@ -297,13 +329,55 @@ class MessageViewModelTranslationTest {
     }
 
     @Test
+    fun translationPromptClearedWhenADifferentSourcePublishes() = runTest {
+        translationService.translateResult =
+            TranslationResult.ModelDownloadRequired(languageTags = listOf("es"), estimatedSizeMb = 30)
+        viewModel.translateMessage(admittedMessage())
+        advanceUntilIdle()
+        assertIs<TranslationDialogState.DownloadPrompt>(viewModel.translationDialogState.value)
+
+        // A different database publishing supersedes the prompt's captured row: the download it offers would
+        // write its translation onto a replacement row that reused the uuid, so it must not survive.
+        packetRepository.publishMessageSource(DatabaseSource())
+        advanceUntilIdle()
+
+        assertEquals(TranslationDialogState.Hidden, viewModel.translationDialogState.value)
+    }
+
+    @Test
+    fun translationPromptKeptWhileNoDifferentSourcePublishes() = runTest {
+        translationService.translateResult =
+            TranslationResult.ModelDownloadRequired(languageTags = listOf("es"), estimatedSizeMb = 30)
+        viewModel.translateMessage(admittedMessage())
+        advanceUntilIdle()
+        assertIs<TranslationDialogState.DownloadPrompt>(viewModel.translationDialogState.value)
+
+        advanceUntilIdle()
+
+        assertTrue(viewModel.translationDialogState.value is TranslationDialogState.DownloadPrompt)
+    }
+
+    @Test
     fun toggleShowTranslatedFlipsPersistedFlag() = runTest {
-        viewModel.toggleShowTranslated(message.copy(translatedText = "Hello", showTranslated = true))
+        viewModel.toggleShowTranslated(admittedMessage().copy(translatedText = "Hello", showTranslated = true))
         advanceUntilIdle()
         assertTrue((7L to false) in packetRepository.showTranslatedWrites)
 
-        viewModel.toggleShowTranslated(message.copy(translatedText = "Hello", showTranslated = false))
+        viewModel.toggleShowTranslated(admittedMessage().copy(translatedText = "Hello", showTranslated = false))
         advanceUntilIdle()
         assertTrue((7L to true) in packetRepository.showTranslatedWrites)
+    }
+
+    @Test
+    fun toggleShowTranslatedWithASupersededRowTokenWritesNothing() = runTest {
+        val staleToken = packetRepository.currentMessageSource.first()
+        packetRepository.publishMessageSource(DatabaseSource())
+
+        viewModel.toggleShowTranslated(
+            message.copy(translatedText = "Hello", showTranslated = true, source = staleToken),
+        )
+        advanceUntilIdle()
+
+        assertTrue(packetRepository.showTranslatedWrites.isEmpty())
     }
 }

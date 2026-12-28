@@ -73,6 +73,7 @@ import org.meshtastic.core.repository.PersistedPacket
 import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.PersistedReaction
 import org.meshtastic.core.repository.PersistedReactionId
+import org.meshtastic.core.repository.UnreadAnchor
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum
 import org.meshtastic.core.database.entity.ContactSettings as ContactSettingsEntity
@@ -120,9 +121,11 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
             db.packetDao().getUnreadCountFlow(contact)
         }
 
-    override fun getFirstUnreadMessageUuid(contact: String): Flow<Long?> =
-        dbManager.observeCurrentDb("PacketRepository.getFirstUnreadMessageUuid") { db ->
-            db.packetDao().getFirstUnreadMessageUuid(contact)
+    override fun getFirstUnreadMessageAnchor(contact: String): Flow<UnreadAnchor> =
+        dbManager.observeCurrentDb("PacketRepository.getFirstUnreadMessageAnchor") { db ->
+            // Each emission names the database whose query produced it, so a lagging emission from a superseded
+            // database stays identifiable after the published token has moved to a replacement.
+            db.packetDao().getFirstUnreadMessageUuid(contact).map { uuid -> UnreadAnchor(db.source, uuid) }
         }
 
     override fun hasUnreadMessages(contact: String): Flow<Boolean> =

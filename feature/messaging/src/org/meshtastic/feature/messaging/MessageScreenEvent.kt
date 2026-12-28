@@ -28,8 +28,11 @@ internal sealed interface MessageScreenEvent {
     /** Toggle a translated message between showing the original and the translated text. */
     data class ToggleShowTranslated(val message: Message) : MessageScreenEvent
 
-    /** Send a new text message. */
-    data class SendMessage(val text: String, val replyingToPacketId: Int? = null) : MessageScreenEvent
+    /**
+     * Send a new text message. The reply, if any, is resolved from the screen's reply target at action time — the event
+     * never carries a bare packet id that a database switch could re-resolve against a replacement row.
+     */
+    data class SendMessage(val text: String) : MessageScreenEvent
 
     /** Send an emoji reaction to a specific message. */
     data class SendReaction(val emoji: String, val messageId: Int) : MessageScreenEvent

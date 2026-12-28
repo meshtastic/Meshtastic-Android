@@ -449,6 +449,84 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
     }
 
     @Test
+    fun `the first unread anchor names its supplying database across a switch`() = runTest(testDispatcher) {
+        val contact = "0^all"
+        val dbA = dbProvider.currentDb.value
+        val dbB = getInMemoryDatabaseBuilder().build()
+        val rowA = repository.savePacket(0, contact, textPacket(id = 1, text = "unread in A"), 10L, read = false)
+        dbProvider.switchTo(dbB)
+        repository.savePacket(0, contact, textPacket(id = 2, text = "later unread in B"), 30L, read = false)
+        val rowB =
+            repository.savePacket(0, contact, textPacket(id = 3, text = "first unread in B"), 20L, read = false)
+        dbProvider.switchTo(dbA)
+        assertEquals(1, dbA.packetDao().getUnreadCount(contact), "A is preseeded with one unread row")
+        assertEquals(2, dbB.packetDao().getUnreadCount(contact), "B is preseeded with two unread rows")
+        assertNotEquals(rowA.uuid, rowB.uuid, "the preseeded databases have distinct first unread uuids")
+
+        val emitted = kotlinx.coroutines.channels.Channel<Pair<DatabaseSource, Long?>>(capacity = 8)
+        val collector =
+            launch(Dispatchers.Default) {
+                repository.getFirstUnreadMessageAnchor(contact).collect { anchor ->
+                    emitted.send(anchor.source to anchor.uuid)
+                }
+            }
+        val emittedAnchors = mutableListOf<Pair<DatabaseSource, Long?>>()
+        try {
+            emittedAnchors +=
+                withContext(Dispatchers.Default) {
+                    withTimeout(5_000L) { emitted.receive() }
+                }
+            assertEquals(
+                dbA.source to rowA.uuid,
+                emittedAnchors.last(),
+                "the first observation anchors A's first unread row with A's token",
+            )
+
+            dbProvider.switchTo(dbB)
+            emittedAnchors +=
+                withContext(Dispatchers.Default) {
+                    withTimeout(5_000L) { emitted.receive() }
+                }
+            assertEquals(
+                dbB.source to rowB.uuid,
+                emittedAnchors.last(),
+                "B's already-seeded first unread row carries B's token",
+            )
+
+            val earlierB =
+                repository.savePacket(
+                    0,
+                    contact,
+                    textPacket(id = 4, text = "earlier unread in B"),
+                    5L,
+                    read = false,
+                )
+            emittedAnchors +=
+                withContext(Dispatchers.Default) {
+                    withTimeout(5_000L) { emitted.receive() }
+                }
+            assertEquals(
+                dbB.source to earlierB.uuid,
+                emittedAnchors.last(),
+                "an earlier B row updates the anchor under B's token",
+            )
+            assertEquals(
+                listOf<Pair<DatabaseSource, Long?>>(
+                    dbA.source to rowA.uuid,
+                    dbB.source to rowB.uuid,
+                    dbB.source to earlierB.uuid,
+                ),
+                emittedAnchors,
+                "the anchor flow emits each supplying database's token with no stale tag after the handoff",
+            )
+            assertNotEquals(dbA.source, dbB.source)
+        } finally {
+            collector.cancel()
+            closeAll(dbProvider, dbA, dbB)
+        }
+    }
+
+    @Test
     fun `a read acknowledgment without a token is refused`() = runTest(testDispatcher) {
         val contact = "0^all"
         val db = dbProvider.currentDb.value

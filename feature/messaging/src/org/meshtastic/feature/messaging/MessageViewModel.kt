@@ -273,10 +273,23 @@ class MessageViewModel(
 
     val homoglyphEncodingEnabled = homoglyphEncodingPrefs.homoglyphEncodingEnabled
 
+    /**
+     * The uuid of the first unread row, held only while the anchor naming it belongs to the database the repository
+     * publishes: the anchor emission carries the token of the database whose query produced it, so a database switch
+     * withholds it until the replacement database's own anchor lands, and a colliding uuid in the replacement can never
+     * take the divider while an emission from the superseded database is still current.
+     */
     val firstUnreadMessageUuid: StateFlow<Long?> =
         contactKeyForPagedMessages
             .filterNotNull()
-            .flatMapLatest { packetRepository.getFirstUnreadMessageUuid(it) }
+            .flatMapLatest { contact ->
+                packetRepository.getFirstUnreadMessageAnchor(contact).combine(packetRepository.currentMessageSource) {
+                        anchor,
+                        published,
+                    ->
+                    anchor.takeIf { it.source == published }?.uuid
+                }
+            }
             .stateInWhileSubscribed(null)
 
     val hasUnreadMessages: StateFlow<Boolean?> =
@@ -362,6 +375,27 @@ class MessageViewModel(
     init {
         viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             sendErrorEvents.collect { snackbarManager.showSnackbar(MessagingUiTextResolver.resolve(it)) }
+        }
+        // A database switch invalidates captured state a bare uuid would re-resolve against the replacement
+        // database: the search anchor (its index points into a replaced list) and the translation dialog's
+        // captured row (its writes would land on a colliding row's uuid).
+        viewModelScope.launch {
+            packetRepository.currentMessageSource.collect { published ->
+                _searchResultIndex.value = 0
+                when (val dialog = _translationDialogState.value) {
+                    is TranslationDialogState.DownloadPrompt ->
+                        if (dialog.message.source != published) {
+                            _translationDialogState.value = TranslationDialogState.Hidden
+                        }
+
+                    is TranslationDialogState.Downloading ->
+                        if (dialog.message.source != published) {
+                            _translationDialogState.value = TranslationDialogState.Hidden
+                        }
+
+                    TranslationDialogState.Hidden -> {}
+                }
+            }
         }
         val contactKey = savedStateHandle.get<String>("contactKey")
         if (contactKey != null) {

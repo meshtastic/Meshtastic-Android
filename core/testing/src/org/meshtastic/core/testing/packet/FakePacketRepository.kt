@@ -42,6 +42,7 @@ import org.meshtastic.core.repository.PersistedPacket
 import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.PersistedReaction
 import org.meshtastic.core.repository.PersistedReactionId
+import org.meshtastic.core.repository.UnreadAnchor
 import org.meshtastic.core.testing.support.BaseFake
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum
@@ -347,9 +348,10 @@ class FakePacketRepository :
 
     override fun getUnreadCountFlow(contact: String): Flow<Int> = rows.map { unreadRows(contact).size }
 
-    override fun getFirstUnreadMessageUuid(contact: String): Flow<Long?> = rows.map { _ ->
-        unreadRows(contact).minByOrNull { it.receivedTime }?.id?.uuid
-    }
+    override fun getFirstUnreadMessageAnchor(contact: String): Flow<UnreadAnchor> =
+        combine(rows, messageSourceState, pinnedAnchorSource) { _, published, pinned ->
+            UnreadAnchor(pinned ?: published, unreadRows(contact).minByOrNull { it.receivedTime }?.id?.uuid)
+        }
 
     override fun hasUnreadMessages(contact: String): Flow<Boolean> = rows.map { unreadRows(contact).isNotEmpty() }
 
@@ -637,6 +639,18 @@ class FakePacketRepository :
     /** Simulates the active database moving: the previous token stops being admitted. */
     fun publishMessageSource(source: DatabaseSource) {
         messageSourceState.value = source
+    }
+
+    /**
+     * The token the unread anchor is tagged with. Defaults to null, so the anchor follows the published source like the
+     * real repository's re-resolved flow; a test pins it to hold an anchor that still carries a superseded database's
+     * tag after the published token has moved.
+     */
+    private val pinnedAnchorSource = MutableStateFlow<DatabaseSource?>(null)
+
+    /** Pins or releases the unread anchor's token, simulating an emission that lags a database switch. */
+    fun pinUnreadAnchorSource(source: DatabaseSource?) {
+        pinnedAnchorSource.value = source
     }
 
     override suspend fun deleteMessages(uuidList: List<Long>, source: DatabaseSource?) {

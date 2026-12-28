@@ -468,6 +468,58 @@ class MessageViewModelTest {
     }
 
     @Test
+    fun testSearchResultIndexResetsWhenADifferentSourcePublishes() = runTest {
+        packetRepository.seedPacket(PersistedPacketId(1, 1L), "0!12345678", textPacket(text = "needle one"))
+        packetRepository.seedPacket(PersistedPacketId(1, 2L), "0!12345678", textPacket(text = "needle two"))
+
+        viewModel.setSearchQuery("needle")
+        viewModel.searchResults.test {
+            // The search debounce runs on the view model's virtual clock (the test main dispatcher), which neither
+            // runTest's advanceUntilIdle nor a bare value read drives: subscribe, then drain that scheduler's 300 ms.
+            assertEquals(0, awaitItem().size, "search starts empty")
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertEquals(2, awaitItem().size, "the debounced query returns both rows")
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        viewModel.navigateToNextResult()
+        assertEquals(1, viewModel.searchResultIndex.value)
+
+        // The anchor index points into a replaced list: a different database publishing invalidates it. The reset
+        // collector runs on the view model's virtual clock, so drain that scheduler before asserting.
+        packetRepository.publishMessageSource(DatabaseSource())
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(0, viewModel.searchResultIndex.value)
+    }
+
+    @Test
+    fun theUnreadAnchorFromASupersededDatabaseNeverNamesACollidingRow() = runTest {
+        packetRepository.seedPacket(PersistedPacketId(1, 5L), draftContact, textPacket(text = "unread"), read = false)
+
+        // The qualified-anchor flow subscribes through the view model's virtual clock (the test main dispatcher),
+        // whose scheduler runTest's advanceUntilIdle does not drive: subscribe with turbine and drain that scheduler
+        // between emissions.
+        viewModel.firstUnreadMessageUuid.test {
+            assertNull(awaitItem(), "no anchor until the repository emits one")
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertEquals(5L, awaitItem(), "the published database's own anchor names the row")
+
+            // The published token moves while the anchor emission still carries the superseded database's tag: a
+            // colliding uuid in the replacement database must not take the divider while the lagging anchor is
+            // current, so the uuid is withheld until the replacement's own anchor lands.
+            packetRepository.pinUnreadAnchorSource(DatabaseSource())
+            packetRepository.publishMessageSource(DatabaseSource())
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertNull(awaitItem(), "a lagging anchor from the superseded database is withheld")
+
+            packetRepository.pinUnreadAnchorSource(null)
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertEquals(5L, awaitItem(), "the replacement database's own anchor names the row")
+        }
+    }
+
+    @Test
     fun testConnectionState() = runTest {
         viewModel.connectionState.test {
             assertEquals(ConnectionState.Disconnected, awaitItem())

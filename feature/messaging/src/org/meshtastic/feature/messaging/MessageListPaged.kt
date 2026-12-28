@@ -60,16 +60,16 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import org.meshtastic.core.common.util.isSameLocalDay
 import org.meshtastic.core.model.ContactKey
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.Reaction
-import org.meshtastic.core.model.hasDisplayName
 import org.meshtastic.core.ui.component.ListScrollbar
 import org.meshtastic.feature.messaging.component.DateSeparator
 import org.meshtastic.feature.messaging.component.MessageItem
 import org.meshtastic.feature.messaging.component.MessageStatusDialog
-import org.meshtastic.feature.messaging.component.ReactionDialog
+import org.meshtastic.feature.messaging.component.ReactionsDialog
 import org.meshtastic.feature.messaging.component.UnreadMessagesDivider
 import kotlin.math.abs
 
@@ -106,6 +106,12 @@ internal data class MessageListPagedState(
     val messages: LazyPagingItems<Message>,
     val selection: MessageSelection,
     val contactKey: String,
+    /**
+     * Token the repository currently publishes for paged rows. Invalidation only: the list drops captured state (the
+     * open quick-reaction bar, an open reactions or status dialog) scoped to a superseded database with it, and the
+     * unread divider only lands on rows carrying it. Rows are never labeled from it — they carry their own token.
+     */
+    val messageSource: DatabaseSource? = null,
     val firstUnreadMessageUuid: Long? = null,
     val hasUnreadMessages: Boolean = false,
     val filteredCount: Int = 0,
@@ -137,38 +143,38 @@ internal fun MessageListPaged(
         remember(state.contactKey) { ContactKey(state.contactKey).addressString != NodeAddress.ID_BROADCAST }
 
     var showStatusDialog by remember { mutableStateOf<Message?>(null) }
+    // Dismissed on a differing-source publication, exactly as the pending delete dialog is dropped.
+    LaunchedEffect(state.messageSource) {
+        showStatusDialog?.takeIf { it.source != state.messageSource }?.let { showStatusDialog = null }
+    }
     showStatusDialog?.let { clicked ->
-        // Read the live row so an ack landing while the dialog is open updates its status and relay.
-        val message = state.messages.itemSnapshotList.items.firstOrNull { it.uuid == clicked.uuid } ?: clicked
-        MessageStatusDialog(
-            message = message,
+        StatusDialog(
+            state = state,
+            clicked = clicked,
             isDirectMessage = isDirectMessageConversation,
-            relayNodeLabel = relayNodeLabel(message.relayNode, state.nodes, state.ourNode?.num),
-            resendOption = message.isStatusRetryable(isDirectMessageConversation) && state.canSend,
             onResend = {
-                handlers.onResendMessage(message)
+                handlers.onResendMessage(it)
                 showStatusDialog = null
             },
             onDismiss = { showStatusDialog = null },
         )
     }
 
-    val reactorNames =
-        remember(state.nodes) { state.nodes.filter { it.hasDisplayName }.associate { it.user.id to it.displayName } }
-
-    var showReactionDialog by remember { mutableStateOf<List<Reaction>?>(null) }
-    showReactionDialog?.let { reactions ->
-        ReactionDialog(
-            reactions = reactions,
-            myId = state.ourNode?.user?.id,
-            reactorNames = reactorNames,
-            resolveRelay = { relay -> relayNodeLabel(relay, state.nodes, state.ourNode?.num) },
-            canReact = state.canReact,
-            onDismiss = { showReactionDialog = null },
-            onResend = { reaction ->
-                handlers.onSendReaction(reaction.emoji, reaction.replyId)
+    var showReactionDialog by remember { mutableStateOf<ReactionDialogTarget?>(null) }
+    // Same invalidation as the status dialog: a superseded dialog's resend would aim at a replacement row.
+    LaunchedEffect(state.messageSource) {
+        val open = showReactionDialog
+        if (open != null && open.source != state.messageSource) showReactionDialog = null
+    }
+    showReactionDialog?.let { target ->
+        ReactionsDialog(
+            state = state,
+            reactions = target.reactions,
+            onSendReaction = {
+                handlers.onSendReaction(it.emoji, it.replyId)
                 showReactionDialog = null
             },
+            onDismiss = { showReactionDialog = null },
         )
     }
 
@@ -178,7 +184,12 @@ internal fun MessageListPaged(
     val hasDialogOpen = showStatusDialog != null || showReactionDialog != null
 
     // Track unread count based on scroll position
-    UpdateUnreadCountPaged(listState = listState, messages = state.messages, onUnreadChange = handlers.onUnreadChanged)
+    UpdateUnreadCountPaged(
+        listState = listState,
+        messages = state.messages,
+        messageSource = state.messageSource,
+        onUnreadChange = handlers.onUnreadChanged,
+    )
 
     // Auto-scroll to bottom when new messages arrive
     AutoScrollToBottomPaged(
@@ -198,9 +209,39 @@ internal fun MessageListPaged(
         haptics = haptics,
         isDirectMessageConversation = isDirectMessageConversation,
         onShowStatusDialog = { showStatusDialog = it },
-        onShowReactions = { showReactionDialog = it },
+        onShowReactions = { reactions, source -> showReactionDialog = ReactionDialogTarget(reactions, source) },
         modifier = modifier,
         quickEmojis = quickEmojis,
+    )
+}
+
+/** The reactions a dialog acts on, captured with the token of the row they were displayed under. */
+private data class ReactionDialogTarget(val reactions: List<Reaction>, val source: DatabaseSource?)
+
+/**
+ * The delivery-status dialog for the clicked row. It re-resolves the live row so an ack landing while the dialog is
+ * open updates its status and relay — matched on uuid AND the captured row's token, so a colliding row from another
+ * database is never adopted.
+ */
+@Composable
+private fun StatusDialog(
+    state: MessageListPagedState,
+    clicked: Message,
+    isDirectMessage: Boolean,
+    onResend: (Message) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val message =
+        state.messages.itemSnapshotList.items.firstOrNull {
+            it.uuid == clicked.uuid && it.source == clicked.source
+        } ?: clicked
+    MessageStatusDialog(
+        message = message,
+        isDirectMessage = isDirectMessage,
+        relayNodeLabel = relayNodeLabel(message.relayNode, state.nodes, state.ourNode?.num),
+        resendOption = message.isStatusRetryable(isDirectMessage) && state.canSend,
+        onResend = { onResend(message) },
+        onDismiss = onDismiss,
     )
 }
 
@@ -216,17 +257,21 @@ private fun MessageListPagedContent(
     haptics: HapticFeedback,
     isDirectMessageConversation: Boolean,
     onShowStatusDialog: (Message) -> Unit,
-    onShowReactions: (List<Reaction>) -> Unit,
+    onShowReactions: (List<Reaction>, DatabaseSource?) -> Unit,
     modifier: Modifier = Modifier,
     quickEmojis: List<String>,
 ) {
     // Calculate unread divider position using snapshot to avoid side-effects and improve performance
     // Optimized: Use full snapshot index to correctly match LazyColumn index range
     val unreadDividerIndex by
-        remember(state.messages.itemCount, state.firstUnreadMessageUuid) {
+        remember(state.messages.itemCount, state.firstUnreadMessageUuid, state.messageSource) {
             derivedStateOf {
+                // The anchor uuid is only unique within one database, so the divider only lands on a row the
+                // published token supplied — a stale generation's colliding row never takes it.
                 val uuid = state.firstUnreadMessageUuid ?: return@derivedStateOf null
-                state.messages.itemSnapshotList.indexOfFirst { it?.uuid == uuid }.takeIf { it != -1 }
+                state.messages.itemSnapshotList
+                    .indexOfFirst { it?.uuid == uuid && it?.source == state.messageSource }
+                    .takeIf { it != -1 }
             }
         }
 
@@ -236,6 +281,10 @@ private fun MessageListPagedContent(
     // One bar at a time, owned above the rows: a row cannot see a tap that lands on another row or on the space
     // between them, and two rows owning their own state could both be open at once.
     var openReactionBarFor by remember { mutableStateOf<Long?>(null) }
+
+    // The bar is keyed by a bare local uuid: once a different database publishes, the rows it names are replaced,
+    // so drop it instead of letting an emoji tap react to a replacement row that reused the uuid.
+    LaunchedEffect(state.messageSource) { openReactionBarFor = null }
 
     // Back closes it too: it is transient UI, and leaving it open would make Back look unresponsive.
     val reactionBarBackState = rememberNavigationEventState(NavigationEventInfo.None)
@@ -343,7 +392,7 @@ private fun RenderPagedChatMessageRow(
     isDirectMessageConversation: Boolean,
     listState: LazyListState,
     onShowStatusDialog: (Message) -> Unit,
-    onShowReactions: (List<Reaction>) -> Unit,
+    onShowReactions: (List<Reaction>, DatabaseSource?) -> Unit,
     modifier: Modifier = Modifier,
     showUserName: Boolean,
     hasSamePrev: Boolean,
@@ -394,6 +443,7 @@ private fun RenderPagedChatMessageRow(
         onStatusClick = { onShowStatusDialog(message) },
         onReply = { handlers.onReply(message) },
         emojis = message.emojis,
+        rowSource = message.source,
         showUserName = showUserName,
         showFullMessageTimestamp = state.showFullMessageTimestamps,
         sendReaction = { emoji ->
@@ -408,7 +458,7 @@ private fun RenderPagedChatMessageRow(
                 handlers.onSendReaction(emoji, message.packetId)
             }
         },
-        onShowReactions = { onShowReactions(message.emojis) },
+        onShowReactions = { onShowReactions(message.emojis, message.source) },
         onNavigateToOriginalMessage = {
             coroutineScope.launch {
                 // Note: With pagination, we can't guarantee the original message is loaded
@@ -519,6 +569,7 @@ private fun findLastUnreadMessageIndex(messages: LazyPagingItems<Message>): Int?
 private fun UpdateUnreadCountPaged(
     listState: LazyListState,
     messages: LazyPagingItems<Message>,
+    messageSource: DatabaseSource?,
     onUnreadChange: (Message, Long) -> Unit,
 ) {
     val currentOnUnreadChange by rememberUpdatedState(onUnreadChange)
@@ -534,12 +585,22 @@ private fun UpdateUnreadCountPaged(
     // This fixes race condition when sending/receiving messages during debounce period
     // Optimized: Use itemSnapshotList instead of iterating through indices
     val remoteMessageCount by
-        remember(messages.itemCount) { derivedStateOf { messages.itemSnapshotList.items.count { !it.fromLocal } } }
+        remember(messages, messages.itemCount) {
+            derivedStateOf { messages.itemSnapshotList.items.count { !it.fromLocal } }
+        }
+
+    // A paging generation is single-source: read the loaded generation's own token from its first row so a
+    // same-sized, same-position handoff between databases still restarts the debounce. The published token is also a
+    // key because the loaded rows and the publication can converge in either order.
+    val loadedSource by
+        remember(messages, messages.itemCount) {
+            derivedStateOf { messages.itemSnapshotList.items.firstOrNull()?.source }
+        }
 
     // Mark messages as read after debounce period
     // Handles both scrolling cases and when all unread messages are visible without scrolling
     // Effect restarts when isResumed changes, so returning from background will restart the debounce
-    LaunchedEffect(remoteMessageCount, listState, isResumed) {
+    LaunchedEffect(remoteMessageCount, loadedSource, messageSource, listState, isResumed) {
         snapshotFlow {
             // Emit when scroll stops OR when at initial position (covers no-scroll case)
             // Include isResumed in the snapshot so lifecycle changes trigger new emissions
@@ -560,8 +621,13 @@ private fun UpdateUnreadCountPaged(
                     if (lastUnreadIndex != null && index <= lastUnreadIndex) {
                         val firstVisibleUnread = findFirstVisibleUnreadMessage(messages, index)
                         // The row carries its own database token with it, so the acknowledgment this triggers is
-                        // admitted against the database that supplied the row.
-                        firstVisibleUnread?.let { currentOnUnreadChange(it, it.receivedTime) }
+                        // admitted against the database that supplied the row. A row from a generation other than the
+                        // published one waits for the converged rows instead of acknowledging a mismatched source.
+                        firstVisibleUnread
+                            ?.takeIf { it.source == messageSource }
+                            ?.let { row ->
+                                currentOnUnreadChange(row, row.receivedTime)
+                            }
                     }
                 }
             }
