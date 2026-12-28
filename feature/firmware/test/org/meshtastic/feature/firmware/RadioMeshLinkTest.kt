@@ -21,6 +21,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import okio.ByteString
 import okio.ByteString.Companion.toByteString
+import org.meshtastic.core.repository.FirmwareUpdateAuthorization
 import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
 import org.meshtastic.core.testing.node.FakeNodeRepository
 import org.meshtastic.core.testing.radio.FakeRadioController
@@ -83,7 +84,7 @@ class RadioMeshLinkTest {
 
         link.requestOta(otaEvent(OTAMode.OTA_BLE))
         val whileAwaiting = status.status.value
-        link.release()
+        link.forAuthorization(FirmwareUpdateAuthorization(1)).release()
 
         assertTrue(whileAwaiting.isAwaitingOtaStatus)
         assertTrue(whileAwaiting.isOtaUpdateActive)
@@ -98,7 +99,7 @@ class RadioMeshLinkTest {
         radio.setDeviceAddress(target)
         val authorization = radio.beginFirmwareUpdate(target)
 
-        link.release()
+        link.forAuthorization(authorization).release()
 
         assertEquals("n", radio.selectedDeviceAddress, "the release deselects the selected flash target")
         assertTrue(radio.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = false))
@@ -111,9 +112,24 @@ class RadioMeshLinkTest {
         val link = RadioMeshLink(radio, FakeNodeRepository(), FirmwareUpdateStatusRepository())
         radio.setDeviceAddress(other)
 
-        link.release()
+        link.forAuthorization(FirmwareUpdateAuthorization(1)).release()
 
         assertEquals(other, radio.selectedDeviceAddress)
+    }
+
+    @Test
+    fun `a stale release never spends a newer flash authorization`() = runTest {
+        val staleTarget = "xAA:BB:CC:DD:EE:FF"
+        val selected = "x11:22:33:44:55:66"
+        val link = RadioMeshLink(radio, FakeNodeRepository(), FirmwareUpdateStatusRepository())
+        radio.setDeviceAddress(selected)
+        val stale = radio.beginFirmwareUpdate(staleTarget)
+        val fresh = radio.beginFirmwareUpdate(selected)
+
+        link.forAuthorization(stale).release()
+
+        assertEquals(selected, radio.selectedDeviceAddress, "the newer flash target stays selected")
+        assertTrue(radio.restoreAfterFirmwareUpdate(selected, fresh, refreshGattCache = false))
     }
 
     @Test

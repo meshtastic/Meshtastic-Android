@@ -260,7 +260,7 @@ class ScannerViewModelTest : ScannerViewModelTestFixture() {
     fun `disconnect revokes a flash authorization even when already deselected`() = runTest {
         val target = "xAA:BB:CC:DD:EE:FF"
         val authorization = radioController.beginFirmwareUpdate(target)
-        radioController.releaseForFirmwareUpdate()
+        radioController.releaseForFirmwareUpdate(authorization)
 
         // The release above deselected to the sentinel and recorded its write; clearing the record leaves only
         // disconnect() itself able to satisfy the write assertion below.

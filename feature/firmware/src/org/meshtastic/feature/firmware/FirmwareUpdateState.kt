@@ -126,8 +126,16 @@ sealed interface FirmwareUpdateState {
     /** Waiting for the device to reboot and reconnect after a successful flash. */
     data object Verifying : FirmwareUpdateState
 
-    /** The device did not reconnect within the expected timeout after flashing. */
-    data object VerificationFailed : FirmwareUpdateState
+    /**
+     * The device did not reconnect within the expected timeout after flashing, or the flash's selection restore was
+     * refused and verification was skipped.
+     *
+     * @property restoreRefused True when the post-flash restore was refused — the live selection moved to another radio
+     *   or the radio was left deselected, whether by an explicit disconnect or a revoked grant — so the updated radio
+     *   must be selected to reconnect. Says nothing about the firmware itself: the flash was written. A reconnect that
+     *   genuinely timed out keeps this false.
+     */
+    data class VerificationFailed(val restoreRefused: Boolean = false) : FirmwareUpdateState
 
     /**
      * An error occurred at any stage of the update pipeline.
@@ -248,7 +256,7 @@ internal fun FirmwareUpdateState.toUpdateProgress(): FirmwareUpdateProgress? = w
     FirmwareUpdateState.Idle,
     FirmwareUpdateState.Checking,
     is FirmwareUpdateState.Ready,
-    FirmwareUpdateState.VerificationFailed,
+    is FirmwareUpdateState.VerificationFailed,
     is FirmwareUpdateState.Error,
     is FirmwareUpdateState.AwaitingFileSave,
     is FirmwareUpdateState.ReviewingBootloader,

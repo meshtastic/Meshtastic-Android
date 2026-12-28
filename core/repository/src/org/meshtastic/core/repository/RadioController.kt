@@ -69,14 +69,16 @@ interface DeviceSelectionOperations {
     suspend fun beginFirmwareUpdate(address: String): FirmwareUpdateAuthorization
 
     /**
-     * Performs the flash's temporary deselection under its active [beginFirmwareUpdate] authorization. It only
-     * deselects when the live selection is still the authorized target or is already deselected; a stale release leaves
-     * another radio selected and retains the grant marked released, which cannot restore over a deselection but can
-     * replace the untouched pre-flash selection while no later ordinary selection write has happened. An ordinary
+     * Performs the flash's temporary deselection under its originating [beginFirmwareUpdate] [authorization]. A release
+     * whose authorization no longer owns the active grant is a stale release from a superseded flash and does nothing:
+     * it neither changes the live selection nor modifies the newer grant. It only deselects when the live selection is
+     * still the authorized target or is already deselected; a release that finds another radio selected leaves that
+     * radio alone and retains its own grant marked released, which cannot restore over a deselection but can replace
+     * the untouched pre-flash selection while no later ordinary selection write has happened. An ordinary
      * [setDeviceAddress], including a repeated disconnect already on the no-device sentinel, clears the grant and
      * invalidates the authorization.
      */
-    suspend fun releaseForFirmwareUpdate()
+    suspend fun releaseForFirmwareUpdate(authorization: FirmwareUpdateAuthorization)
 
     /**
      * Restores [address] after a firmware flash only while the live transport selection is [address], is deselected by

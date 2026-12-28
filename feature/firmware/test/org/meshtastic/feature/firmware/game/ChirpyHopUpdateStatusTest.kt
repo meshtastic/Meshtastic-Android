@@ -85,7 +85,7 @@ class ChirpyHopUpdateStatusTest {
         )
         assertEquals(
             ChirpyHopUpdatePhase.Failed,
-            FirmwareUpdateState.VerificationFailed.toChirpyHopStatus()?.phase,
+            FirmwareUpdateState.VerificationFailed().toChirpyHopStatus()?.phase,
         )
     }
 

@@ -19,6 +19,7 @@ package org.meshtastic.feature.firmware
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.model.FirmwareRelease
+import org.meshtastic.core.repository.FirmwareUpdateAuthorization
 
 /**
  * Routes firmware update requests to the appropriate platform-specific handler based on the active connection type
@@ -33,6 +34,7 @@ interface FirmwareUpdateManager {
      * @param address The bare device address (MAC, IP, or serial path) with the transport prefix stripped.
      * @param updateState Callback invoked as the update progresses through [FirmwareUpdateState] stages.
      * @param firmwareUri Optional pre-selected firmware file URI (for "update from file" flows).
+     * @param authorization The flash's restore authorization; its SDK release is bound to this grant.
      * @return A [FirmwareArtifact] that should be cleaned up by the caller, or `null` if the update was not started.
      */
     suspend fun startUpdate(
@@ -41,6 +43,7 @@ interface FirmwareUpdateManager {
         address: String,
         updateState: (FirmwareUpdateState) -> Unit,
         firmwareUri: CommonUri? = null,
+        authorization: FirmwareUpdateAuthorization? = null,
     ): FirmwareArtifact?
 
     /**
@@ -57,6 +60,7 @@ interface FirmwareUpdateManager {
         hardware: DeviceHardware,
         address: String,
         updateState: (FirmwareUpdateState) -> Unit,
+        authorization: FirmwareUpdateAuthorization? = null,
     ): FirmwareArtifact?
 
     /**
@@ -69,5 +73,6 @@ interface FirmwareUpdateManager {
         address: String,
         bootloader: BootloaderDfuZip,
         updateState: (FirmwareUpdateState) -> Unit,
+        authorization: FirmwareUpdateAuthorization? = null,
     ): FirmwareArtifact?
 }

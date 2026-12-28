@@ -481,10 +481,12 @@ private class RadioSelectionDelegate(
             authorization
         }
 
-    override suspend fun releaseForFirmwareUpdate() {
+    override suspend fun releaseForFirmwareUpdate(authorization: FirmwareUpdateAuthorization) {
         var deselected = false
         deviceSwitchMutex.withLock {
             val grant = firmwareRestoreGrant ?: return@withLock
+            // A delayed release from an earlier flash must never spend a newer flash's grant.
+            if (grant.authorization != authorization) return@withLock
             val liveSelection = radioInterfaceService.getDeviceAddress()
             if (liveSelection != grant.address && !isDeselected(liveSelection)) {
                 // A stale release must not pull down a radio left selected after this flash armed, and it deselected

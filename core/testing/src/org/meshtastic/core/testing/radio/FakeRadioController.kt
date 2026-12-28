@@ -363,6 +363,7 @@ class FakeRadioController :
             firmwareRestoreGrant = null
             nextFirmwareUpdateAuthorization = 0L
             userSelectionWrites = 0L
+            onActiveSessionAdmitted = null
             firmwareRestoreCalls.clear()
             beginFirmwareUpdateCalls.clear()
             releaseForFirmwareUpdateCalls = 0
@@ -647,6 +648,9 @@ class FakeRadioController :
         return writeResult
     }
 
+    /** Test hook invoked whenever a fresh session is admitted or replaces the active one. */
+    var onActiveSessionAdmitted: ((RadioSessionContext) -> Unit)? = null
+
     /**
      * Revokes the active session and admits a replacement at the same selected address, as the service can without the
      * device-switch mutex: a controller-side ownership check cannot see it happen.
@@ -654,7 +658,9 @@ class FakeRadioController :
     fun replaceSessionAtSameAddress() {
         val current = activeSession.value ?: error("replaceSessionAtSameAddress needs an active session to replace")
         sessionGeneration.value += 1
-        activeSession.value = RadioSessionContext(sessionGeneration.value, current.address)
+        val replacement = RadioSessionContext(sessionGeneration.value, current.address)
+        activeSession.value = replacement
+        onActiveSessionAdmitted?.invoke(replacement)
     }
 
     override suspend fun nodedbReset(destNum: Int, preserveFavorites: Boolean): AdminResult<Unit> = writeResult
@@ -773,10 +779,11 @@ class FakeRadioController :
             authorization
         }
 
-    override suspend fun releaseForFirmwareUpdate() {
+    override suspend fun releaseForFirmwareUpdate(authorization: FirmwareUpdateAuthorization) {
         deviceSwitchMutex.withLock {
             releaseForFirmwareUpdateCalls++
             val grant = firmwareRestoreGrant ?: return@withLock
+            if (grant.authorization != authorization) return@withLock
             val live = selectedDeviceAddress
             if (live != grant.address && !live.isNullOrBlank() && live != NO_DEVICE_SELECTED) {
                 firmwareRestoreGrant = grant.copy(released = true)
@@ -884,13 +891,16 @@ class FakeRadioController :
         val address = selectedDeviceAddress ?: return
         if (activeSession.value?.address != address) {
             sessionGeneration.value += 1
-            activeSession.value = RadioSessionContext(sessionGeneration.value, address)
+            val session = RadioSessionContext(sessionGeneration.value, address)
+            activeSession.value = session
+            onActiveSessionAdmitted?.invoke(session)
         }
     }
 
     fun setActiveSession(context: RadioSessionContext?) {
         activeSession.value = context
         sessionGeneration.value = context?.generation ?: sessionGeneration.value
+        if (context != null) onActiveSessionAdmitted?.invoke(context)
     }
 
     fun setSessionGeneration(generation: Long) {

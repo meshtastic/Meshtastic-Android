@@ -134,6 +134,7 @@ import org.meshtastic.core.resources.firmware_update_nightly
 import org.meshtastic.core.resources.firmware_update_not_in_update_mode_message
 import org.meshtastic.core.resources.firmware_update_not_in_update_mode_title
 import org.meshtastic.core.resources.firmware_update_rak4631_bootloader_hint
+import org.meshtastic.core.resources.firmware_update_reconnect_needs_selection
 import org.meshtastic.core.resources.firmware_update_release_notes
 import org.meshtastic.core.resources.firmware_update_restarts_note
 import org.meshtastic.core.resources.firmware_update_running
@@ -527,7 +528,7 @@ private fun FirmwareUpdateContent(
 }
 
 @Composable
-private fun OtherStateContent(
+internal fun OtherStateContent(
     state: FirmwareUpdateState,
     selectedReleaseType: FirmwareReleaseType,
     actions: FirmwareUpdateActions,
@@ -550,7 +551,11 @@ private fun OtherStateContent(
             -> Unit
 
             is FirmwareUpdateState.VerificationFailed ->
-                VerificationFailedState(onRetry = actions.onRetryVerification, onIgnore = actions.onDone)
+                VerificationFailedState(
+                    onRetry = actions.onRetryVerification,
+                    restoreRefused = state.restoreRefused,
+                    onIgnore = actions.onDone,
+                )
 
             is FirmwareUpdateState.Error ->
                 ErrorState(
@@ -1609,7 +1614,7 @@ internal fun AwaitingFileSaveState(
 }
 
 @Composable
-private fun VerificationFailedState(onRetry: () -> Unit, onIgnore: () -> Unit) {
+private fun VerificationFailedState(onRetry: () -> Unit, restoreRefused: Boolean = false, onIgnore: () -> Unit) {
     Icon(
         MeshtasticIcons.Warning,
         contentDescription = null,
@@ -1617,8 +1622,17 @@ private fun VerificationFailedState(onRetry: () -> Unit, onIgnore: () -> Unit) {
         tint = MaterialTheme.colorScheme.error,
     )
     Spacer(Modifier.height(24.dp))
+    // A restore refused while another radio stayed selected is not a timeout: the image is written, but the updated
+    // radio is not the selected one, so the selection instruction is the whole message and the timeout text never
+    // shows for a refused restore.
     Text(
-        stringResource(Res.string.firmware_update_verification_failed),
+        stringResource(
+            if (restoreRefused) {
+                Res.string.firmware_update_reconnect_needs_selection
+            } else {
+                Res.string.firmware_update_verification_failed
+            },
+        ),
         color = MaterialTheme.colorScheme.error,
         style = MaterialTheme.typography.bodyLarge,
         textAlign = TextAlign.Center,

@@ -188,8 +188,14 @@ class NodeManagerImpl(
         }
     }
 
-    override fun publishConnectionIdentity(sessionGeneration: Long, address: String, nodeNum: Int, deviceId: String?) {
-        connectionIdentity.value = ConnectionIdentity(sessionGeneration, address, nodeNum, deviceId)
+    override fun publishConnectionIdentity(
+        sessionGeneration: Long,
+        address: String,
+        nodeNum: Int,
+        deviceId: String?,
+        firmwareVersion: String?,
+    ) {
+        connectionIdentity.value = ConnectionIdentity(sessionGeneration, address, nodeNum, deviceId, firmwareVersion)
     }
 
     override val firmwareEdition = MutableStateFlow<FirmwareEdition?>(null)

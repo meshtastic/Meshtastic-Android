@@ -240,8 +240,14 @@ class FakeNodeManager :
         connectionIdentity.update { identity -> identity?.takeIf { it.sessionGeneration == activeSessionGeneration } }
     }
 
-    override fun publishConnectionIdentity(sessionGeneration: Long, address: String, nodeNum: Int, deviceId: String?) {
-        connectionIdentity.value = ConnectionIdentity(sessionGeneration, address, nodeNum, deviceId)
+    override fun publishConnectionIdentity(
+        sessionGeneration: Long,
+        address: String,
+        nodeNum: Int,
+        deviceId: String?,
+        firmwareVersion: String?,
+    ) {
+        connectionIdentity.value = ConnectionIdentity(sessionGeneration, address, nodeNum, deviceId, firmwareVersion)
     }
 
     override fun loadCachedNodeDB() {

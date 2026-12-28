@@ -908,7 +908,7 @@ class RadioControllerImplTest {
         radioInterfaceService.setDeviceAddressResult = { it == target || it == NO_DEVICE_SELECTED || it == null }
 
         val authorization = controller.beginFirmwareUpdate(target)
-        controller.releaseForFirmwareUpdate()
+        controller.releaseForFirmwareUpdate(authorization)
         assertEquals(NO_DEVICE_SELECTED, radioInterfaceService.getDeviceAddress())
         controller.setDeviceAddress(NO_DEVICE_SELECTED)
 
@@ -935,7 +935,7 @@ class RadioControllerImplTest {
         radioInterfaceService.setDeviceAddressResult = { it in setOf(target, other, NO_DEVICE_SELECTED, null) }
 
         val authorization = controller.beginFirmwareUpdate(target)
-        controller.releaseForFirmwareUpdate()
+        controller.releaseForFirmwareUpdate(authorization)
         controller.setDeviceAddress(other)
         controller.setDeviceAddress(NO_DEVICE_SELECTED)
 
@@ -964,7 +964,7 @@ class RadioControllerImplTest {
         val authorization = controller.beginFirmwareUpdate(target)
         // Simulate the transport moving on without this controller's own switch path.
         radioInterfaceService.setDeviceAddress(other)
-        controller.releaseForFirmwareUpdate()
+        controller.releaseForFirmwareUpdate(authorization)
 
         assertEquals(other, radioInterfaceService.getDeviceAddress(), "a stale release leaves the new radio alone")
         assertFalse(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
@@ -981,7 +981,7 @@ class RadioControllerImplTest {
         // A disconnected recovery screen flashes a saved target while another radio stays selected, so the
         // wireless handlers' own release is stale: the flash target was never the live selection.
         val authorization = controller.beginFirmwareUpdate(target)
-        controller.releaseForFirmwareUpdate()
+        controller.releaseForFirmwareUpdate(authorization)
 
         assertEquals(before, radioInterfaceService.getDeviceAddress(), "the stale release leaves the live radio alone")
         assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
@@ -1002,7 +1002,7 @@ class RadioControllerImplTest {
         radioInterfaceService.setDeviceAddressResult = { true }
 
         val authorization = controller.beginFirmwareUpdate(target)
-        controller.releaseForFirmwareUpdate()
+        controller.releaseForFirmwareUpdate(authorization)
         controller.setDeviceAddress(during)
 
         assertFalse(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
@@ -1021,7 +1021,7 @@ class RadioControllerImplTest {
         // The transport moved on without this controller's own switch path, so the flash's release is stale and never
         // deselected anything.
         radioInterfaceService.setDeviceAddress(other)
-        controller.releaseForFirmwareUpdate()
+        controller.releaseForFirmwareUpdate(authorization)
         radioInterfaceService.setDeviceAddress(NO_DEVICE_SELECTED)
 
         val calls = mutableListOf<String>()
@@ -1058,6 +1058,23 @@ class RadioControllerImplTest {
     }
 
     @Test
+    fun `a stale release from a superseded flash leaves the newer flash selected and restorable`() = runTest {
+        val staleTarget = "xAA:BB:CC:DD:EE:FF"
+        val selected = "x11:22:33:44:55:66"
+        val controller = createController(scope = backgroundScope, deviceAddress = selected)
+        radioInterfaceService.setDeviceAddressResult = { true }
+
+        val stale = controller.beginFirmwareUpdate(staleTarget)
+        val fresh = controller.beginFirmwareUpdate(selected)
+        controller.releaseForFirmwareUpdate(stale)
+
+        assertEquals(selected, radioInterfaceService.getDeviceAddress(), "the stale release leaves the newer target")
+        controller.releaseForFirmwareUpdate(fresh)
+        assertEquals(NO_DEVICE_SELECTED, radioInterfaceService.getDeviceAddress())
+        assertTrue(controller.restoreAfterFirmwareUpdate(selected, fresh, refreshGattCache = false))
+    }
+
+    @Test
     fun `a same-address user reselect restores without the flash authorization but a later disconnect still wins`() =
         runTest {
             val target = "xAA:BB:CC:DD:EE:FF"
@@ -1065,7 +1082,7 @@ class RadioControllerImplTest {
             radioInterfaceService.setDeviceAddressResult = { it in setOf(target, NO_DEVICE_SELECTED, null) }
 
             val authorization = controller.beginFirmwareUpdate(target)
-            controller.releaseForFirmwareUpdate()
+            controller.releaseForFirmwareUpdate(authorization)
             controller.setDeviceAddress(target)
             assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
 
@@ -1195,7 +1212,7 @@ class RadioControllerImplTest {
             shared.requestGattCacheInvalidationOnNextConnect(target)
             assertEquals(target, shared.pendingGattCacheInvalidationAddress)
 
-            controller.releaseForFirmwareUpdate()
+            controller.releaseForFirmwareUpdate(authorization)
             advanceUntilIdle()
 
             assertNull(shared.getDeviceAddress(), "the release leaves the radio deselected")

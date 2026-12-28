@@ -25,6 +25,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.common.state.RadioOperation
 import org.meshtastic.core.common.util.CommonUri
+import org.meshtastic.core.common.util.NO_DEVICE_SELECTED
 import org.meshtastic.core.datastore.model.PendingFirmwareRecovery
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.model.FirmwareRelease
@@ -1570,6 +1571,88 @@ class FirmwareUpdateViewModelTest : FirmwareUpdateViewModelTestFixture() {
     }
 
     @Test
+    fun `verification waits for the target session's fresh node report and never resets using cached node data`() =
+        runTest {
+            val target = "xAA:BB:CC:DD:EE:FF"
+            val release = FirmwareRelease(id = "v2.8.3.771efca", title = "2.8.3", zipUrl = "url", releaseNotes = "")
+            firmwareReleaseRepository.setStableRelease(release)
+            deviceHardwareRepository.defaultResult =
+                Result.success(DeviceHardware(hwModel = 1, architecture = "nrf52", platformioTarget = "tbeam"))
+            radioPrefs.devAddr.value = target
+            nodeRepository.setMyNodeInfo(
+                TestDataFactory.createMyNodeInfo(myNodeNum = 123, firmwareVersion = "0.9.0", pioEnv = "tbeam"),
+            )
+            nodeRepository.setOurNode(TestDataFactory.createTestNode(num = 123, userId = "!1234abcd"))
+            viewModel = createViewModel()
+            advanceUntilIdle()
+            firmwareUpdateManager.startUpdateHandler = { _, _, _, updateState, _ ->
+                updateState(FirmwareUpdateState.Success())
+                null
+            }
+
+            viewModel.startUpdate(wipeDevice = true)
+            runCurrent()
+            assertIs<FirmwareUpdateState.Verifying>(viewModel.state.value)
+            // Connect the target while the repository still holds another radio's matching firmware and node number.
+            radioController.onActiveSessionAdmitted = null
+            nodeRepository.onMyNodeInfoSet = null
+            nodeRepository.setCachedMyNodeInfo(
+                TestDataFactory.createMyNodeInfo(
+                    myNodeNum = 456,
+                    firmwareVersion = "2.8.3.771efca",
+                    pioEnv = "tbeam",
+                ),
+            )
+            nodeRepository.setOurNode(TestDataFactory.createTestNode(num = 456, userId = "!4567abcd"))
+            radioController.setConnectionState(ConnectionState.Connected)
+            advanceTimeBy(3.seconds)
+            runCurrent()
+            val session = checkNotNull(radioController.activeSession.value)
+            assertIs<FirmwareUpdateState.Verifying>(
+                viewModel.state.value,
+                "cached matching data from another radio must not verify the update",
+            )
+            assertTrue(radioController.factoryResetCalls.isEmpty(), "cached data must not dispatch a reset")
+
+            // A report belonging to a different session is refused the same way.
+            nodeManager.publishConnectionIdentity(
+                sessionGeneration = session.generation + 1,
+                address = session.address,
+                nodeNum = 123,
+                deviceId = "device",
+                firmwareVersion = "2.8.3.771efca",
+            )
+            advanceTimeBy(1.seconds)
+            runCurrent()
+            assertIs<FirmwareUpdateState.Verifying>(viewModel.state.value)
+            assertTrue(radioController.factoryResetCalls.isEmpty())
+
+            // The verified session's fresh report and node identity complete verification and reset that node.
+            nodeRepository.setCachedMyNodeInfo(
+                TestDataFactory.createMyNodeInfo(
+                    myNodeNum = 123,
+                    firmwareVersion = "2.8.3.771efca",
+                    pioEnv = "tbeam",
+                ),
+            )
+            nodeRepository.setOurNode(TestDataFactory.createTestNode(num = 123, userId = "!1234abcd"))
+            nodeManager.publishConnectionIdentity(
+                sessionGeneration = session.generation,
+                address = session.address,
+                nodeNum = 123,
+                deviceId = "device",
+                firmwareVersion = "2.8.3.771efca",
+            )
+            advanceUntilIdle()
+
+            val state = assertIs<FirmwareUpdateState.Success>(viewModel.state.value)
+            assertTrue(state.verified)
+            assertTrue(state.deviceWasWiped)
+            assertEquals(listOf(123), radioController.factoryResetCalls)
+            assertEquals(listOf<RadioSessionContext?>(session), radioController.factoryResetResolvedSessions)
+        }
+
+    @Test
     fun `a mid-verification disconnect and reconnect on the same radio verifies the replacement session`() = runTest {
         val target = "xAA:BB:CC:DD:EE:FF"
         val release = FirmwareRelease(id = "v2.8.3.771efca", title = "2.8.3", zipUrl = "url", releaseNotes = "")
@@ -1827,7 +1910,7 @@ class FirmwareUpdateViewModelTest : FirmwareUpdateViewModelTestFixture() {
         // cancellation moves the job past it.
         val beforeRestore = CompletableDeferred<Unit>()
         firmwareUpdateManager.startUpdateHandler = { _, _, _, updateState, _ ->
-            radioController.releaseForFirmwareUpdate()
+            radioController.releaseForFirmwareUpdate(firmwareUpdateManager.lastAuthorization!!)
             radioController.setDeviceAddress(other)
             radioController.setDeviceAddress("n")
             updateState(FirmwareUpdateState.Success())
@@ -1862,7 +1945,7 @@ class FirmwareUpdateViewModelTest : FirmwareUpdateViewModelTestFixture() {
         advanceUntilIdle()
         val beforeRestore = CompletableDeferred<Unit>()
         firmwareUpdateManager.startUpdateHandler = { _, _, _, updateState, _ ->
-            radioController.releaseForFirmwareUpdate()
+            radioController.releaseForFirmwareUpdate(firmwareUpdateManager.lastAuthorization!!)
             radioController.setDeviceAddress("n")
             updateState(FirmwareUpdateState.Success())
             beforeRestore.await()
@@ -1893,7 +1976,7 @@ class FirmwareUpdateViewModelTest : FirmwareUpdateViewModelTestFixture() {
         viewModel = createViewModel()
         advanceUntilIdle()
         firmwareUpdateManager.startUpdateHandler = { _, _, _, updateState, _ ->
-            radioController.releaseForFirmwareUpdate()
+            radioController.releaseForFirmwareUpdate(firmwareUpdateManager.lastAuthorization!!)
             radioController.setDeviceAddress(other)
             updateState(FirmwareUpdateState.Success())
             null
@@ -1919,7 +2002,7 @@ class FirmwareUpdateViewModelTest : FirmwareUpdateViewModelTestFixture() {
         viewModel = createViewModel()
         advanceUntilIdle()
         firmwareUpdateManager.startUpdateHandler = { _, _, _, updateState, _ ->
-            radioController.releaseForFirmwareUpdate()
+            radioController.releaseForFirmwareUpdate(firmwareUpdateManager.lastAuthorization!!)
             radioController.setDeviceAddress("n")
             updateState(FirmwareUpdateState.Success())
             null
@@ -1944,7 +2027,7 @@ class FirmwareUpdateViewModelTest : FirmwareUpdateViewModelTestFixture() {
         viewModel = createViewModel()
         advanceUntilIdle()
         firmwareUpdateManager.startUpdateHandler = { _, _, _, updateState, _ ->
-            radioController.releaseForFirmwareUpdate()
+            radioController.releaseForFirmwareUpdate(firmwareUpdateManager.lastAuthorization!!)
             updateState(FirmwareUpdateState.Success())
             null
         }
@@ -1973,7 +2056,7 @@ class FirmwareUpdateViewModelTest : FirmwareUpdateViewModelTestFixture() {
                 deviceName = "My Node",
             )
         firmwareUpdateManager.recoverDfuDeviceHandler = { _, _, _, updateState ->
-            radioController.releaseForFirmwareUpdate()
+            radioController.releaseForFirmwareUpdate(firmwareUpdateManager.lastAuthorization!!)
             updateState(FirmwareUpdateState.Success())
             null
         }
@@ -2003,7 +2086,7 @@ class FirmwareUpdateViewModelTest : FirmwareUpdateViewModelTestFixture() {
             )
         firmwareUpdateManager.recoverDfuDeviceHandler = { _, _, _, updateState ->
             // The SDK-owned release fires before the buttonless trigger, stale against the still-selected radio.
-            radioController.releaseForFirmwareUpdate()
+            radioController.releaseForFirmwareUpdate(firmwareUpdateManager.lastAuthorization!!)
             updateState(FirmwareUpdateState.Success())
             null
         }
@@ -2039,7 +2122,7 @@ class FirmwareUpdateViewModelTest : FirmwareUpdateViewModelTestFixture() {
                 deviceName = "My Node",
             )
         firmwareUpdateManager.recoverDfuDeviceHandler = { _, _, _, updateState ->
-            radioController.releaseForFirmwareUpdate()
+            radioController.releaseForFirmwareUpdate(firmwareUpdateManager.lastAuthorization!!)
             radioController.setDeviceAddress(during)
             updateState(FirmwareUpdateState.Success())
             null
@@ -2058,6 +2141,97 @@ class FirmwareUpdateViewModelTest : FirmwareUpdateViewModelTestFixture() {
     }
 
     @Test
+    fun `a restore refused by a selection made during the flash reports the radio needs selecting`() = runTest {
+        val saved = "x1234abcd"
+        val before = "x11:22:33:44:55:66"
+        val during = "xAA:BB:CC:DD:EE:FF"
+        radioPrefs.devAddr.value = null
+        firmwareRecoveryDataSource.pending.value =
+            PendingFirmwareRecovery(
+                fullAddress = saved,
+                hwModel = 1,
+                pioEnv = "tbeam",
+                releaseType = "STABLE",
+                deviceName = "My Node",
+            )
+        firmwareUpdateManager.recoverDfuDeviceHandler = { _, _, _, updateState ->
+            radioController.releaseForFirmwareUpdate(firmwareUpdateManager.lastAuthorization!!)
+            radioController.setDeviceAddress(during)
+            updateState(FirmwareUpdateState.Success())
+            null
+        }
+        viewModel = createViewModel()
+        advanceUntilIdle()
+        radioController.setDeviceAddress(before)
+
+        viewModel.startUpdate()
+        advanceUntilIdle()
+
+        val failed = assertIs<FirmwareUpdateState.VerificationFailed>(viewModel.state.value)
+        assertTrue(
+            failed.restoreRefusedForSelection,
+            "a selection made during the flash is why verification was skipped, so the screen says the updated " +
+                "radio must be selected to reconnect",
+        )
+        assertEquals(during, radioController.selectedDeviceAddress, "the mid-flash selection stays")
+    }
+
+    @Test
+    fun `a verification timeout after a successful restore reports no selection disclosure`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        radioPrefs.devAddr.value = target
+        viewModel = createViewModel()
+        advanceUntilIdle()
+        firmwareUpdateManager.startUpdateHandler = { _, _, _, updateState, _ ->
+            radioController.releaseForFirmwareUpdate(firmwareUpdateManager.lastAuthorization!!)
+            updateState(FirmwareUpdateState.Success())
+            null
+        }
+
+        viewModel.startUpdate()
+        advanceUntilIdle()
+
+        val failed = assertIs<FirmwareUpdateState.VerificationFailed>(viewModel.state.value)
+        assertFalse(
+            failed.restoreRefusedForSelection,
+            "the restore ran, so the plain reconnection timeout carries no select-to-reconnect disclosure",
+        )
+    }
+
+    @Test
+    fun `a restore refused with no radio selected reports no selection disclosure`() = runTest {
+        val saved = "x1234abcd"
+        val before = "x11:22:33:44:55:66"
+        radioPrefs.devAddr.value = null
+        firmwareRecoveryDataSource.pending.value =
+            PendingFirmwareRecovery(
+                fullAddress = saved,
+                hwModel = 1,
+                pioEnv = "tbeam",
+                releaseType = "STABLE",
+                deviceName = "My Node",
+            )
+        firmwareUpdateManager.recoverDfuDeviceHandler = { _, _, _, updateState ->
+            radioController.releaseForFirmwareUpdate(firmwareUpdateManager.lastAuthorization!!)
+            radioController.setDeviceAddress(NO_DEVICE_SELECTED)
+            updateState(FirmwareUpdateState.Success())
+            null
+        }
+        viewModel = createViewModel()
+        advanceUntilIdle()
+        radioController.setDeviceAddress(before)
+
+        viewModel.startUpdate()
+        advanceUntilIdle()
+
+        val failed = assertIs<FirmwareUpdateState.VerificationFailed>(viewModel.state.value)
+        assertFalse(
+            failed.restoreRefusedForSelection,
+            "a refusal with nothing selected has a cause the disclosure does not describe",
+        )
+    }
+
+    @Test
     fun `a recovery re-flash defers when the pre-recovery selection is moved and put back`() = runTest {
         val saved = "x1234abcd"
         val before = "x11:22:33:44:55:66"
@@ -2072,7 +2246,7 @@ class FirmwareUpdateViewModelTest : FirmwareUpdateViewModelTestFixture() {
                 deviceName = "My Node",
             )
         firmwareUpdateManager.recoverDfuDeviceHandler = { _, _, _, updateState ->
-            radioController.releaseForFirmwareUpdate()
+            radioController.releaseForFirmwareUpdate(firmwareUpdateManager.lastAuthorization!!)
             radioController.setDeviceAddress(moved)
             radioController.setDeviceAddress(before)
             updateState(FirmwareUpdateState.Success())

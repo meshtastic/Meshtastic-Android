@@ -901,6 +901,7 @@
     <string name="firmware_update_preparing_flash">Preparing device: erasing flash. This can take up to a minute...</string>
     <string name="firmware_update_rak4631_bootloader_hint">Copying the RAK bootloader .zip to the drive won't work. Use the bootloader upgrade in this app.</string>
     <string name="firmware_update_rebooting">Restarting the radio into update mode</string>
+    <string name="firmware_update_reconnect_needs_selection">The firmware was written, but the updated radio is not selected. Select it to reconnect.</string>
     <string name="firmware_update_release_notes">Release Notes</string>
     <string name="firmware_update_requires_bin">%1$s requires a target-matching .bin file.</string>
     <string name="firmware_update_requires_ota_zip">%1$s requires a target-matching OTA .zip file.</string>

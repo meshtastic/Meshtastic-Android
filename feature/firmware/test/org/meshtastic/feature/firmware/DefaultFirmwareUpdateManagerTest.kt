@@ -29,6 +29,7 @@ import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.model.FirmwareRelease
 import org.meshtastic.core.model.SoftDeviceVariant
+import org.meshtastic.core.repository.FirmwareUpdateAuthorization
 import org.meshtastic.core.repository.FirmwareUpdateStatus
 import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
 import org.meshtastic.core.testing.node.FakeNodeRepository
@@ -90,7 +91,7 @@ class DefaultFirmwareUpdateManagerTest {
         address: String?,
         runner: FirmwareUpdater = fakeUpdater { _, _, _ -> emptyFlow() },
         status: FirmwareUpdateStatusRepository = firmwareUpdateStatusRepository,
-        link: MeshLink = meshLink,
+        link: RadioMeshLink = meshLink,
     ): DefaultFirmwareUpdateManager {
         val radioPrefs = FakeRadioPrefs().apply { devAddr.value = address }
         return DefaultFirmwareUpdateManager(
@@ -201,20 +202,24 @@ class DefaultFirmwareUpdateManagerTest {
     @Test
     fun `BLE bootloader upgrade refuses a node that is not nRF52 on BLE`() = runTest {
         assertFailsWith<IllegalStateException> {
-            createManager("s/dev/ttyUSB0").upgradeBootloaderOverBle(
-                FirmwareRelease(),
-                nrf52Hardware,
-                "",
-                bootloaderZip,
-            ) {}
+            createManager("s/dev/ttyUSB0")
+                .upgradeBootloaderOverBle(
+                    FirmwareRelease(),
+                    nrf52Hardware,
+                    "",
+                    bootloaderZip,
+                    updateState = {},
+                )
         }
         assertFailsWith<IllegalStateException> {
-            createManager("xAA:BB:CC:DD:EE:FF").upgradeBootloaderOverBle(
-                FirmwareRelease(),
-                esp32Hardware,
-                "AA:BB:CC:DD:EE:FF",
-                bootloaderZip,
-            ) {}
+            createManager("xAA:BB:CC:DD:EE:FF")
+                .upgradeBootloaderOverBle(
+                    FirmwareRelease(),
+                    esp32Hardware,
+                    "AA:BB:CC:DD:EE:FF",
+                    bootloaderZip,
+                    updateState = {},
+                )
         }
     }
 
@@ -223,14 +228,14 @@ class DefaultFirmwareUpdateManagerTest {
         val states = mutableListOf<FirmwareUpdateState>()
 
         val artifact =
-            createManager("xAA:BB:CC:DD:EE:FF").upgradeBootloaderOverBle(
-                FirmwareRelease(id = "v2.8.3.771efca", zipUrl = "https://example.com/fw.zip"),
-                nrf52Hardware,
-                "AA:BB:CC:DD:EE:FF",
-                bootloaderZip,
-            ) {
-                states += it
-            }
+            createManager("xAA:BB:CC:DD:EE:FF")
+                .upgradeBootloaderOverBle(
+                    FirmwareRelease(id = "v2.8.3.771efca", zipUrl = "https://example.com/fw.zip"),
+                    nrf52Hardware,
+                    "AA:BB:CC:DD:EE:FF",
+                    bootloaderZip,
+                    updateState = { states += it },
+                )
 
         assertNull(artifact)
         assertIs<FirmwareUpdateState.Error>(states.last())
@@ -322,7 +327,14 @@ class DefaultFirmwareUpdateManagerTest {
         val runner = fakeUpdater { _, _, _ -> flow { whileUpdating += status.status.value } }
 
         createManager("xAA:BB:CC:DD:EE:FF", runner, status)
-            .startUpdate(FirmwareRelease(), esp32Hardware, "AA:BB:CC:DD:EE:FF", {}, CommonUri.parse("content://f.bin"))
+            .startUpdate(
+                FirmwareRelease(),
+                esp32Hardware,
+                "AA:BB:CC:DD:EE:FF",
+                {},
+                CommonUri.parse("content://f.bin"),
+                authorization = FirmwareUpdateAuthorization(1),
+            )
 
         assertEquals(listOf(false), whileObtaining)
         assertEquals(listOf(FirmwareUpdateStatus(isOtaUpdateActive = true)), whileUpdating)
@@ -343,6 +355,7 @@ class DefaultFirmwareUpdateManagerTest {
                 "AA:BB:CC:DD:EE:FF",
                 {},
                 CommonUri.parse("content://f.bin"),
+                authorization = FirmwareUpdateAuthorization(1),
             )
         }
 
@@ -372,6 +385,7 @@ class DefaultFirmwareUpdateManagerTest {
                 "AA:BB:CC:DD:EE:FF",
                 states::add,
                 CommonUri.parse("content://f.bin"),
+                authorization = FirmwareUpdateAuthorization(1),
             )
 
         assertTrue(awaitingAfterRequest)
@@ -399,6 +413,7 @@ class DefaultFirmwareUpdateManagerTest {
                 "AA:BB:CC:DD:EE:FF",
                 states::add,
                 CommonUri.parse("content://f.bin"),
+                authorization = FirmwareUpdateAuthorization(1),
             )
 
         assertEquals(bytes.toList(), assertIs<FirmwareImage.Esp32>(received).firmware.toByteArray().toList())

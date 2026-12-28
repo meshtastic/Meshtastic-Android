@@ -35,6 +35,7 @@ import org.meshtastic.core.repository.PlatformAnalytics
 import org.meshtastic.core.testing.ble.FakeBluetoothRepository
 import org.meshtastic.core.testing.device.FakeDeviceHardwareRepository
 import org.meshtastic.core.testing.device.FakeFirmwareReleaseRepository
+import org.meshtastic.core.testing.node.FakeNodeManager
 import org.meshtastic.core.testing.node.FakeNodeRepository
 import org.meshtastic.core.testing.platform.FakePlatformAnalytics
 import org.meshtastic.core.testing.prefs.FakeRadioPrefs
@@ -61,6 +62,7 @@ abstract class FirmwareUpdateViewModelTestFixture {
     internal val deviceHardwareRepository = FakeDeviceHardwareRepository()
     internal val maintenanceUf2Repository = FakeMaintenanceUf2Repository()
     internal val nodeRepository = FakeNodeRepository()
+    internal val nodeManager = FakeNodeManager()
     internal val radioController = FakeRadioController()
     internal val radioPrefs = FakeRadioPrefs()
     internal val bootloaderWarningDataSource = FakeBootloaderWarningSource()
@@ -108,6 +110,28 @@ abstract class FirmwareUpdateViewModelTestFixture {
             )
         nodeRepository.setOurNode(node)
         radioController.localNodeNum = 123
+        // Simulate the SDK handshake publishing a fresh session report when a session arrives or fresh metadata lands.
+        radioController.onActiveSessionAdmitted = { session ->
+            val info = nodeRepository.myNodeInfo.value
+            nodeManager.publishConnectionIdentity(
+                sessionGeneration = session.generation,
+                address = session.address,
+                nodeNum = info?.myNodeNum ?: 123,
+                deviceId = info?.deviceId,
+                firmwareVersion = info?.firmwareVersion,
+            )
+        }
+        nodeRepository.onMyNodeInfoSet = { info ->
+            radioController.activeSession.value?.let { session ->
+                nodeManager.publishConnectionIdentity(
+                    sessionGeneration = session.generation,
+                    address = session.address,
+                    nodeNum = info?.myNodeNum ?: 123,
+                    deviceId = info?.deviceId,
+                    firmwareVersion = info?.firmwareVersion,
+                )
+            }
+        }
 
         // Setup file handler
 
@@ -140,6 +164,7 @@ abstract class FirmwareUpdateViewModelTestFixture {
         firmwareUpdateStatusRepository,
         FakeUiPrefs(),
         radioConfigRepository,
+        nodeManager,
     )
 
     internal val firmwareUpdateStatusRepository = FirmwareUpdateStatusRepository()

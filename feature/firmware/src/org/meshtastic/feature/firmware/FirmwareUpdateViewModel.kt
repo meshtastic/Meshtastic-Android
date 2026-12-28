@@ -59,11 +59,13 @@ import org.meshtastic.core.model.FirmwareReleaseType
 import org.meshtastic.core.model.InterfaceId
 import org.meshtastic.core.model.MyNodeInfo
 import org.meshtastic.core.model.util.anonymize
+import org.meshtastic.core.repository.ConnectionIdentity
 import org.meshtastic.core.repository.DeviceHardwareRepository
 import org.meshtastic.core.repository.FirmwareReleaseRepository
 import org.meshtastic.core.repository.FirmwareUpdateAuthorization
 import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
 import org.meshtastic.core.repository.MaintenanceUf2Repository
+import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.NodeRestartTracker
 import org.meshtastic.core.repository.PlatformAnalytics
@@ -156,6 +158,7 @@ class FirmwareUpdateViewModel(
     private val firmwareUpdateStatusRepository: FirmwareUpdateStatusRepository,
     private val uiPrefs: UiPrefs,
     private val radioConfigRepository: RadioConfigRepository,
+    private val nodeManager: NodeManager,
 ) : ViewModel() {
 
     /** The USB maintenance sequence's hold on the radio. Spans several passes, so it cannot use `withOperation`. */
@@ -700,13 +703,14 @@ class FirmwareUpdateViewModel(
         bootloaderFault.value = null
         trackUpdateStart(currentState, release.id, wipeDevice = false)
         beginFlashAttempt(currentState, FlashMethod.NrfDfuBootloader, release.id, channel = release.releaseType)
-        startNormalUpdate(currentState, release, recoveryChannel = release.releaseType) {
+        startNormalUpdate(currentState, release, recoveryChannel = release.releaseType) { authorization ->
             firmwareUpdateManager.upgradeBootloaderOverBle(
                 release = release,
                 hardware = currentState.deviceHardware,
                 address = currentState.address,
                 bootloader = offer.asset,
                 updateState = { state.value = it },
+                authorization = authorization,
             )
         }
     }
@@ -715,12 +719,13 @@ class FirmwareUpdateViewModel(
         currentState: FirmwareUpdateState.Ready,
         release: FirmwareRelease,
         recoveryChannel: FirmwareReleaseType = selectedReleaseType.value,
-        runUpdate: suspend () -> FirmwareArtifact? = {
+        runUpdate: suspend (FirmwareUpdateAuthorization?) -> FirmwareArtifact? = { authorization ->
             firmwareUpdateManager.startUpdate(
                 release = release,
                 hardware = currentState.deviceHardware,
                 address = currentState.address,
                 updateState = { state.value = it },
+                authorization = authorization,
             )
         },
     ) {
@@ -728,11 +733,11 @@ class FirmwareUpdateViewModel(
         expectedFirmwareVersion = release.reportedVersion()
         viewModelScope.launch {
             if (!checkBatteryLevel()) return@launch
-            launchUpdateJob(mapError = currentState::withBootloaderAdvice) {
+            launchUpdateJob(mapError = currentState::withBootloaderAdvice) { authorization ->
                 // Persist a recovery record before flashing so a stranded bootloader (interrupted upload, app closed,
                 // missed reconnect) can be re-flashed later while disconnected.
                 runPersistedRecord = maybeRecordRecovery(currentState, recoveryChannel)
-                runUpdate()
+                runUpdate(authorization)
             }
         }
     }
@@ -749,7 +754,7 @@ class FirmwareUpdateViewModel(
     private fun launchUpdateJob(
         mapError: (FirmwareUpdateState.Error) -> FirmwareUpdateState.Error = { it },
         strandedBefore: Boolean = false,
-        runUpdate: suspend () -> FirmwareArtifact?,
+        runUpdate: suspend (FirmwareUpdateAuthorization?) -> FirmwareArtifact?,
     ) {
         updateJob?.cancel()
         runStrandedBefore = strandedBefore
@@ -765,7 +770,7 @@ class FirmwareUpdateViewModel(
                 endFailedUpdate(mapError(it), strandedBefore, authorization)
             }
             try {
-                tempFirmwareFile = runUpdate()
+                tempFirmwareFile = runUpdate(authorization)
                 when (val finalState = state.value) {
                     is FirmwareUpdateState.Success ->
                         verifyUpdateResult(originalDeviceAddress, finalState.wasLowSpeedTransfer, authorization)
@@ -901,12 +906,13 @@ class FirmwareUpdateViewModel(
                 }
             },
             strandedBefore = true,
-        ) {
+        ) { authorization ->
             firmwareUpdateManager.recoverDfuDevice(
                 release = release,
                 hardware = currentState.deviceHardware,
                 address = currentState.address,
                 updateState = { state.value = it },
+                authorization = authorization,
             )
         }
     }
@@ -1496,7 +1502,7 @@ class FirmwareUpdateViewModel(
                 cleanupPendingLocalFirmwareArtifact(pendingArtifact)
                 return@launch
             }
-            launchUpdateJob(mapError = currentState::withBootloaderAdvice) {
+            launchUpdateJob(mapError = currentState::withBootloaderAdvice) { authorization ->
                 // Owned before the handler runs, so a throw still cleans it up.
                 tempFirmwareFile = pendingArtifact
                 val updateArtifact =
@@ -1506,6 +1512,7 @@ class FirmwareUpdateViewModel(
                         address = currentState.address,
                         updateState = { state.value = it },
                         firmwareUri = uri,
+                        authorization = authorization,
                     )
                 val kept = updateArtifact?.takeIf { it.isTemporary } ?: pendingArtifact
                 // The handler made its own temp copy (e.g. ESP32 importFromUri), so the extracted bundle goes.
@@ -1590,8 +1597,10 @@ class FirmwareUpdateViewModel(
         radioOperationLock.withOperation(RadioOperation.FirmwareUpdate) {
             state.value = FirmwareUpdateState.Verifying
             if (address != null && !restoreSelectionAfterFlash(address, authorization)) {
-                Logger.w { "Post-update: left a newer radio selection in place; verification skipped" }
-                state.value = FirmwareUpdateState.VerificationFailed
+                Logger.w {
+                    "Post-update: the restore was refused, leaving the live selection in place; verification skipped"
+                }
+                state.value = FirmwareUpdateState.VerificationFailed(restoreRefused = true)
                 return@withOperation
             }
             performUpdateVerification(address, wasLowSpeedTransfer, factoryResetAfterVerify)
@@ -1647,9 +1656,6 @@ class FirmwareUpdateViewModel(
         // reboots into a different GATT profile on the same MAC address. TCP/USB
         // don't have this problem, and leaving a stale BLE-only request around
         // could trigger an unnecessary refresh on a later BLE connection.
-        if (isBluetoothInterfaceAddress(address)) {
-            Logger.d { "Post-update: Requesting GATT cache invalidation before BLE reconnect" }
-        }
         radioController.restoreAfterFirmwareUpdate(
             address,
             authorization,
@@ -1657,7 +1663,9 @@ class FirmwareUpdateViewModel(
         )
     }
 
-    private data class VerifiedAdmission(val session: RadioSessionContext, val ownership: RadioOwnership)
+    private data class VerifiedNode(val session: RadioSessionContext, val nodeNum: Int, val firmwareVersion: String?)
+
+    private data class VerifiedAdmission(val verified: VerifiedNode, val ownership: RadioOwnership)
 
     private suspend fun performUpdateVerification(
         address: String?,
@@ -1666,7 +1674,7 @@ class FirmwareUpdateViewModel(
     ) {
         if (address == null) {
             Logger.w { "Post-update verification skipped: no target radio address" }
-            state.value = FirmwareUpdateState.VerificationFailed
+            state.value = FirmwareUpdateState.VerificationFailed()
             return
         }
         val expected = expectedFirmwareVersion
@@ -1674,15 +1682,15 @@ class FirmwareUpdateViewModel(
         try {
             val admitted =
                 withTimeoutOrNull(VERIFY_TIMEOUT) {
-                    var session = awaitVerifiedSession(address, expected)
+                    var verified = awaitVerifiedSession(address, expected)
                     // Lock acquisition and the session ownership check share the single verification deadline. A
                     // same-address replacement in the settle-to-admit gap loops back to reacquire and re-verify it.
-                    while (session != null && admission == null) {
-                        val ownership = radioController.admitRadioOwnership(address, session.generation)
+                    while (verified != null && admission == null) {
+                        val ownership = radioController.admitRadioOwnership(address, verified.session.generation)
                         if (ownership != null) {
-                            admission = VerifiedAdmission(session, ownership)
+                            admission = VerifiedAdmission(verified, ownership)
                         } else {
-                            session = awaitVerifiedSession(address, expected)
+                            verified = awaitVerifiedSession(address, expected)
                         }
                     }
                     admission
@@ -1692,18 +1700,20 @@ class FirmwareUpdateViewModel(
                     "Post-update verification did not confirm ${address.anonymize()} (expected=$expected, " +
                         "reported=${nodeRepository.myNodeInfo.value?.firmwareVersion})"
                 }
-                state.value = FirmwareUpdateState.VerificationFailed
+                state.value = FirmwareUpdateState.VerificationFailed()
                 return
             }
             // External cancellation between admission and the first cleanup step must not start completion.
             currentCoroutineContext().ensureActive()
-            // Recovery completion, node-DB clearing and the opted-in reset all require this exact target session.
-            val nodeNum = nodeRepository.myNodeInfo.value?.myNodeNum
-            nodeRepository.myNodeInfo.value?.firmwareVersion?.let { currentFirmwareVersion.value = it }
+            // Recovery completion, node-DB clearing and the opted-in reset all use the verified session's fresh
+            // handshake identity, never a DB-backed cached node number that may belong to a previous session.
+            val verified = admitted.verified
+            val nodeNum = verified.nodeNum
+            verified.firmwareVersion?.let { currentFirmwareVersion.value = it }
             pendingRecovery = null
             firmwareRecoveryDataSource.clear()
             val resetResult =
-                if (factoryResetAfterVerify) sendPostUpdateFactoryReset(admitted.session, nodeNum) else null
+                if (factoryResetAfterVerify) sendPostUpdateFactoryReset(verified.session, nodeNum) else null
             state.value =
                 errorOnceVerified?.also { errorOnceVerified = null }
                     ?: FirmwareUpdateState.Success(
@@ -1724,39 +1734,64 @@ class FirmwareUpdateViewModel(
      * changes or the radio drops before verification completes. A dropped or replaced same-address session resumes from
      * [awaitConnectedTarget] inside the caller's single verification deadline; only a selection change is terminal.
      */
-    private suspend fun awaitVerifiedSession(address: String, expected: String?): RadioSessionContext? {
+    private suspend fun awaitVerifiedSession(address: String, expected: String?): VerifiedNode? {
         var attempt: TargetWait = TargetWait.Reacquire
         while (attempt is TargetWait.Reacquire) {
             attempt = awaitSessionAttempt(address, expected)
         }
-        return (attempt as? TargetWait.Ready)?.session
+        return (attempt as? TargetWait.Ready)?.value as? VerifiedNode
     }
 
     /** One settle attempt for a connected flashed session; [TargetWait.Reacquire] re-runs the whole attempt. */
+    @Suppress("ReturnCount")
     private suspend fun awaitSessionAttempt(address: String, expected: String?): TargetWait {
         val connected = awaitConnectedTarget(address)
-        val session = (connected as? TargetWait.Ready)?.session
-        if (connected == TargetWait.Lost || session == null) return TargetWait.Lost
+        val session =
+            when (connected) {
+                is TargetWait.Ready -> connected.value as RadioSessionContext
+                TargetWait.Lost -> return TargetWait.Lost
+                else -> return TargetWait.Reacquire
+            }
 
-        val ourNode = awaitTargetNode(address, session, nodeRepository.ourNodeInfo) { it != null }
-        // A reconnect alone can be the old firmware still running; wait for the release it was given.
-        val version =
-            if (ourNode is TargetWait.Ready && expected != null) {
-                awaitTargetNode(address, session, nodeRepository.myNodeInfo) { it?.firmwareVersion == expected }
-            } else {
-                ourNode
+        // A reconnect alone can be the old firmware still running; wait for a fresh handshake report for this exact
+        // session and release, never a cached node row from the previous session.
+        val identityWait =
+            awaitTargetNode(address, session, nodeManager.connectionIdentity) { identity ->
+                identity != null &&
+                    identity.sessionGeneration == session.generation &&
+                    identity.address == address &&
+                    identity.nodeNum != 0 &&
+                    (expected == null || identity.firmwareVersion == expected)
+            }
+        val identity =
+            when (identityWait) {
+                is TargetWait.Ready -> identityWait.value as? ConnectionIdentity ?: return TargetWait.Reacquire
+                TargetWait.Lost -> return TargetWait.Lost
+                else -> return TargetWait.Reacquire
+            }
+        // The fresh report's node number must also be the local node installed in both repository views; a cached
+        // replacement identity with a matching version alone never verifies or supplies the reset target.
+        val ourNode = awaitTargetNode(address, session, nodeRepository.ourNodeInfo) { it?.num == identity.nodeNum }
+        if (ourNode == TargetWait.Lost) return TargetWait.Lost
+        if (ourNode !is TargetWait.Ready) return TargetWait.Reacquire
+        val localNode =
+            awaitTargetNode(address, session, nodeRepository.myNodeInfo) {
+                it?.myNodeNum == identity.nodeNum
             }
         return when {
-            ourNode == TargetWait.Lost || version == TargetWait.Lost -> TargetWait.Lost
+            localNode == TargetWait.Lost -> TargetWait.Lost
 
-            ourNode is TargetWait.Ready && version is TargetWait.Ready ->
+            localNode !is TargetWait.Ready -> TargetWait.Reacquire
+
+            else ->
                 when (val settled = awaitTargetOwnedFor(address, session, VERIFY_DELAY)) {
                     TargetWait.Lost -> TargetWait.Lost
-                    is TargetWait.Ready -> TargetWait.Ready(session)
+
+                    is TargetWait.Ready ->
+                        TargetWait.Ready(VerifiedNode(session, identity.nodeNum, identity.firmwareVersion))
+
                     else -> TargetWait.Reacquire
                 }
-
-            else -> TargetWait.Reacquire
         }
     }
 
@@ -1795,7 +1830,7 @@ class FirmwareUpdateViewModel(
         when {
             selected != target -> TargetWait.Lost
             active != session || state !is ConnectionState.Connected -> TargetWait.Reacquire
-            accept(value) -> TargetWait.Ready()
+            accept(value) -> TargetWait.Ready(value)
             else -> TargetWait.Waiting
         }
     }
@@ -1940,7 +1975,7 @@ private sealed interface TargetWait {
     /** The same-address session dropped or was replaced; reacquire it inside the same verification timeout. */
     data object Reacquire : TargetWait
 
-    data class Ready(val session: RadioSessionContext? = null) : TargetWait
+    data class Ready(val value: Any? = null) : TargetWait
 }
 
 private sealed interface LocalFirmwareResolution {

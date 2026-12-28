@@ -67,7 +67,7 @@ fun FirmwareUpdateState.toChirpyHopStatus(): ChirpyHopUpdateStatus? = when (this
 
     is FirmwareUpdateState.Error -> ChirpyHopUpdateStatus(ChirpyHopUpdatePhase.Failed, error, null)
 
-    FirmwareUpdateState.VerificationFailed ->
+    is FirmwareUpdateState.VerificationFailed ->
         ChirpyHopUpdateStatus(ChirpyHopUpdatePhase.Failed, UiText.Resource(Res.string.firmware_update_failed), null)
 
     FirmwareUpdateState.Idle,

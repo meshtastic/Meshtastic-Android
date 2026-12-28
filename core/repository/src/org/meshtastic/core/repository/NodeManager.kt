@@ -42,6 +42,7 @@ data class ConnectionIdentity(
     val address: String,
     val nodeNum: Int,
     val deviceId: String?,
+    val firmwareVersion: String? = null,
 ) {
     /** Privacy-safe diagnostic form: neither the transport address nor factory-burned device ID may enter logs. */
     override fun toString(): String = "ConnectionIdentity(sessionGeneration=$sessionGeneration, address=..., " +
@@ -124,10 +125,17 @@ interface NodeManager : NodeIdLookup {
     fun clearStaleConnectionIdentity(activeSessionGeneration: Long)
 
     /**
-     * Publishes a fresh connection-session identity from a handshake MyNodeInfo. Invoked exactly once per handshake
-     * after [sessionGeneration], [address], [nodeNum], and [deviceId] have been captured for the same session.
+     * Publishes a fresh connection-session identity from a handshake MyNodeInfo and its config metadata. Invoked once
+     * per handshake after [sessionGeneration], [address], [nodeNum], [deviceId], and [firmwareVersion] have been
+     * captured for the same session; [firmwareVersion] is the version the fresh handshake reported, never a cache.
      */
-    fun publishConnectionIdentity(sessionGeneration: Long, address: String, nodeNum: Int, deviceId: String?)
+    fun publishConnectionIdentity(
+        sessionGeneration: Long,
+        address: String,
+        nodeNum: Int,
+        deviceId: String?,
+        firmwareVersion: String? = null,
+    )
 
     /** Loads the cached node database from the repository. */
     fun loadCachedNodeDB()
