@@ -17,14 +17,14 @@
 
 package org.meshtastic.feature.messaging.image
 
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import org.meshtastic.kim4.Im4Encoder
 import org.meshtastic.kim4.Im4Look
 import org.meshtastic.kim4.im4Sketch
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 private const val INK = 0xFF000000.toInt()
 
