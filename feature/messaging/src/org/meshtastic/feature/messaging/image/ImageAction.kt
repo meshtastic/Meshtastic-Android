@@ -96,7 +96,19 @@ internal sealed interface ImageAction {
         override fun applyTo(sketch: ImageSnapshot) = ImageSnapshot(shape = sketch.shape)
     }
 
+    /** Puts the photo back as it was framed, on a square. */
+    data object ResetCrop : Edit {
+        override fun applyTo(sketch: ImageSnapshot) =
+            SetShape(ImageShape.Square).applyTo(sketch).copy(quarterTurns = 0, transform = PhotoTransform())
+    }
+
+    data object ResetAdjust : Edit {
+        override fun applyTo(sketch: ImageSnapshot) = sketch.copy(adjust = PhotoAdjust())
+    }
+
     data class SelectTab(val tab: ImageTab) : ImageAction
+
+    data class SelectPhotoGroup(val group: PhotoGroup) : ImageAction
 
     data class SelectTool(val tool: ImageTool) : ImageAction
 

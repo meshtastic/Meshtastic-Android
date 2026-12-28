@@ -28,6 +28,8 @@ internal fun ImageComposeUiState.applied(action: ImageAction): ImageComposeUiSta
 
     is ImageAction.SelectTab -> copy(tab = action.tab, eyedropping = false, selected = null)
 
+    is ImageAction.SelectPhotoGroup -> copy(photoGroup = action.group, eyedropping = false)
+
     is ImageAction.SelectTool -> withTool(action.tool)
 
     is ImageAction.SelectColor -> withColor(action.argb)

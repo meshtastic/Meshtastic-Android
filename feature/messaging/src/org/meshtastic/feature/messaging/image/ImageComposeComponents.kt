@@ -19,7 +19,6 @@ package org.meshtastic.feature.messaging.image
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -37,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -46,13 +46,13 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.image_compose_align_center
 import org.meshtastic.core.resources.image_compose_align_left
 import org.meshtastic.core.resources.image_compose_align_right
+import org.meshtastic.core.resources.image_compose_almost_full
 import org.meshtastic.core.resources.image_compose_bytes
 import org.meshtastic.core.resources.image_compose_cancel
 import org.meshtastic.core.resources.image_compose_discard
 import org.meshtastic.core.resources.image_compose_discard_body
 import org.meshtastic.core.resources.image_compose_discard_title
 import org.meshtastic.core.resources.image_compose_improving
-import org.meshtastic.core.resources.image_compose_photo_detail
 import org.meshtastic.core.resources.image_compose_size_large
 import org.meshtastic.core.resources.image_compose_size_medium
 import org.meshtastic.core.resources.image_compose_size_small
@@ -125,52 +125,58 @@ internal fun <T> SegmentedChoice(
     }
 }
 
-/** How many bytes the image takes of what it may. It keeps its height while there is nothing to count. */
+/** From this share of the budget a drawing is told that it is nearly full. */
+private const val ALMOST_FULL = 0.9f
+
+/**
+ * How full the image is. A drawing shows the bar alone; a photo always fills what there is, so it only says when it is
+ * still improving. The count is spoken either way, and the meter keeps its height while there is nothing to show.
+ */
 @Composable
-internal fun ByteMeter(encode: EncodeState, maxBytes: Int, modifier: Modifier = Modifier) {
+internal fun ByteMeter(encode: EncodeState, maxBytes: Int, photo: Boolean, modifier: Modifier = Modifier) {
+    val count =
+        (encode as? EncodeState.Fits)?.let {
+            stringResource(Res.string.image_compose_bytes, it.encoding.byteCount, maxBytes)
+        }
     Column(
         modifier.fillMaxWidth().heightIn(min = METER_HEIGHT).semantics(mergeDescendants = true) {
             liveRegion = LiveRegionMode.Polite
+            if (count != null) contentDescription = count
         },
     ) {
         when (encode) {
             EncodeState.Empty -> Unit
-            is EncodeState.Working -> LinearProgressIndicator(Modifier.fillMaxWidth())
-            is EncodeState.Fits -> Fitting(encode.encoding, maxBytes, encode.refined)
+
+            is EncodeState.Working -> if (photo) Improving() else LinearProgressIndicator(Modifier.fillMaxWidth())
+
+            is EncodeState.Fits ->
+                if (!photo) {
+                    Fitting(encode.encoding, maxBytes)
+                } else if (!encode.refined) {
+                    Improving()
+                }
+
             is EncodeState.TooBig -> Overflowing(encode.closest, maxBytes)
         }
     }
 }
 
 @Composable
-private fun Fitting(encoding: Im4Encoding, maxBytes: Int, refined: Boolean) {
+private fun Improving() {
+    Text(
+        text = stringResource(Res.string.image_compose_improving),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.primary,
+    )
+}
+
+@Composable
+private fun Fitting(encoding: Im4Encoding, maxBytes: Int) {
+    val share = encoding.byteCount.toFloat() / maxBytes
     Column {
-        LinearProgressIndicator(progress = { encoding.byteCount.toFloat() / maxBytes }, Modifier.fillMaxWidth())
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = stringResource(Res.string.image_compose_bytes, encoding.byteCount, maxBytes),
-                style = MaterialTheme.typography.bodySmall,
-            )
-            if (!refined) {
-                Text(
-                    text = stringResource(Res.string.image_compose_improving),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-            if (encoding.photoColors > 0) {
-                Text(
-                    text =
-                    stringResource(
-                        Res.string.image_compose_photo_detail,
-                        encoding.document.width,
-                        encoding.document.height,
-                        encoding.photoColors,
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+        LinearProgressIndicator(progress = { share }, Modifier.fillMaxWidth())
+        if (share >= ALMOST_FULL) {
+            Text(stringResource(Res.string.image_compose_almost_full), style = MaterialTheme.typography.bodySmall)
         }
     }
 }

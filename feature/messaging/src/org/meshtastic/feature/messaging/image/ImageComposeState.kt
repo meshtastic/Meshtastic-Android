@@ -80,6 +80,13 @@ internal enum class ImageTab {
     Photo,
 }
 
+/** The photo controls that are open. */
+internal enum class PhotoGroup {
+    Look,
+    Crop,
+    Adjust,
+}
+
 /** The shape of the image, as the size of its sketch. */
 internal enum class ImageShape(val width: Float, val height: Float) {
     Square(SKETCH_SIDE, SKETCH_SIDE),
@@ -244,6 +251,8 @@ internal data class ImageComposeUiState(
     val sending: Boolean = false,
     val sendFailed: Boolean = false,
     val sent: Boolean = false,
+    val photoGroup: PhotoGroup = PhotoGroup.Look,
+    val looks: LookPreviews = LookPreviews(),
 ) {
     /** What the item at [index] covers on the canvas. */
     fun boundsOf(index: Int): Rect = encodedCaptionBounds(index) ?: sketch.boundsOf(index)

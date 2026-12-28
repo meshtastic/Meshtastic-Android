@@ -18,6 +18,8 @@
 package org.meshtastic.screenshots.feature
 
 import androidx.compose.runtime.Composable
+import org.meshtastic.feature.messaging.image.ImageComposeAdjustSample
+import org.meshtastic.feature.messaging.image.ImageComposeCropSample
 import org.meshtastic.feature.messaging.image.ImageComposeDrawingSample
 import org.meshtastic.feature.messaging.image.ImageComposeEmptySample
 import org.meshtastic.feature.messaging.image.ImageComposeLandscapeSample
@@ -37,11 +39,21 @@ class ImageComposeScreenshotTests {
     private fun screen(name: String, content: @Composable () -> Unit) =
         capture("ImageComposeScreenshotTests/ScreenshotImageCompose$name", LightDark, content = content)
 
+    private fun tall(name: String, content: @Composable () -> Unit) = capture(
+        "ImageComposeScreenshotTests/ScreenshotImageCompose$name",
+        listOf(Variant("Light", widthDp = 411, heightDp = 1100)),
+        content = content,
+    )
+
     @Test fun screenshotImageComposeEmpty() = screen("Empty") { ImageComposeEmptySample() }
 
     @Test fun screenshotImageComposeDrawing() = screen("Drawing") { ImageComposeDrawingSample() }
 
     @Test fun screenshotImageComposePhoto() = screen("Photo") { ImageComposePhotoSample() }
+
+    @Test fun screenshotImageComposeCrop() = tall("Crop") { ImageComposeCropSample() }
+
+    @Test fun screenshotImageComposeAdjust() = tall("Adjust") { ImageComposeAdjustSample() }
 
     @Test fun screenshotImageComposeSelected() = screen("Selected") { ImageComposeSelectedSample() }
 

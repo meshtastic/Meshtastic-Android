@@ -1090,6 +1090,7 @@
     <string name="image_compose_align_center">Center</string>
     <string name="image_compose_align_left">Left</string>
     <string name="image_compose_align_right">Right</string>
+    <string name="image_compose_almost_full">Almost full</string>
     <string name="image_compose_alternative">%1$d x %2$d, %3$d colors</string>
     <string name="image_compose_brightness">Brightness</string>
     <string name="image_compose_bytes">%1$d of %2$d bytes</string>
@@ -1111,6 +1112,7 @@
     <string name="image_compose_color_white">White</string>
     <string name="image_compose_color_yellow">Yellow</string>
     <string name="image_compose_contrast">Contrast</string>
+    <string name="image_compose_crop">Crop</string>
     <string name="image_compose_delete">Delete</string>
     <string name="image_compose_discard">Discard</string>
     <string name="image_compose_discard_body">This removes the photo and everything drawn.</string>
@@ -1130,6 +1132,8 @@
     <string name="image_compose_look_graphic">Graphic</string>
     <string name="image_compose_look_line_art">Line art</string>
     <string name="image_compose_look_photo">Photo</string>
+    <string name="image_compose_more_color">More color</string>
+    <string name="image_compose_more_detail">More detail</string>
     <string name="image_compose_move_down">Move down</string>
     <string name="image_compose_move_left">Move left</string>
     <string name="image_compose_move_resize">Move and resize</string>
@@ -1137,13 +1141,13 @@
     <string name="image_compose_move_up">Move up</string>
     <string name="image_compose_next_element">Next element</string>
     <string name="image_compose_open">Add image</string>
-    <string name="image_compose_photo_detail">%1$d x %2$d cells, %3$d colors</string>
     <string name="image_compose_photo_unreadable">That image can't be opened. Try another.</string>
     <string name="image_compose_picked_color">Color from the photo</string>
     <string name="image_compose_preview">Image preview</string>
     <string name="image_compose_previous_element">Previous element</string>
     <string name="image_compose_redo">Redo</string>
     <string name="image_compose_remove_photo">Remove photo</string>
+    <string name="image_compose_replace_photo">Replace photo</string>
     <string name="image_compose_rotate">Rotate</string>
     <string name="image_compose_saturation">Saturation</string>
     <string name="image_compose_send">Send</string>

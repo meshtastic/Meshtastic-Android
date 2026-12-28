@@ -301,7 +301,7 @@ private fun WideEditor(
             }
             if (!(typing && height < SHORT_HEIGHT)) {
                 val meter = Modifier.widthIn(max = CANVAS_MAX).padding(vertical = 8.dp)
-                ByteMeter(state.encode, state.maxBytes, meter)
+                ByteMeter(state.encode, state.maxBytes, state.sketch.photo != null, meter)
             }
         }
         Column(Modifier.weight(1f).fillMaxHeight()) {
@@ -331,7 +331,7 @@ private fun TallEditor(
         if (state.tab == ImageTab.Draw && !typing) {
             ToolBar(state.tool, onAction, vertical = false, Modifier.padding(top = 8.dp))
         }
-        if (!typing) ByteMeter(state.encode, state.maxBytes, inset.padding(vertical = 8.dp))
+        if (!typing) ByteMeter(state.encode, state.maxBytes, state.sketch.photo != null, inset.padding(vertical = 8.dp))
         ImagePanel(state, onAction, onPickPhoto, atScreenStart = true, inset.fillMaxWidth().weight(1f))
     }
 }

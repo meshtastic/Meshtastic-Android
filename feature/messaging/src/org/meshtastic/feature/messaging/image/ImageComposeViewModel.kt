@@ -17,7 +17,6 @@
 
 package org.meshtastic.feature.messaging.image
 
-import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.zacsweers.metro.AppScope
@@ -67,6 +66,15 @@ fun interface SketchEncoder {
     fun start(sketch: Im4Sketch, options: Im4EncodeOptions): Im4EncodeSession
 }
 
+private suspend fun FileService.readPhoto(uri: CommonUri): ArgbPhoto? = safeCatching {
+    var photo: ArgbPhoto? = null
+    readAtMost(uri, MAX_FILE_BYTES + 1) { source ->
+        if (!source.request(MAX_FILE_BYTES + 1)) photo = decodePhoto(source.readByteArray(), PHOTO_SIDE)
+    }
+    photo
+}
+    .getOrNull()
+
 /** The most bytes an image to [contactKey] may take. A channel message stays small enough to be signed. */
 @OptIn(ExperimentalIm4Api::class)
 private fun imageByteBudget(contactKey: String, reply: Boolean): Int {
@@ -94,6 +102,9 @@ class ImageComposeViewModel(
 
     private val history = ImageHistory()
     private var encodeJob: Job? = null
+    init {
+        viewModelScope.launch { encoder.previewLooks(mutableState, dispatcher) }
+    }
 
     internal fun onAction(action: ImageAction) {
         // While a caption is open, undo takes back the typing, leaving nothing to redo.
@@ -135,13 +146,6 @@ class ImageComposeViewModel(
         show(after)
     }
 
-    /** The sketch without the item at [at], or null when there is none. */
-    private fun erased(at: Offset): ImageSnapshot? {
-        val index = state.value.itemAt(at) ?: return null
-        mutableState.update { it.copy(selected = null) }
-        return ImageAction.Delete(index).applyTo(state.value.sketch)
-    }
-
     /** Shows a change that a gesture is still making. */
     private fun hold(action: ImageAction.Held) {
         val sketch = state.value.sketch
@@ -149,7 +153,13 @@ class ImageComposeViewModel(
         val next =
             when (action) {
                 is ImageAction.Slide -> action.change.applyTo(sketch)
-                is ImageAction.Erase -> erased(action.at)
+
+                is ImageAction.Erase ->
+                    state.value.itemAt(action.at)?.let { index ->
+                        mutableState.update { it.copy(selected = null) }
+                        ImageAction.Delete(index).applyTo(sketch)
+                    }
+
                 else -> state.value.selected?.let { sketch.held(origin, it, action) }
             }
         next?.let(::show)
@@ -157,7 +167,7 @@ class ImageComposeViewModel(
 
     internal fun pickPhoto(uri: CommonUri) {
         viewModelScope.launch {
-            val photo = withContext(dispatcher) { readPhoto(uri) }
+            val photo = withContext(dispatcher) { fileService.readPhoto(uri) }
             if (photo == null) mutableState.update { it.copy(photoUnreadable = true) } else setPhoto(photo)
         }
     }
@@ -183,15 +193,6 @@ class ImageComposeViewModel(
     override fun onCleared() {
         forgetTurnedPhoto()
     }
-
-    private suspend fun readPhoto(uri: CommonUri): ArgbPhoto? = safeCatching {
-        var photo: ArgbPhoto? = null
-        fileService.readAtMost(uri, MAX_FILE_BYTES + 1) { source ->
-            if (!source.request(MAX_FILE_BYTES + 1)) photo = decodePhoto(source.readByteArray(), PHOTO_SIDE)
-        }
-        photo
-    }
-        .getOrNull()
 
     private fun restore(sketch: ImageSnapshot?) {
         if (sketch == null) return
@@ -265,30 +266,36 @@ private fun ImageComposeUiState.showing(sketch: ImageSnapshot): ImageComposeUiSt
 }
 
 /**
- * Encodes [sketch] to the end, reporting every better result. The encoder is left to choose the colors, so that every
- * alternative stays on offer. Canceling the caller cancels the session, which stops the step in progress.
+ * Encodes [sketch] while [wanted] says so of the latest result, by default to the end, reporting every better one. The
+ * encoder is left to choose the colors, so that every alternative stays on offer. Canceling the caller cancels the
+ * session, which stops the step in progress.
  */
-private suspend fun SketchEncoder.run(sketch: ImageSnapshot, maxBytes: Int, publish: (Im4EncodeSession) -> Unit) =
-    coroutineScope {
-        val options = Im4EncodeOptionsBuilder(maxBytes).apply { look(sketch.look) }.build()
-        val session = start(sketch.toSketch(), options)
-        // Unconfined and started at once, so that it runs on the canceling thread while this one is inside a step.
-        val canceller =
-            launch(Dispatchers.Unconfined, CoroutineStart.UNDISPATCHED) {
-                try {
-                    awaitCancellation()
-                } finally {
-                    session.cancel()
-                }
+internal suspend fun SketchEncoder.run(
+    sketch: ImageSnapshot,
+    maxBytes: Int,
+    wanted: (Im4EncodeResult) -> Boolean = { true },
+    publish: (Im4EncodeSession) -> Unit,
+): Im4EncodeResult = coroutineScope {
+    val options = Im4EncodeOptionsBuilder(maxBytes).apply { look(sketch.look) }.build()
+    val session = start(sketch.toSketch(), options)
+    // Unconfined and started at once, so that it runs on the canceling thread while this one is inside a step.
+    val canceller =
+        launch(Dispatchers.Unconfined, CoroutineStart.UNDISPATCHED) {
+            try {
+                awaitCancellation()
+            } finally {
+                session.cancel()
             }
-        while (!session.isFinished) {
-            if (session.advance()) publish(session)
-            yield()
         }
-        // A session may set isRefined on a step that reports no change.
-        publish(session)
-        canceller.cancel()
+    while (!session.isFinished && wanted(session.result)) {
+        if (session.advance()) publish(session)
+        yield()
     }
+    // A session may set isRefined on a step that reports no change.
+    publish(session)
+    canceller.cancel()
+    session.result
+}
 
 /** The state once the encode of its sketch has got as far as [session]. */
 private fun ImageComposeUiState.published(session: Im4EncodeSession): ImageComposeUiState =

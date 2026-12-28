@@ -48,7 +48,7 @@ internal val DRAWING =
         SketchItem.Line(Offset(60f, 280f), Offset(180f, 180f), RED, WIDTH_MEDIUM, arrow = true),
     )
 
-private fun gradient(): ArgbPhoto = ArgbPhoto(
+internal fun gradient(): ArgbPhoto = ArgbPhoto(
     PREVIEW_PHOTO_SIDE,
     PREVIEW_PHOTO_SIDE,
     IntArray(PREVIEW_PHOTO_SIDE * PREVIEW_PHOTO_SIDE) { index ->
@@ -104,11 +104,6 @@ fun ImageComposeDrawingSample() {
 }
 
 @Composable
-fun ImageComposePhotoSample() {
-    Screen(remember { encoded(ImageSnapshot(photo = gradient())).copy(tab = ImageTab.Photo) })
-}
-
-@Composable
 fun ImageComposeSelectedSample() {
     Screen(remember { encoded(ImageSnapshot(items = DRAWING)).copy(tool = ImageTool.Select, selected = 1) })
 }
@@ -157,12 +152,6 @@ private fun ImageComposeEmptyPreview() {
 @Composable
 private fun ImageComposeDrawingPreview() {
     ImageComposeDrawingSample()
-}
-
-@PreviewLightDark
-@Composable
-private fun ImageComposePhotoPreview() {
-    ImageComposePhotoSample()
 }
 
 @PreviewLightDark
