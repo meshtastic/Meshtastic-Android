@@ -8,7 +8,7 @@ See [GitHub Releases](https://github.com/meshtastic/Meshtastic-Android/releases)
 <!-- UNRELEASED_START -->
 ## [Unreleased]
 
-### Internal (v2.8.7-internal.1)
+### Internal (v2.8.7-internal.2)
 Changes since [`v2.8.6`](https://github.com/meshtastic/Meshtastic-Android/releases/tag/v2.8.6):
 
 #### 🏗️ Features
@@ -25,6 +25,9 @@ Changes since [`v2.8.6`](https://github.com/meshtastic/Meshtastic-Android/releas
 * perf(metrics): load a node's history once per metrics screen by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8897
 * feat(settings): turn the packet log off from its retention list by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8894
 * feat(metrics): chart the newest 10,000 telemetry readings by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8903
+* feat(settings): clear every radio's packet log and name its choices plainly by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8906
+* feat(database): record the connection each log entry came in on by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8913
+* feat(settings): show how each logged packet reached the app by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8914
 #### 🖥️ Desktop
 * fix(desktop): load Skiko and SQLite from the Windows install and log failed starts by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8864
 #### 🛠️ Fixes
@@ -55,9 +58,21 @@ Changes since [`v2.8.6`](https://github.com/meshtastic/Meshtastic-Android/releas
 * fix(messaging): keep a message sheet open when new messages arrive by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8898
 * fix(database): store our own node's number on its packets by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8899
 * fix(database): clear a radio's leftover log while logging is off by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8893
+* fix(database): remove the packet tables and return to schema 71 by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8910
+* fix(settings): finish a log clear that was interrupted by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8911
+* fix(settings): make logcat capture explicit and bounded by @jeremiah-k in https://github.com/meshtastic/Meshtastic-Android/pull/8840
+* fix(connections): offer Connect for a disconnected selected radio by @jeremiah-k in https://github.com/meshtastic/Meshtastic-Android/pull/8803
+* fix(database): restore backups made with an older database version by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8912
+* fix(settings): keep the node's transparent mode on import by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8917
+* fix(node): resume the live screen after a reconnect by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8918
+* fix(settings): name the target node in the reset dialogs by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8919
+* fix(node): correct traceroute colors and battery readings by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8920
 #### 📝 Other Changes
 * refactor(connections): read the connected card's strings in place by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8878
 * fix(ui): darken yellow and orange status text in light mode by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8891
+* fix(desktop): make the .deb installable on Debian 12 again by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8922
+* docs(release): add the last 2.8.7 highlights by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8923
+* fix(desktop): drop Debian 12 support from the .deb by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8924
 <!-- UNRELEASED_END -->
 
 <!-- RELEASED_START -->
