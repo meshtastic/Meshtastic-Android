@@ -227,10 +227,16 @@ private fun ColumnScope.EnterNumberStep(
     onClose: () -> Unit,
 ) {
     var digits by rememberSaveable(step.nonce) { mutableStateOf("") }
+    var sent by rememberSaveable(step.nonce) { mutableStateOf("") }
     val checking = step.check == NumberCheck.Checking
-    val wrong = step.check == NumberCheck.Wrong
+    val wrong = step.check == NumberCheck.Wrong && digits == sent
     val ready = digits.length == NUMBER_DIGITS && digits.toInt() in KeyVerifier.SECURITY_NUMBERS && !checking
-    val submit = { if (ready) onSubmitNumber(step, digits.toInt()) }
+    val submit = {
+        if (ready) {
+            sent = digits
+            onSubmitNumber(step, digits.toInt())
+        }
+    }
 
     StepHeader(stringResource(Res.string.key_verification_enter_title, name), state)
     Text(stringResource(Res.string.key_verification_enter_details, name))

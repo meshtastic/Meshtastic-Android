@@ -16,13 +16,20 @@
  */
 package org.meshtastic.core.ui.component
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.core.ui.viewmodel.KeyVerificationUiState
@@ -41,10 +48,12 @@ class KeyVerificationContentUiTest {
     private val numbers = mutableListOf<Int>()
     private val answers = mutableListOf<Boolean>()
 
-    private fun ComposeUiTest.show(step: KeyVerificationState) = setContent {
+    private fun ComposeUiTest.show(step: KeyVerificationState) = show { step }
+
+    private fun ComposeUiTest.show(step: () -> KeyVerificationState) = setContent {
         AppTheme {
             KeyVerificationContent(
-                state = KeyVerificationUiState(step, "Peer", "!00000002"),
+                state = KeyVerificationUiState(step(), "Peer", "!00000002"),
                 onSubmitNumber = { _, number -> numbers += number },
                 onConfirm = { _, matches -> answers += matches },
                 onRetry = {},
@@ -64,6 +73,23 @@ class KeyVerificationContentUiTest {
         onNodeWithTag(KEY_VERIFICATION_CONFIRM_TAG).assertIsEnabled().performClick()
         assertEquals(listOf(17_387), numbers)
     }
+
+    @Test
+    fun `the wrong number message goes away once the number is edited`() = runComposeUiTest {
+        var step by mutableStateOf(KeyVerificationState.EnterNumber(peer, NumberCheck.None, nonce = 1))
+        show { step }
+        val field = onNodeWithTag(KEY_VERIFICATION_NUMBER_FIELD_TAG)
+        field.performTextInput("123456")
+        onNodeWithTag(KEY_VERIFICATION_CONFIRM_TAG).performClick()
+        step = step.copy(check = NumberCheck.Wrong)
+        field.assert(hasError())
+
+        field.performTextReplacement("654321")
+
+        field.assert(!hasError())
+    }
+
+    private fun hasError() = SemanticsMatcher.keyIsDefined(SemanticsProperties.Error)
 
     @Test
     fun `saying the codes differ is not taken as a match`() = runComposeUiTest {
