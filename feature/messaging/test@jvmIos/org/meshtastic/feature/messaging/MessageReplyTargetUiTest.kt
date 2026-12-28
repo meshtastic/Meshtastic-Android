@@ -103,6 +103,42 @@ class MessageReplyTargetUiTest {
         waitUntil { onAllNodesWithText("message 1").fetchSemanticsNodes().isNotEmpty() }
     }
 
+    @Test
+    fun snippetAppearsWhenAPublishingCatchUpReachesTheHolderWithoutOtherChanges() = runComposeUiTest {
+        val sourceA = DatabaseSource()
+        val sourceB = DatabaseSource()
+        val published = mutableStateOf<DatabaseSource?>(sourceA)
+        val presentedRow = mutableStateOf(row(1, sourceB))
+        val captureRow = mutableStateOf<Message?>(null)
+        var holder: MessageReplyTarget? = null
+
+        setContent {
+            MaterialTheme {
+                val target = remember { MessageReplyTarget() }
+                holder = target
+                LaunchedEffect(published.value) { target.onSourcePublished(published.value) }
+                LaunchedEffect(captureRow.value) { captureRow.value?.let { target.set(it) } }
+                val targetPacketId = target.packetId
+                val snippet = targetPacketId?.let { id ->
+                    presentedRow.value.takeIf { it.packetId == id && it.source == target.source }
+                }
+                ReplySnippet(originalMessage = snippet, onClearReply = {}, ourNode = node)
+            }
+        }
+        waitUntil { holder != null }
+        // The screen settles with A published, and only then the user replies to the row the next database already
+        // presents: the capture lands under B and stays hidden while the published token still lags.
+        captureRow.value = row(1, sourceB)
+        waitForIdle()
+        assertNull(holder!!.packetId, "the capture stays hidden while the published token lags")
+
+        // The catch-up publication alone — no row change, nothing stale to clear — must restore the snippet.
+        published.value = sourceB
+        waitUntil { onAllNodesWithText("message 1").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(1, holder!!.packetId, "the catch-up publication alone restores the live target")
+        assertEquals(sourceB, holder!!.source)
+    }
+
     private fun row(uuid: Long, source: DatabaseSource?, receivedTime: Long = 0L) = Message(
         text = "message $uuid",
         time = "10:00",

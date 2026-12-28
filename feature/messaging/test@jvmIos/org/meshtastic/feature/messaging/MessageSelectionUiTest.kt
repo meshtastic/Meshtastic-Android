@@ -19,6 +19,7 @@ package org.meshtastic.feature.messaging
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.Clipboard
@@ -52,10 +53,10 @@ import kotlin.test.assertSame
  * the repository with the ids and row token captured when the dialog was initiated, and a late stale confirmation
  * dispatches nothing against the switch's database.
  *
- * Lifetime is unchanged by this wiring and documented on [MessageSelectionUi]: the selection and the dialog acting on
- * it are screen-lifetime state — a process restart starts clean, and an Activity recreation (any configuration change
- * that recreates the screen) clears them too, unlike a same-database list reload, which re-carries the row token and
- * keeps both. Bare local row ids are never restored, so they can never be re-adopted under an unrelated database.
+ * Lifetime is documented on [MessageSelectionUi]: the selection and the dialog acting on it are screen-lifetime state —
+ * a process restart starts clean, and an Activity recreation (any configuration change that recreates the screen)
+ * clears them too, unlike a same-database list reload, which re-carries the row token and keeps both. Bare local row
+ * ids are never restored, so they can never be re-adopted under an unrelated database.
  */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class MessageSelectionUiTest {
@@ -152,6 +153,98 @@ class MessageSelectionUiTest {
         assertEquals(listOf(1L), recorder.calls[0].first)
         assertSame(sourceA, recorder.calls[0].second)
         assertEquals(emptySet<Long>(), selectionUi.selection.selectedIds.value)
+    }
+
+    @Test
+    fun sameSourceReloadKeepsSelectionAndPendingDeleteWhileRecreationClearsBoth() = runComposeUiTest {
+        val clipboard = RecordingClipboard()
+        val recorder = DeleteRecorder()
+        val sourceA = DatabaseSource()
+        val published = mutableStateOf<DatabaseSource?>(sourceA)
+        val visible = mutableStateOf(listOf<Message?>(message(1, sourceA), message(2, sourceA)))
+        val generation = mutableStateOf(0)
+        var ui: MessageSelectionUi? = null
+        setContent {
+            CompositionLocalProvider(LocalClipboard provides clipboard) {
+                MaterialTheme {
+                    key(generation.value) {
+                        val selectionUi =
+                            rememberMessageSelectionUi(
+                                messageSource = published.value,
+                                deleteMessages = recorder::deleteMessages,
+                            )
+                        ui = selectionUi
+                        selectionUi.SelectionTopBar(searching = { false }, visibleSnapshot = { visible.value })
+                        selectionUi.DeleteDialogIfPending()
+                    }
+                }
+            }
+        }
+        waitUntil { ui != null }
+        val selectionUi = ui!!
+        selectionUi.selection.toggle(message(1, sourceA))
+        waitUntil { onAllNodesWithText("1").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithContentDescription("Delete").performClick()
+        waitUntil { onAllNodesWithText("Delete").fetchSemanticsNodes().isNotEmpty() }
+
+        // A same-source reload replaces the presented rows under the same token: the selection and the pending
+        // delete survive it.
+        visible.value = listOf(message(1, sourceA))
+        waitForIdle()
+        assertEquals(setOf(1L), selectionUi.selection.selectedIds.value)
+        waitUntil { onAllNodesWithText("Delete").fetchSemanticsNodes().isNotEmpty() }
+
+        // Recreation rebuilds the composition: screen-lifetime state is never re-adopted, not even under the same
+        // token, so nothing can be dispatched against the fresh composition. Bumping the keyed subtree retires the
+        // remembered holder and composes a fresh one, without a second setContent call.
+        generation.value++
+        waitForIdle()
+        assertEquals(emptySet<Long>(), ui!!.selection.selectedIds.value)
+        waitUntil { onAllNodesWithText("Delete").fetchSemanticsNodes().isEmpty() }
+        assertEquals(0, recorder.calls.size)
+    }
+
+    @Test
+    fun copyFollowsAClipboardChangeWithoutResettingTheSelection() = runComposeUiTest {
+        val stale = RecordingClipboard()
+        val fresh = RecordingClipboard()
+        val recorder = DeleteRecorder()
+        val sourceA = DatabaseSource()
+        val provided = mutableStateOf<Clipboard>(stale)
+        val visible = mutableStateOf(listOf<Message?>(message(1, sourceA)))
+        var ui: MessageSelectionUi? = null
+        setContent {
+            CompositionLocalProvider(LocalClipboard provides provided.value) {
+                MaterialTheme {
+                    val selectionUi =
+                        rememberMessageSelectionUi(messageSource = sourceA, deleteMessages = recorder::deleteMessages)
+                    ui = selectionUi
+                    selectionUi.SelectionTopBar(searching = { false }, visibleSnapshot = { visible.value })
+                }
+            }
+        }
+        waitUntil { ui != null }
+        ui!!.selection.toggle(message(1, sourceA))
+        waitUntil { onAllNodesWithText("1").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithContentDescription("Copy").performClick()
+        waitUntil { stale.writes.isNotEmpty() }
+        waitForIdle()
+
+        // Re-select before the swap, so the rebuild the new clipboard causes is what must keep the selection.
+        ui!!.selection.toggle(message(1, sourceA))
+        waitUntil { onAllNodesWithText("1").fetchSemanticsNodes().isNotEmpty() }
+
+        // The platform hands the screen a different clipboard: the holder follows it and the selection survives
+        // the rebuild, so the next copy captures through the current clipboard, never the stale one.
+        provided.value = fresh
+        waitForIdle()
+        assertEquals(setOf(1L), ui!!.selection.selectedIds.value)
+        onNodeWithContentDescription("Copy").performClick()
+        waitUntil { fresh.writes.isNotEmpty() }
+        waitForIdle()
+
+        assertEquals(1, stale.writes.size)
+        assertEquals(1, fresh.writes.size)
     }
 
     @Test

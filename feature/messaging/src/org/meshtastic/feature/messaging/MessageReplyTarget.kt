@@ -16,7 +16,9 @@
  */
 package org.meshtastic.feature.messaging
 
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.Message
 
@@ -34,7 +36,10 @@ internal class MessageReplyTarget {
     private data class Target(val packetId: Int, val source: DatabaseSource?)
 
     private val targetState = mutableStateOf<Target?>(null)
-    private var published: DatabaseSource? = null
+
+    // Snapshot state: a publication that only moves admission — nothing stale to clear — still invalidates every
+    // derived read, so the rendered snippet follows the catch-up publication immediately.
+    private var published by mutableStateOf<DatabaseSource?>(null)
 
     /** The reply's target packet id while it may still be acted on, or null when cleared or superseded. */
     val packetId: Int?

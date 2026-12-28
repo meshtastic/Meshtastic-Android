@@ -36,9 +36,8 @@ import org.meshtastic.feature.messaging.component.DeleteMessageDialog
 import org.meshtastic.feature.messaging.component.MessageMenuAction
 
 /**
- * The message screen's selection flow, extracted verbatim from [MessageScreen] so the wiring is real and testable: the
- * screen-lifetime [MessageSelection], the delete confirmation that captures what it may act on, the selection bar, and
- * the clipboard copy. The move changes no behavior and no lifetime.
+ * The message screen's selection flow: the screen-lifetime [MessageSelection], the delete confirmation that captures
+ * what it may act on, the selection bar, and the clipboard copy.
  *
  * The selection and the dialog acting on it are screen-lifetime state: nothing is saved or restored, so a process
  * restart starts clean instead of re-adopting rows a fresh process never displayed, and an Activity recreation — any
@@ -158,7 +157,9 @@ internal fun rememberMessageSelectionUi(
         }
     }
 
-    return remember {
+    // Keyed on the clipboard so a clipboard handed to the screen later is used for later copies while the
+    // independently remembered selection and pending delete survive the rebuild.
+    return remember(clipboard) {
         MessageSelectionUi(
             selection = selection,
             pendingDelete = pendingDelete,

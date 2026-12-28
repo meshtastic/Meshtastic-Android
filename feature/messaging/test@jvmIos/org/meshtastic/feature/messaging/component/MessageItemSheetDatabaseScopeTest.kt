@@ -70,10 +70,19 @@ class MessageItemSheetDatabaseScopeTest {
     private val shown = mutableStateOf<Message?>(null)
     private val quickReactionsOpen = mutableStateOf(false)
 
-    // The picker dialog resolves its view model on the main dispatcher; the test main runs it eagerly.
+    // The picker dialog's view model owner is test-owned: the test clears it, production never does.
+    private val viewModelStoreOwner = TestViewModelStoreOwner()
+
+    // The picker dialog resolves its view model on the main dispatcher; the test main runs it eagerly. The store
+    // clears first, on success and failure alike, so the picker view model's scope is cancelled while its main
+    // dispatcher still exists.
     @BeforeTest fun setMain() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
-    @AfterTest fun resetMain() = Dispatchers.resetMain()
+    @AfterTest
+    fun resetMain() {
+        viewModelStoreOwner.viewModelStore.clear()
+        Dispatchers.resetMain()
+    }
 
     @Test
     fun sheetDoesNotCarryToASameUuidRowFromAnotherSource() = runComposeUiTest {
@@ -126,7 +135,6 @@ class MessageItemSheetDatabaseScopeTest {
 
     /** The picker dialog resolves its view model through Metro, so provide the seam the screen normally supplies. */
     private fun ComposeUiTest.showRowWithViewModelProvider() {
-        val store = TestViewModelStoreOwner()
         val factory =
             TestViewModelFactory(
                 viewModelProviders =
@@ -140,7 +148,7 @@ class MessageItemSheetDatabaseScopeTest {
         setContent {
             CompositionLocalProvider(
                 LocalMetroViewModelFactory provides factory,
-                LocalViewModelStoreOwner provides store,
+                LocalViewModelStoreOwner provides viewModelStoreOwner,
                 LocalLifecycleOwner provides ResumedLifecycleOwner(),
             ) {
                 MaterialTheme {
