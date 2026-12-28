@@ -362,6 +362,7 @@ connection_retry_in
 connection_retry_now
 connection_status
 connection_stopped_retrying_select
+connection_waiting_to_resume
 connections
 contact_draft_prefix
 contact_muted_snackbar
