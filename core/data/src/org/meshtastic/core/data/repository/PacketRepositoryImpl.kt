@@ -21,17 +21,38 @@ import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.paging.PagingSource
 import androidx.paging.map
+import androidx.sqlite.SQLiteException
+import co.touchlab.kermit.Logger
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okio.ByteString.Companion.toByteString
+import okio.IOException
 import org.meshtastic.core.database.DatabaseProvider
+import org.meshtastic.core.database.MeshtasticDatabase
 import org.meshtastic.core.database.dao.NodeInfoDao
 import org.meshtastic.core.database.dao.PacketDao
 import org.meshtastic.core.database.entity.PacketEntity
@@ -243,38 +264,353 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
 
     override fun getMessagesFromPaged(
         contactKey: String,
-        includeFiltered: Boolean,
+        showFiltered: Boolean,
         getNode: suspend (String?) -> Node,
-    ): Flow<PagingData<Message>> =
-        pagedMessages(contactKey, getNode) { dao -> dao.getMessagesFromPaged(contactKey, includeFiltered) }
+    ): Flow<PagingData<Message>> = filteredPagedMessages(contactKey, showFiltered, getNode) { dao, includeFiltered ->
+        dao.getMessagesFromPaged(contactKey, includeFiltered)
+    }
+
+    /**
+     * Pages the generations of the active database: every [currentDb] emission runs [generation], and every generation
+     * presents a static empty [PagingData] before its own page pipeline starts, so rows already on screen — the
+     * previous database's rows on a switch, or the replaced collection's rows when a contact or show-filtered switch
+     * restarts the collection — leave the screen immediately, even when the generation's first page is still loading,
+     * never arrives at all, or its settings prerequisite ends without a value. A collection starts against an empty
+     * screen, so its clearing page is the presentation the screen already shows, not a visible flicker.
+     */
+    private fun pagedMessageGenerations(
+        generation: (MeshtasticDatabase) -> Flow<PagingData<Message>>,
+    ): Flow<PagingData<Message>> = flow {
+        emitAll(
+            dbManager.currentDb.flatMapLatest { database ->
+                flow<PagingData<Message>> {
+                    emit(PagingData.empty())
+                    emitAll(generation(database))
+                }
+            },
+        )
+    }
 
     private fun pagedMessages(
         contactKey: String,
         getNode: suspend (String?) -> Node,
         pagingSource: (PacketDao) -> PagingSource<Int, PacketEntity>,
-    ): Flow<PagingData<Message>> = Pager(
-        config =
-        PagingConfig(
-            pageSize = MESSAGES_PAGE_SIZE,
-            enablePlaceholders = false,
-            initialLoadSize = MESSAGES_PAGE_SIZE,
-        ),
-        pagingSourceFactory = { pagingSource(dbManager.currentDb.value.packetDao()) },
-    )
-        .flow
-        .map { pagingData ->
-            val cachedGetNode = memoize(getNode)
-            val replyCache = mutableMapOf<Int, PacketEntity?>()
-            pagingData.map { packet ->
-                val message = packet.toMessage(cachedGetNode)
-                val replyId = message.replyId?.takeIf { it != 0 }
-                val originalMessage =
-                    replyId
-                        ?.let { id -> replyCache.getOrPut(id) { getReplyParent(id, contactKey) } }
-                        ?.toMessage(cachedGetNode)
-                if (originalMessage != null) message.copy(originalMessage = originalMessage) else message
+    ): Flow<PagingData<Message>> = pagedMessageGenerations { database ->
+        // Capture the database; never poll currentDb.value here, or the pager stays latched on the
+        // database that was active when the flow was first collected.
+        val dao = database.packetDao()
+        Pager(
+            config =
+            PagingConfig(
+                pageSize = MESSAGES_PAGE_SIZE,
+                enablePlaceholders = false,
+                initialLoadSize = MESSAGES_PAGE_SIZE,
+            ),
+            pagingSourceFactory = { pagingSource(dao) },
+        )
+            // Decoration lives inside the generation so reply parents come from the same database as
+            // the emission they decorate, even when an in-flight generation is still presenting
+            // after the active database has switched.
+            .flow
+            .map { pagingData -> decorateReplyParents(pagingData, database, getNode, contactKey) }
+    }
+
+    private fun filteredPagedMessages(
+        contactKey: String,
+        showFiltered: Boolean,
+        getNode: suspend (String?) -> Node,
+        pagingSource: (PacketDao, Boolean) -> PagingSource<Int, PacketEntity>,
+    ): Flow<PagingData<Message>> {
+        // The screen toggle decides what the query includes on its own, so it never reads the
+        // conversation's settings: a stalled, failing or unreadable settings flow can neither delay
+        // nor stop this pager, and each generation still starts on its own database's rows.
+        if (showFiltered) return pagedMessages(contactKey, getNode) { dao -> pagingSource(dao, true) }
+
+        return flow {
+            coroutineScope {
+                val settings = PagedSettingsHub()
+                val settingsJob = launch(start = CoroutineStart.LAZY) { observePagedSettings(contactKey, settings) }
+                var started = false
+                try {
+                    emitAll(
+                        dbManager.currentDb.flatMapLatest { database ->
+                            flow<PagingData<Message>> {
+                                val firstGeneration = !started
+                                if (firstGeneration) started = true
+                                settings.beginGeneration(database)
+                                emit(PagingData.empty())
+                                if (firstGeneration) settingsJob.start()
+                                emitAll(
+                                    settingsDrivenPagedMessages(
+                                        database,
+                                        settings,
+                                        contactKey,
+                                        getNode,
+                                        pagingSource,
+                                    ),
+                                )
+                            }
+                        },
+                    )
+                } finally {
+                    settingsJob.cancel()
+                }
             }
         }
+    }
+
+    /**
+     * The single settings observation of one filtered paging request. It owns the provider's per-collection pool
+     * recovery budget across database switches and in-place replacements, so a replacement pool cannot reset the
+     * consecutive no-value limit. Values are tagged with their database identity and a latch that stays live while the
+     * provider collects that query; [PagedSettingsHub] accepts a live latch, a latch whose query completed normally
+     * after publishing its last value, or the current terminal failure, while a new latch supersedes any retained
+     * completion. A canceled visit therefore cannot replay settings when its database returns while a still-live latch
+     * survives a conflated switch rollback. A terminal failure belonging to a database that is no longer current is
+     * ignored rather than failing the new database. A current database's recoverable failure reports one failure and
+     * retries observation of the same database after a short bounded delay for a limited number of attempts; a failure
+     * that stays current after the retry budget or a non-recoverable failure waits for a new database publication
+     * before observing again, so the failed database is not retried indefinitely.
+     */
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun observePagedSettings(contactKey: String, settings: PagedSettingsHub) {
+        var retryDatabase: MeshtasticDatabase? = null
+        var retryAttempts = 0
+        while (true) {
+            var observedDatabase: MeshtasticDatabase? = null
+            try {
+                dbManager
+                    .observeCurrentDb("PacketRepository.filteredPagedMessages") { db ->
+                        observedDatabase = db
+                        observeSettingsOnDatabase(db, contactKey, settings)
+                    }
+                    .collect {}
+                // Ordinary completion keeps the last presented page valid; only a different database
+                // publication asks for a fresh observation.
+                retryDatabase = null
+                retryAttempts = 0
+                val current = dbManager.currentDb.value
+                if (observedDatabase == null || observedDatabase === current) {
+                    dbManager.currentDb.first { database -> database !== current }
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                val observed = observedDatabase
+                val current = dbManager.currentDb.value
+                if (observed != null && observed !== current) {
+                    // The failed latch belonged to a database that is no longer current. Do not fail the
+                    // newly published database; observe it from this same request.
+                    retryDatabase = null
+                    retryAttempts = 0
+                    continue
+                }
+                val failedDatabase = observed ?: current
+                if (retryDatabase !== failedDatabase) {
+                    retryDatabase = failedDatabase
+                    retryAttempts = 0
+                }
+                if (settings.hasPublishedSettings(failedDatabase)) {
+                    retryAttempts = 0
+                }
+                Logger.w(error) { "Paged settings observation failed for the current database" }
+                // Publish the failure as a null filter so the generation presents its empty page
+                // instead of inheriting the last successful filter. A recoverable failure retries the same
+                // database after a short bounded delay, aborting immediately if another database is published.
+                settings.fail(failedDatabase)
+                if (isTransientSettingsFailure(error) && retryAttempts < MAX_SETTINGS_RETRY_ATTEMPTS) {
+                    retryAttempts += 1
+                    if (awaitSettingsRetryOrReplacement(failedDatabase)) {
+                        retryDatabase = null
+                        retryAttempts = 0
+                        settings.clearFailure(failedDatabase)
+                    }
+                } else {
+                    // After the retry budget or for a non-recoverable failure, wait for a different database
+                    // publication before observing again so the failed database is not retried here.
+                    dbManager.currentDb.first { database -> database !== failedDatabase }
+                    retryDatabase = null
+                    retryAttempts = 0
+                    settings.clearFailure(failedDatabase)
+                }
+            }
+        }
+    }
+
+    /** Waits for the bounded settings retry delay unless another database replaces [failedDatabase] first. */
+    private suspend fun awaitSettingsRetryOrReplacement(failedDatabase: MeshtasticDatabase): Boolean =
+        withTimeoutOrNull(SETTINGS_RETRY_DELAY_MS) {
+            dbManager.currentDb.first { database -> database !== failedDatabase }
+        } != null
+
+    /** Observes one database's contact settings, retaining its latch until the flow completes or the collector ends. */
+    private fun observeSettingsOnDatabase(
+        database: MeshtasticDatabase,
+        contactKey: String,
+        settings: PagedSettingsHub,
+    ): Flow<ContactSettingsEntity?> = flow {
+        val latch = settings.startLatch(database)
+        var retained = false
+        try {
+            emitAll(
+                database.packetDao().getContactSettingsFlow(contactKey).onEach { value ->
+                    settings.publish(
+                        PagedSettingsRead(
+                            database,
+                            latch,
+                            includeFiltered = value?.filteringDisabled ?: false,
+                        ),
+                    )
+                },
+            )
+            retained = true
+        } catch (cancellation: CancellationException) {
+            // A downstream take(1) aborts this flow while the job stays active; treat it as the
+            // query completing normally after its value. A switch or pager cancellation really
+            // cancels the job and must drop the latch instead.
+            if (!currentCoroutineContext().isActive) throw cancellation
+            retained = true
+        } finally {
+            if (retained) {
+                settings.completeLatch(database, latch)
+            } else {
+                settings.endLatch(database, latch)
+            }
+        }
+    }
+
+    /** Recoverable settings-read failures are transient SQLite or file I/O errors; stalls and corruption are not. */
+    private fun isTransientSettingsFailure(error: Throwable): Boolean =
+        generateSequence(error) { it.cause }.any { cause -> cause is SQLiteException || cause is IOException }
+
+    private data class PagedSettingsRead(
+        val database: MeshtasticDatabase,
+        val latchId: Long,
+        val includeFiltered: Boolean?,
+    )
+
+    private class PagedSettingsHub {
+        private val lock = SynchronizedObject()
+        private val liveLatches = mutableListOf<Pair<MeshtasticDatabase, Long>>()
+        private var failure: PagedSettingsRead? = null
+        private var nextLatch = 0L
+        private val _latest = MutableStateFlow<PagedSettingsRead?>(null)
+        val latest: StateFlow<PagedSettingsRead?> = _latest
+
+        fun beginGeneration(database: MeshtasticDatabase) {
+            synchronized(lock) {
+                val failed = failure
+                if (failed != null && failed.database !== database) failure = null
+            }
+        }
+
+        fun startLatch(database: MeshtasticDatabase): Long = synchronized(lock) {
+            val latch = ++nextLatch
+            liveLatches += database to latch
+            latch
+        }
+
+        fun endLatch(database: MeshtasticDatabase, latch: Long) {
+            synchronized(lock) { liveLatches.removeAll { it.first === database && it.second == latch } }
+        }
+
+        fun publish(read: PagedSettingsRead) {
+            val live =
+                synchronized(lock) {
+                    liveLatches.any { it.first === read.database && it.second == read.latchId }
+                }
+            if (live) _latest.value = read
+        }
+
+        fun accepts(read: PagedSettingsRead, database: MeshtasticDatabase): Boolean = synchronized(lock) {
+            when {
+                read.database !== database -> false
+                read.includeFiltered == null -> failure?.latchId == read.latchId
+                else -> liveLatches.any { it.first === read.database && it.second == read.latchId }
+            }
+        }
+
+        fun fail(database: MeshtasticDatabase) {
+            val read =
+                synchronized(lock) {
+                    liveLatches.removeAll { it.first === database }
+                    PagedSettingsRead(database, ++nextLatch, includeFiltered = null).also { failure = it }
+                }
+            _latest.value = read
+        }
+
+        fun clearFailure(database: MeshtasticDatabase) {
+            synchronized(lock) {
+                if (failure?.database === database) failure = null
+            }
+        }
+
+        /** Whether the hub's latest accepted read is a successful settings value for [database]. */
+        fun hasPublishedSettings(database: MeshtasticDatabase): Boolean {
+            val read = _latest.value ?: return false
+            return read.database === database && read.includeFiltered != null
+        }
+    }
+
+    /**
+     * One database generation of the settings-driven filtered pager. The shared observation already owns the provider's
+     * pool recovery policy, while this generation presents its clearing shell and consumes only live settings or the
+     * current failure tagged with its own database identity. A null filter is a terminal settings failure and presents
+     * the empty page; ordinary completion leaves the last value in [PagedSettingsHub], retaining the live pager.
+     */
+    private fun settingsDrivenPagedMessages(
+        database: MeshtasticDatabase,
+        settings: PagedSettingsHub,
+        contactKey: String,
+        getNode: suspend (String?) -> Node,
+        pagingSource: (PacketDao, Boolean) -> PagingSource<Int, PacketEntity>,
+    ): Flow<PagingData<Message>> {
+        val dao = database.packetDao()
+        return settings.latest
+            .filterNotNull()
+            .filter { read -> settings.accepts(read, database) }
+            .map { read -> read.includeFiltered }
+            .distinctUntilChanged()
+            .flatMapLatest { includeFiltered ->
+                if (includeFiltered == null) {
+                    flowOf(PagingData.empty<Message>())
+                } else {
+                    Pager(
+                        config =
+                        PagingConfig(
+                            pageSize = MESSAGES_PAGE_SIZE,
+                            enablePlaceholders = false,
+                            initialLoadSize = MESSAGES_PAGE_SIZE,
+                        ),
+                        pagingSourceFactory = { pagingSource(dao, includeFiltered) },
+                    )
+                        // Decoration lives inside the generation so reply parents come from the same
+                        // database as the emission they decorate, even when an in-flight generation
+                        // is still presenting after the active database has switched.
+                        .flow
+                        .map { pagingData -> decorateReplyParents(pagingData, database, getNode, contactKey) }
+                }
+            }
+    }
+
+    private fun decorateReplyParents(
+        pagingData: PagingData<PacketEntity>,
+        database: MeshtasticDatabase,
+        getNode: suspend (String?) -> Node,
+        contactKey: String,
+    ): PagingData<Message> {
+        val cachedGetNode = memoize(getNode)
+        val replyCache = mutableMapOf<Int, PacketEntity?>()
+        return pagingData.map { packet ->
+            val message = packet.toMessage(cachedGetNode)
+            val replyId = message.replyId?.takeIf { it != 0 }
+            val originalMessage =
+                replyId
+                    ?.let { id -> replyCache.getOrPut(id) { getReplyParent(database, id, contactKey) } }
+                    ?.toMessage(cachedGetNode)
+            if (originalMessage != null) message.copy(originalMessage = originalMessage) else message
+        }
+    }
 
     override suspend fun updateMessageStatus(d: DataPacket, m: MessageStatus) {
         withContext(dispatchers.io) { dbManager.withDb { it.packetDao().updateMessageStatus(d, m) } }
@@ -365,8 +701,18 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
     override suspend fun getPacketByPersistedId(id: PersistedPacketId): DataPacket? =
         dbManager.withReadDb { it.packetDao().getPacketByPersistedId(id.myNodeNum, id.uuid) }?.data
 
-    private suspend fun getReplyParent(packetId: Int, contactKey: String) =
-        dbManager.withReadDb { it.packetDao().getPacketsByPacketIdAndContact(packetId, contactKey) }.singleOrNull()
+    private suspend fun getReplyParent(
+        database: MeshtasticDatabase,
+        packetId: Int,
+        contactKey: String,
+    ): PacketEntity? = dbManager.withReadDb { active ->
+        // A retained generation whose read target has moved on is retired: omit its preview rather
+        // than attaching a colliding parent from the newly active radio or touching a closed pool.
+        if (active !== database) return@withReadDb null
+        withContext(dispatchers.io) {
+            active.packetDao().getPacketsByPacketIdAndContact(packetId, contactKey).singleOrNull()
+        }
+    }
 
     private suspend fun batchGetReplyParents(
         dao: PacketDao,
@@ -644,5 +990,11 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
     companion object {
         private const val CONTACTS_PAGE_SIZE = 30
         private const val MESSAGES_PAGE_SIZE = 50
+
+        /** Short delay between retries of a transient settings observation failure. */
+        private const val SETTINGS_RETRY_DELAY_MS = 500L
+
+        /** Consecutive transient settings observation retries allowed for one database before waiting for a switch. */
+        private const val MAX_SETTINGS_RETRY_ATTEMPTS = 3
     }
 }

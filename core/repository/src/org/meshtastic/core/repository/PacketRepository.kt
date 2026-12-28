@@ -144,10 +144,14 @@ interface PacketRepository {
     /** Returns a paged flow of messages for a conversation. */
     fun getMessagesFromPaged(contact: String, getNode: suspend (String?) -> Node): Flow<PagingData<Message>>
 
-    /** Returns a paged flow of messages for a conversation, with filtering options. */
+    /**
+     * Returns a paged flow of messages for a conversation. [showFiltered] is the screen's toggle only; the pager
+     * composes it with the conversation's filteringDisabled setting read from each generation's own database, so a
+     * database switch loads with that database's effective filter instead of carrying the previous one over.
+     */
     fun getMessagesFromPaged(
         contactKey: String,
-        includeFiltered: Boolean,
+        showFiltered: Boolean,
         getNode: suspend (String?) -> Node,
     ): Flow<PagingData<Message>>
 

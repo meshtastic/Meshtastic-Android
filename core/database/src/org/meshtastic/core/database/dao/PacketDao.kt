@@ -566,6 +566,9 @@ interface PacketDao {
     @Query("SELECT * FROM contact_settings WHERE contact_key = :contact")
     suspend fun getContactSettings(contact: String): ContactSettings?
 
+    @Query("SELECT * FROM contact_settings WHERE contact_key = :contact LIMIT 1")
+    fun getContactSettingsFlow(contact: String): Flow<ContactSettings?>
+
     @Upsert suspend fun upsertContactSettings(contacts: List<ContactSettings>)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)

@@ -19,6 +19,8 @@ package org.meshtastic.core.testing.packet
 import androidx.paging.PagingData
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -120,7 +122,7 @@ class FakePacketRepository :
     /** Every [updateSFPPStatusByHash] call, in order. */
     val sfppHashStatusUpdates = mutableListOf<SfppHashStatusUpdate>()
 
-    /** Every [setDraft] call as the contact key and draft, in call order. */
+    /** Every completed [setDraft] write as the contact key and draft, recorded after the settings update lands. */
     val draftWrites: List<Pair<String, String>>
         get() = draftWriteLog.value
 
@@ -129,6 +131,12 @@ class FakePacketRepository :
     /** Every [updateLastReadMessage] call as the contact, message uuid and timestamp, in call order. */
     val lastReadUpdates: List<Triple<String, Long, Long>>
         get() = lastReadLog.value
+
+    /** Every [getMessagesFromPaged] request as the contact key and screen toggle, in request order. */
+    val pagedMessageRequests: List<Pair<String, Boolean>>
+        get() = pagedRequestLog.value
+
+    private val pagedRequestLog = mutableStateFlow(emptyList<Pair<String, Boolean>>())
 
     private val lastReadLog = mutableStateFlow(emptyList<Triple<String, Long, Long>>())
 
@@ -176,6 +184,7 @@ class FakePacketRepository :
             translationWrites.clear()
             draftWriteLog.value = emptyList()
             lastReadLog.value = emptyList()
+            pagedRequestLog.value = emptyList()
             showTranslatedWrites.clear()
             deleteLog.value = emptyList()
             clearUnreadLog.value = emptyList()
@@ -459,10 +468,19 @@ class FakePacketRepository :
 
     override fun getMessagesFromPaged(
         contactKey: String,
-        includeFiltered: Boolean,
+        showFiltered: Boolean,
         getNode: suspend (String?) -> Node,
-    ): Flow<PagingData<Message>> =
-        getMessagesFrom(contactKey, includeFiltered = includeFiltered, getNode = getNode).map { PagingData.from(it) }
+    ): Flow<PagingData<Message>> {
+        pagedRequestLog.update { it + (contactKey to showFiltered) }
+        return getContactSettings()
+            .map { settings -> showFiltered || (settings[contactKey]?.filteringDisabled ?: false) }
+            .distinctUntilChanged()
+            .flatMapLatest { includeFiltered ->
+                getMessagesFrom(contactKey, includeFiltered = includeFiltered, getNode = getNode).map {
+                    PagingData.from(it)
+                }
+            }
+    }
 
     override suspend fun updateMessageStatus(d: DataPacket, m: MessageStatus) {
         updateFirstRowWithKey(d) { it.copy(packet = d.copy(status = m)) }
@@ -651,8 +669,8 @@ class FakePacketRepository :
     }
 
     override suspend fun setDraft(contactKey: String, draft: String) {
-        draftWriteLog.update { it + (contactKey to draft) }
         updateSettings(contactKey) { it.copy(draft = draft) }
+        draftWriteLog.update { it + (contactKey to draft) }
     }
 
     override suspend fun getDraft(contactKey: String): String = settings.value[contactKey]?.draft.orEmpty()

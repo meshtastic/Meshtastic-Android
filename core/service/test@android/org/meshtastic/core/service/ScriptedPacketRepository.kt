@@ -106,7 +106,7 @@ internal class ScriptedPacketRepository : PacketRepository {
 
     override fun getMessagesFromPaged(
         contactKey: String,
-        includeFiltered: Boolean,
+        showFiltered: Boolean,
         getNode: suspend (String?) -> Node,
     ): Flow<PagingData<Message>> = error("not used")
 

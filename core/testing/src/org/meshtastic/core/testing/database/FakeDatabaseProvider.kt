@@ -46,6 +46,21 @@ class FakeDatabaseProvider : DatabaseProvider {
         return block(db)
     }
 
+    /** Points the provider at an open database without closing the previous one; tests own closing each database. */
+    fun switchTo(database: MeshtasticDatabase) {
+        db = database
+        _currentDb.value = database
+    }
+
+    /**
+     * Moves the active read target (withDb/withReadDb) to an open database without emitting [currentDb], so long-lived
+     * collectors keep running their current pager generation on the previously notified database. Holds the in-flight
+     * window of a switch open: the active database has moved, the pager restart has not.
+     */
+    fun switchReadTargetTo(database: MeshtasticDatabase) {
+        db = database
+    }
+
     /**
      * Simulates the active-DB switch that happens when the app selects a different device — the new DB has no rows, so
      * any cache that lived only in the previous DB is gone. Closes the prior DB to free its resources.
