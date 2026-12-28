@@ -57,6 +57,8 @@ private const val DEBOUNCE_MARGIN = 200L
 private const val DRAG_EVENTS = 3
 private const val PHOTO_SIDE = 32
 private const val PHOTO_STEP = 8
+private const val TILE = 8
+private const val QUICK_BYTES = 100
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ImageComposeViewModelTest {
@@ -224,7 +226,7 @@ class ImageComposeViewModelTest {
     @Test
     fun choosingAnAlternativeSurvivesAnEdit() = run {
         val viewModel = viewModel()
-        viewModel.setPhoto(gradient())
+        viewModel.setPhoto(tiles())
         advanceUntilIdle()
         val winner = assertIs<EncodeState.Fits>(viewModel.state.value.encode).encoding
         val other = viewModel.state.value.choices.first { it !== winner }
@@ -241,8 +243,8 @@ class ImageComposeViewModelTest {
 
     @Test
     fun theRowKeepsItsBandsInOrderWhileSearching() = run {
-        val viewModel = viewModel()
-        viewModel.setPhoto(gradient())
+        val viewModel = viewModel(encoder = quickly())
+        viewModel.setPhoto(tiles())
         advanceUntilIdle()
         val rows = mutableListOf<List<Int>>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
@@ -262,15 +264,17 @@ class ImageComposeViewModelTest {
 
     @Test
     fun replacingThePhotoKeepsThePickedBand() = run {
-        val viewModel = viewModel()
-        viewModel.setPhoto(gradient())
+        val viewModel = viewModel(encoder = quickly())
+        viewModel.setPhoto(tiles())
         advanceUntilIdle()
         val other = viewModel.state.value.choices.first { it !== viewModel.state.value.marked }
         viewModel.onAction(ImageAction.Choose(other))
 
-        viewModel.setPhoto(gradient())
+        viewModel.setPhoto(tiles())
 
         assertEquals(colorBand(other.photoColors), viewModel.state.value.sketch.band)
+        // Nothing here waits for the second photo's encode.
+        viewModel.onAction(ImageAction.RemovePhoto)
     }
 
     @Test
@@ -293,7 +297,7 @@ class ImageComposeViewModelTest {
 
     @Test
     fun aSliderDragIsOneUndoStep() = run {
-        val viewModel = viewModel()
+        val viewModel = viewModel(encoder = drawingOnly())
         viewModel.setPhoto(ArgbPhoto(2, 2, IntArray(4) { BLACK }))
 
         listOf(0.1f, 0.2f, 0.3f).forEach {
@@ -307,7 +311,7 @@ class ImageComposeViewModelTest {
 
     @Test
     fun undoHistoryKeepsThreePhotos() = run {
-        val viewModel = viewModel()
+        val viewModel = viewModel(encoder = drawingOnly())
         val photos = List(5) { ArgbPhoto(2, 2, IntArray(4) { BLACK }) }
         photos.forEach { viewModel.setPhoto(it) }
 
@@ -348,7 +352,7 @@ class ImageComposeViewModelTest {
 
     @Test
     fun sendBeforeRefinedSendsWhatIsShown() = run {
-        val viewModel = viewModel()
+        val viewModel = viewModel(encoder = quickly())
         var shown: ByteArray? = null
         val watcher =
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
@@ -361,7 +365,7 @@ class ImageComposeViewModelTest {
                 }
             }
 
-        viewModel.setPhoto(gradient())
+        viewModel.setPhoto(tiles())
         advanceUntilIdle()
         watcher.cancel()
 
@@ -370,13 +374,24 @@ class ImageComposeViewModelTest {
         assertContentEquals(shown, sent.single())
     }
 
-    private fun gradient() = ArgbPhoto(
+    // A gradient in flat tiles, which the encoder searches much faster than a smooth one.
+    private fun tiles() = ArgbPhoto(
         PHOTO_SIDE,
         PHOTO_SIDE,
         IntArray(PHOTO_SIDE * PHOTO_SIDE) {
-            BLACK or (it % PHOTO_SIDE * PHOTO_STEP shl 16) or (it / PHOTO_SIDE * PHOTO_STEP shl 8) or 0x80
+            val red = it % PHOTO_SIDE / TILE * TILE * PHOTO_STEP
+            val green = it / PHOTO_SIDE / TILE * TILE * PHOTO_STEP
+            BLACK or (red shl 16) or (green shl 8) or 0x80
         },
     )
+
+    /** For tests of the editor's state, where encoding a photo would only take time. */
+    private fun drawingOnly() = SketchEncoder { _, options -> Im4Encoder.start(small, options) }
+
+    /** A tight budget and one look, which the encoder gets through in a fraction of the time. */
+    private fun quickly() = SketchEncoder { sketch, _ ->
+        Im4Encoder.start(sketch, Im4EncodeOptionsBuilder(QUICK_BYTES).apply { look(Im4Look.Photo) }.build())
+    }
 
     private fun recordingBudget() = SketchEncoder { sketch: Im4Sketch, options: Im4EncodeOptions ->
         offered += options.maxBytes

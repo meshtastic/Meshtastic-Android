@@ -18,10 +18,14 @@
 package org.meshtastic.feature.messaging.image
 
 import androidx.compose.ui.geometry.Offset
+import org.meshtastic.kim4.Im4Photo
 import kotlin.concurrent.Volatile
 
 /** A photo as unpremultiplied `0xAARRGGBB` pixels, row by row. */
 internal class ArgbPhoto(val width: Int, val height: Int, val argb: IntArray) {
+    /** The copy a sketch holds, made once however often the sketch is built. */
+    val forSketch: Im4Photo by lazy { Im4Photo(argb, width, height) }
+
     /** The photo turned 90 degrees clockwise. */
     fun rotated(): ArgbPhoto {
         val turned = IntArray(argb.size) { index -> argb[(height - 1 - index % height) * width + index / height] }

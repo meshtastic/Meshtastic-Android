@@ -157,7 +157,7 @@ internal data class ImageSnapshot(
 
     fun toSketch(): Im4Sketch = im4Sketch(shape.width, shape.height) {
         turnedPhoto()?.let {
-            photo(it.argb, it.width, it.height)
+            photo(it.forSketch)
             val crop = transform.crop(it, shape.aspect)
             photoCrop(crop.left, crop.top, crop.left + crop.width, crop.top + crop.height)
             photoAdjust(adjust.brightness, adjust.contrast, adjust.saturation)
