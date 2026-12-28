@@ -27,7 +27,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -134,18 +134,21 @@ internal fun PhotoPanel(
 /** Pictures of what else fits, each as it would arrive. */
 @Composable
 private fun Alternatives(choices: List<Im4Encoding>, marked: Im4Encoding?, onAction: (ImageAction) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    // The four bands share the width rather than scroll, so the marked one is always in sight.
+    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         choices.forEach { choice ->
-            Thumbnail(choice, selected = choice === marked) { onAction(ImageAction.Choose(choice)) }
+            Thumbnail(
+                encoding = choice,
+                selected = choice === marked,
+                onClick = { onAction(ImageAction.Choose(choice)) },
+                modifier = Modifier.weight(1f, fill = false).widthIn(max = THUMBNAIL + 40.dp),
+            )
         }
     }
 }
 
 @Composable
-private fun Thumbnail(encoding: Im4Encoding, selected: Boolean, onClick: () -> Unit) {
+private fun Thumbnail(encoding: Im4Encoding, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val document = encoding.document
     val label =
         stringResource(
@@ -161,7 +164,7 @@ private fun Thumbnail(encoding: Im4Encoding, selected: Boolean, onClick: () -> U
             Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant)
         }
     Column(
-        Modifier.width(THUMBNAIL + 40.dp).selectable(selected, role = Role.RadioButton, onClick = onClick),
+        modifier.selectable(selected, role = Role.RadioButton, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(border.padding(3.dp).size(THUMBNAIL), contentAlignment = Alignment.Center) {
