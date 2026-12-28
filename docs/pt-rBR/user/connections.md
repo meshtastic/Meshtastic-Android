@@ -199,6 +199,8 @@ While transparent mode is on, the message composer is replaced by a line saying 
 
 You can also change the setting on **Settings → LoRa**, on the **Advanced** card, for the node you are connected to. Turning it off there is confirmed the same way: the notice reads the setting back and reports the result. Turning it on is confirmed too: the save finishes once the node reports transparent mode on. Firmware that does not support transparent mode ignores the setting, and the save then says so.
 
+Replacing your channels from a link or QR code, or importing a configuration file, leaves transparent mode as it is on the node.
+
 ## Live Update
 
 On Android 16 and newer, the **Connect** tab has a **Live Update** row while you are connected. It puts one thing you choose in the status bar and in the Meshtastic notification in the notification shade; nothing changes inside the app:

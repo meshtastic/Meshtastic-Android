@@ -2,7 +2,7 @@
 title: Asetukset — Moduulit ja ylläpito
 parent: Käyttöopas
 nav_order: 8
-last_updated: 2026-12-18
+last_updated: 2026-12-27
 description: Määritä valinnaiset ominaisuusmoduulit (MQTT, telemetria, valmiit viestit, TAK ja muut) sekä suorita laitteen ylläpitotoimia.
 aliases:
   - moduulit
@@ -287,7 +287,7 @@ Each button shows the result under the node: acknowledged, or no confirmation.
 
 ### Device Actions
 
-**Settings → Administration** holds one-shot actions, each behind a confirmation dialog:
+**Settings → Administration** holds one-shot actions, each behind a confirmation dialog that names the node it will reach:
 
 | Toiminto                   | Mitä se tekee                                                                                                                                                                                                                                                                                                           |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -313,7 +313,8 @@ app, not the node's settings.
 
 - **Back up app data** saves that data to a file named after the node and the date.
 - **Restore app data** replaces the app's messages and nodes for that node with a backup, after a
-  confirmation. It accepts only an undamaged backup made by an app with the same database version.
+  confirmation. It accepts an undamaged backup from this version of the app or an older one, but not
+  from a version with a newer database.
   The restore takes effect after you restart the app and reconnect to that node.
 
 Both disconnect the node first, after asking, and act on the data of the node that was connected.
@@ -362,7 +363,7 @@ appears only when your own node is selected. It holds, in order:
   is dark in Full Space whatever **Theme** is set to.
 - **Show full message timestamps**.
 - **Device DB cache limit**, which sets how many radios' databases stay on this device. Past the limit, the least recently used radio's database is deleted, messages included.
-- **Export rangetest packets**, **Export all packets** and **Export node database**.
+- **Export rangetest packets**, **Export all packets** and **Export node database**. The two packet files end with the columns **link**, **connected** and **replay**: how the radio was connected, when that connection started, and whether the radio heard the packet before the app connected. They are empty on rows logged by a version before 2.8.7.
 - **Node Layout** — how much detail each row of the node list shows.
 - **Wi-Fi Provisioning for mPWRD-OS** — see [Connections](connections).
 - **Message Filter** — hides incoming messages that contain words you list. With no words

@@ -2,7 +2,7 @@
 title: 設定：モジュールと管理
 parent: User Guide
 nav_order: 8
-last_updated: 2026-12-18
+last_updated: 2026-12-27
 description: オプションの機能モジュール（MQTT、テレメトリ、定型メッセージ、TAK など）を設定し、デバイスの管理を行います。
 aliases:
   - modules
@@ -272,7 +272,7 @@ ATAK および WinTAK と相互運用するための、Team Awareness Kit 連携
 
 ### デバイスの操作
 
-「**設定 → 管理**」には、1 回ごとに実行する操作がまとまっており、それぞれ確認のダイアログが表示されます：
+**Settings → Administration** holds one-shot actions, each behind a confirmation dialog that names the node it will reach:
 
 | 操作          | 内容                                                                                                                                                                                    |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -292,7 +292,9 @@ ATAK および WinTAK と相互運用するための、Team Awareness Kit 連携
 同じセクションでは、ノードに関するアプリ自体のデータもバックアップできます。アプリに保存されたメッセージとノードで、ノードの設定ではありません。
 
 - 「**アプリのデータをバックアップ**」は、そのデータをノード名と日付の付いたファイルに保存します。
-- 「**アプリのデータを復元**」は、確認のうえ、そのノードについてのアプリのメッセージとノードをバックアップで置き換えます。受け付けるのは、同じデータベースのバージョンのアプリで作成された、破損していないバックアップだけです。復元は、アプリを再起動してそのノードに再接続した後に反映されます。
+- 「**アプリのデータを復元**」は、確認のうえ、そのノードについてのアプリのメッセージとノードをバックアップで置き換えます。 It accepts an undamaged backup from this version of the app or an older one, but not
+  from a version with a newer database.
+  復元は、アプリを再起動してそのノードに再接続した後に反映されます。
 
 どちらも、確認のうえで先にノードを切断し、接続していたノードのデータを対象にします。ノードが接続されていない場合は、最後に接続したノードが対象になります。アプリがいずれかのノードのデータを保存するまでは、どちらも無効のままで、「_先に無線機に接続してください。まだバックアップや復元するアプリのデータがありません。_」という行が表示されます。
 
@@ -325,7 +327,7 @@ ATAK および WinTAK と相互運用するための、Team Awareness Kit 連携
   is dark in Full Space whatever **Theme** is set to.
 - 「**メッセージの日時を常に表示**」。
 - **Device DB cache limit**, which sets how many radios' databases stay on this device. Past the limit, the least recently used radio's database is deleted, messages included.
-- 「**レンジテストのパケットをエクスポート**」「**すべてのパケットをエクスポート**」「**ノードデータベースをエクスポート**」。
+- 「**レンジテストのパケットをエクスポート**」「**すべてのパケットをエクスポート**」「**ノードデータベースをエクスポート**」。 The two packet files end with the columns **link**, **connected** and **replay**: how the radio was connected, when that connection started, and whether the radio heard the packet before the app connected. They are empty on rows logged by a version before 2.8.7.
 - 「**ノードレイアウト**」：ノードリストの各行に表示する情報の量。
 - 「**mPWRD-OS の Wi-Fi プロビジョニング**」：[接続](connections)を参照してください。
 - 「**メッセージフィルター**」：指定した言葉を含む受信メッセージを非表示にします。言葉を設定していなければ、何もしません。
