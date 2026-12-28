@@ -70,6 +70,13 @@ interface PacketRepository {
     /** Returns the count of unread messages in a conversation. */
     suspend fun getUnreadCount(contact: String): Int
 
+    /**
+     * Returns the count of unread messages in [contact] as the database whose token is [source] holds it. A null or
+     * superseded token reads nothing and returns null: a decision taken after an acknowledgment must come from the
+     * acknowledged database, never from whatever the replacement stores for the same contact.
+     */
+    suspend fun getUnreadCount(contact: String, source: DatabaseSource?): Int?
+
     /** Reactive flow of the unread message count in a conversation. */
     fun getUnreadCountFlow(contact: String): Flow<Int>
 
@@ -95,8 +102,9 @@ interface PacketRepository {
      * Admits the automatic read acknowledgment for [contact] as one write against the database whose token is [source]:
      * the watermark guard is read from that database's own contact settings, and the unread clear and the last-read
      * marker land together or not at all, so a database switch mid-flight can never mark unseen rows read or split the
-     * acknowledgment across two databases. Returns false without writing when [source] is null or superseded, and true
-     * when the acknowledgment was admitted (applied, or already covered by the watermark).
+     * acknowledgment across two databases. Returns true only when the acknowledgment advanced the watermark and both
+     * writes landed; a null or superseded token, or a timestamp the admitted watermark already covers, writes nothing
+     * and returns false.
      */
     suspend fun markConversationRead(
         contact: String,

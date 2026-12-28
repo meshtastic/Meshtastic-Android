@@ -69,6 +69,8 @@ internal class ScriptedPacketRepository : PacketRepository {
 
     override suspend fun getUnreadCount(contact: String): Int = error("not used")
 
+    override suspend fun getUnreadCount(contact: String, source: DatabaseSource?): Int? = error("not used")
+
     override fun getUnreadCountFlow(contact: String): Flow<Int> = error("not used")
 
     override fun getFirstUnreadMessageAnchor(contact: String): Flow<UnreadAnchor> = error("not used")

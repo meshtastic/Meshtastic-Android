@@ -585,7 +585,9 @@ class MessageViewModel(
             if (!admitted) {
                 return@safeLaunch
             }
-            val unreadCount = packetRepository.getUnreadCount(contact)
+            // The count decision belongs to the acknowledged database: a count read from whatever is current could
+            // let a superseded acknowledgment cancel the replacement database's notification for the same contact.
+            val unreadCount = packetRepository.getUnreadCount(contact, source) ?: return@safeLaunch
             // The count is read before this suspends, so it can be stale by the time the cancel lands. Re-checking
             // that the conversation is still on screen closes the window: while it is, an arriving message posts no
             // notification at all (ActiveConversationTracker suppresses it), so there is nothing this can erase. Once

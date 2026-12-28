@@ -405,6 +405,37 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
     }
 
     @Test
+    fun `the unread count is gated by the acknowledged database token`() = runTest(testDispatcher) {
+        val contact = "0^all"
+        val dbA = dbProvider.currentDb.value
+        val dbB = getInMemoryDatabaseBuilder().build()
+        try {
+            repository.savePacket(0, contact, textPacket(id = 1, text = "unread A one"), 1L, read = false)
+            repository.savePacket(0, contact, textPacket(id = 2, text = "unread A two"), 2L, read = false)
+            assertEquals(2, repository.getUnreadCount(contact, dbA.source), "A's token reads A's unread rows")
+            assertNull(repository.getUnreadCount(contact, dbB.source), "B's token reads nothing while A is current")
+            assertNull(repository.getUnreadCount(contact, null), "a null token reads nothing on A")
+            assertEquals(2, dbA.packetDao().getUnreadCount(contact), "the gated reads leave A's rows unchanged")
+
+            dbProvider.switchTo(dbB)
+            repository.savePacket(0, contact, textPacket(id = 3, text = "unread B one"), 3L, read = false)
+            repository.savePacket(0, contact, textPacket(id = 4, text = "unread B two"), 4L, read = false)
+            repository.savePacket(0, contact, textPacket(id = 5, text = "unread B three"), 5L, read = false)
+
+            assertNull(
+                repository.getUnreadCount(contact, dbA.source),
+                "A's superseded token reads nothing from the replacement database",
+            )
+            assertNull(repository.getUnreadCount(contact, null), "a null token reads nothing on B")
+            assertEquals(3, repository.getUnreadCount(contact, dbB.source), "B's token reads B's unread rows")
+            assertEquals(2, dbA.packetDao().getUnreadCount(contact), "A's unread rows are unchanged")
+            assertEquals(3, dbB.packetDao().getUnreadCount(contact), "B's unread rows are unchanged")
+        } finally {
+            closeAll(dbProvider, dbA, dbB)
+        }
+    }
+
+    @Test
     fun `a read acknowledgment scoped to a stale token is refused and marks nothing read`() = runTest(testDispatcher) {
         val contact = "0^all"
         val dbA = dbProvider.currentDb.value
@@ -549,14 +580,14 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
             repository.savePacket(0, contact, textPacket(id = 2, text = "older unread"), 500L, read = false)
             db.packetDao().updateLastReadMessage(contact, messageUuid = 1L, lastReadTimestamp = 2_000L)
 
-            assertTrue(
+            assertFalse(
                 repository.markConversationRead(
                     contact,
                     messageUuid = 1L,
                     lastReadTimestamp = 1_000L,
                     source = db.source,
                 ),
-                "the watermark guard comes from the admitted database's own settings",
+                "true is reserved for an advancing acknowledgment; the covered timestamp applies nothing",
             )
             assertFalse(
                 db.packetDao().getPacketByUuid(2L)?.read ?: false,

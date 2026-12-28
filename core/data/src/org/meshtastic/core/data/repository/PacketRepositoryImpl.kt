@@ -116,6 +116,10 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
         it.packetDao().getUnreadCount(contact)
     }
 
+    override suspend fun getUnreadCount(contact: String, source: DatabaseSource?): Int? = dbManager.withReadDb {
+        if (it.source == source) it.packetDao().getUnreadCount(contact) else null
+    }
+
     override fun getUnreadCountFlow(contact: String): Flow<Int> =
         dbManager.observeCurrentDb("PacketRepository.getUnreadCountFlow") { db ->
             db.packetDao().getUnreadCountFlow(contact)
@@ -163,22 +167,27 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
         lastReadTimestamp: Long,
         source: DatabaseSource?,
     ): Boolean {
-        var admitted = false
+        var applied = false
         withContext(dispatchers.io + NonCancellable) {
             dbManager.withDb { database ->
                 if (database.source == source) {
-                    admitted = true
                     // The watermark guard reads the admitted database's own settings, not a flow snapshot that may
-                    // belong to either side of a switch, and both writes land inside this one admission.
-                    val watermark =
-                        database.packetDao().getContactSettings(contact)?.lastReadMessageTimestamp ?: Long.MIN_VALUE
-                    if (lastReadTimestamp <= watermark) return@withDb
-                    database.packetDao().clearUnreadCount(contact, lastReadTimestamp)
-                    database.packetDao().updateLastReadMessage(contact, messageUuid, lastReadTimestamp)
+                    // belong to either side of a switch, and both writes land inside this one admission. True is
+                    // reserved for an acknowledgment that advanced the watermark: an equal or older timestamp must
+                    // neither re-apply the writes nor let the caller cancel a notification on their behalf.
+                    // The advance and the unread clear are one transaction on the admitted handle: a covered or
+                    // stale acknowledgment clears nothing and claims nothing, and a cancellation or crash rolls
+                    // both writes back together, so a retry re-admits from the untouched watermark instead of
+                    // finding it advanced over unread rows. A missing contact-settings row is created first, so
+                    // the first acknowledgment advances from the floor exactly as before.
+                    if (!database.packetDao().admitReadAcknowledgment(contact, messageUuid, lastReadTimestamp)) {
+                        return@withDb
+                    }
+                    applied = true
                 }
             }
         }
-        return admitted
+        return applied
     }
 
     override suspend fun getQueuedPackets(): List<PersistedPacket> = dbManager.withReadDb { db ->

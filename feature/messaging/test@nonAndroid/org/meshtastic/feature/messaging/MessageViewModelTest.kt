@@ -67,6 +67,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -774,15 +775,54 @@ class MessageViewModelTest {
         val superseded = packetRepository.currentMessageSource.first()
         packetRepository.publishMessageSource(DatabaseSource())
 
-        viewModel.clearUnreadCount(contact, 1L, 1000L, superseded)
+        // Joining the operation waits out every step it runs on real IO, so the assertions below hold without a
+        // retry: the acknowledgment record alone is not a completion barrier for the decisions taken after it.
+        viewModel.clearUnreadCount(contact, 1L, 1000L, superseded).join()
 
-        advanceUntilIdle()
-
-        eventually {
-            assertTrue(packetRepository.clearUnreadCountCalls.isEmpty())
-            assertTrue(packetRepository.lastReadUpdates.isEmpty())
-        }
+        assertEquals(1, packetRepository.readAcknowledgments.size)
+        assertFalse(packetRepository.readAcknowledgments[0].applied)
+        assertTrue(packetRepository.clearUnreadCountCalls.isEmpty())
+        assertTrue(packetRepository.lastReadUpdates.isEmpty())
         assertEquals(emptyList(), meshNotificationManager.cancelledMessages)
+    }
+
+    @Test
+    fun anAcknowledgedReadCancelsOnlyTheAcknowledgedDatabaseSNotification() = runTest {
+        val contact = "0!12345678"
+        activeConversationTracker.setActive(contact)
+        val sourceA = packetRepository.currentMessageSource.first()
+        val sourceB = DatabaseSource()
+
+        // A scripted barrier moves the active database into the window between the admitted acknowledgment and the
+        // unread-count decision: the replacement database has zero unread and the contact is on screen, so a count
+        // read from it after the ack would cancel B's notification on A's behalf.
+        packetRepository.onReadAcknowledgmentAdmitted = { packetRepository.publishMessageSource(sourceB) }
+
+        viewModel.clearUnreadCount(contact, 1L, 1000L, sourceA).join()
+
+        assertTrue(packetRepository.readAcknowledgments.single().applied)
+        assertTrue(packetRepository.lastReadUpdates.isNotEmpty())
+        assertEquals(emptyList(), meshNotificationManager.cancelledMessages)
+    }
+
+    @Test
+    fun testClearUnreadCountUnderCoveredTimestampCancelsNoNotificationButANewerOneStillCan() = runTest {
+        // The on-screen contact carries zero unread and a watermark at 2000: equal and older acknowledgments apply
+        // nothing and must not cancel on their behalf, while a newer one still advances and still cancels.
+        val contact = "0!12345678"
+        activeConversationTracker.setActive(contact)
+        packetRepository.seedPacket(PersistedPacketId(1, 1L), contact, textPacket(), read = true)
+        packetRepository.updateLastReadMessage(contact, 1L, 2000L)
+
+        viewModel.clearUnreadCount(contact, 1L, 1000L, packetRepository.currentMessageSource.first()).join()
+        viewModel.clearUnreadCount(contact, 1L, 2000L, packetRepository.currentMessageSource.first()).join()
+
+        assertTrue(packetRepository.readAcknowledgments.none { it.applied })
+        assertEquals(emptyList(), meshNotificationManager.cancelledMessages)
+
+        viewModel.clearUnreadCount(contact, 1L, 3000L, packetRepository.currentMessageSource.first()).join()
+        assertTrue(packetRepository.readAcknowledgments.last().applied)
+        assertEquals(listOf(contact), meshNotificationManager.cancelledMessages)
     }
 
     @Test
@@ -792,12 +832,10 @@ class MessageViewModelTest {
         val contact = "0!12345678"
         activeConversationTracker.clearActive(contact)
 
-        viewModel.clearUnreadCount(contact, 1L, 1000L, packetRepository.currentMessageSource.first())
-
-        advanceUntilIdle()
-        // A negative assertion cannot be retried into correctness — retrying would pass on the first attempt and
-        // miss a cancel that lands a moment later. Wait for the IO work to have had its chance, then assert.
-        eventually { assertTrue(Triple(contact, 1L, 1000L) in packetRepository.lastReadUpdates) }
+        viewModel.clearUnreadCount(contact, 1L, 1000L, packetRepository.currentMessageSource.first()).join()
+        // A negative assertion cannot be retried into correctness — the joined operation is the completion barrier,
+        // so the cancel decision has already been taken when the assertion runs.
+        assertTrue(Triple(contact, 1L, 1000L) in packetRepository.lastReadUpdates)
         assertEquals(emptyList(), meshNotificationManager.cancelledMessages)
     }
 

@@ -928,6 +928,23 @@ interface PacketDao {
     }
 
     /**
+     * Admits one read acknowledgment for [contact] as a single transaction: the contact-settings row is created when
+     * absent, the last-read marker advances only over a strictly older watermark, and the unread rows clear only when
+     * that advance landed. A covered timestamp therefore clears nothing, a racing newer writer reports no advance of
+     * its own, and a cancellation or crash can never strand unread rows under an advanced watermark - a retry finds the
+     * watermark untouched and applies both writes again.
+     *
+     * Returns whether the acknowledgment advanced the watermark.
+     */
+    @Transaction
+    suspend fun admitReadAcknowledgment(contact: String, messageUuid: Long, lastReadTimestamp: Long): Boolean {
+        insertContactSettingsIgnore(listOf(ContactSettings(contact_key = contact)))
+        val advanced = updateLastReadMessageIfNewer(contact, messageUuid, lastReadTimestamp) > 0
+        if (advanced) clearUnreadCount(contact, lastReadTimestamp)
+        return advanced
+    }
+
+    /**
      * Conditional UPDATE that only writes newer timestamps. Callers must ensure the contact-settings row exists (e.g.
      * via [insertContactSettingsIgnore]) before calling this inside the same transaction.
      *

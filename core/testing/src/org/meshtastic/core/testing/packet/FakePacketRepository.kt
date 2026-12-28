@@ -18,13 +18,14 @@ package org.meshtastic.core.testing.packet
 
 import androidx.paging.PagingData
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.database.dao.shouldApplyOutgoingQueueStatus
 import org.meshtastic.core.model.ContactKey
@@ -192,6 +193,7 @@ class FakePacketRepository :
             deleteLog.value = emptyList()
             clearUnreadLog.value = emptyList()
             markedUnreadContacts.clear()
+            readAcknowledgmentLog.value = emptyList()
             reactions.value = emptyList()
             filteredBySenderUpdates.clear()
             insertedReactions.clear()
@@ -346,6 +348,11 @@ class FakePacketRepository :
 
     override suspend fun getUnreadCount(contact: String): Int = unreadRows(contact).size
 
+    override suspend fun getUnreadCount(contact: String, source: DatabaseSource?): Int? {
+        if (source != messageSourceState.value) return null
+        return unreadRows(contact).size
+    }
+
     override fun getUnreadCountFlow(contact: String): Flow<Int> = rows.map { unreadRows(contact).size }
 
     override fun getFirstUnreadMessageAnchor(contact: String): Flow<UnreadAnchor> =
@@ -383,23 +390,6 @@ class FakePacketRepository :
                 it.copy(lastReadMessageUuid = messageUuid, lastReadMessageTimestamp = lastReadTimestamp)
             }
         }
-    }
-
-    override suspend fun markConversationRead(
-        contact: String,
-        messageUuid: Long,
-        lastReadTimestamp: Long,
-        source: DatabaseSource?,
-    ): Boolean {
-        // Like the real repository: one admission for both writes, the watermark guard read from the admitted
-        // database's own settings, and a null or superseded token writes nothing.
-        if (source != messageSourceState.value) return false
-        val watermark = settings.value[contact]?.lastReadMessageTimestamp ?: Long.MIN_VALUE
-        if (lastReadTimestamp > watermark) {
-            clearUnreadCount(contact, lastReadTimestamp)
-            updateLastReadMessage(contact, messageUuid, lastReadTimestamp)
-        }
-        return true
     }
 
     override suspend fun getQueuedPackets(): List<PersistedPacket> =
@@ -628,11 +618,54 @@ class FakePacketRepository :
         rows.update { list -> list.map { if (it.id.uuid == uuid) it.copy(showTranslated = showTranslated) else it } }
     }
 
+    /** Every [markConversationRead] call with the response it returned, in arrival order. */
+    val readAcknowledgments: List<ReadAcknowledgment>
+        get() = readAcknowledgmentLog.value
+
+    private val readAcknowledgmentLog = mutableStateFlow(emptyList<ReadAcknowledgment>())
+    private val readAckMutex = Mutex()
+
+    /**
+     * A scripted barrier that runs inside an admitted [markConversationRead] just before it returns, so a test can move
+     * the active database into the suspension window between the acknowledgment and the decisions taken after it —
+     * deterministically, with no timing.
+     */
+    var onReadAcknowledgmentAdmitted: (suspend () -> Unit)? = null
+
+    override suspend fun markConversationRead(
+        contact: String,
+        messageUuid: Long,
+        lastReadTimestamp: Long,
+        source: DatabaseSource?,
+    ): Boolean = readAckMutex.withLock {
+        val admitted = markConversationReadInternal(contact, messageUuid, lastReadTimestamp, source)
+        val record = ReadAcknowledgment(contact, messageUuid, lastReadTimestamp, source, admitted)
+        readAcknowledgmentLog.update { it + record }
+        admitted
+    }
+
+    private suspend fun markConversationReadInternal(
+        contact: String,
+        messageUuid: Long,
+        lastReadTimestamp: Long,
+        source: DatabaseSource?,
+    ): Boolean {
+        // Like the real repository: true is reserved for an acknowledgment that advanced the watermark.
+        val advancing =
+            source == messageSourceState.value &&
+                lastReadTimestamp > (settings.value[contact]?.lastReadMessageTimestamp ?: Long.MIN_VALUE)
+        if (!advancing) return false
+        clearUnreadCount(contact, lastReadTimestamp)
+        updateLastReadMessage(contact, messageUuid, lastReadTimestamp)
+        onReadAcknowledgmentAdmitted?.invoke()
+        return true
+    }
+
     /**
      * The token standing in for the active database. Like the real repository, [deleteMessages] admits only this one; a
      * null or superseded token deletes nothing.
      */
-    private val messageSourceState = MutableStateFlow(DatabaseSource())
+    private val messageSourceState = mutableStateFlow(DatabaseSource())
 
     override val currentMessageSource: Flow<DatabaseSource> = messageSourceState
 
@@ -646,7 +679,7 @@ class FakePacketRepository :
      * real repository's re-resolved flow; a test pins it to hold an anchor that still carries a superseded database's
      * tag after the published token has moved.
      */
-    private val pinnedAnchorSource = MutableStateFlow<DatabaseSource?>(null)
+    private val pinnedAnchorSource = mutableStateFlow<DatabaseSource?>(null)
 
     /** Pins or releases the unread anchor's token, simulating an emission that lags a database switch. */
     fun pinUnreadAnchorSource(source: DatabaseSource?) {
@@ -882,6 +915,15 @@ class FakePacketRepository :
         const val TEXT_PORT = 1
     }
 }
+
+/** One recorded [PacketRepository.markConversationRead] call and whether it was applied. */
+data class ReadAcknowledgment(
+    val contact: String,
+    val messageUuid: Long,
+    val lastReadTimestamp: Long,
+    val source: DatabaseSource?,
+    val applied: Boolean,
+)
 
 /** One recorded [PacketRepository.deleteMessages] call. */
 data class DeleteMessagesCall(val uuidList: List<Long>, val source: DatabaseSource?)

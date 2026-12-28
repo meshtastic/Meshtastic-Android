@@ -43,6 +43,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -198,6 +199,113 @@ class PacketDaoAtomicTransactionTest {
         assertFails { packetDao.updateLastReadMessage(contact, messageUuid = 42L, lastReadTimestamp = 1000L) }
 
         assertNull(packetDao.getContactSettings(contact), "the preceding insert must roll back with the failed update")
+    }
+
+    @Test
+    fun admitReadAcknowledgmentRollsBackWatermarkAndUnreadRowsWhenClearFails() = runTest {
+        seedMyNodeInfo()
+        val contact = "ack-rollback"
+        packetDao.insertContactSettingsIgnore(
+            listOf(ContactSettings(contact_key = contact, lastReadMessageUuid = 7L, lastReadMessageTimestamp = 100L)),
+        )
+        packetDao.insert(textPacket(contact, "unread in window", time = 500L, packetId = 1).copy(read = false))
+        packetDao.insert(textPacket(contact, "unread after marker", time = 1500L, packetId = 2).copy(read = false))
+        database.useWriterConnection {
+            it.executeSQL(
+                """
+                CREATE TRIGGER fail_unread_clear
+                BEFORE UPDATE ON packet
+                WHEN OLD.contact_key = '$contact' AND OLD.read = 0
+                BEGIN
+                    SELECT RAISE(ABORT, 'forced unread clear failure');
+                END
+                """
+                    .trimIndent(),
+            )
+        }
+
+        // The watermark update advances first in the transaction, then the unread clear aborts: both writes must
+        // roll back together so the watermark cannot stay advanced over unread rows.
+        assertFails { packetDao.admitReadAcknowledgment(contact, messageUuid = 8L, lastReadTimestamp = 1000L) }
+
+        val rolledBack = assertNotNull(packetDao.getContactSettings(contact))
+        assertEquals(7L, rolledBack.lastReadMessageUuid, "the watermark uuid must roll back")
+        assertEquals(100L, rolledBack.lastReadMessageTimestamp, "the watermark timestamp must roll back")
+        assertFalse(packetDao.findPacketsWithId(1).single().read, "unread rows must stay unread after rollback")
+        assertFalse(packetDao.findPacketsWithId(2).single().read, "later unread rows must also stay unread")
+
+        database.useWriterConnection { it.executeSQL("DROP TRIGGER fail_unread_clear") }
+        assertTrue(
+            packetDao.admitReadAcknowledgment(contact, messageUuid = 8L, lastReadTimestamp = 1000L),
+            "a retry after the failed clear advances from the untouched watermark",
+        )
+        val recovered = assertNotNull(packetDao.getContactSettings(contact))
+        assertEquals(8L, recovered.lastReadMessageUuid)
+        assertEquals(1000L, recovered.lastReadMessageTimestamp)
+        assertTrue(packetDao.findPacketsWithId(1).single().read, "the retry clears the unread row in its window")
+        assertFalse(packetDao.findPacketsWithId(2).single().read, "rows after the retry timestamp stay unread")
+    }
+
+    @Test
+    fun admitReadAcknowledgmentReturnsTrueOnAdvanceAndFalseOnCoveredTimestamp() = runTest {
+        seedMyNodeInfo()
+        val contact = "0${NodeAddress.ID_BROADCAST}"
+        packetDao.insert(textPacket(contact, "unread covered", time = 500L, packetId = 1).copy(read = false))
+        packetDao.insert(textPacket(contact, "after marker", time = 1500L, packetId = 2).copy(read = false))
+
+        assertTrue(
+            packetDao.admitReadAcknowledgment(contact, messageUuid = 10L, lastReadTimestamp = 1000L),
+            "an acknowledgment newer than the watermark advances it",
+        )
+        val settings = assertNotNull(packetDao.getContactSettings(contact))
+        assertEquals(10L, settings.lastReadMessageUuid)
+        assertEquals(1000L, settings.lastReadMessageTimestamp)
+        assertTrue(packetDao.findPacketsWithId(1).single().read, "rows at or before the watermark clear")
+        assertFalse(packetDao.findPacketsWithId(2).single().read, "rows after the watermark stay unread")
+
+        packetDao.insert(textPacket(contact, "covered unread", time = 600L, packetId = 3).copy(read = false))
+        assertFalse(
+            packetDao.admitReadAcknowledgment(contact, messageUuid = 11L, lastReadTimestamp = 1000L),
+            "a covered equal timestamp does not advance",
+        )
+        assertFalse(
+            packetDao.admitReadAcknowledgment(contact, messageUuid = 12L, lastReadTimestamp = 900L),
+            "a covered older timestamp does not advance",
+        )
+        assertEquals(10L, packetDao.getContactSettings(contact)?.lastReadMessageUuid)
+        assertEquals(1000L, packetDao.getContactSettings(contact)?.lastReadMessageTimestamp)
+        assertFalse(
+            packetDao.findPacketsWithId(3).single().read,
+            "a covered acknowledgment must not clear an unread row inside its timestamp window",
+        )
+    }
+
+    @Test
+    fun concurrentReadAcknowledgmentsAdvanceOnceAndClearUnreadRows() = runTest {
+        seedMyNodeInfo()
+        val contact = "concurrent-read-ack"
+        packetDao.insert(textPacket(contact, "unread", time = 500L, packetId = 1).copy(read = false))
+        val start = CompletableDeferred<Unit>()
+        val acknowledgments =
+            List(2) {
+                async(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
+                    start.await()
+                    packetDao.admitReadAcknowledgment(contact, messageUuid = 42L, lastReadTimestamp = 1000L)
+                }
+            }
+
+        start.complete(Unit)
+        val results = acknowledgments.awaitAll()
+
+        assertEquals(
+            1,
+            results.count { it },
+            "exactly one concurrent acknowledgment advances the watermark; the covered one applies nothing",
+        )
+        val settings = assertNotNull(packetDao.getContactSettings(contact))
+        assertEquals(42L, settings.lastReadMessageUuid)
+        assertEquals(1000L, settings.lastReadMessageTimestamp)
+        assertTrue(packetDao.findPacketsWithId(1).single().read, "the advancing acknowledgment clears unread rows")
     }
 
     @Test
