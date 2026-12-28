@@ -21,38 +21,23 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.key.Key
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.meshtastic.core.testing.platform.FakeFileService
 import org.meshtastic.kim4.Im4Align
 import org.meshtastic.kim4.Im4EncodeOptions
 import org.meshtastic.kim4.Im4EncodeOptionsBuilder
 import org.meshtastic.kim4.Im4EncodeSession
 import org.meshtastic.kim4.Im4Encoder
-import org.meshtastic.kim4.Im4Look
 import org.meshtastic.kim4.Im4Sketch
 import org.meshtastic.kim4.Im4Text
 import org.meshtastic.kim4.im4Sketch
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
 import kotlin.test.Test
-import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.seconds
 
 private const val DIRECT = "0!abcd1234"
 private const val CHANNEL = "0^all"
@@ -61,27 +46,9 @@ private const val BLACK = 0xFF000000.toInt()
 private const val RED = 0xFFDD2222.toInt()
 private const val DEBOUNCE_MARGIN = 200L
 private const val DRAG_EVENTS = 3
-private const val PHOTO_SIDE = 32
-private const val PHOTO_STEP = 8
-private const val TILE = 8
-private const val QUICK_BYTES = 100
 
-@OptIn(ExperimentalCoroutinesApi::class)
-class ImageComposeViewModelTest {
-    private val dispatcher = StandardTestDispatcher()
-    private val sent = mutableListOf<ByteArray>()
+class ImageComposeViewModelTest : ImageComposeViewModelFixture() {
     private val offered = mutableListOf<Int>()
-    private var sendFails = false
-
-    private val sender =
-        object : PacketMediaSender {
-            override val isAvailable = true
-
-            override suspend fun sendIm4(im4: ByteArray, contactKey: String, replyId: Int?) {
-                check(!sendFails) { "The radio refused" }
-                sent += im4
-            }
-        }
 
     // Sessions only come from the real encoder, so these sketches decide what a result is.
     private val small = im4Sketch(SKETCH_SIDE, SKETCH_SIDE) { dot(10f, 10f, BLACK, 10f) }
@@ -89,35 +56,6 @@ class ImageComposeViewModelTest {
         im4Sketch(SKETCH_SIDE, SKETCH_SIDE) {
             repeat(OVERFLOWING_TEXTS) { text("Checkpoint number $it", 0f, it.toFloat(), 24f, BLACK) }
         }
-
-    @BeforeTest
-    fun setUp() {
-        Dispatchers.setMain(dispatcher)
-    }
-
-    @AfterTest
-    fun tearDown() {
-        Dispatchers.resetMain()
-    }
-
-    private fun viewModel(
-        contactKey: String = DIRECT,
-        replyId: Int? = null,
-        encoder: SketchEncoder = SketchEncoder(Im4Encoder::start),
-    ) = ImageComposeViewModel(
-        contactKey = contactKey,
-        replyId = replyId,
-        fileService = FakeFileService(),
-        sender = sender,
-        encoder = encoder,
-        dispatcher = dispatcher,
-    )
-
-    private fun run(body: suspend TestScope.() -> Unit) = runTest(dispatcher, timeout = 30.seconds, testBody = body)
-
-    private fun dot(x: Float) = SketchItem.Stroke(listOf(Offset(x, x)), BLACK, WIDTH_MEDIUM, fill = false)
-
-    private fun ImageComposeViewModel.add(item: SketchItem) = onAction(ImageAction.Add(item))
 
     @Test
     fun undoRestoresThePhotoAndTheStrokes() = run {
@@ -230,60 +168,6 @@ class ImageComposeViewModelTest {
     }
 
     @Test
-    fun choosingAnAlternativeSurvivesAnEdit() = run {
-        val viewModel = viewModel()
-        viewModel.setPhoto(tiles())
-        advanceUntilIdle()
-        val winner = assertIs<EncodeState.Fits>(viewModel.state.value.encode).encoding
-        val other = viewModel.state.value.choices.first { it !== winner }
-        viewModel.onAction(ImageAction.Choose(other))
-
-        viewModel.add(dot(10f))
-        advanceUntilIdle()
-
-        val next = assertIs<EncodeState.Fits>(viewModel.state.value.encode)
-        assertEquals(colorBand(other.photoColors), colorBand(next.encoding.photoColors))
-        assertTrue(viewModel.state.value.choices.map { colorBand(it.photoColors) }.toSet().size > 1)
-        assertEquals(Im4Look.Automatic, viewModel.state.value.sketch.look)
-    }
-
-    @Test
-    fun theRowKeepsItsBandsInOrderWhileSearching() = run {
-        val viewModel = viewModel(encoder = quickly())
-        viewModel.setPhoto(tiles())
-        advanceUntilIdle()
-        val rows = mutableListOf<List<Int>>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            viewModel.state.collect { state -> rows += state.choices.map { it.photoColors } }
-        }
-
-        viewModel.add(dot(10f))
-        advanceUntilIdle()
-
-        val before = rows.first().map(::colorBand).toSet()
-        val after = rows.last().map(::colorBand).toSet()
-        rows.forEach { row ->
-            assertEquals(row.sorted(), row)
-            assertTrue(row.map(::colorBand).containsAll(before intersect after), "A band left the row: $rows")
-        }
-    }
-
-    @Test
-    fun replacingThePhotoKeepsThePickedBand() = run {
-        val viewModel = viewModel(encoder = quickly())
-        viewModel.setPhoto(tiles())
-        advanceUntilIdle()
-        val other = viewModel.state.value.choices.first { it !== viewModel.state.value.marked }
-        viewModel.onAction(ImageAction.Choose(other))
-
-        viewModel.setPhoto(tiles())
-
-        assertEquals(colorBand(other.photoColors), viewModel.state.value.sketch.band)
-        // Nothing here waits for the second photo's encode.
-        viewModel.onAction(ImageAction.RemovePhoto)
-    }
-
-    @Test
     fun anOvertakenSessionIsCanceled() = run {
         lateinit var viewModel: ImageComposeViewModel
         val sessions = mutableListOf<Im4EncodeSession>()
@@ -355,41 +239,6 @@ class ImageComposeViewModelTest {
         assertNull(gestureItem(state, listOf(Offset(10f, 10f), Offset(13f, 10f))))
         assertNotNull(gestureItem(state, listOf(Offset(10f, 10f), Offset(14f, 10f))))
     }
-
-    @Test
-    fun sendBeforeRefinedSendsWhatIsShown() = run {
-        val viewModel = viewModel(encoder = quickly())
-        var shown: ByteArray? = null
-        val watcher =
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-                viewModel.state.collect {
-                    val fits = it.encode as? EncodeState.Fits
-                    if (shown == null && fits != null && !fits.refined) {
-                        shown = fits.encoding.toByteArray()
-                        viewModel.send()
-                    }
-                }
-            }
-
-        viewModel.setPhoto(tiles())
-        advanceUntilIdle()
-        watcher.cancel()
-
-        val refined = assertIs<EncodeState.Fits>(viewModel.state.value.encode)
-        assertFalse(refined.encoding.toByteArray().contentEquals(shown), "Refining has to change the bytes")
-        assertContentEquals(shown, sent.single())
-    }
-
-    // A gradient in flat tiles, which the encoder searches much faster than a smooth one.
-    private fun tiles() = ArgbPhoto(
-        PHOTO_SIDE,
-        PHOTO_SIDE,
-        IntArray(PHOTO_SIDE * PHOTO_SIDE) {
-            val red = it % PHOTO_SIDE / TILE * TILE * PHOTO_STEP
-            val green = it / PHOTO_SIDE / TILE * TILE * PHOTO_STEP
-            BLACK or (red shl 16) or (green shl 8) or 0x80
-        },
-    )
 
     /** For tests of the editor's state, where encoding a photo would only take time. */
     private fun drawingOnly() = SketchEncoder { _, options -> Im4Encoder.start(small, options) }
@@ -596,11 +445,6 @@ class ImageComposeViewModelTest {
 
     private fun ImageComposeViewModel.type(text: String) =
         onAction(ImageAction.Type(checkNotNull(state.value.typing).draft.copy(text = text)))
-
-    /** A tight budget and one look, which the encoder gets through in a fraction of the time. */
-    private fun quickly() = SketchEncoder { sketch, _ ->
-        Im4Encoder.start(sketch, Im4EncodeOptionsBuilder(QUICK_BYTES).apply { look(Im4Look.Photo) }.build())
-    }
 
     private fun recordingBudget() = SketchEncoder { sketch: Im4Sketch, options: Im4EncodeOptions ->
         offered += options.maxBytes
