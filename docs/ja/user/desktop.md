@@ -21,10 +21,10 @@ aliases:
 ### Linux
 
 - [リリースページ](https://github.com/meshtastic/Meshtastic-Android/releases)から、`.deb`、`.rpm`、`.AppImage` のいずれかのパッケージをダウンロードします。それぞれ、x86_64 と arm64（aarch64）のビルドがあります。
-- `.deb` は、`fonts-noto-color-emoji` パッケージを推奨パッケージにしています。絵文字はシステムのフォントで描かれるため、Raspberry Pi OS のようなカラー絵文字のフォントがない最小構成のデスクトップでは、これをインストールしないと絵文字が四角で表示されます。 It also recommends `libnotify4`, which desktop notifications need. The `.rpm` and `.AppImage` carry no such recommendations.
-- AppImage には独自の更新情報が含まれているため、AppImageUpdate など zsync ベースの更新ツールで、最新の正式リリースにその場で更新できます。
+- `.deb` は、`fonts-noto-color-emoji` パッケージを推奨パッケージにしています。絵文字はシステムのフォントで描かれるため、Raspberry Pi OS のようなカラー絵文字のフォントがない最小構成のデスクトップでは、これをインストールしないと絵文字が四角で表示されます。デスクトップ通知に必要な `libnotify4` も推奨パッケージに含まれています。 `.rpm` と `.AppImage` には、こうした推奨パッケージの指定はありません。
+- AppImage には独自の更新情報が含まれているため、AppImageUpdate など zsync ベースの更新ツールで、ファイルをそのまま最新の正式リリースに更新できます。
 - または、Flathub からインストールします：`flatpak install flathub org.meshtastic.MeshtasticDesktop`
-- Or build from source using `./kotlin run -m desktopApp`
+- または、`./kotlin run -m desktopApp` でソースからビルドします
 
 ### macOS
 
@@ -68,7 +68,7 @@ aliases:
 | ノードリスト                          | ✓       | ✓      | 完全対応                                                                                                                             |
 | マップ                             | ✓       | ✓      | ベースマップとオーバーレイの選択、カスタムタイルソースを備えた、操作できる MapLibre のマップ。オフラインの地形（陰影起伏と等高線）はダウンロードできますが、オフラインのベースマップのパックとローカルの `.mbtiles` アーカイブは使えません |
 | マップのレイヤー（`.kml`／`.kmz`／GeoJSON） | ✓       | ✓      | Android と同じレイヤーの保存場所とシート。インポートしたファイルはデスクトップのマップに描かれます                                                                            |
-| サイトプランナー                        | ✓       | ✓      | Android と同じく、アプリ内でカバレッジの推定を計算し、レイヤーとしてマップに追加します                                                                                  |
+| サイトプランナー                        | ✓       | ✓      | Android と同じく、アプリ内で推定カバレッジを計算し、レイヤーとしてマップに追加します                                                                                   |
 | 設定                              | ✓       | ✓      | 完全対応                                                                                                                             |
 | Bluetooth（BLE）                  | ✓       | ✓      | デスクトップでは Kable 経由                                                                                                                |
 | ファームウェアの更新                      | ✓       | ✓      | アプリ内での USB、BLE、Wi-Fi（ESP32）の更新は、Android と同じように動作します。 USB の保守手順（nRF52／RP2040 の出荷時の状態への消去とブートローダーのアップグレード）は Android のみです           |
@@ -77,9 +77,9 @@ aliases:
 | AI アシスタント（Chirpy）               | ✓\*     | ✗      | Google 版の Android のみ                                                                                                             |
 | アプリ機能（システム AI）                  | ✓†      | ✗      | Google 版の Android のみ                                                                                                             |
 
-\*Chirpy AI には、対応ハードウェアを備えた Google 版ビルドで Android 14 以降が必要です。
+\*Chirpy AI には、Google 版ビルド、Android 14 以降、対応ハードウェアが必要です。
 
-†アプリ機能は、Google 版ビルドで、アプリの操作を Android のシステム AI に公開します。[アプリ機能](app-functions) を参照してください。
+†アプリ機能は、Google 版ビルドで、アプリの操作を Android のシステム AI に公開します。[アプリ機能](app-functions)を参照してください。
 
 ## UI の違い
 
@@ -97,35 +97,35 @@ aliases:
 | **⌘/Ctrl+2** | ノードタブに切り替え   |
 | **⌘/Ctrl+3** | マップタブに切り替え   |
 | **⌘/Ctrl+4** | 接続タブに切り替え    |
-| **⌘/Ctrl+/** | バージョン情報を開く   |
+| **⌘/Ctrl+/** | 概要を開く        |
 
 ### ウィンドウとシステムトレイ
 
-- **ウィンドウのサイズ変更**：レスポンシブなレイアウトがウィンドウの寸法に合わせて調整されます
+- **ウィンドウのサイズ変更**：ウィンドウの大きさに合わせてレイアウトが変わります
 - **システムトレイ**：ウィンドウを閉じると、バックグラウンドでメッシュを動かし続けるためにシステムトレイに最小化されます。ただし、トレイのアイコンをクリックしてウィンドウを戻せる場合に限ります。 Linux では、StatusNotifierItem のトレイがあるデスクトップ環境が必要です。そのようなトレイがない場合は、閉じるとアプリが終了します
-- **Tray menu** — right-click the tray icon for **Show Meshtastic** or **Quit**. While a node is connected, the menu also shows its name, unread messages and battery level
-- **Unread count** — on macOS, the Dock icon shows how many messages are unread
-- **More windows** — **Window → Open Map in New Window** opens the map in a window of its own, and **Open in panel** at the top of a conversation or a node's details does the same for that screen
-- **Pinned boards** — **Window → Pin board** pins **Telemetry**, **Node Tracker** or **Trace Route** as a small window that stays on top of other apps. Buttons along its top turn **Always on top** off, step the opacity down to 40%, and close it
-- **Remembered layout** — windows and boards that are open when you quit come back where they were at the next start
-- **Sleep** — the computer stays awake during a firmware update, and during a mesh discovery scan that is set to keep the device awake, for as long as the scan screen stays open
-- **マウス操作**：ホバー状態と標準的なデスクトップのナビゲーション
+- **トレイメニュー**：トレイのアイコンを右クリックすると、「**Meshtastic を表示**」と「**終了**」が表示されます。ノードに接続している間は、ノードの名前、未読メッセージの数、バッテリー残量も表示されます
+- **未読の数**：macOS では、Dock のアイコンに未読メッセージの数が表示されます
+- **複数のウィンドウ**：「**ウィンドウ → 新しいウィンドウでマップを開く**」で、マップを専用のウィンドウで開けます。会話やノードの詳細の上部にある「**パネルで開く**」を使うと、その画面も同じように開けます
+- **ボードのピン留め**：「**ウィンドウ → ボードをピン留め**」で、「**テレメトリ**」「**ノードトラッカー**」「**ルート追跡**」のいずれかを、ほかのアプリより手前に表示される小さなウィンドウとしてピン留めできます。上端のボタンで、「**常に手前に表示**」をオフにしたり、不透明度を 40% まで段階的に下げたり、ボードを閉じたりできます
+- **配置の記憶**：終了したときに開いていたウィンドウとボードは、次に起動したときに同じ場所に表示されます
+- **スリープ**：ファームウェアの更新中は、コンピューターがスリープしません。メッシュの探索も、デバイスをスリープさせない設定にしていれば、スキャン画面を開いている間はスリープしません
+- **マウス操作**：マウスを重ねたときの表示と、デスクトップの標準的な操作
 
 ### 通知の設定
 
 デスクトップアプリには、どの通知を表示するかを切り替えるアプリ内のトグルがあります。設定画面の「**アプリ通知**」セクションにあります：「**ダイレクトメッセージの通知**」「**新しいノードの通知**」「**バッテリー残量低下通知**」「**リアクションの通知**」「**ウェイポイントの通知**」。
 
-## 組み込みのドキュメントブラウザー
+## 組み込みのドキュメントブラウザ
 
-デスクトップアプリには組み込みのドキュメントブラウザーがあり、アプリを離れずにヘルプの内容をすぐに参照できます。
+デスクトップアプリには組み込みのドキュメントブラウザがあり、アプリを離れずにヘルプの内容をすぐに参照できます。
 
-![目次付きのドキュメントブラウザー](../../assets/screenshots/docs-browser_toc.png)
+![目次付きのドキュメントブラウザ](../../assets/screenshots/docs-browser_toc.png)
 
-ブラウザーでは、すべてのドキュメントのページタイトルとキーワードを検索できます：
+ブラウザでは、すべてのドキュメントのページタイトルとキーワードを検索できます：
 
-![ドキュメントブラウザーの検索](../../assets/screenshots/docs-browser_search.png)
+![ドキュメントブラウザの検索](../../assets/screenshots/docs-browser_search.png)
 
-個々のドキュメントページは、完全な書式で表示されます：
+各ドキュメントページは、書式もそのまま表示されます：
 
 ![ドキュメントページ](../../assets/screenshots/docs-browser_page.png)
 
@@ -139,7 +139,7 @@ cd Meshtastic-Android
 
 要件：
 
-- Nothing to install for the JDK: the `./kotlin` wrapper downloads the Kotlin Toolchain and provisions its own JDK
+- JDK のインストールは不要です。`./kotlin` のラッパーが Kotlin Toolchain をダウンロードし、専用の JDK を用意します
 - デスクトップのみのビルドに Android SDK は不要です
 
 ## 既知の制限
@@ -148,17 +148,17 @@ cd Meshtastic-Android
 - `.kml`／`.kmz`／GeoJSON のレイヤーのインポートは使えます。[マップとウェイポイント](map-and-waypoints#map-layers)を参照してください。カスタムのネットワークタイルソースも使えます。[マップとウェイポイント](map-and-waypoints#adding-your-own-tile-source)を参照してください
 - USB の保守手順（nRF52／RP2040 の出荷時の状態への消去とブートローダーのアップグレード）は Android のみで、デスクトップアプリにはありません。代わりに [Web Flasher](https://flasher.meshtastic.org) を使ってください
 - 一部の Android 固有の機能（ウィジェット、特定の通知チャンネル）は利用できません
-- Compose Desktop を実行する性能の低いハードウェアでは、パフォーマンスが異なることがあります。 JVM はヒープのサイズを自分で決め、上限はマシンの RAM の 4 分の 1 です。そのため、小さなボードではヒープも小さくなり、大きなメッシュでは動作が遅くなります
+- Compose Desktop を性能の低いハードウェアで動かすと、パフォーマンスにばらつきが出ることがあります。 JVM はヒープのサイズを自分で決め、上限はマシンの RAM の 4 分の 1 です。そのため、小さなボードではヒープも小さくなり、大きなメッシュでは動作が遅くなります
 - デスクトップでは BLE のボンディングに対応していません（ボンディングなしでペアリングは使えます）
 
-## If the app doesn't start
+## アプリが起動しない場合
 
-Each launch writes a new `startup.log` to the `.meshtastic` folder in your home folder (`%USERPROFILE%\.meshtastic` on Windows). It lists the app version, the operating system, and the startup steps the app reached. If an error stops the app, a message names the cause and the file.
+アプリは起動するたびに、ホームフォルダーの `.meshtastic` フォルダー（Windows では `%USERPROFILE%\.meshtastic`）に新しい `startup.log` を書き込みます。このファイルには、アプリのバージョン、オペレーティングシステム、起動処理がどこまで進んだかが記録されます。エラーでアプリが停止した場合は、原因とこのファイルの場所を示すメッセージが表示されます。
 
-Attach `startup.log` to your report on the [issue tracker](https://github.com/meshtastic/Meshtastic-Android/issues). Copy it before you start the app again, because the next launch replaces it.
+[issue トラッカー](https://github.com/meshtastic/Meshtastic-Android/issues)で報告するときに、`startup.log` を添付してください。次に起動すると上書きされるため、アプリを再び起動する前にコピーしておいてください。
 
 ## 関連トピック
 
-- [コネクション](connections)：接続方法の概要
+- [接続](connections)：接続方法の概要
 - [ファームウェア更新](firmware)：アプリ内での USB、BLE、Wi-Fi の更新は、すべて Android と同じように動作します
 - [マップとウェイポイント](map-and-waypoints)：ベースマップ、レイヤー、カスタムタイルソース、デスクトップのマップでできないこと

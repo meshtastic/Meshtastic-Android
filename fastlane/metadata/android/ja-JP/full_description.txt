@@ -1,10 +1,10 @@
-Meshtastic は、オープンソースのオフグリッド・メッシュ無線を Android デバイスで使うためのアプリです。このアプリは Meshtastic プロジェクトのメインクライアントであり、メッシュデバイスの管理や他のユーザーとの通信を可能にします。 It runs on phones, tablets, Android TV and Android XR headsets.
+Meshtastic は、オープンソースのオフグリッド・メッシュ無線を Android デバイスで使うためのアプリです。このアプリは Meshtastic プロジェクトのメインクライアントです。メッシュデバイスを管理し、他のユーザーと通信できます。スマートフォン、タブレット、Android TV、Android XR ヘッドセットで動作します。
 
 Meshtastic プロジェクトの詳細については、ぜひ公式ウェブサイトをご覧ください：<a href="https://www.meshtastic.org">meshtastic.org</a>。無線デバイスで動くファームウェアは別のオープンソースプロジェクトです。こちらをご覧ください：<a href="https://github.com/meshtastic/Meshtastic-device">https://github.com/meshtastic/Meshtastic-device</a>。
 
 <b>コミュニティとサポート</b>
 
-当プロジェクトは、現時点でベータ版です。皆様からのフィードバックをお待ちしております！ご質問・フィードバック・問題がある場合は、フレンドリーで活発なコミュニティにぜひご参加ください：
+このプロジェクトは現在ベータ版です。皆様からのフィードバックをお待ちしております！ご質問やご意見がある場合、問題が発生した場合は、親しみやすく活発なコミュニティにぜひご参加ください：
 
 • <b>ディスカッションフォーラム：</b> <a href="https://github.com/orgs/meshtastic/discussions">https://github.com/orgs/meshtastic/discussions</a>
 • <b>Discord：</b> <a href="https://discord.gg/meshtastic">https://discord.gg/meshtastic</a>
@@ -12,10 +12,10 @@ Meshtastic プロジェクトの詳細については、ぜひ公式ウェブサ
 
 <b>ドキュメント</b>
 
-このアプリと Meshtastic の機能と性能について詳しく知りたい場合は、ぜひ公式ドキュメントをご覧ください：
+このアプリと Meshtastic の機能やできることについて詳しくは、公式ドキュメントをご覧ください：
 <a href="https://meshtastic.org/docs/">ドキュメントを見る</a>
 
 <b>翻訳</b>
 
-Crowdin を使って、アプリを母国語に翻訳するお手伝いができます：
+Crowdin で、アプリをあなたの言語に翻訳する作業に参加できます：
 <a href="https://crowdin.meshtastic.org/android">https://crowdin.meshtastic.org/android</a>
