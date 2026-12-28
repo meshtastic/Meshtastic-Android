@@ -27,12 +27,12 @@ aliases:
 
 ## 貢献する方法
 
-1. **Crowdin プロジェクトにアクセスします。** [Meshtastic Android の Crowdin プロジェクト](https://crowdin.com/project/meshtastic-android) を開き、サインインするか、無料アカウントを作成します。
+1. **Crowdin プロジェクトにアクセスします。** [Meshtastic Android の Crowdin プロジェクト](https://crowdin.com/project/meshtastic-android)を開き、サインインするか、無料アカウントを作成します。
 2. **言語を選びます。** 既存の言語を選択するか、[GitHub の issue](https://github.com/meshtastic/Meshtastic-Android/issues/new) を作成して新しい言語をリクエストします。
 3. **文字列を翻訳します。** Crowdin では、左側に英語の原文、右側に自分の翻訳が表示されます。各文字列を翻訳して保存します。
-4. **コンテキストを確認します。** 多くの文字列には、スクリーンショットやコンテキストのコメントが含まれています。これらを確認して、テキストがアプリのどこに表示されるかを把握してください。定期的なジョブが Crowdin から翻訳を取り込んでプルリクエストを作成します。メンテナーがそれをマージし、新しいビルドが公開されると、翻訳が反映されます。
+4. **文脈を確認します。** 多くの文字列には、スクリーンショットや、文脈を説明するコメントが付いています。これらを確認して、テキストがアプリのどこに表示されるかを把握してください。定期的なジョブが Crowdin から翻訳を取り込んでプルリクエストを作成します。メンテナーがそれをマージし、新しいビルドが公開されると、翻訳が反映されます。
 
-> 💡 **ヒント：** 翻訳は短くしてください。 UI 文字列は、ボタン、チップ、狭い列に表示されることがよくあります。翻訳が英語の原文よりも大幅に長くなる場合は、意味が明確なままになる範囲で短縮することを検討してください。
+> 💡 **ヒント：** 翻訳は短くしてください。 UI 文字列は、ボタン、チップ、狭い列に表示されることがよくあります。翻訳が英語の原文よりも大幅に長くなる場合は、意味がはっきり伝わる範囲で短縮することを検討してください。
 
 ## 新しい言語を追加する
 
@@ -48,11 +48,11 @@ Android アプリは、ユーザーに表示されるすべての文字列に **
 
 ```text
 core/resources/composeResources/
-├── values/              ← English (default)
+├── values/              ← 英語（デフォルト）
 │   └── strings.xml
-├── values-de/           ← German
+├── values-de/           ← ドイツ語
 │   └── strings.xml
-├── values-fr/           ← French
+├── values-fr/           ← フランス語
 │   └── strings.xml
 └── ...
 ```
@@ -72,28 +72,28 @@ docs/
 └── ...
 ```
 
-アプリの文字列とドキュメントのページは同じロケール名を使うため、`values-de` と `docs/de` は同じ言語です。ほとんどは言語コードだけで、その言語のすべての地域に対応します。言語によっては、地域や文字体系を名前に含みます：`pt-rBR`（ポルトガル語、ブラジル）、`zh-rTW`（中国語、繁体字。`zh` だけの場合は簡体字）、ラテン文字のセルビア語の `b+sr+Latn`（`sr` だけの場合はキリル文字）。 Serbian Latin app strings are on hold for now; its doc pages are translated as usual. ノルウェー語（ブークモール）は `nb` です。
+アプリの文字列とドキュメントのページは同じロケール名を使うため、`values-de` と `docs/de` は同じ言語です。ほとんどは言語コードだけで、その言語のすべての地域に対応します。言語によっては、地域や文字体系を名前に含みます：`pt-rBR`（ポルトガル語、ブラジル）、`zh-rTW`（中国語、繁体字。`zh` だけの場合は簡体字）、ラテン文字のセルビア語の `b+sr+Latn`（`sr` だけの場合はキリル文字）。ラテン文字のセルビア語は、アプリの文字列の反映が現在保留中です。ドキュメントのページは通常どおり翻訳されています。ノルウェー語（ブークモール）は `nb` です。
 
-アプリの設定の「**言語設定**」で選ばない限り、アプリはスマートフォンの言語に従います。
+アプリの設定の「**言語**」で選ばない限り、アプリはスマートフォンの言語に従います。
 
-Crowdin から来たページには、アプリ内でタイトルの下に「**コミュニティによる翻訳**」と表示されます。 If a page has no Crowdin translation for your language, the Google-flavor Android build machine-translates the English source on the fly and labels it **Auto-translated** instead; FOSS and desktop builds show the English page. Crowdin の翻訳が反映されると、すぐに機械翻訳と置き換わります。
+Crowdin で翻訳されたページには、アプリ内でタイトルの下に「**コミュニティによる翻訳**」と表示されます。お使いの言語の Crowdin の翻訳がないページは、Google 版の Android のビルドでは英語の原文がその場で機械翻訳され、「**自動翻訳**」と表示されます。FOSS 版とデスクトップ版では英語のページが表示されます。 Crowdin の翻訳が反映されると、すぐに機械翻訳と置き換わります。
 
 ## 翻訳ガイドライン
 
-- 「LoRa」「MQTT」「BLE」「TAK」「SNR」「RSSI」などの技術用語は**翻訳しないでください**。これらは共通です。
-- **Device role names stay in English.** Names such as **Client** and **Router** match the other apps and the Meshtastic docs, so they can't be translated. Their descriptions can.
+- 「LoRa」「MQTT」「BLE」「TAK」「SNR」「RSSI」などの技術用語は**翻訳しないでください**。世界共通の用語です。
+- **デバイスの役割の名前は英語のままです。** **Client** や **Router** などの名前は、ほかのアプリや Meshtastic のドキュメントに合わせているため、翻訳できません。説明文は翻訳できます。
 - **プレースホルダーはそのまま保ちます。** `%1$s` や `%d` のような文字列は、実行時に値が埋め込まれます。自分の言語の文法上必要な場合を除き、削除したり並び替えたりしないでください。
 - **トーンを合わせます。** アプリは、親しみやすく率直な語り口を使っています。過度に堅い言葉は避けてください。
 - **できればテストします。** スマートフォンの言語を切り替えてアプリを開き、実際の画面で翻訳がどう見えるかを確認します。
 
 ## 質問がありますか？
 
-特定の文字列のコンテキストについて質問がある場合や、始め方について助けが必要な場合は、[Meshtastic GitHub Discussions](https://github.com/orgs/meshtastic/discussions) のページでディスカッションを作成してください。
+特定の文字列の文脈について質問がある場合や、始め方がわからない場合は、[Meshtastic GitHub Discussions](https://github.com/orgs/meshtastic/discussions) のページでディスカッションを作成してください。
 
 Meshtastic をより多くの人に届けるためのご協力に感謝します。
 
 ## 関連トピック
 
-- [単位・計測・ロケール](units-and-locale)：アプリが地域に合わせて数値、日付、単位の形式を選ぶ仕組み
-- [ヘルプとアプリ内ドキュメント](help-and-docs)：これらのページが公開される、アプリ内のドキュメントブラウザー
+- [単位とロケール](units-and-locale)：アプリが地域に合わせて数値、日付、単位の形式を選ぶ仕組み
+- [ヘルプとドキュメント](help-and-docs)：これらのページが公開される、アプリ内のドキュメントブラウザ
 - [はじめに](onboarding)：新しいユーザーが、翻訳された文字列に最初に出会う場所
