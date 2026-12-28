@@ -2,7 +2,7 @@
 title: デバッグログ
 parent: ユーザーガイド
 nav_order: 22
-last_updated: 2026-12-26
+last_updated: 2026-12-27
 description: アプリのデバッグログをアプリ内で表示・エクスポートし、バグの診断に役立つよう GitHub の issue にキャプチャを添付できます。adb は不要です。
 aliases:
   - debug-logs
@@ -31,7 +31,7 @@ issue を作成する場合は、ログをエクスポートし（[エクスポ�
 
 ## パケットを表示する
 
-「**パケット**」タブには、記録された各パケットが一覧表示されます。タップすると展開され、デコードされたペイロードがあればそれも表示されます。
+「**パケット**」タブには、記録された各パケットが一覧表示されます。タップすると展開され、デコードされたペイロードがあればそれも表示されます。 Under its type, an entry shows how the radio was connected (**Bluetooth**, **Network**, **Serial** or **Demo Mode**) and when that connection started, and **Replayed by the radio** on a packet the radio heard before the app connected. Entries logged by a version before 2.8.7 do not show these.
 
 - 「**検索**」：「**ログ内で検索…**」に入力すると一致した箇所が強調表示され、矢印でその間を移動できます。
 - 「**フィルタ**」：独自のテキストのフィルタを追加するか、「**プリセットフィルタ**」から選びます。自分のノード ID、ブロードキャストアドレス `!ffffffff`、`decoded`、今日の日付、各ポート名があります。一致のトグルで、いずれかのフィルタに一致するか、すべてに一致するかを切り替えます。

@@ -2,7 +2,7 @@
 title: Arendaja logid
 parent: Kasutaja juhis
 nav_order: 22
-last_updated: 2026-12-26
+last_updated: 2026-12-27
 description: Vaata ja ekspordi rakenduse arendajalogi rakenduse seest ning lisa GitHubi probleemile jäädvustus vigade diagnoosimiseks – adb-d pole vaja.
 aliases:
   - arendaja-logid
@@ -31,7 +31,7 @@ The **Packets** and **App logs** tabs each have their own **export** button and 
 
 ## Viewing packets
 
-The **Packets** tab lists each logged packet; tap one to expand it, including its decoded payload where there is one.
+The **Packets** tab lists each logged packet; tap one to expand it, including its decoded payload where there is one. Under its type, an entry shows how the radio was connected (**Bluetooth**, **Network**, **Serial** or **Demo Mode**) and when that connection started, and **Replayed by the radio** on a packet the radio heard before the app connected. Entries logged by a version before 2.8.7 do not show these.
 
 - **Search** — type in **Search in logs…** to highlight matches, and step between them with the arrows.
 - **Filters** — add your own text filters, or pick from **Preset Filters**: your own node ID, the broadcast address `!ffffffff`, `decoded`, today's date, and each port name. The match toggle switches between matching any filter and matching all of them.
