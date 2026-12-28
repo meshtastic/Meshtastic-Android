@@ -32,7 +32,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -40,7 +39,6 @@ import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.ui.component.preview.NodePreviewParameterProvider
-import org.meshtastic.core.ui.util.readPlainText
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -99,7 +97,8 @@ class MessageSelectionUiTest {
         waitForIdle()
 
         assertEquals(1, clipboard.writes.size)
-        assertEquals("message 1", runBlocking { clipboard.readPlainText() })
+        // The written text itself is asserted in the JVM-only MessageSelectionUiClipboardTest: reading a clip entry
+        // back is a platform API that iOS does not implement, so this shared test pins only the write count.
         assertEquals(emptySet<Long>(), selectionUi.selection.selectedIds.value)
     }
 
