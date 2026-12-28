@@ -49,11 +49,29 @@ internal class CanvasInput(
 
 /** Selects, moves, resizes and draws, in sketch units. */
 internal suspend fun PointerInputScope.compose(shape: ImageShape, input: CanvasInput) {
-    awaitEachGesture {
-        var down: PointerInputChange? = awaitFirstDown()
-        while (down != null) down = follow(down, shape, input)
+    awaitPointerEventScope {
+        var takingOver: PointerInputChange? = null
+        while (true) takingOver = follow(takingOver ?: awaitNextDown(), shape, input)
     }
 }
+
+/**
+ * The next pointer to follow: a finger landing alone, or a stylus landing at any time. Waiting for every pointer to
+ * lift, as awaitEachGesture does, would lose every stroke after the first while a palm rests.
+ */
+private suspend fun AwaitPointerEventScope.awaitNextDown(): PointerInputChange {
+    while (true) {
+        val event = awaitPointerEvent()
+        val down =
+            event.changes.firstOrNull { change ->
+                change.changedToDown() && (change.isStylus || event.changes.count { it.pressed } == 1)
+            }
+        if (down != null) return down
+    }
+}
+
+private val PointerInputChange.isStylus: Boolean
+    get() = type == PointerType.Stylus || type == PointerType.Eraser
 
 /** Follows [down] until it lifts. Returns the stylus that took over from a finger, if one did. */
 private suspend fun AwaitPointerEventScope.follow(
@@ -79,12 +97,13 @@ private suspend fun AwaitPointerEventScope.track(
     do {
         val event = awaitPointerEvent()
         val stylus = event.stylusTakingOver(down)
-        // A gesture the system takes back, such as a palm, arrives already consumed.
-        if (stylus != null || event.changes.any { it.isConsumed }) {
+        val change = event.changes.firstOrNull { it.id == down.id }
+        // A gesture the system takes back arrives already consumed. A palm taken back leaves a stylus stroke alone.
+        val taken = if (down.isStylus) change?.isConsumed == true else event.changes.any { it.isConsumed }
+        if (stylus != null || taken) {
             gesture.abandon()
             return stylus
         }
-        val change = event.changes.firstOrNull { it.id == down.id }
         if (down.type == PointerType.Touch && event.changes.count { it.pressed } > 1) gesture.secondFinger()
         if (gesture.pinching) {
             gesture.pinch(event.calculateZoom())
@@ -98,9 +117,8 @@ private suspend fun AwaitPointerEventScope.track(
 }
 
 /** A stylus landing while a finger is down. While a stylus is down, fingers are not followed. */
-private fun PointerEvent.stylusTakingOver(down: PointerInputChange): PointerInputChange? = changes
-    .firstOrNull { it.type == PointerType.Stylus && it.changedToDown() }
-    ?.takeIf { down.type == PointerType.Touch }
+private fun PointerEvent.stylusTakingOver(down: PointerInputChange): PointerInputChange? =
+    changes.firstOrNull { it.isStylus && it.changedToDown() }?.takeIf { down.type == PointerType.Touch }
 
 private sealed interface Mode {
     /** It may yet turn out to be a tap. */
@@ -145,7 +163,7 @@ private class CanvasGesture(
         get() = mode == Mode.Pinch
 
     private val changing: Boolean
-        get() = mode is Mode.Resize || mode == Mode.Move || mode == Mode.Pinch
+        get() = mode is Mode.Resize || mode == Mode.Move || mode == Mode.Pinch || mode == Mode.Erase
 
     fun moveTo(position: Offset, moved: Boolean, slop: Float) {
         if (!moved) return
@@ -178,7 +196,7 @@ private class CanvasGesture(
             when {
                 opened.tool == ImageTool.Select -> {
                     input.onAction(ImageAction.SelectAt(start))
-                    if (opened.sketch.itemAt(start) != null) moving() else Mode.Spent
+                    if (opened.itemAt(start) != null) moving() else Mode.Spent
                 }
 
                 // With nothing selected, a finger that wandered still places a caption.
@@ -203,9 +221,9 @@ private class CanvasGesture(
         return Mode.Move
     }
 
-    /** Pinches the selection, or drops an unfinished stroke. */
+    /** Pinches the selection, or drops an unfinished stroke. A move or resize already under way goes on. */
     fun secondFinger() {
-        if (mode == Mode.Pinch || mode == Mode.Spent) return
+        if (changing || mode == Mode.Spent) return
         if (opened.selected != null && mode != Mode.Draw) {
             input.onMoving(true)
             mode = Mode.Pinch
@@ -252,12 +270,21 @@ private class CanvasGesture(
     }
 
     private fun tap() {
+        // The text tool opens whatever caption it touches, rather than starting another on top of it.
+        val caption =
+            opened.itemAt(start)?.takeIf {
+                opened.tool == ImageTool.Text && opened.sketch.items[it] is SketchItem.Label
+            }
+        if (caption != null) input.onAction(ImageAction.EditText(caption)) else tapElsewhere()
+    }
+
+    private fun tapElsewhere() {
         val selected = opened.selected
         val selecting = opened.tool == ImageTool.Select
         val onSelection =
             selected != null &&
                 grab != Grab.Nothing &&
-                !(selecting && opened.sketch.itemAt(start).let { it != null && it != selected })
+                !(selecting && opened.itemAt(start).let { it != null && it != selected })
         when {
             // A second tap on a caption opens it.
             onSelection ->
@@ -279,7 +306,7 @@ internal fun ImageComposeUiState.grabAt(at: Offset, reach: Float): Grab {
     val index = selected
     val item = selectedItem()
     if (index == null || item == null) return Grab.Nothing
-    val bounds = sketch.boundsOf(index)
+    val bounds = boundsOf(index)
     return grab(at, item.handles(bounds), bounds, reach)
 }
 

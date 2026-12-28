@@ -146,13 +146,13 @@ internal data class ImageSnapshot(
         return itemsSketch().boundsOf(index).let { Rect(it.left, it.top, it.right, it.bottom) }
     }
 
-    /** The topmost item within [slop] of [at], or null. */
-    fun itemAt(at: Offset, slop: Float = SELECT_SLOP): Int? = items.indices.lastOrNull { index ->
+    /** The topmost item near [at], or null. A caption covers what [captionBounds] says. */
+    fun itemAt(at: Offset, captionBounds: (Int) -> Rect = ::boundsOf): Int? = items.indices.lastOrNull { index ->
         val item = items[index]
         if (item is SketchItem.Label) {
-            boundsOf(index).inflate(slop).contains(at)
+            captionBounds(index).inflate(SELECT_SLOP).contains(at)
         } else {
-            im4Sketch(shape.width, shape.height) { add(item) }.elementAt(at.x, at.y, slop) >= 0
+            im4Sketch(shape.width, shape.height) { add(item) }.elementAt(at.x, at.y, SELECT_SLOP) >= 0
         }
     }
 }
@@ -245,6 +245,12 @@ internal data class ImageComposeUiState(
     val sendFailed: Boolean = false,
     val sent: Boolean = false,
 ) {
+    /** What the item at [index] covers on the canvas. */
+    fun boundsOf(index: Int): Rect = encodedCaptionBounds(index) ?: sketch.boundsOf(index)
+
+    /** The topmost item near [at], by the same rectangles as [boundsOf]. */
+    fun itemAt(at: Offset): Int? = sketch.itemAt(at, ::boundsOf)
+
     val canSend: Boolean
         get() = encode is EncodeState.Fits && !sending && typing == null
 

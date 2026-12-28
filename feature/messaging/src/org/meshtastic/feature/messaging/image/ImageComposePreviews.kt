@@ -41,7 +41,7 @@ private const val PREVIEW_LABEL_SIZE = 10f
 private const val RED = 0xFFDD2222.toInt()
 private const val BLUE = 0xFF2255DD.toInt()
 
-private val DRAWING =
+internal val DRAWING =
     listOf(
         SketchItem.Box(Offset(40f, 40f), Offset(200f, 150f), BLUE, WIDTH_MEDIUM, ellipse = false, fill = false),
         SketchItem.Box(Offset(180f, 160f), Offset(280f, 260f), RED, WIDTH_MEDIUM, ellipse = true, fill = true),
@@ -58,11 +58,11 @@ private fun gradient(): ArgbPhoto = ArgbPhoto(
     },
 )
 
-private val CAPTION =
+internal val CAPTION =
     SketchItem.Label("North gate", Offset(48f, 200f), TEXT_MEDIUM, RED, captionBox(RED), 190f, Im4Align.Left)
 
 /** The screen as it is once [sketch] has been encoded to the end. */
-private fun encoded(sketch: ImageSnapshot): ImageComposeUiState {
+internal fun encoded(sketch: ImageSnapshot): ImageComposeUiState {
     val state = ImageComposeUiState(maxBytes = PREVIEW_BYTES, sketch = sketch, canUndo = true)
     return when (val result = Im4Encoder.fit(sketch.toSketch(), PREVIEW_BYTES)) {
         is Im4EncodeResult.Encoded ->
@@ -79,7 +79,7 @@ private fun encoded(sketch: ImageSnapshot): ImageComposeUiState {
 }
 
 @Composable
-private fun Screen(state: ImageComposeUiState, modifier: Modifier = Modifier.height(800.dp)) {
+internal fun Screen(state: ImageComposeUiState, modifier: Modifier = Modifier.height(800.dp)) {
     AppTheme {
         ImageComposeContent(
             state = state,

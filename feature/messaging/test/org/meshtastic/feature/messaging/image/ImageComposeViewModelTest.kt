@@ -18,6 +18,8 @@
 package org.meshtastic.feature.messaging.image
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.key.Key
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -38,6 +40,7 @@ import org.meshtastic.kim4.Im4EncodeSession
 import org.meshtastic.kim4.Im4Encoder
 import org.meshtastic.kim4.Im4Look
 import org.meshtastic.kim4.Im4Sketch
+import org.meshtastic.kim4.Im4Text
 import org.meshtastic.kim4.im4Sketch
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -512,6 +515,72 @@ class ImageComposeViewModelTest {
         viewModel.onAction(ImageAction.StartTyping(Offset(16f, 16f)))
 
         assertNull(viewModel.state.value.shortcut(Key.Z, command = true, shift = false))
+    }
+
+    @Test
+    fun nothingIsSentWhileACaptionIsOpen() = run {
+        val viewModel = viewModel(encoder = drawingOnly())
+        viewModel.add(dot(10f))
+        advanceUntilIdle()
+        viewModel.onAction(ImageAction.StartTyping(Offset(16f, 16f)))
+        viewModel.type("hi")
+
+        viewModel.send()
+        advanceUntilIdle()
+
+        assertEquals(0, sent.size)
+    }
+
+    @Test
+    fun undoWhileTypingTakesBackOnlyTheTyping() = run {
+        val viewModel = viewModel(encoder = drawingOnly())
+        viewModel.add(dot(10f))
+        viewModel.onAction(ImageAction.StartTyping(Offset(16f, 16f)))
+        viewModel.type("hi")
+
+        viewModel.onAction(ImageAction.Undo)
+
+        assertNull(viewModel.state.value.typing)
+        assertEquals(listOf<SketchItem>(dot(10f)), viewModel.state.value.sketch.items)
+        assertFalse(viewModel.state.value.canRedo)
+    }
+
+    @Test
+    fun oneEraserGestureIsOneUndoStepAndACanceledOneRestores() = run {
+        val viewModel = viewModel(encoder = drawingOnly())
+        viewModel.add(dot(10f))
+        viewModel.add(dot(100f))
+        val both = viewModel.state.value.sketch.items
+        fun erase() = listOf(10f, 100f).forEach { viewModel.onAction(ImageAction.Erase(Offset(it, it))) }
+
+        erase()
+        viewModel.onAction(ImageAction.GestureCancel)
+        assertEquals(both, viewModel.state.value.sketch.items)
+
+        erase()
+        viewModel.onAction(ImageAction.GestureEnd)
+        assertEquals(emptyList(), viewModel.state.value.sketch.items)
+        viewModel.onAction(ImageAction.Undo)
+        assertEquals(both, viewModel.state.value.sketch.items)
+    }
+
+    @Test
+    fun aCaptionIsFramedWhereTheEncodedImageDrawsIt() = run {
+        val viewModel = viewModel()
+        viewModel.add(SketchItem.Label("Hi", Offset(41f, 103f), TEXT_MEDIUM, BLACK, RED, 190f, Im4Align.Left))
+        advanceUntilIdle()
+
+        val state = viewModel.state.value
+        val document = assertIs<EncodeState.Fits>(state.encode).encoding.document
+        val text = document.figures.filterIsInstance<Im4Text>().single()
+        val scale = SKETCH_SIDE / document.width
+        // One line, as tall as kim4 lays it out in whatever font.
+        val height = text.layout { 0f }.boxHeight
+        val drawn = Rect(Offset(text.x, text.y) * scale, Size(text.boxWidth, height) * scale)
+
+        assertEquals(drawn, state.boundsOf(0))
+        assertEquals(0, state.itemAt(Offset(drawn.center.x, drawn.bottom + SELECT_SLOP - 0.1f)))
+        assertNull(state.itemAt(Offset(drawn.center.x, drawn.bottom + SELECT_SLOP + 0.1f)))
     }
 
     private fun square() = SketchItem.Box(

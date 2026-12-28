@@ -19,23 +19,30 @@ package org.meshtastic.feature.messaging.image
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.maxLengthReject
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.then
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -64,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.done
 import org.meshtastic.core.resources.image_compose_text_hint
 import org.meshtastic.kim4.Im4Align
 import kotlin.math.roundToInt
@@ -74,10 +82,57 @@ internal const val TEXT_MAX_LENGTH = 60
 private const val ALIGNED_SLACK = 1.2f
 private const val BOX_SLACK = 0.25f
 
-/**
- * The caption being typed, in its own size, color and place, wrapping as the image will. Every change is reported as
- * the laid-out item.
- */
+/** The text being typed, and the caption it lays out to. */
+internal class CaptionText(val field: TextFieldState, val laid: SketchItem.Label)
+
+/** Holds what is typed into [typing], and reports every change as the laid-out item. */
+@Composable
+internal fun rememberCaptionText(
+    typing: Typing,
+    frame: Size,
+    sans: FontFamily?,
+    onAction: (ImageAction) -> Unit,
+): CaptionText {
+    val action by rememberUpdatedState(onAction)
+    val field = rememberTextFieldState(typing.draft.text)
+    val measurer = rememberTextMeasurer()
+    val text = field.text.toString()
+    val draft = typing.draft
+    val laid =
+        remember(text, draft.size, draft.argb, draft.boxArgb, draft.align, frame, sans) {
+            measurer.layOutCaption(draft.copy(text = text), typing.anchor, frame, sans)
+        }
+    LaunchedEffect(laid) { action(ImageAction.Type(laid)) }
+    return CaptionText(field, laid)
+}
+
+/** A caption is typed as one line that wraps, never with breaks of its own. */
+private val CaptionInput =
+    InputTransformation.maxLengthReject(TEXT_MAX_LENGTH)
+        .then(InputTransformation { if (asCharSequence().contains('\n')) revertAllChanges() })
+
+/** Takes the focus, and ends the typing on Enter or Escape. */
+@Composable
+private fun Modifier.captionKeys(onAction: (ImageAction) -> Unit): Modifier {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    return focusRequester(focus).onPreviewKeyEvent { event ->
+        val end =
+            when (event.key) {
+                Key.Escape -> ImageAction.CancelTyping
+
+                Key.Enter,
+                Key.NumPadEnter,
+                -> ImageAction.FinishTyping
+
+                else -> null
+            }
+        if (end != null && event.type == KeyEventType.KeyDown) onAction(end)
+        end != null
+    }
+}
+
+/** The caption being typed, in its own size, color and place, wrapping as the image will. */
 @Composable
 internal fun CaptionField(
     typing: Typing,
@@ -88,18 +143,8 @@ internal fun CaptionField(
 ) {
     // Another caption is another field.
     key(typing.index, typing.anchor) {
-        val action by rememberUpdatedState(onAction)
-        val field = rememberTextFieldState(typing.draft.text)
-        val measurer = rememberTextMeasurer()
-        val text = field.text.toString()
-        val draft = typing.draft
-        val laid =
-            remember(text, draft.size, draft.argb, draft.boxArgb, draft.align, frame, sans) {
-                measurer.layOutCaption(draft.copy(text = text), typing.anchor, frame, sans)
-            }
-        LaunchedEffect(laid) { action(ImageAction.Type(laid)) }
-        val focus = remember { FocusRequester() }
-        LaunchedEffect(Unit) { focus.requestFocus() }
+        val caption = rememberCaptionText(typing, frame, sans, onAction)
+        val laid = caption.laid
         val hint = stringResource(Res.string.image_compose_text_hint)
         BoxWithConstraints(modifier) {
             val scale = constraints.maxWidth / frame.width
@@ -119,39 +164,42 @@ internal fun CaptionField(
                     .width(with(density) { (laid.boxWidth * scale).toDp() })
             val box = if (laid.boxArgb != 0) Modifier.background(Color(laid.boxArgb)) else Modifier
             BasicTextField(
-                state = field,
+                state = caption.field,
                 textStyle = style,
                 lineLimits = TextFieldLineLimits.MultiLine(),
                 cursorBrush = SolidColor(color),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                onKeyboardAction = { action(ImageAction.FinishTyping) },
-                // A caption is typed as one line that wraps, never with breaks of its own.
-                inputTransformation =
-                InputTransformation.maxLengthReject(TEXT_MAX_LENGTH)
-                    .then(
-                        InputTransformation { if (asCharSequence().contains('\n')) revertAllChanges() },
-                    ),
+                onKeyboardAction = { onAction(ImageAction.FinishTyping) },
+                inputTransformation = CaptionInput,
                 modifier =
-                place
-                    .then(box)
-                    .border(1.dp, MaterialTheme.colorScheme.primary)
-                    .focusRequester(focus)
-                    .onPreviewKeyEvent { event ->
-                        val end =
-                            when (event.key) {
-                                Key.Escape -> ImageAction.CancelTyping
-
-                                Key.Enter,
-                                Key.NumPadEnter,
-                                -> ImageAction.FinishTyping
-
-                                else -> null
-                            }
-                        if (end != null && event.type == KeyEventType.KeyDown) action(end)
-                        end != null
-                    }
-                    .semantics { contentDescription = hint },
+                place.then(box).border(1.dp, MaterialTheme.colorScheme.primary).captionKeys(onAction).semantics {
+                    contentDescription = hint
+                },
             )
+        }
+    }
+}
+
+/** The caption as a plain field across the screen, for where the keyboard leaves no room for a readable canvas. */
+@Composable
+internal fun CaptionBar(typing: Typing, frame: Size, onAction: (ImageAction) -> Unit, modifier: Modifier = Modifier) {
+    key(typing.index, typing.anchor) {
+        val caption = rememberCaptionText(typing, frame, MaterialTheme.typography.bodyMedium.fontFamily, onAction)
+        Row(
+            modifier,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlinedTextField(
+                state = caption.field,
+                label = { Text(stringResource(Res.string.image_compose_text_hint)) },
+                lineLimits = TextFieldLineLimits.SingleLine,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                onKeyboardAction = { onAction(ImageAction.FinishTyping) },
+                inputTransformation = CaptionInput,
+                modifier = Modifier.weight(1f).captionKeys(onAction),
+            )
+            Button(onClick = { onAction(ImageAction.FinishTyping) }) { Text(stringResource(Res.string.done)) }
         }
     }
 }

@@ -17,13 +17,7 @@
 
 package org.meshtastic.feature.messaging.image
 
-import androidx.compose.foundation.focusable
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -34,10 +28,19 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 
-/** What [key] does to the editor. Nothing while a caption is being typed, whose keys are its own. */
-internal fun ImageComposeUiState.shortcut(key: Key, command: Boolean, shift: Boolean): ImageAction? = when {
+/**
+ * What [key] does to the editor. Nothing while a caption is being typed, whose keys are its own. Arrow keys move the
+ * selection only [onCanvas]; elsewhere they move the focus.
+ */
+internal fun ImageComposeUiState.shortcut(
+    key: Key,
+    command: Boolean,
+    shift: Boolean,
+    onCanvas: Boolean = false,
+): ImageAction? = when {
     typing != null -> null
     command -> historyShortcut(key, shift)
+    onCanvas -> selected?.let { arrowShortcut(key) }
     else -> selected?.let { selectionShortcut(key, it) }
 }
 
@@ -54,29 +57,25 @@ private fun selectionShortcut(key: Key, selected: Int): ImageAction? = when (key
 
     Key.Escape -> ImageAction.Deselect
 
-    Key.DirectionLeft -> ImageAction.Nudge(Offset(-NUDGE, 0f))
-
-    Key.DirectionRight -> ImageAction.Nudge(Offset(NUDGE, 0f))
-
-    Key.DirectionUp -> ImageAction.Nudge(Offset(0f, -NUDGE))
-
-    Key.DirectionDown -> ImageAction.Nudge(Offset(0f, NUDGE))
-
     else -> null
 }
 
-/** Takes the keyboard for the editor whenever no caption has it. */
-@Composable
-internal fun Modifier.editorShortcuts(state: ImageComposeUiState, onAction: (ImageAction) -> Unit): Modifier {
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(state.typing == null, state.selected) { if (state.typing == null) focus.requestFocus() }
-    return focusRequester(focus)
-        .onKeyEvent { event ->
-            val action =
-                state.shortcut(event.key, event.isCtrlPressed || event.isMetaPressed, event.isShiftPressed)
-                    ?: return@onKeyEvent false
-            if (event.type == KeyEventType.KeyDown) onAction(action)
-            true
-        }
-        .focusable()
+private fun arrowShortcut(key: Key): ImageAction? = when (key) {
+    Key.DirectionLeft -> ImageAction.Nudge(Offset(-NUDGE, 0f))
+    Key.DirectionRight -> ImageAction.Nudge(Offset(NUDGE, 0f))
+    Key.DirectionUp -> ImageAction.Nudge(Offset(0f, -NUDGE))
+    Key.DirectionDown -> ImageAction.Nudge(Offset(0f, NUDGE))
+    else -> null
+}
+
+/** Runs [shortcut] for the key events that reach this, which are those its focused children leave. */
+internal fun Modifier.editorShortcuts(
+    state: ImageComposeUiState,
+    onAction: (ImageAction) -> Unit,
+    onCanvas: Boolean = false,
+): Modifier = onKeyEvent { event ->
+    val command = event.isCtrlPressed || event.isMetaPressed
+    val action = state.shortcut(event.key, command, event.isShiftPressed, onCanvas) ?: return@onKeyEvent false
+    if (event.type == KeyEventType.KeyDown) onAction(action)
+    true
 }

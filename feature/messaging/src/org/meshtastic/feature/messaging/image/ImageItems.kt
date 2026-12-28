@@ -32,7 +32,7 @@ internal const val TEXT_MAX = 72f
 private const val HALF_LUMINANCE = 0.5f
 private const val BLACK_ARGB = 0xFF000000.toInt()
 private const val WHITE_ARGB = 0xFFFFFFFF.toInt()
-private const val LINE_HEIGHT = 1.209f
+internal const val LINE_HEIGHT = 1.209f
 
 /** The box behind a caption of color [argb]: black or white, whichever it shows on. */
 internal fun captionBox(argb: Int): Int = if (Color(argb).luminance() > HALF_LUMINANCE) BLACK_ARGB else WHITE_ARGB

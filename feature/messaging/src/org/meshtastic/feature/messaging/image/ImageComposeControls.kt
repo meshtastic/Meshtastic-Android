@@ -125,14 +125,13 @@ internal fun DrawPanel(
         // First, so that it stays in reach above the keyboard.
         if (state.typing != null) {
             Button(onClick = { onAction(ImageAction.FinishTyping) }) { Text(stringResource(Res.string.done)) }
+        } else if (state.selected != null || state.tool == ImageTool.Select) {
+            SelectionRow(state, onAction)
         }
         SwatchRow(state, onAction)
         StyleControls(state, onAction)
-        if (state.typing == null) {
-            if (state.tool == ImageTool.Text && state.selected == null) {
-                Button(onClick = onAddText) { Text(stringResource(Res.string.image_compose_add_text)) }
-            }
-            if (state.selected != null || state.tool == ImageTool.Select) SelectionRow(state, onAction)
+        if (state.typing == null && state.tool == ImageTool.Text && state.selected == null) {
+            Button(onClick = onAddText) { Text(stringResource(Res.string.image_compose_add_text)) }
         }
     }
 }

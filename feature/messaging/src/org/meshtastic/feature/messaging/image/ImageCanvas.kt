@@ -82,11 +82,11 @@ internal fun ImageCanvas(
     val selected = state.selectedItem()
     val typing = state.typing
     val outline =
-        remember(state.sketch.items, shape, state.selected, typing == null) {
+        remember(state.sketch.items, shape, state.selected, state.encode, typing == null) {
             state.selected
                 ?.takeIf { typing == null && it in state.sketch.items.indices }
                 ?.let { index ->
-                    val bounds = state.sketch.boundsOf(index)
+                    val bounds = state.boundsOf(index)
                     bounds to state.sketch.items[index].handles(bounds)
                 }
         }
@@ -119,7 +119,7 @@ internal fun ImageCanvas(
                 }
             }
         Canvas(
-            Modifier.fillMaxSize().then(gestures).semantics {
+            Modifier.fillMaxSize().canvasFocus(state, onAction).then(gestures).semantics {
                 contentDescription = description
                 customActions = actions
             },
@@ -153,7 +153,9 @@ private fun DrawScope.drawSource(
     val transform = moving ?: state.sketch.transform.takeIf { state.showSource || hidden != null }
     val source = transform != null && photo != null && bitmap != null
     if (source) drawCrop(bitmap, transform.crop(photo, state.sketch.shape.aspect))
-    if (!source && hidden != null) drawRect(Color.White)
+    // With nothing encoded yet, the placeholder behind a new caption would hide black text.
+    val blank = state.typing != null && state.encode.preview == null
+    if (!source && (hidden != null || blank)) drawRect(Color.White)
     if (source || hidden != null) {
         state.sketch.items.forEachIndexed { index, item -> if (index != hidden) draw(item) }
     }

@@ -20,6 +20,8 @@ package org.meshtastic.screenshots.feature
 import androidx.compose.runtime.Composable
 import org.meshtastic.feature.messaging.image.ImageComposeDrawingSample
 import org.meshtastic.feature.messaging.image.ImageComposeEmptySample
+import org.meshtastic.feature.messaging.image.ImageComposeLandscapeSample
+import org.meshtastic.feature.messaging.image.ImageComposeLandscapeTypingSample
 import org.meshtastic.feature.messaging.image.ImageComposePhotoSample
 import org.meshtastic.feature.messaging.image.ImageComposeSelectedCaptionSample
 import org.meshtastic.feature.messaging.image.ImageComposeSelectedSample
@@ -56,5 +58,21 @@ class ImageComposeScreenshotTests {
         listOf(Variant("Light", widthDp = 960, heightDp = 600)),
     ) {
         ImageComposeWideSample()
+    }
+
+    @Test
+    fun screenshotImageComposeLandscape() = capture(
+        "ImageComposeScreenshotTests/ScreenshotImageComposeLandscape",
+        listOf(Variant("Light", widthDp = 914, heightDp = 387)),
+    ) {
+        ImageComposeLandscapeSample()
+    }
+
+    @Test
+    fun screenshotImageComposeLandscapeTyping() = capture(
+        "ImageComposeScreenshotTests/ScreenshotImageComposeLandscapeTyping",
+        listOf(Variant("Light", widthDp = 914, heightDp = 200)),
+    ) {
+        ImageComposeLandscapeTypingSample()
     }
 }

@@ -17,6 +17,7 @@
 
 package org.meshtastic.feature.messaging.image
 
+import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.zacsweers.metro.AppScope
@@ -95,6 +96,8 @@ class ImageComposeViewModel(
     private var encodeJob: Job? = null
 
     internal fun onAction(action: ImageAction) {
+        // While a caption is open, undo takes back the typing, leaving nothing to redo.
+        if (state.value.typing != null && action == ImageAction.Undo) return onAction(ImageAction.CancelTyping)
         if (state.value.typing != null && action !is ImageAction.WhileTyping) onAction(ImageAction.FinishTyping)
         val inGesture = action is ImageAction.Held || action == ImageAction.GestureCancel
         if (!inGesture && history.endDrag(state.value.sketch)) {
@@ -132,6 +135,13 @@ class ImageComposeViewModel(
         show(after)
     }
 
+    /** The sketch without the item at [at], or null when there is none. */
+    private fun erased(at: Offset): ImageSnapshot? {
+        val index = state.value.itemAt(at) ?: return null
+        mutableState.update { it.copy(selected = null) }
+        return ImageAction.Delete(index).applyTo(state.value.sketch)
+    }
+
     /** Shows a change that a gesture is still making. */
     private fun hold(action: ImageAction.Held) {
         val sketch = state.value.sketch
@@ -139,9 +149,10 @@ class ImageComposeViewModel(
         val next =
             when (action) {
                 is ImageAction.Slide -> action.change.applyTo(sketch)
-                else -> state.value.selected?.let { sketch.held(origin, it, action) } ?: return
+                is ImageAction.Erase -> erased(action.at)
+                else -> state.value.selected?.let { sketch.held(origin, it, action) }
             }
-        show(next)
+        next?.let(::show)
     }
 
     internal fun pickPhoto(uri: CommonUri) {
@@ -159,8 +170,8 @@ class ImageComposeViewModel(
     /** Sends what is shown, which already fits, without waiting for the encode to finish. */
     internal fun send() {
         val current = state.value
-        val fits = current.encode as? EncodeState.Fits ?: return
-        if (current.sending || !sender.isAvailable) return
+        val fits = current.encode as? EncodeState.Fits
+        if (fits == null || !current.canSend || !sender.isAvailable) return
         mutableState.update { it.copy(sending = true) }
         viewModelScope.launch {
             safeCatching { sender.sendIm4(fits.encoding.toByteArray(), contactKey, replyId) }
@@ -229,7 +240,9 @@ private fun ImageSnapshot.held(origin: ImageSnapshot, index: Int, action: ImageA
 
         is ImageAction.Pinch -> replacing(index, item.scaled(action.factor, origin.boundsOf(index), frame))
 
-        is ImageAction.Slide -> null
+        is ImageAction.Slide,
+        is ImageAction.Erase,
+        -> null
     }
 }
 

@@ -46,7 +46,7 @@ internal fun ImageComposeUiState.applied(action: ImageAction): ImageComposeUiSta
 
     is ImageAction.Eyedrop -> eyedropped(action.at)
 
-    is ImageAction.SelectAt -> copy(selected = sketch.itemAt(action.at))
+    is ImageAction.SelectAt -> copy(selected = itemAt(action.at))
 
     is ImageAction.StepSelection -> steppedSelection(action.step)
 
@@ -58,8 +58,6 @@ internal fun ImageComposeUiState.applied(action: ImageAction): ImageComposeUiSta
 
     is ImageAction.Resize ->
         changeSelected { item, index -> item.scaled(action.factor, sketch.boundsOf(index), sketch.frame) }
-
-    is ImageAction.Erase -> sketch.itemAt(action.at)?.let { edited(ImageAction.Delete(it)) } ?: this
 
     is ImageAction.StartTyping -> startedTyping(action.at)
 

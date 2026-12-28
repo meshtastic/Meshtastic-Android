@@ -135,7 +135,7 @@ internal sealed interface ImageAction {
     data class Resize(val factor: Float) : ImageAction
 
     /** Deletes the item at [at], if there is one. */
-    data class Erase(val at: Offset) : ImageAction
+    data class Erase(val at: Offset) : Held
 
     /** Moves the selected item by [by] more. */
     data class Drag(val by: Offset) : Held
@@ -168,7 +168,7 @@ internal sealed interface ImageAction {
 
     data object CancelTyping : WhileTyping
 
-    data object Undo : ImageAction
+    data object Undo : WhileTyping
 
     data object Redo : ImageAction
 

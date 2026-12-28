@@ -17,29 +17,25 @@
 
 package org.meshtastic.feature.messaging.image
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
@@ -98,9 +94,15 @@ internal fun SelectionRow(state: ImageComposeUiState, onAction: (ImageAction) ->
     val selected = state.selected
     var adjusting by rememberSaveable { mutableStateOf(false) }
     Column(modifier) {
+        // The element's number is only spoken, so that the buttons fit one row of a narrow phone.
+        val element = selected?.let { stringResource(Res.string.image_compose_element, it + 1, count) }
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            itemVerticalAlignment = Alignment.CenterVertically,
+            Modifier.semantics {
+                if (element != null) {
+                    contentDescription = element
+                    liveRegion = LiveRegionMode.Polite
+                }
+            },
         ) {
             if (selected != null) {
                 ItemButton(MeshtasticIcons.Delete, Res.string.image_compose_delete) {
@@ -134,16 +136,9 @@ internal fun SelectionRow(state: ImageComposeUiState, onAction: (ImageAction) ->
                     onAction(ImageAction.StepSelection(1))
                 }
             }
-            if (selected != null) {
-                Text(
-                    text = stringResource(Res.string.image_compose_element, selected + 1, count),
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
         }
         if (selected != null && adjusting) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow {
                 MOVES.forEach { ItemButton(it.icon(), it.name) { onAction(it.action) } }
             }
         }
@@ -176,7 +171,7 @@ internal fun selectionActions(
     state: ImageComposeUiState,
     onAction: (ImageAction) -> Unit,
 ): List<CustomAccessibilityAction> {
-    val index = state.selected ?: return emptyList()
+    val index = state.selected.takeIf { state.typing == null } ?: return emptyList()
     val common =
         listOf(
             Adjustment(Res.string.image_compose_delete, ImageAction.Delete(index)),

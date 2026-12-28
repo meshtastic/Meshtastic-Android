@@ -58,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
@@ -89,6 +90,13 @@ private const val TEXT_INSET = 16f
 private const val CANVAS_SHARE = 0.45f
 private const val TYPING_CANVAS_SHARE = 0.65f
 private val SHORT_HEIGHT = 360.dp
+
+/** Under this, with the keyboard up, the text on a canvas is too small to read. */
+private val TYPING_MIN_HEIGHT = 240.dp
+
+/** The seven tools and the toolbar's own padding, and the meter under the canvas. */
+private val TOOLBAR_LENGTH = 352.dp
+private val METER_SPACE = 56.dp
 private val CANVAS_MAX = 480.dp
 private val PANEL_WIDTH = 360.dp
 private val MEDIUM_WIDTH = 600.dp
@@ -202,7 +210,7 @@ private fun ImageTopBar(
             }
         },
         actions = {
-            IconButton(onClick = { onAction(ImageAction.Undo) }, enabled = state.canUndo) {
+            IconButton(onClick = { onAction(ImageAction.Undo) }, enabled = state.canUndo || state.typing != null) {
                 LabelTooltipIcon(MeshtasticIcons.Undo, stringResource(Res.string.image_compose_undo))
             }
             IconButton(onClick = { onAction(ImageAction.Redo) }, enabled = state.canRedo) {
@@ -221,7 +229,7 @@ private fun ImageTopBar(
 /**
  * The canvas, its tools and its meter stay in view and only the panel scrolls: under them on a phone, where the canvas
  * takes at most [CANVAS_SHARE] of the height, and beside them on a wide window. While a caption is typed, the keyboard
- * leaves room for little more than the canvas and the caption's controls.
+ * leaves room for little more than the canvas and the caption's controls, and on a phone on its side not even that.
  */
 @Composable
 private fun ImageEditor(
@@ -230,40 +238,77 @@ private fun ImageEditor(
     onPickPhoto: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    BoxWithConstraints(modifier) {
+        val typing = state.typing
+        // Latched for one caption, so that a keyboard closing and opening again does not swap the field under it.
+        val cramped = remember(typing?.index, typing?.anchor) { BooleanArray(1) }
+        if (typing != null && maxHeight < TYPING_MIN_HEIGHT) cramped[0] = true
+        val wide = maxWidth >= EXPANDED_WIDTH || (maxWidth > maxHeight && maxWidth >= MEDIUM_WIDTH)
+        when {
+            typing != null && cramped[0] -> {
+                val frame = state.sketch.frame
+                CaptionBar(typing, frame, onAction, Modifier.fillMaxWidth().padding(vertical = 8.dp))
+            }
+
+            wide -> WideEditor(state, onAction, onPickPhoto, maxWidth, maxHeight)
+
+            else -> TallEditor(state, onAction, onPickPhoto, maxHeight)
+        }
+    }
+}
+
+@Composable
+private fun WideEditor(
+    state: ImageComposeUiState,
+    onAction: (ImageAction) -> Unit,
+    onPickPhoto: () -> Unit,
+    width: Dp,
+    height: Dp,
+    modifier: Modifier = Modifier,
+) {
     val typing = state.typing != null
     val tools = state.tab == ImageTab.Draw && !typing
-    val addText = { onAction(ImageAction.StartTyping(Offset(TEXT_INSET, TEXT_INSET))) }
-    BoxWithConstraints(modifier) {
-        val wide = maxWidth >= EXPANDED_WIDTH || (maxWidth > maxHeight && maxWidth >= MEDIUM_WIDTH)
-        val panelWidth = minOf(PANEL_WIDTH, maxWidth / 2)
-        val canvasCap = maxHeight * if (typing) TYPING_CANVAS_SHARE else CANVAS_SHARE
-        val short = maxHeight < SHORT_HEIGHT
-        if (wide) {
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Row(Modifier.weight(1f, fill = false), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (tools) ToolBar(state.tool, onAction, vertical = true)
-                        val canvas = Modifier.weight(1f, fill = false).sizeIn(maxWidth = CANVAS_MAX)
-                        EditorCanvas(state, onAction, onPickPhoto, canvas)
-                    }
-                    if (!(typing && short)) {
-                        val meter = Modifier.widthIn(max = CANVAS_MAX).padding(vertical = 8.dp)
-                        ByteMeter(state.encode, state.maxBytes, meter)
-                    }
-                }
-                val beside = Modifier.width(panelWidth).fillMaxHeight()
-                ImagePanel(state, onAction, onPickPhoto, addText, atScreenStart = false, modifier = beside)
+    // A vertical toolbar must show every tool, or it goes across the top of the panel instead.
+    val beside = height >= TOOLBAR_LENGTH + METER_SPACE
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.weight(1f, fill = false), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (tools && beside) ToolBar(state.tool, onAction, vertical = true)
+                val canvas = Modifier.weight(1f, fill = false).sizeIn(maxWidth = CANVAS_MAX)
+                EditorCanvas(state, onAction, onPickPhoto, canvas)
             }
-        } else {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                val capped = Modifier.sizeIn(maxWidth = CANVAS_MAX, maxHeight = canvasCap)
-                EditorCanvas(state, onAction, onPickPhoto, capped)
-                if (tools) ToolBar(state.tool, onAction, vertical = false, Modifier.padding(top = 8.dp))
-                if (!typing) ByteMeter(state.encode, state.maxBytes, Modifier.padding(vertical = 8.dp))
-                val under = Modifier.fillMaxWidth().weight(1f)
-                ImagePanel(state, onAction, onPickPhoto, addText, atScreenStart = true, modifier = under)
+            if (!(typing && height < SHORT_HEIGHT)) {
+                val meter = Modifier.widthIn(max = CANVAS_MAX).padding(vertical = 8.dp)
+                ByteMeter(state.encode, state.maxBytes, meter)
             }
         }
+        Column(Modifier.width(minOf(PANEL_WIDTH, width / 2)).fillMaxHeight()) {
+            if (tools && !beside) {
+                ToolBar(state.tool, onAction, vertical = false, Modifier.align(Alignment.CenterHorizontally))
+            }
+            ImagePanel(state, onAction, onPickPhoto, atScreenStart = false, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun TallEditor(
+    state: ImageComposeUiState,
+    onAction: (ImageAction) -> Unit,
+    onPickPhoto: () -> Unit,
+    height: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val typing = state.typing != null
+    val canvasCap = height * if (typing) TYPING_CANVAS_SHARE else CANVAS_SHARE
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        val capped = Modifier.sizeIn(maxWidth = CANVAS_MAX, maxHeight = canvasCap)
+        EditorCanvas(state, onAction, onPickPhoto, capped)
+        if (state.tab == ImageTab.Draw && !typing) {
+            ToolBar(state.tool, onAction, vertical = false, Modifier.padding(top = 8.dp))
+        }
+        if (!typing) ByteMeter(state.encode, state.maxBytes, Modifier.padding(vertical = 8.dp))
+        ImagePanel(state, onAction, onPickPhoto, atScreenStart = true, Modifier.fillMaxWidth().weight(1f))
     }
 }
 
@@ -289,7 +334,6 @@ private fun ImagePanel(
     state: ImageComposeUiState,
     onAction: (ImageAction) -> Unit,
     onPickPhoto: () -> Unit,
-    onAddText: () -> Unit,
     atScreenStart: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -297,9 +341,16 @@ private fun ImagePanel(
         if (state.typing == null) Tabs(state.tab, onAction)
         // Each tab keeps its own scroll position.
         key(state.tab) {
-            val scrolling = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)
+            val scroll = rememberScrollState()
+            // The selection's buttons are first in the panel, so a new selection scrolls back to them.
+            LaunchedEffect(state.selected) { if (state.selected != null) scroll.animateScrollTo(0) }
+            val scrolling = Modifier.fillMaxWidth().verticalScroll(scroll).padding(vertical = 8.dp)
             when (state.tab) {
-                ImageTab.Draw -> DrawPanel(state, onAction, onAddText, scrolling)
+                ImageTab.Draw -> {
+                    val addText = { onAction(ImageAction.StartTyping(Offset(TEXT_INSET, TEXT_INSET))) }
+                    DrawPanel(state, onAction, addText, scrolling)
+                }
+
                 ImageTab.Photo -> PhotoPanel(state, onAction, onPickPhoto, atScreenStart, scrolling)
             }
         }

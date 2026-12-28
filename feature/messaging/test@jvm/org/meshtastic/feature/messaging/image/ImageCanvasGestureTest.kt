@@ -35,6 +35,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import org.meshtastic.core.ui.theme.AppTheme
+import org.meshtastic.kim4.Im4Align
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -123,6 +124,15 @@ class ImageCanvasGestureTest {
     }
 
     @Test
+    fun theTextToolOpensAnyCaptionItTaps() = runComposeUiTest {
+        val caption = SketchItem.Label("Hi", Offset(200f, 200f), TEXT_MEDIUM, INK, 0, 80f, Im4Align.Left)
+        val drawn = state(tool = ImageTool.Text, selected = 0)
+        touch(drawn.copy(sketch = ImageSnapshot(items = listOf(box, caption)))) { click(Offset(230f, 220f)) }
+
+        assertEquals(listOf<ImageAction>(ImageAction.EditText(1)), actions)
+    }
+
+    @Test
     fun aCanceledMoveIsPutBack() = runComposeUiTest {
         touch(state(selected = 0)) {
             down(Offset(120f, 110f))
@@ -157,6 +167,20 @@ class ImageCanvasGestureTest {
         }
 
         assertEquals(emptyList<ImageAction>(), actions)
+    }
+
+    @Test
+    fun aSecondFingerDoesNotTurnAMoveIntoAPinch() = runComposeUiTest {
+        touch(state(selected = 0)) {
+            down(0, Offset(120f, 110f))
+            moveTo(0, Offset(150f, 150f))
+            down(1, Offset(280f, 280f))
+            moveTo(1, Offset(300f, 300f))
+            up(1)
+            up(0)
+        }
+
+        assertEquals(listOf(ImageAction.Drag(Offset(30f, 40f)), ImageAction.GestureEnd), actions)
     }
 
     @Test
