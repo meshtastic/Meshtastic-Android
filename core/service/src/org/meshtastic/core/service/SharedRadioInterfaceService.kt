@@ -80,6 +80,7 @@ import org.meshtastic.proto.MqttClientProxyMessage
 import org.meshtastic.sdk.AdminSessionStatus
 import org.meshtastic.sdk.ConfigPhase
 import org.meshtastic.sdk.ConnectionState
+import org.meshtastic.sdk.HandshakeProgress
 import org.meshtastic.sdk.MeshtasticException
 import org.meshtastic.sdk.NodeId
 import org.meshtastic.sdk.PacedMessageHandle
@@ -141,6 +142,11 @@ class SharedRadioInterfaceService(
     @Volatile private var activeRadioSession: OpenSession? = null
 
     private val activeLink = MutableStateFlow<ActiveLink?>(null)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override val handshakeProgress: Flow<HandshakeProgress?> = activeLink.flatMapLatest {
+        it?.link?.handshakeProgress ?: flowOf(null)
+    }
 
     /** Shown when no link is open: Disconnected, or Failed for a selected radio whose link could not open. */
     private val idleState = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)

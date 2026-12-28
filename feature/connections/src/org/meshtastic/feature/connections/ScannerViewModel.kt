@@ -75,6 +75,7 @@ import org.meshtastic.feature.connections.model.DeviceListEntry
 import org.meshtastic.feature.connections.model.DiscoveredDevices
 import org.meshtastic.feature.connections.model.GetDiscoveredDevicesUseCase
 import org.meshtastic.sdk.ConnectionState
+import org.meshtastic.sdk.HandshakeProgress
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
@@ -431,6 +432,10 @@ open class ScannerViewModel(
 
     /** Link admission state owned by the radio service; gates Connect until startup has prepared the selected radio. */
     val linkAdmission: StateFlow<LinkAdmissionState> = radioInterfaceService.linkAdmission
+
+    /** What the selected radio has sent in its running handshake, null outside one. */
+    val handshakeProgress: StateFlow<HandshakeProgress?> =
+        radioInterfaceService.handshakeProgress.stateInWhileSubscribed(initialValue = null)
 
     /** The active database's published ready address; a selection without it cannot admit a link. */
     val readyAddress: StateFlow<String?> = radioController.readyAddress

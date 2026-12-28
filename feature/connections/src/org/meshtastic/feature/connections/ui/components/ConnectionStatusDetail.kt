@@ -34,7 +34,9 @@ import org.meshtastic.core.resources.connection_failure_pairing_required
 import org.meshtastic.core.resources.connection_failure_unknown
 import org.meshtastic.core.resources.connection_failure_unreachable
 import org.meshtastic.core.resources.connection_phase_connecting
+import org.meshtastic.core.resources.connection_phase_handshake_channels
 import org.meshtastic.core.resources.connection_phase_handshake_config
+import org.meshtastic.core.resources.connection_phase_handshake_module_config
 import org.meshtastic.core.resources.connection_phase_handshake_nodes
 import org.meshtastic.core.resources.disconnecting
 import org.meshtastic.core.resources.node_restarting
@@ -42,6 +44,7 @@ import org.meshtastic.core.resources.not_connected
 import org.meshtastic.core.resources.reconnecting
 import org.meshtastic.sdk.ConfigPhase
 import org.meshtastic.sdk.ConnectionState
+import org.meshtastic.sdk.HandshakeProgress
 import org.meshtastic.sdk.MeshtasticException
 import kotlin.time.Instant
 
@@ -51,6 +54,7 @@ import kotlin.time.Instant
  * @property status what the connection is doing, shown unless [retry] stands in for it.
  * @property retry the countdown to the next attempt while the client waits out a backoff.
  * @property failure why the last attempt failed, in plain words. The platform's own message stays in the log.
+ * @property nodes how much of the node list has arrived, while it loads.
  * @property canConnect whether the client is not trying, so only the user connecting again brings it back.
  */
 data class ConnectionStatusDetail(
@@ -58,7 +62,11 @@ data class ConnectionStatusDetail(
     val retry: RetryCountdown?,
     val failure: StringResource?,
     val canConnect: Boolean = false,
+    val nodes: NodeListProgress? = null,
 )
+
+/** [received] nodes so far, of [expected] when the radio's estimate of the total still holds. */
+data class NodeListProgress(val received: Int, val expected: Int?)
 
 /** [seconds] until attempt number [attempt] starts. */
 data class RetryCountdown(val seconds: Int, val attempt: Int)
@@ -68,6 +76,7 @@ private const val MILLIS_PER_SECOND = 1_000L
 /**
  * Resolves this state at [now].
  *
+ * @param handshake what the radio has sent in the running handshake
  * @param restartExpected whether the node is applying a change that reboots it, so a drop reads as a restart
  * @param isBluetooth whether the link is Bluetooth, whose failures name a cause the user can act on
  * @param bluetoothNeedsLocation whether a Bluetooth scan here also needs location services, so an unavailable adapter
@@ -75,6 +84,7 @@ private const val MILLIS_PER_SECOND = 1_000L
  */
 fun ConnectionState.toConnectionStatusDetail(
     now: Instant,
+    handshake: HandshakeProgress? = null,
     restartExpected: Boolean = false,
     isBluetooth: Boolean = false,
     bluetoothNeedsLocation: Boolean = false,
@@ -93,12 +103,13 @@ fun ConnectionState.toConnectionStatusDetail(
             when (phase) {
                 ConfigPhase.Stage1,
                 ConfigPhase.Settling,
-                -> Res.string.connection_phase_handshake_config
+                -> handshake.configStep()
 
                 ConfigPhase.Stage2 -> Res.string.connection_phase_handshake_nodes
             },
             retry = null,
             failure = null,
+            nodes = handshake?.takeIf { phase == ConfigPhase.Stage2 }?.nodeListProgress(),
         )
 
     is ConnectionState.Reconnecting ->
@@ -133,6 +144,17 @@ fun ConnectionState.toConnectionStatusDetail(
             canConnect = !restartExpected,
         )
 }
+
+/** The radio sends its channels, then its config, then its module config. */
+private fun HandshakeProgress?.configStep(): StringResource = when {
+    this == null -> Res.string.connection_phase_handshake_config
+    moduleConfigs > 0 -> Res.string.connection_phase_handshake_module_config
+    configs == 0 && channels > 0 -> Res.string.connection_phase_handshake_channels
+    else -> Res.string.connection_phase_handshake_config
+}
+
+private fun HandshakeProgress.nodeListProgress() =
+    NodeListProgress(received = nodes, expected = expectedNodes?.takeIf { it >= nodes })
 
 /** A Bluetooth failure names its cause; other links get transport-neutral text, not pairing advice. */
 private fun MeshtasticException.failureLabel(isBluetooth: Boolean, bluetoothNeedsLocation: Boolean): StringResource =

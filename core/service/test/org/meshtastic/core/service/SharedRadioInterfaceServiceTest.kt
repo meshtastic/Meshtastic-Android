@@ -62,6 +62,7 @@ import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum
 import org.meshtastic.sdk.ConfigPhase
 import org.meshtastic.sdk.ConnectionState
+import org.meshtastic.sdk.HandshakeProgress
 import org.meshtastic.sdk.MeshtasticException
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -209,6 +210,19 @@ class SharedRadioInterfaceServiceTest {
         val drop = ConnectionState.Reconnecting(MeshtasticException.Transport("lost"), attempt = 1)
         link.connection.value = drop
         assertEquals(drop, serviceRepository.connectionState.value)
+    }
+
+    @Test
+    fun `handshake progress follows the open link and ends with it`() = runTest(testDispatcher) {
+        val (service, link) = connectedService()
+        val seen = mutableListOf<HandshakeProgress?>()
+        backgroundScope.launch { service.handshakeProgress.collect { seen += it } }
+        val progress = HandshakeProgress(10, 17, 8, nodes = 47, expectedNodes = 120)
+
+        link.handshakeProgress.value = progress
+        service.disconnect()
+
+        assertEquals(listOf(null, progress, null), seen)
     }
 
     @Test

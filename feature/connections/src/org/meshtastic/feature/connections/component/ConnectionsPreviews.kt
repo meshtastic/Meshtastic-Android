@@ -45,7 +45,9 @@ import org.meshtastic.feature.connections.ui.components.DisconnectButton
 import org.meshtastic.feature.connections.ui.components.LiveUpdateCard
 import org.meshtastic.feature.connections.ui.components.TransportSelector
 import org.meshtastic.proto.User
+import org.meshtastic.sdk.ConfigPhase
 import org.meshtastic.sdk.ConnectionState
+import org.meshtastic.sdk.HandshakeProgress
 import org.meshtastic.sdk.MeshtasticException
 
 private const val PREVIEW_BLE_RSSI = -60
@@ -92,6 +94,22 @@ fun ConnectingDeviceInfoPreview() {
             deviceAddress = "AA:BB:CC:DD:EE:FF",
             selectionKey = "xAA:BB:CC:DD:EE:FF",
             connectionState = ConnectionState.Connecting(attempt = 1),
+            onClickDisconnect = {},
+        )
+    }
+}
+
+@Suppress("PreviewPublic") // public so :screenshot-tests can reference it
+@PreviewLightDark
+@Composable
+fun ConnectingDeviceInfoNodesPreview() {
+    AppTheme {
+        ConnectingDeviceInfo(
+            deviceName = "Meshtastic_abcd",
+            deviceAddress = "AA:BB:CC:DD:EE:FF",
+            selectionKey = "xAA:BB:CC:DD:EE:FF",
+            connectionState = ConnectionState.Configuring(ConfigPhase.Stage2, 0.5f),
+            handshakeProgress = HandshakeProgress(10, 17, 8, nodes = 47, expectedNodes = 120),
             onClickDisconnect = {},
         )
     }
