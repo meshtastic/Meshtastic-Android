@@ -377,13 +377,34 @@ private class RadioSelectionDelegate(
     private var firmwareRestoreGrant: FirmwareRestoreGrant? = null
     private var nextFirmwareUpdateAuthorization = 0L
 
-    private data class FirmwareRestoreGrant(val address: String, val authorization: FirmwareUpdateAuthorization)
+    /**
+     * Counts ordinary [setDeviceAddress] writes, so a restore can tell a selection untouched since the flash began from
+     * one the user moved during it; guarded by [deviceSwitchMutex]. The flash's own release and restore writes go
+     * through [applyDeviceAddressLocked] and do not count — only user intent does.
+     */
+    private var userSelectionWrites = 0L
+
+    /**
+     * The one flash whose restore is authorized, with the selection snapshot [beginFirmwareUpdate] took. The restore
+     * may reselect the flash target over this snapshot's selection only while both the address and the write count
+     * still match, i.e. nobody changed the selection during the flash. [released] marks a stale-release downgrade: the
+     * flash's release found another radio live and deselected nothing, so it keeps the untouched-selection replace path
+     * but loses the deselected-restore path, which belongs to a release that deselected the radio itself.
+     */
+    private data class FirmwareRestoreGrant(
+        val address: String,
+        val authorization: FirmwareUpdateAuthorization,
+        val preFlashSelection: String?,
+        val preFlashSelectionWrites: Long,
+        val released: Boolean = false,
+    )
 
     override suspend fun setDeviceAddress(address: String) {
         deviceSwitchMutex.withLock {
             // Every ordinary address write is user intent, including an explicit disconnect already on the sentinel:
             // it ends any flash's right to restore a radio the user put away.
             firmwareRestoreGrant = null
+            userSelectionWrites++
             applyDeviceAddressLocked(address)
         }
         // Keep callbacks outside the transition mutex so observers cannot deadlock by scheduling another selection.
@@ -447,7 +468,16 @@ private class RadioSelectionDelegate(
     override suspend fun beginFirmwareUpdate(address: String): FirmwareUpdateAuthorization =
         deviceSwitchMutex.withLock {
             val authorization = FirmwareUpdateAuthorization(generation = ++nextFirmwareUpdateAuthorization)
-            firmwareRestoreGrant = FirmwareRestoreGrant(address, authorization)
+            firmwareRestoreGrant =
+                FirmwareRestoreGrant(
+                    address = address,
+                    authorization = authorization,
+                    // Snapshot the selection the flash starts from: an explicit recovery choice can target a saved
+                    // radio while another address the user chose earlier remains selected, and the restore may replace
+                    // that selection — but never one the user moved during the flash.
+                    preFlashSelection = radioInterfaceService.getDeviceAddress(),
+                    preFlashSelectionWrites = userSelectionWrites,
+                )
             authorization
         }
 
@@ -457,8 +487,10 @@ private class RadioSelectionDelegate(
             val grant = firmwareRestoreGrant ?: return@withLock
             val liveSelection = radioInterfaceService.getDeviceAddress()
             if (liveSelection != grant.address && !isDeselected(liveSelection)) {
-                // A stale release must not pull down a radio the user moved to after this flash armed.
-                firmwareRestoreGrant = null
+                // A stale release must not pull down a radio left selected after this flash armed, and it deselected
+                // nothing, so it downgrades: the untouched pre-flash-selection replace path survives, while the
+                // deselected-restore path stays owned by a release that deselected the radio itself.
+                firmwareRestoreGrant = grant.copy(released = true)
                 return@withLock
             }
             applyDeviceAddressLocked(NO_DEVICE_SELECTED)
@@ -476,10 +508,18 @@ private class RadioSelectionDelegate(
         val restored = deviceSwitchMutex.withLock {
             val liveSelection = radioInterfaceService.getDeviceAddress()
             val deselected = isDeselected(liveSelection)
-            if (!deselected && liveSelection != address) return@withLock false
+            if (
+                !deselected &&
+                liveSelection != address &&
+                !replacesUntouchedPreFlashSelection(liveSelection, address, authorization)
+            ) {
+                return@withLock false
+            }
             if (deselected && !isSerialAddress(address)) {
                 val grant = firmwareRestoreGrant
-                if (grant == null || grant.address != address || grant.authorization != authorization) {
+                if (
+                    grant == null || grant.released || grant.address != address || grant.authorization != authorization
+                ) {
                     return@withLock false
                 }
             }
@@ -512,6 +552,28 @@ private class RadioSelectionDelegate(
         }
         if (restored) deviceAddressChangeHook.onDeviceAddressChanged()
         return restored
+    }
+
+    /**
+     * True when the live selection is exactly the selection this flash began under and no ordinary [setDeviceAddress]
+     * write happened since [beginFirmwareUpdate] snapshotted it: a disconnected recovery screen offers a saved target
+     * while another address stays selected, the user explicitly chooses that target, and the restore then reselects it
+     * as an ordinary selection would. A different address or a disconnect during the flash bumped [userSelectionWrites]
+     * and cleared the grant, so a restore that would replace that moved selection refuses exactly as before; a reselect
+     * of the restore target itself never reaches this helper — the live-selection match above already restores it.
+     */
+    private fun replacesUntouchedPreFlashSelection(
+        liveSelection: String?,
+        address: String,
+        authorization: FirmwareUpdateAuthorization?,
+    ): Boolean {
+        val grant = firmwareRestoreGrant
+        return grant != null &&
+            grant.address == address &&
+            grant.authorization == authorization &&
+            !isDeselected(grant.preFlashSelection) &&
+            grant.preFlashSelection == liveSelection &&
+            grant.preFlashSelectionWrites == userSelectionWrites
     }
 
     override suspend fun admitRadioOwnership(

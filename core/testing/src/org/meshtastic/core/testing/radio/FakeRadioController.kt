@@ -268,10 +268,23 @@ class FakeRadioController :
             selectedDeviceAddressState.value = value
         }
 
-    private data class FirmwareRestoreGrant(val address: String, val authorization: FirmwareUpdateAuthorization)
+    /**
+     * The one flash whose restore is authorized, with the selection snapshot [beginFirmwareUpdate] took — the same
+     * untouched-selection allowance and stale-release downgrade the real controller enforces, so view-model tests
+     * exercise the production rule: a release that found another radio live keeps the replace path but loses the
+     * deselected-restore path.
+     */
+    private data class FirmwareRestoreGrant(
+        val address: String,
+        val authorization: FirmwareUpdateAuthorization,
+        val preFlashSelection: String?,
+        val preFlashSelectionWrites: Long,
+        val released: Boolean = false,
+    )
 
     private var firmwareRestoreGrant: FirmwareRestoreGrant? = null
     private var nextFirmwareUpdateAuthorization = 0L
+    private var userSelectionWrites = 0L
 
     /** One recorded [restoreAfterFirmwareUpdate] call. */
     data class FirmwareRestoreCall(
@@ -349,6 +362,7 @@ class FakeRadioController :
             beforeAdmitRadioOwnership = {}
             firmwareRestoreGrant = null
             nextFirmwareUpdateAuthorization = 0L
+            userSelectionWrites = 0L
             firmwareRestoreCalls.clear()
             beginFirmwareUpdateCalls.clear()
             releaseForFirmwareUpdateCalls = 0
@@ -739,6 +753,7 @@ class FakeRadioController :
 
     override suspend fun setDeviceAddress(address: String) = deviceSwitchMutex.withLock {
         firmwareRestoreGrant = null
+        userSelectionWrites++
         selectedDeviceAddress = address
         lastSetDeviceAddress = address
         activeSession.value = null
@@ -748,7 +763,13 @@ class FakeRadioController :
         deviceSwitchMutex.withLock {
             beginFirmwareUpdateCalls += address
             val authorization = FirmwareUpdateAuthorization(++nextFirmwareUpdateAuthorization)
-            firmwareRestoreGrant = FirmwareRestoreGrant(address, authorization)
+            firmwareRestoreGrant =
+                FirmwareRestoreGrant(
+                    address = address,
+                    authorization = authorization,
+                    preFlashSelection = selectedDeviceAddress,
+                    preFlashSelectionWrites = userSelectionWrites,
+                )
             authorization
         }
 
@@ -758,7 +779,7 @@ class FakeRadioController :
             val grant = firmwareRestoreGrant ?: return@withLock
             val live = selectedDeviceAddress
             if (live != grant.address && !live.isNullOrBlank() && live != NO_DEVICE_SELECTED) {
-                firmwareRestoreGrant = null
+                firmwareRestoreGrant = grant.copy(released = true)
                 return@withLock
             }
             selectedDeviceAddress = NO_DEVICE_SELECTED
@@ -775,10 +796,21 @@ class FakeRadioController :
         firmwareRestoreCalls += FirmwareRestoreCall(address, authorization, refreshGattCache)
         val live = selectedDeviceAddress
         val deselected = live.isNullOrBlank() || live == NO_DEVICE_SELECTED
-        if (!deselected && live != address) return@withLock false
+        if (!deselected && live != address) {
+            val grant = firmwareRestoreGrant
+            val untouchedPreFlashSelection =
+                grant != null &&
+                    grant.address == address &&
+                    grant.authorization == authorization &&
+                    !grant.preFlashSelection.isNullOrBlank() &&
+                    grant.preFlashSelection != NO_DEVICE_SELECTED &&
+                    grant.preFlashSelection == live &&
+                    grant.preFlashSelectionWrites == userSelectionWrites
+            if (!untouchedPreFlashSelection) return@withLock false
+        }
         if (deselected && DeviceAddress.parse(address)?.interfaceId != InterfaceId.SERIAL) {
             val grant = firmwareRestoreGrant
-            if (grant == null || grant.address != address || grant.authorization != authorization) {
+            if (grant == null || grant.released || grant.address != address || grant.authorization != authorization) {
                 return@withLock false
             }
         }

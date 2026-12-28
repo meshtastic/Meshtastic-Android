@@ -972,6 +972,72 @@ class RadioControllerImplTest {
     }
 
     @Test
+    fun `a stale release keeps the restore alive over the untouched pre-flash selection`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val before = "x11:22:33:44:55:66"
+        val controller = createController(scope = backgroundScope, deviceAddress = before)
+        radioInterfaceService.setDeviceAddressResult = { it in setOf(target, before, NO_DEVICE_SELECTED, null) }
+
+        // A disconnected recovery screen flashes a saved target while another radio stays selected, so the
+        // wireless handlers' own release is stale: the flash target was never the live selection.
+        val authorization = controller.beginFirmwareUpdate(target)
+        controller.releaseForFirmwareUpdate()
+
+        assertEquals(before, radioInterfaceService.getDeviceAddress(), "the stale release leaves the live radio alone")
+        assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
+        assertEquals(
+            target,
+            radioInterfaceService.getDeviceAddress(),
+            "the selection the flash started under is replaced when nobody changed it",
+        )
+        assertEquals(target, radioInterfaceService.gattCacheInvalidationRequestedFor)
+    }
+
+    @Test
+    fun `a restore refuses a selection the user makes during a stale-release flash`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val before = "x11:22:33:44:55:66"
+        val during = "x33:33:33:33:33:33"
+        val controller = createController(scope = backgroundScope, deviceAddress = before)
+        radioInterfaceService.setDeviceAddressResult = { true }
+
+        val authorization = controller.beginFirmwareUpdate(target)
+        controller.releaseForFirmwareUpdate()
+        controller.setDeviceAddress(during)
+
+        assertFalse(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
+        assertEquals(during, radioInterfaceService.getDeviceAddress(), "the mid-flash selection stays")
+        assertNull(radioInterfaceService.gattCacheInvalidationRequestedFor)
+    }
+
+    @Test
+    fun `a stale release loses the deselected-restore right`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val other = "x11:22:33:44:55:66"
+        val controller = createController(scope = backgroundScope, deviceAddress = target)
+        radioInterfaceService.setDeviceAddressResult = { true }
+
+        val authorization = controller.beginFirmwareUpdate(target)
+        // The transport moved on without this controller's own switch path, so the flash's release is stale and never
+        // deselected anything.
+        radioInterfaceService.setDeviceAddress(other)
+        controller.releaseForFirmwareUpdate()
+        radioInterfaceService.setDeviceAddress(NO_DEVICE_SELECTED)
+
+        val calls = mutableListOf<String>()
+        radioInterfaceService.onDisconnect = { calls += "disconnect" }
+        radioInterfaceService.onRequestGattCacheInvalidation = { address -> calls += "gatt:$address" }
+        radioInterfaceService.setDeviceAddressResult = { address ->
+            calls += "select:$address"
+            true
+        }
+        assertFalse(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
+        assertTrue(calls.isEmpty(), "a deselection this flash never performed grants no restore")
+        assertEquals(NO_DEVICE_SELECTED, radioInterfaceService.getDeviceAddress())
+        assertNull(radioInterfaceService.gattCacheInvalidationRequestedFor)
+    }
+
+    @Test
     fun `a newer flash authorization replaces the previous one`() = runTest {
         val target = "xAA:BB:CC:DD:EE:FF"
         val controller = createController(scope = backgroundScope, deviceAddress = NO_DEVICE_SELECTED)
@@ -1086,6 +1152,109 @@ class RadioControllerImplTest {
             assertEquals(target, shared.getDeviceAddress())
             assertEquals(1, links.opened.single().gattRefreshes, "the replacement link takes the GATT refresh")
         }
+    }
+
+    @Test
+    fun `a restore replaces another radio's pending refresh with its own`() = runTest {
+        withRealRadio {
+            nodeManager.myNodeNum.value = 1234
+            nodeManager.connectionIdentity.value = null
+            meshPrefs.deviceAddress.value = "n"
+            val controller = createController()
+            val target = "xAA:BB:CC:DD:EE:FF"
+            val other = "x11:22:33:44:55:66"
+
+            shared.requestGattCacheInvalidationOnNextConnect(other)
+            assertEquals(other, shared.pendingGattCacheInvalidationAddress)
+
+            val authorization = controller.beginFirmwareUpdate(target)
+            assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
+            advanceUntilIdle()
+
+            assertEquals(target, shared.getDeviceAddress())
+            assertEquals(
+                target,
+                shared.pendingGattCacheInvalidationAddress,
+                "the restore leaves its own target's refresh armed",
+            )
+            assertEquals(1, links.opened.single().gattRefreshes, "the opened link takes the target's refresh")
+        }
+    }
+
+    @Test
+    fun `releasing a flash deselects and drops its pending refresh`() = runTest {
+        withRealRadio(prefsAddress = "xAA:BB:CC:DD:EE:FF") {
+            nodeManager.myNodeNum.value = 1234
+            nodeManager.connectionIdentity.value = null
+            meshPrefs.deviceAddress.value = "xAA:BB:CC:DD:EE:FF"
+            shared.completeLinkAdmission("xAA:BB:CC:DD:EE:FF")
+            val controller = createController()
+            val target = "xAA:BB:CC:DD:EE:FF"
+
+            val authorization = controller.beginFirmwareUpdate(target)
+            shared.requestGattCacheInvalidationOnNextConnect(target)
+            assertEquals(target, shared.pendingGattCacheInvalidationAddress)
+
+            controller.releaseForFirmwareUpdate()
+            advanceUntilIdle()
+
+            assertNull(shared.getDeviceAddress(), "the release leaves the radio deselected")
+            assertNull(
+                shared.pendingGattCacheInvalidationAddress,
+                "the deselection ends the armed refresh",
+            )
+        }
+    }
+
+    @Test
+    fun `a restore reselects the target over a pre-flash selection left untouched`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val before = "x11:22:33:44:55:66"
+        val controller = createController(scope = backgroundScope, deviceAddress = before)
+        radioInterfaceService.setDeviceAddressResult = { it in setOf(target, before, NO_DEVICE_SELECTED, null) }
+
+        val authorization = controller.beginFirmwareUpdate(target)
+        assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
+
+        assertEquals(
+            target,
+            radioInterfaceService.getDeviceAddress(),
+            "the selection the flash started under is replaced when nobody changed it",
+        )
+        assertEquals(target, radioInterfaceService.gattCacheInvalidationRequestedFor)
+    }
+
+    @Test
+    fun `a restore refuses a selection changed during the flash`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val before = "x11:22:33:44:55:66"
+        val during = "x33:33:33:33:33:33"
+        val controller = createController(scope = backgroundScope, deviceAddress = before)
+        radioInterfaceService.setDeviceAddressResult = { true }
+
+        val authorization = controller.beginFirmwareUpdate(target)
+        controller.setDeviceAddress(during)
+
+        assertFalse(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
+        assertEquals(during, radioInterfaceService.getDeviceAddress(), "the mid-flash selection stays")
+        assertNull(radioInterfaceService.gattCacheInvalidationRequestedFor)
+    }
+
+    @Test
+    fun `a restore refuses a pre-flash selection moved and put back during the flash`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val before = "x11:22:33:44:55:66"
+        val moved = "x33:33:33:33:33:33"
+        val controller = createController(scope = backgroundScope, deviceAddress = before)
+        radioInterfaceService.setDeviceAddressResult = { true }
+
+        val authorization = controller.beginFirmwareUpdate(target)
+        controller.setDeviceAddress(moved)
+        controller.setDeviceAddress(before)
+
+        assertFalse(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
+        assertEquals(before, radioInterfaceService.getDeviceAddress(), "the reverted selection stays selected")
+        assertNull(radioInterfaceService.gattCacheInvalidationRequestedFor)
     }
 
     @Test

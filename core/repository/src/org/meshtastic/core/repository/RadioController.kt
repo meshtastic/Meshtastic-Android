@@ -25,8 +25,9 @@ import kotlin.jvm.JvmInline
 /**
  * Unique, single-flash authorization to restore a radio after the flash's own temporary release settles.
  *
- * The controller issues it in [RadioController.beginFirmwareUpdate] and only accepts the exact value while the flash's
- * release remains the live deselection; any intervening user selection or explicit disconnect invalidates it.
+ * The controller issues it in [RadioController.beginFirmwareUpdate]. A stale release retains the grant marked released,
+ * which cannot restore over a deselection but can replace the untouched pre-flash selection; an ordinary user
+ * selection, including an explicit disconnect, invalidates the grant.
  */
 @JvmInline value class FirmwareUpdateAuthorization(val generation: Long)
 
@@ -61,26 +62,34 @@ interface DeviceSelectionOperations {
 
     /**
      * Arms a unique restore authorization for a flash of [address], invalidating any earlier flash's authorization. The
-     * returned value belongs to this flash only and must be presented to [restoreAfterFirmwareUpdate].
+     * returned value belongs to this flash only and must be presented to [restoreAfterFirmwareUpdate]. Arming also
+     * snapshots the live selection, so the restore can tell a selection untouched since the flash began from one the
+     * user moved during it.
      */
     suspend fun beginFirmwareUpdate(address: String): FirmwareUpdateAuthorization
 
     /**
      * Performs the flash's temporary deselection under its active [beginFirmwareUpdate] authorization. It only
-     * deselects when the live selection is still the authorized target or is already deselected; a stale release never
-     * deselects another radio and clears the stale authorization instead. An ordinary [setDeviceAddress], including a
-     * repeated disconnect already on the no-device sentinel, invalidates the authorization.
+     * deselects when the live selection is still the authorized target or is already deselected; a stale release leaves
+     * another radio selected and retains the grant marked released, which cannot restore over a deselection but can
+     * replace the untouched pre-flash selection while no later ordinary selection write has happened. An ordinary
+     * [setDeviceAddress], including a repeated disconnect already on the no-device sentinel, clears the grant and
+     * invalidates the authorization.
      */
     suspend fun releaseForFirmwareUpdate()
 
     /**
-     * Restores [address] after a firmware flash only while the live transport selection is [address], or is deselected
-     * by this flash's own [releaseForFirmwareUpdate] under the exact [authorization]. A deselected wireless target
-     * never inherits permission from null or the no-device sentinel; a newer live radio selection is refused, and a
-     * missing, revoked or stale authorization returns false before any switch, refresh arm or preference write. A
-     * serial target keeps its legacy deselected-restore behavior. The check, optional GATT cache refresh arm, reselect
-     * and authorization consumption run under the device-switch mutex. Returns true when [address] is the live
-     * selection after the call.
+     * Restores [address] after a firmware flash only while the live transport selection is [address], is deselected by
+     * this flash's own [releaseForFirmwareUpdate] under the exact [authorization], or is exactly the selection this
+     * flash began under with no ordinary selection write since — a disconnected recovery screen offers a saved target
+     * while another address stays selected, and the user's explicit choice of that target then reselects it. A restore
+     * replacing a different live selection refuses once any ordinary selection write happened during the flash (a
+     * different address or a disconnect); reselecting [address] itself during the flash keeps the ordinary
+     * live-selection restore. A deselected wireless target never inherits permission from null or the no-device
+     * sentinel, and a missing, revoked or stale authorization returns false before any switch, refresh arm or
+     * preference write. A serial target keeps its legacy deselected-restore behavior. The check, optional GATT cache
+     * refresh arm, reselect and authorization consumption run under the device-switch mutex. Returns true when
+     * [address] is the live selection after the call.
      */
     suspend fun restoreAfterFirmwareUpdate(
         address: String,

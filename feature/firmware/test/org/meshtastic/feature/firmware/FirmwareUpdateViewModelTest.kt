@@ -1989,6 +1989,109 @@ class FirmwareUpdateViewModelTest : FirmwareUpdateViewModelTestFixture() {
     }
 
     @Test
+    fun `a recovery re-flash reselects its target when the pre-recovery selection is untouched`() = runTest {
+        val saved = "x1234abcd"
+        val other = "x11:22:33:44:55:66"
+        radioPrefs.devAddr.value = null
+        firmwareRecoveryDataSource.pending.value =
+            PendingFirmwareRecovery(
+                fullAddress = saved,
+                hwModel = 1,
+                pioEnv = "tbeam",
+                releaseType = "STABLE",
+                deviceName = "My Node",
+            )
+        firmwareUpdateManager.recoverDfuDeviceHandler = { _, _, _, updateState ->
+            // The SDK-owned release fires before the buttonless trigger, stale against the still-selected radio.
+            radioController.releaseForFirmwareUpdate()
+            updateState(FirmwareUpdateState.Success())
+            null
+        }
+        viewModel = createViewModel()
+        advanceUntilIdle()
+        // Another radio the user chose earlier stays selected but disconnected while the recovery is offered.
+        radioController.setDeviceAddress(other)
+
+        viewModel.startUpdate()
+        runCurrent()
+
+        assertIs<FirmwareUpdateState.Verifying>(viewModel.state.value)
+        assertEquals(
+            saved,
+            radioController.selectedDeviceAddress,
+            "the selection the recovery started under is replaced, as the merge base did",
+        )
+        assertTrue(radioController.gattCacheInvalidationRequested, "the recovered radio gets its GATT refresh armed")
+    }
+
+    @Test
+    fun `a recovery re-flash still defers to a selection the user makes during the recovery`() = runTest {
+        val saved = "x1234abcd"
+        val before = "x11:22:33:44:55:66"
+        val during = "xAA:BB:CC:DD:EE:FF"
+        radioPrefs.devAddr.value = null
+        firmwareRecoveryDataSource.pending.value =
+            PendingFirmwareRecovery(
+                fullAddress = saved,
+                hwModel = 1,
+                pioEnv = "tbeam",
+                releaseType = "STABLE",
+                deviceName = "My Node",
+            )
+        firmwareUpdateManager.recoverDfuDeviceHandler = { _, _, _, updateState ->
+            radioController.releaseForFirmwareUpdate()
+            radioController.setDeviceAddress(during)
+            updateState(FirmwareUpdateState.Success())
+            null
+        }
+        viewModel = createViewModel()
+        advanceUntilIdle()
+        radioController.setDeviceAddress(before)
+
+        viewModel.startUpdate()
+        advanceUntilIdle()
+
+        assertIs<FirmwareUpdateState.VerificationFailed>(viewModel.state.value)
+        assertEquals(during, radioController.selectedDeviceAddress, "a selection made during the recovery stays")
+        assertFalse(radioController.gattCacheInvalidationRequested, "no refresh is armed for the moved selection")
+        assertEquals(0, firmwareRecoveryDataSource.clearCount, "the record stays so a deliberate retry can re-verify")
+    }
+
+    @Test
+    fun `a recovery re-flash defers when the pre-recovery selection is moved and put back`() = runTest {
+        val saved = "x1234abcd"
+        val before = "x11:22:33:44:55:66"
+        val moved = "xAA:BB:CC:DD:EE:FF"
+        radioPrefs.devAddr.value = null
+        firmwareRecoveryDataSource.pending.value =
+            PendingFirmwareRecovery(
+                fullAddress = saved,
+                hwModel = 1,
+                pioEnv = "tbeam",
+                releaseType = "STABLE",
+                deviceName = "My Node",
+            )
+        firmwareUpdateManager.recoverDfuDeviceHandler = { _, _, _, updateState ->
+            radioController.releaseForFirmwareUpdate()
+            radioController.setDeviceAddress(moved)
+            radioController.setDeviceAddress(before)
+            updateState(FirmwareUpdateState.Success())
+            null
+        }
+        viewModel = createViewModel()
+        advanceUntilIdle()
+        radioController.setDeviceAddress(before)
+
+        viewModel.startUpdate()
+        advanceUntilIdle()
+
+        assertIs<FirmwareUpdateState.VerificationFailed>(viewModel.state.value)
+        assertEquals(before, radioController.selectedDeviceAddress, "the reverted selection stays selected")
+        assertFalse(radioController.gattCacheInvalidationRequested)
+        assertEquals(0, firmwareRecoveryDataSource.clearCount)
+    }
+
+    @Test
     fun `a same-address replacement between settle and admission is re-verified and resets once`() = runTest {
         val target = "xAA:BB:CC:DD:EE:FF"
         radioPrefs.devAddr.value = target

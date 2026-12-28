@@ -262,10 +262,14 @@ class ScannerViewModelTest : ScannerViewModelTestFixture() {
         val authorization = radioController.beginFirmwareUpdate(target)
         radioController.releaseForFirmwareUpdate()
 
+        // The release above deselected to the sentinel and recorded its write; clearing the record leaves only
+        // disconnect() itself able to satisfy the write assertion below.
+        radioController.lastSetDeviceAddress = null
+
         viewModel.disconnect()
         testScheduler.advanceUntilIdle()
 
-        assertEquals("n", radioController.lastSetDeviceAddress)
+        assertEquals("n", radioController.lastSetDeviceAddress, "disconnect performs the deselection itself")
         assertFalse(radioController.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = false))
         assertEquals("n", radioController.selectedDeviceAddress)
     }
