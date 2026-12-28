@@ -16,6 +16,8 @@
  */
 package org.meshtastic.feature.map.kml
 
+import org.meshtastic.kim4.ExperimentalIm4Api
+import org.meshtastic.kim4.Im4Document
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -72,5 +74,21 @@ fun KmlGroundOverlay.corners(): OverlayCorners {
         topRight = rotate(east, north),
         bottomRight = rotate(east, south),
         bottomLeft = rotate(west, south),
+    )
+}
+
+/**
+ * Where an im4 image's corners land for the three edges a `MapArea` gives, or null when they name no area. Across the
+ * 180th meridian the east edge runs past 180 degrees, so the image is not stretched the long way round.
+ */
+@OptIn(ExperimentalIm4Api::class)
+fun Im4Document.overlayCornersOrNull(northE7: Int, westE7: Int, eastE7: Int): OverlayCorners? {
+    val bounds = mapBoundsOrNull(northE7, westE7, eastE7) ?: return null
+    val east = if (bounds.east < bounds.west) bounds.east + 2 * DEGREES_PER_HALF_TURN else bounds.east
+    return OverlayCorners(
+        topLeft = OverlayCorner(bounds.west, bounds.north),
+        topRight = OverlayCorner(east, bounds.north),
+        bottomRight = OverlayCorner(east, bounds.south),
+        bottomLeft = OverlayCorner(bounds.west, bounds.south),
     )
 }

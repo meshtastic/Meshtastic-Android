@@ -1022,6 +1022,10 @@ ignore
 ignore_add
 ignore_incoming
 ignore_remove
+im4_image
+im4_image_with_text
+im4_invalid
+im4_unsupported
 ### IMPORT ###
 import_configuration
 import_export_label

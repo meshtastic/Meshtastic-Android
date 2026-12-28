@@ -326,3 +326,5 @@ meshtastic-sdk-transport-websocket = { module = "org.meshtastic:sdk-transport-we
 meshtastic-protobufs = { module = "org.meshtastic:protobufs", version.ref = "meshtastic-protobufs" }
 
 kp1812 = { module = "org.meshtastic:kp1812", version = "0.2.2" }
+
+kim4 = { module = "org.meshtastic:kim4", version = "0.1.0" }

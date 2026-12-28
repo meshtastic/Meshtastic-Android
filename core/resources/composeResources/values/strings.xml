@@ -1079,6 +1079,10 @@
     <string name="ignore_add">Add '%1$s' to ignore list?</string>
     <string name="ignore_incoming">Ignore incoming</string>
     <string name="ignore_remove">Remove '%1$s' from ignore list?</string>
+    <string name="im4_image">Image</string>
+    <string name="im4_image_with_text">Image with text: %1$s</string>
+    <string name="im4_invalid">This image can't be shown</string>
+    <string name="im4_unsupported">This image uses a format this app version can't show</string>
     <!-- IMPORT -->
     <string name="import_configuration">Import configuration</string>
     <string name="import_export_label">Import/Export</string>
