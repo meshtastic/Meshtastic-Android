@@ -221,6 +221,9 @@ class FakeRadioInterfaceService(val serviceScope: CoroutineScope = MainScope()) 
     /** Runs at the start of every [disconnect]. */
     var onDisconnect: suspend () -> Unit = {}
 
+    /** Runs inside every GATT cache invalidation request, so a test can log it against other calls. */
+    var onRequestGattCacheInvalidation: (String) -> Unit = {}
+
     override fun connect() {
         connectCount++
         onConnect()
@@ -230,6 +233,7 @@ class FakeRadioInterfaceService(val serviceScope: CoroutineScope = MainScope()) 
     override suspend fun disconnect() {
         disconnectCount++
         onDisconnect()
+        gattCacheInvalidationRequestedForState.value = null
         revokeActiveSession()
     }
 
@@ -363,13 +367,17 @@ class FakeRadioInterfaceService(val serviceScope: CoroutineScope = MainScope()) 
         return true
     }
 
-    private val gattCacheInvalidationRequestedState = atomic(false)
+    private val gattCacheInvalidationRequestedForState = atomic<String?>(null)
 
-    /** Whether [requestGattCacheInvalidationOnNextConnect] was called. */
-    val gattCacheInvalidationRequested: Boolean
-        get() = gattCacheInvalidationRequestedState.value
+    /** The address [requestGattCacheInvalidationOnNextConnect] armed, or null when no request is pending. */
+    val gattCacheInvalidationRequestedFor: String?
+        get() = gattCacheInvalidationRequestedForState.value
 
-    override fun requestGattCacheInvalidationOnNextConnect() {
-        gattCacheInvalidationRequestedState.value = true
+    override val pendingGattCacheInvalidationAddress: String?
+        get() = gattCacheInvalidationRequestedForState.value
+
+    override suspend fun requestGattCacheInvalidationOnNextConnect(address: String) {
+        onRequestGattCacheInvalidation(address)
+        gattCacheInvalidationRequestedForState.value = address
     }
 }

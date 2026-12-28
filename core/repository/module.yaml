@@ -17,6 +17,7 @@ dependencies:
   - $libs.meshtastic.sdk.core: exported
   - //core/common
   - //core/database
+  - $libs.kotlinx.atomicfu
   - $libs.kotlinx.coroutines.core
   - $libs.kermit
   - $libs.androidx.paging.common

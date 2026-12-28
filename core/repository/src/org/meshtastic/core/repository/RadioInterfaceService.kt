@@ -240,11 +240,22 @@ interface RadioInterfaceService : RadioSessionAuthority {
     suspend fun disconnect()
 
     /**
-     * Requests that the next Bluetooth connection refreshes Android's GATT service cache before service discovery,
-     * after a firmware update that may have changed the radio's service table on the same address. Cleared by
-     * [disconnect] and by selecting a different radio.
+     * Requests that the next Bluetooth connection to [address] refreshes Android's GATT service cache before service
+     * discovery, after a firmware update that may have changed the radio's service table on the same address. The
+     * request binds to [address]: only a link opened for it takes it, and a connection that link observes after arming
+     * spends the request so it is no longer pending or handed to a replacement. Cleared by [disconnect], by
+     * deselecting, and by selecting a different radio. Best-effort: a link replaced repeatedly between connects can
+     * miss the request. Suspends only to serialize the arm with the link's open and close.
      */
-    fun requestGattCacheInvalidationOnNextConnect()
+    suspend fun requestGattCacheInvalidationOnNextConnect(address: String)
+
+    /**
+     * The radio address whose next Bluetooth connection still has an armed GATT cache refresh, or null when none is
+     * armed or the link the request bound to has observed a connection since arming. Exposed so the device controller
+     * can carry a pre-armed firmware refresh across its own stop before reselecting the target radio.
+     */
+    val pendingGattCacheInvalidationAddress: String?
+        get() = null
 
     /** Returns the current device address. */
     fun getDeviceAddress(): String?

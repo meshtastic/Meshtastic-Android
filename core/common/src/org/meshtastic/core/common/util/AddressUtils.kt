@@ -29,6 +29,9 @@ fun normalizeAddress(addr: String?): String {
     }
 }
 
+/** The stored form of "no device selected": the address callers store to deselect the radio. */
+const val NO_DEVICE_SELECTED = "n"
+
 /**
  * True iff [normalized] (the output of [normalizeAddress]) is a no-device sentinel that DB naming collapses to the
  * default database. Single source of truth for "no real device selected".

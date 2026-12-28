@@ -94,11 +94,18 @@ internal class FakeFirmwareRecoverySource : FirmwareRecoverySource {
     var clearCount = 0
         private set
 
+    /**
+     * When set, [clear] parks on it before recording, so a test can move the world while the verification block is
+     * suspended inside the recovery clear.
+     */
+    var clearGate: (suspend () -> Unit)? = null
+
     override suspend fun set(recovery: PendingFirmwareRecovery) {
         setCalls += recovery
     }
 
     override suspend fun clear() {
+        clearGate?.invoke()
         clearCount++
     }
 }

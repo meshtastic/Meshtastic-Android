@@ -195,6 +195,9 @@ interface AdminController {
     /** Performs a factory reset on a node, BLE bonds included. */
     suspend fun factoryReset(destNum: Int): AdminResult<Unit>
 
+    /** Resets only the local node verified on [session]. Never redirects to a replacement session or remote node. */
+    suspend fun factoryResetOn(session: RadioSessionContext, destNum: Int): AdminResult<Unit>
+
     /** Resets the NodeDB on a node. */
     suspend fun nodedbReset(destNum: Int, preserveFavorites: Boolean): AdminResult<Unit>
 

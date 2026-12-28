@@ -68,6 +68,9 @@ internal class FakeLink(val address: String, clientScope: CoroutineScope? = null
     /** When set, [disconnect] waits on it before reporting; a test parks the supervisor's mutex there. */
     var disconnectGate: CompletableDeferred<Unit>? = null
 
+    /** Runs inside [refreshGattCacheOnNextConnect] before it returns; a test injects a selection change there. */
+    var onRefreshGattCache: (() -> Unit)? = null
+
     /**
      * Runs once when the admitted session scope is next observed active, before that observation reports active; a test
      * replaces the selected link between the admission check and the handoff. Arm it after startup and handshake so an
@@ -134,6 +137,7 @@ internal class FakeLink(val address: String, clientScope: CoroutineScope? = null
     override fun refreshGattCacheOnNextConnect(): Boolean {
         val ble = address.startsWith(InterfaceId.BLUETOOTH.id)
         if (ble) gattRefreshes++
+        onRefreshGattCache?.invoke()
         return ble
     }
 

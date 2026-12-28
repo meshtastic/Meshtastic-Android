@@ -61,6 +61,12 @@ interface RadioController :
      */
     val readyAddress: StateFlow<String?>
 
+    /** Live transport selection, or null when no radio is selected. */
+    val currentDeviceAddressFlow: StateFlow<String?>
+
+    /** The radio session currently admitted for the selected link, or null. */
+    val activeSession: StateFlow<RadioSessionContext?>
+
     /** Clears the current [clientNotification]. */
     fun clearClientNotification()
 
@@ -120,8 +126,32 @@ interface RadioController :
     suspend fun setDeviceAddress(address: String)
 
     /**
-     * Requests that the next BLE connection invalidates Android's GATT service cache. Call before [setDeviceAddress]
-     * when reconnecting after a firmware update.
+     * Requests that the next BLE connection to [address] invalidates Android's GATT service cache. Call with the
+     * explicit firmware target address before [setDeviceAddress] when reconnecting after a firmware update.
      */
-    fun requestGattCacheInvalidationOnNextConnect()
+    suspend fun requestGattCacheInvalidationOnNextConnect(address: String)
+
+    /**
+     * Restores [address] after a firmware flash only while the live transport selection is deselected or already
+     * [address]. The check, optional GATT cache refresh arm and reselect run under the device-switch mutex, so a newer
+     * user selection is never overridden and a skipped restore leaves no refresh armed for it. Returns true when
+     * [address] is the live selection after the call.
+     */
+    suspend fun restoreAfterFirmwareUpdate(address: String, refreshGattCache: Boolean): Boolean
+
+    /**
+     * Runs [block] only when [expectedAddress] is the live transport selection and, when [expectedSessionGeneration] is
+     * non-null, the active session at entry matches [expectedAddress] and that generation and still owns admission. The
+     * selection check, session check and [block] run under the device-switch mutex, so a concurrent selection change
+     * cannot switch the radio or database while [block] runs. The session check is entry-only: transport-side teardown
+     * or a same-address session replacement can still revoke the session while [block] suspends, and this function
+     * neither cancels nor rolls back [block]'s work. Operations inside [block] that depend on session admission must
+     * validate that session themselves rather than relying on this wrapper. Returns null without running [block] when
+     * the entry ownership check fails.
+     */
+    suspend fun <T> runIfRadioOwned(
+        expectedAddress: String,
+        expectedSessionGeneration: Long?,
+        block: suspend () -> T,
+    ): T?
 }

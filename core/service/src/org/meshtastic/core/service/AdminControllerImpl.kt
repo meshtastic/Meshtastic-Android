@@ -344,6 +344,16 @@ internal class AdminControllerImpl(
         return onNode(destNum) { factoryReset(preserveBleBonds = false) }
     }
 
+    override suspend fun factoryResetOn(session: RadioSessionContext, destNum: Int): AdminResult<Unit> {
+        val admin = if (isLocal(destNum) && radio.isSessionActive(session)) radio.adminForSession(session) else null
+        return try {
+            admin?.factoryReset(preserveBleBonds = false) ?: AdminResult.NodeUnreachable
+        } catch (e: MeshtasticException) {
+            Logger.w(e) { "Factory reset ended with the verified radio session" }
+            AdminResult.NodeUnreachable
+        }
+    }
+
     override suspend fun nodedbReset(destNum: Int, preserveFavorites: Boolean): AdminResult<Unit> =
         onNode(destNum) { nodeDbReset(preserveFavorites) }
 

@@ -134,7 +134,7 @@ abstract class FirmwareUpdateViewModelTestFixture {
         radioOperationLock,
         TestApplicationCoroutineScope(testDispatcher),
         analytics,
-        NodeRestartTracker(TestApplicationCoroutineScope(testDispatcher)),
+        nodeRestartTracker,
         bluetoothRepository,
         firmwareUpdateStatusRepository,
         FakeUiPrefs(),
@@ -142,6 +142,9 @@ abstract class FirmwareUpdateViewModelTestFixture {
     )
 
     internal val firmwareUpdateStatusRepository = FirmwareUpdateStatusRepository()
+
+    /** The restart window the view model arms; tests assert on it directly. */
+    internal val nodeRestartTracker = NodeRestartTracker(TestApplicationCoroutineScope(testDispatcher))
 
     /** An nRF52 on BLE with a Meshtastic bootloader build, whose firmware reports [packedBootloader] (0 for none). */
     internal fun TestScope.useBleNrf52WithBootloaderBuild(packedBootloader: Int, notInUpdateMode: Boolean = true) {

@@ -16,11 +16,13 @@
  */
 package org.meshtastic.core.testing.radio
 
+import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.meshtastic.core.common.util.NO_DEVICE_SELECTED
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.Position
 import org.meshtastic.core.model.TelemetryType
@@ -223,19 +225,42 @@ class FakeRadioController :
     var editSettingsCalled = false
     var startProvideLocationCalled = false
     var stopProvideLocationCalled = false
-    var gattCacheInvalidationRequested = false
-        private set
+    private val gattCacheInvalidationRequestedForState = atomic<String?>(null)
+
+    /** Test hook that can suspend before a GATT refresh request is recorded. */
+    var beforeGattCacheInvalidation: suspend (String) -> Unit = {}
+
+    /** The address [requestGattCacheInvalidationOnNextConnect] armed, or null when no request is pending. */
+    val gattCacheInvalidationRequestedFor: String?
+        get() = gattCacheInvalidationRequestedForState.value
+
+    val gattCacheInvalidationRequested: Boolean
+        get() = gattCacheInvalidationRequestedFor != null
 
     override val sessionGeneration: StateFlow<Long>
         field: MutableStateFlow<Long> = mutableStateFlow(0L)
+
+    private val selectedDeviceAddressState = MutableStateFlow<String?>(null)
+
+    override val currentDeviceAddressFlow: StateFlow<String?> = selectedDeviceAddressState
+
+    override val activeSession: StateFlow<RadioSessionContext?>
+        field: MutableStateFlow<RadioSessionContext?> = mutableStateFlow(null)
 
     private val deviceSwitchMutex = Mutex()
 
     /** Test hook that can suspend while a conditional local-configuration restore owns device selection. */
     var beforeRestoreLocalConfiguration: suspend () -> Unit = {}
 
+    /** Test hook that can suspend before a factory reset is recorded. */
+    var beforeFactoryReset: suspend () -> Unit = {}
+
     /** Device identity currently owned by the conditional restore seam. */
-    var selectedDeviceAddress: String? = null
+    var selectedDeviceAddress: String?
+        get() = selectedDeviceAddressState.value
+        set(value) {
+            selectedDeviceAddressState.value = value
+        }
 
     /** Deterministic test hook invoked inside every [requestRebootOta] call with the request parameters. */
     var onRequestRebootOta: suspend (destNum: Int, mode: Int, hash: ByteArray?) -> Unit = { _, _, _ -> }
@@ -247,6 +272,7 @@ class FakeRadioController :
             favoritedNodes.clear()
             sentSharedContacts.clear()
             factoryResetCalls.clear()
+            factoryResetResolvedSessions.clear()
             displayMirrorCalls.clear()
             displayFrameRequests = 0
             inputEvents.clear()
@@ -288,9 +314,12 @@ class FakeRadioController :
             startProvideLocationCalled = false
             stopProvideLocationCalled = false
             onRequestRebootOta = { _, _, _ -> }
-            gattCacheInvalidationRequested = false
+            gattCacheInvalidationRequestedForState.value = null
+            beforeGattCacheInvalidation = {}
+            beforeFactoryReset = {}
             beforeRestoreLocalConfiguration = {}
             selectedDeviceAddress = null
+            activeSession.value = null
             sessionGeneration.value = 0L
         }
     }
@@ -539,9 +568,31 @@ class FakeRadioController :
     /** Destination node numbers of [factoryReset] calls, for tests asserting a reset was (or was not) sent. */
     val factoryResetCalls = mutableListOf<Int>()
 
-    override suspend fun factoryReset(destNum: Int): AdminResult<Unit> {
+    /** Session used by each dispatched reset; rejected requests record nothing. */
+    val factoryResetResolvedSessions = mutableListOf<RadioSessionContext?>()
+
+    override suspend fun factoryReset(destNum: Int): AdminResult<Unit> = recordReset(activeSession.value, destNum)
+
+    override suspend fun factoryResetOn(session: RadioSessionContext, destNum: Int): AdminResult<Unit> {
+        if (session != activeSession.value) return AdminResult.NodeUnreachable
+        return recordReset(session, destNum)
+    }
+
+    private suspend fun recordReset(session: RadioSessionContext?, destNum: Int): AdminResult<Unit> {
+        beforeFactoryReset()
+        factoryResetResolvedSessions += session
         factoryResetCalls += destNum
         return writeResult
+    }
+
+    /**
+     * Revokes the active session and admits a replacement at the same selected address, as the service can without the
+     * device-switch mutex: a controller-side ownership check cannot see it happen.
+     */
+    fun replaceSessionAtSameAddress() {
+        val current = activeSession.value ?: error("replaceSessionAtSameAddress needs an active session to replace")
+        sessionGeneration.value += 1
+        activeSession.value = RadioSessionContext(sessionGeneration.value, current.address)
     }
 
     override suspend fun nodedbReset(destNum: Int, preserveFavorites: Boolean): AdminResult<Unit> = writeResult
@@ -641,16 +692,67 @@ class FakeRadioController :
     override suspend fun setDeviceAddress(address: String) = deviceSwitchMutex.withLock {
         selectedDeviceAddress = address
         lastSetDeviceAddress = address
+        activeSession.value = null
     }
 
-    override fun requestGattCacheInvalidationOnNextConnect() {
-        gattCacheInvalidationRequested = true
+    override suspend fun restoreAfterFirmwareUpdate(address: String, refreshGattCache: Boolean): Boolean =
+        deviceSwitchMutex.withLock {
+            val live = selectedDeviceAddress
+            if (!live.isNullOrBlank() && live != NO_DEVICE_SELECTED && live != address) return@withLock false
+            if (refreshGattCache) {
+                beforeGattCacheInvalidation(address)
+                gattCacheInvalidationRequestedForState.value = address
+            }
+            selectedDeviceAddress = address
+            lastSetDeviceAddress = address
+            if (connectionState.value is ConnectionState.Connected) admitActiveSession()
+            true
+        }
+
+    override suspend fun <T> runIfRadioOwned(
+        expectedAddress: String,
+        expectedSessionGeneration: Long?,
+        block: suspend () -> T,
+    ): T? = deviceSwitchMutex.withLock {
+        if (selectedDeviceAddress != expectedAddress) return@withLock null
+        if (expectedSessionGeneration != null) {
+            val session = activeSession.value
+            if (
+                session == null || session.address != expectedAddress || session.generation != expectedSessionGeneration
+            ) {
+                return@withLock null
+            }
+        }
+        block()
+    }
+
+    override suspend fun requestGattCacheInvalidationOnNextConnect(address: String) {
+        beforeGattCacheInvalidation(address)
+        gattCacheInvalidationRequestedForState.value = address
     }
 
     // --- Helper methods for testing ---
 
     fun setConnectionState(state: ConnectionState) {
         connectionState.value = state
+        if (state is ConnectionState.Connected) {
+            admitActiveSession()
+        } else {
+            activeSession.value = null
+        }
+    }
+
+    private fun admitActiveSession() {
+        val address = selectedDeviceAddress ?: return
+        if (activeSession.value?.address != address) {
+            sessionGeneration.value += 1
+            activeSession.value = RadioSessionContext(sessionGeneration.value, address)
+        }
+    }
+
+    fun setActiveSession(context: RadioSessionContext?) {
+        activeSession.value = context
+        sessionGeneration.value = context?.generation ?: sessionGeneration.value
     }
 
     fun setSessionGeneration(generation: Long) {

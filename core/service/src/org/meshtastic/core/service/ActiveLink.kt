@@ -16,6 +16,7 @@
  */
 package org.meshtastic.core.service
 
+import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import org.meshtastic.core.repository.RadioLink
@@ -42,6 +43,9 @@ internal class ActiveLink(
 
     /** Whether this link has reached [ConnectionState.Connected]; failures before that name a connect problem. */
     @Volatile var connected = false
+
+    /** Counts [ConnectionState.Connected] observations, so a GATT refresh can tell progress made after it bound. */
+    val connectionProgress = atomic(0L)
 
     /** The reason last shown for this link, so an attempt that fails the same way stays quiet. */
     @Volatile var shownReason: TransportDisconnectReason? = null
