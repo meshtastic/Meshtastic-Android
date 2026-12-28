@@ -26,7 +26,7 @@ import org.jetbrains.skia.ImageInfo
 
 private const val BYTES_PER_PIXEL = 4
 
-internal actual fun argbImageBitmap(argb: IntArray, width: Int, height: Int): ImageBitmap {
+actual fun argbImageBitmap(argb: IntArray, width: Int, height: Int): ImageBitmap {
     // BGRA_8888 is an ARGB int's bytes, lowest first.
     val bytes =
         ByteArray(argb.size * BYTES_PER_PIXEL) {

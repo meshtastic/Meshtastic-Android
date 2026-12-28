@@ -55,6 +55,12 @@ fun Im4Image(result: Im4Result, modifier: Modifier = Modifier) {
     }
 }
 
+/** An im4 document already in hand, drawn as [Im4Image] draws a decoded one. */
+@Composable
+fun Im4Image(document: Im4Document, modifier: Modifier = Modifier) {
+    Im4Canvas(document, modifier)
+}
+
 @Composable
 private fun Im4Fallback(message: String, modifier: Modifier = Modifier) {
     Text(

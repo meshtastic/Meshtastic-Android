@@ -20,4 +20,4 @@ package org.meshtastic.core.ui.im4
 import androidx.compose.ui.graphics.ImageBitmap
 
 /** A bitmap of unpremultiplied `0xAARRGGBB` pixels, row by row. */
-internal expect fun argbImageBitmap(argb: IntArray, width: Int, height: Int): ImageBitmap
+expect fun argbImageBitmap(argb: IntArray, width: Int, height: Int): ImageBitmap
