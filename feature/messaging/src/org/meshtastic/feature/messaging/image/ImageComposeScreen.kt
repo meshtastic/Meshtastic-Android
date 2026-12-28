@@ -55,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
@@ -163,7 +164,7 @@ internal fun ImageComposeContent(
         ImageTextDialog(
             at = Offset(x, textY),
             argb = state.argb,
-            sketchWidth = state.sketch.shape.width,
+            sketch = Size(state.sketch.shape.width, state.sketch.shape.height),
             onAdd = { onAction(ImageAction.Add(it)) },
             onDismiss = { textX = null },
         )

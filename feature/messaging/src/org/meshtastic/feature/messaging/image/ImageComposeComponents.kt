@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -53,6 +54,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -86,6 +88,7 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Warning
 import org.meshtastic.kim4.Im4Align
 import org.meshtastic.kim4.Im4Encoding
+import kotlin.math.roundToInt
 
 private const val TEXT_MAX_LENGTH = 60
 
@@ -219,7 +222,7 @@ private fun Overflowing(closest: Im4Encoding?, maxBytes: Int) {
 internal fun ImageTextDialog(
     at: Offset,
     argb: Int,
-    sketchWidth: Float,
+    sketch: Size,
     onAdd: (SketchItem.Label) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -238,16 +241,16 @@ internal fun ImageTextDialog(
             val text = field.text.toString().trim()
             if (text.isNotEmpty()) {
                 // A density of one makes sp mean sketch units.
-                val measured =
-                    measurer.measure(
-                        text,
-                        TextStyle(fontSize = size.sp, fontFamily = style.fontFamily),
-                        softWrap = false,
-                        maxLines = 1,
-                        density = Density(1f),
-                    )
-                val width = measured.size.width.toFloat()
-                onAdd(labelItem(text, at, size, argb, background, align, width, sketchWidth))
+                val unit = Density(1f)
+                val textStyle = TextStyle(fontSize = size.sp, fontFamily = style.fontFamily)
+                val line = measurer.measure(text, textStyle, softWrap = false, maxLines = 1, density = unit)
+                val width = line.size.width.toFloat()
+                val label = labelItem(text, at, size, argb, background, align, width, sketch.width)
+                val box = Constraints.fixedWidth(label.boxWidth.roundToInt().coerceAtLeast(1))
+                val height = measurer.measure(text, textStyle, constraints = box, density = unit).size.height
+                // A new caption starts inside the image; one too tall for it starts at the top.
+                val top = label.at.y.coerceIn(0f, (sketch.height - height).coerceAtLeast(0f))
+                onAdd(label.copy(at = Offset(label.at.x, top)))
             }
             onDismiss()
         },
