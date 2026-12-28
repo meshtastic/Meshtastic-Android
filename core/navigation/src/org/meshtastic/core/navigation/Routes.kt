@@ -52,6 +52,8 @@ sealed interface ContactsRoute : Route {
     @Serializable data class Share(val message: String) : ContactsRoute
 
     @Serializable data object QuickChat : ContactsRoute
+
+    @Serializable data class ImageCompose(val contactKey: String, val replyId: Int? = null) : ContactsRoute
 }
 
 @Serializable

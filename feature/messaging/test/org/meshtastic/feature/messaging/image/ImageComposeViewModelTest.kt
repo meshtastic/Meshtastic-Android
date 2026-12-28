@@ -1,0 +1,203 @@
+/*
+ * Copyright (c) 2026 Meshtastic LLC
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.meshtastic.feature.messaging.image
+
+import androidx.compose.ui.geometry.Offset
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.meshtastic.core.testing.platform.FakeFileService
+import org.meshtastic.kim4.Im4EncodeOptions
+import org.meshtastic.kim4.Im4EncodeOptionsBuilder
+import org.meshtastic.kim4.Im4Encoder
+import org.meshtastic.kim4.Im4Sketch
+import org.meshtastic.kim4.im4Sketch
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+
+private const val DIRECT = "0!abcd1234"
+private const val CHANNEL = "0^all"
+private const val OVERFLOWING_TEXTS = 200
+private const val BLACK = 0xFF000000.toInt()
+private const val DEBOUNCE_MARGIN = 200L
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ImageComposeViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+    private val sent = mutableListOf<ByteArray>()
+    private val offered = mutableListOf<Int>()
+
+    private val sender =
+        object : PacketMediaSender {
+            override val isAvailable = true
+
+            override suspend fun sendIm4(im4: ByteArray, contactKey: String, replyId: Int?) {
+                sent += im4
+            }
+        }
+
+    // Sessions only come from the real encoder, so these sketches decide what a result is.
+    private val small = im4Sketch(SKETCH_SIDE, SKETCH_SIDE) { dot(10f, 10f, BLACK, 10f) }
+    private val overflowing =
+        im4Sketch(SKETCH_SIDE, SKETCH_SIDE) {
+            repeat(OVERFLOWING_TEXTS) { text("Checkpoint number $it", 0f, it.toFloat(), 24f, BLACK) }
+        }
+
+    @BeforeTest
+    fun setUp() {
+        Dispatchers.setMain(dispatcher)
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private fun viewModel(
+        contactKey: String = DIRECT,
+        replyId: Int? = null,
+        encoder: SketchEncoder = SketchEncoder(Im4Encoder::start),
+    ) = ImageComposeViewModel(
+        contactKey = contactKey,
+        replyId = replyId,
+        fileService = FakeFileService(),
+        sender = sender,
+        encoder = encoder,
+        dispatcher = dispatcher,
+    )
+
+    private fun run(body: suspend TestScope.() -> Unit) = runTest(dispatcher, timeout = 30.seconds, testBody = body)
+
+    private fun dot(x: Float) = SketchItem.Stroke(listOf(Offset(x, x)), BLACK, WIDTH_MEDIUM, fill = false)
+
+    private fun ImageComposeViewModel.add(item: SketchItem) = onAction(ImageAction.Add(item))
+
+    @Test
+    fun undoRestoresThePhotoAndTheStrokes() = run {
+        val viewModel = viewModel()
+        val photo = ArgbPhoto(2, 2, IntArray(4) { BLACK })
+        viewModel.add(dot(10f))
+        viewModel.setPhoto(photo)
+        viewModel.onAction(ImageAction.RemovePhoto)
+
+        viewModel.onAction(ImageAction.Undo)
+        assertEquals(photo, viewModel.state.value.sketch.photo)
+        assertEquals(listOf<SketchItem>(dot(10f)), viewModel.state.value.sketch.items)
+
+        viewModel.onAction(ImageAction.Undo)
+        assertNull(viewModel.state.value.sketch.photo)
+        assertEquals(listOf<SketchItem>(dot(10f)), viewModel.state.value.sketch.items)
+    }
+
+    @Test
+    fun redoIsDroppedByANewEdit() = run {
+        val viewModel = viewModel()
+        viewModel.add(dot(10f))
+        viewModel.onAction(ImageAction.Undo)
+        viewModel.add(dot(20f))
+
+        viewModel.onAction(ImageAction.Redo)
+
+        assertEquals(listOf<SketchItem>(dot(20f)), viewModel.state.value.sketch.items)
+        assertFalse(viewModel.state.value.canRedo)
+    }
+
+    @Test
+    fun aTooBigResultDisablesSend() = run {
+        val viewModel =
+            viewModel(
+                encoder = { sketch, options ->
+                    Im4Encoder.start(if (sketch.elementCount == 1) small else overflowing, options)
+                },
+            )
+        viewModel.add(dot(10f))
+        advanceUntilIdle()
+        assertTrue(viewModel.state.value.canSend)
+
+        viewModel.add(dot(20f))
+        advanceUntilIdle()
+
+        assertIs<EncodeState.TooBig>(viewModel.state.value.encode)
+        assertFalse(viewModel.state.value.canSend)
+        viewModel.send()
+        advanceUntilIdle()
+        assertEquals(0, sent.size)
+    }
+
+    @Test
+    fun aStaleEncodeIsDropped() = run {
+        lateinit var viewModel: ImageComposeViewModel
+        var starts = 0
+        viewModel =
+            viewModel(
+                encoder = { _, options ->
+                    // The user draws again while the first encode is still in a step.
+                    if (starts++ == 0) viewModel.add(dot(20f))
+                    Im4Encoder.start(small, options)
+                },
+            )
+        viewModel.add(dot(10f))
+
+        testScheduler.advanceTimeBy(DEBOUNCE_MARGIN)
+        runCurrent()
+
+        assertIs<EncodeState.Working>(viewModel.state.value.encode)
+        advanceUntilIdle()
+        assertIs<EncodeState.Fits>(viewModel.state.value.encode)
+    }
+
+    @Test
+    fun aDirectMessageReplyGets212Bytes() = run {
+        val viewModel = viewModel(DIRECT, replyId = 7, encoder = recordingBudget())
+        viewModel.add(dot(10f))
+        advanceUntilIdle()
+
+        assertEquals(212, viewModel.state.value.maxBytes)
+        assertEquals(listOf(212), offered)
+    }
+
+    @Test
+    fun aChannelGets163() = run {
+        val viewModel = viewModel(CHANNEL, encoder = recordingBudget())
+        viewModel.add(dot(10f))
+        advanceUntilIdle()
+
+        assertEquals(163, viewModel.state.value.maxBytes)
+        assertEquals(listOf(163), offered)
+        assertNotNull(viewModel.state.value.encode.preview)
+    }
+
+    private fun recordingBudget() = SketchEncoder { sketch: Im4Sketch, options: Im4EncodeOptions ->
+        offered += options.maxBytes
+        Im4Encoder.start(sketch, Im4EncodeOptionsBuilder(options.maxBytes).build())
+    }
+}
