@@ -37,10 +37,14 @@ import org.meshtastic.core.common.di.ServiceScope
 import org.meshtastic.core.common.state.RadioOperationLock
 import org.meshtastic.core.common.util.NO_DEVICE_SELECTED
 import org.meshtastic.core.common.util.isValidDeviceAddress
+import org.meshtastic.core.model.DeviceAddress
+import org.meshtastic.core.model.InterfaceId
 import org.meshtastic.core.model.isBluetoothAddress
 import org.meshtastic.core.repository.AdminController
 import org.meshtastic.core.repository.AdminEditScope
 import org.meshtastic.core.repository.ConnectionIdentity
+import org.meshtastic.core.repository.DeviceSelectionOperations
+import org.meshtastic.core.repository.FirmwareUpdateAuthorization
 import org.meshtastic.core.repository.LinkAdmissionState
 import org.meshtastic.core.repository.MeshDataHandler
 import org.meshtastic.core.repository.MeshLocationManager
@@ -58,6 +62,7 @@ import org.meshtastic.core.repository.QueryController
 import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.repository.RadioInterfaceService
+import org.meshtastic.core.repository.RadioOwnership
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.core.repository.TracerouteHandler
@@ -134,6 +139,15 @@ class RadioControllerImpl(
     private val deviceAddressChangeHook: DeviceAddressChangeHook,
     deviceSwitchLock: DeviceSwitchMutex,
 ) : RadioController,
+    DeviceSelectionOperations by RadioSelectionDelegate(
+        deviceSwitchLock = deviceSwitchLock,
+        radioInterfaceService = radioInterfaceService,
+        nodeManager = nodeManager,
+        databaseManager = databaseManager,
+        serviceNotifications = serviceNotifications,
+        meshPrefs = meshPrefs,
+        deviceAddressChangeHook = deviceAddressChangeHook,
+    ),
     AdminController by AdminControllerImpl(
         nodeManager = nodeManager,
         radio = radioInterfaceService,
@@ -176,15 +190,6 @@ class RadioControllerImpl(
 
     // The device-activation serialization shared with the service startup and database sync (see [DeviceSwitchMutex]).
     private val deviceSwitchMutex = deviceSwitchLock.mutex
-
-    private val deviceSwitchTransaction =
-        DeviceSwitchTransaction(
-            radioInterfaceService = radioInterfaceService,
-            nodeManager = nodeManager,
-            databaseManager = databaseManager,
-            serviceNotifications = serviceNotifications,
-            meshPrefs = meshPrefs,
-        )
 
     override val sessionGeneration: StateFlow<Long> = radioInterfaceService.sessionGeneration
 
@@ -345,34 +350,70 @@ class RadioControllerImpl(
             deviceAddressChangeHook.onDeviceAddressChanged()
         }
     }
+}
+
+private class RadioSelectionDelegate(
+    deviceSwitchLock: DeviceSwitchMutex,
+    private val radioInterfaceService: RadioInterfaceService,
+    nodeManager: NodeManager,
+    private val databaseManager: DatabaseManager,
+    serviceNotifications: MeshNotificationManager,
+    private val meshPrefs: MeshPrefs,
+    private val deviceAddressChangeHook: DeviceAddressChangeHook,
+) : DeviceSelectionOperations {
+    private val deviceSwitchMutex = deviceSwitchLock.mutex
+    private val deviceSwitchTransaction =
+        DeviceSwitchTransaction(
+            radioInterfaceService = radioInterfaceService,
+            nodeManager = nodeManager,
+            databaseManager = databaseManager,
+            serviceNotifications = serviceNotifications,
+            meshPrefs = meshPrefs,
+        )
+
+    /**
+     * The one flash whose temporary release may restore a deselected wireless radio; guarded by [deviceSwitchMutex].
+     */
+    private var firmwareRestoreGrant: FirmwareRestoreGrant? = null
+    private var nextFirmwareUpdateAuthorization = 0L
+
+    private data class FirmwareRestoreGrant(val address: String, val authorization: FirmwareUpdateAuthorization)
 
     override suspend fun setDeviceAddress(address: String) {
         deviceSwitchMutex.withLock {
-            // The transport service updates its selected-address flow synchronously, while MeshPrefs persists on an
-            // asynchronous DataStore scope. Prefer the transport snapshot so back-to-back selections cannot roll back
-            // to a stale preference value; fall back to MeshPrefs during startup before the transport has a selection.
-            val transportAddress = radioInterfaceService.getDeviceAddress()
-            val previousAddress = transportAddress ?: meshPrefs.deviceAddress.value
-            if (address == previousAddress && !needsActivationRerun(address)) {
-                // This is intentionally more than a preference no-op: when the selected transport is disconnected,
-                // setDeviceAddress() cycles it as a repair attempt; when it is already connected, the transport
-                // reports a no-op and the postcondition below confirms that the requested address remains selected.
-                val accepted = radioInterfaceService.setDeviceAddress(address)
-                // SharedRadioInterfaceService reports an already-connected no-op as false; confirm that postcondition
-                // without allowing a genuine rejection to persist preferences or publish a success callback.
-                check(accepted || radioInterfaceService.getDeviceAddress() == address) {
-                    "Transport rejected the existing device address"
-                }
-                meshPrefs.setDeviceAddress(address)
-            } else {
-                // The firmware arms the refresh before it asks for the reconnect, while this switch stops the old
-                // link; the shared switch path carries that target across the stop and re-arms it before the
-                // selection publishes, so the opened link takes it before its first connect.
-                deviceSwitchTransaction.switchSelectionTo(address, previousAddress, armGattRefresh = false)
-            }
+            // Every ordinary address write is user intent, including an explicit disconnect already on the sentinel:
+            // it ends any flash's right to restore a radio the user put away.
+            firmwareRestoreGrant = null
+            applyDeviceAddressLocked(address)
         }
         // Keep callbacks outside the transition mutex so observers cannot deadlock by scheduling another selection.
         deviceAddressChangeHook.onDeviceAddressChanged()
+    }
+
+    /** The address write body, run under [deviceSwitchMutex] by user selection and the flash's own release. */
+    private suspend fun applyDeviceAddressLocked(address: String) {
+        // The transport service updates its selected-address flow synchronously, while MeshPrefs persists on an
+        // asynchronous DataStore scope. Prefer the transport snapshot so back-to-back selections cannot roll back to a
+        // stale preference value; fall back to MeshPrefs during startup before the transport has a selection.
+        val transportAddress = radioInterfaceService.getDeviceAddress()
+        val previousAddress = transportAddress ?: meshPrefs.deviceAddress.value
+        if (address == previousAddress && !needsActivationRerun(address)) {
+            // This is intentionally more than a preference no-op: when the selected transport is disconnected,
+            // setDeviceAddress() cycles it as a repair attempt; when it is already connected, the transport reports a
+            // no-op and the postcondition below confirms that the requested address remains selected.
+            val accepted = radioInterfaceService.setDeviceAddress(address)
+            // SharedRadioInterfaceService reports an already-connected no-op as false; confirm that postcondition
+            // without allowing a genuine rejection to persist preferences or publish a success callback.
+            check(accepted || radioInterfaceService.getDeviceAddress() == address) {
+                "Transport rejected the existing device address"
+            }
+            meshPrefs.setDeviceAddress(address)
+        } else {
+            // The firmware arms the refresh before it asks for the reconnect, while this switch stops the old link;
+            // the shared switch path carries that target across the stop and re-arms it before the selection publishes,
+            // so the opened link takes it before its first connect.
+            deviceSwitchTransaction.switchSelectionTo(address, previousAddress, armGattRefresh = false)
+        }
     }
 
     /**
@@ -397,11 +438,43 @@ class RadioControllerImpl(
         radioInterfaceService.requestGattCacheInvalidationOnNextConnect(address)
     }
 
-    override suspend fun restoreAfterFirmwareUpdate(address: String, refreshGattCache: Boolean): Boolean {
+    override suspend fun beginFirmwareUpdate(address: String): FirmwareUpdateAuthorization =
+        deviceSwitchMutex.withLock {
+            val authorization = FirmwareUpdateAuthorization(generation = ++nextFirmwareUpdateAuthorization)
+            firmwareRestoreGrant = FirmwareRestoreGrant(address, authorization)
+            authorization
+        }
+
+    override suspend fun releaseForFirmwareUpdate() {
+        var deselected = false
+        deviceSwitchMutex.withLock {
+            val grant = firmwareRestoreGrant ?: return@withLock
+            val liveSelection = radioInterfaceService.getDeviceAddress()
+            if (liveSelection != grant.address && !isDeselected(liveSelection)) {
+                // A stale release must not pull down a radio the user moved to after this flash armed.
+                firmwareRestoreGrant = null
+                return@withLock
+            }
+            applyDeviceAddressLocked(NO_DEVICE_SELECTED)
+            deselected = true
+        }
+        if (deselected) deviceAddressChangeHook.onDeviceAddressChanged()
+    }
+
+    override suspend fun restoreAfterFirmwareUpdate(
+        address: String,
+        authorization: FirmwareUpdateAuthorization?,
+        refreshGattCache: Boolean,
+    ): Boolean {
         val restored = deviceSwitchMutex.withLock {
             val liveSelection = radioInterfaceService.getDeviceAddress()
-            if (!liveSelection.isNullOrBlank() && liveSelection != NO_DEVICE_SELECTED && liveSelection != address) {
-                return@withLock false
+            val deselected = isDeselected(liveSelection)
+            if (!deselected && liveSelection != address) return@withLock false
+            if (deselected && !isSerialAddress(address)) {
+                val grant = firmwareRestoreGrant
+                if (grant == null || grant.address != address || grant.authorization != authorization) {
+                    return@withLock false
+                }
             }
             val armGattRefresh = refreshGattCache && address.isBluetoothAddress
             if (liveSelection == address && !needsActivationRerun(address)) {
@@ -416,32 +489,58 @@ class RadioControllerImpl(
             } else {
                 deviceSwitchTransaction.switchSelectionTo(address, liveSelection, armGattRefresh)
             }
+            val grant = firmwareRestoreGrant
+            if (grant != null && grant.address == address && grant.authorization == authorization) {
+                firmwareRestoreGrant = null
+            }
             true
         }
         if (restored) deviceAddressChangeHook.onDeviceAddressChanged()
         return restored
     }
 
-    override suspend fun <T> runIfRadioOwned(
+    override suspend fun admitRadioOwnership(
         expectedAddress: String,
         expectedSessionGeneration: Long?,
-        block: suspend () -> T,
-    ): T? = deviceSwitchMutex.withLock {
-        if (radioInterfaceService.getDeviceAddress() != expectedAddress) return@withLock null
-        if (expectedSessionGeneration != null) {
-            val session = radioInterfaceService.activeSession.value
-            if (
-                session == null ||
-                session.address != expectedAddress ||
-                session.generation != expectedSessionGeneration ||
-                !radioInterfaceService.isSessionActive(session)
-            ) {
-                return@withLock null
+    ): RadioOwnership? {
+        deviceSwitchMutex.lock()
+        var handedOff = false
+        try {
+            if (!isOwned(expectedAddress, expectedSessionGeneration)) return null
+            handedOff = true
+            return object : RadioOwnership {
+                private var released = false
+
+                override fun release() {
+                    if (released) return
+                    released = true
+                    deviceSwitchMutex.unlock()
+                }
             }
+        } finally {
+            if (!handedOff) deviceSwitchMutex.unlock()
         }
-        block()
+    }
+
+    private fun isOwned(expectedAddress: String, expectedSessionGeneration: Long?): Boolean {
+        val session = radioInterfaceService.activeSession.value
+        val ownedSelection = radioInterfaceService.getDeviceAddress() == expectedAddress
+        val ownedSession =
+            if (expectedSessionGeneration == null) {
+                true
+            } else {
+                session != null &&
+                    session.address == expectedAddress &&
+                    session.generation == expectedSessionGeneration &&
+                    radioInterfaceService.isSessionActive(session)
+            }
+        return ownedSelection && ownedSession
     }
 }
+
+private fun isDeselected(address: String?): Boolean = address.isNullOrBlank() || address == NO_DEVICE_SELECTED
+
+private fun isSerialAddress(address: String): Boolean = DeviceAddress.parse(address)?.interfaceId == InterfaceId.SERIAL
 
 /**
  * One lock-held device-switch transaction — an ordinary selection change or a deselected firmware restore — and its

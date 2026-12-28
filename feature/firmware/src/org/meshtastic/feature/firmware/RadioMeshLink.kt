@@ -62,10 +62,10 @@ class RadioMeshLink(
         return AdminResult.Success(Unit)
     }
 
-    // "n" is the no-op interface: the service disconnects and does not reconnect. The preflight ends here; a request
-    // the radio rejects never reaches this, so the manager ends it when the update flow completes.
+    // The controller owns the temporary deselection: it only releases the flash's armed target, keeps the unique
+    // restore authorization for that release, and never pulls down another radio a stale release finds selected.
     override suspend fun release() {
         firmwareUpdateStatusRepository.finishOtaPreflight()
-        radioController.setDeviceAddress("n")
+        radioController.releaseForFirmwareUpdate()
     }
 }

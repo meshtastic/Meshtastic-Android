@@ -24,12 +24,16 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.meshtastic.core.common.util.NO_DEVICE_SELECTED
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.DeviceAddress
+import org.meshtastic.core.model.InterfaceId
 import org.meshtastic.core.model.Position
 import org.meshtastic.core.model.TelemetryType
 import org.meshtastic.core.repository.AdminEditScope
 import org.meshtastic.core.repository.EditSettingsTransactionException
+import org.meshtastic.core.repository.FirmwareUpdateAuthorization
 import org.meshtastic.core.repository.NodeRequest
 import org.meshtastic.core.repository.RadioController
+import org.meshtastic.core.repository.RadioOwnership
 import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.testing.support.BaseFake
@@ -262,6 +266,26 @@ class FakeRadioController :
             selectedDeviceAddressState.value = value
         }
 
+    private data class FirmwareRestoreGrant(val address: String, val authorization: FirmwareUpdateAuthorization)
+
+    private var firmwareRestoreGrant: FirmwareRestoreGrant? = null
+    private var nextFirmwareUpdateAuthorization = 0L
+
+    /** One recorded [restoreAfterFirmwareUpdate] call. */
+    data class FirmwareRestoreCall(
+        val address: String,
+        val authorization: FirmwareUpdateAuthorization?,
+        val refreshGattCache: Boolean,
+    )
+
+    val firmwareRestoreCalls = mutableListOf<FirmwareRestoreCall>()
+    val beginFirmwareUpdateCalls = mutableListOf<String>()
+    var releaseForFirmwareUpdateCalls = 0
+        private set
+
+    /** Test hook run under the device-switch lock before an ownership admission check. */
+    var beforeAdmitRadioOwnership: suspend () -> Unit = {}
+
     /** Deterministic test hook invoked inside every [requestRebootOta] call with the request parameters. */
     var onRequestRebootOta: suspend (destNum: Int, mode: Int, hash: ByteArray?) -> Unit = { _, _, _ -> }
 
@@ -318,6 +342,12 @@ class FakeRadioController :
             beforeGattCacheInvalidation = {}
             beforeFactoryReset = {}
             beforeRestoreLocalConfiguration = {}
+            beforeAdmitRadioOwnership = {}
+            firmwareRestoreGrant = null
+            nextFirmwareUpdateAuthorization = 0L
+            firmwareRestoreCalls.clear()
+            beginFirmwareUpdateCalls.clear()
+            releaseForFirmwareUpdateCalls = 0
             selectedDeviceAddress = null
             activeSession.value = null
             sessionGeneration.value = 0L
@@ -690,40 +720,98 @@ class FakeRadioController :
     }
 
     override suspend fun setDeviceAddress(address: String) = deviceSwitchMutex.withLock {
+        firmwareRestoreGrant = null
         selectedDeviceAddress = address
         lastSetDeviceAddress = address
         activeSession.value = null
     }
 
-    override suspend fun restoreAfterFirmwareUpdate(address: String, refreshGattCache: Boolean): Boolean =
+    override suspend fun beginFirmwareUpdate(address: String): FirmwareUpdateAuthorization =
         deviceSwitchMutex.withLock {
-            val live = selectedDeviceAddress
-            if (!live.isNullOrBlank() && live != NO_DEVICE_SELECTED && live != address) return@withLock false
-            if (refreshGattCache) {
-                beforeGattCacheInvalidation(address)
-                gattCacheInvalidationRequestedForState.value = address
-            }
-            selectedDeviceAddress = address
-            lastSetDeviceAddress = address
-            if (connectionState.value is ConnectionState.Connected) admitActiveSession()
-            true
+            beginFirmwareUpdateCalls += address
+            val authorization = FirmwareUpdateAuthorization(++nextFirmwareUpdateAuthorization)
+            firmwareRestoreGrant = FirmwareRestoreGrant(address, authorization)
+            authorization
         }
 
-    override suspend fun <T> runIfRadioOwned(
-        expectedAddress: String,
-        expectedSessionGeneration: Long?,
-        block: suspend () -> T,
-    ): T? = deviceSwitchMutex.withLock {
-        if (selectedDeviceAddress != expectedAddress) return@withLock null
-        if (expectedSessionGeneration != null) {
-            val session = activeSession.value
-            if (
-                session == null || session.address != expectedAddress || session.generation != expectedSessionGeneration
-            ) {
-                return@withLock null
+    override suspend fun releaseForFirmwareUpdate() {
+        deviceSwitchMutex.withLock {
+            releaseForFirmwareUpdateCalls++
+            val grant = firmwareRestoreGrant ?: return@withLock
+            val live = selectedDeviceAddress
+            if (live != grant.address && !live.isNullOrBlank() && live != NO_DEVICE_SELECTED) {
+                firmwareRestoreGrant = null
+                return@withLock
+            }
+            selectedDeviceAddress = NO_DEVICE_SELECTED
+            lastSetDeviceAddress = NO_DEVICE_SELECTED
+            activeSession.value = null
+        }
+    }
+
+    override suspend fun restoreAfterFirmwareUpdate(
+        address: String,
+        authorization: FirmwareUpdateAuthorization?,
+        refreshGattCache: Boolean,
+    ): Boolean = deviceSwitchMutex.withLock {
+        firmwareRestoreCalls += FirmwareRestoreCall(address, authorization, refreshGattCache)
+        val live = selectedDeviceAddress
+        val deselected = live.isNullOrBlank() || live == NO_DEVICE_SELECTED
+        if (!deselected && live != address) return@withLock false
+        if (deselected && DeviceAddress.parse(address)?.interfaceId != InterfaceId.SERIAL) {
+            val grant = firmwareRestoreGrant
+            if (grant == null || grant.address != address || grant.authorization != authorization) {
+                return@withLock false
             }
         }
-        block()
+        if (refreshGattCache) {
+            beforeGattCacheInvalidation(address)
+            gattCacheInvalidationRequestedForState.value = address
+        }
+        selectedDeviceAddress = address
+        lastSetDeviceAddress = address
+        if (connectionState.value is ConnectionState.Connected) admitActiveSession()
+        val grant = firmwareRestoreGrant
+        if (grant != null && grant.address == address && grant.authorization == authorization) {
+            firmwareRestoreGrant = null
+        }
+        true
+    }
+
+    override suspend fun admitRadioOwnership(
+        expectedAddress: String,
+        expectedSessionGeneration: Long?,
+    ): RadioOwnership? {
+        deviceSwitchMutex.lock()
+        var handedOff = false
+        try {
+            beforeAdmitRadioOwnership()
+            if (!isOwned(expectedAddress, expectedSessionGeneration)) return null
+            handedOff = true
+            return object : RadioOwnership {
+                private var released = false
+
+                override fun release() {
+                    if (released) return
+                    released = true
+                    deviceSwitchMutex.unlock()
+                }
+            }
+        } finally {
+            if (!handedOff) deviceSwitchMutex.unlock()
+        }
+    }
+
+    private fun isOwned(expectedAddress: String, expectedSessionGeneration: Long?): Boolean {
+        val session = activeSession.value
+        val ownedSelection = selectedDeviceAddress == expectedAddress
+        val ownedSession =
+            if (expectedSessionGeneration == null) {
+                true
+            } else {
+                session != null && session.address == expectedAddress && session.generation == expectedSessionGeneration
+            }
+        return ownedSelection && ownedSession
     }
 
     override suspend fun requestGattCacheInvalidationOnNextConnect(address: String) {

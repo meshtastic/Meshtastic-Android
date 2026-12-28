@@ -20,6 +20,83 @@ import kotlinx.coroutines.flow.StateFlow
 import org.meshtastic.proto.Channel
 import org.meshtastic.proto.ClientNotification
 import org.meshtastic.proto.Config
+import kotlin.jvm.JvmInline
+
+/**
+ * Unique, single-flash authorization to restore a radio after the flash's own temporary release settles.
+ *
+ * The controller issues it in [RadioController.beginFirmwareUpdate] and only accepts the exact value while the flash's
+ * release remains the live deselection; any intervening user selection or explicit disconnect invalidates it.
+ */
+@JvmInline value class FirmwareUpdateAuthorization(val generation: Long)
+
+/**
+ * Exclusive device-switch ownership acquired for a verified firmware session. The holder owns the same mutex that
+ * serializes device selection, database activation and service startup, so a switch waits for the completion that runs
+ * under this lease. Call [release] exactly once, in a `finally` block.
+ */
+interface RadioOwnership {
+    /** Releases the device-switch mutex; idempotent. */
+    fun release()
+}
+
+/** Device selection, GATT refresh and firmware-restore ownership operations. */
+interface DeviceSelectionOperations {
+    /**
+     * Changes the device address (e.g., BLE MAC, IP address) we are communicating with.
+     *
+     * Suspends until the database has been switched, the in-memory node DB cleared, and the transport reconfigured.
+     * Callers that depend on the device switch being effective before their next call (e.g. OTA disconnect-then-delay
+     * sequences) can rely on this ordering.
+     *
+     * @param address The new device identifier.
+     */
+    suspend fun setDeviceAddress(address: String)
+
+    /**
+     * Requests that the next BLE connection to [address] invalidates Android's GATT service cache. Call with the
+     * explicit firmware target address before [setDeviceAddress] when reconnecting after a firmware update.
+     */
+    suspend fun requestGattCacheInvalidationOnNextConnect(address: String)
+
+    /**
+     * Arms a unique restore authorization for a flash of [address], invalidating any earlier flash's authorization. The
+     * returned value belongs to this flash only and must be presented to [restoreAfterFirmwareUpdate].
+     */
+    suspend fun beginFirmwareUpdate(address: String): FirmwareUpdateAuthorization
+
+    /**
+     * Performs the flash's temporary deselection under its active [beginFirmwareUpdate] authorization. It only
+     * deselects when the live selection is still the authorized target or is already deselected; a stale release never
+     * deselects another radio and clears the stale authorization instead. An ordinary [setDeviceAddress], including a
+     * repeated disconnect already on the no-device sentinel, invalidates the authorization.
+     */
+    suspend fun releaseForFirmwareUpdate()
+
+    /**
+     * Restores [address] after a firmware flash only while the live transport selection is [address], or is deselected
+     * by this flash's own [releaseForFirmwareUpdate] under the exact [authorization]. A deselected wireless target
+     * never inherits permission from null or the no-device sentinel; a newer live radio selection is refused, and a
+     * missing, revoked or stale authorization returns false before any switch, refresh arm or preference write. A
+     * serial target keeps its legacy deselected-restore behavior. The check, optional GATT cache refresh arm, reselect
+     * and authorization consumption run under the device-switch mutex. Returns true when [address] is the live
+     * selection after the call.
+     */
+    suspend fun restoreAfterFirmwareUpdate(
+        address: String,
+        authorization: FirmwareUpdateAuthorization?,
+        refreshGattCache: Boolean,
+    ): Boolean
+
+    /**
+     * Acquires exclusive device-switch ownership when [expectedAddress] is the live transport selection and, when
+     * [expectedSessionGeneration] is non-null, the active session matches [expectedAddress] and that generation and
+     * still owns admission. Returns null without holding the mutex when ownership does not hold. The session check is
+     * entry-only: transport-side revocation or a same-address session replacement can still land while the caller runs
+     * its completion under the lease, so operations that target the verified session must validate it themselves.
+     */
+    suspend fun admitRadioOwnership(expectedAddress: String, expectedSessionGeneration: Long?): RadioOwnership?
+}
 
 /**
  * Central interface for controlling the radio and mesh network.
@@ -42,7 +119,8 @@ interface RadioController :
     MessagingController,
     NodeController,
     QueryController,
-    ConnectionStateProvider {
+    ConnectionStateProvider,
+    DeviceSelectionOperations {
     /**
      * Flow of notifications from the radio client.
      *
@@ -115,31 +193,6 @@ interface RadioController :
     suspend fun connectSelected(expectedDeviceAddress: String)
 
     /**
-     * Changes the device address (e.g., BLE MAC, IP address) we are communicating with.
-     *
-     * Suspends until the database has been switched, the in-memory node DB cleared, and the transport reconfigured.
-     * Callers that depend on the device switch being effective before their next call (e.g. OTA disconnect-then-delay
-     * sequences) can rely on this ordering.
-     *
-     * @param address The new device identifier.
-     */
-    suspend fun setDeviceAddress(address: String)
-
-    /**
-     * Requests that the next BLE connection to [address] invalidates Android's GATT service cache. Call with the
-     * explicit firmware target address before [setDeviceAddress] when reconnecting after a firmware update.
-     */
-    suspend fun requestGattCacheInvalidationOnNextConnect(address: String)
-
-    /**
-     * Restores [address] after a firmware flash only while the live transport selection is deselected or already
-     * [address]. The check, optional GATT cache refresh arm and reselect run under the device-switch mutex, so a newer
-     * user selection is never overridden and a skipped restore leaves no refresh armed for it. Returns true when
-     * [address] is the live selection after the call.
-     */
-    suspend fun restoreAfterFirmwareUpdate(address: String, refreshGattCache: Boolean): Boolean
-
-    /**
      * Runs [block] only when [expectedAddress] is the live transport selection and, when [expectedSessionGeneration] is
      * non-null, the active session at entry matches [expectedAddress] and that generation and still owns admission. The
      * selection check, session check and [block] run under the device-switch mutex, so a concurrent selection change
@@ -153,5 +206,12 @@ interface RadioController :
         expectedAddress: String,
         expectedSessionGeneration: Long?,
         block: suspend () -> T,
-    ): T?
+    ): T? {
+        val ownership = admitRadioOwnership(expectedAddress, expectedSessionGeneration) ?: return null
+        return try {
+            block()
+        } finally {
+            ownership.release()
+        }
+    }
 }

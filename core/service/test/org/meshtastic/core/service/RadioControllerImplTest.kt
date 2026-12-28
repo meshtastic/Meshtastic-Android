@@ -712,8 +712,9 @@ class RadioControllerImplTest {
         }
 
         controller.requestGattCacheInvalidationOnNextConnect(target)
+        val authorization = controller.beginFirmwareUpdate(target)
         calls.clear()
-        assertTrue(controller.restoreAfterFirmwareUpdate(target, refreshGattCache = false))
+        assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = false))
 
         assertEquals(target, radioInterfaceService.gattCacheInvalidationRequestedFor)
         assertEquals(
@@ -737,7 +738,7 @@ class RadioControllerImplTest {
             true
         }
 
-        val restored = controller.restoreAfterFirmwareUpdate(target, refreshGattCache = true)
+        val restored = controller.restoreAfterFirmwareUpdate(target, authorization = null, refreshGattCache = true)
 
         assertFalse(restored)
         assertTrue(calls.isEmpty(), "a skipped restore neither stops nor arms over the newer radio")
@@ -757,7 +758,8 @@ class RadioControllerImplTest {
             address == target
         }
 
-        assertTrue(controller.restoreAfterFirmwareUpdate(target, refreshGattCache = true))
+        val authorization = controller.beginFirmwareUpdate(target)
+        assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
 
         assertEquals(listOf("disconnect", "gatt:$target", "select:$target"), calls)
         assertEquals(target, radioInterfaceService.gattCacheInvalidationRequestedFor)
@@ -783,7 +785,7 @@ class RadioControllerImplTest {
             address == target
         }
 
-        assertTrue(controller.restoreAfterFirmwareUpdate(target, refreshGattCache = true))
+        assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization = null, refreshGattCache = true))
 
         assertEquals(listOf<String?>(target), databaseManager.switchedAddresses)
         assertEquals(target, databaseManager.readyAddress.value)
@@ -812,7 +814,7 @@ class RadioControllerImplTest {
             address == target
         }
 
-        assertTrue(controller.restoreAfterFirmwareUpdate(target, refreshGattCache = true))
+        assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization = null, refreshGattCache = true))
 
         assertEquals(listOf<String?>(target), databaseManager.switchedAddresses)
         assertEquals(target, databaseManager.readyAddress.value)
@@ -833,7 +835,7 @@ class RadioControllerImplTest {
             true
         }
 
-        assertTrue(controller.restoreAfterFirmwareUpdate(target, refreshGattCache = true))
+        assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization = null, refreshGattCache = true))
 
         assertEquals(listOf("gatt:$target", "select:$target"), calls)
         assertTrue(databaseManager.switchedAddresses.isEmpty(), "a healthy same-address restore does not reactivate")
@@ -842,7 +844,7 @@ class RadioControllerImplTest {
     }
 
     @Test
-    fun `a deselected live selection does not refuse the firmware restore`() = runTest {
+    fun `a flash-authorized deselected live selection restores the firmware target`() = runTest {
         val target = "xAA:BB:CC:DD:EE:FF"
         val controller = createController(scope = backgroundScope, deviceAddress = NO_DEVICE_SELECTED)
         val calls = mutableListOf<String>()
@@ -853,10 +855,164 @@ class RadioControllerImplTest {
             address == target
         }
 
-        assertTrue(controller.restoreAfterFirmwareUpdate(target, refreshGattCache = true))
+        val authorization = controller.beginFirmwareUpdate(target)
+        assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
 
         assertEquals(listOf("disconnect", "gatt:$target", "select:$target"), calls)
         assertEquals(target, radioInterfaceService.gattCacheInvalidationRequestedFor)
+        assertEquals(target, radioInterfaceService.getDeviceAddress())
+    }
+
+    @Test
+    fun `a deselected wireless restore without flash authorization is refused without side effects`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val controller = createController(scope = backgroundScope, deviceAddress = NO_DEVICE_SELECTED)
+        val calls = mutableListOf<String>()
+        radioInterfaceService.onDisconnect = { calls += "disconnect" }
+        radioInterfaceService.onRequestGattCacheInvalidation = { address -> calls += "gatt:$address" }
+        radioInterfaceService.setDeviceAddressResult = { address ->
+            calls += "select:$address"
+            true
+        }
+
+        assertFalse(controller.restoreAfterFirmwareUpdate(target, authorization = null, refreshGattCache = true))
+
+        assertTrue(calls.isEmpty(), "an unauthorized restore never switches, stops or arms")
+        assertNull(radioInterfaceService.gattCacheInvalidationRequestedFor)
+        assertEquals(NO_DEVICE_SELECTED, radioInterfaceService.getDeviceAddress())
+        assertTrue(databaseManager.switchedAddresses.isEmpty())
+        assertTrue(meshPrefs.deviceAddressWrites.isEmpty())
+    }
+
+    @Test
+    fun `an explicit disconnect already on the sentinel invalidates the flash authorization`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val controller = createController(scope = backgroundScope, deviceAddress = target)
+        radioInterfaceService.setDeviceAddressResult = { it == target || it == NO_DEVICE_SELECTED || it == null }
+
+        val authorization = controller.beginFirmwareUpdate(target)
+        controller.releaseForFirmwareUpdate()
+        assertEquals(NO_DEVICE_SELECTED, radioInterfaceService.getDeviceAddress())
+        controller.setDeviceAddress(NO_DEVICE_SELECTED)
+
+        val calls = mutableListOf<String>()
+        radioInterfaceService.onDisconnect = { calls += "disconnect" }
+        radioInterfaceService.onRequestGattCacheInvalidation = { address -> calls += "gatt:$address" }
+        radioInterfaceService.setDeviceAddressResult = { address ->
+            calls += "select:$address"
+            true
+        }
+        databaseManager.switchedAddresses.clear()
+        assertFalse(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
+        assertTrue(calls.isEmpty(), "the repeated disconnect revoked the restore before any side effect")
+        assertNull(radioInterfaceService.gattCacheInvalidationRequestedFor)
+        assertEquals(NO_DEVICE_SELECTED, radioInterfaceService.getDeviceAddress())
+        assertTrue(databaseManager.switchedAddresses.isEmpty())
+    }
+
+    @Test
+    fun `a selection then disconnect refuses the earlier flash restore`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val other = "x11:22:33:44:55:66"
+        val controller = createController(scope = backgroundScope, deviceAddress = target)
+        radioInterfaceService.setDeviceAddressResult = { it in setOf(target, other, NO_DEVICE_SELECTED, null) }
+
+        val authorization = controller.beginFirmwareUpdate(target)
+        controller.releaseForFirmwareUpdate()
+        controller.setDeviceAddress(other)
+        controller.setDeviceAddress(NO_DEVICE_SELECTED)
+
+        val calls = mutableListOf<String>()
+        radioInterfaceService.onDisconnect = { calls += "disconnect" }
+        radioInterfaceService.onRequestGattCacheInvalidation = { address -> calls += "gatt:$address" }
+        radioInterfaceService.setDeviceAddressResult = { address ->
+            calls += "select:$address"
+            true
+        }
+        databaseManager.switchedAddresses.clear()
+        assertFalse(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
+        assertTrue(calls.isEmpty())
+        assertEquals(NO_DEVICE_SELECTED, radioInterfaceService.getDeviceAddress())
+        assertNull(radioInterfaceService.gattCacheInvalidationRequestedFor)
+        assertTrue(databaseManager.switchedAddresses.isEmpty())
+    }
+
+    @Test
+    fun `a stale flash release does not deselect another radio`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val other = "x11:22:33:44:55:66"
+        val controller = createController(scope = backgroundScope, deviceAddress = target)
+        radioInterfaceService.setDeviceAddressResult = { true }
+
+        val authorization = controller.beginFirmwareUpdate(target)
+        // Simulate the transport moving on without this controller's own switch path.
+        radioInterfaceService.setDeviceAddress(other)
+        controller.releaseForFirmwareUpdate()
+
+        assertEquals(other, radioInterfaceService.getDeviceAddress(), "a stale release leaves the new radio alone")
+        assertFalse(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
+        assertEquals(other, radioInterfaceService.getDeviceAddress())
+    }
+
+    @Test
+    fun `a newer flash authorization replaces the previous one`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val controller = createController(scope = backgroundScope, deviceAddress = NO_DEVICE_SELECTED)
+        val calls = mutableListOf<String>()
+        radioInterfaceService.onDisconnect = { calls += "disconnect" }
+        radioInterfaceService.onRequestGattCacheInvalidation = { address -> calls += "gatt:$address" }
+        radioInterfaceService.setDeviceAddressResult = { address ->
+            calls += "select:$address"
+            address == target
+        }
+
+        val first = controller.beginFirmwareUpdate(target)
+        val second = controller.beginFirmwareUpdate(target)
+        assertFalse(controller.restoreAfterFirmwareUpdate(target, first, refreshGattCache = true))
+        assertTrue(calls.isEmpty(), "the superseded authorization has no side effect")
+        assertTrue(controller.restoreAfterFirmwareUpdate(target, second, refreshGattCache = false))
+        assertEquals(target, radioInterfaceService.getDeviceAddress())
+    }
+
+    @Test
+    fun `a same-address user reselect restores without the flash authorization but a later disconnect still wins`() =
+        runTest {
+            val target = "xAA:BB:CC:DD:EE:FF"
+            val controller = createController(scope = backgroundScope, deviceAddress = target)
+            radioInterfaceService.setDeviceAddressResult = { it in setOf(target, NO_DEVICE_SELECTED, null) }
+
+            val authorization = controller.beginFirmwareUpdate(target)
+            controller.releaseForFirmwareUpdate()
+            controller.setDeviceAddress(target)
+            assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
+
+            controller.setDeviceAddress(NO_DEVICE_SELECTED)
+            val calls = mutableListOf<String>()
+            radioInterfaceService.onDisconnect = { calls += "disconnect" }
+            radioInterfaceService.onRequestGattCacheInvalidation = { address -> calls += "gatt:$address" }
+            radioInterfaceService.setDeviceAddressResult = { address ->
+                calls += "select:$address"
+                true
+            }
+            assertFalse(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
+            assertTrue(calls.isEmpty())
+            assertEquals(NO_DEVICE_SELECTED, radioInterfaceService.getDeviceAddress())
+        }
+
+    @Test
+    fun `a deselected serial restore keeps its legacy behavior`() = runTest {
+        val target = "s/dev/ttyUSB0"
+        val controller = createController(scope = backgroundScope, deviceAddress = NO_DEVICE_SELECTED)
+        val calls = mutableListOf<String>()
+        radioInterfaceService.onDisconnect = { calls += "disconnect" }
+        radioInterfaceService.onRequestGattCacheInvalidation = { address -> calls += "gatt:$address" }
+        radioInterfaceService.setDeviceAddressResult = { address ->
+            calls += "select:$address"
+            address == target
+        }
+
+        assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization = null, refreshGattCache = true))
+        assertEquals(listOf("disconnect", "select:$target"), calls)
         assertEquals(target, radioInterfaceService.getDeviceAddress())
     }
 
@@ -906,7 +1062,8 @@ class RadioControllerImplTest {
             val controller = createController()
             val target = "xAA:BB:CC:DD:EE:FF"
 
-            assertTrue(controller.restoreAfterFirmwareUpdate(target, refreshGattCache = true))
+            val authorization = controller.beginFirmwareUpdate(target)
+            assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
             advanceUntilIdle()
 
             assertEquals(target, shared.getDeviceAddress())
@@ -927,7 +1084,7 @@ class RadioControllerImplTest {
             val controller = createController()
 
             assertFailsWith<IllegalStateException> {
-                controller.restoreAfterFirmwareUpdate(target, refreshGattCache = true)
+                controller.restoreAfterFirmwareUpdate(target, authorization = null, refreshGattCache = true)
             }
             advanceUntilIdle()
 

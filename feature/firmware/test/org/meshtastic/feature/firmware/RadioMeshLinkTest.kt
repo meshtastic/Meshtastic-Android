@@ -92,6 +92,31 @@ class RadioMeshLinkTest {
     }
 
     @Test
+    fun `release deselects only the armed flash target and keeps its restore authorization`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val link = RadioMeshLink(radio, FakeNodeRepository(), FirmwareUpdateStatusRepository())
+        radio.setDeviceAddress(target)
+        val authorization = radio.beginFirmwareUpdate(target)
+
+        link.release()
+
+        assertEquals("n", radio.selectedDeviceAddress, "the release deselects the selected flash target")
+        assertTrue(radio.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = false))
+        assertEquals(target, radio.selectedDeviceAddress)
+    }
+
+    @Test
+    fun `a release with no armed flash leaves another radio selected`() = runTest {
+        val other = "x11:22:33:44:55:66"
+        val link = RadioMeshLink(radio, FakeNodeRepository(), FirmwareUpdateStatusRepository())
+        radio.setDeviceAddress(other)
+
+        link.release()
+
+        assertEquals(other, radio.selectedDeviceAddress)
+    }
+
+    @Test
     fun `a retry sees an answer identical to the one the previous attempt received`() =
         runTest(UnconfinedTestDispatcher()) {
             val answer = ClientNotification.Builder().also { it.message = "Rebooting to BLE OTA" }.build()

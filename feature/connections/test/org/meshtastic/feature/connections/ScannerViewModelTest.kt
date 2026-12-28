@@ -38,6 +38,7 @@ import org.meshtastic.feature.connections.model.DiscoveredDevices
 import org.meshtastic.sdk.ConnectionState
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -253,6 +254,20 @@ class ScannerViewModelTest : ScannerViewModelTestFixture() {
         testScheduler.advanceUntilIdle()
 
         assertEquals("test_address", radioController.lastSetDeviceAddress)
+    }
+
+    @Test
+    fun `disconnect revokes a flash authorization even when already deselected`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val authorization = radioController.beginFirmwareUpdate(target)
+        radioController.releaseForFirmwareUpdate()
+
+        viewModel.disconnect()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals("n", radioController.lastSetDeviceAddress)
+        assertFalse(radioController.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = false))
+        assertEquals("n", radioController.selectedDeviceAddress)
     }
 
     /** A retry carries the tapped selection's full key even though the transport still holds the one it left. */
