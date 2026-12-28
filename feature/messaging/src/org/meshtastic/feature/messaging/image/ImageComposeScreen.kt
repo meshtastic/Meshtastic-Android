@@ -231,14 +231,16 @@ private fun ImageEditor(
                     }
                     ByteMeter(state.encode, state.maxBytes, Modifier.widthIn(max = CANVAS_MAX).padding(vertical = 8.dp))
                 }
-                ImagePanel(state, onAction, onPickPhoto, addText, Modifier.width(panelWidth).fillMaxHeight())
+                val beside = Modifier.width(panelWidth).fillMaxHeight()
+                ImagePanel(state, onAction, onPickPhoto, addText, atScreenStart = false, modifier = beside)
             }
         } else {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 val capped = Modifier.sizeIn(maxWidth = CANVAS_MAX, maxHeight = canvasCap)
                 EditorCanvas(state, onAction, onTextAt, onPickPhoto, capped)
                 ByteMeter(state.encode, state.maxBytes, Modifier.padding(vertical = 8.dp))
-                ImagePanel(state, onAction, onPickPhoto, addText, Modifier.fillMaxWidth().weight(1f))
+                val under = Modifier.fillMaxWidth().weight(1f)
+                ImagePanel(state, onAction, onPickPhoto, addText, atScreenStart = true, modifier = under)
             }
         }
     }
@@ -269,6 +271,7 @@ private fun ImagePanel(
     onAction: (ImageAction) -> Unit,
     onPickPhoto: () -> Unit,
     onAddText: () -> Unit,
+    atScreenStart: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
@@ -291,7 +294,7 @@ private fun ImagePanel(
             val scrolling = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)
             when (state.tab) {
                 ImageTab.Draw -> DrawPanel(state, onAction, onAddText, scrolling)
-                ImageTab.Photo -> PhotoPanel(state, onAction, onPickPhoto, scrolling)
+                ImageTab.Photo -> PhotoPanel(state, onAction, onPickPhoto, atScreenStart, scrolling)
             }
         }
     }

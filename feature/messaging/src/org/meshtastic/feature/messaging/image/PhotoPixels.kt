@@ -25,12 +25,6 @@ import kotlin.concurrent.Volatile
 internal class ArgbPhoto(val width: Int, val height: Int, val argb: IntArray) {
     /** The copy a sketch holds, made once however often the sketch is built. */
     val forSketch: Im4Photo by lazy { Im4Photo(argb, width, height) }
-
-    /** The photo turned 90 degrees clockwise. */
-    fun rotated(): ArgbPhoto {
-        val turned = IntArray(argb.size) { index -> argb[(height - 1 - index % height) * width + index / height] }
-        return ArgbPhoto(height, width, turned)
-    }
 }
 
 private class Turned(val source: ArgbPhoto, val quarterTurns: Int, val photo: ArgbPhoto)
@@ -45,10 +39,11 @@ internal fun ArgbPhoto.turned(quarterTurns: Int): ArgbPhoto {
     return cached?.photo ?: turnedAnew(quarterTurns).also { lastTurned = Turned(this, quarterTurns, it) }
 }
 
-private fun ArgbPhoto.turnedAnew(quarterTurns: Int): ArgbPhoto {
-    var photo = this
-    repeat(quarterTurns) { photo = photo.rotated() }
-    return photo
+// One pass whatever the turn, as this can run during composition.
+private fun ArgbPhoto.turnedAnew(quarterTurns: Int): ArgbPhoto = when (quarterTurns) {
+    1 -> ArgbPhoto(height, width, IntArray(argb.size) { argb[(height - 1 - it % height) * width + it / height] })
+    2 -> ArgbPhoto(width, height, IntArray(argb.size) { argb[argb.lastIndex - it] })
+    else -> ArgbPhoto(height, width, IntArray(argb.size) { argb[it % height * width + width - 1 - it / height] })
 }
 
 internal fun forgetTurnedPhoto() {

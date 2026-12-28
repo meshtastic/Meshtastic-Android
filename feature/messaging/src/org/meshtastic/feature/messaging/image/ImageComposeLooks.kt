@@ -119,6 +119,7 @@ internal fun PhotoPanel(
     state: ImageComposeUiState,
     onAction: (ImageAction) -> Unit,
     onPickPhoto: () -> Unit,
+    atScreenStart: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val photo = state.sketch.turnedPhoto()
@@ -132,8 +133,8 @@ internal fun PhotoPanel(
             if (state.choices.isNotEmpty()) Alternatives(state.choices, state.marked, onAction)
             LookChoice(state.sketch.look, onAction)
             ShapeChoice(state.sketch.shape, onAction)
-            ZoomAndRotate(state.sketch, photo, onAction)
-            Adjustments(state.sketch.adjust, onAction)
+            ZoomAndRotate(state.sketch, photo, onAction, atScreenStart)
+            Adjustments(state.sketch.adjust, onAction, atScreenStart)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onPickPhoto) { Text(stringResource(Res.string.image_compose_add_photo)) }
                 TextButton(onClick = { onAction(ImageAction.RemovePhoto) }) {
@@ -223,7 +224,12 @@ private fun ShapeChoice(selected: ImageShape, onAction: (ImageAction) -> Unit) {
 }
 
 @Composable
-private fun ZoomAndRotate(sketch: ImageSnapshot, photo: ArgbPhoto, onAction: (ImageAction) -> Unit) {
+private fun ZoomAndRotate(
+    sketch: ImageSnapshot,
+    photo: ArgbPhoto,
+    onAction: (ImageAction) -> Unit,
+    atScreenStart: Boolean,
+) {
     val transform = sketch.transform
     Row(verticalAlignment = Alignment.CenterVertically) {
         LabeledSlider(
@@ -235,7 +241,7 @@ private fun ZoomAndRotate(sketch: ImageSnapshot, photo: ArgbPhoto, onAction: (Im
                 onAction(ImageAction.Slide(ImageAction.Transform(zoomed)))
             },
             onDone = { onAction(ImageAction.GestureEnd) },
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).clearOfBackGesture(atScreenStart),
         )
         IconButton(onClick = { onAction(ImageAction.RotatePhoto) }) {
             LabelTooltipIcon(MeshtasticIcons.Rotate, stringResource(Res.string.image_compose_rotate))
@@ -244,7 +250,7 @@ private fun ZoomAndRotate(sketch: ImageSnapshot, photo: ArgbPhoto, onAction: (Im
 }
 
 @Composable
-private fun Adjustments(adjust: PhotoAdjust, onAction: (ImageAction) -> Unit) {
+private fun Adjustments(adjust: PhotoAdjust, onAction: (ImageAction) -> Unit, atScreenStart: Boolean) {
     fun slide(to: PhotoAdjust) = onAction(ImageAction.Slide(ImageAction.Adjust(to)))
     val done = { onAction(ImageAction.GestureEnd) }
     Column {
@@ -256,6 +262,7 @@ private fun Adjustments(adjust: PhotoAdjust, onAction: (ImageAction) -> Unit) {
             range = range,
             onSlide = { slide(adjust.copy(brightness = it)) },
             onDone = done,
+            modifier = Modifier.clearOfBackGesture(atScreenStart),
         )
         LabeledSlider(
             label = stringResource(Res.string.image_compose_contrast),
@@ -263,6 +270,7 @@ private fun Adjustments(adjust: PhotoAdjust, onAction: (ImageAction) -> Unit) {
             range = range,
             onSlide = { slide(adjust.copy(contrast = it)) },
             onDone = done,
+            modifier = Modifier.clearOfBackGesture(atScreenStart),
         )
         LabeledSlider(
             label = stringResource(Res.string.image_compose_saturation),
@@ -270,6 +278,7 @@ private fun Adjustments(adjust: PhotoAdjust, onAction: (ImageAction) -> Unit) {
             range = range,
             onSlide = { slide(adjust.copy(saturation = it)) },
             onDone = done,
+            modifier = Modifier.clearOfBackGesture(atScreenStart),
         )
     }
 }
@@ -286,7 +295,7 @@ private fun LabeledSlider(
 ) {
     val slide by rememberUpdatedState(onSlide)
     val done by rememberUpdatedState(onDone)
-    Column(modifier.clearOfBackGesture()) {
+    Column(modifier) {
         Text(label, style = MaterialTheme.typography.labelMedium)
         Slider(
             state = rememberHoistedSliderState(value, valueRange = range),
@@ -299,16 +308,17 @@ private fun LabeledSlider(
 
 /**
  * Keeps a slider's ends where a drag is not the system's back gesture. Excluding them from the gesture instead would
- * spend the 200 dp an edge that Android allows, which the canvas already takes.
+ * spend the 200 dp an edge that Android allows, which the canvas already takes. A side by side panel does not start at
+ * the screen's edge, so [atScreenStart] is false there.
  */
 @Composable
-private fun Modifier.clearOfBackGesture(): Modifier {
+private fun Modifier.clearOfBackGesture(atScreenStart: Boolean): Modifier {
     val direction = LocalLayoutDirection.current
     val gestures = WindowInsets.systemGestures.asPaddingValues()
 
     fun extra(inset: Dp) = if (inset > 0.dp) (inset + THUMB_REACH - SCREEN_MARGIN).coerceAtLeast(0.dp) else 0.dp
     return padding(
-        start = extra(gestures.calculateStartPadding(direction)),
+        start = if (atScreenStart) extra(gestures.calculateStartPadding(direction)) else 0.dp,
         end = extra(gestures.calculateEndPadding(direction)),
     )
 }
