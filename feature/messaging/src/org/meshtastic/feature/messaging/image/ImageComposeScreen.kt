@@ -91,14 +91,18 @@ private const val CANVAS_SHARE = 0.45f
 private const val TYPING_CANVAS_SHARE = 0.65f
 private val SHORT_HEIGHT = 360.dp
 
-/** Under this, with the keyboard up, the text on a canvas is too small to read. */
-private val TYPING_MIN_HEIGHT = 240.dp
+/** With less of the window than this above the keyboard, the text on a canvas is too small to read. */
+private val TYPING_MIN_WINDOW = 320.dp
 
 /** The seven tools and the toolbar's own padding, and the meter under the canvas. */
 private val TOOLBAR_LENGTH = 352.dp
 private val METER_SPACE = 56.dp
+private val TOOL_COLUMN = 64.dp
+private val SIDE = 16.dp
+
+/** A window too narrow for a toolbar beside the canvas still gives the canvas a third. */
+private const val NARROWEST_CANVAS = 3
 private val CANVAS_MAX = 480.dp
-private val PANEL_WIDTH = 360.dp
 private val MEDIUM_WIDTH = 600.dp
 private val EXPANDED_WIDTH = 840.dp
 
@@ -169,28 +173,41 @@ internal fun ImageComposeContent(
             cleared = false
         }
     }
-    Scaffold(
-        modifier = modifier.editorShortcuts(state, onAction),
-        snackbarHost = { SnackbarHost(snackbar) },
-        topBar = {
-            ImageTopBar(state, onAction, onSend, onClose) {
-                onAction(ImageAction.Clear)
-                cleared = true
-            }
-        },
-    ) { padding ->
-        ImageEditor(
-            state = state,
-            onAction = onAction,
-            onPickPhoto = onPickPhoto,
-            modifier =
-            Modifier.fillMaxSize()
-                .padding(padding)
-                .consumeWindowInsets(padding)
-                .imePadding()
-                .padding(horizontal = 16.dp),
-        )
+    // The keyboard is padded out here, so that the height is what it leaves of the window.
+    BoxWithConstraints(modifier.imePadding()) {
+        val cramped = crampedForTyping(state.typing, maxHeight)
+        Scaffold(
+            modifier = Modifier.editorShortcuts(state, onAction),
+            snackbarHost = { SnackbarHost(snackbar) },
+            topBar = {
+                if (!cramped) {
+                    ImageTopBar(state, onAction, onSend, onClose) {
+                        onAction(ImageAction.Clear)
+                        cleared = true
+                    }
+                }
+            },
+        ) { padding ->
+            ImageEditor(
+                state = state,
+                onAction = onAction,
+                onPickPhoto = onPickPhoto,
+                cramped = cramped,
+                modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
+            )
+        }
     }
+}
+
+/**
+ * Whether the keyboard leaves no room for a canvas to type on. Latched for one caption, so that a keyboard closing and
+ * opening again does not swap the field under it.
+ */
+@Composable
+private fun crampedForTyping(typing: Typing?, height: Dp): Boolean {
+    val cramped = remember(typing?.index, typing?.anchor) { BooleanArray(1) }
+    if (typing != null && height < TYPING_MIN_WINDOW) cramped[0] = true
+    return cramped[0]
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -236,21 +253,21 @@ private fun ImageEditor(
     state: ImageComposeUiState,
     onAction: (ImageAction) -> Unit,
     onPickPhoto: () -> Unit,
+    cramped: Boolean,
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier) {
         val typing = state.typing
-        // Latched for one caption, so that a keyboard closing and opening again does not swap the field under it.
-        val cramped = remember(typing?.index, typing?.anchor) { BooleanArray(1) }
-        if (typing != null && maxHeight < TYPING_MIN_HEIGHT) cramped[0] = true
-        val wide = maxWidth >= EXPANDED_WIDTH || (maxWidth > maxHeight && maxWidth >= MEDIUM_WIDTH)
+        val width = maxWidth - SIDE * 2
+        val wide = width >= EXPANDED_WIDTH || (width > maxHeight && width >= MEDIUM_WIDTH)
+        val inset = Modifier.padding(horizontal = SIDE)
         when {
-            typing != null && cramped[0] -> {
+            typing != null && cramped -> {
                 val frame = state.sketch.frame
-                CaptionBar(typing, frame, onAction, Modifier.fillMaxWidth().padding(vertical = 8.dp))
+                CaptionBar(typing, frame, onAction, inset.fillMaxWidth().padding(vertical = 4.dp))
             }
 
-            wide -> WideEditor(state, onAction, onPickPhoto, maxWidth, maxHeight)
+            wide -> WideEditor(state, onAction, onPickPhoto, width, maxHeight, inset)
 
             else -> TallEditor(state, onAction, onPickPhoto, maxHeight)
         }
@@ -270,8 +287,13 @@ private fun WideEditor(
     val tools = state.tab == ImageTab.Draw && !typing
     // A vertical toolbar must show every tool, or it goes across the top of the panel instead.
     val beside = height >= TOOLBAR_LENGTH + METER_SPACE
+    // The canvas column is no wider than the canvas, and leaves the panel room for a toolbar where it can.
+    val frame = state.sketch.frame
+    val canvasWidth = minOf(CANVAS_MAX, (height - METER_SPACE) * (frame.width / frame.height))
+    val column = canvasWidth + if (beside) TOOL_COLUMN + 8.dp else 0.dp
+    val canvasColumn = minOf(column, maxOf(width - SIDE - TOOLBAR_LENGTH, width / NARROWEST_CANVAS))
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.width(canvasColumn), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.weight(1f, fill = false), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (tools && beside) ToolBar(state.tool, onAction, vertical = true)
                 val canvas = Modifier.weight(1f, fill = false).sizeIn(maxWidth = CANVAS_MAX)
@@ -282,7 +304,7 @@ private fun WideEditor(
                 ByteMeter(state.encode, state.maxBytes, meter)
             }
         }
-        Column(Modifier.width(minOf(PANEL_WIDTH, width / 2)).fillMaxHeight()) {
+        Column(Modifier.weight(1f).fillMaxHeight()) {
             if (tools && !beside) {
                 ToolBar(state.tool, onAction, vertical = false, Modifier.align(Alignment.CenterHorizontally))
             }
@@ -301,14 +323,16 @@ private fun TallEditor(
 ) {
     val typing = state.typing != null
     val canvasCap = height * if (typing) TYPING_CANVAS_SHARE else CANVAS_SHARE
+    // The toolbar alone takes the whole width, which its seven tools need on a narrow phone.
+    val inset = Modifier.padding(horizontal = SIDE)
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        val capped = Modifier.sizeIn(maxWidth = CANVAS_MAX, maxHeight = canvasCap)
+        val capped = inset.sizeIn(maxWidth = CANVAS_MAX, maxHeight = canvasCap)
         EditorCanvas(state, onAction, onPickPhoto, capped)
         if (state.tab == ImageTab.Draw && !typing) {
             ToolBar(state.tool, onAction, vertical = false, Modifier.padding(top = 8.dp))
         }
-        if (!typing) ByteMeter(state.encode, state.maxBytes, Modifier.padding(vertical = 8.dp))
-        ImagePanel(state, onAction, onPickPhoto, atScreenStart = true, Modifier.fillMaxWidth().weight(1f))
+        if (!typing) ByteMeter(state.encode, state.maxBytes, inset.padding(vertical = 8.dp))
+        ImagePanel(state, onAction, onPickPhoto, atScreenStart = true, inset.fillMaxWidth().weight(1f))
     }
 }
 

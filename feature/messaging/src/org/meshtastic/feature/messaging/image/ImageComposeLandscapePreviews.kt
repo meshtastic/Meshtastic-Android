@@ -40,13 +40,13 @@ fun ImageComposeLandscapeTypingSample() {
     )
 }
 
-@Preview(widthDp = 914, heightDp = 387)
+@Preview(widthDp = 834, heightDp = 387)
 @Composable
 private fun ImageComposeLandscapePreview() {
     ImageComposeLandscapeSample()
 }
 
-@Preview(widthDp = 914, heightDp = 200)
+@Preview(widthDp = 914, heightDp = 128)
 @Composable
 private fun ImageComposeLandscapeTypingPreview() {
     ImageComposeLandscapeTypingSample()

@@ -185,6 +185,7 @@ internal fun CaptionField(
 internal fun CaptionBar(typing: Typing, frame: Size, onAction: (ImageAction) -> Unit, modifier: Modifier = Modifier) {
     key(typing.index, typing.anchor) {
         val caption = rememberCaptionText(typing, frame, MaterialTheme.typography.bodyMedium.fontFamily, onAction)
+        val hint = stringResource(Res.string.image_compose_text_hint)
         Row(
             modifier,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -192,12 +193,13 @@ internal fun CaptionBar(typing: Typing, frame: Size, onAction: (ImageAction) -> 
         ) {
             OutlinedTextField(
                 state = caption.field,
-                label = { Text(stringResource(Res.string.image_compose_text_hint)) },
+                // A label would take height the field has none of to spare.
+                placeholder = { Text(hint) },
                 lineLimits = TextFieldLineLimits.SingleLine,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 onKeyboardAction = { onAction(ImageAction.FinishTyping) },
                 inputTransformation = CaptionInput,
-                modifier = Modifier.weight(1f).captionKeys(onAction),
+                modifier = Modifier.weight(1f).captionKeys(onAction).semantics { contentDescription = hint },
             )
             Button(onClick = { onAction(ImageAction.FinishTyping) }) { Text(stringResource(Res.string.done)) }
         }

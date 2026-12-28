@@ -61,9 +61,18 @@ class ImageComposeScreenshotTests {
     }
 
     @Test
+    fun screenshotImageComposeNarrow() = capture(
+        "ImageComposeScreenshotTests/ScreenshotImageComposeNarrow",
+        listOf(Variant("Light", widthDp = 360, heightDp = 800)),
+    ) {
+        ImageComposeDrawingSample()
+    }
+
+    @Test
     fun screenshotImageComposeLandscape() = capture(
         "ImageComposeScreenshotTests/ScreenshotImageComposeLandscape",
-        listOf(Variant("Light", widthDp = 914, heightDp = 387)),
+        // A Pixel 6a on its side, less the app's navigation rail.
+        listOf(Variant("Light", widthDp = 834, heightDp = 387)),
     ) {
         ImageComposeLandscapeSample()
     }
@@ -71,7 +80,7 @@ class ImageComposeScreenshotTests {
     @Test
     fun screenshotImageComposeLandscapeTyping() = capture(
         "ImageComposeScreenshotTests/ScreenshotImageComposeLandscapeTyping",
-        listOf(Variant("Light", widthDp = 914, heightDp = 200)),
+        listOf(Variant("Light", widthDp = 914, heightDp = 128)),
     ) {
         ImageComposeLandscapeTypingSample()
     }
