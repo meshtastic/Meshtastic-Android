@@ -84,8 +84,13 @@ class FakeRadioInterfaceService(val serviceScope: CoroutineScope = MainScope()) 
         val startupScope: CoroutineScope?,
     )
 
+    override var lifecycleStopGeneration: Long = 0L
+        private set
+
     override fun stopLinkAdmission() {
         startupScope = null
+        lifecycleStopGeneration++
+        gattCacheInvalidationRequestedForState.value = null
         linkAdmission.value = LinkAdmissionState.Stopped
     }
 
@@ -378,8 +383,16 @@ class FakeRadioInterfaceService(val serviceScope: CoroutineScope = MainScope()) 
     override val pendingGattCacheInvalidationAddress: String?
         get() = gattCacheInvalidationRequestedForState.value
 
-    override suspend fun requestGattCacheInvalidationOnNextConnect(address: String) {
+    override suspend fun requestGattCacheInvalidationOnNextConnect(
+        address: String,
+        expectedLifecycleStopGeneration: Long?,
+    ) {
+        if (expectedLifecycleStopGeneration != null && expectedLifecycleStopGeneration != lifecycleStopGeneration) {
+            return
+        }
+        val lifecycleAtCall = lifecycleStopGeneration
         onRequestGattCacheInvalidation(address)
+        if (lifecycleStopGeneration != lifecycleAtCall) return
         gattCacheInvalidationRequestedForState.value = address
     }
 }

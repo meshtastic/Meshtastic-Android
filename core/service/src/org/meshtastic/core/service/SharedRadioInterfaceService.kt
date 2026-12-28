@@ -139,10 +139,19 @@ class SharedRadioInterfaceService(
     private var selectionGeneration = 0L
 
     /**
-     * Incremented when a [disconnect] completes, so a request armed before or during the stop cannot land after it. A
-     * request made once the stop has returned captures the new generation and stands.
+     * Incremented when a [disconnect] completes or a [stopLinkAdmission] runs, so a request armed before or during the
+     * stop cannot land after it. A request made once the stop has returned captures the new generation and stands.
      */
     private var stopGeneration = 0L
+
+    /**
+     * Incremented on every [stopLinkAdmission] so a refresh arm carrying the lifecycle generation captured before the
+     * stop is rejected, including across a stop/restart cycle. Guarded by [selectionLock].
+     */
+    private var lifecycleStopCount = 0L
+
+    override val lifecycleStopGeneration: Long
+        get() = synchronized(selectionLock) { lifecycleStopCount }
 
     private val sessionGenerationCounter = atomic(0L)
     override val sessionGeneration: StateFlow<Long>
@@ -511,15 +520,16 @@ class SharedRadioInterfaceService(
     /**
      * The adapter turned on while this radio is selected, or its state was read for the first time. A Bluetooth link
      * held while the adapter was off opens on either: the adapter's return can land between the hold and the first
-     * read. A first read leaves an active link alone. A return from off ends a client's backoff on the link it observed,
-     * and for a Bluetooth link starts over a client parked in a fresh connect, which has no backoff to end, unless the
-     * link opened after the observed off; a network or USB link gets the backoff nudge and nothing else. The callback
-     * returns before waiting for [linkMutex], so it records the active link the reading saw. A stale or delayed return
-     * leaves an active replacement or newer link open and restarts nothing, but still nudges a parked Bluetooth link;
-     * an unrelated network or USB link is not woken. A delivery that waited while the adapter cycled again re-checks
-     * the adapter as of now: a return that arrives when it is off again does nothing, and its next on is the one that
-     * acts. An on reading delayed behind the live read that opened a link after the observed off belongs to that link's
-     * opening return, not a stall across the cycle, so it ends a backoff without replacing the link.
+     * read. A first read leaves an active link alone. A return from off ends a client's backoff on the link it
+     * observed, and for a Bluetooth link starts over a client parked in a fresh connect, which has no backoff to end,
+     * unless the link opened after the observed off; a network or USB link gets the backoff nudge and nothing else. The
+     * callback returns before waiting for [linkMutex], so it records the active link the reading saw. A stale or
+     * delayed return leaves an active replacement or newer link open and restarts nothing, but still nudges a parked
+     * Bluetooth link; an unrelated network or USB link is not woken. A delivery that waited while the adapter cycled
+     * again re-checks the adapter as of now: a return that arrives when it is off again does nothing, and its next on
+     * is the one that acts. An on reading delayed behind the live read that opened a link after the observed off
+     * belongs to that link's opening return, not a stall across the cycle, so it ends a backoff without replacing the
+     * link.
      */
     private fun onBluetoothRestored(returnedFromOff: Boolean, readingSequence: Long, lastOffSequence: Long) {
         val observed = activeLink.value
@@ -636,6 +646,11 @@ class SharedRadioInterfaceService(
     override fun stopLinkAdmission() {
         synchronized(admissionLock) {
             startupScope = null
+            synchronized(selectionLock) {
+                lifecycleStopCount++
+                stopGeneration++
+                gattRefreshFor.value = null
+            }
             _linkAdmission.value = LinkAdmissionState.Stopped
         }
     }
@@ -720,19 +735,35 @@ class SharedRadioInterfaceService(
         return transferred
     }
 
-    override suspend fun requestGattCacheInvalidationOnNextConnect(address: String) {
+    override suspend fun requestGattCacheInvalidationOnNextConnect(
+        address: String,
+        expectedLifecycleStopGeneration: Long?,
+    ) {
         // Serialized with the link's open and close so the request binds the link that is active when it lands, and
         // can neither keep a link that is closing nor miss the replacement one. A selection or stop that changed while
         // the request waited for the lock or during the link's refresh call overtook it, so the request is not stored;
-        // a request made after the selection change or stop captures the newer generations and stands.
-        val (selectionAtCall, stopAtCall) = synchronized(selectionLock) { selectionGeneration to stopGeneration }
+        // a request made after the selection change or stop captures the newer generations and stands. A carried
+        // request passes the lifecycle generation captured before the switch that produced it, so any lifecycle stop
+        // that landed since rejects earlier work.
+        val guard =
+            synchronized(selectionLock) {
+                val currentLifecycle = lifecycleStopCount
+                if (expectedLifecycleStopGeneration != null && currentLifecycle != expectedLifecycleStopGeneration) {
+                    null
+                } else {
+                    Triple(selectionGeneration, stopGeneration, currentLifecycle)
+                }
+            }
+        if (guard == null) return
+        val (selectionAtCall, stopAtCall, lifecycleAtCall) = guard
         linkMutex.withLock {
             val overtaken =
                 synchronized(selectionLock) {
-                    selectionGeneration != selectionAtCall || stopGeneration != stopAtCall
+                    selectionGeneration != selectionAtCall ||
+                        stopGeneration != stopAtCall ||
+                        lifecycleStopCount != lifecycleAtCall
                 }
-            if (overtaken) return
-            val active = activeLink.value
+            val active = if (overtaken) null else activeLink.value
             var bound: ActiveLink? = null
             var baseline = 0L
             if (active != null && active.address == address) {
@@ -742,7 +773,13 @@ class SharedRadioInterfaceService(
             // Check and store under the same lock as selection publication and stops, with no foreign call in it, so
             // neither can land after the check and before the request is stored.
             synchronized(selectionLock) {
-                if (selectionGeneration != selectionAtCall || stopGeneration != stopAtCall) return
+                if (
+                    selectionGeneration != selectionAtCall ||
+                    stopGeneration != stopAtCall ||
+                    lifecycleStopCount != lifecycleAtCall
+                ) {
+                    return
+                }
                 gattRefreshFor.value =
                     GattRefreshRequest(address = address, boundLink = bound, reOffered = false, baseline = baseline)
             }

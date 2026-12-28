@@ -45,6 +45,7 @@ import org.meshtastic.core.ble.AdapterAvailability
 import org.meshtastic.core.ble.BluetoothRepository
 import org.meshtastic.core.common.state.RadioOperation
 import org.meshtastic.core.common.state.RadioOperationLock
+import org.meshtastic.core.common.util.NO_DEVICE_SELECTED
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.MeshActivity
 import org.meshtastic.core.network.repository.SerialDevicePresence
@@ -1525,6 +1526,229 @@ class SharedRadioInterfaceServiceTest {
     }
 
     @Test
+    fun `a lifecycle stop clears a pending GATT refresh and rejects an older arm`() = runTest(testDispatcher) {
+        val service = service()
+        service.connect()
+        val link = links.opened.single()
+        service.requestGattCacheInvalidationOnNextConnect(BLE)
+        assertEquals(1, link.gattRefreshes)
+        assertEquals(BLE, service.pendingGattCacheInvalidationAddress)
+        val lifecycleBeforeStop = service.lifecycleStopGeneration
+
+        service.stopLinkAdmission()
+
+        assertNull(service.pendingGattCacheInvalidationAddress, "the lifecycle stop clears the pending refresh")
+        service.requestGattCacheInvalidationOnNextConnect(
+            BLE,
+            expectedLifecycleStopGeneration = lifecycleBeforeStop,
+        )
+        assertNull(
+            service.pendingGattCacheInvalidationAddress,
+            "an arm carrying the pre-stop generation is rejected",
+        )
+        assertEquals(1, link.gattRefreshes, "the rejected arm never reaches the link")
+    }
+
+    @Test
+    fun `a GATT refresh requested after a lifecycle stop stands across the restart`() = runTest(testDispatcher) {
+        val service = service()
+        service.stopLinkAdmission()
+        val lifecycleAfterStop = service.lifecycleStopGeneration
+        service.requestGattCacheInvalidationOnNextConnect(
+            BLE,
+            expectedLifecycleStopGeneration = lifecycleAfterStop,
+        )
+        assertEquals(BLE, service.pendingGattCacheInvalidationAddress)
+
+        val scope = CoroutineScope(Job())
+        assertTrue(service.installStartupScope(scope) { true })
+        assertTrue(service.claimStartupAdmission(BLE, 1L, scope))
+        service.completeLinkAdmission(BLE)
+        service.connect()
+
+        assertEquals(1, links.opened.size)
+        assertEquals(1, links.opened.single().gattRefreshes, "the post-stop request reaches the restarted link")
+        assertEquals(BLE, service.pendingGattCacheInvalidationAddress)
+        scope.cancel()
+    }
+
+    /**
+     * The one production interleaving the fake cannot produce: a [SharedRadioInterfaceService.disconnect] is serialized
+     * with the arm on the link mutex, but the lock-free [stopLinkAdmission] can land inside the link's refresh hook.
+     * The fake-side contract of the same rejection is pinned by FakeRadioInterfaceServiceGattRefreshTest.
+     */
+    @Test
+    fun `a lifecycle stop inside the refresh hook rejects the queued arm`() = runTest(testDispatcher) {
+        val service = service()
+        service.connect()
+        val first = links.opened.single()
+        first.onRefreshGattCache = { service.stopLinkAdmission() }
+
+        service.requestGattCacheInvalidationOnNextConnect(BLE)
+
+        assertEquals(1, first.gattRefreshes, "the hook ran before the arm was rejected")
+        assertNull(service.pendingGattCacheInvalidationAddress, "a stop inside the hook overtakes the arm")
+
+        service.disconnect()
+        val scope = CoroutineScope(Job())
+        assertTrue(service.installStartupScope(scope) { true })
+        service.completeLinkAdmission(BLE)
+        service.connect()
+        assertEquals(0, links.opened.last().gattRefreshes, "the rejected arm never reaches the restarted link")
+        scope.cancel()
+    }
+
+    @Test
+    fun `each deselection form drops the pending refresh`() = runTest(testDispatcher) {
+        for (deselection in listOf(null, "", NO_DEVICE_SELECTED)) {
+            val service = service()
+            service.connect()
+            service.requestGattCacheInvalidationOnNextConnect(BLE)
+            assertEquals(BLE, service.pendingGattCacheInvalidationAddress, "the arm stands before deselecting")
+
+            assertTrue(service.setDeviceAddress(deselection))
+            assertNull(
+                service.pendingGattCacheInvalidationAddress,
+                "the deselection $deselection ends the refresh",
+            )
+            assertNull(service.disconnect(), "the dropped refresh transfers nothing for $deselection")
+        }
+    }
+
+    @Test
+    fun `a refused selection change preserves the pending refresh and the selection`() = runTest(testDispatcher) {
+        val service = service()
+        service.connect()
+        val first = links.opened.single()
+        first.connection.value = ConnectionState.Connected
+        service.requestGattCacheInvalidationOnNextConnect(BLE)
+        assertEquals(1, first.gattRefreshes)
+
+        assertFalse(service.setDeviceAddress(BLE), "an identical selection for the connected radio is refused")
+        assertEquals(BLE, service.getDeviceAddress())
+        assertEquals(
+            BLE,
+            service.pendingGattCacheInvalidationAddress,
+            "the refusal leaves the armed request standing",
+        )
+        assertEquals(BLE, service.disconnect(), "the preserved request transfers to the switch")
+        assertNull(service.pendingGattCacheInvalidationAddress)
+    }
+
+    @Test
+    fun `a failed selection persist preserves the pending refresh and the selection`() = runTest(testDispatcher) {
+        val backing = FakeRadioPrefs().apply { devAddr.value = BLE }
+        val service = service(address = BLE, prefs = ThrowingOnWritePrefs(backing))
+        service.connect()
+        service.requestGattCacheInvalidationOnNextConnect(BLE)
+        assertEquals(BLE, service.pendingGattCacheInvalidationAddress)
+
+        assertFailsWith<IllegalStateException> { service.setDeviceAddress(TCP) }
+        assertEquals(BLE, service.getDeviceAddress(), "the failed persist leaves the selection")
+        assertEquals(
+            BLE,
+            service.pendingGattCacheInvalidationAddress,
+            "the failed persist leaves the armed request",
+        )
+        assertEquals(BLE, service.disconnect(), "the preserved request transfers to the switch")
+    }
+
+    @Test
+    fun `a selection change during the stop drain withholds the refresh transfer`() = runTest(testDispatcher) {
+        val service = service()
+        service.connect()
+        val first = links.opened.single()
+        service.requestGattCacheInvalidationOnNextConnect(BLE)
+        assertEquals(1, first.gattRefreshes)
+        val gate = CompletableDeferred<Unit>()
+        first.disconnectGate = gate
+        var transferred: String? = null
+        var stopReturned = false
+
+        val stopping = launch {
+            transferred = service.disconnect()
+            stopReturned = true
+        }
+        try {
+            runCurrent()
+            assertEquals(1, first.disconnects)
+            assertFalse(stopReturned, "the stop waits for the link's disconnect to drain")
+            service.completeLinkAdmission(TCP)
+            service.setDeviceAddress(TCP)
+            assertEquals(TCP, service.getDeviceAddress())
+        } finally {
+            gate.complete(Unit)
+        }
+
+        stopping.join()
+        assertTrue(stopReturned)
+        assertNull(transferred, "a request the drain-race selection dropped is never handed back")
+        assertNull(service.pendingGattCacheInvalidationAddress)
+    }
+
+    @Test
+    fun `a same-address reselect during the stop drain keeps the refresh transfer`() = runTest(testDispatcher) {
+        val service = service()
+        service.connect()
+        val first = links.opened.single()
+        service.requestGattCacheInvalidationOnNextConnect(BLE)
+        assertEquals(1, first.gattRefreshes)
+        val gate = CompletableDeferred<Unit>()
+        first.disconnectGate = gate
+        var transferred: String? = null
+
+        val stopping = launch { transferred = service.disconnect() }
+        try {
+            runCurrent()
+            assertFalse(stopping.isCompleted, "the stop waits for the link's disconnect to drain")
+            service.setDeviceAddress(BLE)
+        } finally {
+            gate.complete(Unit)
+        }
+
+        stopping.join()
+        assertEquals(BLE, transferred, "a request the same-address reselect preserved transfers")
+        assertNull(service.pendingGattCacheInvalidationAddress, "the stop clears the request slot")
+    }
+
+    @Test
+    fun `a GATT refresh arm queued across a lifecycle stop is dropped`() = runTest(testDispatcher) {
+        val service = service()
+        service.connect()
+        val link = links.opened.single()
+        val gate = CompletableDeferred<Unit>()
+        link.disconnectGate = gate
+
+        try {
+            val stopping = launch { service.disconnect() }
+            val request =
+                launch(start = CoroutineStart.UNDISPATCHED) {
+                    service.requestGattCacheInvalidationOnNextConnect(BLE)
+                }
+            service.stopLinkAdmission()
+            gate.complete(Unit)
+            stopping.join()
+            request.join()
+        } finally {
+            gate.complete(Unit)
+        }
+
+        assertNull(service.pendingGattCacheInvalidationAddress, "the lifecycle stop drops the queued arm")
+        val scope = CoroutineScope(Job())
+        assertTrue(service.installStartupScope(scope) { true })
+        assertTrue(service.claimStartupAdmission(BLE, 1L, scope))
+        service.completeLinkAdmission(BLE)
+        service.connect()
+        assertEquals(2, links.opened.size)
+        assertEquals(
+            0,
+            links.opened.last().gattRefreshes,
+            "the dropped arm never reaches the restarted link",
+        )
+        scope.cancel()
+    }
+
+    @Test
     fun `a GATT refresh request stops after its link connects`() = runTest(testDispatcher) {
         val service = service()
         service.setDeviceAddress(null)
@@ -2097,6 +2321,11 @@ class SharedRadioInterfaceServiceTest {
         fun deliver() {
             while (pending.isNotEmpty()) events.tryEmit(pending.removeFirst())
         }
+    }
+
+    /** A prefs store whose write fails, as a failed DataStore write does. */
+    private class ThrowingOnWritePrefs(private val backing: FakeRadioPrefs) : RadioPrefs by backing {
+        override fun setDevAddr(address: String?): Unit = throw IllegalStateException("radio prefs store failed")
     }
 
     private companion object {

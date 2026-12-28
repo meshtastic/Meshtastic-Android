@@ -54,6 +54,7 @@ import org.meshtastic.core.repository.EditSettingsTransactionException
 import org.meshtastic.core.repository.LinkAdmissionState
 import org.meshtastic.core.repository.LocalNodeUnavailableException
 import org.meshtastic.core.repository.REMOTE_READ_TIMEOUT
+import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.ServiceRepository
@@ -210,15 +211,15 @@ class RadioControllerImplTest {
         private val controllerScope: CoroutineScope,
         private val serviceRepository: ServiceRepositoryImpl,
     ) {
-        fun createController(): RadioControllerImpl = RadioControllerImpl(
+        fun createController(radio: RadioInterfaceService = shared): RadioControllerImpl = RadioControllerImpl(
             serviceRepository = serviceRepository,
             nodeRepository = nodeRepository,
             tracerouteHandler = FakeTracerouteHandler(),
             neighborInfoHandler = FakeNeighborInfoHandler(),
             packetHandler = packetHandler,
             nodeManager = nodeManager,
-            radioInterfaceService = shared,
-            sessionAdmin = SessionAdmin(shared, controllerScope.asServiceScope()),
+            radioInterfaceService = radio,
+            sessionAdmin = SessionAdmin(radio, controllerScope.asServiceScope()),
             locationManager = locationManager,
             packetRepository = lazy { packetRepository },
             dataHandler = lazy { dataHandler },
@@ -233,6 +234,21 @@ class RadioControllerImplTest {
             deviceAddressChangeHook = {},
             deviceSwitchLock = DeviceSwitchMutex(),
         )
+    }
+
+    /**
+     * Wires the service lifecycle stop to land inside a switch of [target]'s database swap — refusing the switch's
+     * admission claim — and hands back the startup scope the test then installs, claims and completes as the restart.
+     */
+    private fun TestScope.stoppedSwitchWithRestartScope(
+        target: String,
+        shared: SharedRadioInterfaceService,
+    ): CoroutineScope {
+        val startupScope = CoroutineScope(Job() + UnconfinedTestDispatcher(testScheduler))
+        databaseManager.onSwitchActiveDatabase = { address ->
+            if (address == target) shared.stopLinkAdmission()
+        }
+        return startupScope
     }
 
     private suspend fun TestScope.withRealRadio(
@@ -1242,6 +1258,220 @@ class RadioControllerImplTest {
                 "a connection observed during the stop spends the request before it can transfer",
             )
             assertNull(shared.pendingGattCacheInvalidationAddress)
+        }
+    }
+
+    @Test
+    fun `a lifecycle stop during a switch drops the refresh carried across it`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        withRealRadio(prefsAddress = target) {
+            nodeManager.myNodeNum.value = 1234
+            nodeManager.connectionIdentity.value = null
+            meshPrefs.deviceAddress.value = target
+            shared.completeLinkAdmission(target)
+            shared.connect()
+            val first = links.opened.single()
+            shared.requestGattCacheInvalidationOnNextConnect(target)
+            assertEquals(1, first.gattRefreshes)
+            assertEquals(target, shared.pendingGattCacheInvalidationAddress)
+
+            databaseManager.setReadyAddress(null)
+            val controller = createController()
+            val startupScope = stoppedSwitchWithRestartScope(target, shared)
+
+            controller.setDeviceAddress(target)
+            advanceUntilIdle()
+
+            assertEquals(
+                LinkAdmissionState.Stopped,
+                shared.linkAdmission.value,
+                "the switch ran with a refused admission claim",
+            )
+            assertEquals(1, links.opened.size, "a stopped admission opens no link")
+            assertNull(
+                shared.pendingGattCacheInvalidationAddress,
+                "the lifecycle stop invalidates the refresh armed before it",
+            )
+
+            // The restart: the platform service installs its startup scope, claims and completes admission.
+            shared.installStartupScope(startupScope) { true }
+            shared.claimStartupAdmission(target, startupGeneration = 1L, startupScope)
+            shared.completeLinkAdmission(target)
+            shared.connect()
+
+            assertEquals(2, links.opened.size)
+            assertEquals(
+                0,
+                links.opened.last().gattRefreshes,
+                "the restarted link does not inherit the refresh armed before the stop",
+            )
+            assertNull(shared.pendingGattCacheInvalidationAddress)
+            startupScope.cancel()
+        }
+    }
+
+    @Test
+    fun `a lifecycle stop after the switch admission claim rejects the carried refresh`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        withRealRadio(prefsAddress = target) {
+            nodeManager.myNodeNum.value = 1234
+            nodeManager.connectionIdentity.value = null
+            meshPrefs.deviceAddress.value = target
+            shared.completeLinkAdmission(target)
+            shared.connect()
+            val first = links.opened.single()
+            shared.requestGattCacheInvalidationOnNextConnect(target)
+            assertEquals(1, first.gattRefreshes)
+
+            databaseManager.setReadyAddress(null)
+            val startupScope = CoroutineScope(Job() + UnconfinedTestDispatcher(testScheduler))
+            val stoppingAfterClaim =
+                object : RadioInterfaceService by shared {
+                    override fun claimLinkAdmission(next: LinkAdmissionState): LinkAdmissionState? =
+                        shared.claimLinkAdmission(next).also { replaced ->
+                            if (replaced != null) shared.stopLinkAdmission()
+                        }
+                }
+            val controller = createController(stoppingAfterClaim)
+
+            controller.setDeviceAddress(target)
+            advanceUntilIdle()
+
+            assertEquals(LinkAdmissionState.Stopped, shared.linkAdmission.value)
+            assertNull(
+                shared.pendingGattCacheInvalidationAddress,
+                "a stop after the admission claim rejects the arm the switch still holds",
+            )
+
+            shared.installStartupScope(startupScope) { true }
+            shared.claimStartupAdmission(target, startupGeneration = 1L, startupScope)
+            shared.completeLinkAdmission(target)
+            shared.connect()
+
+            assertEquals(2, links.opened.size)
+            assertEquals(0, links.opened.last().gattRefreshes)
+            assertNull(shared.pendingGattCacheInvalidationAddress)
+            startupScope.cancel()
+        }
+    }
+
+    @Test
+    fun `a lifecycle stop after arming before the selection publish clears the refresh`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        withRealRadio(prefsAddress = target) {
+            nodeManager.myNodeNum.value = 1234
+            nodeManager.connectionIdentity.value = null
+            meshPrefs.deviceAddress.value = target
+            shared.completeLinkAdmission(target)
+            shared.connect()
+            val first = links.opened.single()
+            shared.requestGattCacheInvalidationOnNextConnect(target)
+            assertEquals(1, first.gattRefreshes)
+
+            databaseManager.setReadyAddress(null)
+            val startupScope = CoroutineScope(Job() + UnconfinedTestDispatcher(testScheduler))
+            var stopAfterArm = true
+            val stoppingAfterArm =
+                object : RadioInterfaceService by shared {
+                    override suspend fun requestGattCacheInvalidationOnNextConnect(
+                        address: String,
+                        expectedLifecycleStopGeneration: Long?,
+                    ) {
+                        shared.requestGattCacheInvalidationOnNextConnect(address, expectedLifecycleStopGeneration)
+                        if (stopAfterArm) {
+                            stopAfterArm = false
+                            shared.stopLinkAdmission()
+                        }
+                    }
+                }
+            val controller = createController(stoppingAfterArm)
+
+            controller.setDeviceAddress(target)
+            advanceUntilIdle()
+
+            assertEquals(LinkAdmissionState.Stopped, shared.linkAdmission.value)
+            assertNull(
+                shared.pendingGattCacheInvalidationAddress,
+                "a stop between arming and the selection publish clears the pending refresh",
+            )
+
+            shared.installStartupScope(startupScope) { true }
+            shared.claimStartupAdmission(target, startupGeneration = 1L, startupScope)
+            shared.completeLinkAdmission(target)
+            shared.connect()
+
+            assertEquals(2, links.opened.size)
+            assertEquals(0, links.opened.last().gattRefreshes)
+            assertNull(shared.pendingGattCacheInvalidationAddress)
+            startupScope.cancel()
+        }
+    }
+
+    @Test
+    fun `a GATT refresh requested after a lifecycle stop reaches the restarted link`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        withRealRadio(prefsAddress = target) {
+            nodeManager.myNodeNum.value = 1234
+            nodeManager.connectionIdentity.value = null
+            meshPrefs.deviceAddress.value = target
+            val startupScope = CoroutineScope(Job() + UnconfinedTestDispatcher(testScheduler))
+
+            shared.stopLinkAdmission()
+            shared.installStartupScope(startupScope) { true }
+            shared.claimStartupAdmission(target, startupGeneration = 1L, startupScope)
+            shared.completeLinkAdmission(target)
+            val controller = createController()
+            controller.requestGattCacheInvalidationOnNextConnect(target)
+            shared.connect()
+
+            assertEquals(1, links.opened.size)
+            assertEquals(
+                1,
+                links.opened.single().gattRefreshes,
+                "an explicit request after the lifecycle stop stands for the restarted link",
+            )
+            assertEquals(target, shared.pendingGattCacheInvalidationAddress)
+            startupScope.cancel()
+        }
+    }
+
+    @Test
+    fun `a spent refresh is not carried across a stopped switch to the restart`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        withRealRadio(prefsAddress = target) {
+            nodeManager.myNodeNum.value = 1234
+            nodeManager.connectionIdentity.value = null
+            meshPrefs.deviceAddress.value = target
+            shared.completeLinkAdmission(target)
+            shared.connect()
+            val first = links.opened.single()
+            shared.requestGattCacheInvalidationOnNextConnect(target)
+            assertEquals(1, first.gattRefreshes)
+            first.connection.value = ConnectionState.Connected
+            assertNull(shared.pendingGattCacheInvalidationAddress, "the connection spends the request")
+
+            databaseManager.setReadyAddress(null)
+            val controller = createController()
+            val startupScope = stoppedSwitchWithRestartScope(target, shared)
+
+            controller.setDeviceAddress(target)
+            advanceUntilIdle()
+
+            assertEquals(LinkAdmissionState.Stopped, shared.linkAdmission.value)
+
+            shared.installStartupScope(startupScope) { true }
+            shared.claimStartupAdmission(target, startupGeneration = 1L, startupScope)
+            shared.completeLinkAdmission(target)
+            shared.connect()
+
+            assertEquals(2, links.opened.size)
+            assertEquals(
+                0,
+                links.opened.last().gattRefreshes,
+                "a spent request is not resurrected on the restarted link",
+            )
+            assertNull(shared.pendingGattCacheInvalidationAddress)
+            startupScope.cancel()
         }
     }
 

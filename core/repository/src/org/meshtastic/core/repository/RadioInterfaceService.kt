@@ -181,9 +181,17 @@ interface RadioInterfaceService : RadioSessionAuthority {
 
     /**
      * Closes admission on service teardown without treating a retained selection as a startup in progress, and ends the
-     * installed startup scope: no claim from a scope installed before the teardown can take admission afterwards.
+     * installed startup scope: no claim from a scope installed before the teardown can take admission afterwards. Also
+     * invalidates earlier work: increments [lifecycleStopGeneration] and clears any pending GATT cache refresh request.
      */
     fun stopLinkAdmission()
+
+    /**
+     * Monotonic count of explicit lifecycle stops ([stopLinkAdmission]). A caller that starts work which may re-arm a
+     * GATT cache refresh after a transport handoff captures this before the stop can land and passes it to
+     * [requestGattCacheInvalidationOnNextConnect]; a stop that lands before the arm is accepted rejects the arm.
+     */
+    val lifecycleStopGeneration: Long
 
     /**
      * Installs [scope] as the one startup whose admission claim can take ownership, and raises a closed admission to
@@ -237,7 +245,8 @@ interface RadioInterfaceService : RadioSessionAuthority {
      * Revokes app session admission and disconnects the selected radio's client after its session work drains. Safe to
      * call with nothing connected. Suspends until teardown completes. Returns the address of the pending GATT cache
      * refresh carried across this stop when the request was still eligible after the link stopped, or null; the stop
-     * clears the request and the caller may re-arm the returned address before selecting the radio again.
+     * clears the request and the caller may re-arm the returned address before selecting the radio again, passing the
+     * [lifecycleStopGeneration] captured before the switch so a lifecycle stop that lands in between rejects it.
      */
     suspend fun disconnect(): String?
 
@@ -246,10 +255,18 @@ interface RadioInterfaceService : RadioSessionAuthority {
      * discovery, after a firmware update that may have changed the radio's service table on the same address. The
      * request binds to [address]: only a link opened for it takes it, and a connection that link observes after arming
      * spends the request so it is no longer pending or handed to a replacement. Cleared by [disconnect], by
-     * deselecting, and by selecting a different radio. Best-effort: a link replaced repeatedly between connects can
-     * miss the request. Suspends only to serialize the arm with the link's open and close.
+     * deselecting, by selecting a different radio, and by [stopLinkAdmission]. Best-effort: a link replaced repeatedly
+     * between connects can miss the request. Suspends only to serialize the arm with the link's open and close.
+     *
+     * When [expectedLifecycleStopGeneration] is non-null, the arm is accepted only while [lifecycleStopGeneration]
+     * still equals it both before and at the atomic publication, so a lifecycle stop that landed after the caller
+     * captured the generation rejects earlier work. A null value arms an explicit new request: it rejects only a stop
+     * concurrent with this call and stands when called after a stop.
      */
-    suspend fun requestGattCacheInvalidationOnNextConnect(address: String)
+    suspend fun requestGattCacheInvalidationOnNextConnect(
+        address: String,
+        expectedLifecycleStopGeneration: Long? = null,
+    )
 
     /**
      * The radio address whose next Bluetooth connection still has an armed GATT cache refresh, or null when none is

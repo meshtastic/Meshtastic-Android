@@ -411,8 +411,14 @@ private class RadioSelectionDelegate(
         } else {
             // The firmware arms the refresh before it asks for the reconnect, while this switch stops the old link;
             // the shared switch path carries that target across the stop and re-arms it before the selection publishes,
-            // so the opened link takes it before its first connect.
-            deviceSwitchTransaction.switchSelectionTo(address, previousAddress, armGattRefresh = false)
+            // so the opened link takes it before its first connect. Capturing the lifecycle stop generation before the
+            // switch lets a lifecycle stop that lands before the re-arm reject earlier work.
+            deviceSwitchTransaction.switchSelectionTo(
+                address = address,
+                previousAddress = previousAddress,
+                armGattRefresh = false,
+                stopAtStart = radioInterfaceService.lifecycleStopGeneration,
+            )
         }
     }
 
@@ -466,6 +472,7 @@ private class RadioSelectionDelegate(
         authorization: FirmwareUpdateAuthorization?,
         refreshGattCache: Boolean,
     ): Boolean {
+        val expectedLifecycleStopGeneration = radioInterfaceService.lifecycleStopGeneration
         val restored = deviceSwitchMutex.withLock {
             val liveSelection = radioInterfaceService.getDeviceAddress()
             val deselected = isDeselected(liveSelection)
@@ -479,7 +486,10 @@ private class RadioSelectionDelegate(
             val armGattRefresh = refreshGattCache && address.isBluetoothAddress
             if (liveSelection == address && !needsActivationRerun(address)) {
                 if (armGattRefresh) {
-                    radioInterfaceService.requestGattCacheInvalidationOnNextConnect(address)
+                    radioInterfaceService.requestGattCacheInvalidationOnNextConnect(
+                        address = address,
+                        expectedLifecycleStopGeneration = expectedLifecycleStopGeneration,
+                    )
                 }
                 val accepted = radioInterfaceService.setDeviceAddress(address)
                 check(accepted || radioInterfaceService.getDeviceAddress() == address) {
@@ -487,7 +497,12 @@ private class RadioSelectionDelegate(
                 }
                 meshPrefs.setDeviceAddress(address)
             } else {
-                deviceSwitchTransaction.switchSelectionTo(address, liveSelection, armGattRefresh)
+                deviceSwitchTransaction.switchSelectionTo(
+                    address = address,
+                    previousAddress = liveSelection,
+                    armGattRefresh = armGattRefresh,
+                    stopAtStart = expectedLifecycleStopGeneration,
+                )
             }
             val grant = firmwareRestoreGrant
             if (grant != null && grant.address == address && grant.authorization == authorization) {
@@ -559,12 +574,20 @@ private class DeviceSwitchTransaction(
      * Takes the pending refresh the stop returns for the incoming radio, revokes the old radio session, activates the
      * radio's database, completes its admission so the gate cannot refuse the radio this switch deliberately targets,
      * re-arms the refresh after activation and before the transport publishes the selection, and rolls the switch back
-     * — admission included — on failure. A same-selection activation that fails before replacing admission keeps the
-     * selection and closes a Ready admission that no longer matches the database. Never admits a radio other than
-     * [address]. Every call enters from [RadioControllerImpl] under its device-switch mutex.
+     * — admission included — on failure. The re-arm carries [stopAtStart], the lifecycle stop generation captured
+     * before the switch, so a lifecycle stop that lands during activation, after the admission claim, or while the arm
+     * is publishing rejects earlier work; a stop after publication clears the pending refresh in the service. A
+     * same-selection activation that fails before replacing admission keeps the selection and closes a Ready admission
+     * that no longer matches the database. Never admits a radio other than [address]. Every call enters from
+     * [RadioControllerImpl] under its device-switch mutex.
      */
     @Suppress("TooGenericExceptionCaught")
-    suspend fun switchSelectionTo(address: String, previousAddress: String?, armGattRefresh: Boolean) {
+    suspend fun switchSelectionTo(
+        address: String,
+        previousAddress: String?,
+        armGattRefresh: Boolean,
+        stopAtStart: Long,
+    ) {
         // Revoke the old radio session before switching or re-running the database. Otherwise a session replaced by
         // the switch can deliver one last frame after switchDevice() has moved currentDb, writing stale-session data
         // into the database that switch installs. The stop also takes any request still eligible after the old link
@@ -593,7 +616,7 @@ private class DeviceSwitchTransaction(
                 writtenAdmission = tentativeAdmission
             }
             if (pendingGattRefresh != null) {
-                radioInterfaceService.requestGattCacheInvalidationOnNextConnect(pendingGattRefresh)
+                radioInterfaceService.requestGattCacheInvalidationOnNextConnect(pendingGattRefresh, stopAtStart)
             }
             check(radioInterfaceService.setDeviceAddress(address)) {
                 "Transport rejected the new device address"
