@@ -40,6 +40,7 @@ import org.meshtastic.core.network.repository.MQTT_KEEPALIVE_SECONDS
 import org.meshtastic.core.network.repository.MqttEndpointUnsupportedException
 import org.meshtastic.core.network.repository.MqttRootWildcardException
 import org.meshtastic.core.network.repository.isCredentialRejection
+import org.meshtastic.core.network.repository.isNonMqttServer
 import org.meshtastic.core.network.repository.isOpenableHere
 import org.meshtastic.core.network.repository.mqttTlsConfig
 import org.meshtastic.core.network.repository.mqttTransportFactory
@@ -56,6 +57,7 @@ import org.meshtastic.core.resources.mqtt_error_proxy_failed
 import org.meshtastic.core.resources.mqtt_error_rejected
 import org.meshtastic.core.resources.mqtt_needs_websocket_url
 import org.meshtastic.core.resources.mqtt_root_has_wildcard
+import org.meshtastic.core.resources.mqtt_server_not_mqtt
 import org.meshtastic.core.resources.unknown
 import org.meshtastic.mqtt.ConnectionState
 import org.meshtastic.mqtt.MqttClient
@@ -216,7 +218,8 @@ class MqttManagerImpl(
 
         is ProbeResult.Timeout -> MqttProbeStatus.Timeout(timeoutMs = durationMs)
 
-        is ProbeResult.Other -> MqttProbeStatus.Other(message = cause.message)
+        is ProbeResult.Other ->
+            if (cause.isNonMqttServer()) MqttProbeStatus.NotMqtt else MqttProbeStatus.Other(message = cause.message)
     }
 }
 
@@ -225,6 +228,8 @@ internal fun proxyFailureMessage(throwable: Throwable): StringResource = when {
     throwable is MqttEndpointUnsupportedException -> Res.string.mqtt_needs_websocket_url
 
     throwable is MqttRootWildcardException -> Res.string.mqtt_root_has_wildcard
+
+    throwable.isNonMqttServer() -> Res.string.mqtt_server_not_mqtt
 
     throwable is MqttException.ConnectionRejected && throwable.isCredentialRejection() ->
         Res.string.mqtt_error_credentials_rejected

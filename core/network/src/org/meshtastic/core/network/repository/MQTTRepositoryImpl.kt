@@ -65,7 +65,6 @@ import org.meshtastic.mqtt.MqttLogLevel
 import org.meshtastic.mqtt.MqttMessage
 import org.meshtastic.mqtt.MqttProtocolVersion
 import org.meshtastic.mqtt.QoS
-import org.meshtastic.mqtt.ReasonCode
 import org.meshtastic.mqtt.packet.Subscription
 import org.meshtastic.proto.ModuleConfig
 import org.meshtastic.proto.MqttClientProxyMessage
@@ -218,6 +217,13 @@ class MQTTRepositoryImpl(
 
                         failure is MqttException.ConnectionRejected && failure.isCredentialRejection() -> {
                             Logger.e(failure) { "MQTT connection rejected (unrecoverable), stopping" }
+                            close(failure)
+                            return@launch
+                        }
+
+                        // The address reaches a server that is not a broker, which only a new address fixes.
+                        failure.isNonMqttServer() -> {
+                            Logger.w(failure) { "MQTT address answered with something other than MQTT, stopping" }
                             close(failure)
                             return@launch
                         }
@@ -493,26 +499,6 @@ private class ActiveMqttSession(val client: MqttClientSession, val rootTopic: St
     val closeStarted = atomic(false)
     val connectJob = atomic<Job?>(null)
     val subscriptionRefusal = MutableStateFlow<MqttException.SubscriptionRefused?>(null)
-}
-
-/**
- * `true` only for CONNACK reason codes where retrying can never help — the broker examined our credentials or client
- * identity and refused them.
- *
- * A [MqttException.ConnectionRejected] can still carry a *transient* broker verdict (`SERVER_BUSY`,
- * `SERVER_UNAVAILABLE`, `CONNECTION_RATE_EXCEEDED`), which must stay in the retry loop rather than stop the proxy with
- * a "check credentials" dialog. Public so `MqttManagerImpl` in `:core:data` can phrase its user-facing error from the
- * same classification.
- */
-fun MqttException.ConnectionRejected.isCredentialRejection(): Boolean = when (reasonCode) {
-    ReasonCode.BAD_USER_NAME_OR_PASSWORD,
-    ReasonCode.NOT_AUTHORIZED,
-    ReasonCode.BAD_AUTHENTICATION_METHOD,
-    ReasonCode.CLIENT_IDENTIFIER_NOT_VALID,
-    ReasonCode.BANNED,
-    -> true
-
-    else -> false
 }
 
 /**

@@ -50,6 +50,9 @@ sealed class MqttProbeStatus {
     /** The address resolves to a transport this platform lacks: a browser reaches only a `ws://` or `wss://` broker. */
     data object NeedsWebSocketUrl : MqttProbeStatus()
 
+    /** The server answered with something other than MQTT. */
+    data object NotMqtt : MqttProbeStatus()
+
     /** Any other / unclassified failure. */
     data class Other(val message: String?) : MqttProbeStatus()
 }

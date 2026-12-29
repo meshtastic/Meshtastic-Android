@@ -33,6 +33,7 @@ import org.meshtastic.core.network.repository.MqttRootWildcardException
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.mqtt_error_proxy_failed
 import org.meshtastic.core.resources.mqtt_root_has_wildcard
+import org.meshtastic.core.resources.mqtt_server_not_mqtt
 import org.meshtastic.core.testing.node.FakeNodeRepository
 import org.meshtastic.core.testing.radio.FakeRadioInterfaceService
 import org.meshtastic.core.testing.radio.FakeServiceRepository
@@ -128,6 +129,14 @@ class MqttManagerImplTest {
     @Test
     fun `a wildcard root topic is named in the proxy error instead of the generic failure`() {
         assertEquals(Res.string.mqtt_root_has_wildcard, proxyFailureMessage(MqttRootWildcardException()))
+    }
+
+    @Test
+    fun `a server that does not speak MQTT is named in the proxy error`() {
+        assertEquals(
+            Res.string.mqtt_server_not_mqtt,
+            proxyFailureMessage(MqttException.ProtocolError(ReasonCode.MALFORMED_PACKET, "not MQTT")),
+        )
     }
 
     @Test

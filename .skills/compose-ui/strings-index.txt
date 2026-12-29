@@ -399,6 +399,8 @@ debug_filter_add_custom
 debug_filter_clear
 debug_filter_preset_title
 debug_filters
+debug_log_connected
+debug_log_replay
 debug_log_settings
 debug_logcat_empty
 debug_logcat_refresh
@@ -1603,6 +1605,7 @@ mqtt_root_problem_too_long
 mqtt_root_problem_trailing_slash
 mqtt_root_problem_whitespace
 mqtt_root_problem_wildcard
+mqtt_server_not_mqtt
 mqtt_status_connected
 mqtt_status_connecting
 mqtt_status_disconnected
