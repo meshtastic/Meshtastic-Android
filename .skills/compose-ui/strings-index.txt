@@ -2437,6 +2437,7 @@ traceroute_rate_limited
 traceroute_return_hops
 traceroute_return_route
 traceroute_round_trip
+traceroute_round_trip_description
 traceroute_route_back_to_us
 traceroute_route_towards_dest
 traceroute_showing_nodes

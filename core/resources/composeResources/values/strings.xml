@@ -2545,6 +2545,7 @@
     <string name="traceroute_return_hops">Return Hops</string>
     <string name="traceroute_return_route">Return route</string>
     <string name="traceroute_round_trip">Round Trip</string>
+    <string name="traceroute_round_trip_description">The time in seconds between sending the traceroute request and receiving its response.</string>
     <string name="traceroute_route_back_to_us">Route traced back to us:\n\n</string>
     <string name="traceroute_route_towards_dest">Route traced toward destination:\n\n</string>
     <string name="traceroute_showing_nodes">Showing %1$d/%2$d nodes</string>
