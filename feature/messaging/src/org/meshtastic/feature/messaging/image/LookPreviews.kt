@@ -31,7 +31,12 @@ import org.meshtastic.kim4.Im4Look
 
 /** The photo in each look, for the image [of]. */
 @Immutable
-internal data class LookPreviews(val of: ImageSnapshot? = null, val documents: Map<Im4Look, Im4Document> = emptyMap()) {
+internal data class LookPreviews(
+    val of: ImageSnapshot? = null,
+    val documents: Map<Im4Look, Im4Document> = emptyMap(),
+    /** Looks that do not fit, so that they are not tried again. */
+    val tooBig: Set<Im4Look> = emptySet(),
+) {
     /** The previews of [sketch]; none when these were made of another image. */
     fun of(sketch: ImageSnapshot): Map<Im4Look, Im4Document> = if (of == sketch.lookSource) documents else emptyMap()
 }
@@ -59,19 +64,20 @@ internal suspend fun SketchEncoder.previewLooks(
         .collectLatest { source ->
             if (source == null) return@collectLatest
             state.update { if (it.looks.of == source) it else it.copy(looks = LookPreviews(source)) }
-            for (look in Im4Look.entries - state.value.looks.documents.keys) {
+            for (look in Im4Look.entries - state.value.looks.documents.keys - state.value.looks.tooBig) {
                 val result =
                     withContext(dispatcher) {
                         run(source.copy(look = look), state.value.maxBytes, { it is Im4EncodeResult.Pending }) {}
                     }
-                val document = (result as? Im4EncodeResult.Encoded)?.encoding?.document ?: continue
                 state.update {
-                    if (it.looks.of != source) {
-                        it
-                    } else {
-                        it.copy(looks = it.looks.copy(documents = it.looks.documents + (look to document)))
-                    }
+                    if (it.looks.of != source) it else it.copy(looks = it.looks.with(look, result))
                 }
             }
         }
+}
+
+private fun LookPreviews.with(look: Im4Look, result: Im4EncodeResult): LookPreviews = when (result) {
+    is Im4EncodeResult.Encoded -> copy(documents = documents + (look to result.encoding.document))
+    is Im4EncodeResult.TooBig -> copy(tooBig = tooBig + look)
+    is Im4EncodeResult.Pending -> this
 }
