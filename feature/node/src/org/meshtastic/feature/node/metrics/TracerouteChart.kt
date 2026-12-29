@@ -44,12 +44,12 @@ import org.meshtastic.core.model.fullRouteDiscovery
 import org.meshtastic.core.model.inboundRouteDiscovery
 import org.meshtastic.core.model.util.TimeConstants.MS_PER_SEC
 import org.meshtastic.core.resources.Res
-import org.meshtastic.core.resources.traceroute_duration
 import org.meshtastic.core.resources.traceroute_forward_hops
 import org.meshtastic.core.resources.traceroute_outgoing_route
 import org.meshtastic.core.resources.traceroute_return_hops
 import org.meshtastic.core.resources.traceroute_return_route
 import org.meshtastic.core.resources.traceroute_round_trip
+import org.meshtastic.core.resources.traceroute_round_trip_description
 import org.meshtastic.core.ui.theme.GraphColors
 import org.meshtastic.core.ui.theme.TracerouteColors
 import org.meshtastic.proto.RouteDiscovery
@@ -168,7 +168,7 @@ internal val TRACEROUTE_INFO_DATA =
         ),
         InfoDialogData(
             titleRes = Res.string.traceroute_round_trip,
-            definitionRes = Res.string.traceroute_duration,
+            definitionRes = Res.string.traceroute_round_trip_description,
             color = TracerouteMetric.ROUND_TRIP.color,
         ),
     )
