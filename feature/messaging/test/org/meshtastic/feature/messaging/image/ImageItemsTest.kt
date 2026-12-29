@@ -105,4 +105,12 @@ class ImageItemsTest {
         assertTrue(abs(placed.at.x + placed.boxWidth - 320f) < 0.01f, "right edge ${placed.at.x + placed.boxWidth}")
         assertEquals(270f, placed.at.y)
     }
+
+    @Test
+    fun resettingTheCropKeepsTheShape() {
+        val cropped =
+            ImageSnapshot(shape = ImageShape.Portrait, quarterTurns = 1, transform = PhotoTransform(zoom = 2f))
+
+        assertEquals(ImageSnapshot(shape = ImageShape.Portrait), ImageAction.ResetCrop.applyTo(cropped))
+    }
 }

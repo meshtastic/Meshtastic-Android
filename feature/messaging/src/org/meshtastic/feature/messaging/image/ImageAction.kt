@@ -96,10 +96,9 @@ internal sealed interface ImageAction {
         override fun applyTo(sketch: ImageSnapshot) = ImageSnapshot(shape = sketch.shape)
     }
 
-    /** Puts the photo back as it was framed, on a square. */
+    /** Puts the photo back as it was framed. The shape stays, since changing it moves the drawing. */
     data object ResetCrop : Edit {
-        override fun applyTo(sketch: ImageSnapshot) =
-            SetShape(ImageShape.Square).applyTo(sketch).copy(quarterTurns = 0, transform = PhotoTransform())
+        override fun applyTo(sketch: ImageSnapshot) = sketch.copy(quarterTurns = 0, transform = PhotoTransform())
     }
 
     data object ResetAdjust : Edit {
