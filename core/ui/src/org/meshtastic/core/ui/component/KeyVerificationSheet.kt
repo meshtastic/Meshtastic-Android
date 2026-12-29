@@ -53,7 +53,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -86,6 +85,7 @@ import org.meshtastic.core.resources.key_verification_show_title
 import org.meshtastic.core.resources.key_verification_waiting
 import org.meshtastic.core.resources.key_verification_waiting_details
 import org.meshtastic.core.resources.retry
+import org.meshtastic.core.ui.theme.LocalMonospaceFontFamily
 import org.meshtastic.core.ui.viewmodel.KeyVerificationUiState
 import org.meshtastic.core.ui.viewmodel.KeyVerificationViewModel
 import org.meshtastic.sdk.KeyVerificationOutcome
@@ -253,7 +253,7 @@ private fun ColumnScope.EnterNumberStep(
         isError = wrong,
         textStyle =
         MaterialTheme.typography.headlineMedium.copy(
-            fontFamily = FontFamily.Monospace,
+            fontFamily = LocalMonospaceFontFamily.current,
             textDirection = TextDirection.Ltr,
         ),
         visualTransformation = GroupedDigits,
@@ -318,7 +318,7 @@ private fun BigText(text: String, spoken: String, tag: String) {
         // In a right-to-left language the two groups would trade places.
         style =
         MaterialTheme.typography.displaySmall.copy(
-            fontFamily = FontFamily.Monospace,
+            fontFamily = LocalMonospaceFontFamily.current,
             textDirection = TextDirection.Ltr,
         ),
         textAlign = TextAlign.Center,
