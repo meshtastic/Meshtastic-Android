@@ -18,6 +18,7 @@ package org.meshtastic.core.service
 
 import co.touchlab.kermit.Severity
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.repository.LinkAdmissionState
 import org.meshtastic.core.testing.radio.FakeServiceRepository
 import kotlin.test.Test
@@ -193,7 +195,7 @@ class MeshServiceOrchestratorTest : MeshServiceOrchestratorTestFixture() {
     }
 
     @Test
-    fun testStartKeepsLinkAdmissionPendingAfterDatabaseSwitchUntilDisconnectFinishes() {
+    fun testStartKeepsLinkAdmissionPendingUntilDisconnectFinishes() {
         val disconnectStarted = CompletableDeferred<Unit>()
         val releaseDisconnect = CompletableDeferred<Unit>()
         val orchestrator = createOrchestrator()
@@ -207,20 +209,249 @@ class MeshServiceOrchestratorTest : MeshServiceOrchestratorTestFixture() {
 
         orchestrator.start()
 
-        assertTrue(DEFAULT_ADDRESS in databaseManager.switchedAddresses)
+        // While the previous disconnect drains, admission stays closed and nothing publishes: the startup's database
+        // activation waits for the drain so the previous radio's last packets cannot land in the selected database.
         assertEquals(LinkAdmissionState.Pending(DEFAULT_ADDRESS, 1), radioInterfaceService.linkAdmission.value)
+        assertTrue(databaseManager.switchedAddresses.isEmpty())
+        assertNull(databaseManager.readyAddress.value)
         assertEquals(0, radioInterfaceService.connectSelectedCalls)
         assertEquals(0, radioInterfaceService.connectCount)
 
         releaseDisconnect.complete(Unit)
 
+        assertTrue(DEFAULT_ADDRESS in databaseManager.switchedAddresses)
         assertEquals(LinkAdmissionState.Ready(DEFAULT_ADDRESS), radioInterfaceService.linkAdmission.value)
         assertEquals(1, radioInterfaceService.connectCount)
         orchestrator.stop()
     }
 
+    /**
+     * Regression: the previous OpenSession keeps admitting packets until its disconnect drain retires it, and its
+     * admitted handlers resolve the active database at write time. A startup that switched the database ahead of the
+     * drain would route the previous radio's last packets into the newly selected radio's database. While the drain is
+     * parked with the previous session still admitted, nothing may publish the database; once the drain retires it, the
+     * startup proceeds: activation, Ready admission, connect.
+     */
     @Test
-    fun readinessRevokedDuringTheDisconnectWaitFailsTheStartupClaimWithoutConnecting() {
+    fun startupDoesNotPublishTheDatabaseWhileThePreviousSessionDrains() {
+        val disconnectStarted = CompletableDeferred<Unit>()
+        val releaseDisconnect = CompletableDeferred<Unit>()
+        val orchestrator = createOrchestrator()
+        radioInterfaceService.onDisconnect = {
+            disconnectStarted.complete(Unit)
+            releaseDisconnect.await()
+        }
+        val sessionA = radioInterfaceService.activeSession.value!!
+        orchestrator.stop()
+        assertTrue(disconnectStarted.isCompleted)
+        assertTrue(radioInterfaceService.isSessionActive(sessionA))
+
+        orchestrator.start()
+
+        assertTrue(
+            radioInterfaceService.isSessionActive(sessionA),
+            "the drain is parked, so the previous session is still admitted",
+        )
+        assertEquals(LinkAdmissionState.Pending(DEFAULT_ADDRESS, 1), radioInterfaceService.linkAdmission.value)
+        assertTrue(
+            databaseManager.switchedAddresses.isEmpty(),
+            "no database publication while the previous session still admits packets",
+        )
+        assertNull(databaseManager.readyAddress.value)
+        assertEquals(0, nodeManager.loadCachedNodeDbCount)
+        assertEquals(0, radioInterfaceService.connectCount)
+
+        releaseDisconnect.complete(Unit)
+
+        assertFalse(radioInterfaceService.isSessionActive(sessionA))
+        assertTrue(DEFAULT_ADDRESS in databaseManager.switchedAddresses)
+        assertEquals(DEFAULT_ADDRESS, databaseManager.readyAddress.value)
+        assertEquals(LinkAdmissionState.Ready(DEFAULT_ADDRESS), radioInterfaceService.linkAdmission.value)
+        assertTrue(nodeManager.loadCachedNodeDbCount >= 1)
+        assertEquals(1, radioInterfaceService.connectCount)
+
+        orchestrator.stop()
+    }
+
+    /**
+     * Regression for the initial address-sync publication: the collector's first emission replays the selected address
+     * while the previous session may still be draining, so it waits behind the same drain as the startup. Superseding
+     * the startup's claim removes it as a publisher, so the collector alone proves the gate: no publication while the
+     * previous session is admitted, then the publication once the drain retires it — with no connection, because the
+     * superseded startup never reaches admission.
+     */
+    @Test
+    fun addressSyncCollectorDoesNotPublishTheDatabaseWhileThePreviousSessionDrains() {
+        val disconnectStarted = CompletableDeferred<Unit>()
+        val releaseDisconnect = CompletableDeferred<Unit>()
+        val orchestrator = createOrchestrator()
+        radioInterfaceService.onDisconnect = {
+            disconnectStarted.complete(Unit)
+            releaseDisconnect.await()
+        }
+        val sessionA = radioInterfaceService.activeSession.value!!
+        orchestrator.stop()
+        assertTrue(disconnectStarted.isCompleted)
+
+        orchestrator.start()
+        assertEquals(LinkAdmissionState.Pending(DEFAULT_ADDRESS, 1), radioInterfaceService.linkAdmission.value)
+
+        // A newer owner takes admission while everything waits on the drain: the superseded startup can no longer
+        // publish, so the collector's gated initial sync is the only remaining publisher.
+        radioInterfaceService.claimLinkAdmission(LinkAdmissionState.Ready("x:NEW"))
+        assertTrue(radioInterfaceService.isSessionActive(sessionA))
+        assertTrue(databaseManager.switchedAddresses.isEmpty())
+        assertNull(databaseManager.readyAddress.value)
+
+        releaseDisconnect.complete(Unit)
+
+        assertFalse(radioInterfaceService.isSessionActive(sessionA))
+        assertTrue(DEFAULT_ADDRESS in databaseManager.switchedAddresses)
+        assertEquals(DEFAULT_ADDRESS, databaseManager.readyAddress.value)
+        assertEquals(0, radioInterfaceService.connectCount)
+        assertEquals(LinkAdmissionState.Ready("x:NEW"), radioInterfaceService.linkAdmission.value)
+
+        orchestrator.stop()
+    }
+
+    @Test
+    fun overlappingStartDuringStopWaitsForTheDrainAndKeepsTheStoppedAdmission() {
+        val drainStarted = CompletableDeferred<Unit>()
+        val releaseDrain = CompletableDeferred<Unit>()
+        val orchestrator = createOrchestrator()
+        orchestrator.start()
+        val sessionA = radioInterfaceService.activeSession.value!!
+        val connectsBeforeStop = radioInterfaceService.connectCount
+        databaseManager.switchedAddresses.clear()
+        databaseManager.readyAddressWrites.clear()
+        val addressB = "x:BB:BB:BB:BB:BB:BB"
+        var restarted = false
+        radioInterfaceService.onDisconnect = {
+            if (!drainStarted.isCompleted) {
+                drainStarted.complete(Unit)
+                radioInterfaceService.setDeviceAddress(addressB)
+                releaseDrain.await()
+            }
+        }
+        takServerIntegration.onStop = {
+            if (!restarted) {
+                restarted = true
+                orchestrator.start()
+            }
+        }
+
+        try {
+            orchestrator.stop()
+            assertTrue(drainStarted.isCompleted)
+            assertTrue(restarted, "the replacement start ran while the stop was in flight")
+            assertTrue(radioInterfaceService.isSessionActive(sessionA))
+            assertTrue(
+                addressB !in databaseManager.switchedAddresses,
+                "the replacement start must not publish the new database while the previous session drains",
+            )
+            assertEquals(LinkAdmissionState.Stopped, radioInterfaceService.linkAdmission.value)
+            assertEquals(connectsBeforeStop, radioInterfaceService.connectCount)
+        } finally {
+            releaseDrain.complete(Unit)
+        }
+
+        assertFalse(radioInterfaceService.isSessionActive(sessionA))
+        assertTrue(
+            databaseManager.switchedAddresses.isEmpty(),
+            "the stopped replacement start publishes no database: ${databaseManager.switchedAddresses}",
+        )
+        assertEquals(LinkAdmissionState.Stopped, radioInterfaceService.linkAdmission.value)
+        assertEquals(connectsBeforeStop, radioInterfaceService.connectCount)
+        orchestrator.stop()
+    }
+
+    @Test
+    fun overlappingStopsWaitForEveryDisconnectDrain() {
+        val firstDrainStarted = CompletableDeferred<Unit>()
+        val releaseFirstDrain = CompletableDeferred<Unit>()
+        var drains = 0
+        val orchestrator = createOrchestrator()
+        orchestrator.start()
+        val sessionA = radioInterfaceService.activeSession.value!!
+        val connectsBeforeStop = radioInterfaceService.connectCount
+        databaseManager.switchedAddresses.clear()
+        radioInterfaceService.onDisconnect = {
+            drains++
+            if (drains == 1) {
+                firstDrainStarted.complete(Unit)
+                releaseFirstDrain.await()
+            }
+        }
+
+        try {
+            orchestrator.stop()
+            assertTrue(firstDrainStarted.isCompleted)
+            orchestrator.stop()
+            orchestrator.start()
+            assertTrue(radioInterfaceService.isSessionActive(sessionA))
+            assertTrue(
+                databaseManager.switchedAddresses.isEmpty(),
+                "no database publication while the first drain is parked",
+            )
+            assertEquals(LinkAdmissionState.Pending(DEFAULT_ADDRESS, 2), radioInterfaceService.linkAdmission.value)
+        } finally {
+            releaseFirstDrain.complete(Unit)
+        }
+
+        assertEquals(2, drains)
+        assertFalse(radioInterfaceService.isSessionActive(sessionA))
+        assertTrue(databaseManager.switchedAddresses.isNotEmpty())
+        assertTrue(databaseManager.switchedAddresses.all { it == DEFAULT_ADDRESS })
+        assertEquals(LinkAdmissionState.Ready(DEFAULT_ADDRESS), radioInterfaceService.linkAdmission.value)
+        assertEquals(connectsBeforeStop + 1, radioInterfaceService.connectCount)
+        orchestrator.stop()
+    }
+
+    /**
+     * Readiness withdrawn while the previous disconnect drains cannot lead to connecting against it: the startup parks
+     * on the drain without publishing, and after the drain its own activation re-establishes readiness before
+     * admission. The refusal variant for a revocation that lands between preparation and admission is
+     * [readinessRevokedAheadOfAdmissionFailsTheStartupClaimWithoutConnecting].
+     */
+    @Test
+    fun startupReactivatesReadinessRevokedDuringTheDisconnectWait() {
+        val disconnectStarted = CompletableDeferred<Unit>()
+        val releaseDisconnect = CompletableDeferred<Unit>()
+        val orchestrator = createOrchestrator()
+        radioInterfaceService.onDisconnect = {
+            disconnectStarted.complete(Unit)
+            releaseDisconnect.await()
+        }
+        orchestrator.start()
+        val connectsBeforeStop = radioInterfaceService.connectCount
+
+        orchestrator.stop()
+        assertTrue(disconnectStarted.isCompleted)
+        // An external DatabaseManager-side revocation (e.g. association recovery) lands while the drain runs.
+        databaseManager.setReadyAddress(null)
+
+        orchestrator.start()
+        assertEquals(LinkAdmissionState.Pending(DEFAULT_ADDRESS, 2), radioInterfaceService.linkAdmission.value)
+        assertNull(databaseManager.readyAddress.value)
+        assertEquals(connectsBeforeStop, radioInterfaceService.connectCount)
+
+        releaseDisconnect.complete(Unit)
+
+        // The drain retires the previous session; the startup re-activates the database and only then is admitted.
+        assertEquals(DEFAULT_ADDRESS, databaseManager.readyAddress.value)
+        assertEquals(LinkAdmissionState.Ready(DEFAULT_ADDRESS), radioInterfaceService.linkAdmission.value)
+        assertEquals(connectsBeforeStop + 1, radioInterfaceService.connectCount)
+        orchestrator.stop()
+    }
+
+    /**
+     * Readiness revoked between the startup's database preparation and its admission fails the claim instead of
+     * connecting: completion revalidates the live ready address through the device-switch handoff, so a concurrent
+     * switch that fails mid-flight and withdraws readiness wins the lock ahead of admission. The selection stays
+     * untouched for a retry, and a clean restart connects.
+     */
+    @Test
+    fun readinessRevokedAheadOfAdmissionFailsTheStartupClaimWithoutConnecting() {
         val disconnectStarted = CompletableDeferred<Unit>()
         val releaseDisconnect = CompletableDeferred<Unit>()
         val orchestrator = createOrchestrator()
@@ -232,13 +463,19 @@ class MeshServiceOrchestratorTest : MeshServiceOrchestratorTestFixture() {
         assertTrue(disconnectStarted.isCompleted)
         assertEquals(LinkAdmissionState.Stopped, radioInterfaceService.linkAdmission.value)
 
-        // The collector's emission runs while startup parks on the previous disconnect, outside the device-switch
-        // lock: startup's own activation switch passes, the next switch withdraws readiness and fails, and the
-        // withdrawal stands because the fake republishes only after the hook returns.
+        // Park the first publisher's switch mid-flight holding the device-switch serialization; every later switch
+        // (the queued revoker's, the remaining publisher's) fails on resume, leaving the ready address withdrawn.
         var switchCount = 0
+        val firstSwitchParked = CompletableDeferred<Unit>()
+        val releaseFirstSwitch = CompletableDeferred<Unit>()
         databaseManager.onSwitchActiveDatabase = {
             switchCount++
-            if (switchCount > 1) throw IllegalStateException("database switch failed mid-flight")
+            if (switchCount == 1) {
+                firstSwitchParked.complete(Unit)
+                releaseFirstSwitch.await()
+            } else {
+                throw IllegalStateException("database switch failed mid-flight")
+            }
         }
 
         orchestrator.start()
@@ -247,9 +484,16 @@ class MeshServiceOrchestratorTest : MeshServiceOrchestratorTestFixture() {
         assertEquals(0, radioInterfaceService.connectCount)
 
         releaseDisconnect.complete(Unit)
+        assertTrue(firstSwitchParked.isCompleted)
+        assertNull(databaseManager.readyAddress.value, "activation never completed, so readiness stays withdrawn")
 
-        // Completion refuses: admission fails for this radio instead of connecting against withdrawn readiness, and
-        // the selection itself is untouched for a retry.
+        // A concurrent switch queues on the device-switch serialization ahead of this startup's admission and fails
+        // mid-flight, withdrawing readiness. Absorbed here the way the mid-session collector absorbs its failures.
+        CoroutineScope(dispatchers.default).launch {
+            deviceSwitchMutex.withLock { safeCatching { databaseManager.switchActiveDatabase(DEFAULT_ADDRESS) } }
+        }
+        releaseFirstSwitch.complete(Unit)
+
         assertEquals(LinkAdmissionState.Failed(DEFAULT_ADDRESS), radioInterfaceService.linkAdmission.value)
         assertEquals(0, radioInterfaceService.connectCount)
         assertEquals(DEFAULT_ADDRESS, radioInterfaceService.getDeviceAddress())

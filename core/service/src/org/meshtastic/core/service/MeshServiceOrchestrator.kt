@@ -24,6 +24,7 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -94,7 +95,13 @@ class MeshServiceOrchestrator(
     // interleave its remaining steps with a newer selection's switch.
     private val deviceSwitchMutex = deviceSwitchLock.mutex
 
-    /** The disconnect the last [stop] left running. A [start] waits for it, or it could close the new link. */
+    /**
+     * The disconnect the latest [stop] left running, chained behind every earlier stop's drain. A [start] and every
+     * address-sync publication wait for it before publishing the active database: while it drains, the previous
+     * OpenSession still admits packets and its admitted handlers resolve the active database at write time, so a switch
+     * ahead of the drain would route the previous radio's last packets into the newly selected radio's database. A
+     * completed drain stays reachable, so a start after any stop always joins the chain.
+     */
     private val pendingDisconnect = atomic<Job?>(null)
 
     // Identity of each startup's admission claim. Pending admission carries the generation that claimed it, so a
@@ -115,10 +122,10 @@ class MeshServiceOrchestrator(
     // by design the radio must not connect without a selected device. This mirrors
     // MeshService's foreground-service stay-alive gate (isValidDeviceAddress).
     //
-    // Link admission stays closed until the database switch and the pending disconnect drain finish; the cached-node
-    // load is requested during preparation and continues in the background. Completion also revalidates the live
-    // ready address under the device-switch lock, so readiness that a concurrent collector switch revoked while
-    // startup waited fails the claim instead of connecting. A direct Connect retry therefore fails closed while
+    // Link admission stays closed until the pending disconnect drain, the database switch, and the cached-node load
+    // (requested during preparation, continuing in the background) have all finished, in that order. Completion also
+    // revalidates the live ready address under the device-switch lock, so readiness that a concurrent switch revoked
+    // in the meantime fails the claim instead of connecting. A direct Connect retry therefore fails closed while
     // startup is pending or after it fails, and the card can show activation as non-actionable instead of opening a
     // link before startup reaches legitimate admission.
     //
@@ -140,6 +147,13 @@ class MeshServiceOrchestrator(
     @Suppress("TooGenericExceptionCaught")
     private suspend fun admitStartupLink(address: String, startupGeneration: Long, scope: CoroutineScope) {
         try {
+            // The previous generation's disconnect may still be draining the old radio's session: its admitted
+            // handlers finish under NonCancellable and resolve the active database at write time, so switching the
+            // active database before that drain completes would write the old radio's last packets into the newly
+            // selected database. The drain is joined outside the device-switch lock (its disconnect path never takes
+            // that lock, so this cannot deadlock the drain); prepareStartupDatabase revalidates ownership and the
+            // selection under the lock afterwards, so a selection that moved while waiting loses nothing.
+            pendingDisconnect.value?.join()
             if (!prepareStartupDatabase(address, startupGeneration, scope)) {
                 Logger.i { "Startup lost ownership before database activation; leaving admission to its current owner" }
                 return
@@ -164,7 +178,6 @@ class MeshServiceOrchestrator(
                     severity = Severity.Warn,
                 )
             }
-            pendingDisconnect.value?.join()
             completeStartupAdmission(address, startupGeneration, scope)
         } catch (cancellation: CancellationException) {
             throw cancellation
@@ -184,10 +197,10 @@ class MeshServiceOrchestrator(
     /**
      * Completes a claimed startup under the device-switch lock. Admission turns Ready and the radio connects only while
      * this startup still owns its claim and the DatabaseManager still publishes readiness for [address]. The
-     * collector's switches hold this same mutex, so a switch that started and failed while this startup waited for the
-     * previous disconnect is observed here: revoked readiness fails this startup's own claim instead of connecting,
-     * leaving the selection retryable. Both transitions CAS on this startup's exact Pending claim, so a superseded
-     * startup neither completes nor fails admission a replacement or an explicit switch owns.
+     * collector's switches hold this same mutex, so a switch that started and failed between this startup's preparation
+     * and its completion is observed here through the mutex handoff: revoked readiness fails this startup's own claim
+     * instead of connecting, leaving the selection retryable. Both transitions CAS on this startup's exact Pending
+     * claim, so a superseded startup neither completes nor fails admission a replacement or an explicit switch owns.
      */
     private suspend fun completeStartupAdmission(address: String, startupGeneration: Long, scope: CoroutineScope) {
         deviceSwitchMutex.withLock {
@@ -306,9 +319,16 @@ class MeshServiceOrchestrator(
         // emission that no longer names the selected radio must not move the active database,
         // and while this switch holds the lock, a newer selection's switch orders after it
         // instead of being reverted by it.
+        // Every emission can replay the selection while a previous start's stop is still draining, so like the
+        // startup's activation each waits for the latest drain before publishing the database. A stop publishes its
+        // drain before removing its scope, so a later emission cannot miss one; the wait runs outside the
+        // device-switch lock, and the in-lock ownership, admission and selection checks revalidate the emission after
+        // it.
         radioInterfaceService.currentDeviceAddressFlow
             .onEach { addr ->
+                pendingDisconnect.value?.join()
                 deviceSwitchMutex.withLock {
+                    if (scopeRef.value !== newScope) return@onEach
                     if (radioInterfaceService.linkAdmission.value == LinkAdmissionState.Stopped) return@onEach
                     if (radioInterfaceService.getDeviceAddress() != addr) return@onEach
                     safeCatching { databaseManager.switchActiveDatabase(addr) }
@@ -329,20 +349,24 @@ class MeshServiceOrchestrator(
      */
     fun stop() {
         Logger.i { "Stopping mesh service orchestrator" }
-        // Cancel the scope before stopping admission: a raise performed by a scope removed here either never runs
-        // (cancelled) or its ownership re-check restores Stopped, and the write below is the final state a completed
-        // stop leaves — a retry can always restart the service.
-        scopeRef.getAndSet(null)?.cancel()
-        takServerIntegration.stop()
-        // Best-effort polite goodbye on service teardown (onDestroy / process shutdown). We launch
-        // on a fresh detached scope — not the orchestrator's per-start scope — so the subsequent
-        // scope.cancel() below doesn't interrupt the short drain delay inside disconnect(). The
-        // coroutine is fire-and-forget; typical runtime is ~100-150ms which comfortably fits
-        // inside Android's onDestroy() grace window.
-        pendingDisconnect.value =
-            CoroutineScope(SupervisorJob() + dispatchers.default).launch {
+        // Best-effort polite goodbye on service teardown (onDestroy / process shutdown). The disconnect runs on a
+        // fresh detached scope — not the orchestrator's per-start scope — so cancelling the start does not interrupt
+        // its drain. Chain it behind the previous stop's drain so overlapping stops cannot leave an earlier drain
+        // running behind a newer start, and publish it before removing the scope so a start that races the teardown
+        // waits for it.
+        val previousDisconnect = pendingDisconnect.value
+        val disconnectJob =
+            CoroutineScope(SupervisorJob() + dispatchers.default).launch(start = CoroutineStart.LAZY) {
+                previousDisconnect?.join()
                 safeCatching { radioInterfaceService.disconnect() }
             }
+        pendingDisconnect.value = disconnectJob
+        // Cancel the scope before starting the drain or stopping admission: a raise performed by a scope removed here
+        // either never runs (cancelled) or its ownership re-check restores Stopped, and the write below is the final
+        // state a completed stop leaves — a retry can always restart the service.
+        scopeRef.getAndSet(null)?.cancel()
+        disconnectJob.start()
+        takServerIntegration.stop()
         radioInterfaceService.stopLinkAdmission()
     }
 }
