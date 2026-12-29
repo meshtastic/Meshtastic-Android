@@ -32,6 +32,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -59,6 +60,7 @@ import org.meshtastic.core.testing.radio.FakeServiceRepository
 import org.meshtastic.proto.Data
 import org.meshtastic.proto.LockdownAuth
 import org.meshtastic.proto.MeshPacket
+import org.meshtastic.proto.MqttClientProxyMessage
 import org.meshtastic.proto.PortNum
 import org.meshtastic.sdk.ConfigPhase
 import org.meshtastic.sdk.ConnectionState
@@ -289,12 +291,24 @@ class SharedRadioInterfaceServiceTest {
         assertEquals(ConnectionState.Connected, serviceRepository.connectionState.value)
     }
 
-    private suspend fun TestScope.handshakenService(): Pair<SharedRadioInterfaceService, RadioSessionContext> {
+    /**
+     * Drives the client handshake from the background scope so this test coroutine never suspends. A suspension here
+     * would leave the rest of the test body inside the unconfined event loop, where the replacement launch made by
+     * [FakeLink.onSessionScopeActive] is deferred until after the call under test returns. The handshake's inter-stage
+     * settle delays are virtual, so the scheduler steps past them without suspending the test.
+     */
+    private fun TestScope.handshakenService(): Pair<SharedRadioInterfaceService, RadioSessionContext> {
         links.handshakeScope = backgroundScope
         val (service, link) = connectedService()
-        link.client.connect()
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { link.client.connect() }
         runCurrent()
-        link.client.connection.first { it is ConnectionState.Connected }
+        var settleSteps = 0
+        while (link.client.connection.value !is ConnectionState.Connected && settleSteps < 10) {
+            advanceTimeBy(100L)
+            runCurrent()
+            settleSteps++
+        }
+        assertEquals(ConnectionState.Connected, link.client.connection.value)
         return service to assertNotNull(service.activeSession.value)
     }
 
@@ -427,6 +441,105 @@ class SharedRadioInterfaceServiceTest {
         assertSame(second.client, service.clientForSession(secondSession))
         assertNull(service.clientForSession(firstSession))
     }
+
+    @Test
+    fun `a session client lookup stays on its admitted link after a replacement`() = runTest(testDispatcher) {
+        val (service, first) = connectedService()
+        val session = assertNotNull(service.activeSession.value)
+        first.onSessionScopeActive = {
+            service.completeLinkAdmission(TCP)
+            service.setDeviceAddress(TCP)
+        }
+
+        assertSame(first.client, service.clientForSession(session))
+        assertEquals(2, links.opened.size, "the lookup replaced the selected link during the admission check")
+        assertEquals(TCP, links.opened.last().address)
+        assertTrue(first.closed)
+    }
+
+    @Test
+    fun `an admitted session paces sends through its own link after a replacement`() = runTest(testDispatcher) {
+        val (service, session) = handshakenService()
+        val first = links.opened.single()
+        first.onSessionScopeActive = {
+            service.completeLinkAdmission(TCP)
+            service.setDeviceAddress(TCP)
+        }
+        val packet =
+            MeshPacket.Builder()
+                .also {
+                    it.to = 2
+                    it.decoded = Data.Builder().also { data -> data.portnum = PortNum.TEXT_MESSAGE_APP }.build()
+                }
+                .build()
+        val sentBefore = first.transport.outboundPackets().size
+
+        assertNotNull(service.sendPaced(session, packet))
+        assertEquals(2, links.opened.size, "the send replaced the selected link during the admission check")
+        val second = links.opened.last()
+        assertEquals(TCP, second.address)
+        assertTrue(first.closed)
+        runCurrent()
+        yield()
+        assertTrue(
+            first.transport.outboundPackets().drop(sentBefore).any {
+                it.decoded?.portnum == PortNum.TEXT_MESSAGE_APP
+            },
+            "the packet went out on the admitted link's client",
+        )
+        assertTrue(second.transport.outboundFrames().isEmpty(), "the replacement's client received nothing")
+    }
+
+    @Test
+    fun `an admitted session lockdown stays on its admitted link after a replacement`() = runTest(testDispatcher) {
+        val (service, session) = handshakenService()
+        val first = links.opened.single()
+        first.onSessionScopeActive = {
+            service.completeLinkAdmission(TCP)
+            service.setDeviceAddress(TCP)
+        }
+        val sentBefore = first.transport.outboundPackets().size
+
+        assertTrue(service.tryLockdown(session, LockdownAuth.Builder().build()))
+        assertEquals(2, links.opened.size, "the lockdown replaced the selected link during the admission check")
+        val second = links.opened.last()
+        assertEquals(TCP, second.address)
+        assertTrue(first.closed)
+        runCurrent()
+        yield()
+        assertTrue(
+            first.transport.outboundPackets().drop(sentBefore).any {
+                it.decoded?.portnum == PortNum.ADMIN_APP
+            },
+            "the lockdown went out on the admitted link's client",
+        )
+        assertTrue(second.transport.outboundFrames().isEmpty(), "the replacement's client received nothing")
+    }
+
+    @Test
+    fun `an admitted null-session MQTT delivery stays on its admitted link after a replacement`() =
+        runTest(testDispatcher) {
+            val (service, _) = handshakenService()
+            val first = links.opened.single()
+            first.onSessionScopeActive = {
+                service.completeLinkAdmission(TCP)
+                service.setDeviceAddress(TCP)
+            }
+            val sentBefore = first.transport.outboundFrames().size
+
+            assertTrue(service.deliverMqttProxy(MqttClientProxyMessage.Builder().build()))
+            assertEquals(2, links.opened.size, "the delivery replaced the selected link during the admission check")
+            val second = links.opened.last()
+            assertEquals(TCP, second.address)
+            assertTrue(first.closed)
+            runCurrent()
+            yield()
+            assertTrue(
+                first.transport.outboundFrames().size > sentBefore,
+                "the delivery went out on the admitted link's client",
+            )
+            assertTrue(second.transport.outboundFrames().isEmpty(), "the replacement's client received nothing")
+        }
 
     @Test
     fun `Bluetooth or the network or the selected USB device coming back hurries the client`() =

@@ -16,9 +16,12 @@
  */
 package org.meshtastic.core.service
 
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.job
 import org.meshtastic.core.model.DeviceType
 import org.meshtastic.core.model.InterfaceId
 import org.meshtastic.core.repository.RadioLink
@@ -32,19 +35,20 @@ import org.meshtastic.sdk.MeshtasticException
 import org.meshtastic.sdk.RadioClient
 import org.meshtastic.sdk.TransportIdentity
 import org.meshtastic.sdk.testing.FakeRadioTransport
+import kotlin.coroutines.CoroutineContext
 
 /** A link whose client state each test sets; its client is never connected unless [clientScope] runs a handshake. */
 internal class FakeLink(val address: String, clientScope: CoroutineScope? = null) : RadioLink {
+    val transport =
+        FakeRadioTransport(
+            TransportIdentity("fake:$address"),
+            autoHandshake = clientScope != null,
+            autoQueueStatus = clientScope != null,
+            nodeNum = 1,
+        )
     override val client: RadioClient =
         RadioClient.Builder()
-            .transport(
-                FakeRadioTransport(
-                    TransportIdentity("fake:$address"),
-                    autoHandshake = clientScope != null,
-                    autoQueueStatus = clientScope != null,
-                    nodeNum = 1,
-                ),
-            )
+            .transport(transport)
             .storage(InMemoryStorageProvider())
             .autoSyncTimeOnConnect(false)
             .apply { clientScope?.let { coroutineContext(it.coroutineContext) } }
@@ -56,9 +60,48 @@ internal class FakeLink(val address: String, clientScope: CoroutineScope? = null
     var connects = 0
     var disconnects = 0
     var retries = 0
+
+    /**
+     * Runs once when the admitted session scope is next observed active, before that observation reports active; a test
+     * replaces the selected link between the admission check and the handoff. Arm it after startup and handshake so an
+     * earlier observation cannot consume it.
+     */
+    var onSessionScopeActive: (() -> Unit)? = null
     var gattRefreshes = 0
     var closed = false
     lateinit var host: RadioSessionHost
+
+    override fun sessionScope(linkScope: CoroutineScope, dispatcher: CoroutineDispatcher): CoroutineScope {
+        val real = super.sessionScope(linkScope, dispatcher)
+        val job = real.coroutineContext.job
+        val hooked =
+            object : Job by job {
+                // Job by job delegates CoroutineContext.Element.fold to the delegate, so a context plus would
+                // install the underlying job and never call this wrapper's isActive; keep the wrapper installed.
+                override fun <R> fold(initial: R, operation: (R, CoroutineContext.Element) -> R): R =
+                    operation(initial, this)
+
+                @Suppress("UNCHECKED_CAST")
+                override fun <E : CoroutineContext.Element> get(key: CoroutineContext.Key<E>): E? =
+                    if (key === job.key) this as E else null
+
+                override val isActive: Boolean
+                    get() {
+                        // Capture before the hook closes the link and cancels this job: the admission check that
+                        // triggers the hook still observes this session as active, so the handoff runs.
+                        val active = job.isActive
+                        val hook = onSessionScopeActive
+                        if (active && hook != null) {
+                            // Detach before invoking: the hook's teardown reads the scope again, and a detached hook
+                            // leaves that read free of recursion.
+                            onSessionScopeActive = null
+                            hook()
+                        }
+                        return active
+                    }
+            }
+        return CoroutineScope(real.coroutineContext.minusKey(Job) + hooked)
+    }
 
     override suspend fun connect() {
         connects++

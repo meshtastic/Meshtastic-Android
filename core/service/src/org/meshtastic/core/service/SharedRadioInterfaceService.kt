@@ -48,7 +48,6 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.plus
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -92,7 +91,7 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * The admitted app session and the scope its work runs in. Cancelling the scope closes admission; joining it drains.
  */
-private class OpenSession(val active: ActiveRadioSession, val scope: CoroutineScope)
+private class OpenSession(val active: ActiveRadioSession, val scope: CoroutineScope, val owner: ActiveLink)
 
 /**
  * The selected radio's SDK client and the app sessions it carries.
@@ -246,8 +245,8 @@ class SharedRadioInterfaceService(
         check(activeRadioSession == null) { "Cannot admit a session while the previous one is still draining" }
         val session = ActiveRadioSession(sessionGenerationCounter.incrementAndGet(), active.address)
         // Derived from the link's scope, so the session's work is a child of the link and ends with it.
-        val scope = active.scope + (dispatchers.default + SupervisorJob(active.scope.coroutineContext.job))
-        activeRadioSession = OpenSession(session, scope)
+        val scope = active.link.sessionScope(active.scope, dispatchers.default)
+        activeRadioSession = OpenSession(session, scope, active)
         activeSession.value = session.context
         sessionGeneration.value = session.generation
         Logger.i { "Admitted session ${session.generation} for ${active.address.anonymize}" }
@@ -599,8 +598,7 @@ class SharedRadioInterfaceService(
 
     // ── Session-bound client access ─────────────────────────────────────────
 
-    override fun clientForSession(session: RadioSessionContext): RadioClient? =
-        if (isSessionActive(session)) activeLink.value?.link?.client else null
+    override fun clientForSession(session: RadioSessionContext): RadioClient? = openFor(session)?.owner?.link?.client
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun adminSessionStatus(node: NodeId): Flow<AdminSessionStatus> = activeLink.flatMapLatest {
@@ -613,9 +611,10 @@ class SharedRadioInterfaceService(
     /** Runs [send] on [session]'s client while that session owns admission; teardown does not wait for the handoff. */
     private inline fun <T> withAdmittedClient(session: RadioSessionContext?, send: (ActiveLink) -> T?): T? {
         val open = activeRadioSession?.takeIf { it.scope.isActive && (session == null || it.active.context == session) }
-        val link = activeLink.value
-        if (open == null || link == null) return null
-        return safeCatching { send(link) }.onFailure { Logger.w(it) { "Active session handoff failed" } }.getOrNull()
+        if (open == null) return null
+        return safeCatching { send(open.owner) }
+            .onFailure { Logger.w(it) { "Active session handoff failed" } }
+            .getOrNull()
     }
 
     override fun sendPaced(session: RadioSessionContext, packet: MeshPacket): PacedMessageHandle? =
