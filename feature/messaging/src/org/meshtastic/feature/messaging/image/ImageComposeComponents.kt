@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -32,6 +34,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,7 +62,7 @@ import org.meshtastic.core.resources.image_compose_size_medium
 import org.meshtastic.core.resources.image_compose_size_small
 import org.meshtastic.core.resources.image_compose_too_big
 import org.meshtastic.core.resources.image_compose_too_much
-import org.meshtastic.core.ui.component.MeshtasticDialog
+import org.meshtastic.core.ui.component.MeshtasticAlertDialog
 import org.meshtastic.core.ui.icon.Check
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Warning
@@ -211,18 +214,36 @@ private fun Overflowing(closest: Im4Encoding?, maxBytes: Int) {
 /** Asks what to do with unsent work: keep it for later where drafts are kept, lose it, or stay. */
 @Composable
 internal fun CloseImageDialog(canSave: Boolean, onSave: () -> Unit, onDiscard: () -> Unit, onDismiss: () -> Unit) {
-    val save = stringResource(Res.string.image_compose_save_draft)
-    val discard = stringResource(Res.string.image_compose_discard)
-    val stay = stringResource(Res.string.image_compose_keep_editing)
-    MeshtasticDialog(
-        titleRes = Res.string.image_compose_close_title,
-        messageRes = Res.string.image_compose_discard_body,
-        choices =
-        buildMap {
-            if (canSave) put(save, onSave)
-            put(discard, onDiscard)
-            put(stay) {}
+    val keepEditing: @Composable () -> Unit = { Text(stringResource(Res.string.image_compose_keep_editing)) }
+    MeshtasticAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.image_compose_close_title)) },
+        text = { Text(stringResource(Res.string.image_compose_discard_body)) },
+        confirmButton = {
+            if (canSave) {
+                Button(
+                    onClick = {
+                        onSave()
+                        onDismiss()
+                    },
+                ) {
+                    Text(stringResource(Res.string.image_compose_save_draft))
+                }
+            } else {
+                Button(onClick = onDismiss) { keepEditing() }
+            }
         },
-        onDismiss = onDismiss,
+        dismissButton = {
+            TextButton(
+                onClick = {
+                    onDiscard()
+                    onDismiss()
+                },
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) {
+                Text(stringResource(Res.string.image_compose_discard))
+            }
+            if (canSave) TextButton(onClick = onDismiss) { keepEditing() }
+        },
     )
 }
