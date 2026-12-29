@@ -1674,6 +1674,7 @@
     <string name="mqtt_root_problem_trailing_slash">Topics cannot end with a slash.</string>
     <string name="mqtt_root_problem_whitespace">Topics cannot contain spaces or control characters.</string>
     <string name="mqtt_root_problem_wildcard">Topics cannot contain + or #.</string>
+    <string name="mqtt_server_not_mqtt">The server did not answer with MQTT. Check the broker address, port and TLS setting.</string>
     <string name="mqtt_status_connected">Connected</string>
     <string name="mqtt_status_connecting">Connecting…</string>
     <string name="mqtt_status_disconnected">Disconnected</string>

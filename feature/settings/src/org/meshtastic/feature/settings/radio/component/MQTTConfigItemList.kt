@@ -75,6 +75,7 @@ import org.meshtastic.core.resources.mqtt_probe_timeout
 import org.meshtastic.core.resources.mqtt_probe_tls_failure
 import org.meshtastic.core.resources.mqtt_proxy_local
 import org.meshtastic.core.resources.mqtt_proxy_local_summary
+import org.meshtastic.core.resources.mqtt_server_not_mqtt
 import org.meshtastic.core.resources.mqtt_status_connected
 import org.meshtastic.core.resources.mqtt_status_connecting
 import org.meshtastic.core.resources.mqtt_status_disconnected
@@ -582,6 +583,8 @@ private fun MqttProbeStatus?.toLabel(): Pair<String, Color>? = when (this) {
 
     MqttProbeStatus.NeedsWebSocketUrl ->
         stringResource(Res.string.mqtt_needs_websocket_url) to MaterialTheme.colorScheme.error
+
+    MqttProbeStatus.NotMqtt -> stringResource(Res.string.mqtt_server_not_mqtt) to MaterialTheme.colorScheme.error
 
     is MqttProbeStatus.Other ->
         stringResource(Res.string.mqtt_probe_other_failure) to MaterialTheme.colorScheme.error

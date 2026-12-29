@@ -467,6 +467,20 @@ class MQTTRepositoryImplTest {
     }
 
     @Test
+    fun `a server that does not speak MQTT stops the proxy`() = runTest {
+        val harness = createHarness()
+        harness.client.failConnectWith(MqttException.ProtocolError(ReasonCode.MALFORMED_PACKET, "not MQTT"))
+
+        val outcome = backgroundScope.async { safeCatching { harness.repository.proxyMessageFlow.collect {} } }
+        runCurrent()
+        advanceTimeBy(60_000)
+        runCurrent()
+
+        assertEquals(1, harness.client.connectCalls.size)
+        assertIs<MqttException.ProtocolError>(outcome.await().exceptionOrNull())
+    }
+
+    @Test
     fun `a broker the client cannot open ends the proxy without connecting`() = runTest {
         val harness = createHarness()
         harness.client.opensEndpoints = false
