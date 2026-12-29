@@ -902,12 +902,11 @@ class FakeRadioController :
             if (!isOwned(expectedAddress, expectedSessionGeneration)) return null
             handedOff = true
             return object : RadioOwnership {
-                private var released = false
+                private val released = atomic(false)
 
                 override fun release() {
-                    if (released) return
-                    released = true
-                    deviceSwitchMutex.unlock()
+                    // A concurrent repeat must not unlock a selection that acquired the mutex after the first release.
+                    if (released.compareAndSet(false, true)) deviceSwitchMutex.unlock()
                 }
             }
         } finally {
