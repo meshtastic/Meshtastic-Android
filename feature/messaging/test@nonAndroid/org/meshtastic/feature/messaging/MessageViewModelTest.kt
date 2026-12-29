@@ -22,9 +22,11 @@ import app.cash.turbine.test
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -151,10 +153,19 @@ class MessageViewModelTest {
 
     @AfterTest
     fun tearDown() {
-        // Queued view-model work still references the Main test dispatcher: cancel the scope it owns before the
-        // dispatcher is reset, so no leftover coroutine resumes against stale fixtures.
-        viewModel.viewModelScope.cancel()
         Dispatchers.resetMain()
+    }
+
+    /**
+     * Runs one test on the fixture's test scheduler and cancels and awaits the view-model scope it owns inside the same
+     * awaited runTest, so [tearDown] resets Main only after test-owned work has settled.
+     */
+    private fun runViewModelTest(block: suspend TestScope.() -> Unit) = runTest(testDispatcher) {
+        try {
+            block()
+        } finally {
+            viewModel.viewModelScope.coroutineContext.job.cancelAndJoin()
+        }
     }
 
     /**
@@ -184,10 +195,10 @@ class MessageViewModelTest {
         }
     }
 
-    @Test fun testInitialization() = runTest { assertNotNull(viewModel) }
+    @Test fun testInitialization() = runViewModelTest { assertNotNull(viewModel) }
 
     @Test
-    fun testMessageFilterEnabledFollowsTheGlobalSetting() = runTest {
+    fun testMessageFilterEnabledFollowsTheGlobalSetting() = runViewModelTest {
         assertEquals(false, viewModel.messageFilterEnabled.value)
         filterPrefs.setFilterEnabled(true)
         assertEquals(true, viewModel.messageFilterEnabled.value)
@@ -231,10 +242,10 @@ class MessageViewModelTest {
         }
     }
 
-    @Test fun testDraftIsRestoredFromTheRepository() = runTest { loadDraftAndAwait(stored = "half typed") }
+    @Test fun testDraftIsRestoredFromTheRepository() = runViewModelTest { loadDraftAndAwait(stored = "half typed") }
 
     @Test
-    fun testDraftEditBeforeTheLoadStartsIsIgnored() = runTest {
+    fun testDraftEditBeforeTheLoadStartsIsIgnored() = runViewModelTest {
         // The composer reports its initial empty value as soon as it composes; that must not erase a stored draft.
         viewModel.setDraftMessage("")
         assertNull(viewModel.draftMessage.value)
@@ -244,7 +255,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun testDraftPersistenceDebouncesRapidEdits() = runTest {
+    fun testDraftPersistenceDebouncesRapidEdits() = runViewModelTest {
         loadDraftAndAwait()
         viewModel.setDraftMessage("a")
         testDispatcher.scheduler.runCurrent()
@@ -279,7 +290,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun aPendingFlushUnderASwitchedDatabaseWritesNothingIntoTheReplacement() = runTest {
+    fun aPendingFlushUnderASwitchedDatabaseWritesNothingIntoTheReplacement() = runViewModelTest {
         loadDraftAndAwait()
         viewModel.setDraftMessage("typed for the active database")
         testDispatcher.scheduler.runCurrent()
@@ -300,7 +311,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun aDatabaseHandoffReloadsTheSameConversationUnderTheReplacementDatabase() = runTest {
+    fun aDatabaseHandoffReloadsTheSameConversationUnderTheReplacementDatabase() = runViewModelTest {
         val sourceA = packetRepository.currentMessageSource.first()
         loadDraftAndAwait(stored = "draft in A")
 
@@ -348,7 +359,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun aHandoffDoesNotCarryTheSavedStateOverlayIntoTheReplacementDatabase() = runTest {
+    fun aHandoffDoesNotCarryTheSavedStateOverlayIntoTheReplacementDatabase() = runViewModelTest {
         val sourceA = packetRepository.currentMessageSource.first()
         loadDraftAndAwait(stored = "draft in A")
         savedStateHandle["draftMessage:$draftContact"] = "unflushed keystrokes from A"
@@ -389,7 +400,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun aRecreatedViewModelDoesNotAdoptASavedStateOverlayFromTheSupersededSource() = runTest {
+    fun aRecreatedViewModelDoesNotAdoptASavedStateOverlayFromTheSupersededSource() = runViewModelTest {
         val sourceA = packetRepository.currentMessageSource.first()
         loadDraftAndAwait(stored = "draft in A")
         savedStateHandle["draftMessage:$draftContact"] = "unflushed keystrokes from A"
@@ -414,12 +425,12 @@ class MessageViewModelTest {
                 MessageViewModel.DraftRestore(draftContact, sourceB, "draft in B", generation = 0L),
             )
         } finally {
-            recreated.viewModelScope.cancel()
+            recreated.viewModelScope.coroutineContext.job.cancelAndJoin()
         }
     }
 
     @Test
-    fun aLoadDelayedAcrossAHandoffPublishesNothingFromTheSupersededDatabase() = runTest {
+    fun aLoadDelayedAcrossAHandoffPublishesNothingFromTheSupersededDatabase() = runViewModelTest {
         val sourceA = packetRepository.currentMessageSource.first()
         val sourceB = DatabaseSource()
         packetRepository.seedDraft(draftContact, "draft in A", sourceA)
@@ -451,7 +462,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun typingUnderAHandoffSurvivesTheDelayedLoadedDraft() = runTest {
+    fun typingUnderAHandoffSurvivesTheDelayedLoadedDraft() = runViewModelTest {
         loadDraftAndAwait(stored = "draft in A")
         val sourceB = DatabaseSource()
         val gate = CompletableDeferred<Unit>()
@@ -492,7 +503,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun aHandoffResetsOwnershipEvenWhenBothDatabasesStoreEqualDraftText() = runTest {
+    fun aHandoffResetsOwnershipEvenWhenBothDatabasesStoreEqualDraftText() = runViewModelTest {
         loadDraftAndAwait(stored = "same text")
         val sourceB = DatabaseSource()
         val gate = CompletableDeferred<Unit>()
@@ -517,7 +528,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun aHandoffToAnEmptyContactResetsOwnershipWithoutPersistingTheOldDraft() = runTest {
+    fun aHandoffToAnEmptyContactResetsOwnershipWithoutPersistingTheOldDraft() = runViewModelTest {
         loadDraftAndAwait(stored = "draft in A")
         val sourceB = DatabaseSource()
         val gate = CompletableDeferred<Unit>()
@@ -540,7 +551,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun aHandoffResetDoesNotWriteTheReplacementDraftAndItsDelayedDraftStillLoads() = runTest {
+    fun aHandoffResetDoesNotWriteTheReplacementDraftAndItsDelayedDraftStillLoads() = runViewModelTest {
         loadDraftAndAwait(stored = "draft in A")
         val sourceB = DatabaseSource()
         val gate = CompletableDeferred<Unit>()
@@ -568,7 +579,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun clearingOrSendingDisarmsTheDelayedLoadedDraft() = runTest {
+    fun clearingOrSendingDisarmsTheDelayedLoadedDraft() = runViewModelTest {
         loadDraftAndAwait(stored = "draft in A")
         val sourceB = DatabaseSource()
         val gate = CompletableDeferred<Unit>()
@@ -604,7 +615,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun aStaleEditFromThePreviousSourceOwnerCannotOverwriteTheReplacementDraft() = runTest {
+    fun aStaleEditFromThePreviousSourceOwnerCannotOverwriteTheReplacementDraft() = runViewModelTest {
         loadDraftAndAwait(stored = "draft in A")
         val ownerA = assertNotNull(viewModel.currentDraftOwner())
         val sourceB = DatabaseSource()
@@ -632,7 +643,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun aComposerSendCapturedBeforeASourcePublicationIsRefusedBeforeDispatch() = runTest {
+    fun aComposerSendCapturedBeforeASourcePublicationIsRefusedBeforeDispatch() = runViewModelTest {
         loadDraftAndAwait(stored = "draft in A")
         val ownerA = assertNotNull(viewModel.currentDraftOwner())
         packetRepository.publishMessageSource(DatabaseSource())
@@ -655,7 +666,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun acceptedDraftOverlayIsSettledForItsSourceEvenAfterAnotherSourcePublishes() = runTest {
+    fun acceptedDraftOverlayIsSettledForItsSourceEvenAfterAnotherSourcePublishes() = runViewModelTest {
         val sourceA = packetRepository.currentMessageSource.first()
         packetRepository.seedDraft(draftContact, "stored in A")
         val scripted = ScriptedSendMessageUseCase()
@@ -726,12 +737,12 @@ class MessageViewModelTest {
             )
             assertEquals("", packetRepository.getDraft(draftContact, sourceA))
         } finally {
-            target.viewModelScope.cancel()
+            target.viewModelScope.coroutineContext.job.cancelAndJoin()
         }
     }
 
     @Test
-    fun aSendWithASupersededReplyTargetSourceIsRefused() = runTest {
+    fun aSendWithASupersededReplyTargetSourceIsRefused() = runViewModelTest {
         loadDraftAndAwait(stored = "draft in A")
         val owner = assertNotNull(viewModel.currentDraftOwner())
         assertFalse(
@@ -748,7 +759,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun pendingDraftSurvivesContactSwitchAndReturnUnderTheSameSource() = runTest {
+    fun pendingDraftSurvivesContactSwitchAndReturnUnderTheSameSource() = runViewModelTest {
         val source = packetRepository.currentMessageSource.first()
         val otherContact = "0!87654321"
         loadDraftAndAwait(stored = "a stored")
@@ -779,7 +790,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun pendingDraftReturnsOnlyToItsSourceAcrossARoundTrip() = runTest {
+    fun pendingDraftReturnsOnlyToItsSourceAcrossARoundTrip() = runViewModelTest {
         val sourceA = packetRepository.currentMessageSource.first()
         loadDraftAndAwait(stored = "draft in A")
         viewModel.setDraftMessage("pending A")
@@ -815,11 +826,11 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun aFreshViewModelNeverAdoptsASourceLessSavedStateOverlay() = runTest {
+    fun aFreshViewModelNeverAdoptsASourceLessSavedStateOverlay() = runViewModelTest {
         loadDraftAndAwait(stored = "draft in A")
         viewModel.setDraftMessage("pending A")
         assertNotNull(savedStateHandle.get<String>("draftMessage:$draftContact"))
-        viewModel.viewModelScope.cancel()
+        viewModel.viewModelScope.coroutineContext.job.cancelAndJoin()
         val sourceB = DatabaseSource()
         packetRepository.publishMessageSource(sourceB)
         packetRepository.seedDraft(draftContact, "draft in B", sourceB)
@@ -834,12 +845,12 @@ class MessageViewModelTest {
             )
             assertNull(savedStateHandle.get<String>("draftMessage:$draftContact"))
         } finally {
-            recreated.viewModelScope.cancel()
+            recreated.viewModelScope.coroutineContext.job.cancelAndJoin()
         }
     }
 
     @Test
-    fun aNewerEditSupersedesAPendingFlushAndPersistsOnlyTheLatestText() = runTest {
+    fun aNewerEditSupersedesAPendingFlushAndPersistsOnlyTheLatestText() = runViewModelTest {
         loadDraftAndAwait()
         val source = packetRepository.currentMessageSource.first()
         viewModel.setDraftMessage("stale")
@@ -873,7 +884,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun theSameConversationUnderTheSameDatabaseLoadsOnce() = runTest {
+    fun theSameConversationUnderTheSameDatabaseLoadsOnce() = runViewModelTest {
         loadDraftAndAwait(stored = "kept")
         viewModel.draftMessage.test {
             assertEquals("kept", awaitItem())
@@ -885,7 +896,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun theSameConversationUnderTheSameDatabaseKeepsAnUnsentDraft() = runTest {
+    fun theSameConversationUnderTheSameDatabaseKeepsAnUnsentDraft() = runViewModelTest {
         loadDraftAndAwait(stored = "kept")
         viewModel.setDraftMessage("unsent")
         val before = viewModel.draftRestore.value
@@ -896,7 +907,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun draftPersistenceDoesNotRestartThePagedMessagesFlow() = runTest {
+    fun draftPersistenceDoesNotRestartThePagedMessagesFlow() = runViewModelTest {
         loadDraftAndAwait()
         var pagingEmissions = 0
         val collector =
@@ -946,7 +957,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun draftReadAndMuteSettingsKeepThePagerAndItsContent() = runTest {
+    fun draftReadAndMuteSettingsKeepThePagerAndItsContent() = runViewModelTest {
         packetRepository.seedPacket(PersistedPacketId(0, 1L), draftContact, textPacket("older"), receivedTime = 1L)
         packetRepository.seedPacket(PersistedPacketId(0, 2L), draftContact, textPacket("newer"), receivedTime = 2L)
         packetRepository.seedPacket(
@@ -997,7 +1008,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun contactKeyChangeReplacesThePagerContent() = runTest {
+    fun contactKeyChangeReplacesThePagerContent() = runViewModelTest {
         val otherContact = "0!87654321"
         packetRepository.seedPacket(PersistedPacketId(0, 1L), draftContact, textPacket("a older"), receivedTime = 1L)
         packetRepository.seedPacket(PersistedPacketId(0, 2L), draftContact, textPacket("a newer"), receivedTime = 2L)
@@ -1037,7 +1048,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun toggleShowFilteredForwardedToTheRepositoryOnAndOff() = runTest {
+    fun toggleShowFilteredForwardedToTheRepositoryOnAndOff() = runViewModelTest {
         // Filtering stays enabled for this contact, so the screen toggle alone decides inclusion.
         packetRepository.seedPacket(PersistedPacketId(0, 1L), draftContact, textPacket("normal"), receivedTime = 1L)
         packetRepository.seedPacket(
@@ -1068,7 +1079,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun toggleShowFilteredForwardsTheRawToggleWhenContactFilteringIsDisabled() = runTest {
+    fun toggleShowFilteredForwardsTheRawToggleWhenContactFilteringIsDisabled() = runViewModelTest {
         // The contact keeps filtering disabled, so the effective filter includes filtered rows under
         // both toggle positions and the presented rows alone cannot distinguish the forwarded values.
         packetRepository.seedPacket(PersistedPacketId(0, 1L), draftContact, textPacket("normal"), receivedTime = 1L)
@@ -1109,7 +1120,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun testClearDraftCancelsPendingPersistenceAndClearsImmediately() = runTest {
+    fun testClearDraftCancelsPendingPersistenceAndClearsImmediately() = runViewModelTest {
         loadDraftAndAwait()
         viewModel.setDraftMessage("pending")
         testDispatcher.scheduler.runCurrent()
@@ -1124,7 +1135,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun testSetTitle() = runTest {
+    fun testSetTitle() = runViewModelTest {
         viewModel.title.test {
             assertEquals("", awaitItem())
             viewModel.setTitle("New Title")
@@ -1134,7 +1145,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun testSearchResultIndexResetsWhenADifferentSourcePublishes() = runTest {
+    fun testSearchResultIndexResetsWhenADifferentSourcePublishes() = runViewModelTest {
         packetRepository.seedPacket(PersistedPacketId(1, 1L), "0!12345678", textPacket(text = "needle one"))
         packetRepository.seedPacket(PersistedPacketId(1, 2L), "0!12345678", textPacket(text = "needle two"))
 
@@ -1160,7 +1171,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun theUnreadAnchorFromASupersededDatabaseNeverNamesACollidingRow() = runTest {
+    fun theUnreadAnchorFromASupersededDatabaseNeverNamesACollidingRow() = runViewModelTest {
         packetRepository.seedPacket(PersistedPacketId(1, 5L), draftContact, textPacket(text = "unread"), read = false)
 
         // The qualified-anchor flow subscribes through the view model's virtual clock (the test main dispatcher),
@@ -1186,7 +1197,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun testConnectionState() = runTest {
+    fun testConnectionState() = runViewModelTest {
         viewModel.connectionState.test {
             assertEquals(ConnectionState.Disconnected, awaitItem())
             connectionStateProvider.setConnectionState(ConnectionState.Connected)
@@ -1196,14 +1207,14 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun testToggleShowQuickChatDelegatesToThePrefsToggle() {
+    fun testToggleShowQuickChatDelegatesToThePrefsToggle() = runViewModelTest {
         viewModel.toggleShowQuickChat()
 
         assertEquals(true, uiPrefs.showQuickChat.value)
     }
 
     @Test
-    fun testShowFullMessageTimestampsReflectsUiPreference() = runTest {
+    fun testShowFullMessageTimestampsReflectsUiPreference() = runViewModelTest {
         viewModel.showFullMessageTimestamps.test {
             assertEquals(false, awaitItem())
 
@@ -1214,7 +1225,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun testFrequentEmojis() = runTest {
+    fun testFrequentEmojis() = runViewModelTest {
         customEmojiPrefs.customEmojiFrequency.value = "👍=10,👎=5,😂=20"
 
         // frequentEmojis is a property, not a flow.
@@ -1223,7 +1234,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun testSendMessage() = runTest {
+    fun testSendMessage() = runViewModelTest {
         viewModel.sendMessage("Hello", "0!12345678", null)
 
         // Wait for coroutine to finish
@@ -1235,7 +1246,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun `send persistence failure is shown through the snackbar manager`() = runTest {
+    fun `send persistence failure is shown through the snackbar manager`() = runViewModelTest {
         sendMessageUseCase.failure = IllegalStateException("Message could not be saved")
 
         snackbarManager.events.test {
@@ -1271,7 +1282,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun `a send or resend refused for transparent mode names transparent mode`() = runTest {
+    fun `a send or resend refused for transparent mode names transparent mode`() = runViewModelTest {
         sendMessageUseCase.outcome = SendMessageOutcome.TransparentMode
 
         withTransparentModeReason {
@@ -1289,7 +1300,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun `a reaction to a node in transparent mode is refused and names transparent mode`() = runTest {
+    fun `a reaction to a node in transparent mode is refused and names transparent mode`() = runViewModelTest {
         connectToTransparentNode()
 
         withTransparentModeReason {
@@ -1306,7 +1317,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun testSendReaction() = runTest {
+    fun testSendReaction() = runViewModelTest {
         // The captured row token is forwarded verbatim: a publication that moved on must not relabel the call.
         val rowSource = packetRepository.currentMessageSource.first()
         packetRepository.publishMessageSource(DatabaseSource())
@@ -1324,7 +1335,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun testDeleteMessages() = runTest {
+    fun testDeleteMessages() = runViewModelTest {
         val rowSource = packetRepository.currentMessageSource.first()
 
         viewModel.deleteMessages(listOf(1L, 2L), rowSource)
@@ -1340,7 +1351,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun testDeleteMessagesCarriesRowSource() = runTest {
+    fun testDeleteMessagesCarriesRowSource() = runViewModelTest {
         packetRepository.seedPacket(PersistedPacketId(1, 1L), "0!12345678", textPacket())
         val rowSource = packetRepository.currentMessageSource.first()
 
@@ -1358,7 +1369,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun testDeleteMessagesUnderSupersededSourceDeletesNothing() = runTest {
+    fun testDeleteMessagesUnderSupersededSourceDeletesNothing() = runViewModelTest {
         packetRepository.seedPacket(PersistedPacketId(1, 1L), "0!12345678", textPacket())
         val superseded = packetRepository.currentMessageSource.first()
         packetRepository.publishMessageSource(DatabaseSource())
@@ -1389,7 +1400,7 @@ class MessageViewModelTest {
     )
 
     @Test
-    fun testUnreadCount() = runTest {
+    fun testUnreadCount() = runViewModelTest {
         repeat(5) {
             packetRepository.seedPacket(PersistedPacketId(1, it + 1L), "new_contact", textPacket(), read = false)
         }
@@ -1410,7 +1421,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun testClearUnreadCount() = runTest {
+    fun testClearUnreadCount() = runViewModelTest {
         val contact = "0!12345678"
         activeConversationTracker.setActive(contact)
 
@@ -1426,7 +1437,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun testClearUnreadCountCarriesTheRowSource() = runTest {
+    fun testClearUnreadCountCarriesTheRowSource() = runViewModelTest {
         val contact = "0!12345678"
         activeConversationTracker.setActive(contact)
         val rowSource = packetRepository.currentMessageSource.first()
@@ -1442,7 +1453,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun testClearUnreadCountUnderSupersededSourceWritesNothing() = runTest {
+    fun testClearUnreadCountUnderSupersededSourceWritesNothing() = runViewModelTest {
         val contact = "0!12345678"
         activeConversationTracker.setActive(contact)
         val superseded = packetRepository.currentMessageSource.first()
@@ -1460,7 +1471,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun anAcknowledgedReadCancelsOnlyTheAcknowledgedDatabaseSNotification() = runTest {
+    fun anAcknowledgedReadCancelsOnlyTheAcknowledgedDatabaseSNotification() = runViewModelTest {
         val contact = "0!12345678"
         activeConversationTracker.setActive(contact)
         val sourceA = packetRepository.currentMessageSource.first()
@@ -1479,7 +1490,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun testClearUnreadCountUnderCoveredTimestampCancelsNoNotificationButANewerOneStillCan() = runTest {
+    fun testClearUnreadCountUnderCoveredTimestampCancelsNoNotificationButANewerOneStillCan() = runViewModelTest {
         // The on-screen contact carries zero unread and a watermark at 2000: equal and older acknowledgments apply
         // nothing and must not cancel on their behalf, while a newer one still advances and still cancels.
         val contact = "0!12345678"
@@ -1499,7 +1510,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun testClearUnreadCountLeavesNotificationAloneOnceTheUserHasLeft() = runTest {
+    fun testClearUnreadCountLeavesNotificationAloneOnceTheUserHasLeft() = runViewModelTest {
         // The count was read before this coroutine suspended. If the user left in the meantime, a message that
         // arrived since posted a notification that is legitimately theirs to see — cancelling would erase it.
         val contact = "0!12345678"
@@ -1513,7 +1524,7 @@ class MessageViewModelTest {
     }
 
     @Test
-    fun testNodeRepositoryIntegration() = runTest {
+    fun testNodeRepositoryIntegration() = runViewModelTest {
         val testNodes = TestDataFactory.createTestNodes(3)
         nodeRepository.setNodes(testNodes)
 
