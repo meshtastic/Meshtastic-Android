@@ -17,6 +17,7 @@
   -->
 <resources>
     <!-- A11Y -->
+    <string name="a11y_dialog">Диалог</string>
     <string name="a11y_humidity">Влажность</string>
     <string name="a11y_label_value">%1$s: %2$s</string>
     <string name="a11y_message_from">От %1$s: %2$s</string>
@@ -31,6 +32,7 @@
         <item quantity="other">%1$d хопов</item>
     </plurals>
     <string name="a11y_node_last_heard">последний раз услышан %1$s</string>
+    <string name="a11y_node_muted">без звука</string>
     <string name="a11y_node_offline">оффлайн</string>
     <string name="a11y_node_online">онлайн</string>
     <string name="a11y_node_role">роль %1$s</string>
@@ -77,6 +79,7 @@
     <!-- AIR -->
     <string name="air_quality">Качество воздуха</string>
     <string name="air_quality_icon">Значок качества воздуха</string>
+    <string name="air_quality_index_aqi">Индекс качества воздуха (AQI)</string>
     <string name="air_quality_metrics_log">Журнал метрик качества воздуха</string>
     <string name="air_util_definition">Процент времени эфира для передачи в течение последнего часа.</string>
     <string name="air_utilization">AirUtil</string>
@@ -124,6 +127,7 @@
     <string name="app_notifications">Уведомления приложений</string>
     <string name="app_settings">Приложение</string>
     <string name="app_too_old">Требуется обновление приложения</string>
+    <string name="app_too_old_for_firmware">Это приложение слишком старое, чтобы работать с прошивкой этого радио. Обнови приложение, а затем подключись снова.</string>
     <string name="app_version">Версия</string>
     <string name="apply">Применить</string>
     <string name="apps">Приложения</string>
@@ -180,6 +184,7 @@
     <string name="bluetooth_permission_denied_notice_pre31">Без разрешения на доступ к местоположению Android блокирует сканирование Bluetooth, поэтому Meshtastic не может найти твою радиостанцию. Ты всё ещё можешь подключиться через Wi-Fi или USB.</string>
     <string name="bluetooth_permission_rationale">Meshtastic требует доступ к устройствам поблизости, чтобы найти ваше радио и подключиться к нему. Он используется только для общения с вашими устройствами и никогда — чтобы определить ваше местоположение. Без этого Bluetooth недоступен — Wi-Fi и USB всё равно работают.</string>
     <string name="bluetooth_permission_rationale_pre31">Meshtastic нуждается в разрешении на доступ к местоположению, потому что эта версия Android рассматривает сканирование Bluetooth как функцию определения местоположения. Ваше положение никогда не считывается и не передается для этого. Без этого Bluetooth недоступен — Wi-Fi и USB всё ещё работают.</string>
+    <string name="bluetooth_permission_ungated">Meshtastic подключается к твоему радио через Bluetooth, USB или сеть, и сейчас ничего разрешать не нужно.</string>
     <string name="bluetooth_scan_location_services_disabled">Службы определения местоположения отключены. Включите их, чтобы искать ближайшие устройства.</string>
     <string name="bluetooth_scan_missing_permission">Сканирование Bluetooth требует разрешения. Дайте разрешение на поиск устройств поблизости (или местоположения).</string>
     <string name="bluetooth_scan_start_failed">Невозможно запустить сканирование Bluetooth. Попробуй снова или включи/выключи Bluetooth, если проблема не исчезнет.</string>
@@ -279,6 +284,7 @@
     <string name="channel_url">URL канала</string>
     <string name="channel_utilization">ChUtil</string>
     <string name="channels">Каналы</string>
+    <string name="chart_series_summary">%1$s: последние %2$s, минимальные %3$s, максимальные %4$s</string>
     <string name="chemical_oxygen_demand">ХПК</string>
     <!-- CHIRPY -->
     <string name="chirpy">Щебетун</string>
@@ -297,6 +303,7 @@
     <string name="chirpy_hop">Chirpy Hop</string>
     <string name="chirpy_hop_back_to_update">Вернуться к обновлению</string>
     <string name="chirpy_hop_best">HI %1$s</string>
+    <string name="chirpy_hop_controls_any_input">Нажми или кликни, чтобы прыгнуть, проведи вниз, чтобы пригнуться</string>
     <string name="chirpy_hop_game_over">ИГРА ОКОНЧЕНА</string>
     <string name="chirpy_hop_play">Воспроизвести Chirpy Hop</string>
     <string name="chirpy_hop_play_again">Играть снова</string>
@@ -358,6 +365,7 @@
     <string name="config_device_ledHeartbeatEnabled_summary">Управляет мигающим светодиодом на устройстве. Для большинства устройств это будет управлять одним из до 4 светодиодов, зарядное устройство и GPS светодиоды не управляются.</string>
     <string name="config_device_tripleClickAsAdHocPing_summary">Отправлять позицию на основной канал по тройному нажатию кнопки.</string>
     <string name="config_device_tzdef_summary">Часовой пояс дат на экране и журнале устройства.</string>
+    <string name="config_device_use_device_tz">Использовать часовой пояс этого устройства</string>
     <string name="config_lora_coding_rate_fraction">4/%1$d</string>
     <string name="config_lora_coding_rate_override">Переопределение скорости кодирования</string>
     <string name="config_lora_coding_rate_override_max_summary">В этом пресете уже используется максимальная скорость кодирования.</string>
@@ -397,8 +405,12 @@
     <string name="connection_failure_unknown">Соединение не удалось.</string>
     <string name="connection_failure_unreachable">Не удалось подключиться. Убедись, что радиоприемник включен и с ним можно связаться.</string>
     <string name="connection_phase_connecting">Подключение к радиостанции</string>
+    <string name="connection_phase_handshake_channels">Загрузка каналов</string>
     <string name="connection_phase_handshake_config">Загрузка конфигурации радио</string>
+    <string name="connection_phase_handshake_module_config">Загрузка конфигурации модулей</string>
     <string name="connection_phase_handshake_nodes">Загрузка списка узлов</string>
+    <string name="connection_phase_handshake_nodes_of">Загрузка списка нод (%1$d из %2$d)</string>
+    <string name="connection_phase_handshake_nodes_received">Загрузка списка нод (%1$d)</string>
     <plurals name="connection_retry_in">
         <item quantity="one">Повторная попытка через %1$d секунду (каждые %2$d секунды)</item>
         <item quantity="few">Повторная попытка через %1$d секунды (каждые %2$d секунды)</item>
@@ -407,6 +419,7 @@
     </plurals>
     <string name="connection_retry_now">Повторная попытка (%1$d)</string>
     <string name="connection_status">Текущие подключения:</string>
+    <string name="connection_stopped_retrying_select">Попытки прекратились. Выбери «Подключиться», чтобы попробовать ещё раз.</string>
     <string name="connections">Соединения</string>
     <string name="contact_draft_prefix">Черновик: %1$s</string>
     <string name="contact_muted_snackbar">Заглушен %1$s</string>
@@ -436,6 +449,7 @@
     <string name="debug">Debug</string>
     <string name="debug_active_filters">Активные фильтры</string>
     <string name="debug_clear">Очистить журнал</string>
+    <string name="debug_clear_logs_confirm">Это навсегда удаляет сохранённые журналы пакетов всех твоих радиоустройств. Графики нод, трекинг и трассировки строятся на основе этих журналов.</string>
     <string name="debug_decoded_payload">Декодированная нагрузка:</string>
     <string name="debug_default_search">Ищу в журнале…</string>
     <string name="debug_export_failed">Не удалось записать журнал: %1$s</string>
@@ -445,9 +459,16 @@
     <string name="debug_filter_clear">Очистить все фильтры</string>
     <string name="debug_filter_preset_title">Готовые фильтры</string>
     <string name="debug_filters">Фильтры</string>
+    <string name="debug_log_connected">Подключена %1$s</string>
+    <string name="debug_log_replay">Повторяет по радио</string>
     <string name="debug_log_settings">Настройки журнала</string>
     <string name="debug_logcat_empty">Нет журналов приложения</string>
     <string name="debug_logcat_refresh">Обновить</string>
+    <string name="debug_logcat_status_empty">Для этого процесса не были зафиксированы журналы приложения. Возможно, оно перезапустилось или его журналы ротировались.</string>
+    <string name="debug_logcat_status_failed">Сбор логов не удался (код выхода %1$d).</string>
+    <string name="debug_logcat_status_incomplete">Сбор логов завершился до того, как весь вывод был полностью прочитан. Ниже приведённые записи могут быть усечёнными.</string>
+    <string name="debug_logcat_status_timed_out">Сбор логов остановлен до того, как logcat завершился. Ниже приведённые записи могут быть неполными.</string>
+    <string name="debug_logcat_status_unstartable">Невозможно запустить сбор логов на этом устройстве.</string>
     <string name="debug_logs_export">Выгрузить логи</string>
     <string name="debug_logs_export_warning">Этот файл может содержать текст твоих сообщений, точные координаты и сведения о нодах. Просмотри его перед публикацией.</string>
     <string name="debug_logs_exported">Журналы экспортированы</string>
@@ -488,10 +509,15 @@
     <string name="desc_node_filter_clear">очистить фильтр нод</string>
     <string name="description">Описание</string>
     <!-- DESKTOP -->
+    <string name="desktop_board_always_on_top">Всегда поверх</string>
     <string name="desktop_board_opacity">%1$d%</string>
+    <string name="desktop_menu_open_map">Открыть карту в новом окне</string>
+    <string name="desktop_menu_pin_board">Закрепить панель</string>
+    <string name="desktop_menu_window">Окно</string>
     <string name="desktop_notification_title">Meshtastic</string>
     <string name="desktop_tray_quit">Выход</string>
     <string name="desktop_tray_show">Показать Meshtastic</string>
+    <string name="desktop_tray_status_battery">Батарея %1$d</string>
     <string name="desktop_tray_status_unread"> %1$d непрочитанное</string>
     <string name="desktop_tray_tooltip">Meshtastic Desktop</string>
     <string name="desktop_update_available_message">Meshtastic Desktop %1$s готов к загрузке.</string>
@@ -528,6 +554,7 @@
     <string name="device_model_rest_left_side">Левая сторона</string>
     <string name="device_model_rest_right_side">Правая сторона</string>
     <string name="device_model_rest_upright">Вертикально</string>
+    <string name="device_model_user_button">Кнопка пользователя</string>
     <string name="device_model_view">Просмотр 3D-модели</string>
     <string name="device_model_view_in_space">Просмотреть в твоём пространстве</string>
     <string name="device_sleeping">Устройство спит</string>
@@ -555,6 +582,7 @@
     <string name="discovery_dwell_time_description">Время послушки каждого пресета</string>
     <string name="discovery_empty_history">Пока сессий обнаружения нет</string>
     <string name="discovery_empty_history_hint">Начни сканирование с Local Mesh Discovery, чтобы увидеть его результаты здесь.</string>
+    <string name="discovery_export_failed">Не удалось экспортировать отчет</string>
     <string name="discovery_export_report">Экспортировать отчет</string>
     <string name="discovery_history">История обнаружения</string>
     <string name="discovery_interrupted_scan_restored">Восстановлено радиоустройство до домашней конфигурации (%1$s) после прерванного обнаружения</string>
