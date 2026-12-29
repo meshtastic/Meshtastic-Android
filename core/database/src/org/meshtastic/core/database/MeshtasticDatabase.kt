@@ -69,6 +69,7 @@ import org.meshtastic.core.database.entity.SignalSampleEntity
 import org.meshtastic.core.database.entity.SignalSurveySessionEntity
 import org.meshtastic.core.database.entity.TracerouteNodePositionEntity
 import org.meshtastic.core.model.DatabaseSource
+import kotlin.uuid.Uuid
 
 @Database(
     entities =
@@ -186,6 +187,15 @@ abstract class MeshtasticDatabase : RoomDatabase() {
      * unique within one database.
      */
     val source: DatabaseSource = DatabaseSource()
+
+    /**
+     * Identity of the backing storage incarnation this pool reads and writes. Pools opened over the same stored
+     * database share one identity across legitimate reopens while their manager holds it; a recreated storage after
+     * deletion, retirement, corrupt move-aside, or restore gets a fresh identity, and an in-memory database with no
+     * backing storage gets a fresh identity. This is storage identity, never a per-handle [source] token or a row
+     * value.
+     */
+    var storageIdentity: String = Uuid.random().toString()
 
     abstract fun nodeInfoDao(): NodeInfoDao
 

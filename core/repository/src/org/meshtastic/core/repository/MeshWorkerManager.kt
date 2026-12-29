@@ -18,6 +18,11 @@ package org.meshtastic.core.repository
 
 /** Interface for managing background workers for mesh-related tasks. */
 interface MeshWorkerManager {
-    /** Enqueues a worker to send a specific packet. */
-    fun enqueueSendMessage(persistedId: PersistedPacketId)
+    /**
+     * Enqueues new work to send [persistedId] bound to its row's owning storage token [ownerToken]. New work must carry
+     * that token: the enqueue refuses a null or empty token without scheduling, and the sender fails closed on a blank
+     * token rather than falling back to an unbound claim. A null token exists only on a legacy job restored from work
+     * input persisted before storage tokens existed; that job is passed directly to the sender and never enqueued here.
+     */
+    fun enqueueSendMessage(persistedId: PersistedPacketId, ownerToken: String? = null)
 }

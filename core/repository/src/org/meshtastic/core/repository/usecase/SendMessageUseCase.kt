@@ -136,16 +136,16 @@ class SendMessageUseCaseImpl(
 
         try {
             // Write to the DB to immediately reflect the queued state on the UI
-            val persistedId =
-                packetRepository.savePacket(
+            val saved =
+                packetRepository.saveQueuedPacket(
                     myNodeNum = ourNode?.num ?: 0,
                     contactKey = contactKey,
                     packet = packet,
                     receivedTime = nowMillis,
                 )
 
-            // Enqueue for durable transmission via the platform-specific queue
-            messageQueue.enqueue(persistedId)
+            // Enqueue for durable transmission bound to the storage that accepted the row
+            messageQueue.enqueue(saved.id, saved.ownerToken)
             // Reported here rather than at transmission: the queue worker can run long after the RUM
             // session ended, and re-runs the send on retry.
             analytics.trackAction(
@@ -209,13 +209,13 @@ class SendMessageUseCaseImpl(
         val packetId = Random.nextInt(1, Int.MAX_VALUE)
         // Side effects run only once the repository has found the row, so a missing message touches nothing.
         val requeued =
-            packetRepository.resendMessage(uuid, packetId, source) {
+            packetRepository.resendMessage(uuid, packetId, source) { origin ->
                 sendDirectMessageSideEffects(
                     parsedKey.channelOrNull,
                     parsedKey.addressString,
                     nodeRepository.ourNodeInfo.value,
                 )
-                messageQueue.enqueue(it)
+                messageQueue.enqueue(origin.id, origin.ownerToken)
             }
         return if (requeued == null) SendMessageOutcome.Refused else SendMessageOutcome.Queued(packetId)
     }

@@ -30,6 +30,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class DatabaseManagerReadTest : DatabaseManagerTestFixture() {
@@ -70,6 +71,24 @@ class DatabaseManagerReadTest : DatabaseManagerTestFixture() {
         assertEquals(0 to 0, manager.debugWriterCounts())
         assertFalse(manager.debugWriterGateArmed())
     }
+
+    @Test
+    fun `reopened in-memory pool for the same name never aliases the closed pool storage identity`() =
+        runTest(testDispatcher) {
+            manager.switchActiveDatabase("addrA")
+            val first = manager.currentDb.value
+            manager.switchActiveDatabase("addrB")
+            manager.closeCachedForTest(buildDbName("addrA"))
+            manager.switchActiveDatabase("addrA")
+            val reopened = manager.currentDb.value
+
+            assertTrue(reopened !== first)
+            assertNotEquals(
+                first.storageIdentity,
+                reopened.storageIdentity,
+                "separate in-memory pools have no shared backing storage",
+            )
+        }
 
     @Test
     fun closeWaitsForBoundedReadBeforeClosingItsCapturedPool() = runTest(testDispatcher) {

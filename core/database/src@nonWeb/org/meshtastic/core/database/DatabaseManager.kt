@@ -83,6 +83,7 @@ import org.meshtastic.core.di.CoroutineDispatchers
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration
 import kotlin.time.TimeSource
+import kotlin.uuid.Uuid
 import org.meshtastic.core.common.database.DatabaseManager as SharedDatabaseManager
 
 internal const val MAX_CONSECUTIVE_FLOW_POOL_RECOVERIES = 3
@@ -751,6 +752,7 @@ open class DatabaseManager(private val datastore: DatabaseDataStore, private val
         for (file in sidecars + dbFile) {
             if (fileSystem.exists(file)) fileSystem.atomicMove(file, DatabaseBackup.sibling(file, suffix))
         }
+        forgetStorageIdentity(dbName)
     }
 
     private fun checkOpen() {
@@ -786,10 +788,32 @@ open class DatabaseManager(private val datastore: DatabaseDataStore, private val
     }
 
     /**
-     * Builds a new [MeshtasticDatabase] for [dbName]. Tests override this to control file placement (temp directory
-     * instead of the platform data dir). Production delegates to the platform-specific [getDatabaseBuilder].
+     * Builds a new [MeshtasticDatabase] for [dbName]. The default builds the platform file-backed pool and stamps
+     * [MeshtasticDatabase.storageIdentity] with the identity of the backing storage incarnation. Tests override this to
+     * control file placement (temp directory instead of the platform data dir); an override that still builds a
+     * file-backed pool must stamp [backingStorageIdentity], while an in-memory override leaves the fresh per-pool
+     * identity so distinct pools never alias each other's storage.
      */
-    protected open fun buildDatabase(dbName: String): MeshtasticDatabase = getDatabaseBuilder(dbName).build()
+    protected open fun buildDatabase(dbName: String): MeshtasticDatabase =
+        getDatabaseBuilder(dbName).build().also { it.storageIdentity = backingStorageIdentity(dbName) }
+
+    /**
+     * Identity of [dbName]'s backing storage within this manager lifetime. It is stable across legitimate pool reopens
+     * over the same stored database (including wedge recovery) and changes when the stored database is deleted,
+     * retired, moved aside as corrupt, or replaced by a staged restore, so work bound to an evicted database can never
+     * claim a colliding row of the recreated one. A new process mints a fresh identity; queued rows are rebound to it
+     * when the reconnect enumeration runs. In-memory overrides have no backing storage and keep their fresh identity.
+     */
+    protected open fun backingStorageIdentity(dbName: String): String = synchronized(storageIdentitiesLock) {
+        storageIdentities.getOrPut(dbName) { "${databaseFileFor(dbName)}#${Uuid.random()}" }
+    }
+
+    private val storageIdentitiesLock = SynchronizedObject()
+    private val storageIdentities = mutableMapOf<String, String>()
+
+    private fun forgetStorageIdentity(dbName: String) {
+        synchronized(storageIdentitiesLock) { storageIdentities.remove(dbName) }
+    }
 
     /** Guarded by [builtDbNamesLock]. Every database name this manager has built a pool for. */
     private val builtDbNames = mutableSetOf<String>()
@@ -809,7 +833,9 @@ open class DatabaseManager(private val datastore: DatabaseDataStore, private val
 
     /** Swaps a staged restore into place for [dbName]. Tests override it: in-memory databases have no files. */
     protected open fun applyPendingRestore(dbName: String) {
-        applyStagedRestore(dbName, getDatabaseFile(dbName), getFileSystem())
+        if (applyStagedRestore(dbName, getDatabaseFile(dbName), getFileSystem())) {
+            forgetStorageIdentity(dbName)
+        }
     }
 
     /**
@@ -2294,15 +2320,18 @@ open class DatabaseManager(private val datastore: DatabaseDataStore, private val
     protected open fun deleteDatabaseFiles(dbName: String) = deleteDatabase(dbName)
 
     /**
-     * A marker left beside deleted files would move the next fresh database on this name aside, and a staged restore
-     * would replace what that database has collected by the next start. The restore stays while its database does:
-     * platforms do not report a file they could not delete.
+     * Removes a database's files and invalidates state describing that backing storage only after the main database
+     * file is gone. Platforms do not all report a failed delete (JVM `File.delete()` returns false without throwing),
+     * so the cross-platform existence check after deletion is the removal proof. A marker or staged restore left beside
+     * a retained database would move or replace it on the next start, and dropping its storage identity would orphan
+     * pending recovery obligations bound to that storage; each therefore stays while the database does.
      */
     private fun deleteDatabaseFilesAndMark(dbName: String) {
         deleteDatabaseFiles(dbName)
-        forgetCorruption(dbName)
         val dbFile = databaseFileFor(dbName)
         if (!getFileSystem().exists(dbFile)) {
+            forgetCorruption(dbName)
+            forgetStorageIdentity(dbName)
             getFileSystem().delete(DatabaseBackup.stagedPath(dbFile), mustExist = false)
         }
     }

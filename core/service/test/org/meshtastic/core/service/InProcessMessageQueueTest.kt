@@ -16,8 +16,12 @@
  */
 package org.meshtastic.core.service
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -29,11 +33,15 @@ import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.repository.PersistedPacketId
+import org.meshtastic.core.repository.PersistedQueuedPacket
+import org.meshtastic.core.repository.QueuedClaim
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.testing.packet.FakePacketRepository
 import org.meshtastic.core.testing.radio.FakeRadioController
 import org.meshtastic.sdk.ConnectionState
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -45,7 +53,7 @@ class InProcessMessageQueueTest {
         val repository = FakePacketRepository()
         val radio = connectedRadio()
         val packet = queuedPacket()
-        val id = repository.savePacket(42, CONTACT, packet, receivedTime = 1L)
+        val saved = repository.saveQueued(packet)
         val sendStarted = CompletableDeferred<Unit>()
         val releaseSend = CompletableDeferred<Unit>()
         radio.onSendMessage = {
@@ -54,13 +62,13 @@ class InProcessMessageQueueTest {
         }
         val queue = queue(repository, radio, dispatcher)
 
-        queue.enqueue(id)
+        queue.enqueue(saved.id, saved.ownerToken)
         runCurrent()
         assertTrue(sendStarted.isCompleted)
 
-        queue.enqueue(id)
+        queue.enqueue(saved.id, saved.ownerToken)
         runCurrent()
-        assertEquals(listOf(id, id), repository.claimQueuedPacketCalls)
+        assertEquals(listOf(saved.id, saved.id), repository.claimQueuedPacketCalls)
 
         releaseSend.complete(Unit)
         advanceUntilIdle()
@@ -70,18 +78,94 @@ class InProcessMessageQueueTest {
     }
 
     @Test
-    fun `send failure rolls back only the exact claimed row`() = runTest {
+    fun `a definite refusal rolls back only the exact claimed row`() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val repository = FakePacketRepository()
-        val radio = connectedRadio().apply { throwOnSend = true }
-        val id = repository.savePacket(42, CONTACT, queuedPacket(), receivedTime = 1L)
+        val radio = connectedRadio().apply { rejectOnSend = true }
+        val saved = repository.saveQueued(queuedPacket(), receivedTime = 1L)
+        val other = repository.saveQueued(queuedPacket().copy(id = 8), receivedTime = 2L)
 
-        queue(repository, radio, dispatcher).enqueue(id)
+        queue(repository, radio, dispatcher).enqueue(saved.id, saved.ownerToken)
         advanceUntilIdle()
 
         assertEquals(emptyList(), radio.sentPackets)
-        assertEquals(listOf(id), repository.rollbackEnroutePacketCalls)
-        assertEquals(MessageStatus.QUEUED, repository.getPacketByPersistedId(id)?.status)
+        val attempts = InProcessMessageQueue.MAX_DEFINITIVE_REFUSAL_ATTEMPTS
+        assertEquals(List(attempts) { saved.id }, repository.rollbackEnroutePacketCalls)
+        assertEquals(
+            List<DatabaseSource?>(attempts) { repository.currentMessageSource.first() },
+            repository.rollbackEnroutePacketSources,
+        )
+        assertEquals(MessageStatus.QUEUED, repository.getPacketByPersistedId(saved.id)?.status)
+        assertEquals(MessageStatus.QUEUED, repository.getPacketByPersistedId(other.id)?.status)
+    }
+
+    @Test
+    fun `a restored definite refusal retries within its bound and sends once`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val repository = FakePacketRepository()
+        var attempts = 0
+        val radio =
+            connectedRadio().apply {
+                onSendMessage = {
+                    attempts++
+                    if (attempts == 1) throw RadioRequestRejectedException("Data packet")
+                }
+            }
+        val packet = queuedPacket()
+        val saved = repository.saveQueued(packet, receivedTime = 1L)
+
+        queue(repository, radio, dispatcher).enqueue(saved.id, saved.ownerToken)
+        advanceUntilIdle()
+
+        assertEquals(2, attempts)
+        assertEquals(listOf(packet), radio.sentPackets)
+        assertEquals(listOf(saved.id), repository.rollbackEnroutePacketCalls)
+        assertEquals(listOf(saved.id, saved.id), repository.claimQueuedPacketCalls)
+    }
+
+    @Test
+    fun `a permanent pre-submit rejection fails the row without rollback or retry`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val repository = FakePacketRepository()
+        val radio =
+            connectedRadio().apply {
+                onSendMessage = {
+                    throw RadioRequestRejectedException("Message too long", permanent = true)
+                }
+            }
+        val saved = repository.saveQueued(queuedPacket(), receivedTime = 1L)
+
+        queue(repository, radio, dispatcher).enqueue(saved.id, saved.ownerToken)
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), radio.sentPackets)
+        assertEquals(emptyList(), repository.rollbackEnroutePacketCalls)
+        assertEquals(listOf(saved.id), repository.claimQueuedPacketCalls)
+        assertEquals(MessageStatus.ERROR, repository.getPacketByPersistedId(saved.id)?.status)
+    }
+
+    @Test
+    fun `a confirmed refusal still settles source bound when cancellation races`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val repository = FakePacketRepository()
+        val source = DatabaseSource()
+        repository.publishMessageSource(source)
+        val radio =
+            connectedRadio().apply {
+                onSendMessage = {
+                    currentCoroutineContext()[Job]?.cancel()
+                    throw RadioRequestRejectedException("Data packet")
+                }
+            }
+        val saved = repository.saveQueued(queuedPacket(), receivedTime = 1L)
+
+        queue(repository, radio, dispatcher).enqueue(saved.id, saved.ownerToken)
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), radio.sentPackets)
+        assertEquals(listOf(saved.id), repository.rollbackEnroutePacketCalls)
+        assertEquals(listOf<DatabaseSource?>(source), repository.rollbackEnroutePacketSources)
+        assertEquals(MessageStatus.QUEUED, repository.getPacketByPersistedId(saved.id)?.status)
     }
 
     @Test
@@ -91,11 +175,229 @@ class InProcessMessageQueueTest {
         val radio = connectedRadio()
         val id = PersistedPacketId(myNodeNum = 42, uuid = 99L)
 
-        queue(repository, radio, dispatcher).enqueue(id)
+        queue(repository, radio, dispatcher).enqueue(id, "missing-owner")
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), radio.sentPackets)
+        assertEquals(listOf(id), repository.claimQueuedPacketCalls)
+        assertEquals(emptyList(), repository.rollbackEnroutePacketCalls)
+    }
+
+    @Test
+    fun `a restored pending registration is registered and sent on re-attempt`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val repository = FakePacketRepository()
+        val radio = connectedRadio()
+        val packet = queuedPacket()
+        val id = PersistedPacketId(myNodeNum = 42, uuid = 99L)
+        val ownerToken = repository.saveQueued(queuedPacket().copy(id = 6), receivedTime = 2L).ownerToken
+        repository.seedPacket(id, CONTACT, packet)
+
+        queue(repository, radio, dispatcher).enqueue(id, ownerToken)
+        advanceUntilIdle()
+
+        assertEquals(listOf(packet), radio.sentPackets)
+        assertEquals(listOf(id, id), repository.claimQueuedPacketCalls)
+        assertEquals(emptyList(), repository.rollbackEnroutePacketCalls)
+    }
+
+    @Test
+    fun `a foreign row is unavailable and neither sends nor rolls back`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val repository = FakePacketRepository()
+        val claimedSource = DatabaseSource()
+        repository.publishMessageSource(claimedSource)
+        val saved = repository.saveQueued(queuedPacket(), receivedTime = 1L)
+        repository.publishMessageSource(DatabaseSource())
+        val radio = connectedRadio()
+
+        queue(repository, radio, dispatcher).enqueue(saved.id, saved.ownerToken)
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), radio.sentPackets)
+        assertEquals(listOf(saved.id), repository.claimQueuedPacketCalls)
+        assertEquals(emptyList(), repository.rollbackEnroutePacketCalls)
+        assertEquals(MessageStatus.QUEUED, repository.getPacketByPersistedId(saved.id)?.status)
+    }
+
+    @Test
+    fun `enqueue without an owning storage binding fails closed`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val repository = FakePacketRepository()
+        val radio = connectedRadio()
+        val saved = repository.saveQueued(queuedPacket(), receivedTime = 1L)
+        val queue = queue(repository, radio, dispatcher)
+
+        queue.enqueue(saved.id, null)
+        queue.enqueue(saved.id, "")
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), radio.sentPackets)
+        assertEquals(emptyList(), repository.claimQueuedPacketCalls)
+        assertEquals(MessageStatus.QUEUED, repository.getPacketByPersistedId(saved.id)?.status)
+    }
+
+    @Test
+    fun `a mismatched owner token never claims a current row`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val repository = FakePacketRepository()
+        val radio = connectedRadio()
+        val saved = repository.saveQueued(queuedPacket(), receivedTime = 1L)
+
+        queue(repository, radio, dispatcher).enqueue(saved.id, "another-storage")
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), radio.sentPackets)
+        assertEquals(listOf(saved.id), repository.claimQueuedPacketCalls)
+        assertEquals(emptyList(), repository.rollbackEnroutePacketCalls)
+        assertEquals(MessageStatus.QUEUED, repository.getPacketByPersistedId(saved.id)?.status)
+    }
+
+    @Test
+    fun `claim ordering matches the repository across pending foreign missing and handled outcomes`() = runTest {
+        val repository = FakePacketRepository()
+        val missing = PersistedPacketId(myNodeNum = 42, uuid = 999L)
+        assertIs<QueuedClaim.Unavailable>(repository.claimQueuedPacket(missing, "some-owner"))
+
+        val saved = repository.saveQueued(queuedPacket(), receivedTime = 1L)
+        assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(saved.id, saved.ownerToken))
+        assertIs<QueuedClaim.AlreadyHandled>(repository.claimQueuedPacket(saved.id, saved.ownerToken))
+
+        val pendingId = PersistedPacketId(myNodeNum = 42, uuid = 77L)
+        repository.seedPacket(pendingId, CONTACT, queuedPacket().copy(id = 8), receivedTime = 2L)
+        assertIs<QueuedClaim.PendingRegistration>(repository.claimQueuedPacket(pendingId, saved.ownerToken))
+        assertTrue(pendingId in repository.getQueuedPackets().map { it.id })
+        assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(pendingId, saved.ownerToken))
+
+        val sourceA = DatabaseSource()
+        repository.publishMessageSource(sourceA)
+        val rowA = repository.saveQueued(queuedPacket().copy(id = 9), receivedTime = 3L)
+        repository.publishMessageSource(DatabaseSource())
+        assertIs<QueuedClaim.Unavailable>(repository.claimQueuedPacket(rowA.id, rowA.ownerToken))
+        assertIs<QueuedClaim.Unavailable>(repository.claimQueuedPacket(rowA.id))
+
+        repository.publishMessageSource(sourceA)
+        val claim = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(rowA.id, rowA.ownerToken))
+        repository.publishMessageSource(DatabaseSource())
+        assertTrue(repository.rollbackEnroutePacket(claim, refusedBeforeSend = true).not())
+        repository.publishMessageSource(sourceA)
+        assertIs<QueuedClaim.Unavailable>(repository.claimQueuedPacket(rowA.id, "wrong-owner"))
+        assertEquals(MessageStatus.ENROUTE, repository.getPacketByPersistedId(rowA.id)?.status)
+        assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(rowA.id, rowA.ownerToken))
+    }
+
+    @Test
+    fun `an ambiguous send failure leaves the row enroute and a retry does not duplicate it`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val repository = FakePacketRepository()
+        val radio = connectedRadio().apply { throwOnSend = true }
+        val saved = repository.saveQueued(queuedPacket(), receivedTime = 1L)
+        val queue = queue(repository, radio, dispatcher)
+
+        queue.enqueue(saved.id, saved.ownerToken)
         advanceUntilIdle()
 
         assertEquals(emptyList(), radio.sentPackets)
         assertEquals(emptyList(), repository.rollbackEnroutePacketCalls)
+        assertEquals(MessageStatus.ENROUTE, repository.getPacketByPersistedId(saved.id)?.status)
+
+        radio.throwOnSend = false
+        queue.enqueue(saved.id, saved.ownerToken)
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), radio.sentPackets)
+        assertEquals(emptyList(), repository.rollbackEnroutePacketCalls)
+        assertEquals(listOf(saved.id, saved.id), repository.claimQueuedPacketCalls)
+        assertEquals(MessageStatus.ENROUTE, repository.getPacketByPersistedId(saved.id)?.status)
+    }
+
+    @Test
+    fun `a definite refusal after a source switch records recovery for the owning storage only`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val repository = FakePacketRepository()
+        val claimedSource = DatabaseSource()
+        repository.publishMessageSource(claimedSource)
+        val saved = repository.saveQueued(queuedPacket(), receivedTime = 1L)
+        val replacement = DatabaseSource()
+        val radio = connectedRadio()
+        radio.onSendMessage = {
+            repository.publishMessageSource(replacement)
+            throw RadioRequestRejectedException("Data packet")
+        }
+
+        queue(repository, radio, dispatcher).enqueue(saved.id, saved.ownerToken)
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), radio.sentPackets)
+        assertEquals(listOf(saved.id), repository.rollbackEnroutePacketCalls)
+        assertEquals(listOf<DatabaseSource?>(claimedSource), repository.rollbackEnroutePacketSources)
+        assertEquals(MessageStatus.ENROUTE, repository.getPacketByPersistedId(saved.id)?.status)
+
+        repository.publishMessageSource(claimedSource)
+        assertEquals(listOf(saved.id), repository.getQueuedPackets().map { it.id })
+        assertEquals(MessageStatus.QUEUED, repository.getPacketByPersistedId(saved.id)?.status)
+        assertEquals(emptyList(), radio.sentPackets)
+    }
+
+    @Test
+    fun `cancellation after the send starts leaves the row enroute without rolling back`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val repository = FakePacketRepository()
+        val radio = connectedRadio().apply { onSendMessage = { throw CancellationException("send cancelled") } }
+        val saved = repository.saveQueued(queuedPacket(), receivedTime = 1L)
+        val queue = queue(repository, radio, dispatcher)
+
+        queue.enqueue(saved.id, saved.ownerToken)
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), radio.sentPackets)
+        assertEquals(emptyList(), repository.rollbackEnroutePacketCalls)
+        assertEquals(MessageStatus.ENROUTE, repository.getPacketByPersistedId(saved.id)?.status)
+
+        radio.onSendMessage = {}
+        queue.enqueue(saved.id, saved.ownerToken)
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), radio.sentPackets)
+        assertEquals(emptyList(), repository.rollbackEnroutePacketCalls)
+        assertEquals(MessageStatus.ENROUTE, repository.getPacketByPersistedId(saved.id)?.status)
+    }
+
+    @Test
+    fun `cancellation while waiting for admission leaves the row enroute without rollback`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val repository = FakePacketRepository()
+        val sendStarted = CompletableDeferred<Unit>()
+        val admissionWait = CompletableDeferred<Unit>()
+        val radio =
+            connectedRadio().apply {
+                onSendMessage = {
+                    sendStarted.complete(Unit)
+                    admissionWait.await()
+                }
+            }
+        val saved = repository.saveQueued(queuedPacket(), receivedTime = 1L)
+        val queue = queue(repository, radio, dispatcher)
+
+        queue.enqueue(saved.id, saved.ownerToken)
+        runCurrent()
+        assertTrue(sendStarted.isCompleted)
+
+        admissionWait.cancel()
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), radio.sentPackets)
+        assertEquals(emptyList(), repository.rollbackEnroutePacketCalls)
+        assertEquals(MessageStatus.ENROUTE, repository.getPacketByPersistedId(saved.id)?.status)
+
+        radio.onSendMessage = {}
+        queue.enqueue(saved.id, saved.ownerToken)
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), radio.sentPackets)
+        assertEquals(emptyList(), repository.rollbackEnroutePacketCalls)
+        assertEquals(listOf(saved.id, saved.id), repository.claimQueuedPacketCalls)
+        assertEquals(MessageStatus.ENROUTE, repository.getPacketByPersistedId(saved.id)?.status)
     }
 
     @Test
@@ -104,9 +406,9 @@ class InProcessMessageQueueTest {
         val repository = FakePacketRepository()
         val radio = FakeRadioController().apply { setConnectionState(ConnectionState.Connecting(attempt = 1)) }
         val packet = queuedPacket()
-        val id = repository.savePacket(42, CONTACT, packet, receivedTime = 1L)
+        val saved = repository.saveQueued(packet, receivedTime = 1L)
 
-        queue(repository, radio, dispatcher).enqueueSendMessage(id)
+        queue(repository, radio, dispatcher).enqueueSendMessage(saved.id, saved.ownerToken)
         advanceUntilIdle()
         assertEquals(emptyList(), radio.sentPackets)
         assertEquals(emptyList(), repository.claimQueuedPacketCalls)
@@ -115,7 +417,7 @@ class InProcessMessageQueueTest {
         advanceUntilIdle()
 
         assertEquals(listOf(packet), radio.sentPackets)
-        assertEquals(listOf(id), repository.claimQueuedPacketCalls)
+        assertEquals(listOf(saved.id), repository.claimQueuedPacketCalls)
     }
 
     @Test
@@ -123,9 +425,9 @@ class InProcessMessageQueueTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val repository = FakePacketRepository()
         val radio = FakeRadioController().apply { setConnectionState(ConnectionState.Connecting(attempt = 1)) }
-        val id = PersistedPacketId(myNodeNum = 42, uuid = 99L)
+        val saved = repository.saveQueued(queuedPacket(), receivedTime = 1L)
 
-        queue(repository, radio, dispatcher).enqueueSendMessage(id)
+        queue(repository, radio, dispatcher).enqueueSendMessage(saved.id, saved.ownerToken)
         advanceUntilIdle()
         radio.setConnectionState(ConnectionState.Disconnected)
         advanceUntilIdle()
@@ -142,10 +444,15 @@ class InProcessMessageQueueTest {
         val repository = FakePacketRepository()
         val source = DatabaseSource()
         repository.publishMessageSource(source)
-        repository.seedPacket(PersistedPacketId(myNodeNum = 42, uuid = 99L), CONTACT, queuedPacket())
+        val id = PersistedPacketId(myNodeNum = 42, uuid = 99L)
+        repository.seedPacket(id, CONTACT, queuedPacket())
         val radio = connectedRadio()
 
-        queue(repository, radio, dispatcher).enqueue(PersistedPacketId(myNodeNum = 42, uuid = 99L))
+        // The reconnect requeue-all observes the queued row under its owning generation before dispatching it.
+        val queued = repository.getQueuedPackets().single()
+        assertEquals(id, queued.id)
+        assertTrue(queued.ownerToken.isNotEmpty())
+        queue(repository, radio, dispatcher).enqueue(queued.id, queued.ownerToken)
         advanceUntilIdle()
 
         assertEquals(listOf(7), radio.sentPackets.map { it.id })
@@ -153,13 +460,26 @@ class InProcessMessageQueueTest {
     }
 
     @Test
+    fun `a legacy claim carries the claiming database token`() = runTest {
+        val repository = FakePacketRepository()
+        val source = DatabaseSource()
+        repository.publishMessageSource(source)
+        val saved = repository.saveQueued(queuedPacket(), receivedTime = 1L)
+
+        val claim = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacketByPacketIdIfUnique(queuedPacket().id))
+
+        assertEquals(saved.id, claim.id)
+        assertEquals(source, claim.source)
+    }
+
+    @Test
     fun `enqueue while disconnected neither claims nor sends`() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val repository = FakePacketRepository()
         val radio = FakeRadioController().apply { setConnectionState(ConnectionState.Disconnected) }
-        val id = PersistedPacketId(myNodeNum = 42, uuid = 99L)
+        val saved = repository.saveQueued(queuedPacket(), receivedTime = 1L)
 
-        queue(repository, radio, dispatcher).enqueue(id)
+        queue(repository, radio, dispatcher).enqueue(saved.id, saved.ownerToken)
         advanceUntilIdle()
 
         assertEquals(emptyList(), radio.sentPackets)
@@ -172,6 +492,11 @@ class InProcessMessageQueueTest {
             radioController = radio,
             dispatchers = CoroutineDispatchers(main = dispatcher, io = dispatcher, default = dispatcher),
         )
+
+    private suspend fun FakePacketRepository.saveQueued(
+        packet: DataPacket = queuedPacket(),
+        receivedTime: Long = 1L,
+    ): PersistedQueuedPacket = saveQueuedPacket(42, CONTACT, packet, receivedTime)
 
     private companion object {
         const val CONTACT = "0!remote"

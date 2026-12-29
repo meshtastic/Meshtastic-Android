@@ -18,6 +18,7 @@ package org.meshtastic.core.repository
 
 import androidx.paging.PagingData
 import kotlinx.coroutines.flow.Flow
+import okio.ByteString.Companion.encodeUtf8
 import org.meshtastic.core.model.ContactSettings
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.DatabaseSource
@@ -26,9 +27,59 @@ import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.Reaction
 import org.meshtastic.proto.MeshPacket
+import kotlin.jvm.JvmInline
 
 /** Stable identity of one persisted packet row within its owning node database. */
 data class PersistedPacketId(val myNodeNum: Int, val uuid: Long)
+
+/**
+ * Stable identity of the backing database storage incarnation a queued row belongs to. Legitimate pool reopens of the
+ * same stored database share one identity, while a recreated storage after deletion or replacement gets a fresh one; a
+ * process restart mints fresh tokens and reconnect enumeration rebinds queued rows. It is not a per-handle
+ * [DatabaseSource] token, a database handle, or a row value, so work and recovery stay bound to the same storage
+ * incarnation across handle generations.
+ */
+@JvmInline
+value class DatabaseOwner(val storageIdentity: String) {
+    /**
+     * Stable opaque binding for durable work: the storage identity is hashed so work input and unique names never carry
+     * a raw database name or path, while reopens of the same backing storage still derive the same token.
+     */
+    fun opaqueToken(): String = storageIdentity.encodeUtf8().sha256().hex()
+}
+
+/** A newly persisted queued row together with the opaque owner token of its originating storage. */
+data class PersistedQueuedPacket(val id: PersistedPacketId, val ownerToken: String)
+
+/** Outcome of claiming one persisted queued row in the current database. */
+sealed interface QueuedClaim {
+    /**
+     * This caller owns the send: the row was QUEUED and has been persisted as ENROUTE. [persisted] carries the claiming
+     * handle's token for radio admission; [owner] binds rollback and recovery to its backing storage.
+     */
+    data class Claimed(val persisted: PersistedPacket, val owner: DatabaseOwner) : QueuedClaim {
+        val id: PersistedPacketId
+            get() = persisted.id
+
+        val packet: DataPacket
+            get() = persisted.packet
+
+        val source: DatabaseSource?
+            get() = persisted.source
+    }
+
+    /** The row already left QUEUED; the work is complete and must not send again. */
+    data object AlreadyHandled : QueuedClaim
+
+    /**
+     * The current database holds a QUEUED row for this identity, but no owner is registered for it yet (for example
+     * after a process restart before the reconnect requeue-all enumerates queued rows). Retry after registration.
+     */
+    data object PendingRegistration : QueuedClaim
+
+    /** The row is missing, retired, ambiguous, or owned by another database; this work cannot proceed here. */
+    data object Unavailable : QueuedClaim
+}
 
 /**
  * The uuid of a conversation's first unread row together with the token of the database whose query produced it. Row
@@ -117,8 +168,11 @@ interface PacketRepository {
         source: DatabaseSource?,
     ): Boolean
 
-    /** Returns all packets currently queued for transmission, including their stable persisted-row identities. */
-    suspend fun getQueuedPackets(): List<PersistedPacket>
+    /**
+     * Returns all packets currently queued for transmission, each with its stable persisted-row identity and the opaque
+     * owner token of the storage whose admitted handle enumerated it.
+     */
+    suspend fun getQueuedPackets(): List<PersistedQueuedPacket>
 
     /** Returns all sent packets still awaiting a routing ACK/NAK, including stable persisted-row identities. */
     suspend fun getEnroutePackets(): List<PersistedPacket>
@@ -162,6 +216,20 @@ interface PacketRepository {
     ): PersistedPacketId
 
     /**
+     * Persists a queued packet and returns the opaque owner token captured from the storage handle that received the
+     * insert, so every enqueue binds to that storage even if another database publishes before the caller enqueues the
+     * work.
+     */
+    suspend fun saveQueuedPacket(
+        myNodeNum: Int,
+        contactKey: String,
+        packet: DataPacket,
+        receivedTime: Long,
+        read: Boolean = true,
+        filtered: Boolean = false,
+    ): PersistedQueuedPacket
+
+    /**
      * Returns a reactive flow of messages for a conversation that follows the active database across device switches.
      *
      * @param contact The conversation identifier.
@@ -197,16 +265,37 @@ interface PacketRepository {
     suspend fun updateMessageStatus(id: PersistedPacketId, status: MessageStatus)
 
     /**
-     * Atomically claims a stable row for sending. A returned packet with QUEUED status is owned by this caller and has
-     * already been persisted as ENROUTE; another status means the row was already handled.
+     * Atomically claims a stable queued row for sending in the current database. [QueuedClaim.Claimed] means this
+     * caller owns the send and the row is now ENROUTE; [QueuedClaim.AlreadyHandled] means it already left QUEUED and
+     * the work is complete; [QueuedClaim.PendingRegistration] means a current QUEUED row has no registered owner yet
+     * and the caller should retry after reconnect registration; [QueuedClaim.Unavailable] means the row is missing,
+     * retired, ambiguous, or owned by another backing database. A uuid-colliding QUEUED row in another database is
+     * never consumed; pending recoveries for the current storage are applied before the claim.
      */
-    suspend fun claimQueuedPacket(id: PersistedPacketId): PersistedPacket?
+    suspend fun claimQueuedPacket(id: PersistedPacketId, expectedOwner: String? = null): QueuedClaim
 
     /** Legacy equivalent of [claimQueuedPacket], available only when the mesh packet ID identifies exactly one row. */
-    suspend fun claimQueuedPacketByPacketIdIfUnique(packetId: Int): PersistedPacket?
+    suspend fun claimQueuedPacketByPacketIdIfUnique(packetId: Int, expectedOwner: String? = null): QueuedClaim
 
-    /** Restores the exact row to QUEUED only if it is still ENROUTE, without overwriting a racing ACK/NAK status. */
-    suspend fun rollbackEnroutePacket(id: PersistedPacketId): Boolean
+    /**
+     * Restores the exact claimed row to QUEUED only if it is still ENROUTE and the claim is known to have been refused
+     * before radio admission ([refusedBeforeSend]). An ambiguous or admitted result never requeues. When the claiming
+     * storage is not current or write admission is unavailable, a definite refusal records a recovery obligation bound
+     * to that storage's stable owner, row identity, and attempted packet ID; the row is requeued when that storage next
+     * becomes current or reopens, without writing to another database. Returns true only when this call restored the
+     * row on the current database.
+     */
+    suspend fun rollbackEnroutePacket(claim: QueuedClaim.Claimed, refusedBeforeSend: Boolean): Boolean
+
+    /**
+     * Permanently fails the exact claimed row after a definite pre-submit rejection of invalid data. Only a row still
+     * ENROUTE under the claimed packet ID changes to [MessageStatus.ERROR], so a racing ACK or newer attempt wins. When
+     * the claiming storage is not current or write admission is unavailable, a recovery obligation bound to that
+     * storage's stable owner, row identity, and attempted packet ID carries the failure to when that storage next
+     * becomes current or reopens, without writing to another database. Returns true only when this call failed the row
+     * on the current database.
+     */
+    suspend fun markQueuedPacketFailed(claim: QueuedClaim.Claimed): Boolean
 
     /**
      * Updates the single persisted row matching an outgoing mesh packet and returns its stable identity. Returns null
@@ -281,17 +370,19 @@ interface PacketRepository {
 
     /**
      * Requeues message [uuid] in place: the row keeps its uuid and timestamp and takes the fresh [packetId] with a
-     * QUEUED status, then [enqueue] hands it to the send queue. If [enqueue] throws, the row is restored exactly as it
-     * was and the exception propagates. Returns the row's id, or null when it no longer exists (or the active database
-     * changed meanwhile, since uuids are only unique within one database). The requeue reads and requeues only the
-     * database whose token is [source]: a null or superseded token requeues nothing and runs no side effect, so a
-     * captured row can never resend a replacement row that reused its uuid.
+     * QUEUED status, then [enqueue] receives the row's identity together with the immutable owner token captured from
+     * the admitted storage handle that requeued it. If [enqueue] throws, the row is restored exactly as it was when
+     * that storage is current (or as soon as it next becomes current or reopens, or write admission becomes available
+     * again, without touching another database), and the exception propagates. Returns the row's id, or null when it no
+     * longer exists (or the active database changed meanwhile, since uuids are only unique within one database). The
+     * requeue reads and requeues only the database whose token is [source]: a null or superseded token requeues nothing
+     * and runs no side effect, so a captured row can never resend a replacement row that reused its uuid.
      */
     suspend fun resendMessage(
         uuid: Long,
         packetId: Int,
         source: DatabaseSource?,
-        enqueue: suspend (PersistedPacketId) -> Unit,
+        enqueue: suspend (PersistedQueuedPacket) -> Unit,
     ): PersistedPacketId?
 
     /** Deletes all messages and settings for the given contacts. */

@@ -66,6 +66,8 @@ import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.PersistedPacketId
+import org.meshtastic.core.repository.PersistedQueuedPacket
+import org.meshtastic.core.repository.QueuedClaim
 import org.meshtastic.core.testing.database.FakeDatabaseProvider
 import org.meshtastic.core.testing.paging.PagingDataTestPresenter
 import org.meshtastic.proto.Data
@@ -79,6 +81,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -205,11 +208,10 @@ abstract class CommonPacketRepositoryTest {
             )
         val id = repository.savePacket(0, "0!aaaa0001", queued, 1L)
 
-        val firstClaim = assertNotNull(repository.claimQueuedPacket(id))
-        val secondClaim = assertNotNull(repository.claimQueuedPacket(id))
+        val firstClaim = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(id))
 
         assertEquals(MessageStatus.QUEUED, firstClaim.packet.status, "first caller owns the send")
-        assertEquals(MessageStatus.ENROUTE, secondClaim.packet.status, "later caller must not send again")
+        assertIs<QueuedClaim.AlreadyHandled>(repository.claimQueuedPacket(id), "later caller must not send again")
         assertEquals(MessageStatus.ENROUTE, repository.getPacketByPersistedId(id)?.status)
     }
 
@@ -232,7 +234,7 @@ abstract class CommonPacketRepositoryTest {
                 id = 86,
                 status = MessageStatus.QUEUED,
             )
-        val id = repository.savePacket(0, "0!aaaa0001", queued, 1L)
+        val id = racingRepository.savePacket(0, "0!aaaa0001", queued, 1L)
         val start = CompletableDeferred<Unit>()
         val enteredProvider = Channel<Unit>(capacity = 2)
         val releaseProvider = CompletableDeferred<Unit>()
@@ -254,12 +256,14 @@ abstract class CommonPacketRepositoryTest {
         start.complete(Unit)
         repeat(2) { enteredProvider.receive() }
         releaseProvider.complete(Unit)
-        val claims = listOf(stableClaim, legacyClaim).awaitAll().map { assertNotNull(it) }
+        val claims = listOf(stableClaim, legacyClaim).awaitAll()
         dbProvider.beforeWithDb = {}
 
-        assertEquals(setOf(id), claims.map { it.id }.toSet())
-        assertEquals(1, claims.count { it.packet.status == MessageStatus.QUEUED }, "one caller owns the send")
-        assertEquals(1, claims.count { it.packet.status == MessageStatus.ENROUTE }, "one caller observes the claim")
+        val claimed = claims.filterIsInstance<QueuedClaim.Claimed>()
+        assertEquals(1, claimed.size, "one caller owns the send")
+        assertEquals(1, claims.count { it is QueuedClaim.AlreadyHandled }, "one caller observes the claim")
+        assertEquals(setOf(id), claimed.map { it.id }.toSet())
+        assertEquals(MessageStatus.QUEUED, claimed.single().packet.status)
         assertEquals(MessageStatus.ENROUTE, racingRepository.getPacketByPersistedId(id)?.status)
     }
 
@@ -275,9 +279,14 @@ abstract class CommonPacketRepositoryTest {
             )
         val uniqueId = repository.savePacket(0, "0!aaaa0001", unique, 1L)
 
-        val claim = assertNotNull(repository.claimQueuedPacketByPacketIdIfUnique(unique.id))
+        val claim = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacketByPacketIdIfUnique(unique.id))
 
         assertEquals(uniqueId, claim.id)
+        assertEquals(
+            dbProvider.currentDb.value.source,
+            claim.source,
+            "the legacy claim carries the claiming database token",
+        )
         assertEquals(MessageStatus.QUEUED, claim.packet.status)
         assertEquals(MessageStatus.ENROUTE, repository.getPacketByPersistedId(uniqueId)?.status)
 
@@ -291,7 +300,7 @@ abstract class CommonPacketRepositoryTest {
                 3L,
             )
 
-        assertNull(repository.claimQueuedPacketByPacketIdIfUnique(colliding.id))
+        assertIs<QueuedClaim.Unavailable>(repository.claimQueuedPacketByPacketIdIfUnique(colliding.id))
         assertEquals(MessageStatus.QUEUED, repository.getPacketByPersistedId(firstId)?.status)
         assertEquals(MessageStatus.QUEUED, repository.getPacketByPersistedId(secondId)?.status)
     }
@@ -308,13 +317,19 @@ abstract class CommonPacketRepositoryTest {
             )
         val ackedId = repository.savePacket(0, "0!aaaa0001", packet, 1L)
         val failedId = repository.savePacket(0, "0!aaaa0001", packet.copy(id = 85), 2L)
-        repository.claimQueuedPacket(ackedId)
-        repository.claimQueuedPacket(failedId)
+        val ackedClaim = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(ackedId))
+        val failedClaim = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(failedId))
 
         repository.updateMessageStatus(ackedId, MessageStatus.DELIVERED)
 
-        assertFalse(repository.rollbackEnroutePacket(ackedId), "ACK advanced the row beyond ENROUTE")
-        assertTrue(repository.rollbackEnroutePacket(failedId), "the exact failed row is still ENROUTE")
+        assertFalse(
+            repository.rollbackEnroutePacket(ackedClaim, refusedBeforeSend = true),
+            "ACK advanced the row beyond ENROUTE",
+        )
+        assertTrue(
+            repository.rollbackEnroutePacket(failedClaim, refusedBeforeSend = true),
+            "the exact failed row is still ENROUTE",
+        )
         assertEquals(MessageStatus.DELIVERED, repository.getPacketByPersistedId(ackedId)?.status)
         assertEquals(MessageStatus.QUEUED, repository.getPacketByPersistedId(failedId)?.status)
     }
@@ -1421,7 +1436,7 @@ abstract class CommonPacketRepositoryTest {
         runTest(testDispatcher) {
             val failed = textPacket(id = 1, text = "original").copy(status = MessageStatus.ERROR)
             val original = repository.savePacket(0, "0^all", failed, 1_000L)
-            val queued = mutableListOf<PersistedPacketId>()
+            val queued = mutableListOf<PersistedQueuedPacket>()
 
             val id =
                 repository.resendMessage(original.uuid, packetId = 2, source = dbProvider.currentDb.value.source) {
@@ -1429,7 +1444,7 @@ abstract class CommonPacketRepositoryTest {
                 }
 
             assertEquals(original, id)
-            assertEquals(listOf(original), queued)
+            assertEquals(listOf(original), queued.map { it.id })
             val row = assertNotNull(dbProvider.currentDb.value.packetDao().getPacketByUuid(original.uuid))
             assertEquals(1_000L, row.received_time)
             assertEquals(2, row.packetId)
@@ -1437,6 +1452,28 @@ abstract class CommonPacketRepositoryTest {
             assertEquals(MessageStatus.QUEUED, row.data.status)
             assertEquals("original", row.data.text)
         }
+
+    @Test
+    fun `resendMessage records the row's database owner before enqueueing work`() = runTest(testDispatcher) {
+        val failed = textPacket(id = 1, text = "original").copy(status = MessageStatus.ERROR)
+        val original = repository.savePacket(0, "0^all", failed, 1_000L)
+        val source = dbProvider.currentDb.value.source
+        var claimedStatus: MessageStatus? = null
+        var claimedSourceMatches = false
+
+        val requeued =
+            repository.resendMessage(original.uuid, packetId = 2, source = source) { origin ->
+                assertTrue(origin.ownerToken.isNotEmpty(), "the resend carries its owning storage token")
+                val claimed =
+                    assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(origin.id, origin.ownerToken))
+                claimedStatus = claimed.packet.status
+                claimedSourceMatches = claimed.source == source
+            }
+
+        assertEquals(original, requeued)
+        assertEquals(MessageStatus.QUEUED, claimedStatus, "the resend is claimable as soon as it is queued")
+        assertTrue(claimedSourceMatches, "the resend claim carries its row's database token")
+    }
 
     @Test
     fun `resendMessage keeps the reply link`() = runTest(testDispatcher) {

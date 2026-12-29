@@ -22,10 +22,14 @@ import org.meshtastic.core.repository.PersistedPacketId
 /** Recording [MessageQueue]: every enqueued id is kept in order, and [failure] makes [enqueue] throw instead. */
 class FakeMessageQueue : MessageQueue {
     val enqueued = mutableListOf<PersistedPacketId>()
+
+    /** The owning storage token aligned with [enqueued], in call order. */
+    val enqueuedOwners = mutableListOf<String?>()
     var failure: Throwable? = null
 
-    override suspend fun enqueue(persistedId: PersistedPacketId) {
+    override suspend fun enqueue(persistedId: PersistedPacketId, ownerToken: String?) {
         failure?.let { throw it }
         enqueued += persistedId
+        enqueuedOwners += ownerToken
     }
 }

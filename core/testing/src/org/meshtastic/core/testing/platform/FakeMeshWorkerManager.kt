@@ -22,7 +22,11 @@ import org.meshtastic.core.repository.PersistedPacketId
 class FakeMeshWorkerManager : MeshWorkerManager {
     val enqueuedSendMessages = mutableListOf<PersistedPacketId>()
 
-    override fun enqueueSendMessage(persistedId: PersistedPacketId) {
+    /** The owner binding aligned with [enqueuedSendMessages], in call order. */
+    val enqueuedSendOwners = mutableListOf<String?>()
+
+    override fun enqueueSendMessage(persistedId: PersistedPacketId, ownerToken: String?) {
         enqueuedSendMessages += persistedId
+        enqueuedSendOwners += ownerToken
     }
 }

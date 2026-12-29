@@ -42,6 +42,9 @@ import org.meshtastic.core.model.util.ConversationSlot
 import org.meshtastic.core.model.util.TimeConstants
 import org.meshtastic.proto.MeshPacket
 
+/** A claimed queued row and the other queued rows in the same storage that still carry its mesh packet ID. */
+data class ClaimedQueuedPacket(val packet: Packet, val queuedSiblings: List<Packet>)
+
 @Suppress("TooManyFunctions", "LargeClass")
 @Dao
 interface PacketDao {
@@ -285,8 +288,10 @@ interface PacketDao {
     }
 
     /**
-     * Atomically claims one stable packet row for sending. A returned QUEUED packet means this call performed the
-     * QUEUED -> ENROUTE transition and owns the send; any other returned status means another path already handled it.
+     * Atomically claims one stable packet row for sending and collects the other queued rows that still carry its mesh
+     * packet ID. A returned QUEUED packet means this call performed the QUEUED -> ENROUTE transition and owns the send;
+     * any other returned status means another path already handled it. The sibling rows are read in the same
+     * transaction so ownership cleanup never needs a database read after the status commit.
      *
      * A packet whose conversation was archived while it sat in the queue is never claimed. Its stored channel index
      * still points at the slot it was composed for, and something else occupies that slot now, so sending it would put
@@ -294,25 +299,35 @@ interface PacketDao {
      * is what makes the check hold against a reconciliation landing mid-send.
      */
     @Transaction
-    suspend fun claimQueuedPacket(myNodeNum: Int, uuid: Long): Packet? {
+    suspend fun claimQueuedPacket(myNodeNum: Int, uuid: Long): ClaimedQueuedPacket? {
         val packet =
             getPacketByPersistedId(myNodeNum, uuid)?.takeUnless { ContactKey(it.contact_key).isRetired } ?: return null
-        if (packet.data.status == MessageStatus.QUEUED) {
-            update(packet.copy(data = packet.data.copy(status = MessageStatus.ENROUTE)))
-        }
-        return packet
+        val claiming = packet.data.status == MessageStatus.QUEUED
+        if (claiming) update(packet.copy(data = packet.data.copy(status = MessageStatus.ENROUTE)))
+        val queuedSiblings =
+            if (claiming && packet.data.id != 0) {
+                findPacketsWithId(packet.data.id).filter { candidate ->
+                    val sameRow = candidate.myNodeNum == myNodeNum && candidate.uuid == uuid
+                    !sameRow &&
+                        candidate.data.status == MessageStatus.QUEUED &&
+                        !ContactKey(candidate.contact_key).isRetired
+                }
+            } else {
+                emptyList()
+            }
+        return ClaimedQueuedPacket(packet, queuedSiblings)
     }
 
     /** Legacy claim used only by pre-upgrade WorkManager jobs whose mesh packet ID still resolves to one row. */
     @Transaction
-    suspend fun claimQueuedPacketByPacketIdIfUnique(packetId: Int): Packet? {
+    suspend fun claimQueuedPacketByPacketIdIfUnique(packetId: Int): ClaimedQueuedPacket? {
         val packet =
             findPacketsWithId(packetId).singleOrNull()?.takeUnless { ContactKey(it.contact_key).isRetired }
                 ?: return null
         if (packet.data.status == MessageStatus.QUEUED) {
             update(packet.copy(data = packet.data.copy(status = MessageStatus.ENROUTE)))
         }
-        return packet
+        return ClaimedQueuedPacket(packet, emptyList())
     }
 
     /** Rolls back a failed send only while the exact claimed row is still ENROUTE, preserving any racing ACK update. */
@@ -322,6 +337,39 @@ interface PacketDao {
         val canRollback = packet?.data?.status == MessageStatus.ENROUTE
         if (canRollback) update(packet.copy(data = packet.data.copy(status = MessageStatus.QUEUED)))
         return canRollback
+    }
+
+    /**
+     * Rolls back a failed send only while the exact claimed row is still ENROUTE under [packetId], so a newer resend or
+     * a racing ACK is never overwritten by an older attempt's settlement.
+     */
+    @Transaction
+    suspend fun rollbackEnroutePacket(myNodeNum: Int, uuid: Long, packetId: Int): Boolean {
+        val packet = getPacketByPersistedId(myNodeNum, uuid)
+        val canRollback = packet?.data?.status == MessageStatus.ENROUTE && packet.packetId == packetId
+        if (canRollback) update(packet.copy(data = packet.data.copy(status = MessageStatus.QUEUED)))
+        return canRollback
+    }
+
+    /** Fails a permanent pre-submit rejection only while the exact claimed row is still ENROUTE. */
+    @Transaction
+    suspend fun failEnroutePacket(myNodeNum: Int, uuid: Long): Boolean {
+        val packet = getPacketByPersistedId(myNodeNum, uuid)
+        val canFail = packet?.data?.status == MessageStatus.ENROUTE
+        if (canFail) update(packet.copy(data = packet.data.copy(status = MessageStatus.ERROR)))
+        return canFail
+    }
+
+    /**
+     * Fails a permanent pre-submit rejection only while the exact claimed row is still ENROUTE under [packetId], so a
+     * newer resend or a racing ACK is never overwritten by an older attempt's settlement.
+     */
+    @Transaction
+    suspend fun failEnroutePacket(myNodeNum: Int, uuid: Long, packetId: Int): Boolean {
+        val packet = getPacketByPersistedId(myNodeNum, uuid)
+        val canFail = packet?.data?.status == MessageStatus.ENROUTE && packet.packetId == packetId
+        if (canFail) update(packet.copy(data = packet.data.copy(status = MessageStatus.ERROR)))
+        return canFail
     }
 
     /**
@@ -465,6 +513,40 @@ interface PacketDao {
                 sfpp_hash = null,
             ),
         )
+    }
+
+    /**
+     * Restores a failed resend's row to its exact pre-requeue fields only while the row still carries
+     * [attemptedPacketId] in the QUEUED state the resend wrote, so a newer claim, resend, or settlement is never
+     * overwritten.
+     */
+    @Transaction
+    suspend fun restoreFailedResend(
+        myNodeNum: Int,
+        uuid: Long,
+        attemptedPacketId: Int,
+        priorPacketId: Int,
+        priorDataId: Int,
+        priorStatus: MessageStatus?,
+        priorRoutingError: Int,
+        priorSfppHash: ByteString?,
+    ): Boolean {
+        val packet = getPacketByPersistedId(myNodeNum, uuid) ?: return false
+        val matches =
+            packet.packetId == attemptedPacketId &&
+                packet.data.id == attemptedPacketId &&
+                packet.data.status == MessageStatus.QUEUED
+        if (matches) {
+            update(
+                packet.copy(
+                    packetId = priorPacketId,
+                    data = packet.data.copy(id = priorDataId, status = priorStatus),
+                    routingError = priorRoutingError,
+                    sfpp_hash = priorSfppHash,
+                ),
+            )
+        }
+        return matches
     }
 
     @Query(

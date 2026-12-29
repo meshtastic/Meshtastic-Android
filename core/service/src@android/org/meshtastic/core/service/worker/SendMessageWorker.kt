@@ -27,6 +27,7 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.binding
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.PersistedPacketId
+import org.meshtastic.core.repository.QueuedClaim
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.service.QueuedPacketClaims
 import org.meshtastic.core.service.SendQueuedMessage
@@ -45,17 +46,21 @@ class SendMessageWorker(
     @AssistedFactory
     interface Factory : MetroWorkerFactory.WorkerInstanceFactory<SendMessageWorker>
 
-    // A failed or cancelled send rolls its claim back (NonCancellable in the repository); cancellation is rethrown.
+    // A definite pre-send refusal rolls its claim back non-cancellably; an ambiguous result leaves it ENROUTE.
     private val sender =
         SendQueuedMessage(
             object : QueuedPacketClaims {
-                override suspend fun claimQueuedPacket(id: PersistedPacketId) = packetRepository.claimQueuedPacket(id)
+                override suspend fun claimQueuedPacket(id: PersistedPacketId, expectedOwner: String?) =
+                    packetRepository.claimQueuedPacket(id, expectedOwner)
 
-                override suspend fun claimQueuedPacketByPacketIdIfUnique(packetId: Int) =
-                    packetRepository.claimQueuedPacketByPacketIdIfUnique(packetId)
+                override suspend fun claimQueuedPacketByPacketIdIfUnique(packetId: Int, expectedOwner: String?) =
+                    packetRepository.claimQueuedPacketByPacketIdIfUnique(packetId, expectedOwner)
 
-                override suspend fun rollbackEnroutePacket(id: PersistedPacketId) =
-                    packetRepository.rollbackEnroutePacket(id)
+                override suspend fun rollbackEnroutePacket(claim: QueuedClaim.Claimed, refusedBeforeSend: Boolean) =
+                    packetRepository.rollbackEnroutePacket(claim, refusedBeforeSend)
+
+                override suspend fun markQueuedPacketFailed(claim: QueuedClaim.Claimed) =
+                    packetRepository.markQueuedPacketFailed(claim)
             },
             radioController,
         )
@@ -63,15 +68,22 @@ class SendMessageWorker(
     override suspend fun doWork(): Result {
         @Suppress("DEPRECATION")
         val legacyPacketId = inputData.getInt(KEY_PACKET_ID, 0)
+        // A job persisted before owning storage tokens has no KEY_OWNER_TOKEN and keeps its legacy fallback; every
+        // newly scheduled job carries a non-empty token, so a blank token fails closed in SendQueuedMessage instead of
+        // falling back to an unbounded claim.
         return when (
             sender.run(
                 persistedUuid = inputData.getLong(KEY_PACKET_UUID, 0L),
                 myNodeNum = inputData.getInt(KEY_MY_NODE_NUM, 0),
                 legacyPacketId = legacyPacketId,
+                ownerToken = inputData.getString(KEY_OWNER_TOKEN),
             )
         ) {
             WorkOutcome.Success -> Result.success()
-            WorkOutcome.Failure -> Result.failure()
+
+            // A terminal refusal or missing/foreign row ends the chain so a fresh enqueue is not blocked behind it.
+            WorkOutcome.Failure -> Result.success()
+
             WorkOutcome.Retry -> Result.retry()
         }
     }
@@ -79,6 +91,7 @@ class SendMessageWorker(
     companion object {
         const val KEY_PACKET_UUID = "packet_uuid"
         const val KEY_MY_NODE_NUM = "my_node_num"
+        const val KEY_OWNER_TOKEN = "owner_token"
 
         /** Input key retained only so WorkManager jobs persisted by older app versions can finish after an upgrade. */
         @Deprecated("New work must use KEY_PACKET_UUID and KEY_MY_NODE_NUM")

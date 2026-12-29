@@ -184,7 +184,14 @@ class FakeRadioController :
     /** Test hook invoked after a standalone general-config write. */
     var onStandaloneConfig: suspend (Config) -> Unit = {}
 
+    /** When true, [sendMessage] fails with a generic error: an ambiguous send result. */
     var throwOnSend: Boolean = false
+
+    /** When true, [sendMessage] is refused before dispatch through [RadioRequestRejectedException]. */
+    var rejectOnSend: Boolean = false
+
+    /** Runs inside every [sendSharedContact] before it records or fails, so a test can suspend or switch databases. */
+    var onSendSharedContact: suspend (nodeNum: Int) -> Unit = {}
 
     /** Deterministic suspension/fault hook invoked before a packet is recorded as sent. */
     var onSendMessage: suspend (DataPacket) -> Unit = {}
@@ -398,7 +405,9 @@ class FakeRadioController :
             onStandaloneModuleConfig = {}
             onStandaloneConfig = {}
             throwOnSend = false
+            rejectOnSend = false
             onSendMessage = {}
+            onSendSharedContact = {}
             throwOnSetLocalConfig = false
             rejectLocalChannelWritesRemaining = 0
             requestNeighborInfoFailure = null
@@ -440,6 +449,7 @@ class FakeRadioController :
     override suspend fun sendMessage(packet: DataPacket, admittedSource: DatabaseSource?) {
         onSendMessage(packet)
         if (throwOnSend) error("Fake send failure")
+        if (rejectOnSend) throw RadioRequestRejectedException("Data packet")
         sentPackets.add(packet)
         sentAdmittedSourceLog.update { it + admittedSource }
     }
@@ -454,6 +464,7 @@ class FakeRadioController :
     }
 
     override suspend fun sendSharedContact(nodeNum: Int): Boolean {
+        onSendSharedContact(nodeNum)
         sendSharedContactFailure?.let { throw it }
         sentSharedContacts.add(nodeNum)
         return true

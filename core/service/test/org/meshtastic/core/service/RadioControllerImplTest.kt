@@ -3325,7 +3325,7 @@ class RadioControllerImplTest {
         user =
         User.Builder()
             .also { wb ->
-                wb.id = "!abcd1234"
+                wb.id = "!dest5678"
                 wb.long_name = "Test"
                 wb.short_name = "T"
             }

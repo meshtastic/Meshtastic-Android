@@ -454,6 +454,7 @@ class PacketHandlerImplTest {
         fixture.databases.switchToNewDatabase()
 
         assertFailsWith<RadioRequestRejectedException> { fixture.handler.sendData(packet, admitted) }
+        runCurrent()
 
         assertEquals(MessageStatus.ERROR, packet.status)
         assertTrue(fixture.sentTextIds().isEmpty())
@@ -494,6 +495,7 @@ class PacketHandlerImplTest {
             )
 
         val failure = assertFailsWith<RadioRequestRejectedException> { fixture.handler.sendData(packet) }
+        runCurrent()
 
         assertTrue(failure.permanent)
         assertTrue(failure.message.orEmpty().contains("Message too long"))
@@ -508,6 +510,7 @@ class PacketHandlerImplTest {
         val packet = DataPacket(to = NodeAddress.ID_BROADCAST, bytes = "x".encodeUtf8(), dataType = 0)
 
         val failure = assertFailsWith<RadioRequestRejectedException> { fixture.handler.sendData(packet) }
+        runCurrent()
 
         assertTrue(failure.permanent)
         assertEquals(MessageStatus.ERROR, packet.status)
@@ -526,6 +529,7 @@ class PacketHandlerImplTest {
             )
 
         val failure = assertFailsWith<RadioRequestRejectedException> { fixture.handler.sendData(packet) }
+        runCurrent()
 
         assertTrue(failure.permanent)
         assertEquals(

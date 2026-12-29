@@ -18,54 +18,98 @@ package org.meshtastic.core.service
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import org.meshtastic.core.model.MessageStatus
-import org.meshtastic.core.repository.PersistedPacket
 import org.meshtastic.core.repository.PersistedPacketId
+import org.meshtastic.core.repository.QueuedClaim
 import org.meshtastic.core.repository.RadioController
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.sdk.ConnectionState
 
 /** The queue claims [SendQueuedMessage] needs from the packet store. */
 interface QueuedPacketClaims {
-    suspend fun claimQueuedPacket(id: PersistedPacketId): PersistedPacket?
+    suspend fun claimQueuedPacket(id: PersistedPacketId, expectedOwner: String? = null): QueuedClaim
 
-    /** Legacy lookup by mesh packet id; null unless the id identifies exactly one row. */
-    suspend fun claimQueuedPacketByPacketIdIfUnique(packetId: Int): PersistedPacket?
+    /** Legacy lookup by mesh packet id, available only while exactly one row carries that id. */
+    suspend fun claimQueuedPacketByPacketIdIfUnique(packetId: Int, expectedOwner: String? = null): QueuedClaim
 
-    suspend fun rollbackEnroutePacket(id: PersistedPacketId): Boolean
+    suspend fun rollbackEnroutePacket(claim: QueuedClaim.Claimed, refusedBeforeSend: Boolean): Boolean
+
+    suspend fun markQueuedPacketFailed(claim: QueuedClaim.Claimed): Boolean
 }
 
 /** Sends one persisted queued message once the radio is connected, as run by the send-message background job. */
 class SendQueuedMessage(private val claims: QueuedPacketClaims, private val radioController: RadioController) {
 
     /** A [persistedUuid] of 0 or less means a legacy job that carries only [legacyPacketId]. */
-    @Suppress("TooGenericExceptionCaught", "SwallowedException", "ReturnCount", "SuspendFunSwallowedCancellation")
-    suspend fun run(persistedUuid: Long, myNodeNum: Int, legacyPacketId: Int): WorkOutcome {
+    @Suppress("ReturnCount")
+    suspend fun run(
+        persistedUuid: Long,
+        myNodeNum: Int,
+        legacyPacketId: Int,
+        ownerToken: String? = null,
+    ): WorkOutcome {
         val persistedId = persistedUuid.takeIf { it > 0L }?.let { PersistedPacketId(myNodeNum = myNodeNum, uuid = it) }
         val legacyId = if (persistedId == null) legacyPacketId else 0
         if (persistedId == null && legacyId == 0) return WorkOutcome.Failure
+        // New work always carries its owning storage token. A null token is reserved for a legacy WorkManager job
+        // persisted before tokens existed; an empty token is new work that lost its binding and must fail closed
+        // instead of falling back to an unbounded claim.
+        if (ownerToken != null && ownerToken.isEmpty()) return WorkOutcome.Failure
 
         if (radioController.connectionState.value != ConnectionState.Connected) {
             return WorkOutcome.Retry
         }
 
-        // A committed QUEUED to ENROUTE claim must reach the send's rollback, so cancellation cannot interrupt it.
-        val claimed = withContext(NonCancellable) { claim(persistedId, legacyId) } ?: return WorkOutcome.Failure
-        if (claimed.packet.status != MessageStatus.QUEUED) return WorkOutcome.Success
+        val claim = withContext(NonCancellable) { claim(persistedId, legacyId, ownerToken) }
+        // A committed claim reaches send()'s own cancellation rollback; every other outcome has nothing to restore.
+        if (claim !is QueuedClaim.Claimed) currentCoroutineContext().ensureActive()
+        return when (claim) {
+            QueuedClaim.PendingRegistration -> WorkOutcome.Retry
+            QueuedClaim.AlreadyHandled -> WorkOutcome.Success
+            QueuedClaim.Unavailable -> WorkOutcome.Failure
+            is QueuedClaim.Claimed -> send(claim)
+        }
+    }
 
+    @Suppress("TooGenericExceptionCaught", "SwallowedException", "SuspendFunSwallowedCancellation")
+    private suspend fun send(claim: QueuedClaim.Claimed): WorkOutcome {
+        var sendStarted = false
         return try {
-            radioController.sendMessage(claimed.packet, claimed.source)
+            currentCoroutineContext().ensureActive()
+            sendStarted = true
+            radioController.sendMessage(claim.packet, claim.source)
             WorkOutcome.Success
-        } catch (e: Exception) {
-            claims.rollbackEnroutePacket(claimed.id)
-            if (e is CancellationException) throw e
+        } catch (e: RadioRequestRejectedException) {
+            // A definite refusal is settled source-bounded through the claim, even if cancellation is also pending.
+            if (e.permanent) {
+                withContext(NonCancellable) { claims.markQueuedPacketFailed(claim) }
+                currentCoroutineContext().ensureActive()
+                WorkOutcome.Failure
+            } else {
+                withContext(NonCancellable) { claims.rollbackEnroutePacket(claim, refusedBeforeSend = true) }
+                currentCoroutineContext().ensureActive()
+                WorkOutcome.Retry
+            }
+        } catch (e: CancellationException) {
+            // Cancellation before the radio call starts is a confirmed non-admission and restores the claim
+            // non-cancellably. Once the call has started, including any awaitAdmission wait, the outcome is ambiguous:
+            // leave the row ENROUTE for ACK/timeout reconciliation rather than blindly retrying a send that may have
+            // been admitted. Cancellation always propagates.
+            if (!sendStarted) {
+                withContext(NonCancellable) { claims.rollbackEnroutePacket(claim, refusedBeforeSend = true) }
+            }
+            throw e
+        } catch (_: Exception) {
             WorkOutcome.Retry
         }
     }
 
-    private suspend fun claim(id: PersistedPacketId?, legacyPacketId: Int): PersistedPacket? = if (id != null) {
-        claims.claimQueuedPacket(id)
-    } else {
-        claims.claimQueuedPacketByPacketIdIfUnique(legacyPacketId)
-    }
+    private suspend fun claim(id: PersistedPacketId?, legacyPacketId: Int, ownerToken: String?): QueuedClaim =
+        if (id != null) {
+            claims.claimQueuedPacket(id, ownerToken)
+        } else {
+            claims.claimQueuedPacketByPacketIdIfUnique(legacyPacketId, ownerToken)
+        }
 }

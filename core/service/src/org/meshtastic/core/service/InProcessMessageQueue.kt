@@ -19,16 +19,21 @@ package org.meshtastic.core.service
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.repository.MeshWorkerManager
 import org.meshtastic.core.repository.MessageQueue
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.PersistedPacketId
+import org.meshtastic.core.repository.QueuedClaim
 import org.meshtastic.core.repository.RadioController
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.sdk.ConnectionState
 
 /**
@@ -47,31 +52,101 @@ class InProcessMessageQueue(
     MeshWorkerManager {
     private val scope = CoroutineScope(SupervisorJob() + dispatchers.io)
 
-    override suspend fun enqueue(persistedId: PersistedPacketId) = enqueueSendMessage(persistedId)
-
-    override fun enqueueSendMessage(persistedId: PersistedPacketId) {
-        scope.launch { send(persistedId) }
+    companion object {
+        /** Total attempts for one enqueue when a definite pre-send refusal restores the row to QUEUED. */
+        internal const val MAX_DEFINITIVE_REFUSAL_ATTEMPTS = 3
     }
 
-    // A failed or cancelled send rolls its claim back (NonCancellable in the repository); cancellation is rethrown.
-    @Suppress("SuspendFunSwallowedCancellation")
-    private suspend fun send(persistedId: PersistedPacketId) {
+    override suspend fun enqueue(persistedId: PersistedPacketId, ownerToken: String?) =
+        enqueueSendMessage(persistedId, ownerToken)
+
+    override fun enqueueSendMessage(persistedId: PersistedPacketId, ownerToken: String?) {
+        // Every in-process send is new work: without its owning storage binding it fails closed instead of falling
+        // back to an unbounded claim that could consume a colliding row in another database.
+        if (ownerToken == null || ownerToken.isEmpty()) {
+            Logger.w { "Refusing to enqueue queued packet ${persistedId.uuid} without an owning storage binding" }
+            return
+        }
+        scope.launch { send(persistedId, ownerToken) }
+    }
+
+    private enum class SendAttempt {
+        Done,
+        RefusedRestored,
+    }
+
+    // A definite pre-send refusal restores its claim non-cancellably and retries within a fixed bound so a restored
+    // row is not dropped without another config event; an ambiguous send result leaves it ENROUTE and never resends.
+    private suspend fun send(persistedId: PersistedPacketId, ownerToken: String) {
         if (persistedId.uuid <= 0L) return
+        var attempts = 1
+        while (attempts < MAX_DEFINITIVE_REFUSAL_ATTEMPTS) {
+            when (attemptSend(persistedId, ownerToken)) {
+                SendAttempt.Done -> return
+                SendAttempt.RefusedRestored -> attempts += 1
+            }
+        }
+        attemptSend(persistedId, ownerToken)
+    }
+
+    @Suppress("TooGenericExceptionCaught", "SwallowedException", "SuspendFunSwallowedCancellation")
+    private suspend fun attemptSend(persistedId: PersistedPacketId, ownerToken: String): SendAttempt {
+        val claim = awaitClaim(persistedId, ownerToken) ?: return SendAttempt.Done
+        var sendStarted = false
+        return try {
+            currentCoroutineContext().ensureActive()
+            sendStarted = true
+            radioController.sendMessage(claim.packet, claim.source)
+            SendAttempt.Done
+        } catch (e: RadioRequestRejectedException) {
+            // A definite refusal is settled source-bounded through the claim, even if cancellation is also pending.
+            if (e.permanent) {
+                withContext(NonCancellable) { packetRepository.markQueuedPacketFailed(claim) }
+                currentCoroutineContext().ensureActive()
+                SendAttempt.Done
+            } else {
+                Logger.w(e) { "Send refused for packet ${claim.packet.id}, re-queuing" }
+                val restored =
+                    withContext(NonCancellable) {
+                        packetRepository.rollbackEnroutePacket(claim, refusedBeforeSend = true)
+                    }
+                currentCoroutineContext().ensureActive()
+                if (restored) SendAttempt.RefusedRestored else SendAttempt.Done
+            }
+        } catch (e: CancellationException) {
+            // Cancellation before the radio call starts is a confirmed non-admission and restores the claim. Once the
+            // call has started, including any awaitAdmission wait, the outcome is ambiguous: leave the row ENROUTE for
+            // ACK/timeout reconciliation rather than blindly retrying a send that may have been admitted.
+            if (!sendStarted) {
+                withContext(NonCancellable) {
+                    packetRepository.rollbackEnroutePacket(claim, refusedBeforeSend = true)
+                }
+            }
+            throw e
+        } catch (_: Exception) {
+            Logger.w { "Send result for packet ${claim.packet.id} is ambiguous; leaving its claim ENROUTE" }
+            SendAttempt.Done
+        }
+    }
+
+    private suspend fun awaitClaim(persistedId: PersistedPacketId, ownerToken: String): QueuedClaim.Claimed? {
         // A handshake in progress settles one way or the other; a radio that is down leaves the packet queued.
         val connected =
             radioController.connectionState.first {
                 it !is ConnectionState.Connecting && it !is ConnectionState.Configuring
             }
-        val claimed =
-            if (connected == ConnectionState.Connected) packetRepository.claimQueuedPacket(persistedId) else null
-        if (claimed?.packet?.status != MessageStatus.QUEUED) return
+        currentCoroutineContext().ensureActive()
+        return if (connected == ConnectionState.Connected) claimQueued(persistedId, ownerToken) else null
+    }
 
-        try {
-            radioController.sendMessage(claimed.packet, claimed.source)
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            Logger.w(e) { "Failed to send packet ${claimed.packet.id}, re-queuing" }
-            packetRepository.rollbackEnroutePacket(claimed.id)
-            if (e is CancellationException) throw e
+    private suspend fun claimQueued(persistedId: PersistedPacketId, ownerToken: String): QueuedClaim.Claimed? {
+        var claim = packetRepository.claimQueuedPacket(persistedId, ownerToken)
+        if (claim == QueuedClaim.PendingRegistration) {
+            // A restored row has no registered owner yet. Enumerating queued rows registers current-storage ownership,
+            // so re-attempt the claim instead of dropping the pending send until a later reconnect.
+            packetRepository.getQueuedPackets()
+            claim = packetRepository.claimQueuedPacket(persistedId, ownerToken)
         }
+        return claim as? QueuedClaim.Claimed
     }
 }

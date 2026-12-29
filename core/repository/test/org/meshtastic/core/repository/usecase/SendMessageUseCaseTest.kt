@@ -22,6 +22,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.model.ContactKey
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
@@ -236,7 +237,48 @@ class SendMessageUseCaseTest {
 
         assertIs<SendMessageOutcome.Queued>(outcome)
         assertEquals(listOf(persistedId), messageQueue.enqueued)
+        assertEquals(1, messageQueue.enqueuedOwners.size)
+        assertTrue(!messageQueue.enqueuedOwners.single().isNullOrEmpty())
         assertEquals(0, packetRepository.savedPackets.size)
+    }
+
+    @Test
+    fun `resend keeps its captured storage token while direct side effects switch databases`() = runTest {
+        setUpDirectMessage(firmwareVersion = "2.7.12")
+        val persistedId = PersistedPacketId(myNodeNum = 1, uuid = 77L)
+        packetRepository.seedPacket(persistedId, "!dest", sentPacket())
+        val sourceA = packetRepository.currentMessageSource.first()
+        val tokenA =
+            packetRepository
+                .saveQueuedPacket(
+                    1,
+                    "0${NodeAddress.ID_BROADCAST}",
+                    sentPacket().copy(status = MessageStatus.QUEUED),
+                    0L,
+                )
+                .ownerToken
+        val sourceB = DatabaseSource()
+        var tokenB: String? = null
+        radioController.onSendSharedContact = {
+            packetRepository.publishMessageSource(sourceB)
+            tokenB =
+                packetRepository
+                    .saveQueuedPacket(
+                        1,
+                        "0${NodeAddress.ID_BROADCAST}",
+                        sentPacket().copy(status = MessageStatus.QUEUED),
+                        0L,
+                    )
+                    .ownerToken
+            packetRepository.resendMessage(persistedId.uuid, packetId = 99, source = sourceB) {}
+        }
+
+        val outcome = useCase.resend(persistedId.uuid, "!dest", sourceA)
+
+        assertIs<SendMessageOutcome.Queued>(outcome)
+        assertEquals(listOf(persistedId), messageQueue.enqueued)
+        assertEquals(listOf(tokenA), messageQueue.enqueuedOwners)
+        assertTrue(tokenB != null && tokenB != tokenA)
     }
 
     @Test
@@ -279,17 +321,17 @@ class SendMessageUseCaseTest {
     }
 
     @Test
-    fun `resend propagates a repository failure`() = runTest {
-        packetRepository.seedPacket(
-            PersistedPacketId(myNodeNum = 1, uuid = 77L),
-            "0${NodeAddress.ID_BROADCAST}",
-            sentPacket(),
-        )
+    fun `resend propagates a repository failure and restores the stored row`() = runTest {
+        val persistedId = PersistedPacketId(myNodeNum = 1, uuid = 77L)
+        val row = sentPacket()
+        packetRepository.seedPacket(persistedId, "0${NodeAddress.ID_BROADCAST}", row)
         messageQueue.failure = IllegalStateException("queue refused")
 
         assertFailsWith<IllegalStateException> {
             useCase.resend(77L, "0${NodeAddress.ID_BROADCAST}", packetRepository.currentMessageSource.first())
         }
+
+        assertEquals(row, packetRepository.getPacketByPersistedId(persistedId))
     }
 
     private fun sentPacket() =

@@ -261,7 +261,7 @@ class MeshConnectionManagerImpl(
             val queuedPackets = packetRepository.getQueuedPackets()
             queuedPackets.forEach { packet ->
                 try {
-                    workerManager.enqueueSendMessage(packet.id)
+                    workerManager.enqueueSendMessage(packet.id, packet.ownerToken)
                 } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
                     Logger.e(e) { "Failed to enqueue queued packet worker" }
                 }
