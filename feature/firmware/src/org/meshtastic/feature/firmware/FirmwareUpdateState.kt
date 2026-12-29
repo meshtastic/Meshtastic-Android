@@ -134,8 +134,14 @@ sealed interface FirmwareUpdateState {
      *   or the radio was left deselected, whether by an explicit disconnect or a revoked grant — so the updated radio
      *   must be selected to reconnect. Says nothing about the firmware itself: the flash was written. A reconnect that
      *   genuinely timed out keeps this false.
+     * @property factoryResetNotApplied True when the user opted into a post-update factory reset that was never
+     *   dispatched because verification did not complete, so a later retry reports it as not applied instead of
+     *   silently dropping it.
      */
-    data class VerificationFailed(val restoreRefused: Boolean = false) : FirmwareUpdateState
+    data class VerificationFailed(
+        val restoreRefused: Boolean = false,
+        val factoryResetNotApplied: Boolean = false,
+    ) : FirmwareUpdateState
 
     /**
      * An error occurred at any stage of the update pipeline.

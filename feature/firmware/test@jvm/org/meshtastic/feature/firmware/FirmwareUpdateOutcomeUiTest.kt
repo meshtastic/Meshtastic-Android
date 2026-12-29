@@ -24,6 +24,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import org.meshtastic.core.model.FirmwareReleaseType
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.firmware_update_reconnect_needs_selection
+import org.meshtastic.core.resources.firmware_update_reset_not_applied
 import org.meshtastic.core.resources.firmware_update_stage_done
 import org.meshtastic.core.resources.firmware_update_success_reset_not_applied
 import org.meshtastic.core.resources.firmware_update_success_reset_unconfirmed
@@ -55,6 +56,20 @@ class FirmwareUpdateOutcomeUiTest {
 
         onNodeWithText(getString(Res.string.firmware_update_verification_failed)).assertIsDisplayed()
         onNodeWithText(getString(Res.string.firmware_update_reconnect_needs_selection)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a failed verification with a refused reset reports it as not applied`() = runComposeUiTest {
+        setOutcomeContent(
+            FirmwareUpdateState.VerificationFailed(
+                restoreRefused = true,
+                factoryResetNotApplied = true,
+            ),
+        )
+
+        onNodeWithText(getString(Res.string.firmware_update_reconnect_needs_selection)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.firmware_update_reset_not_applied)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.firmware_update_success_reset_not_applied)).assertDoesNotExist()
     }
 
     @Test

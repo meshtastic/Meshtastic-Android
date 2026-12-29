@@ -136,6 +136,7 @@ import org.meshtastic.core.resources.firmware_update_not_in_update_mode_title
 import org.meshtastic.core.resources.firmware_update_rak4631_bootloader_hint
 import org.meshtastic.core.resources.firmware_update_reconnect_needs_selection
 import org.meshtastic.core.resources.firmware_update_release_notes
+import org.meshtastic.core.resources.firmware_update_reset_not_applied
 import org.meshtastic.core.resources.firmware_update_restarts_note
 import org.meshtastic.core.resources.firmware_update_running
 import org.meshtastic.core.resources.firmware_update_select_file
@@ -554,6 +555,7 @@ internal fun OtherStateContent(
                 VerificationFailedState(
                     onRetry = actions.onRetryVerification,
                     restoreRefused = state.restoreRefused,
+                    factoryResetNotApplied = state.factoryResetNotApplied,
                     onIgnore = actions.onDone,
                 )
 
@@ -1614,7 +1616,12 @@ internal fun AwaitingFileSaveState(
 }
 
 @Composable
-private fun VerificationFailedState(onRetry: () -> Unit, restoreRefused: Boolean = false, onIgnore: () -> Unit) {
+private fun VerificationFailedState(
+    onRetry: () -> Unit,
+    restoreRefused: Boolean = false,
+    factoryResetNotApplied: Boolean = false,
+    onIgnore: () -> Unit,
+) {
     Icon(
         MeshtasticIcons.Warning,
         contentDescription = null,
@@ -1637,6 +1644,15 @@ private fun VerificationFailedState(onRetry: () -> Unit, restoreRefused: Boolean
         style = MaterialTheme.typography.bodyLarge,
         textAlign = TextAlign.Center,
     )
+    if (factoryResetNotApplied) {
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = stringResource(Res.string.firmware_update_reset_not_applied),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
     Spacer(Modifier.height(32.dp))
     Row(horizontalArrangement = spacedBy(16.dp)) {
         OutlinedButton(onClick = onRetry) {
