@@ -1094,6 +1094,7 @@ image_compose_replace_photo
 image_compose_rotate
 image_compose_saturation
 image_compose_save_draft
+image_compose_save_failed
 image_compose_send
 image_compose_send_failed
 image_compose_shape

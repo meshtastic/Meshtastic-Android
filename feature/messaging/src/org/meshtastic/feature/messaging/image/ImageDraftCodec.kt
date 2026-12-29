@@ -38,11 +38,39 @@ private const val LINE = 1
 private const val BOX = 2
 private const val LABEL = 3
 
+// Stored codes are spelled out, so that reordering an enum cannot change what a kept draft means.
+private val ImageShape.code: Int
+    get() =
+        when (this) {
+            ImageShape.Square -> 0
+            ImageShape.Landscape -> 1
+            ImageShape.Portrait -> 2
+        }
+
+private val Im4Look.code: Int
+    get() =
+        when (this) {
+            Im4Look.Automatic -> 0
+            Im4Look.Photo -> 1
+            Im4Look.Graphic -> 2
+            Im4Look.LineArt -> 3
+            Im4Look.BlackAndWhite -> 4
+            Im4Look.Dithered -> 5
+        }
+
+private val Im4Align.code: Int
+    get() =
+        when (this) {
+            Im4Align.Left -> 0
+            Im4Align.Center -> 1
+            Im4Align.Right -> 2
+        }
+
 /** [sketch] as the bytes of a draft, its photo reduced. */
 internal fun encodeDraft(sketch: ImageSnapshot): ByteArray {
     val buffer = Buffer()
     buffer.writeInt(MAGIC).writeByte(VERSION)
-    buffer.writeByte(sketch.shape.ordinal).writeByte(sketch.look.ordinal).writeByte(sketch.quarterTurns)
+    buffer.writeByte(sketch.shape.code).writeByte(sketch.look.code).writeByte(sketch.quarterTurns)
     buffer.writeInt(sketch.band ?: -1)
     with(sketch.transform) { buffer.writeFloats(zoom, centerX, centerY) }
     with(sketch.adjust) { buffer.writeFloats(brightness, contrast, saturation) }
@@ -58,8 +86,8 @@ internal fun encodeDraft(sketch: ImageSnapshot): ByteArray {
 internal fun decodeDraft(bytes: ByteArray): ImageSnapshot? = safeCatching {
     val buffer = Buffer().write(bytes)
     require(buffer.readInt() == MAGIC && buffer.readByte().toInt() == VERSION)
-    val shape = ImageShape.entries[buffer.readByte().toInt()]
-    val look = Im4Look.entries[buffer.readByte().toInt()]
+    val shape = buffer.readByte().toInt().let { code -> ImageShape.entries.first { it.code == code } }
+    val look = buffer.readByte().toInt().let { code -> Im4Look.entries.first { it.code == code } }
     val quarterTurns = buffer.readByte().toInt()
     require(quarterTurns in 0 until QUARTER_TURNS)
     val band = buffer.readInt().takeIf { it >= 0 }
@@ -111,7 +139,7 @@ private fun Buffer.writeItem(item: SketchItem) {
             val text = item.text.encodeToByteArray()
             writeInt(text.size).write(text)
             writeFloats(item.at.x, item.at.y, item.size, item.boxWidth, item.height)
-            writeInt(item.boxArgb).writeByte(item.align.ordinal)
+            writeInt(item.boxArgb).writeByte(item.align.code)
         }
     }
 }
@@ -137,7 +165,7 @@ private fun Buffer.readItem(): SketchItem {
             val boxWidth = readFloatValue()
             val height = readFloatValue()
             val boxArgb = readInt()
-            val align = Im4Align.entries[readByte().toInt()]
+            val align = readByte().toInt().let { code -> Im4Align.entries.first { it.code == code } }
             SketchItem.Label(text, at, size, argb, boxArgb, boxWidth, align, height)
         }
 

@@ -17,11 +17,15 @@
 
 package org.meshtastic.feature.messaging.image
 
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okio.FileSystem
 import okio.Path
+import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.common.util.safeCatching
 import kotlin.coroutines.CoroutineContext
+import kotlin.time.Duration.Companion.days
 
 /** Unsent images, in storage that is private to the app and left out of backups. */
 interface ImageDraftStore {
@@ -30,9 +34,13 @@ interface ImageDraftStore {
 
     suspend fun read(key: String): ByteArray?
 
-    suspend fun write(key: String, bytes: ByteArray)
+    /** False when [bytes] could not be kept, in which case an older draft is still there. */
+    suspend fun write(key: String, bytes: ByteArray): Boolean
 
     suspend fun delete(key: String)
+
+    /** Removes what interrupted writes left, and drafts long untouched, but never the one under [keeping]. */
+    suspend fun sweep(keeping: String)
 }
 
 /** The store of a platform that keeps no drafts. */
@@ -41,12 +49,17 @@ class NoImageDrafts : ImageDraftStore {
 
     override suspend fun read(key: String): ByteArray? = null
 
-    override suspend fun write(key: String, bytes: ByteArray) = Unit
+    override suspend fun write(key: String, bytes: ByteArray) = false
 
     override suspend fun delete(key: String) = Unit
+
+    override suspend fun sweep(keeping: String) = Unit
 }
 
 private const val MAX_DRAFT_BYTES = 16L * 1024 * 1024
+private val DRAFT_LIFETIME = 30.days
+private const val ASIDE = ".tmp"
+private const val DRAFT = ".draft"
 
 /** One file a key under [directory]. A failure to read or write loses the draft and nothing else. */
 class FileImageDrafts(
@@ -55,6 +68,9 @@ class FileImageDrafts(
     private val context: CoroutineContext,
 ) : ImageDraftStore {
     override val keeps = true
+
+    // A sweep must not take the file a write is about to move into place.
+    private val writing = Mutex()
 
     override suspend fun read(key: String): ByteArray? = withContext(context) {
         safeCatching {
@@ -66,15 +82,17 @@ class FileImageDrafts(
             .getOrNull()
     }
 
-    override suspend fun write(key: String, bytes: ByteArray) {
-        withContext(context) {
+    override suspend fun write(key: String, bytes: ByteArray): Boolean = withContext(context) {
+        writing.withLock {
             safeCatching {
                 fileSystem.createDirectories(directory)
-                // Written aside and moved into place, so that a process that dies leaves the old draft or the new one.
-                val aside = directory / "${name(key)}.tmp"
+                // Written aside and moved into place, so that a process that dies leaves the old draft or the new
+                // one.
+                val aside = directory / "${name(key)}$ASIDE"
                 fileSystem.write(aside) { write(bytes) }
                 fileSystem.atomicMove(aside, file(key))
             }
+                .isSuccess
         }
     }
 
@@ -82,7 +100,26 @@ class FileImageDrafts(
         withContext(context) { safeCatching { fileSystem.delete(file(key)) } }
     }
 
-    private fun file(key: String) = directory / "${name(key)}.draft"
+    override suspend fun sweep(keeping: String) {
+        withContext(context) {
+            writing.withLock {
+                val oldest = nowMillis - DRAFT_LIFETIME.inWholeMilliseconds
+                safeCatching { fileSystem.listOrNull(directory) }
+                    .getOrNull()
+                    .orEmpty()
+                    .forEach { path ->
+                        safeCatching {
+                            val stale =
+                                path.name.endsWith(ASIDE) ||
+                                    (fileSystem.metadata(path).lastModifiedAtMillis ?: oldest) < oldest
+                            if (stale && path != file(keeping)) fileSystem.delete(path)
+                        }
+                    }
+            }
+        }
+    }
+
+    private fun file(key: String) = directory / "${name(key)}$DRAFT"
 
     // Keys hold characters that file names cannot.
     @OptIn(ExperimentalStdlibApi::class)

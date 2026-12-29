@@ -250,6 +250,8 @@ internal data class ImageComposeUiState(
     val photoUnreadable: Boolean = false,
     val sending: Boolean = false,
     val sendFailed: Boolean = false,
+    /** "Save draft" could not keep the work, so the editor stays. */
+    val saveFailed: Boolean = false,
     val sent: Boolean = false,
     val photoGroup: PhotoGroup = PhotoGroup.Look,
     val looks: LookPreviews = LookPreviews(),

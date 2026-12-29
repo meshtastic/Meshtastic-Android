@@ -75,6 +75,8 @@ internal fun ImageComposeUiState.applied(action: ImageAction): ImageComposeUiSta
 
     ImageAction.SendErrorShown -> copy(sendFailed = false)
 
+    ImageAction.SaveErrorShown -> copy(saveFailed = false)
+
     else -> this
 }
 

@@ -187,4 +187,6 @@ internal sealed interface ImageAction {
     data object PhotoErrorShown : WhileTyping
 
     data object SendErrorShown : WhileTyping
+
+    data object SaveErrorShown : WhileTyping
 }

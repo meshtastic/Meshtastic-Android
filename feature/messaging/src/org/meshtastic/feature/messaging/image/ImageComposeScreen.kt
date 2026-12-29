@@ -73,6 +73,7 @@ import org.meshtastic.core.resources.image_compose_cleared
 import org.meshtastic.core.resources.image_compose_close
 import org.meshtastic.core.resources.image_compose_photo_unreadable
 import org.meshtastic.core.resources.image_compose_redo
+import org.meshtastic.core.resources.image_compose_save_failed
 import org.meshtastic.core.resources.image_compose_send
 import org.meshtastic.core.resources.image_compose_send_failed
 import org.meshtastic.core.resources.image_compose_tab_draw
@@ -166,6 +167,13 @@ internal fun ImageComposeContent(
         if (state.sendFailed) {
             snackbar.showSnackbar(sendFailed)
             action(ImageAction.SendErrorShown)
+        }
+    }
+    val saveFailed = stringResource(Res.string.image_compose_save_failed)
+    LaunchedEffect(state.saveFailed) {
+        if (state.saveFailed) {
+            snackbar.showSnackbar(saveFailed)
+            action(ImageAction.SaveErrorShown)
         }
     }
     LaunchedEffect(state.photoUnreadable) {

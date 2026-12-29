@@ -1151,6 +1151,7 @@
     <string name="image_compose_rotate">Rotate</string>
     <string name="image_compose_saturation">Saturation</string>
     <string name="image_compose_save_draft">Save draft</string>
+    <string name="image_compose_save_failed">The draft was not saved. Try again.</string>
     <string name="image_compose_send">Send</string>
     <string name="image_compose_send_failed">The image was not sent. Try again.</string>
     <string name="image_compose_shape">Shape</string>

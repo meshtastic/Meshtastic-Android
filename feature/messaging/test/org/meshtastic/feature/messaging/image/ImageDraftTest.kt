@@ -18,7 +18,9 @@
 package org.meshtastic.feature.messaging.image
 
 import androidx.compose.ui.geometry.Offset
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.advanceUntilIdle
 import org.meshtastic.kim4.Im4Align
 import org.meshtastic.kim4.Im4Encoder
@@ -27,25 +29,33 @@ import org.meshtastic.kim4.im4Sketch
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private const val DIRECT_KEY = "/0!abcd1234"
+private const val DIRECT_KEY = "x01/0!abcd1234"
 private const val INK = 0xFF000000.toInt()
 
 private class MemoryDrafts : ImageDraftStore {
     val files = mutableMapOf<String, ByteArray>()
+    var full = false
     override val keeps = true
 
     override suspend fun read(key: String) = files[key]
 
-    override suspend fun write(key: String, bytes: ByteArray) {
-        files[key] = bytes
+    override suspend fun write(key: String, bytes: ByteArray): Boolean {
+        if (!full) files[key] = bytes
+        return !full
     }
 
     override suspend fun delete(key: String) {
         files -= key
+    }
+
+    // Everything else counts as old, so a sweep that is not told which draft is open would lose it.
+    override suspend fun sweep(keeping: String) {
+        files.keys.retainAll(setOf(keeping))
     }
 }
 
@@ -138,5 +148,31 @@ class ImageDraftTest : ImageComposeViewModelFixture() {
 
             assertTrue(drafts.files.isEmpty())
         }
+    }
+
+    @Test
+    fun aDraftThatCannotBeWrittenKeepsTheEditorOpen() = run {
+        drafts.full = true
+        val viewModel = open()
+        viewModel.add(dot(1f))
+
+        viewModel.saveDraft(close = true)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.state.value.closed)
+        assertTrue(viewModel.state.value.saveFailed)
+    }
+
+    @Test
+    fun theDraftIsStillWrittenWhenTheEditorIsGoneBeforeTheSaveRuns() = run {
+        val viewModel = open()
+        viewModel.add(dot(1f))
+        advanceUntilIdle()
+
+        viewModel.saveDraft()
+        viewModel.viewModelScope.cancel()
+        advanceUntilIdle()
+
+        assertNotNull(drafts.files[DIRECT_KEY])
     }
 }

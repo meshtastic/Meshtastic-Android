@@ -21,11 +21,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import okio.FileSystem
 import okio.Path.Companion.toPath
+import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.days
 
+@OptIn(ExperimentalStdlibApi::class)
 class FileImageDraftsTest {
     @Test
     fun aChannelKeyNamesAFileThatIsReplacedAndDeleted() = runTest {
@@ -40,6 +46,30 @@ class FileImageDraftsTest {
 
         drafts.delete(key)
         assertNull(drafts.read(key))
+        FileSystem.SYSTEM.deleteRecursively(directory.parent!!)
+    }
+
+    @Test
+    fun aSweepTakesLeftoversAndOldDraftsButNeverTheOneBeingOpened() = runTest {
+        val directory = createTempDirectory().toString().toPath() / "drafts"
+        val drafts = FileImageDrafts(directory, FileSystem.SYSTEM, Dispatchers.Unconfined)
+        listOf("opened", "old", "recent").forEach { drafts.write(it, byteArrayOf(1)) }
+        val longAgo = System.currentTimeMillis() - 31.days.inWholeMilliseconds
+        val recently = System.currentTimeMillis() - 29.days.inWholeMilliseconds
+
+        // The files are named for their keys in hex.
+        fun age(key: String, to: Long) =
+            File(directory.toString(), key.encodeToByteArray().toHexString() + ".draft").setLastModified(to)
+        assertTrue(age("opened", longAgo) && age("old", longAgo) && age("recent", recently))
+        val leftover = directory / "cut-short.tmp"
+        FileSystem.SYSTEM.write(leftover) { writeByte(1) }
+
+        drafts.sweep(keeping = "opened")
+
+        assertNotNull(drafts.read("opened"))
+        assertNull(drafts.read("old"))
+        assertNotNull(drafts.read("recent"))
+        assertFalse(FileSystem.SYSTEM.exists(leftover))
         FileSystem.SYSTEM.deleteRecursively(directory.parent!!)
     }
 }

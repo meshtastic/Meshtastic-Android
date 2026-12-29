@@ -38,6 +38,7 @@ import org.meshtastic.core.model.ContactKey
 import org.meshtastic.core.model.ContactSettings
 import org.meshtastic.core.testing.node.FakeNodeRepository
 import org.meshtastic.core.testing.packet.FakePacketRepository
+import org.meshtastic.core.testing.prefs.FakeRadioPrefs
 import org.meshtastic.core.testing.radio.FakeRadioConfigRepository
 import org.meshtastic.core.testing.radio.FakeServiceRepository
 import org.meshtastic.core.testing.support.TestDataFactory
@@ -86,6 +87,7 @@ class ContactsSelectionToolbarTest {
                 snackbarManager = SnackbarManager(),
                 radioConfigRepository = radioConfigRepository,
                 connectionStateProvider = connectionStateProvider,
+                radioPrefs = FakeRadioPrefs(),
             )
         setContent {
             MaterialTheme {

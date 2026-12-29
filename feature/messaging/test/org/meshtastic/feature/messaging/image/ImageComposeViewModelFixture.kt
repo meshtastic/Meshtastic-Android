@@ -25,6 +25,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import org.meshtastic.core.testing.platform.FakeApplicationCoroutineScope
 import org.meshtastic.core.testing.platform.FakeFileService
 import org.meshtastic.core.testing.prefs.FakeRadioPrefs
 import org.meshtastic.kim4.Im4Encoder
@@ -62,7 +63,7 @@ abstract class ImageComposeViewModelFixture {
         Dispatchers.resetMain()
     }
 
-    internal val radioPrefs = FakeRadioPrefs()
+    internal val radioPrefs = FakeRadioPrefs().apply { setDevAddr("x01") }
 
     internal var draftStore: ImageDraftStore = NoImageDrafts()
 
@@ -78,6 +79,7 @@ abstract class ImageComposeViewModelFixture {
         encoder = encoder,
         dispatcher = dispatcher,
         radioPrefs = radioPrefs,
+        appScope = FakeApplicationCoroutineScope(dispatcher),
         draftStore = draftStore,
     )
 

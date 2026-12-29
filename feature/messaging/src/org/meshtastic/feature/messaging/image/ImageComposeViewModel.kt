@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
+import org.meshtastic.core.common.di.ApplicationCoroutineScope
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.model.ContactKey
@@ -97,14 +98,12 @@ class ImageComposeViewModel(
     private val encoder: SketchEncoder = SketchEncoder(Im4Encoder::start),
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     radioPrefs: RadioPrefs,
+    private val appScope: ApplicationCoroutineScope,
     draftStore: ImageDraftStore = NoImageDrafts(),
 ) : ViewModel() {
     private val mutableState =
         MutableStateFlow(
-            ImageComposeUiState(
-                maxBytes = imageByteBudget(contactKey, replyId != null),
-                canSaveDraft = draftStore.keeps,
-            ),
+            ImageComposeUiState(maxBytes = imageByteBudget(contactKey, replyId != null)),
         )
     internal val state: StateFlow<ImageComposeUiState> = mutableState.asStateFlow()
 
@@ -112,6 +111,8 @@ class ImageComposeViewModel(
     private var encodeJob: Job? = null
     private val drafts = ImageDraftKeeper(draftStore, radioPrefs, contactKey, dispatcher)
     private val restoring: Job = viewModelScope.launch {
+        val canSave = drafts.canKeep()
+        mutableState.update { it.copy(canSaveDraft = canSave) }
         val sketch = drafts.load() ?: return@launch
         mutableState.update { it.copy(hasDraft = true) }
         // Anything drawn while it was being read wins.
@@ -211,11 +212,15 @@ class ImageComposeViewModel(
 
     /** Keeps what is here, the open caption included, as the conversation's draft. [close] then lets the editor go. */
     internal fun saveDraft(close: Boolean = false) {
-        viewModelScope.launch {
+        // Not viewModelScope: the app going to the background can take this entry with it before the draft is written.
+        appScope.launch {
             // Until the draft has been read, an empty editor would delete it.
             restoring.join()
-            drafts.keep(state.value.applied(ImageAction.FinishTyping).sketch)
-            if (close) mutableState.update { it.copy(closed = true) }
+            val sketch = state.value.applied(ImageAction.FinishTyping).sketch
+            // A read that was cut short has shown nothing, which must not pass for an emptied editor.
+            if (restoring.isCancelled && sketch.isEmpty) return@launch
+            val kept = drafts.keep(sketch)
+            if (close) mutableState.update { if (kept) it.copy(closed = true) else it.copy(saveFailed = true) }
         }
     }
 
