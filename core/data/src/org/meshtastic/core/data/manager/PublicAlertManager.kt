@@ -108,8 +108,7 @@ class PublicAlertManager(
     private var loaded = false
     private var expiryJob: Job? = null
 
-    // True at start, because the last run may have left one showing.
-    private var requestNoticeShown = true
+    private var requestNoticeShown = false
     private var lastAudibleRequestAt = 0L
 
     private val alertsState = MutableStateFlow<List<AlertGroup>>(emptyList())
@@ -199,6 +198,8 @@ class PublicAlertManager(
     private suspend fun ensureLoaded() {
         if (loaded) return
         book = AlertBook(senders = store.loadSenders().associateBy { it.nodeNum }, alerts = store.loadAlerts())
+        // The last run may have left its notice showing for a sender still waiting.
+        requestNoticeShown = book.senders.values.any { it.decision == AlertSenderDecision.Undecided }
         loaded = true
     }
 

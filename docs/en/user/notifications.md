@@ -67,7 +67,7 @@ A real warning rated severe or extreme arrives as an emergency, which plays as a
 
 Do Not Disturb lets emergency alerts through when it allows alarms. If yours silences alarms, open **Alert senders**, tap **Emergency sound settings**, and allow the category to override Do Not Disturb. Total silence blocks them either way.
 
-An update replaces the earlier notification without a sound, unless the alert became more severe or now covers your position. The notification goes away when the alert ends or is canceled.
+An update replaces the earlier notification without a sound, unless the alert became more severe or now covers your node's last known position. The notification goes away when the alert ends or is canceled.
 
 ## Acting from a notification
 
