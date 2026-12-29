@@ -178,6 +178,27 @@ class FakeRadioControllerRestoreTest {
     }
 
     @Test
+    fun factoryResetOnRefusesAHookReplacedSessionAndRecordsAKeptOne() = runTest {
+        val controller = FakeRadioController().apply { localNodeNum = 123 }
+        val session = RadioSessionContext(generation = 1L, address = "x:DEVICE")
+        controller.setActiveSession(session)
+        controller.beforeFactoryReset = { controller.replaceSessionAtSameAddress() }
+
+        assertEquals(AdminResult.NodeUnreachable, controller.factoryResetOn(session, destNum = 123))
+        assertTrue(controller.factoryResetCalls.isEmpty(), "a hook replaced session is refused before recording")
+        assertTrue(controller.factoryResetResolvedSessions.isEmpty(), "the refused reset records no session")
+
+        controller.setActiveSession(session)
+        var hookRan = false
+        controller.beforeFactoryReset = { hookRan = true }
+
+        assertEquals(AdminResult.Success(Unit), controller.factoryResetOn(session, destNum = 123))
+        assertTrue(hookRan, "the hook runs before the dispatch record")
+        assertEquals(listOf(123), controller.factoryResetCalls)
+        assertEquals(listOf<RadioSessionContext?>(session), controller.factoryResetResolvedSessions)
+    }
+
+    @Test
     fun restoreSerializesWithDeviceSelection() = runTest {
         val controller = FakeRadioController()
         controller.setDeviceAddress("x:FIRST")

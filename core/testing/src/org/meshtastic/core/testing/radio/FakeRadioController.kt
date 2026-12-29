@@ -683,11 +683,22 @@ class FakeRadioController :
                 // CancellationException is not a MeshtasticException and still propagates to the caller.
                 AdminResult.Timeout
             }
-        return if (result == AdminResult.NodeUnreachable) AdminResult.Timeout else result
+        return when {
+            // A hook that replaced the session refused the reset before dispatch; the Timeout mapping is for an
+            // unconfirmed outcome once the dispatch has started.
+            session != activeSession.value -> AdminResult.NodeUnreachable
+
+            result == AdminResult.NodeUnreachable -> AdminResult.Timeout
+
+            else -> result
+        }
     }
 
     private suspend fun recordReset(session: RadioSessionContext?, destNum: Int): AdminResult<Unit> {
         beforeFactoryReset()
+        // The hook suspends before the dispatch, and a replacement - even at the same address - means production
+        // would refuse: return without recording instead of confirming a reset the session never receives.
+        if (session != activeSession.value) return AdminResult.NodeUnreachable
         factoryResetResolvedSessions += session
         factoryResetCalls += destNum
         factoryResetFailure?.let { throw it }
