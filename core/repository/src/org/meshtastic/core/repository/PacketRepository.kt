@@ -230,6 +230,21 @@ interface PacketRepository {
     ): PersistedQueuedPacket
 
     /**
+     * Persists a queued packet only while [source] is still the database the insert runs against, returning null
+     * instead of writing into a replacement database when the capture is superseded. The returned owner token is
+     * captured from the same admitting handle as the insert.
+     */
+    suspend fun saveQueuedPacketAdmitted(
+        myNodeNum: Int,
+        contactKey: String,
+        packet: DataPacket,
+        receivedTime: Long,
+        read: Boolean = true,
+        filtered: Boolean = false,
+        source: DatabaseSource,
+    ): PersistedQueuedPacket?
+
+    /**
      * Returns a reactive flow of messages for a conversation that follows the active database across device switches.
      *
      * @param contact The conversation identifier.
@@ -409,10 +424,20 @@ interface PacketRepository {
     /** Disables or enables message filtering for a specific contact. */
     suspend fun setContactFilteringDisabled(contactKey: String, disabled: Boolean)
 
-    /** Persists unsent composer text for [contactKey] so it survives leaving the screen, and shows in the list. */
-    suspend fun setDraft(contactKey: String, draft: String)
+    /**
+     * Persists unsent composer text for [contactKey] so it survives leaving the screen, and shows in the list. Admitted
+     * only when [source] is the token of the database the write is admitted against: a null or superseded token writes
+     * nothing, so a debounced flush captured under one database can never enter a replacement database that reuses the
+     * contact key — including when the two databases store equal text for it.
+     */
+    suspend fun setDraft(contactKey: String, draft: String, source: DatabaseSource?)
 
-    suspend fun getDraft(contactKey: String): String
+    /**
+     * Reads the stored draft of [contactKey] from the database whose token is [source]. A null or superseded token
+     * reads nothing and returns null — the caller must not publish a draft it cannot attribute to the database it
+     * captured, because the replacement's stored value would surface under the previous load's identity.
+     */
+    suspend fun getDraft(contactKey: String, source: DatabaseSource?): String?
 
     /** Pins or unpins conversations so they sort above their unpinned siblings. */
     suspend fun setPinned(contactKeys: List<String>, pinned: Boolean)

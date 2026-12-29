@@ -506,6 +506,53 @@ abstract class CommonPacketRepositoryTest {
     }
 
     @Test
+    fun `a draft write scoped to a replaced database writes nothing into the replacement`() = runTest(testDispatcher) {
+        val contact = "0^all"
+        val tokenA = repository.activeSource()
+        repository.setDraft(contact, "typed in A", tokenA)
+        assertEquals("typed in A", repository.getDraft(contact, tokenA))
+
+        dbProvider.switchToNewDatabase()
+        val tokenB = repository.activeSource()
+
+        // The flush captured under the replaced database persists nothing into the replacement, and reads
+        // scoped to it are refused as well; the replacement's own flush is what lands.
+        repository.setDraft(contact, "still typed in A", tokenA)
+        assertNull(repository.getDraft(contact, tokenA), "a superseded token reads nothing")
+        assertEquals("", repository.getDraft(contact, tokenB), "the replacement stores nothing from A's flush")
+
+        repository.setDraft(contact, "typed in B", tokenB)
+        assertEquals("typed in B", repository.getDraft(contact, tokenB))
+
+        // And the replacement database's stored draft survives a further superseded write attempt.
+        repository.setDraft(contact, "still typed in A", tokenA)
+        assertEquals("typed in B", repository.getDraft(contact, tokenB))
+    }
+
+    @Test
+    fun `a source-bound queued send refuses a replaced database and writes only its captured source`() =
+        runTest(testDispatcher) {
+            val contact = "0^all"
+            val tokenA = repository.activeSource()
+            val queuedA = textPacket(id = 1, text = "queued in A").copy(status = MessageStatus.QUEUED)
+            val savedA = repository.saveQueuedPacketAdmitted(0, contact, queuedA, 1L, source = tokenA)
+            assertNotNull(savedA)
+            assertEquals("queued in A", repository.getPacketByPersistedId(savedA.id)?.text)
+
+            dbProvider.switchToNewDatabase()
+            val tokenB = repository.activeSource()
+            val queuedForA = textPacket(id = 2, text = "late A").copy(status = MessageStatus.QUEUED)
+            assertNull(repository.saveQueuedPacketAdmitted(0, contact, queuedForA, 2L, source = tokenA))
+            assertNull(repository.getPacketByPersistedId(savedA.id), "the replacement stores nothing from A")
+            assertEquals(0, repository.getMessageCount(contact), "the replacement stores nothing from A")
+
+            val queuedB = textPacket(id = 3, text = "queued in B").copy(status = MessageStatus.QUEUED)
+            val savedB = repository.saveQueuedPacketAdmitted(0, contact, queuedB, 3L, source = tokenB)
+            assertNotNull(savedB)
+            assertEquals("queued in B", repository.getPacketByPersistedId(savedB.id)?.text)
+        }
+
+    @Test
     fun `getMessagesFromPaged follows the active database across a device switch`() = runTest(testDispatcher) {
         val contact = "0^all"
         val dbA = dbProvider.currentDb.value
@@ -1081,7 +1128,7 @@ abstract class CommonPacketRepositoryTest {
             // the emission has been consumed past the dedup stage, and the drained dispatcher plus
             // the unchanged generation count and full-history invariant prove it replaced nothing —
             // no timing window. The sibling filter test is the positive control for this detector.
-            repository.setDraft(contact, "typed")
+            repository.setDraft(contact, "typed", repository.activeSource())
             pipeline.processedSettings.first { it == 2 }
             advanceUntilIdle()
             assertEquals(

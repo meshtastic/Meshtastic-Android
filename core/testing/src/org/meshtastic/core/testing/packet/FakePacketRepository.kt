@@ -17,6 +17,7 @@
 package org.meshtastic.core.testing.packet
 
 import androidx.paging.PagingData
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -134,15 +135,42 @@ class FakePacketRepository :
     /** Every [updateSFPPStatusByHash] call, in order. */
     val sfppHashStatusUpdates = mutableListOf<SfppHashStatusUpdate>()
 
-    /** Every completed [setDraft] write as the contact key and draft, recorded after the settings update lands. */
-    val draftWrites: List<Pair<String, String>>
+    /** Every [setDraft] call with the source it carried and whether the active database admitted it. */
+    val draftWrites: List<DraftWrite>
         get() = draftWriteLog.value
 
-    private val draftWriteLog = mutableStateFlow(emptyList<Pair<String, String>>())
+    private val draftWriteLog = mutableStateFlow(emptyList<DraftWrite>())
 
     /** Every [updateLastReadMessage] call as the contact, message uuid and timestamp, in call order. */
     val lastReadUpdates: List<Triple<String, Long, Long>>
         get() = lastReadLog.value
+
+    /** One recorded [PacketRepository.setDraft] call, with the source it carried and whether it was admitted. */
+    data class DraftWrite(val contactKey: String, val draft: String, val source: DatabaseSource?, val applied: Boolean)
+
+    /**
+     * The stored drafts of each database generation this fake admitted, keyed first by the generation token the write
+     * was admitted under, so tests can hold two databases' drafts for the same contact key at once.
+     */
+    private val draftsBySource = mutableMapOf<DatabaseSource, MutableMap<String, String>>()
+
+    /**
+     * When set, every [getDraft] suspends on it before reading: a scripted window in which a test can move the active
+     * database under a load that is still in flight.
+     */
+    var holdDraftReads: CompletableDeferred<Unit>? = null
+
+    private val draftReadStartCount = mutableStateFlow(0)
+
+    /** Number of [getDraft] reads that reached the scripted hold, so a test can await a read being in flight. */
+    val startedDraftReads: Int
+        get() = draftReadStartCount.value
+
+    private val draftReadCount = mutableStateFlow(0)
+
+    /** Number of [getDraft] reads that passed the scripted hold, so a test can await a held read's completion. */
+    val completedDraftReads: Int
+        get() = draftReadCount.value
 
     /** Every [getMessagesFromPaged] request as the contact key and screen toggle, in request order. */
     val pagedMessageRequests: List<Pair<String, Boolean>>
@@ -187,6 +215,10 @@ class FakePacketRepository :
             nextUuid = 1L
             savedPackets.clear()
             savePacketFailure = null
+            holdDraftReads = null
+            draftReadStartCount.value = 0
+            draftReadCount.value = 0
+            onReadAcknowledgmentAdmitted = null
             claimQueuedPacketCalls.clear()
             rollbackEnroutePacketCalls.clear()
             rollbackEnroutePacketSources.clear()
@@ -196,6 +228,7 @@ class FakePacketRepository :
             clearedUnreadContacts.clear()
             translationWrites.clear()
             draftWriteLog.value = emptyList()
+            draftsBySource.clear()
             lastReadLog.value = emptyList()
             pagedRequestLog.value = emptyList()
             showTranslatedWrites.clear()
@@ -224,6 +257,12 @@ class FakePacketRepository :
     /** Forgets the recorded [setDraft] calls. */
     fun clearDraftWrites() {
         draftWriteLog.value = emptyList()
+    }
+
+    /** Seeds the stored draft for [contactKey] under [source] without recording a [setDraft] call. */
+    fun seedDraft(contactKey: String, draft: String, source: DatabaseSource = messageSourceState.value) {
+        draftsBySource.getOrPut(source) { mutableMapOf() }[contactKey] = draft
+        if (source == messageSourceState.value) updateSettings(contactKey) { it.copy(draft = draft) }
     }
 
     /** Seeds a row under a chosen [id], so a test can name the identity a production call must carry. */
@@ -256,9 +295,11 @@ class FakePacketRepository :
         reactions.update { it + StoredReaction(myNodeNum, reaction) }
     }
 
-    /** Seeds the settings row for a conversation. */
+    /** Seeds the settings row for a conversation, including its draft under the active source. */
     fun seedContactSettings(contactSettings: ContactSettings) {
         settings.update { it + (contactSettings.contactKey to contactSettings) }
+        draftsBySource.getOrPut(messageSourceState.value) { mutableMapOf() }[contactSettings.contactKey] =
+            contactSettings.draft
     }
 
     private fun textRows() = rows.value.filter { it.packet.dataType == TEXT_PORT }
@@ -659,15 +700,29 @@ class FakePacketRepository :
         return PersistedQueuedPacket(id, owner.opaqueToken())
     }
 
+    override suspend fun saveQueuedPacketAdmitted(
+        myNodeNum: Int,
+        contactKey: String,
+        packet: DataPacket,
+        receivedTime: Long,
+        read: Boolean,
+        filtered: Boolean,
+        source: DatabaseSource,
+    ): PersistedQueuedPacket? {
+        if (source != messageSourceState.value) return null
+        val owner = currentQueuedOwner()
+        val id = savePacket(myNodeNum, contactKey, packet, receivedTime, read, filtered)
+        return PersistedQueuedPacket(id, owner.opaqueToken())
+    }
+
     override fun getMessagesFrom(
         contact: String,
         limit: Int?,
         includeFiltered: Boolean,
         getNode: suspend (String?) -> Node,
-    ): Flow<List<Message>> = combine(rows, reactions) { _, _ ->
+    ): Flow<List<Message>> = combine(rows, reactions, messageSourceState) { _, _, source ->
         // Every mapped row names the database this emission was mapped from, decorated reply parents included, like
-        // the real repository's generations do.
-        val source = messageSourceState.value
+        // the real repository's generations do; a publication alone re-maps the rows with the new source.
         val matching =
             textRows()
                 .filter { it.contactKey == contact && (includeFiltered || !it.filtered) }
@@ -697,11 +752,7 @@ class FakePacketRepository :
     }
 
     override fun getMessagesFromPaged(contact: String, getNode: suspend (String?) -> Node): Flow<PagingData<Message>> =
-        messageSourceState.flatMapLatest { source ->
-            getMessagesFrom(contact, getNode = getNode).map { rows ->
-                PagingData.from(rows.map { it.stampedWith(source) })
-            }
-        }
+        getMessagesFrom(contact, getNode = getNode).map { rows -> PagingData.from(rows) }
 
     override fun getMessagesFromPaged(
         contactKey: String,
@@ -718,9 +769,9 @@ class FakePacketRepository :
             includeFiltered to source
         }
             .distinctUntilChanged()
-            .flatMapLatest { (includeFiltered, source) ->
+            .flatMapLatest { (includeFiltered, _) ->
                 getMessagesFrom(contactKey, includeFiltered = includeFiltered, getNode = getNode).map { rows ->
-                    PagingData.from(rows.map { it.stampedWith(source) })
+                    PagingData.from(rows)
                 }
             }
     }
@@ -1035,27 +1086,35 @@ class FakePacketRepository :
             retireReplacedFakeAttempt(origin.id, packetId, owner)
         } finally {
             if (!enqueued) {
-                if (currentQueuedOwner() == owner) {
-                    val row = rows.value.firstOrNull { it.id == original.id }
-                    if (row?.packet?.status == MessageStatus.QUEUED && row.packet.id == packetId) {
-                        updateRow(original.id) { original }
-                        retireFakeAttemptOwnership(original.id, packetId, owner)
-                        if (original.packet.status == MessageStatus.QUEUED) {
-                            recordQueuedSendOwner(original.id, original.packet.id)
-                        }
-                    } else {
-                        retireFakeAttemptOwnership(original.id, packetId, owner)
-                    }
-                } else {
-                    recordPendingRecovery(
-                        FakeQueuedRecoveryKey(original.id, owner, packetId),
-                        FakeQueuedRecoveryOutcome.RestorePrior(original),
-                    )
-                    retireFakeAttemptForPendingRestore(original.id, packetId, owner)
-                }
+                restoreFailedResendFake(original, packetId, owner)
             }
         }
         return original.id
+    }
+
+    /**
+     * Mirrors the production failed-resend restore: the attempted row is restored to its prior state only while the
+     * owning storage is still current, and otherwise leaves a pending obligation bound to that owner.
+     */
+    private fun restoreFailedResendFake(original: StoredPacket, packetId: Int, owner: DatabaseOwner) {
+        if (currentQueuedOwner() == owner) {
+            val row = rows.value.firstOrNull { it.id == original.id }
+            if (row?.packet?.status == MessageStatus.QUEUED && row.packet.id == packetId) {
+                updateRow(original.id) { original }
+                retireFakeAttemptOwnership(original.id, packetId, owner)
+                if (original.packet.status == MessageStatus.QUEUED) {
+                    recordQueuedSendOwner(original.id, original.packet.id)
+                }
+            } else {
+                retireFakeAttemptOwnership(original.id, packetId, owner)
+            }
+        } else {
+            recordPendingRecovery(
+                FakeQueuedRecoveryKey(original.id, owner, packetId),
+                FakeQueuedRecoveryOutcome.RestorePrior(original),
+            )
+            retireFakeAttemptForPendingRestore(original.id, packetId, owner)
+        }
     }
 
     override suspend fun deleteContacts(contactList: List<String>) {
@@ -1107,12 +1166,21 @@ class FakePacketRepository :
         updateSettings(contactKey) { it.copy(filteringDisabled = disabled) }
     }
 
-    override suspend fun setDraft(contactKey: String, draft: String) {
+    override suspend fun setDraft(contactKey: String, draft: String, source: DatabaseSource?) {
+        val admitted = source == messageSourceState.value
+        draftWriteLog.update { it + DraftWrite(contactKey, draft, source, admitted) }
+        if (!admitted) return
+        draftsBySource.getOrPut(source!!) { mutableMapOf() }[contactKey] = draft
         updateSettings(contactKey) { it.copy(draft = draft) }
-        draftWriteLog.update { it + (contactKey to draft) }
     }
 
-    override suspend fun getDraft(contactKey: String): String = settings.value[contactKey]?.draft.orEmpty()
+    override suspend fun getDraft(contactKey: String, source: DatabaseSource?): String? {
+        draftReadStartCount.update { it + 1 }
+        holdDraftReads?.await()
+        draftReadCount.update { it + 1 }
+        if (source != messageSourceState.value) return null
+        return draftsBySource[source]?.get(contactKey).orEmpty()
+    }
 
     override suspend fun setPinned(contactKeys: List<String>, pinned: Boolean) {
         pinWritesState.update { it + pinned }
@@ -1132,6 +1200,7 @@ class FakePacketRepository :
         rows.value = emptyList()
         reactions.value = emptyList()
         settings.value = emptyMap()
+        draftsBySource.remove(messageSourceState.value)
     }
 
     /** Every [updateFilteredBySender] call as the sender and flag, in call order. */

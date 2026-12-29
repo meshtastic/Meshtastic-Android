@@ -243,6 +243,42 @@ class SendMessageUseCaseTest {
     }
 
     @Test
+    fun `a source-bound send is admitted while its captured database is current`() = runTest {
+        setUpDirectMessage(firmwareVersion = "2.7.12")
+        val source = packetRepository.currentMessageSource.first()
+
+        assertIs<SendMessageOutcome.Queued>(useCase("Direct message", "!dest", null, source))
+
+        assertEquals(1, packetRepository.savedPackets.size)
+        assertEquals(1, messageQueue.enqueued.size)
+    }
+
+    @Test
+    fun `a source-bound send refuses a superseded source before side effects or persistence`() = runTest {
+        setUpDirectMessage(firmwareVersion = "2.7.12")
+        val sourceA = packetRepository.currentMessageSource.first()
+        packetRepository.publishMessageSource(DatabaseSource())
+
+        assertEquals(SendMessageOutcome.Refused, useCase("Direct message", "!dest", null, sourceA))
+
+        assertEquals(0, radioController.sentSharedContacts.size)
+        assertEquals(0, packetRepository.savedPackets.size)
+        assertEquals(0, messageQueue.enqueued.size)
+    }
+
+    @Test
+    fun `a source-bound send refuses when the database switches during direct side effects`() = runTest {
+        setUpDirectMessage(firmwareVersion = "2.7.12")
+        val sourceA = packetRepository.currentMessageSource.first()
+        radioController.onSendSharedContact = { packetRepository.publishMessageSource(DatabaseSource()) }
+
+        assertEquals(SendMessageOutcome.Refused, useCase("Direct message", "!dest", null, sourceA))
+
+        assertEquals(0, packetRepository.savedPackets.size)
+        assertEquals(0, messageQueue.enqueued.size)
+    }
+
+    @Test
     fun `resend keeps its captured storage token while direct side effects switch databases`() = runTest {
         setUpDirectMessage(firmwareVersion = "2.7.12")
         val persistedId = PersistedPacketId(myNodeNum = 1, uuid = 77L)
@@ -277,7 +313,7 @@ class SendMessageUseCaseTest {
 
         assertIs<SendMessageOutcome.Queued>(outcome)
         assertEquals(listOf(persistedId), messageQueue.enqueued)
-        assertEquals(listOf(tokenA), messageQueue.enqueuedOwners)
+        assertEquals(listOf<String?>(tokenA), messageQueue.enqueuedOwners)
         assertTrue(tokenB != null && tokenB != tokenA)
     }
 

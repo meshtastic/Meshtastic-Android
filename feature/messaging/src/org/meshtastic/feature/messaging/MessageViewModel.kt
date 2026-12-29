@@ -49,6 +49,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.meshtastic.core.common.util.currentLocaleCode
 import org.meshtastic.core.common.util.ioDispatcher
@@ -142,68 +144,335 @@ class MessageViewModel(
 
     private val _draftMessage = MutableStateFlow<String?>(null)
 
-    /** Persisted draft for the conversation on screen. Null until [loadDraft] has read it back. */
+    /** Persisted draft for the conversation on screen. Null until [loadDraft] has read it back or an edit arrives. */
     val draftMessage: StateFlow<String?> = _draftMessage.asStateFlow()
+
+    /**
+     * Composer field state published for [contactKey] under [source]. [generation] advances whenever field ownership
+     * changes — another database publication or conversation — so the screen can distinguish a handoff even when the
+     * text is equal or the reset frame was conflated. [reset] is true only for the immediate ownership reset published
+     * before a new generation is read: the field must clear old/prefilled text without that programmatic reset being
+     * persisted as an edit. Non-reset states carry the owned content; the screen applies them only while the field has
+     * no newer unsynced user text.
+     */
+    data class DraftRestore(
+        val contactKey: String,
+        val source: DatabaseSource?,
+        val text: String,
+        val generation: Long = 0L,
+        val reset: Boolean = false,
+    )
+
+    /**
+     * The composer ownership a screen observed at edit/action time: conversation, database token and reset generation.
+     */
+    data class DraftOwner(val contactKey: String, val source: DatabaseSource, val generation: Long)
+
+    private val _draftRestore = MutableStateFlow<DraftRestore?>(null)
+    val draftRestore: StateFlow<DraftRestore?> = _draftRestore.asStateFlow()
 
     private val sendErrorEvents = errorEventFlow()
 
     private var pendingDraftPersistence: Job? = null
 
+    private val draftPersistenceMutex = Mutex()
+
     private var draftContactKey: String? = null
 
+    /** The database token the composer's content is loaded or edited under — never re-resolved later. */
+    private var draftSource: DatabaseSource? = null
+
+    /** Advances whenever field ownership moves to another conversation or database generation. */
+    private var draftGeneration = 0L
+
+    /** Invalidates in-flight draft loads and saves when a newer edit, clear, or ownership handoff lands. */
+    private var draftEditEpoch = 0L
+
     /**
-     * Reads the stored draft for [contactKey] once per conversation.
+     * Unsaved composer text per database token and conversation, held only in memory. Entries belong to the exact
+     * source object that accepted the edit, so switching to another database never reads them, returning to the same
+     * source restores them, and a source-less SavedState entry can never resurrect across a swap. The two most recent
+     * sources are retained; an older source's pending entries are dropped to keep retention bounded.
+     */
+    private val pendingDraftOverlays = mutableMapOf<DatabaseSource, MutableMap<String, String>>()
+    private val pendingOverlaySourceOrder = mutableListOf<DatabaseSource>()
+
+    /**
+     * Per-source, per-contact revision of user draft edits. Initial ownership adoption and source handoffs do not
+     * advance it; user edits and clears do, so an accepted send settles only the exact draft it reserved and leaves a
+     * newer edit — including an edit back to the same text — untouched.
+     */
+    private val pendingDraftRevisions = mutableMapOf<DatabaseSource, MutableMap<String, Long>>()
+    private var nextDraftRevision = 0L
+
+    /** The one composer send reservation currently in flight, keyed by actual owner, contact and draft revision. */
+    private var pendingSend: PendingSend? = null
+    private var nextPendingSendId = 0L
+
+    private data class PendingSend(
+        val id: Long,
+        val owner: DraftOwner,
+        val contactKey: String,
+        val revision: Long,
+        val draftRevision: Long,
+    )
+
+    /**
+     * Reads the stored draft for [contactKey] once per conversation and database generation. A load that already ran
+     * for the same conversation under the same published token returns without reading again, so returning to a
+     * conversation inside one database never disturbs the composer or its unsent draft.
      *
-     * [SavedStateHandle] wins over the database when it holds something, because it can carry keystrokes newer than the
-     * last debounced write — the database copy is what makes the draft visible to the conversation list and survive the
-     * screen being popped.
+     * A pending overlay recorded by this view model under the same source wins over the database because it can carry
+     * keystrokes newer than the debounced write. Source-less [SavedStateHandle] overlays are only kept in sync for
+     * compatibility; a fresh view model never trusts them, because it cannot prove which database instance they were
+     * typed under, and a database handoff removes them so they cannot carry into the replacement.
      */
     fun loadDraft(contactKey: String) {
-        if (draftContactKey == contactKey) return
-        draftContactKey = contactKey
-        _draftMessage.value = null
         // The coroutine itself stays on the view-model dispatcher and only the database read hops to IO, so the
         // publish below is ordered against everything else the view model does rather than racing it.
         safeLaunch(tag = "loadDraft") {
-            val restored = savedStateHandle.get<String>(draftKey(contactKey))
+            val source = packetRepository.currentMessageSource.first()
+            startDraftLoad(contactKey, source)
+        }
+    }
+
+    /** The composer ownership currently installed, or null before any conversation has been loaded. */
+    fun currentDraftOwner(): DraftOwner? {
+        val contactKey = draftContactKey
+        val source = draftSource
+        if (contactKey == null || source == null) return null
+        return DraftOwner(contactKey, source, draftGeneration)
+    }
+
+    private fun pendingSendMatches(expectedOwner: DraftOwner, contactKey: String, revision: Long): Boolean {
+        val pending = pendingSend ?: return false
+        return pending.owner == expectedOwner && pending.contactKey == contactKey && pending.revision == revision
+    }
+
+    private fun sendAllowed(
+        expectedOwner: DraftOwner,
+        contactKey: String,
+        replyId: Int?,
+        replySource: DatabaseSource?,
+        revision: Long,
+    ): Boolean = expectedOwner.contactKey == contactKey &&
+        (replyId == null || replySource == expectedOwner.source) &&
+        !pendingSendMatches(expectedOwner, contactKey, revision)
+
+    private fun ownerAdmitted(owner: DraftOwner?, current: DraftOwner): Boolean =
+        if (owner == null) current.generation == 0L else owner == current
+
+    private fun draftRevisionFor(source: DatabaseSource, contactKey: String): Long =
+        pendingDraftRevisions[source]?.get(contactKey) ?: 0L
+
+    private fun advanceDraftRevision(source: DatabaseSource, contactKey: String) {
+        pendingDraftRevisions.getOrPut(source) { mutableMapOf() }[contactKey] = ++nextDraftRevision
+    }
+
+    /**
+     * Installs [contactKey] as the field's owner under [source], resetting ownership immediately when the owner changed
+     * and then reading its draft unless a newer edit or ownership change disarms the read. Same-owner calls preserve
+     * the unsent draft: the field state is already current for the screen to seed from.
+     */
+    private fun startDraftLoad(contactKey: String, source: DatabaseSource) {
+        if (draftContactKey == contactKey && draftSource == source) return
+        val previousContact = draftContactKey
+        val previousSource = draftSource
+        val handoff = previousContact != null
+        val sourceChanged = previousSource != null && previousSource != source
+
+        pendingDraftPersistence?.cancel()
+        pendingDraftPersistence = null
+        draftEditEpoch += 1
+        val loadEpoch = draftEditEpoch
+
+        if (handoff) {
+            if (sourceChanged) clearSavedDraftOverlays()
+            draftGeneration += 1
+        }
+        draftContactKey = contactKey
+        draftSource = source
+        _draftMessage.value = null
+        if (handoff) {
+            _draftRestore.value =
+                DraftRestore(contactKey, source, text = "", generation = draftGeneration, reset = true)
+        }
+
+        safeLaunch(tag = "loadDraft") {
+            val pendingOverlay = pendingDraftOverlays[source]?.get(contactKey)
+            if (pendingOverlay == null) {
+                // A source-less SavedState entry from another view model/process/source is never authoritative.
+                savedStateHandle.remove<String>(draftKey(contactKey))
+            }
             val loaded =
-                restored?.takeIf { it.isNotEmpty() }
-                    ?: withContext(ioDispatcher) { packetRepository.getDraft(contactKey) }
-            // Two loads can be in flight after a fast switch between conversations; only the one still current may
-            // publish, or one conversation's unsent text surfaces in another.
-            if (draftContactKey == contactKey) _draftMessage.value = loaded
+                pendingOverlay
+                    ?: withContext(ioDispatcher) { packetRepository.getDraft(contactKey, source) }
+                    // A null read names a load that lost its database mid-flight: nothing may publish for it.
+                    ?: return@safeLaunch
+            // A newer edit, clear, handoff, or load invalidates this completion; only the load that still owns the
+            // field may publish, or one conversation's unsent text surfaces in another.
+            if (draftEditEpoch == loadEpoch && draftContactKey == contactKey && draftSource == source) {
+                _draftMessage.value = loaded
+                _draftRestore.value = DraftRestore(contactKey, source, loaded, generation = draftGeneration)
+                if (pendingOverlay != null) {
+                    recordPendingOverlay(source, contactKey, loaded)
+                    writeSavedOverlay(contactKey, loaded)
+                    schedulePersistDraft(contactKey, loaded, source, loadEpoch)
+                }
+            }
+        }
+    }
+
+    /** Draft overlays carry no source token, so they cannot survive a database handoff into any conversation. */
+    private fun clearSavedDraftOverlays() {
+        savedStateHandle
+            .keys()
+            .filter { it.startsWith(KEY_DRAFT_MESSAGE_PREFIX) }
+            .forEach { key -> savedStateHandle.remove<String>(key) }
+    }
+
+    private fun recordPendingOverlay(source: DatabaseSource, contactKey: String, text: String) {
+        pendingDraftOverlays.getOrPut(source) { mutableMapOf() }[contactKey] = text
+        pendingOverlaySourceOrder.remove(source)
+        pendingOverlaySourceOrder.add(source)
+        while (pendingOverlaySourceOrder.size > PENDING_DRAFT_SOURCE_LIMIT) {
+            val evicted = pendingOverlaySourceOrder.removeAt(0)
+            pendingDraftOverlays.remove(evicted)
+            pendingDraftRevisions.remove(evicted)
+        }
+    }
+
+    private fun writeSavedOverlay(contactKey: String, text: String) {
+        savedStateHandle[draftKey(contactKey)] = text
+    }
+
+    private fun schedulePersistDraft(contactKey: String, text: String, source: DatabaseSource, editEpoch: Long) {
+        pendingDraftPersistence?.cancel()
+        pendingDraftPersistence =
+            safeLaunch(tag = "persistDraft") {
+                delay(DRAFT_PERSISTENCE_DELAY_MS)
+                persistDraft(contactKey, text, source, editEpoch)
+            }
+    }
+
+    private suspend fun persistDraft(contactKey: String, text: String, source: DatabaseSource, editEpoch: Long) {
+        draftPersistenceMutex.withLock {
+            if (draftEditEpoch != editEpoch || draftContactKey != contactKey || draftSource != source) {
+                return@withLock
+            }
+            if (pendingDraftOverlays[source]?.get(contactKey) != text) return@withLock
+            if (savedStateHandle.get<String>(draftKey(contactKey)) != text) return@withLock
+            // The repository admits this only while the captured database is still the one the write reaches, so a
+            // flush that straddles a handoff persists nothing into the replacement.
+            withContext(ioDispatcher) { packetRepository.setDraft(contactKey, text, source) }
         }
     }
 
     /**
-     * Updates the in-memory draft immediately; the durable writes are debounced by [DRAFT_PERSISTENCE_DELAY_MS], so
-     * rapid edits cancel the prior pending flush and only the trailing value persists. On process death within that
-     * window the last ≤[DRAFT_PERSISTENCE_DELAY_MS] of typing is not durably saved — a conscious trade-off to avoid
-     * per-keystroke jank.
+     * Updates the in-memory draft immediately; the durable database write is debounced by [DRAFT_PERSISTENCE_DELAY_MS],
+     * so rapid edits cancel the prior pending flush and only the trailing value persists. The per-conversation
+     * SavedState overlay is recorded on acceptance so a conversation switch during the debounce keeps the outgoing
+     * text, and a source handoff removes those source-less overlays (the source-scoped in-memory overlay retains the
+     * pending text for a return to that exact database). On process death within that window the last
+     * ≤[DRAFT_PERSISTENCE_DELAY_MS] of typing is not durably saved — a conscious trade-off to avoid per-keystroke jank.
      *
-     * No-ops while [draftMessage] is still null, so the composer's initial empty value cannot erase a stored draft
-     * before it has been read back.
+     * Edits are accepted once a conversation owns the composer, including while its stored draft is still being read,
+     * and disarm that read: a keystroke typed while the database read is in flight always survives. Only an edit with
+     * no owner yet (the composer's initial value before [loadDraft]) is ignored, so it cannot erase a stored draft.
      */
     fun setDraftMessage(text: String) {
-        if (_draftMessage.value == null) return
-        _draftMessage.value = text
         val contactKey = draftContactKey ?: return
-        pendingDraftPersistence?.cancel()
-        pendingDraftPersistence = viewModelScope.launch {
-            delay(DRAFT_PERSISTENCE_DELAY_MS)
-            savedStateHandle[draftKey(contactKey)] = text
-            withContext(ioDispatcher) { packetRepository.setDraft(contactKey, text) }
+        val source = draftSource ?: return
+        acceptDraftEdit(contactKey, source, text)
+    }
+
+    /**
+     * Accepts an edit only while [owner] is still the composer ownership, so a delayed snapshot from a superseded
+     * source or conversation cannot be attributed to the replacement. A null [owner] names the pre-first-restore
+     * generation-0 composer only; a handoff advances the generation and rejects it.
+     */
+    fun setDraftMessage(text: String, owner: DraftOwner?): Boolean {
+        val current = currentDraftOwner() ?: return false
+        return if (ownerAdmitted(owner, current)) acceptDraftEdit(current.contactKey, current.source, text) else false
+    }
+
+    /**
+     * Records composer text adopted while an initial same-source restore completes without counting it as a user edit,
+     * so a pending accepted send can still clear the unchanged submitted text.
+     */
+    internal fun adoptDraftMessage(text: String, owner: DraftOwner?): Boolean {
+        val current = currentDraftOwner() ?: return false
+        return if (ownerAdmitted(owner, current)) {
+            acceptDraftEdit(current.contactKey, current.source, text, userEdit = false)
+            true
+        } else {
+            false
         }
     }
 
+    private fun acceptDraftEdit(
+        contactKey: String,
+        source: DatabaseSource,
+        text: String,
+        userEdit: Boolean = true,
+    ): Boolean {
+        draftEditEpoch += 1
+        val editEpoch = draftEditEpoch
+        if (userEdit) advanceDraftRevision(source, contactKey)
+        _draftMessage.value = text
+        // Contact and token are captured here, while the keystroke is attributed — not after the debounce, when the
+        // active database may already have moved on.
+        _draftRestore.value = DraftRestore(contactKey, source, text, generation = draftGeneration)
+        recordPendingOverlay(source, contactKey, text)
+        writeSavedOverlay(contactKey, text)
+        schedulePersistDraft(contactKey, text, source, editEpoch)
+        return true
+    }
+
     fun clearDraftMessage() {
+        val contactKey = draftContactKey
+        val source = draftSource
+        if (contactKey == null || source == null) {
+            _draftMessage.value = ""
+            pendingDraftPersistence?.cancel()
+            pendingDraftPersistence = null
+            return
+        }
+        clearDraftForOwner(contactKey, source)
+    }
+
+    /** Clears the draft only while [owner] is still the composer ownership; null is the generation-0 composer only. */
+    fun clearDraftMessage(owner: DraftOwner?): Boolean {
+        val current = currentDraftOwner() ?: return false
+        return if (ownerAdmitted(owner, current)) {
+            clearDraftForOwner(current.contactKey, current.source)
+            true
+        } else {
+            false
+        }
+    }
+
+    private fun clearDraftForOwner(contactKey: String, source: DatabaseSource) {
+        advanceDraftRevision(source, contactKey)
         _draftMessage.value = ""
         pendingDraftPersistence?.cancel()
         pendingDraftPersistence = null
-        draftContactKey?.let { contactKey ->
-            savedStateHandle[draftKey(contactKey)] = ""
-            safeLaunch(context = ioDispatcher, tag = "clearDraft") { packetRepository.setDraft(contactKey, "") }
-        }
+        draftEditEpoch += 1
+        val editEpoch = draftEditEpoch
+        _draftRestore.value = DraftRestore(contactKey, source, "", generation = draftGeneration)
+        recordPendingOverlay(source, contactKey, "")
+        writeSavedOverlay(contactKey, "")
+        pendingDraftPersistence =
+            safeLaunch(tag = "clearDraft") {
+                draftPersistenceMutex.withLock {
+                    if (draftEditEpoch != editEpoch || draftContactKey != contactKey || draftSource != source) {
+                        return@withLock
+                    }
+                    if (pendingDraftOverlays[source]?.get(contactKey) != "") return@withLock
+                    if (savedStateHandle.get<String>(draftKey(contactKey)) != "") return@withLock
+                    withContext(ioDispatcher) { packetRepository.setDraft(contactKey, "", source) }
+                }
+            }
     }
 
     val ourNodeInfo = nodeRepository.ourNodeInfo
@@ -395,6 +664,13 @@ class MessageViewModel(
                 // The pending translation or download work was taken under the superseded database: cancel it,
                 // and its guarded completion acts on nothing, exactly like the captured dialog dropped below.
                 invalidateTranslationWork()
+                // The pending draft flush, SavedState overlay, and composer content belong to the superseded database:
+                // reset field ownership immediately under the published token and reload the same conversation. The
+                // screen clears the old content on the reset and applies the new draft only if no user edit interferes.
+                val contactKey = draftContactKey
+                if (contactKey != null && draftSource != published) {
+                    startDraftLoad(contactKey, published)
+                }
                 when (val dialog = _translationDialogState.value) {
                     is TranslationDialogState.DownloadPrompt ->
                         if (dialog.message.source != published) {
@@ -488,6 +764,84 @@ class MessageViewModel(
         safeLaunch(errorEvents = sendErrorEvents, tag = "sendMessage") {
             reportTransparentMode(sendMessageUseCase.invoke(str, contactKey, replyId))
         }
+    }
+
+    /**
+     * Sends a composer message using the ownership observed when the user acted. Returns false before any side effect
+     * when [owner] no longer matches the view model's composer ownership or a reply target belongs to another source. A
+     * null [owner] names the pre-first-restore generation-0 composer; a handoff rejects it. Once the synchronous
+     * ownership check passes, the send is bound to the captured database source through its suspensions and
+     * persistence, and [onAccepted] runs on the main dispatcher only after the queued row was admitted. The submission
+     * is reserved synchronously under the resolved owner, contact and composer [revision] so a repeated Send or Enter
+     * action for the same draft is rejected while one is pending; the reservation releases on acceptance, refusal,
+     * failure or cancellation, and only releases the reservation it created.
+     */
+    fun sendMessage(
+        str: String,
+        contactKey: String,
+        replyId: Int?,
+        owner: DraftOwner?,
+        replySource: DatabaseSource? = null,
+        revision: Long = 0L,
+        onAccepted: (() -> Unit)? = null,
+    ): Boolean {
+        val expectedOwner = currentDraftOwner()?.takeIf { current -> ownerAdmitted(owner, current) }
+        if (expectedOwner == null || !sendAllowed(expectedOwner, contactKey, replyId, replySource, revision)) {
+            return false
+        }
+        val expectedSource = expectedOwner.source
+        val reservation =
+            PendingSend(
+                id = ++nextPendingSendId,
+                owner = expectedOwner,
+                contactKey = contactKey,
+                revision = revision,
+                draftRevision = draftRevisionFor(expectedSource, contactKey),
+            )
+        pendingSend = reservation
+        safeLaunch(errorEvents = sendErrorEvents, tag = "sendMessage") {
+            try {
+                if (packetRepository.activeSource() != expectedSource) return@safeLaunch
+                val outcome = sendMessageUseCase.invoke(str, contactKey, replyId, expectedSource)
+                if (outcome is SendMessageOutcome.Queued) {
+                    settleAcceptedDraft(reservation, str)
+                    onAccepted?.invoke()
+                }
+                reportTransparentMode(outcome)
+            } finally {
+                if (pendingSend === reservation) pendingSend = null
+            }
+        }
+        return true
+    }
+
+    private fun settleAcceptedDraft(reservation: PendingSend, acceptedText: String) {
+        val source = reservation.owner.source
+        val contact = reservation.contactKey
+        if (draftRevisionFor(source, contact) != reservation.draftRevision) return
+        if (draftContactKey == contact && draftSource == source) {
+            settleVisibleAcceptedDraft(source, contact, acceptedText)
+        } else {
+            clearAcceptedOverlay(source, contact, acceptedText)
+        }
+    }
+
+    private fun settleVisibleAcceptedDraft(source: DatabaseSource, contactKey: String, acceptedText: String) {
+        val overlay = pendingDraftOverlays[source]?.get(contactKey)
+        val materialized =
+            _draftMessage.value
+                ?: _draftRestore.value?.takeIf { !it.reset && it.contactKey == contactKey && it.source == source }?.text
+        val normalizedAccepted = acceptedText.trim()
+        if (materialized != null && materialized.trim() != normalizedAccepted) return
+        if (overlay != null && overlay.trim() != normalizedAccepted) return
+        clearDraftForOwner(contactKey, source)
+    }
+
+    private fun clearAcceptedOverlay(source: DatabaseSource, contactKey: String, acceptedText: String) {
+        val retained = pendingDraftOverlays[source]?.get(contactKey)
+        if (retained != null && retained.trim() != acceptedText.trim()) return
+        recordPendingOverlay(source, contactKey, "")
+        advanceDraftRevision(source, contactKey)
     }
 
     fun sendReaction(emoji: String, replyId: Int, contactKey: String, source: DatabaseSource?) =
@@ -654,6 +1008,7 @@ class MessageViewModel(
         private const val SEARCH_DEBOUNCE_MS = 300L
         private const val MIN_SEARCH_LENGTH = 2
         private const val DRAFT_PERSISTENCE_DELAY_MS = 300L
+        private const val PENDING_DRAFT_SOURCE_LIMIT = 2
         private const val KEY_DRAFT_MESSAGE_PREFIX = "draftMessage:"
 
         /** Saved-state drafts are keyed per conversation; one shared entry would leak text between them. */

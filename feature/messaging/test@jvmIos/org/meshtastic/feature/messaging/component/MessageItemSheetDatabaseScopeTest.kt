@@ -42,6 +42,7 @@ import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
 import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactory
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -62,7 +63,7 @@ import kotlin.test.Test
  * The sheet a message opens is keyed to the row's own database token: a same-uuid row from another database is a
  * different row and cannot inherit the open sheet, while a same-database reload re-carries the token and keeps it.
  */
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class MessageItemSheetDatabaseScopeTest {
 
     private val node = NodePreviewParameterProvider().minnieMouse
@@ -159,7 +160,6 @@ class MessageItemSheetDatabaseScopeTest {
                             message = message,
                             selected = false,
                             emojis = message.emojis,
-                            rowSource = message.source,
                             quickReactionsOpen = quickReactionsOpen.value,
                             onQuickReactionsOpenChange = { quickReactionsOpen.value = it },
                         )

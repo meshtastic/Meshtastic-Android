@@ -2436,6 +2436,33 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
         status = MessageStatus.RECEIVED,
     )
 
+    @Test
+    fun `a draft write is verified against the database the flush was captured under even after a silent switch`() =
+        runTest(testDispatcher) {
+            val contact = "0^all"
+            val dbA = dbProvider.currentDb.value
+            val dbB = getInMemoryDatabaseBuilder().build()
+            try {
+                val tokenA = dbA.source
+                repository.setDraft(contact, "typed in A", tokenA)
+                assertEquals("typed in A", dbA.packetDao().getDraft(contact))
+
+                // The flush's read target moves to B after the token was captured: only the in-write token check can
+                // keep B's stored draft free of A's unsent text.
+                dbProvider.switchReadTargetTo(dbB)
+                repository.setDraft(contact, "typed in A", tokenA)
+                assertNull(dbB.packetDao().getDraft(contact), "B stores nothing from the superseded flush")
+                assertEquals("typed in A", dbA.packetDao().getDraft(contact), "A keeps its own draft")
+
+                val tokenB = repository.activeSource()
+                repository.setDraft(contact, "typed in B", tokenB)
+                assertEquals("typed in B", dbB.packetDao().getDraft(contact))
+            } finally {
+                dbProvider.switchReadTargetTo(dbA)
+                dbB.close()
+            }
+        }
+
     private fun testNode(id: String?): Node =
         Node(num = 0, user = User.Builder().also { wb -> wb.id = id.orEmpty() }.build())
 }

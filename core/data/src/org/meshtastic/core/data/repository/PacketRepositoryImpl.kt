@@ -259,7 +259,27 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
         receivedTime: Long,
         read: Boolean,
         filtered: Boolean,
-    ): Pair<PersistedPacketId, MeshtasticDatabase> {
+    ): Pair<PersistedPacketId, MeshtasticDatabase> = checkNotNull(
+        tryInsertQueuedPacketRow(
+            myNodeNum = myNodeNum,
+            contactKey = contactKey,
+            packet = packet,
+            receivedTime = receivedTime,
+            read = read,
+            filtered = filtered,
+            admittedSource = null,
+        ),
+    )
+
+    private suspend fun tryInsertQueuedPacketRow(
+        myNodeNum: Int,
+        contactKey: String,
+        packet: DataPacket,
+        receivedTime: Long,
+        read: Boolean,
+        filtered: Boolean,
+        admittedSource: DatabaseSource?,
+    ): Pair<PersistedPacketId, MeshtasticDatabase>? {
         val packetToSave =
             RoomPacket(
                 uuid = 0L,
@@ -277,16 +297,15 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
                 messageText = packet.text.orEmpty(),
             )
         return withContext(dispatchers.io + NonCancellable) {
-            checkNotNull(
-                dbManager.withDb { database ->
-                    val uuid = database.packetDao().insertAndGetId(packetToSave)
-                    val id = PersistedPacketId(myNodeNum = myNodeNum, uuid = uuid)
-                    if (packet.status == MessageStatus.QUEUED) {
-                        queuedOwnership.recordQueuedSendOwner(database, mapOf(id to packet.id))
-                    }
-                    id to database
-                },
-            )
+            dbManager.withDb { database ->
+                if (admittedSource != null && database.source != admittedSource) return@withDb null
+                val uuid = database.packetDao().insertAndGetId(packetToSave)
+                val id = PersistedPacketId(myNodeNum = myNodeNum, uuid = uuid)
+                if (packet.status == MessageStatus.QUEUED) {
+                    queuedOwnership.recordQueuedSendOwner(database, mapOf(id to packet.id))
+                }
+                id to database
+            }
         }
     }
 
@@ -308,6 +327,20 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
         filtered: Boolean,
     ): PersistedQueuedPacket {
         val (id, database) = insertQueuedPacketRow(myNodeNum, contactKey, packet, receivedTime, read, filtered)
+        return PersistedQueuedPacket(id, database.queuedOwner.opaqueToken())
+    }
+
+    override suspend fun saveQueuedPacketAdmitted(
+        myNodeNum: Int,
+        contactKey: String,
+        packet: DataPacket,
+        receivedTime: Long,
+        read: Boolean,
+        filtered: Boolean,
+        source: DatabaseSource,
+    ): PersistedQueuedPacket? {
+        val (id, database) =
+            tryInsertQueuedPacketRow(myNodeNum, contactKey, packet, receivedTime, read, filtered, source) ?: return null
         return PersistedQueuedPacket(id, database.queuedOwner.opaqueToken())
     }
 
@@ -1069,12 +1102,20 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
         }
     }
 
-    override suspend fun setDraft(contactKey: String, draft: String) {
-        withContext(dispatchers.io) { dbManager.withDb { it.packetDao().setDraft(contactKey, draft) } }
+    override suspend fun setDraft(contactKey: String, draft: String, source: DatabaseSource?) {
+        withContext(dispatchers.io) {
+            // The token is re-verified inside the admitted handle: a debounced flush captured under one database can
+            // never enter the replacement database that answers the same contact key, whichever db is current when
+            // the delay elapses or the write resumes.
+            dbManager.withDb { database ->
+                if (database.source == source) database.packetDao().setDraft(contactKey, draft)
+            }
+        }
     }
 
-    override suspend fun getDraft(contactKey: String): String =
-        dbManager.withReadDb { it.packetDao().getDraft(contactKey) }.orEmpty()
+    override suspend fun getDraft(contactKey: String, source: DatabaseSource?): String? = dbManager.withReadDb {
+        if (it.source == source) it.packetDao().getDraft(contactKey) ?: "" else null
+    }
 
     override suspend fun setPinned(contactKeys: List<String>, pinned: Boolean) {
         withContext(dispatchers.io) { dbManager.withDb { it.packetDao().setPinned(contactKeys, pinned) } }

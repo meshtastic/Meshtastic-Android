@@ -25,6 +25,7 @@ class FakeSendMessageUseCase : SendMessageUseCase {
     data class Sent(val text: String, val contactKey: String, val replyId: Int?)
 
     val sent = mutableListOf<Sent>()
+    val sentSources = mutableListOf<DatabaseSource?>()
     var outcome: SendMessageOutcome = SendMessageOutcome.Queued(1)
     var failure: Throwable? = null
 
@@ -34,8 +35,14 @@ class FakeSendMessageUseCase : SendMessageUseCase {
 
     data class Resent(val uuid: Long, val contactKey: String, val source: DatabaseSource?)
 
-    override suspend fun invoke(text: String, contactKey: String, replyId: Int?): SendMessageOutcome {
+    override suspend fun invoke(
+        text: String,
+        contactKey: String,
+        replyId: Int?,
+        expectedSource: DatabaseSource?,
+    ): SendMessageOutcome {
         sent += Sent(text, contactKey, replyId)
+        sentSources += expectedSource
         failure?.let { throw it }
         return outcome
     }

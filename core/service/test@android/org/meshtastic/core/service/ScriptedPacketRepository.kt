@@ -125,6 +125,16 @@ internal class ScriptedPacketRepository : PacketRepository {
         filtered: Boolean,
     ): PersistedQueuedPacket = error("not used")
 
+    override suspend fun saveQueuedPacketAdmitted(
+        myNodeNum: Int,
+        contactKey: String,
+        packet: DataPacket,
+        receivedTime: Long,
+        read: Boolean,
+        filtered: Boolean,
+        source: DatabaseSource,
+    ): PersistedQueuedPacket? = error("not used")
+
     override fun getMessagesFromPaged(contact: String, getNode: suspend (String?) -> Node): Flow<PagingData<Message>> =
         error("not used")
 
@@ -202,9 +212,9 @@ internal class ScriptedPacketRepository : PacketRepository {
 
     override suspend fun setContactFilteringDisabled(contactKey: String, disabled: Boolean) = error("not used")
 
-    override suspend fun setDraft(contactKey: String, draft: String) = error("not used")
+    override suspend fun setDraft(contactKey: String, draft: String, source: DatabaseSource?) = error("not used")
 
-    override suspend fun getDraft(contactKey: String): String = error("not used")
+    override suspend fun getDraft(contactKey: String, source: DatabaseSource?): String? = error("not used")
 
     override suspend fun setPinned(contactKeys: List<String>, pinned: Boolean) = error("not used")
 

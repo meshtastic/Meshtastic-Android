@@ -154,9 +154,10 @@ fun MessageItem(
     canReply: Boolean = true,
     /**
      * The row's own database token, keyed into the emoji picker's state so a same-uuid row from another database cannot
-     * inherit an open picker (same lifetime rule as [activeSheet]).
+     * inherit an open picker (same lifetime rule as [activeSheet]). Defaults to the row's own token so an omitted
+     * parameter still guards the picker.
      */
-    rowSource: DatabaseSource? = null,
+    rowSource: DatabaseSource? = message.source,
     /**
      * Hoisted so the list can keep at most one bar open and close it on a tap anywhere else; owning it here would leave
      * every row's bar independent, and none of them able to see a tap outside their own bubble.

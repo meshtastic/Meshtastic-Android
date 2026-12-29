@@ -51,6 +51,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -225,20 +226,189 @@ fun MessageScreen(
     // Read the stored draft before wiring the composer up, so its initial empty value cannot erase one.
     LaunchedEffect(contactKey) { viewModel.loadDraft(contactKey) }
 
-    val storedDraft by viewModel.draftMessage.collectAsStateWithLifecycle()
+    val draftRestore by viewModel.draftRestore.collectAsStateWithLifecycle()
 
-    // Seed the composer once the draft arrives, unless the screen was opened with a message to prefill.
-    LaunchedEffect(storedDraft) {
-        val draft = storedDraft
-        if (!draft.isNullOrEmpty() && messageInputState.text.isEmpty()) {
-            messageInputState.setTextAndPlaceCursorAtEnd(draft)
+    // The last composer text installed from the view model or reported as a user edit. A snapshot equal to this value
+    // is the echo of a programmatic install (or the initial prefill) and never a new edit; anything else is typing,
+    // clearing, or an IME edit the composer must report.
+    var syncedFieldText by remember { mutableStateOf(messageInputState.text.toString()) }
+    var appliedGeneration by remember { mutableStateOf<Long?>(null) }
+    var fieldOwnership by remember { mutableStateOf<MessageViewModel.DraftOwner?>(null) }
+    var fieldRevision by remember { mutableLongStateOf(0L) }
+    // An initial prefill belongs to the first same-generation load and survives it; once edited, cleared, or handed to
+    // another source/conversation it must not survive. Only the navigation-supplied prefill text qualifies; a restored
+    // field value from saved state never pretends to be one.
+    var preserveInitialPrefill by remember {
+        mutableStateOf(
+            viewModel.draftRestore.value?.contactKey != contactKey &&
+                messageInputState.text.isNotEmpty() &&
+                messageInputState.text.toString() == message,
+        )
+    }
+    fun adoptOwnership(owner: MessageViewModel.DraftOwner) {
+        if (fieldOwnership == owner) return
+        // An initial generation-0 restore adopts the prefill's owner without changing the text, so it is not a user
+        // edit that would invalidate a pending submission of that same prefill.
+        val initialAdoption = fieldOwnership == null && owner.contactKey == contactKey && owner.generation == 0L
+        fieldOwnership = owner
+        if (!initialAdoption) fieldRevision += 1
+    }
+    fun installDraftText(text: String, owner: MessageViewModel.DraftOwner) {
+        val current = messageInputState.text.toString()
+        val sameText = current == text
+        val initialAdoption =
+            sameText && fieldOwnership == null && owner.contactKey == contactKey && owner.generation == 0L
+        syncedFieldText = text
+        preserveInitialPrefill = false
+        fieldOwnership = owner
+        if (!initialAdoption) fieldRevision += 1
+        if (sameText) return
+        if (text.isEmpty()) {
+            messageInputState.clearText()
+        } else {
+            messageInputState.setTextAndPlaceCursorAtEnd(text)
+        }
+    }
+    LaunchedEffect(draftRestore) {
+        val restore = draftRestore ?: return@LaunchedEffect
+        if (restore.contactKey != contactKey) return@LaunchedEffect
+        val restoreOwner =
+            MessageViewModel.DraftOwner(restore.contactKey, restore.source ?: return@LaunchedEffect, restore.generation)
+        val current = messageInputState.text.toString()
+        val unsyncedEdit = current != syncedFieldText
+        val applied = appliedGeneration
+        val keepPrefill =
+            applied == null &&
+                preserveInitialPrefill &&
+                current.isNotEmpty() &&
+                current == message &&
+                restore.generation == 0L
+        val unsyncedInitial = applied == null && unsyncedEdit && restore.generation == 0L && fieldOwnership == null
+        val modelOwnsInitial =
+            applied == null &&
+                fieldOwnership == null &&
+                restore.generation == 0L &&
+                current != restore.text &&
+                viewModel.draftMessage.value == current
+        val modelOwnsCurrent =
+            applied == restore.generation && current != restore.text && viewModel.draftMessage.value == current
+        when {
+            restore.reset -> {
+                installDraftText(restore.text, restoreOwner)
+                appliedGeneration = restore.generation
+            }
+
+            keepPrefill -> {
+                preserveInitialPrefill = false
+                syncedFieldText = current
+                adoptOwnership(restoreOwner)
+                appliedGeneration = restore.generation
+                viewModel.adoptDraftMessage(current, restoreOwner)
+            }
+
+            unsyncedInitial -> {
+                preserveInitialPrefill = false
+                syncedFieldText = current
+                adoptOwnership(restoreOwner)
+                appliedGeneration = restore.generation
+                viewModel.adoptDraftMessage(current, restoreOwner)
+            }
+
+            modelOwnsInitial -> {
+                // A user edit/clear already reached the view model before this load publication was applied.
+                preserveInitialPrefill = false
+                syncedFieldText = current
+                adoptOwnership(restoreOwner)
+                appliedGeneration = restore.generation
+            }
+
+            applied == null -> {
+                installDraftText(restore.text, restoreOwner)
+                appliedGeneration = restore.generation
+            }
+
+            restore.generation > applied -> {
+                // The reset frame was conflated with this publication: a changed generation still replaces old or
+                // prefilled text.
+                installDraftText(restore.text, restoreOwner)
+                appliedGeneration = restore.generation
+            }
+
+            restore.generation < applied -> {}
+
+            current == restore.text -> {
+                preserveInitialPrefill = false
+                syncedFieldText = current
+                adoptOwnership(restoreOwner)
+                appliedGeneration = restore.generation
+            }
+
+            unsyncedEdit -> {
+                // Typing arrived after the ownership reset and before the pending load published. Keep the field text
+                // and report the edit: the view model disarms the late load instead of overwriting what was typed.
+                preserveInitialPrefill = false
+                syncedFieldText = current
+                adoptOwnership(restoreOwner)
+                appliedGeneration = restore.generation
+                viewModel.setDraftMessage(current, fieldOwnership ?: restoreOwner)
+            }
+
+            modelOwnsCurrent -> {
+                // The view model already owns this manual edit or clear; a late load publication must not replace it
+                // with the older stored value.
+                preserveInitialPrefill = false
+                syncedFieldText = current
+                adoptOwnership(restoreOwner)
+                appliedGeneration = restore.generation
+            }
+
+            else -> {
+                // The field was cleared by the reset (or already matches the owned state) and the load published its
+                // content; install it as the owned draft without echoing it as a user edit.
+                installDraftText(restore.text, restoreOwner)
+                appliedGeneration = restore.generation
+            }
         }
     }
 
-    // Sync text field changes back to ViewModel draft
+    // Sync user edits back to the ViewModel draft. Both the text and the ownership/revision are read inside the
+    // snapshot, so an edit keeps the source and generation it was made under even when the collector drains after a
+    // handoff. Programmatic restores and resets update [syncedFieldText] first, so their snapshots are echoes and never
+    // persisted as user edits (in particular, a reset never clears the replacement database's stored draft).
     LaunchedEffect(messageInputState) {
-        snapshotFlow { messageInputState.text.toString() }.collect { text -> viewModel.setDraftMessage(text) }
+        snapshotFlow {
+            Triple(messageInputState.text.toString(), fieldOwnership, fieldRevision)
+        }
+            .collect { (text, originOwner, revision) ->
+                if (revision != fieldRevision || originOwner != fieldOwnership) return@collect
+                if (text == syncedFieldText) return@collect
+                if (text != messageInputState.text.toString()) return@collect
+                preserveInitialPrefill = false
+                syncedFieldText = text
+                fieldRevision += 1
+                viewModel.setDraftMessage(text, originOwner)
+            }
     }
+    // A field stays usable only under the ownership the view model and the published source agree on. The null-owner
+    // branch admits an initial prefill before its first generation-0 restore; a handoff reset advances the generation
+    // and disables the stale field even if the screen's publication collector lags the view model's reset.
+    val restoreSnapshot = draftRestore
+    val draftOwnedByField =
+        when {
+            restoreSnapshot == null || restoreSnapshot.contactKey != contactKey -> true
+
+            fieldOwnership != null ->
+                fieldOwnership?.contactKey == contactKey &&
+                    fieldOwnership?.source == restoreSnapshot.source &&
+                    fieldOwnership?.generation == restoreSnapshot.generation
+
+            else ->
+                restoreSnapshot.generation == 0L && (messageSource == null || restoreSnapshot.source == messageSource)
+        }
+    val fieldOwned =
+        (fieldOwnership == null || fieldOwnership?.contactKey == contactKey) &&
+            (messageSource == null || fieldOwnership?.source == null || fieldOwnership?.source == messageSource) &&
+            draftOwnedByField
 
     // Prevent the message TextField from stealing focus when the screen opens
     SideEffect(contactKey) { focusManager.clearFocus() }
@@ -375,13 +545,52 @@ fun MessageScreen(
             fun handle(event: MessageScreenEvent) {
                 when (event) {
                     is MessageScreenEvent.SendMessage -> {
-                        // Resolve the reply at action time: a target superseded by a database switch is refused
-                        // (packetId reads null), so the reply can never attach to a replacement row.
+                        // Read ownership, revision and the reply target at action time, not from this remembered
+                        // composition: a source publication between composition and click must reject both the old
+                        // field text and the old target instead of attaching them to the replacement database.
+                        val owner = fieldOwnership
+                        val sentRevision = fieldRevision
+                        val actionOwner =
+                            owner
+                                ?: viewModel.currentDraftOwner()?.takeIf {
+                                    it.contactKey == contactKey && it.generation == 0L
+                                }
+                        val sentText = event.text
                         val replyId = replyTarget.packetId
-                        viewModel.sendMessage(event.text, contactKey, replyId)
-                        if (replyId != null) replyTarget.clear()
-                        messageInputState.clearText()
-                        viewModel.clearDraftMessage()
+                        val replySource = replyTarget.source
+                        viewModel.sendMessage(
+                            str = sentText,
+                            contactKey = contactKey,
+                            replyId = replyId,
+                            owner = owner,
+                            replySource = replySource,
+                            revision = sentRevision,
+                            onAccepted = {
+                                if (
+                                    replyId != null &&
+                                    replyTarget.packetId == replyId &&
+                                    replyTarget.source == replySource
+                                ) {
+                                    replyTarget.clear()
+                                }
+                                if (
+                                    sendOwnershipMatches(
+                                        capturedOwner = owner,
+                                        actionOwner = actionOwner,
+                                        fieldOwner = fieldOwnership,
+                                        viewModelOwner = viewModel.currentDraftOwner(),
+                                        contactKey = contactKey,
+                                    ) &&
+                                    fieldRevision == sentRevision &&
+                                    messageInputState.text.toString().trim { it.isWhitespace() } == sentText
+                                ) {
+                                    preserveInitialPrefill = false
+                                    syncedFieldText = ""
+                                    fieldRevision += 1
+                                    messageInputState.clearText()
+                                }
+                            },
+                        )
                     }
 
                     is MessageScreenEvent.SendReaction ->
@@ -501,7 +710,7 @@ fun MessageScreen(
                         ourNode = ourNode,
                     )
                     MessageInput(
-                        isEnabled = connectionState is ConnectionState.Connected,
+                        isEnabled = connectionState is ConnectionState.Connected && fieldOwned,
                         isHomoglyphEncodingEnabled = homoglyphEncodingEnabled,
                         textFieldState = messageInputState,
                         mentionCandidates = mentionCandidates,
@@ -579,6 +788,35 @@ fun MessageScreen(
             }
         }
     }
+}
+
+private fun isInitialSameSourceOwner(
+    fieldOwner: MessageViewModel.DraftOwner?,
+    actionOwner: MessageViewModel.DraftOwner?,
+    contactKey: String,
+): Boolean = when {
+    fieldOwner == null -> true
+
+    actionOwner == null -> false
+
+    else ->
+        fieldOwner.contactKey == contactKey &&
+            fieldOwner.source == actionOwner.source &&
+            fieldOwner.generation == 0L
+}
+
+private fun sendOwnershipMatches(
+    capturedOwner: MessageViewModel.DraftOwner?,
+    actionOwner: MessageViewModel.DraftOwner?,
+    fieldOwner: MessageViewModel.DraftOwner?,
+    viewModelOwner: MessageViewModel.DraftOwner?,
+    contactKey: String,
+): Boolean = if (capturedOwner != null) {
+    fieldOwner == capturedOwner && viewModelOwner == capturedOwner
+} else {
+    actionOwner != null &&
+        viewModelOwner == actionOwner &&
+        isInitialSameSourceOwner(fieldOwner, actionOwner, contactKey)
 }
 
 /**

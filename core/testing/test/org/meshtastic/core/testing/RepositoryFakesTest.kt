@@ -20,12 +20,16 @@ import app.cash.turbine.test
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import okio.ByteString.Companion.toByteString
+import org.meshtastic.core.model.ContactSettings
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.model.FirmwareRelease
+import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.QuickChatAction
 import org.meshtastic.core.repository.EditSettingsTransactionException
@@ -494,7 +498,7 @@ class RepositoryFakesTest {
     }
 
     @Test
-    fun `FakePacketRepository stamps non-paged messages and their reply parents with the published source`() = runTest {
+    fun `FakePacketRepository republishes non-paged messages and reply parents when the source changes`() = runTest {
         val fake = FakePacketRepository()
         val node = TestDataFactory.createTestNodes(1).first()
         val parent =
@@ -509,17 +513,66 @@ class RepositoryFakesTest {
         val reply = parent.copy(id = 11, bytes = "reply".encodeToByteArray().toByteString(), replyId = 10)
         fake.savePacket(0, "0^all", parent, 1L)
         fake.savePacket(0, "0^all", reply, 2L)
-
-        val message = fake.getMessagesFrom("0^all", getNode = { node }).first().single { it.replyId != null }
         val published = fake.currentMessageSource.first()
-        assertEquals(published, message.source)
-        assertEquals(published, message.originalMessage?.source)
 
-        // A later emission names the database that is published when it is mapped, decorated parents included.
-        fake.publishMessageSource(DatabaseSource())
-        fake.savePacket(0, "0^all", parent.copy(id = 12), 3L)
-        val next = fake.getMessagesFrom("0^all", getNode = { node }).first().single { it.replyId != null }
-        assertEquals(fake.currentMessageSource.first(), next.source)
-        assertEquals(fake.currentMessageSource.first(), next.originalMessage?.source)
+        val emissions = mutableListOf<List<Message>>()
+        val collector =
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                fake.getMessagesFrom("0^all", getNode = { node }).collect { emissions += it }
+            }
+        testScheduler.advanceUntilIdle()
+        val initial = emissions.last().single { it.replyId != null }
+        assertEquals(published, initial.source)
+        assertEquals(published, initial.originalMessage?.source)
+
+        // A publication alone re-maps rows and decorated parents with the new token, without a row change.
+        val nextSource = DatabaseSource()
+        fake.publishMessageSource(nextSource)
+        testScheduler.advanceUntilIdle()
+        val next = emissions.last().single { it.replyId != null }
+        assertEquals(nextSource, next.source)
+        assertEquals(nextSource, next.originalMessage?.source)
+        assertTrue(emissions.size >= 2, "source publication must emit a new non-paged list")
+        collector.cancel()
+    }
+
+    @Test
+    fun `FakePacketRepository honors seeded contact settings drafts per active source`() = runTest {
+        val fake = FakePacketRepository()
+        val contact = "0!12345678"
+        fake.seedContactSettings(ContactSettings(contactKey = contact, draft = "seeded draft"))
+        val sourceA = fake.currentMessageSource.first()
+        assertEquals("seeded draft", fake.getDraft(contact, sourceA))
+
+        val sourceB = DatabaseSource()
+        fake.publishMessageSource(sourceB)
+        assertEquals("", fake.getDraft(contact, sourceB))
+    }
+
+    @Test
+    fun `FakePacketRepository clearPacketDB removes only the active source drafts`() = runTest {
+        val fake = FakePacketRepository()
+        val contact = "0!12345678"
+        val sourceA = fake.currentMessageSource.first()
+        val sourceB = DatabaseSource()
+        fake.seedDraft(contact, "draft in A", sourceA)
+        fake.seedDraft(contact, "draft in B", sourceB)
+
+        fake.clearPacketDB()
+
+        assertEquals("", fake.getDraft(contact, sourceA), "the active source's draft goes with its settings row")
+        assertEquals("", fake.getContactSettings(contact).draft)
+        fake.publishMessageSource(sourceB)
+        assertEquals("draft in B", fake.getDraft(contact, sourceB), "another source's pending draft is preserved")
+    }
+
+    @Test
+    fun `FakePacketRepository reset clears draft and acknowledgment suspension hooks`() {
+        val fake = FakePacketRepository()
+        fake.holdDraftReads = CompletableDeferred()
+        fake.onReadAcknowledgmentAdmitted = {}
+        fake.reset()
+        assertNull(fake.holdDraftReads)
+        assertNull(fake.onReadAcknowledgmentAdmitted)
     }
 }

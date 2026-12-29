@@ -51,10 +51,17 @@ import kotlin.random.Random
  * This implementation is platform-agnostic and relies on injected repositories and controllers.
  */
 interface SendMessageUseCase {
+    /**
+     * Sends [text] to [contactKey]. A non-null [expectedSource] binds the send to the database generation the composer
+     * owned when the user acted: the source is checked before side effects and again when the queued row is persisted,
+     * so a switch during a suspension refuses the send instead of writing it into the replacement database. Null keeps
+     * the existing unbound behavior for callers that carry no database-row identity.
+     */
     suspend operator fun invoke(
         text: String,
         contactKey: String = "0${NodeAddress.ID_BROADCAST}",
         replyId: Int? = null,
+        expectedSource: DatabaseSource? = null,
     ): SendMessageOutcome
 
     /**
@@ -102,12 +109,21 @@ class SendMessageUseCaseImpl(
      * @param text The plain text message to send.
      * @param contactKey The identifier of the target contact or channel (e.g., "0!ffffffff" for broadcast).
      * @param replyId Optional ID of a message being replied to.
+     * @param expectedSource Optional database token the send is admitted against; null leaves the send unbound.
      */
     @Suppress("NestedBlockDepth", "LongMethod", "CyclomaticComplexMethod")
-    override suspend operator fun invoke(text: String, contactKey: String, replyId: Int?): SendMessageOutcome {
+    override suspend operator fun invoke(
+        text: String,
+        contactKey: String,
+        replyId: Int?,
+        expectedSource: DatabaseSource?,
+    ): SendMessageOutcome {
         val parsedKey = ContactKey(contactKey)
-        refusalFor(parsedKey)?.let {
-            return it
+        val refused =
+            refusalFor(parsedKey)
+                ?: expectedSource?.takeIf { packetRepository.activeSource() != it }?.let { SendMessageOutcome.Refused }
+        if (refused != null) {
+            return refused
         }
         val channel = parsedKey.channelOrNull
         val dest = parsedKey.addressString
@@ -134,32 +150,45 @@ class SendMessageUseCaseImpl(
                 status = MessageStatus.QUEUED
             }
 
-        try {
-            // Write to the DB to immediately reflect the queued state on the UI
+        return try {
+            // Write to the DB to immediately reflect the queued state on the UI. A composer-bound send re-admits its
+            // captured source inside the write so a suspension before persistence cannot move it to a replacement.
             val saved =
-                packetRepository.saveQueuedPacket(
-                    myNodeNum = ourNode?.num ?: 0,
-                    contactKey = contactKey,
-                    packet = packet,
-                    receivedTime = nowMillis,
+                if (expectedSource == null) {
+                    packetRepository.saveQueuedPacket(
+                        myNodeNum = ourNode?.num ?: 0,
+                        contactKey = contactKey,
+                        packet = packet,
+                        receivedTime = nowMillis,
+                    )
+                } else {
+                    packetRepository.saveQueuedPacketAdmitted(
+                        myNodeNum = ourNode?.num ?: 0,
+                        contactKey = contactKey,
+                        packet = packet,
+                        receivedTime = nowMillis,
+                        source = expectedSource,
+                    )
+                }
+            if (saved == null) {
+                SendMessageOutcome.Refused
+            } else {
+                // Enqueue for durable transmission bound to the storage that accepted the row
+                messageQueue.enqueue(saved.id, saved.ownerToken)
+                // Reported here rather than at transmission: the queue worker can run long after the RUM
+                // session ended, and re-runs the send on retry.
+                analytics.trackAction(
+                    "message_send",
+                    mapOf("num_bytes" to finalMessageText.length, "is_reply" to (replyId != null)),
                 )
-
-            // Enqueue for durable transmission bound to the storage that accepted the row
-            messageQueue.enqueue(saved.id, saved.ownerToken)
-            // Reported here rather than at transmission: the queue worker can run long after the RUM
-            // session ended, and re-runs the send on retry.
-            analytics.trackAction(
-                "message_send",
-                mapOf("num_bytes" to finalMessageText.length, "is_reply" to (replyId != null)),
-            )
+                SendMessageOutcome.Queued(packetId)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (ex: Exception) {
             Logger.e(ex) { "Failed to enqueue message packet" }
             throw ex
         }
-
-        return SendMessageOutcome.Queued(packetId)
     }
 
     // Direct message side-effects: share the contact's public key (PKI) or favorite the node (legacy) before sending
