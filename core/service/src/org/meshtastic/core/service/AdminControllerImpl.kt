@@ -346,6 +346,11 @@ internal class AdminControllerImpl(
         return onNode(destNum) { factoryReset(preserveBleBonds = false) }
     }
 
+    /**
+     * Sends the local factory reset only while [session] owns admission, in that session's scope so teardown cancels
+     * it. A refusal before dispatch is [AdminResult.NodeUnreachable]; a session loss or transport failure after
+     * dispatch starts is [AdminResult.Timeout] (unconfirmed), while explicit caller cancellation propagates.
+     */
     override suspend fun factoryResetOn(session: RadioSessionContext, destNum: Int): AdminResult<Unit> {
         if (!isLocal(destNum)) return AdminResult.NodeUnreachable
         var dispatchAttempted = false

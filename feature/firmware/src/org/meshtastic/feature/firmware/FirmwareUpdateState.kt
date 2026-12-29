@@ -138,10 +138,8 @@ sealed interface FirmwareUpdateState {
      *   dispatched because verification did not complete, so a later retry reports it as not applied instead of
      *   silently dropping it.
      */
-    data class VerificationFailed(
-        val restoreRefused: Boolean = false,
-        val factoryResetNotApplied: Boolean = false,
-    ) : FirmwareUpdateState
+    data class VerificationFailed(val restoreRefused: Boolean = false, val factoryResetNotApplied: Boolean = false) :
+        FirmwareUpdateState
 
     /**
      * An error occurred at any stage of the update pipeline.
@@ -156,6 +154,8 @@ sealed interface FirmwareUpdateState {
      * @property notInUpdateMode True when the radio was asked to restart into update mode and never showed up in it.
      * @property bootloaderAdvice True when the screen says the bootloader likely needs updating over USB. Set only by a
      *   Bluetooth update whose [notInUpdateMode] radio has a bootloader that may predate 2.6.0.
+     * @property factoryResetNotApplied True when the user opted into a post-update factory reset that was not applied
+     *   for this failed update, so the failure screen reports it beside the failure.
      */
     data class Error(
         val error: UiText,
@@ -165,6 +165,7 @@ sealed interface FirmwareUpdateState {
         val details: UiText? = null,
         val notInUpdateMode: Boolean = false,
         val bootloaderAdvice: Boolean = false,
+        val factoryResetNotApplied: Boolean = false,
     ) : FirmwareUpdateState
 
     /**

@@ -113,6 +113,7 @@ class FakeNodeRepository :
             displayNameSets.clear()
             setNodeDisplayNameFailure = null
             nodeDbSnapshotProvider = null
+            onMyNodeInfoSet = null
         }
     }
 

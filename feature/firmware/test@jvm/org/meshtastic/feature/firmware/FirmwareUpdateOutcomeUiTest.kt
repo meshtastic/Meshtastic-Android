@@ -23,6 +23,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
 import org.meshtastic.core.model.FirmwareReleaseType
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.firmware_update_reconnect_needs_selection
 import org.meshtastic.core.resources.firmware_update_reset_not_applied
 import org.meshtastic.core.resources.firmware_update_stage_done
@@ -112,6 +113,28 @@ class FirmwareUpdateOutcomeUiTest {
         onNodeWithText(getString(Res.string.firmware_update_stage_done)).assertIsDisplayed()
         onNodeWithText(getString(Res.string.firmware_update_success_reset_not_applied)).assertDoesNotExist()
         onNodeWithText(getString(Res.string.firmware_update_success_reset_unconfirmed)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a failed update reports a refused reset beside its failure`() = runComposeUiTest {
+        setOutcomeContent(
+            FirmwareUpdateState.Error(
+                error = UiText.DynamicString("bootloader not upgraded"),
+                firmwareReinstalled = true,
+                factoryResetNotApplied = true,
+            ),
+        )
+
+        onNodeWithText("bootloader not upgraded").assertIsDisplayed()
+        onNodeWithText(getString(Res.string.firmware_update_reset_not_applied)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a failed update without a wipe opt-in shows no reset outcome`() = runComposeUiTest {
+        setOutcomeContent(FirmwareUpdateState.Error(UiText.DynamicString("bootloader not upgraded")))
+
+        onNodeWithText("bootloader not upgraded").assertIsDisplayed()
+        onNodeWithText(getString(Res.string.firmware_update_reset_not_applied)).assertDoesNotExist()
     }
 
     @Test

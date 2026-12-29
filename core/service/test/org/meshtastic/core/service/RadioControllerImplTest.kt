@@ -2741,6 +2741,42 @@ class RadioControllerImplTest {
     }
 
     @Test
+    fun postUpdateResetDispatchesOnTheVerifiedSessionAndSessionLossIsUnconfirmed() = runTest {
+        val (controller, transport) = resetSdkRadio()
+        val reset = async { controller.factoryResetOn(EDIT_SESSION, destNum = 123) }
+        runCurrent()
+
+        assertEquals(1, factoryResetPackets(transport).size, "the reset reached the SDK transport once")
+        assertFalse(reset.isCompleted, "the reset waits for its routing answer")
+
+        radioInterfaceService.disconnect()
+        val result = reset.await()
+
+        assertEquals(
+            AdminResult.Timeout,
+            result,
+            "a transmitted reset whose session closes is unconfirmed, not cancelled",
+        )
+        assertFalse(reset.isCancelled, "session closure must not cancel the caller")
+        assertEquals(1, factoryResetPackets(transport).size, "the reset is never retried or dispatched twice")
+    }
+
+    @Test
+    fun postUpdateResetCallerCancellationPropagatesWithoutRetry() = runTest {
+        val (controller, transport) = resetSdkRadio()
+        val reset = async { controller.factoryResetOn(EDIT_SESSION, destNum = 123) }
+        runCurrent()
+        assertEquals(1, factoryResetPackets(transport).size)
+
+        reset.cancel()
+        assertFailsWith<CancellationException> { reset.await() }
+        runCurrent()
+
+        assertEquals(1, factoryResetPackets(transport).size, "a cancelled caller never retries the reset")
+        assertTrue(radioInterfaceService.isSessionActive(EDIT_SESSION), "cancelling the caller keeps the session")
+    }
+
+    @Test
     fun postUpdateResetRefusesAReconnectedClientWhoseLocalNodeChanged() = runTest {
         val transport =
             FakeRadioTransport(
@@ -2785,6 +2821,7 @@ class RadioControllerImplTest {
         assertTrue(factoryResetPackets(transport).isEmpty(), "the reconnected node must not receive the reset")
         assertTrue(radioInterfaceService.isSessionActive(EDIT_SESSION), "the refusal leaves the app session open")
     }
+
     @Test
     fun postUpdateResetIsRejectedWhenTheVerifiedSessionIsReplacedDuringDispatch() = runTest {
         val admin = recordingAdmin()
@@ -3406,6 +3443,28 @@ class RadioControllerImplTest {
         radioInterfaceService.client = client
         return Triple(controller, transport, client)
     }
+
+    private suspend fun TestScope.resetSdkRadio(): Pair<RadioControllerImpl, FakeRadioTransport> {
+        val (transport, client) = hamClient()
+        val controller =
+            createController(
+                scope = backgroundScope,
+                myNodeNum = 123,
+                deviceAddress = EDIT_SESSION.address,
+                activeSession = null,
+            )
+        radioInterfaceService.client = client
+        radioInterfaceService.adminApi = null
+        radioInterfaceService.sessionActiveResolver = null
+        radioInterfaceService.sessionScopeResolver = null
+        radioInterfaceService.setActiveSession(EDIT_SESSION, backgroundScope)
+        client.connect()
+        runCurrent()
+        return controller to transport
+    }
+
+    private fun factoryResetPackets(transport: FakeRadioTransport): List<MeshPacket> =
+        transport.outboundPackets().filter { hamAdminOf(it)?.factory_reset_device == 1 }
 
     // Regression: sending the caller's zero tx_power/frequency instead of the radio's LoRa values.
     // Oracle: firmware AdminModule.cpp:1942-1943 applies both verbatim.

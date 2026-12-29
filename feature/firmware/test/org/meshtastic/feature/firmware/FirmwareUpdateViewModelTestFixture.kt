@@ -32,6 +32,7 @@ import org.meshtastic.core.model.SoftDeviceVariant
 import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
 import org.meshtastic.core.repository.NodeRestartTracker
 import org.meshtastic.core.repository.PlatformAnalytics
+import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.testing.ble.FakeBluetoothRepository
 import org.meshtastic.core.testing.device.FakeDeviceHardwareRepository
 import org.meshtastic.core.testing.device.FakeFirmwareReleaseRepository
@@ -143,12 +144,15 @@ abstract class FirmwareUpdateViewModelTestFixture {
         Dispatchers.resetMain()
     }
 
-    internal fun createViewModel(analytics: PlatformAnalytics = this.analytics) = FirmwareUpdateViewModel(
+    internal fun createViewModel(
+        analytics: PlatformAnalytics = this.analytics,
+        controller: RadioController = radioController,
+    ) = FirmwareUpdateViewModel(
         firmwareReleaseRepository,
         deviceHardwareRepository,
         maintenanceUf2Repository,
         nodeRepository,
-        radioController,
+        controller,
         radioPrefs,
         bootloaderWarningDataSource,
         firmwareRecoveryDataSource,

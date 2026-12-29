@@ -37,7 +37,7 @@ import kotlin.jvm.JvmInline
  * under this lease. Call [release] exactly once, in a `finally` block.
  */
 interface RadioOwnership {
-    /** Releases the device-switch mutex; idempotent. */
+    /** Releases the device-switch mutex once; repeated or concurrent calls are no-ops. */
     fun release()
 }
 
@@ -207,11 +207,12 @@ interface RadioController :
      * Runs [block] only when [expectedAddress] is the live transport selection and, when [expectedSessionGeneration] is
      * non-null, the active session at entry matches [expectedAddress] and that generation and still owns admission. The
      * selection check, session check and [block] run under the device-switch mutex, so a concurrent selection change
-     * cannot switch the radio or database while [block] runs. The session check is entry-only: transport-side teardown
-     * or a same-address session replacement can still revoke the session while [block] suspends, and this function
-     * neither cancels nor rolls back [block]'s work. Operations inside [block] that depend on session admission must
-     * validate that session themselves rather than relying on this wrapper. Returns null without running [block] when
-     * the entry ownership check fails.
+     * cannot switch the radio or database while [block] runs. The block must not call operations that acquire that same
+     * non-reentrant mutex, such as [setDeviceAddress] or [restoreLocalConfiguration]. The session check is entry-only:
+     * transport-side teardown or a same-address session replacement can still revoke the session while [block]
+     * suspends, and this function neither cancels nor rolls back [block]'s work. Operations inside [block] that depend
+     * on session admission must validate that session themselves rather than relying on this wrapper. Returns null
+     * without running [block] when the entry ownership check fails.
      */
     suspend fun <T> runIfRadioOwned(
         expectedAddress: String,

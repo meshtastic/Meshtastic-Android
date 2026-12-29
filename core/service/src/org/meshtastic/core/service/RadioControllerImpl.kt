@@ -21,6 +21,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
+import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.StateFlow
@@ -588,12 +589,11 @@ private class RadioSelectionDelegate(
             if (!isOwned(expectedAddress, expectedSessionGeneration)) return null
             handedOff = true
             return object : RadioOwnership {
-                private var released = false
+                private val released = atomic(false)
 
                 override fun release() {
-                    if (released) return
-                    released = true
-                    deviceSwitchMutex.unlock()
+                    // A concurrent repeat must not unlock a selection that acquired the mutex after the first release.
+                    if (released.compareAndSet(false, true)) deviceSwitchMutex.unlock()
                 }
             }
         } finally {

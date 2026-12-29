@@ -52,8 +52,11 @@ class RadioMeshLink(
 
     // Sent without waiting for the radio's answer, as the app always has: a rebooting radio may never acknowledge, so
     // the firmware's notification decides. The status flag tells the app to route that notification to the update.
-    suspend fun requestOta(event: AdminMessage.OTAEvent): AdminResult<Unit> {
-        firmwareUpdateStatusRepository.beginOtaPreflight()
+    suspend fun requestOta(
+        event: AdminMessage.OTAEvent,
+        authorization: FirmwareUpdateAuthorization? = null,
+    ): AdminResult<Unit> {
+        firmwareUpdateStatusRepository.beginOtaPreflight(authorization)
         val myNodeNum = nodeRepository.myNodeInfo.value?.myNodeNum ?: return AdminResult.Success(Unit)
         radioController.requestRebootOta(
             myNodeNum,
@@ -64,9 +67,10 @@ class RadioMeshLink(
     }
 
     // The controller owns the temporary deselection: it only releases the flash's armed target, keeps the unique
-    // restore authorization for that release, and never pulls down another radio a stale release finds selected.
+    // restore authorization for that release, and never pulls down another radio a stale release finds selected. A
+    // stale release also leaves a newer flash's OTA status preflight active.
     suspend fun releaseForFlash(authorization: FirmwareUpdateAuthorization) {
-        firmwareUpdateStatusRepository.finishOtaPreflight()
+        firmwareUpdateStatusRepository.finishOtaPreflight(authorization)
         radioController.releaseForFirmwareUpdate(authorization)
     }
 
@@ -76,7 +80,7 @@ class RadioMeshLink(
             get() = this@RadioMeshLink.notifications
 
         override suspend fun requestOta(event: AdminMessage.OTAEvent): AdminResult<Unit> =
-            this@RadioMeshLink.requestOta(event)
+            this@RadioMeshLink.requestOta(event, authorization)
 
         override suspend fun release() = releaseForFlash(authorization)
     }

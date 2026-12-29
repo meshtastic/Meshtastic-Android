@@ -259,8 +259,8 @@ class FirmwareUpdateViewModel(
 
     /**
      * The visible outcome of this update's opted-in factory reset, or null when this update did not opt in. Consumed
-     * from [pendingFactoryResetAfterUpdate] at verification start and preserved across retries, so an undelivered
-     * reset stays reported as not applied and a dispatched or ambiguous reset is never attempted again.
+     * from [pendingFactoryResetAfterUpdate] at verification start and preserved across retries, so an undelivered reset
+     * stays reported as not applied and a dispatched or ambiguous reset is never attempted again.
      */
     private var postUpdateFactoryResetOutcome: PostUpdateFactoryResetResult? = null
 
@@ -368,7 +368,6 @@ class FirmwareUpdateViewModel(
 
     fun cancelUpdate() {
         if (stopping?.isActive == true) return
-        errorOnceVerified = null
         resetPostUpdateFactoryResetForNewAttempt()
         // First, so a handler that unwinds into Error as it is cancelled cannot report the cancel as a failure.
         flashAttempt?.cancelled()
@@ -773,15 +772,16 @@ class FirmwareUpdateViewModel(
         runPersistedRecord = false
         errorOnceVerified = null
         updateJob = viewModelScope.launch {
-            val authorization =
-                originalDeviceAddress?.takeUnless(::isSerialInterfaceAddress)?.let {
-                    radioController.beginFirmwareUpdate(it)
-                }
+            var authorization: FirmwareUpdateAuthorization? = null
             val failed = FirmwareUpdateState.Error(UiText.Resource(Res.string.firmware_update_failed))
             val endFailed: suspend (FirmwareUpdateState.Error) -> Unit = {
                 endFailedUpdate(mapError(it), strandedBefore, authorization)
             }
             try {
+                authorization =
+                    originalDeviceAddress?.takeUnless(::isSerialInterfaceAddress)?.let {
+                        radioController.beginFirmwareUpdate(it)
+                    }
                 tempFirmwareFile = runUpdate(authorization)
                 when (val finalState = state.value) {
                     is FirmwareUpdateState.Success ->
@@ -834,9 +834,10 @@ class FirmwareUpdateViewModel(
         strandedBefore: Boolean,
         authorization: FirmwareUpdateAuthorization?,
     ) {
-        state.value = error
+        val errorWithResetOutcome = error.copy(factoryResetNotApplied = consumePostUpdateFactoryResetOnFailure())
+        state.value = errorWithResetOutcome
         tempFirmwareFile = cleanupTemporaryFiles(fileHandler, tempFirmwareFile)
-        if (!error.nothingWritten || strandedBefore) return
+        if (!errorWithResetOutcome.nothingWritten || strandedBefore) return
         // Only a record this run wrote is its own to retire; another device's record stays.
         if (runPersistedRecord) retireRecoveryRecord()
         originalDeviceAddress?.let { target ->
@@ -853,6 +854,7 @@ class FirmwareUpdateViewModel(
      */
     private suspend fun verifyThenShow(error: FirmwareUpdateState.Error, authorization: FirmwareUpdateAuthorization?) {
         tempFirmwareFile = cleanupTemporaryFiles(fileHandler, tempFirmwareFile)
+        currentCoroutineContext().ensureActive()
         errorOnceVerified = error
         verifyUpdateResult(originalDeviceAddress, authorization = authorization)
     }
@@ -978,7 +980,6 @@ class FirmwareUpdateViewModel(
         // A maintenance run is a new flow: it owns no record, whatever an earlier run left in these flags.
         runStrandedBefore = false
         runPersistedRecord = false
-        errorOnceVerified = null
         resetPostUpdateFactoryResetForNewAttempt()
         bootloaderFault.value = null
 
@@ -1594,16 +1595,25 @@ class FirmwareUpdateViewModel(
     private fun resetPostUpdateFactoryResetForNewAttempt() {
         pendingFactoryResetAfterUpdate = false
         postUpdateFactoryResetOutcome = null
+        errorOnceVerified = null
         verificationAttempt++
+    }
+
+    /** Consumes a still-armed wipe opt-in into a reported refusal so no later path can dispatch it. */
+    private fun consumePostUpdateFactoryResetOnFailure(): Boolean {
+        if (pendingFactoryResetAfterUpdate) {
+            pendingFactoryResetAfterUpdate = false
+            postUpdateFactoryResetOutcome = PostUpdateFactoryResetResult.NotApplied
+        }
+        return postUpdateFactoryResetOutcome == PostUpdateFactoryResetResult.NotApplied
     }
 
     private fun isCurrentVerification(attempt: Long): Boolean = attempt == verificationAttempt
 
-    private fun verificationFailedState(restoreRefused: Boolean = false) =
-        FirmwareUpdateState.VerificationFailed(
-            restoreRefused = restoreRefused,
-            factoryResetNotApplied = postUpdateFactoryResetOutcome == PostUpdateFactoryResetResult.NotApplied,
-        )
+    private fun verificationFailedState(restoreRefused: Boolean = false) = FirmwareUpdateState.VerificationFailed(
+        restoreRefused = restoreRefused,
+        factoryResetNotApplied = postUpdateFactoryResetOutcome == PostUpdateFactoryResetResult.NotApplied,
+    )
 
     /**
      * Verifies the update, holding the radio operation for the whole wait.
@@ -1618,6 +1628,7 @@ class FirmwareUpdateViewModel(
         authorization: FirmwareUpdateAuthorization? = null,
     ) {
         val attempt = ++verificationAttempt
+        val pendingError = errorOnceVerified
         // Consume the wipe opt-in into a per-update outcome: whatever this verification concludes, it must never leak
         // into a later update flow or be silently re-armed by a retry, and a reset that never dispatched must remain
         // visible as not applied when verification succeeds later.
@@ -1637,7 +1648,7 @@ class FirmwareUpdateViewModel(
                 state.value = verificationFailedState(restoreRefused = true)
                 return@withOperation
             }
-            performUpdateVerification(attempt, address, wasLowSpeedTransfer, factoryResetAfterVerify)
+            performUpdateVerification(attempt, address, wasLowSpeedTransfer, factoryResetAfterVerify, pendingError)
         }
     }
 
@@ -1706,6 +1717,7 @@ class FirmwareUpdateViewModel(
         address: String?,
         wasLowSpeedTransfer: Boolean,
         factoryResetAfterVerify: Boolean,
+        pendingError: FirmwareUpdateState.Error?,
     ) {
         if (!isCurrentVerification(attempt)) return
         if (address == null) {
@@ -1713,6 +1725,17 @@ class FirmwareUpdateViewModel(
             state.value = verificationFailedState()
             return
         }
+        performVerifiedUpdateCompletion(attempt, address, wasLowSpeedTransfer, factoryResetAfterVerify, pendingError)
+    }
+
+    /** Verifies the flashed node, binds the app to it, and reports the verified outcome or a refused reset. */
+    private suspend fun performVerifiedUpdateCompletion(
+        attempt: Long,
+        address: String,
+        wasLowSpeedTransfer: Boolean,
+        factoryResetAfterVerify: Boolean,
+        pendingError: FirmwareUpdateState.Error?,
+    ) {
         val expected = expectedFirmwareVersion
         var admission: VerifiedAdmission? = null
         try {
@@ -1737,33 +1760,56 @@ class FirmwareUpdateViewModel(
                         "reported=${nodeRepository.myNodeInfo.value?.firmwareVersion})"
                 }
                 if (isCurrentVerification(attempt)) state.value = verificationFailedState()
-                return
+            } else {
+                completeVerifiedUpdate(attempt, admitted, wasLowSpeedTransfer, factoryResetAfterVerify, pendingError)
             }
-            // External cancellation between admission and the first cleanup step must not start completion.
-            currentCoroutineContext().ensureActive()
-            if (!isCurrentVerification(attempt)) return
-            // Recovery completion, node-DB clearing and the opted-in reset all use the verified session's fresh
-            // handshake identity, never a DB-backed cached node number that may belong to a previous session.
-            val verified = admitted.verified
-            val nodeNum = verified.nodeNum
-            verified.firmwareVersion?.let { currentFirmwareVersion.value = it }
-            pendingRecovery = null
-            firmwareRecoveryDataSource.clear()
-            if (!isCurrentVerification(attempt)) return
-            currentCoroutineContext().ensureActive()
-            if (factoryResetAfterVerify && !dispatchPostUpdateFactoryReset(attempt, verified.session, nodeNum)) return
-            state.value =
-                errorOnceVerified?.also { errorOnceVerified = null }
-                    ?: FirmwareUpdateState.Success(
-                        wasLowSpeedTransfer,
-                        deviceWasWiped = postUpdateFactoryResetOutcome == PostUpdateFactoryResetResult.Wiped,
-                        verified = true,
-                        factoryResetNotApplied = postUpdateFactoryResetOutcome == PostUpdateFactoryResetResult.NotApplied,
-                        factoryResetUnconfirmed = postUpdateFactoryResetOutcome == PostUpdateFactoryResetResult.Unconfirmed,
-                    )
         } finally {
             // Covers timeout/cancellation discarding the timeout result after lease capture and cleanup failures.
             admission?.ownership?.release()
+        }
+    }
+
+    /** Cleans up the verified session's recovery record, reports a refused reset, or completes the update. */
+    private suspend fun completeVerifiedUpdate(
+        attempt: Long,
+        admitted: VerifiedAdmission,
+        wasLowSpeedTransfer: Boolean,
+        factoryResetAfterVerify: Boolean,
+        pendingError: FirmwareUpdateState.Error?,
+    ) {
+        // External cancellation between admission and the first cleanup step must not start completion.
+        currentCoroutineContext().ensureActive()
+        if (!isCurrentVerification(attempt)) return
+        // Recovery completion, node-DB clearing and the opted-in reset all use the verified session's fresh
+        // handshake identity, never a DB-backed cached node number that may belong to a previous session.
+        val verified = admitted.verified
+        val nodeNum = verified.nodeNum
+        verified.firmwareVersion?.let { currentFirmwareVersion.value = it }
+        pendingRecovery = null
+        firmwareRecoveryDataSource.clear()
+        if (!isCurrentVerification(attempt)) return
+        if (pendingError != null) {
+            // A failed bootloader check after the firmware was put back is verified only to clear its recovery
+            // record and bind the radio. The failed update must never dispatch the opted-in factory reset or clear
+            // the node database, and its failure screen reports that the reset was not applied.
+            state.value =
+                pendingError.copy(
+                    factoryResetNotApplied = postUpdateFactoryResetOutcome == PostUpdateFactoryResetResult.NotApplied,
+                )
+            if (isCurrentVerification(attempt)) errorOnceVerified = null
+        } else {
+            if (!factoryResetAfterVerify || dispatchPostUpdateFactoryReset(attempt, verified.session, nodeNum)) {
+                state.value =
+                    FirmwareUpdateState.Success(
+                        wasLowSpeedTransfer,
+                        deviceWasWiped = postUpdateFactoryResetOutcome == PostUpdateFactoryResetResult.Wiped,
+                        verified = true,
+                        factoryResetNotApplied =
+                        postUpdateFactoryResetOutcome == PostUpdateFactoryResetResult.NotApplied,
+                        factoryResetUnconfirmed =
+                        postUpdateFactoryResetOutcome == PostUpdateFactoryResetResult.Unconfirmed,
+                    )
+            }
         }
     }
 

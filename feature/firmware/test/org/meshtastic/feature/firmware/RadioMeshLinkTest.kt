@@ -81,15 +81,33 @@ class RadioMeshLinkTest {
     fun `an OTA request starts the preflight and releasing the radio ends it`() = runTest {
         val status = FirmwareUpdateStatusRepository()
         val link = RadioMeshLink(radio, FakeNodeRepository(), status)
+        val authorization = FirmwareUpdateAuthorization(1)
 
-        link.requestOta(otaEvent(OTAMode.OTA_BLE))
+        link.forAuthorization(authorization).requestOta(otaEvent(OTAMode.OTA_BLE))
         val whileAwaiting = status.status.value
-        link.forAuthorization(FirmwareUpdateAuthorization(1)).release()
+        link.forAuthorization(authorization).release()
 
         assertTrue(whileAwaiting.isAwaitingOtaStatus)
         assertTrue(whileAwaiting.isOtaUpdateActive)
         assertFalse(status.status.value.isAwaitingOtaStatus)
         assertTrue(status.status.value.isOtaUpdateActive)
+    }
+
+    @Test
+    fun `a stale release leaves a newer flash OTA preflight awaiting its status`() = runTest {
+        val nodes = FakeNodeRepository().apply { setMyNodeInfo(TestDataFactory.createMyNodeInfo(myNodeNum = 42)) }
+        val status = FirmwareUpdateStatusRepository()
+        val link = RadioMeshLink(radio, nodes, status)
+        val stale = FirmwareUpdateAuthorization(1)
+        val fresh = FirmwareUpdateAuthorization(2)
+
+        link.forAuthorization(stale).requestOta(otaEvent(OTAMode.OTA_BLE))
+        link.forAuthorization(fresh).requestOta(otaEvent(OTAMode.OTA_BLE))
+        link.forAuthorization(stale).release()
+
+        assertTrue(status.status.value.isAwaitingOtaStatus, "the newer flash's preflight stays active")
+        link.forAuthorization(fresh).release()
+        assertFalse(status.status.value.isAwaitingOtaStatus)
     }
 
     @Test

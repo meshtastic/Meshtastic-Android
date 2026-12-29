@@ -1700,6 +1700,15 @@ internal fun ErrorState(
     if (advice) {
         TextButton(onClick = { openUrl(BOOTLOADER_UPDATE_DOCS_URL) }) { Text(stringResource(Res.string.learn_more)) }
     }
+    if (state.factoryResetNotApplied) {
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = stringResource(Res.string.firmware_update_reset_not_applied),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
     // The advice replaces the failure's own text, which then moves under Details.
     (if (advice) state.details ?: state.error else state.details)?.let { details ->
         Spacer(Modifier.height(8.dp))

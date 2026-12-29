@@ -20,6 +20,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -38,12 +39,15 @@ import org.meshtastic.core.model.FirmwareReleaseType
 import org.meshtastic.core.model.MaintenanceUf2Manifest
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.SoftDeviceVariant
+import org.meshtastic.core.repository.FirmwareUpdateAuthorization
 import org.meshtastic.core.repository.FirmwareUpdateProgress
+import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.firmware_recovery_ble_usb
 import org.meshtastic.core.resources.firmware_update_battery_low
+import org.meshtastic.core.resources.firmware_update_failed
 import org.meshtastic.core.resources.firmware_update_no_device
 import org.meshtastic.core.resources.firmware_update_stage_sending
 import org.meshtastic.core.resources.firmware_update_unknown_hardware
@@ -2567,8 +2571,17 @@ class FirmwareUpdateViewModelTest : FirmwareUpdateViewModelTestFixture() {
             runCurrent()
             radioController.setConnectionState(ConnectionState.Connected)
             runCurrent()
-            advanceUntilIdle()
+            advanceTimeBy(119.seconds)
+            runCurrent()
+            assertIs<FirmwareUpdateState.Verifying>(
+                viewModel.state.value,
+                "admission retries share the original verification deadline",
+            )
+            assertTrue(radioController.factoryResetCalls.isEmpty())
+            assertEquals(0, firmwareRecoveryDataSource.clearCount)
 
+            advanceTimeBy(2.seconds)
+            runCurrent()
             assertIs<FirmwareUpdateState.VerificationFailed>(viewModel.state.value)
             assertTrue(radioController.factoryResetCalls.isEmpty())
             assertEquals(0, firmwareRecoveryDataSource.clearCount)
@@ -2666,5 +2679,252 @@ class FirmwareUpdateViewModelTest : FirmwareUpdateViewModelTestFixture() {
         runCurrent()
         assertIs<FirmwareUpdateState.Success>(viewModel.state.value)
         assertTrue(radioController.firmwareRestoreCalls.isEmpty())
+    }
+
+    @Test
+    fun `an opted-in bootloader failure verifies without dispatching the reset or clearing nodes`() = runTest {
+        advanceUntilIdle()
+        val notUpgraded =
+            FirmwareUpdateState.Error(UiText.DynamicString("bootloader not upgraded"), firmwareReinstalled = true)
+        firmwareUpdateManager.startUpdateHandler = { _, _, _, updateState, _ ->
+            updateState(notUpgraded)
+            null
+        }
+        nodeRepository.setNodes(listOf(TestDataFactory.createTestNode(num = 123, userId = "!1234abcd")))
+
+        viewModel.startUpdate(wipeDevice = true)
+        runCurrent()
+        assertIs<FirmwareUpdateState.Verifying>(viewModel.state.value)
+
+        radioController.setConnectionState(ConnectionState.Connected)
+        advanceUntilIdle()
+
+        val state = assertIs<FirmwareUpdateState.Error>(viewModel.state.value)
+        assertEquals(notUpgraded.error, state.error)
+        assertTrue(state.firmwareReinstalled)
+        assertTrue(state.factoryResetNotApplied, "the opted-in reset was not applied on the failed update")
+        assertTrue(radioController.factoryResetCalls.isEmpty(), "the bootloader failure never dispatches a reset")
+        assertTrue(radioController.factoryResetResolvedSessions.isEmpty())
+        assertEquals(1, nodeRepository.nodeDBbyNum.value.size, "the node database is not cleared")
+        assertTrue(firmwareRecoveryDataSource.clearCount > 0, "verification still retires the recovery record")
+    }
+
+    @Test
+    fun `an opted-in bootloader failure keeps the reset unapplied across timeout and retry`() = runTest {
+        advanceUntilIdle()
+        val notUpgraded =
+            FirmwareUpdateState.Error(UiText.DynamicString("bootloader not upgraded"), firmwareReinstalled = true)
+        firmwareUpdateManager.startUpdateHandler = { _, _, _, updateState, _ ->
+            updateState(notUpgraded)
+            null
+        }
+        nodeRepository.setNodes(listOf(TestDataFactory.createTestNode(num = 123, userId = "!1234abcd")))
+
+        viewModel.startUpdate(wipeDevice = true)
+        advanceUntilIdle()
+
+        val failed = assertIs<FirmwareUpdateState.VerificationFailed>(viewModel.state.value)
+        assertTrue(failed.factoryResetNotApplied)
+        assertTrue(radioController.factoryResetCalls.isEmpty())
+        assertEquals(1, nodeRepository.nodeDBbyNum.value.size)
+
+        radioController.setConnectionState(ConnectionState.Connected)
+        viewModel.retryVerification()
+        advanceUntilIdle()
+
+        val state = assertIs<FirmwareUpdateState.Error>(viewModel.state.value)
+        assertEquals(notUpgraded.error, state.error)
+        assertTrue(state.firmwareReinstalled)
+        assertTrue(state.factoryResetNotApplied, "the failed update still reports the reset as not applied")
+        assertTrue(radioController.factoryResetCalls.isEmpty(), "a retry never dispatches the failed update's reset")
+        assertEquals(1, nodeRepository.nodeDBbyNum.value.size)
+        assertTrue(firmwareRecoveryDataSource.clearCount > 0)
+    }
+
+    @Test
+    fun `an opted-in bootloader failure keeps the reset unapplied across a refused restore and retry`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val other = "x11:22:33:44:55:66"
+        radioPrefs.devAddr.value = target
+        viewModel = createViewModel()
+        advanceUntilIdle()
+        val notUpgraded =
+            FirmwareUpdateState.Error(UiText.DynamicString("bootloader not upgraded"), firmwareReinstalled = true)
+        firmwareUpdateManager.startUpdateHandler = { _, _, _, updateState, _ ->
+            radioController.releaseForFirmwareUpdate(firmwareUpdateManager.lastAuthorization!!)
+            radioController.setDeviceAddress(other)
+            updateState(notUpgraded)
+            null
+        }
+        nodeRepository.setNodes(listOf(TestDataFactory.createTestNode(num = 123, userId = "!1234abcd")))
+
+        viewModel.startUpdate(wipeDevice = true)
+        advanceUntilIdle()
+
+        val failed = assertIs<FirmwareUpdateState.VerificationFailed>(viewModel.state.value)
+        assertTrue(failed.restoreRefused)
+        assertTrue(failed.factoryResetNotApplied)
+        assertTrue(radioController.factoryResetCalls.isEmpty())
+        assertEquals(1, nodeRepository.nodeDBbyNum.value.size)
+
+        radioController.setDeviceAddress(target)
+        radioController.setConnectionState(ConnectionState.Connected)
+        viewModel.retryVerification()
+        advanceUntilIdle()
+
+        val state = assertIs<FirmwareUpdateState.Error>(viewModel.state.value)
+        assertEquals(notUpgraded.error, state.error)
+        assertTrue(state.factoryResetNotApplied)
+        assertTrue(radioController.factoryResetCalls.isEmpty())
+        assertEquals(1, nodeRepository.nodeDBbyNum.value.size)
+    }
+
+    @Test
+    fun `a fresh wipe opt-in after an unapplied bootloader failure resets once`() = runTest {
+        advanceUntilIdle()
+        var handler: FirmwareUpdateState =
+            FirmwareUpdateState.Error(UiText.DynamicString("bootloader not upgraded"), firmwareReinstalled = true)
+        firmwareUpdateManager.startUpdateHandler = { _, _, _, updateState, _ ->
+            updateState(handler)
+            null
+        }
+        nodeRepository.setNodes(listOf(TestDataFactory.createTestNode(num = 123, userId = "!1234abcd")))
+
+        viewModel.startUpdate(wipeDevice = true)
+        runCurrent()
+        radioController.setConnectionState(ConnectionState.Connected)
+        advanceUntilIdle()
+        val failed = assertIs<FirmwareUpdateState.Error>(viewModel.state.value)
+        assertTrue(failed.factoryResetNotApplied)
+        assertTrue(radioController.factoryResetCalls.isEmpty())
+        assertEquals(1, nodeRepository.nodeDBbyNum.value.size)
+
+        viewModel.checkForUpdates()
+        advanceUntilIdle()
+        assertIs<FirmwareUpdateState.Ready>(viewModel.state.value)
+        handler = FirmwareUpdateState.Success()
+        viewModel.startUpdate(wipeDevice = true)
+        runCurrent()
+        advanceTimeBy(4.seconds)
+        runCurrent()
+
+        val wiped = assertIs<FirmwareUpdateState.Success>(viewModel.state.value)
+        assertTrue(wiped.deviceWasWiped)
+        assertFalse(wiped.factoryResetNotApplied)
+        assertFalse(wiped.factoryResetUnconfirmed)
+        assertEquals(listOf(123), radioController.factoryResetCalls)
+        assertTrue(nodeRepository.nodeDBbyNum.value.isEmpty(), "the successful wipe clears the local node database")
+    }
+
+    @Test
+    fun `an authorization failure before the update reports the error and skips the flash`() = runTest {
+        advanceUntilIdle()
+        val controller =
+            object : RadioController by radioController {
+                override suspend fun beginFirmwareUpdate(address: String): FirmwareUpdateAuthorization =
+                    error("authorization refused")
+            }
+        viewModel = createViewModel(controller = controller)
+        advanceUntilIdle()
+        var started = false
+        firmwareUpdateManager.startUpdateHandler = { _, _, _, updateState, _ ->
+            started = true
+            updateState(FirmwareUpdateState.Success())
+            null
+        }
+
+        viewModel.startUpdate()
+        advanceUntilIdle()
+
+        assertFalse(started)
+        val error = assertIs<FirmwareUpdateState.Error>(viewModel.state.value)
+        assertEquals(UiText.Resource(Res.string.firmware_update_failed), error.error)
+        assertFalse(error.factoryResetNotApplied)
+    }
+
+    @Test
+    fun `a cancellation while arming the update authorization is rethrown`() = runTest {
+        advanceUntilIdle()
+        val authorizationStarted = CompletableDeferred<Unit>()
+        val controller =
+            object : RadioController by radioController {
+                override suspend fun beginFirmwareUpdate(address: String): FirmwareUpdateAuthorization {
+                    authorizationStarted.complete(Unit)
+                    awaitCancellation()
+                }
+            }
+        viewModel = createViewModel(controller = controller)
+        advanceUntilIdle()
+        var started = false
+        firmwareUpdateManager.startUpdateHandler = { _, _, _, updateState, _ ->
+            started = true
+            updateState(FirmwareUpdateState.Success())
+            null
+        }
+
+        viewModel.startUpdate()
+        runCurrent()
+        assertTrue(authorizationStarted.isCompleted)
+        viewModel.cancelUpdate()
+        advanceUntilIdle()
+
+        assertFalse(started)
+        assertIs<FirmwareUpdateState.Ready>(viewModel.state.value)
+    }
+
+    @Test
+    fun `retry verification with no grant verifies a still-selected target after restore`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        radioPrefs.devAddr.value = target
+        viewModel = createViewModel()
+        advanceUntilIdle()
+        firmwareUpdateManager.startUpdateHandler = { _, _, _, updateState, _ ->
+            radioController.releaseForFirmwareUpdate(firmwareUpdateManager.lastAuthorization!!)
+            updateState(FirmwareUpdateState.Success())
+            null
+        }
+
+        viewModel.startUpdate()
+        advanceUntilIdle()
+        assertIs<FirmwareUpdateState.VerificationFailed>(viewModel.state.value)
+        assertEquals(target, radioController.selectedDeviceAddress)
+
+        radioController.setConnectionState(ConnectionState.Connected)
+        viewModel.retryVerification()
+        advanceUntilIdle()
+
+        assertIs<FirmwareUpdateState.Success>(viewModel.state.value)
+        assertEquals(target, radioController.selectedDeviceAddress)
+        assertEquals(2, radioController.firmwareRestoreCalls.size)
+        assertNull(radioController.firmwareRestoreCalls.last().authorization)
+    }
+
+    @Test
+    fun `retry verification with no grant never switches away from a newer selection`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val other = "x11:22:33:44:55:66"
+        radioPrefs.devAddr.value = target
+        viewModel = createViewModel()
+        advanceUntilIdle()
+        firmwareUpdateManager.startUpdateHandler = { _, _, _, updateState, _ ->
+            radioController.releaseForFirmwareUpdate(firmwareUpdateManager.lastAuthorization!!)
+            updateState(FirmwareUpdateState.Success())
+            null
+        }
+
+        viewModel.startUpdate()
+        advanceUntilIdle()
+        assertIs<FirmwareUpdateState.VerificationFailed>(viewModel.state.value)
+
+        radioController.setDeviceAddress(other)
+        radioController.setConnectionState(ConnectionState.Connected)
+        viewModel.retryVerification()
+        advanceUntilIdle()
+
+        val failed = assertIs<FirmwareUpdateState.VerificationFailed>(viewModel.state.value)
+        assertTrue(failed.restoreRefused)
+        assertEquals(other, radioController.selectedDeviceAddress)
+        assertNull(radioController.firmwareRestoreCalls.last().authorization)
+        assertNull(radioController.gattCacheInvalidationRequestedFor)
     }
 }
