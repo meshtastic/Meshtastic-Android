@@ -407,6 +407,27 @@ private fun localNetworkCallback(onChange: () -> Unit) = object : ConnectivityMa
 }
 
 @Composable
+actual fun rememberOpenNotificationChannel(channelId: String): (() -> Unit)? {
+    val context = LocalContext.current
+    val openAppSettings = rememberOpenAppSettings()
+    return remember(context, channelId, openAppSettings) {
+        {
+            val intent =
+                Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    .putExtra(Settings.EXTRA_CHANNEL_ID, channelId)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            try {
+                context.startActivity(intent)
+            } catch (ex: ActivityNotFoundException) {
+                Logger.w(ex) { "No notification channel settings on this device" }
+                openAppSettings()
+            }
+        }
+    }
+}
+
+@Composable
 actual fun rememberOpenAppSettings(): () -> Unit {
     val context = LocalContext.current
     return remember(context) {

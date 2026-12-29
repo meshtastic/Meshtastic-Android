@@ -21,6 +21,7 @@ import org.meshtastic.core.model.MeshBeaconOffer
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.MeshNotificationManager
 import org.meshtastic.core.repository.Notification
+import org.meshtastic.core.repository.PublicAlertNotice
 import org.meshtastic.proto.ClientNotification
 import org.meshtastic.proto.Telemetry
 import org.meshtastic.sdk.ConnectionState
@@ -93,6 +94,12 @@ class FakeMeshNotificationManager : MeshNotificationManager {
     val clearedClientNotifications = mutableListOf<ClientNotification>()
     val firmwareUpdateNotices = mutableListOf<FirmwareUpdateNotice>()
     val reconnectBlocked = mutableListOf<Pair<String, String>>()
+    val publicAlertPosts = mutableListOf<PublicAlertNotice>()
+    val cancelledPublicAlerts = mutableListOf<String>()
+    val senderRequests = mutableListOf<Pair<String, String>>()
+    var senderRequestCancelCount = 0
+        private set
+
     var clearCount = 0
         private set
 
@@ -142,6 +149,26 @@ class FakeMeshNotificationManager : MeshNotificationManager {
 
     override suspend fun showAlertNotification(contactKey: String, name: String, alert: String) {
         alertPosts += AlertPost(contactKey, name, alert)
+    }
+
+    override suspend fun showPublicAlertNotification(notice: PublicAlertNotice) {
+        publicAlertPosts += notice
+    }
+
+    override fun cancelPublicAlertNotification(key: String) {
+        cancelledPublicAlerts += key
+    }
+
+    override suspend fun showAlertSenderRequestNotification(title: String, message: String, silent: Boolean) {
+        senderRequests += title to message
+        if (!silent) audibleSenderRequestCount++
+    }
+
+    var audibleSenderRequestCount = 0
+        private set
+
+    override fun cancelAlertSenderRequestNotification() {
+        senderRequestCancelCount++
     }
 
     override suspend fun showTransparentModeSendBlocked(contactKey: String) {

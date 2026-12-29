@@ -63,13 +63,14 @@ internal fun MapCompositionLocals(content: @Composable () -> Unit) {
                 org.meshtastic.app.map.discovery.DiscoveryMap(userLat, userLon, nodes, modifier)
             },
         LocalMapMainScreenProvider provides
-            { onClickNodeChip, navigateToNodeDetails, waypointId, sitePlannerNodeNum, onOpenMeshHud ->
+            { onClickNodeChip, navigateToNodeDetails, waypointId, sitePlannerNodeNum, onOpenMeshHud, onOpenAlert ->
                 MapScreen(
                     onClickNodeChip = onClickNodeChip,
                     navigateToNodeDetails = navigateToNodeDetails,
                     waypointId = waypointId,
                     sitePlannerNodeNum = sitePlannerNodeNum,
                     onOpenMeshHud = onOpenMeshHud.takeIf { rememberMeshHudSupported() },
+                    onOpenAlert = onOpenAlert,
                 )
             },
         content = content,

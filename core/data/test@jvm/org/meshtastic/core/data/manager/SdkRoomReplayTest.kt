@@ -55,6 +55,8 @@ import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioSessionContext
+import org.meshtastic.core.testing.alert.FakePublicAlertPacketHandler
+import org.meshtastic.core.testing.alert.FakePublicAlertRepository
 import org.meshtastic.core.testing.message.FakeMessageFilter
 import org.meshtastic.core.testing.mqtt.FakeMqttManager
 import org.meshtastic.core.testing.node.FakeNeighborInfoHandler
@@ -566,6 +568,8 @@ internal fun createRoomReplayProjection(
             meshBeaconRepository = MeshBeaconRepository(beaconPrefs, scope),
             radioInterfaceService = radio,
             activeConversationTracker = ActiveConversationTracker(),
+            publicAlertHandler = lazy { FakePublicAlertPacketHandler() },
+            publicAlerts = lazy { FakePublicAlertRepository() },
             scope = serviceScope,
         )
     val recordingData =

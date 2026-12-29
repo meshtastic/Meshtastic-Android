@@ -128,6 +128,8 @@ actual val bleScanRequiresLocationServices: Boolean = false
 @Composable
 actual fun rememberOpenAppSettings(): () -> Unit = { Logger.w { "App settings not available on JVM/Desktop" } }
 
+@Composable actual fun rememberOpenNotificationChannel(channelId: String): (() -> Unit)? = null
+
 /** JVM — Desktop does not gate location behind a runtime permission. */
 @Composable actual fun rememberLocationPermissionState(): PermissionUiState = grantedPermissionUiState()
 

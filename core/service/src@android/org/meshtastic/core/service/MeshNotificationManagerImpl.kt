@@ -58,6 +58,7 @@ import org.meshtastic.core.model.MeshBeaconOffer
 import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
+import org.meshtastic.core.model.alert.AlertLevel
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.noiseFloorOrNull
 import org.meshtastic.core.model.util.toDistanceString
@@ -70,6 +71,7 @@ import org.meshtastic.core.repository.MeshNotificationManager
 import org.meshtastic.core.repository.MeshPrefs
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.PacketRepository
+import org.meshtastic.core.repository.PublicAlertNotice
 import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.SERVICE_NOTIFY_ID
 import org.meshtastic.core.repository.notificationId
@@ -235,6 +237,9 @@ internal constructor(
         private const val TAG_FIRMWARE_UPDATE = "firmware_update"
         private const val TAG_RECONNECT_BLOCKED = "reconnect_blocked"
         private const val RECONNECT_BLOCKED_ID = 1
+        private const val PUBLIC_ALERT_ID = 1
+        private const val TAG_ALERT_SENDER_REQUEST = "alert_sender_request"
+        private const val ALERT_SENDER_REQUEST_ID = 1
         private val CHANNEL_LABEL_TIMEOUT = 2.seconds
         private const val THUMBS_UP = "👍"
         private const val CONNECTIONS_REQUEST_CODE = 0x4C55
@@ -758,6 +763,32 @@ internal constructor(
         system.notify(TAG_ALERT, contactKey.hashCode(), createAlertNotification(contactKey, name, alert))
     }
 
+    override suspend fun showPublicAlertNotification(notice: PublicAlertNotice) {
+        ensureChannels()
+        system.notify(publicAlertTag(notice.key), PUBLIC_ALERT_ID, createPublicAlertNotification(notice))
+    }
+
+    override fun cancelPublicAlertNotification(key: String) = system.cancel(publicAlertTag(key), PUBLIC_ALERT_ID)
+
+    override suspend fun showAlertSenderRequestNotification(title: String, message: String, silent: Boolean) {
+        ensureChannels()
+        val notification =
+            NotificationSpec(
+                silent = silent,
+                channel = NotificationChannelSpec.PublicAlertImportant,
+                tap = deepLink(NotificationDeepLinks.ALERT_SENDERS, ALERT_SENDER_REQUEST_ID),
+                category = Notification.CATEGORY_STATUS,
+                autoCancel = true,
+                title = title,
+                text = message,
+                style = StyleSpec.BigText(message),
+            )
+        system.notify(TAG_ALERT_SENDER_REQUEST, ALERT_SENDER_REQUEST_ID, notification)
+    }
+
+    override fun cancelAlertSenderRequestNotification() =
+        system.cancel(TAG_ALERT_SENDER_REQUEST, ALERT_SENDER_REQUEST_ID)
+
     override suspend fun showTransparentModeSendBlocked(contactKey: String) = showAlertNotification(
         contactKey,
         strings.string(Res.string.transparent_mode_banner_title),
@@ -1252,6 +1283,21 @@ internal constructor(
         silent = isSilent,
     )
 
+    private fun createPublicAlertNotification(notice: PublicAlertNotice): NotificationSpec {
+        val isEmergency = notice.level == AlertLevel.Emergency
+        return NotificationSpec(
+            channel = notice.level.channel(),
+            tap = deepLink(NotificationDeepLinks.publicAlert(notice.key), notice.key.hashCode()),
+            category = if (isEmergency) Notification.CATEGORY_ALARM else Notification.CATEGORY_STATUS,
+            autoCancel = true,
+            silent = notice.silent,
+            timeoutAfterMillis = notice.endsInSeconds.coerceAtLeast(1) * MILLIS_PER_SECOND,
+            title = notice.title,
+            text = notice.body,
+            style = StyleSpec.BigText(notice.body),
+        )
+    }
+
     private fun createAlertNotification(contactKey: String, name: String, alert: String): NotificationSpec =
         NotificationSpec(
             channel = NotificationChannelSpec.Alerts,
@@ -1482,6 +1528,14 @@ internal fun Set<RadioOperation>.notificationTitleResource(): StringResource? = 
         Res.string.firmware_update_in_progress
 
     else -> Res.string.discovery_scan_in_progress
+}
+
+private fun publicAlertTag(key: String) = "public_alert:$key"
+
+private fun AlertLevel.channel(): NotificationChannelSpec = when (this) {
+    AlertLevel.Emergency -> NotificationChannelSpec.PublicAlertEmergency
+    AlertLevel.Important -> NotificationChannelSpec.PublicAlertImportant
+    AlertLevel.Routine -> NotificationChannelSpec.PublicAlertRoutine
 }
 
 /** Emits 0 at once, then the next count every [period]. */

@@ -16,6 +16,8 @@
  */
 package org.meshtastic.core.navigation
 
+import org.meshtastic.core.common.util.CommonUri
+
 /**
  * The destination each notification opens, as a path under [DEEP_LINK_BASE_URI] that [DeepLinkRouter] routes. Every
  * platform's notifications take their click target from here, so a notification opens the same screen everywhere.
@@ -31,6 +33,15 @@ object NotificationDeepLinks {
     const val NODES: String = "nodes"
 
     fun waypoint(waypointId: Int): String = "map?waypointId=$waypointId"
+
+    /** A public alert opens the alerts list on that alert. [key] is URL-encoded, since group keys contain ':'. */
+    fun publicAlert(key: String): String {
+        val link = CommonUri.parse(uri("map/alerts")).buildUpon().appendQueryParameter("key", key).build()
+        return link.toString().removePrefix("$DEEP_LINK_BASE_URI/")
+    }
+
+    /** The sender request notification opens the senders waiting for a decision. */
+    const val ALERT_SENDERS: String = "map/alerts/senders"
 
     const val MESH_BEACON: String = "discovery"
 

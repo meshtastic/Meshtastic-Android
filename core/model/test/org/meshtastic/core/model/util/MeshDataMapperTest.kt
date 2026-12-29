@@ -17,6 +17,7 @@
 package org.meshtastic.core.model.util
 
 import okio.ByteString.Companion.encodeUtf8
+import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.proto.Data
 import org.meshtastic.proto.EnvironmentMetrics
@@ -264,6 +265,26 @@ class MeshDataMapperTest {
         assertNull(metrics.iaq)
         assertNull(metrics.lux)
         assertNull(metrics.uvLux)
+    }
+
+    @Test
+    fun toDataPacket_routesUnknownPortByTheNumberKeptInUnknownFields() {
+        // Field 1 varint 14, the WEATHER_AND_ALERTS port this build doesn't name, as the radio sends it.
+        val decoded = Data.ADAPTER.decode(byteArrayOf(0x08, 0x0E).toByteString())
+
+        val mapped = mapper.toDataPacket(MeshPacket.Builder().also { wb -> wb.decoded = decoded }.build())
+
+        assertEquals(14, mapped?.dataType)
+    }
+
+    @Test
+    fun toDataPacket_readsMultiByteUnknownPortNumber() {
+        // 9999 as a varint: 0x8F 0x4E. A one-byte read would route it as 15.
+        val decoded = Data.ADAPTER.decode(byteArrayOf(0x08, 0x8F.toByte(), 0x4E).toByteString())
+
+        val mapped = mapper.toDataPacket(MeshPacket.Builder().also { wb -> wb.decoded = decoded }.build())
+
+        assertEquals(9999, mapped?.dataType)
     }
 
     private class TestNodeIdLookup : NodeIdLookup {

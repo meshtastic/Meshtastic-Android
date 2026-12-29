@@ -70,6 +70,8 @@ actual val bleScanRequiresLocationServices: Boolean = false
 
 @Composable actual fun rememberOpenAppSettings(): () -> Unit = {}
 
+@Composable actual fun rememberOpenNotificationChannel(channelId: String): (() -> Unit)? = null
+
 @Composable actual fun rememberLocationPermissionState(): PermissionUiState = grantedPermissionUiState()
 
 @Composable actual fun rememberPreciseLocationPermissionState(): PermissionUiState = grantedPermissionUiState()

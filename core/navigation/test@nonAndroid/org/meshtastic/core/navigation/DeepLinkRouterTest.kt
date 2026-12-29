@@ -217,6 +217,32 @@ class DeepLinkRouterTest {
         assertEquals(listOf(MapRoute.Map(waypointId = null), MapRoute.MeshHud()), route("/map/mesh-view"))
     }
 
+    @Test
+    fun `map with numeric waypointId still opens the waypoint when alert paths exist`() {
+        assertEquals(listOf(MapRoute.Map(waypointId = 12345)), route("/map/12345"))
+    }
+
+    @Test
+    fun `map alerts opens the alerts list`() {
+        assertEquals(listOf(MapRoute.Map(), MapRoute.Alerts()), route("/map/alerts"))
+    }
+
+    @Test
+    fun `map alerts with an encoded group key opens that alert`() {
+        assertEquals(
+            listOf(MapRoute.Map(), MapRoute.Alerts(alertKey = "i:123:1")),
+            route("/map/alerts?key=i%3A123%3A1"),
+        )
+    }
+
+    @Test
+    fun `map alerts senders opens the sender list over the alerts`() {
+        assertEquals(
+            listOf(MapRoute.Map(), MapRoute.Alerts(), MapRoute.AlertSenders),
+            route("/map/alerts/senders"),
+        )
+    }
+
     // endregion
 
     // region nodes

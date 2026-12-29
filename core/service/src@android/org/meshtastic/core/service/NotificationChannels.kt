@@ -16,6 +16,8 @@
  */
 package org.meshtastic.core.service
 
+import org.meshtastic.core.repository.PUBLIC_ALERT_EMERGENCY_CHANNEL
+
 object NotificationChannels {
     const val SERVICE = "my_service"
     const val MESSAGES = "my_messages"
@@ -29,6 +31,9 @@ object NotificationChannels {
     const val LOW_BATTERY_REMOTE = "low_battery_remote"
     const val CLIENT = "client_notifications"
     const val DEVICE_STATUS = "device_status"
+    const val PUBLIC_ALERT_EMERGENCY = PUBLIC_ALERT_EMERGENCY_CHANNEL
+    const val PUBLIC_ALERT_IMPORTANT = "public_alert_important"
+    const val PUBLIC_ALERT_ROUTINE = "public_alert_routine"
 
     // Legacy enum-name channel IDs introduced by alpha channel routing.
     val LEGACY_CATEGORY_IDS = listOf("Message", "NodeEvent", "Battery", "Alert", "Service")

@@ -22,6 +22,8 @@ import org.meshtastic.core.model.FirmwareUpdateDestination
 import org.meshtastic.core.model.FirmwareUpdateNotice
 import org.meshtastic.core.model.MeshBeaconOffer
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.model.alert.AlertLevel
+import org.meshtastic.core.repository.PublicAlertNotice
 import org.meshtastic.core.repository.notificationId
 import org.meshtastic.core.testing.support.runWithRenderScope
 import org.meshtastic.proto.ClientNotification
@@ -110,6 +112,63 @@ class MeshNotificationManagerImplRoutingTest {
         assertEquals(NotificationChannels.ALERTS, posted.channel.id)
         assertEquals(Notification.CATEGORY_ALARM, posted.category)
         assertEquals("meshtastic://meshtastic/messages/0!abcd1234", tapUri(posted))
+    }
+
+    @Test
+    fun `an emergency alert posts as an alarm on the emergency channel and opens its alert`() =
+        runWithRenderScope { scope ->
+            val h = NotificationHarness(scope)
+
+            h.manager.showPublicAlertNotification(
+                PublicAlertNotice("i:7:0", "Tornado Warning", "Take cover", AlertLevel.Emergency, silent = false, 60),
+            )
+
+            val posted = h.system.activeByTag("public_alert:i:7:0").values.single()
+            assertEquals(NotificationChannels.PUBLIC_ALERT_EMERGENCY, posted.channel.id)
+            assertEquals(Notification.CATEGORY_ALARM, posted.category)
+            assertTrue(tapUri(posted).startsWith("meshtastic://meshtastic/map/alerts?key="), tapUri(posted))
+        }
+
+    @Test
+    fun `a silent refresh of a public alert makes no sound even after it was dismissed`() =
+        runWithRenderScope { scope ->
+            val h = NotificationHarness(scope)
+
+            h.manager.showPublicAlertNotification(
+                PublicAlertNotice("i:7:0", "Flood Watch", "Rising water", AlertLevel.Important, silent = true, 60),
+            )
+
+            val posted = h.system.activeByTag("public_alert:i:7:0").values.single()
+            assertEquals(NotificationChannels.PUBLIC_ALERT_IMPORTANT, posted.channel.id)
+            assertTrue(posted.silent)
+            assertEquals(60_000L, posted.timeoutAfterMillis)
+        }
+
+    @Test
+    fun `cancelling a public alert removes only its own notification`() = runWithRenderScope { scope ->
+        val h = NotificationHarness(scope)
+        h.manager.showPublicAlertNotification(
+            PublicAlertNotice("i:7:0", "Flood Watch", "Rising water", AlertLevel.Important, silent = false, 60),
+        )
+        h.manager.showPublicAlertNotification(
+            PublicAlertNotice("i:8:0", "Fog", "Low visibility", AlertLevel.Routine, silent = false, 60),
+        )
+
+        h.manager.cancelPublicAlertNotification("i:7:0")
+
+        assertTrue(h.system.activeByTag("public_alert:i:7:0").isEmpty())
+        assertEquals(1, h.system.activeByTag("public_alert:i:8:0").size)
+    }
+
+    @Test
+    fun `a sender request posts on the important channel and opens the senders`() = runWithRenderScope { scope ->
+        val h = NotificationHarness(scope)
+
+        h.manager.showAlertSenderRequestNotification("New alert sender", "Node sent an alert", silent = false)
+
+        val posted = h.system.activeByTag("alert_sender_request").values.single()
+        assertEquals(NotificationChannels.PUBLIC_ALERT_IMPORTANT, posted.channel.id)
+        assertTrue(tapUri(posted).endsWith("/map/alerts/senders"), tapUri(posted))
     }
 
     @Test

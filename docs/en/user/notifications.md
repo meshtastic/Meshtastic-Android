@@ -2,7 +2,7 @@
 title: Notifications
 parent: User Guide
 nav_order: 18
-last_updated: 2026-12-22
+last_updated: 2026-12-28
 description: What each Meshtastic notification is for, how to silence one kind without the others, and what you can do from a message notification or a watch.
 aliases:
   - notifications
@@ -29,6 +29,9 @@ To see the categories, tap **App Notifications** in the **Information** section 
 | Mesh | New node notifications | A node heard for the first time | The node's details, or the node list when several are new |
 | Mesh | Mesh invitation notifications | An invitation to join a nearby mesh | Local Mesh Discovery |
 | Mesh | Low battery notifications (favorite nodes) | A favorite node's battery running low | The node's details |
+| Mesh | Emergency alerts | A severe or extreme warning from a node you accepted | The alert |
+| Mesh | Weather and public alerts | Other alerts from a node you accepted, and a request to accept a new sender | The alert, or Alert senders |
+| Mesh | Alert tests and minor alerts | Minor alerts, tests and exercises | The alert |
 | Device | Service notifications | The connection to your node while the app runs in the background | The app |
 | Device | Low battery notifications | Your node's battery running low | The node's details |
 | Device | Radio notifications | Notices from your node, such as key verification requests and security warnings | The app |
@@ -55,6 +58,16 @@ One notification collects each conversation's recent messages. Whether a new mes
 - **Anywhere else:** the notification updates and alerts you as its category is set to.
 
 Muting a conversation or a channel stops its notifications, except for a message that mentions you. Muting a node stops its notifications even when it mentions you. How to mute is in [Messages & Channels](messages-and-channels). A critical alert still alerts you while you are reading its conversation, and only muting silences it. A channel muted on the radio is silenced on the phone too, except for a critical alert or a message that mentions you.
+
+## Weather and public alerts
+
+A node can relay weather warnings and other public alerts. The first one from a node asks whether to accept it, and a run of new senders makes a sound at most once every 15 minutes. Accepting and ignoring senders is described in [Weather and Public Alerts](map-and-waypoints#weather-and-public-alerts).
+
+A real warning rated severe or extreme arrives as an emergency, which plays as an alarm. It needs a verified signature unless you allowed that node to send emergencies without one. Tests and exercises never arrive as an emergency.
+
+Do Not Disturb lets emergency alerts through when it allows alarms. If yours silences alarms, open **Alert senders**, tap **Emergency sound settings**, and allow the category to override Do Not Disturb. Total silence blocks them either way.
+
+An update replaces the earlier notification without a sound, unless the alert became more severe or now covers your position. The notification goes away when the alert ends or is canceled.
 
 ## Acting from a notification
 

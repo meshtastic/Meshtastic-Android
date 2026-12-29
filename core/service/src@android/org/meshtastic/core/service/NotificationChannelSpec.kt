@@ -46,6 +46,12 @@ import org.meshtastic.core.resources.meshtastic_waypoints_notifications
 import org.meshtastic.core.resources.meshtastic_waypoints_notifications_description
 import org.meshtastic.core.resources.messages
 import org.meshtastic.core.resources.notification_group_mesh
+import org.meshtastic.core.resources.public_alerts_channel_emergency
+import org.meshtastic.core.resources.public_alerts_channel_emergency_description
+import org.meshtastic.core.resources.public_alerts_channel_important
+import org.meshtastic.core.resources.public_alerts_channel_important_description
+import org.meshtastic.core.resources.public_alerts_channel_routine
+import org.meshtastic.core.resources.public_alerts_channel_routine_description
 
 /** Meshtastic brand accent (Green 500, see .skills/design-standards): the small-icon tint and the LED colour. */
 internal val NOTIFICATION_COLOR = 0xFF67EA94.toInt()
@@ -146,6 +152,27 @@ internal enum class NotificationChannelSpec(
         Res.string.meshtastic_device_status_notifications_description,
         NotificationChannelGroupSpec.Device,
         NotificationManager.IMPORTANCE_DEFAULT,
+    ),
+    PublicAlertEmergency(
+        NotificationChannels.PUBLIC_ALERT_EMERGENCY,
+        Res.string.public_alerts_channel_emergency,
+        Res.string.public_alerts_channel_emergency_description,
+        NotificationChannelGroupSpec.Mesh,
+        NotificationManager.IMPORTANCE_HIGH,
+    ),
+    PublicAlertImportant(
+        NotificationChannels.PUBLIC_ALERT_IMPORTANT,
+        Res.string.public_alerts_channel_important,
+        Res.string.public_alerts_channel_important_description,
+        NotificationChannelGroupSpec.Mesh,
+        NotificationManager.IMPORTANCE_HIGH,
+    ),
+    PublicAlertRoutine(
+        NotificationChannels.PUBLIC_ALERT_ROUTINE,
+        Res.string.public_alerts_channel_routine,
+        Res.string.public_alerts_channel_routine_description,
+        NotificationChannelGroupSpec.Mesh,
+        NotificationManager.IMPORTANCE_LOW,
     ),
 }
 

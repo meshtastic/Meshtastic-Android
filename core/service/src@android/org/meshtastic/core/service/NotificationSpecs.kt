@@ -141,6 +141,7 @@ internal data class NotificationSpec(
     val silent: Boolean = false,
     val showWhen: Boolean? = null,
     val whenMillis: Long? = null,
+    val timeoutAfterMillis: Long? = null,
     val countdownChronometer: Boolean = false,
     val foregroundImmediate: Boolean = false,
     val progressBar: ProgressBarSpec? = null,
