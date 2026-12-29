@@ -93,6 +93,12 @@ private fun ImageComposeAdjustPreview() {
     ImageComposeAdjustSample()
 }
 
+/** The same question where no drafts are kept. */
+@Composable
+fun ImageComposeCloseNoDraftSample() {
+    AppTheme { CloseImageDialog(canSave = false, onSave = {}, onDiscard = {}, onDismiss = {}) }
+}
+
 @PreviewLightDark
 @Composable
 private fun ImageComposeClosePreview() {
