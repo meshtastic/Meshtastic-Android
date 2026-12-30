@@ -1015,9 +1015,8 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
         uuid: Long,
         packetId: Int,
         source: DatabaseSource?,
-        enqueue: suspend (PersistedQueuedPacket) -> Unit,
-    ): PersistedPacketId? = withContext(dispatchers.io + NonCancellable) {
-        queuedSettlement.resendMessage(uuid, packetId, source, enqueue)
+    ): PersistedQueuedPacket? = withContext(dispatchers.io + NonCancellable) {
+        queuedSettlement.resendMessage(uuid, packetId, source)
     }
 
     override suspend fun deleteContacts(contactList: List<String>) {

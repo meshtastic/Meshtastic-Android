@@ -385,20 +385,17 @@ interface PacketRepository {
 
     /**
      * Requeues message [uuid] in place: the row keeps its uuid and timestamp and takes the fresh [packetId] with a
-     * QUEUED status, then [enqueue] receives the row's identity together with the immutable owner token captured from
-     * the admitted storage handle that requeued it. If [enqueue] throws, the row is restored exactly as it was when
-     * that storage is current (or as soon as it next becomes current or reopens, or write admission becomes available
-     * again, without touching another database), and the exception propagates. Returns the row's id, or null when it no
-     * longer exists (or the active database changed meanwhile, since uuids are only unique within one database). The
-     * requeue reads and requeues only the database whose token is [source]: a null or superseded token requeues nothing
-     * and runs no side effect, so a captured row can never resend a replacement row that reused its uuid.
+     * QUEUED status. Returns the requeued row's stable identity together with the immutable owner token captured from
+     * the admitted storage handle, or null when the row no longer exists (or the active database changed meanwhile,
+     * since uuids are only unique within one database). Pre-commit failures propagate. The requeue reads and requeues
+     * only the database whose token is [source]: a null or superseded token requeues nothing and runs no side effect,
+     * so a captured row can never resend a replacement row that reused its uuid.
      */
     suspend fun resendMessage(
         uuid: Long,
         packetId: Int,
         source: DatabaseSource?,
-        enqueue: suspend (PersistedQueuedPacket) -> Unit,
-    ): PersistedPacketId?
+    ): PersistedQueuedPacket?
 
     /** Deletes all messages and settings for the given contacts. */
     suspend fun deleteContacts(contactList: List<String>)

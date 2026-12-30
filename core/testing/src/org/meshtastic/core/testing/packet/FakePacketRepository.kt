@@ -466,8 +466,6 @@ class FakePacketRepository :
         data object Requeue : FakeQueuedRecoveryOutcome
 
         data object Fail : FakeQueuedRecoveryOutcome
-
-        data class RestorePrior(val original: StoredPacket) : FakeQueuedRecoveryOutcome
     }
 
     private data class FakeQueuedRecoveryKey(
@@ -549,16 +547,6 @@ class FakePacketRepository :
         }
     }
 
-    private fun retireReplacedFakeAttempt(id: PersistedPacketId, attemptPacketId: Int, owner: DatabaseOwner) {
-        if (attemptPacketId == 0) return
-        val rowBinding = queuedSendOwners.value[id]
-        if (rowBinding?.owner == owner && rowBinding.packetId == attemptPacketId) return
-        queuedSendMeshOwners.update { owners ->
-            val binding = owners[attemptPacketId]
-            if (binding?.owner == owner && binding.rowId == id) owners - attemptPacketId else owners
-        }
-    }
-
     private fun retireFakeAttemptForPendingRestore(id: PersistedPacketId, attemptPacketId: Int, owner: DatabaseOwner) {
         queuedSendOwners.update { owners ->
             val binding = owners[id]
@@ -597,18 +585,6 @@ class FakePacketRepository :
                         retireFakeAttemptOwnership(key.id, key.attemptPacketId, owner)
                     } else if (row?.packet?.status == MessageStatus.QUEUED && row.packet.id == key.attemptPacketId) {
                         recovered[key.id] = key.attemptPacketId
-                    } else {
-                        retireFakeAttemptOwnership(key.id, key.attemptPacketId, owner)
-                    }
-                }
-
-                is FakeQueuedRecoveryOutcome.RestorePrior -> {
-                    if (row?.packet?.status == MessageStatus.QUEUED && row.packet.id == key.attemptPacketId) {
-                        updateRow(key.id) { outcome.original }
-                        retireFakeAttemptOwnership(key.id, key.attemptPacketId, owner)
-                        if (outcome.original.packet.status == MessageStatus.QUEUED) {
-                            recovered[key.id] = outcome.original.packet.id
-                        }
                     } else {
                         retireFakeAttemptOwnership(key.id, key.attemptPacketId, owner)
                     }
@@ -1077,8 +1053,7 @@ class FakePacketRepository :
         uuid: Long,
         packetId: Int,
         source: DatabaseSource?,
-        enqueue: suspend (PersistedQueuedPacket) -> Unit,
-    ): PersistedPacketId? {
+    ): PersistedQueuedPacket? {
         val original =
             rows.value.firstOrNull { it.id.uuid == uuid }?.takeIf { source == messageSourceState.value } ?: return null
         val owner = currentQueuedOwner()
@@ -1092,43 +1067,7 @@ class FakePacketRepository :
         if (original.packet.id != packetId && original.packet.id != 0) {
             retireFakeAttemptOwnership(original.id, original.packet.id, owner)
         }
-        val origin = PersistedQueuedPacket(original.id, owner.opaqueToken())
-        var enqueued = false
-        try {
-            enqueue(origin)
-            enqueued = true
-            retireReplacedFakeAttempt(origin.id, packetId, owner)
-        } finally {
-            if (!enqueued) {
-                restoreFailedResendFake(original, packetId, owner)
-            }
-        }
-        return original.id
-    }
-
-    /**
-     * Mirrors the production failed-resend restore: the attempted row is restored to its prior state only while the
-     * owning storage is still current, and otherwise leaves a pending obligation bound to that owner.
-     */
-    private fun restoreFailedResendFake(original: StoredPacket, packetId: Int, owner: DatabaseOwner) {
-        if (currentQueuedOwner() == owner) {
-            val row = rows.value.firstOrNull { it.id == original.id }
-            if (row?.packet?.status == MessageStatus.QUEUED && row.packet.id == packetId) {
-                updateRow(original.id) { original }
-                retireFakeAttemptOwnership(original.id, packetId, owner)
-                if (original.packet.status == MessageStatus.QUEUED) {
-                    recordQueuedSendOwner(original.id, original.packet.id)
-                }
-            } else {
-                retireFakeAttemptOwnership(original.id, packetId, owner)
-            }
-        } else {
-            recordPendingRecovery(
-                FakeQueuedRecoveryKey(original.id, owner, packetId),
-                FakeQueuedRecoveryOutcome.RestorePrior(original),
-            )
-            retireFakeAttemptForPendingRestore(original.id, packetId, owner)
-        }
+        return PersistedQueuedPacket(original.id, owner.opaqueToken())
     }
 
     override suspend fun deleteContacts(contactList: List<String>) {

@@ -27,7 +27,9 @@ import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.repository.ConnectionIdentity
+import org.meshtastic.core.repository.DataPair
 import org.meshtastic.core.repository.PersistedPacketId
+import org.meshtastic.core.repository.PlatformAnalytics
 import org.meshtastic.core.repository.TransparentModeController
 import org.meshtastic.core.testing.message.FakeMessageQueue
 import org.meshtastic.core.testing.node.FakeNodeManager
@@ -48,6 +50,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class SendMessageUseCaseTest {
@@ -167,6 +170,42 @@ class SendMessageUseCaseTest {
         useCase("persisted identity", "0${NodeAddress.ID_BROADCAST}", null)
 
         assertEquals(listOf(packetRepository.savedPackets.single().id), messageQueue.enqueued)
+    }
+
+    @Test
+    fun `a send whose scheduling throws stays queued and recoverable`() = runTest {
+        messageQueue.failure = IllegalStateException("queue refused")
+
+        val outcome = useCase("Hello", "0${NodeAddress.ID_BROADCAST}", null)
+
+        assertIs<SendMessageOutcome.Queued>(outcome)
+        assertEquals(1, messageQueue.enqueued.size, "the refused handoff is the only attempt")
+        assertTrue(analytics.named("message_send").isEmpty(), "the refused handoff reports no send action")
+        // The row the queue's own recovery will re-dispatch is exactly the identity the handoff carried.
+        val queued = assertNotNull(packetRepository.getQueuedPackets().singleOrNull())
+        assertEquals(listOf(queued.id), messageQueue.enqueued, "the handoff carries the persisted row's identity")
+        assertEquals(
+            listOf<String?>(queued.ownerToken),
+            messageQueue.enqueuedOwners,
+            "the handoff carries the persisted row's owner token",
+        )
+    }
+
+    @Test
+    fun `a send still queues when analytics fails after the enqueue`() = runTest {
+        val useCaseWithFailingAnalytics =
+            SendMessageUseCaseImpl(
+                nodeRepository = nodeRepository,
+                packetRepository = packetRepository,
+                radioController = radioController,
+                homoglyphEncodingPrefs = appPreferences.homoglyph,
+                messageQueue = messageQueue,
+                analytics = FailingAnalytics(),
+                transparentMode = transparentMode,
+            )
+
+        assertIs<SendMessageOutcome.Queued>(useCaseWithFailingAnalytics("Hello", "0${NodeAddress.ID_BROADCAST}", null))
+        assertEquals(1, messageQueue.enqueued.size)
     }
 
     @Test
@@ -306,7 +345,7 @@ class SendMessageUseCaseTest {
                         0L,
                     )
                     .ownerToken
-            packetRepository.resendMessage(persistedId.uuid, packetId = 99, source = sourceB) {}
+            packetRepository.resendMessage(persistedId.uuid, packetId = 99, source = sourceB)
         }
 
         val outcome = useCase.resend(persistedId.uuid, "!dest", sourceA)
@@ -357,17 +396,80 @@ class SendMessageUseCaseTest {
     }
 
     @Test
-    fun `resend propagates a repository failure and restores the stored row`() = runTest {
+    fun `a resend whose scheduling throws stays queued and recoverable`() = runTest {
         val persistedId = PersistedPacketId(myNodeNum = 1, uuid = 77L)
-        val row = sentPacket()
-        packetRepository.seedPacket(persistedId, "0${NodeAddress.ID_BROADCAST}", row)
+        packetRepository.seedPacket(persistedId, "0${NodeAddress.ID_BROADCAST}", sentPacket())
         messageQueue.failure = IllegalStateException("queue refused")
 
-        assertFailsWith<IllegalStateException> {
+        val outcome = useCase.resend(77L, "0${NodeAddress.ID_BROADCAST}", packetRepository.currentMessageSource.first())
+
+        assertIs<SendMessageOutcome.Queued>(outcome)
+        assertEquals(1, messageQueue.enqueued.size, "the refused handoff is the only attempt")
+        assertNotNull(packetRepository.getQueuedPackets().singleOrNull { it.id == persistedId })
+    }
+
+    @Test
+    fun `a cancelled resend keeps the row queued for recovery`() = runTest {
+        val persistedId = PersistedPacketId(myNodeNum = 1, uuid = 77L)
+        packetRepository.seedPacket(persistedId, "0${NodeAddress.ID_BROADCAST}", sentPacket())
+        messageQueue.failure = CancellationException("scope closed")
+
+        assertFailsWith<CancellationException> {
             useCase.resend(77L, "0${NodeAddress.ID_BROADCAST}", packetRepository.currentMessageSource.first())
         }
 
-        assertEquals(row, packetRepository.getPacketByPersistedId(persistedId))
+        assertNotNull(packetRepository.getQueuedPackets().singleOrNull { it.id == persistedId })
+    }
+
+    @Test
+    fun `a resend with a stale source token is refused and runs nothing`() = runTest {
+        setUpDirectMessage(firmwareVersion = "2.7.12")
+        val row = sentPacket()
+        packetRepository.seedPacket(PersistedPacketId(myNodeNum = 1, uuid = 77L), "!dest", row)
+        val staleSource = packetRepository.currentMessageSource.first()
+        packetRepository.publishMessageSource(DatabaseSource())
+
+        assertEquals(SendMessageOutcome.Refused, useCase.resend(77L, "!dest", staleSource))
+
+        assertEquals(0, radioController.sentSharedContacts.size)
+        assertEquals(0, messageQueue.enqueued.size)
+        assertEquals(row, packetRepository.storedPackets.single().packet)
+    }
+
+    @Test
+    fun `a resend with a null source token is refused and runs nothing`() = runTest {
+        setUpDirectMessage(firmwareVersion = "2.7.12")
+        packetRepository.seedPacket(PersistedPacketId(myNodeNum = 1, uuid = 77L), "!dest", sentPacket())
+
+        assertEquals(SendMessageOutcome.Refused, useCase.resend(77L, "!dest", source = null))
+
+        assertEquals(0, radioController.sentSharedContacts.size)
+        assertEquals(0, messageQueue.enqueued.size)
+    }
+
+    @Test
+    fun `a resend still queues when the direct side effect fails`() = runTest {
+        setUpDirectMessage(firmwareVersion = "2.7.12")
+        val persistedId = PersistedPacketId(myNodeNum = 1, uuid = 77L)
+        packetRepository.seedPacket(persistedId, "!dest", sentPacket())
+        radioController.sendSharedContactFailure = RuntimeException("radio down")
+
+        val outcome = useCase.resend(77L, "!dest", packetRepository.currentMessageSource.first())
+
+        assertIs<SendMessageOutcome.Queued>(outcome)
+        assertEquals(listOf(persistedId), messageQueue.enqueued)
+    }
+
+    /** An analytics backend that fails on every action, pinning that post-commit reporting stays best-effort. */
+    private class FailingAnalytics : PlatformAnalytics {
+        override fun track(event: String, vararg properties: DataPair) = Unit
+
+        override fun setDeviceAttributes(firmwareVersion: String, model: String) = Unit
+
+        override fun trackAction(name: String, attributes: Map<String, Any>): Unit =
+            throw IllegalStateException("rum backend down")
+
+        override val isPlatformServicesAvailable: Boolean = true
     }
 
     private fun sentPacket() =

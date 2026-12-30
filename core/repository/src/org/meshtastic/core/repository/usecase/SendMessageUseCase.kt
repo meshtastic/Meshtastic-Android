@@ -32,6 +32,7 @@ import org.meshtastic.core.repository.HomoglyphPrefs
 import org.meshtastic.core.repository.MessageQueue
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.PacketRepository
+import org.meshtastic.core.repository.PersistedQueuedPacket
 import org.meshtastic.core.repository.PlatformAnalytics
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.repository.TransparentModeController
@@ -47,6 +48,9 @@ import kotlin.random.Random
  * 3. Applying message transformations (e.g., homoglyph encoding).
  * 4. Persisting the outgoing message in the local history.
  * 5. Enqueuing the message for durable delivery via the platform's message queue.
+ *
+ * Once a row is persisted it is durable and QUEUED, so scheduling is post-commit: a failed queue handoff leaves the row
+ * queued for the queue's own recovery instead of reporting the send as failed.
  *
  * This implementation is platform-agnostic and relies on injected repositories and controllers.
  */
@@ -67,9 +71,10 @@ interface SendMessageUseCase {
     /**
      * Sends the stored message [uuid] again in place. The row keeps its uuid, timestamp, text and reply link and gets a
      * fresh packet id and a queued status, so it stays where it was in the conversation and delivery status updates on
-     * it. A refused or failed send leaves the row as it was. The requeue is admitted only against [source], the token
-     * of the database that supplied the row: a null or superseded token is refused, since a captured row must never
-     * resend a replacement row that reused its uuid.
+     * it. A refused send leaves the row as it was; once the row is requeued it stays queued, and a failed queue handoff
+     * leaves the durable row for the queue's recovery rather than reporting a failure. The requeue is admitted only
+     * against [source], the token of the database that supplied the row: a null or superseded token is refused, since a
+     * captured row must never resend a replacement row that reused its uuid.
      */
     suspend fun resend(uuid: Long, contactKey: String, source: DatabaseSource?): SendMessageOutcome
 }
@@ -173,14 +178,15 @@ class SendMessageUseCaseImpl(
             if (saved == null) {
                 SendMessageOutcome.Refused
             } else {
-                // Enqueue for durable transmission bound to the storage that accepted the row
-                messageQueue.enqueue(saved.id, saved.ownerToken)
-                // Reported here rather than at transmission: the queue worker can run long after the RUM
-                // session ended, and re-runs the send on retry.
-                analytics.trackAction(
-                    "message_send",
-                    mapOf("num_bytes" to finalMessageText.length, "is_reply" to (replyId != null)),
-                )
+                // Enqueue for durable transmission bound to the storage that accepted the row. Reported here rather
+                // than at transmission: the queue worker can run long after the RUM session ended, and re-runs the
+                // send on retry.
+                scheduleQueued(saved) {
+                    analytics.trackAction(
+                        "message_send",
+                        mapOf("num_bytes" to finalMessageText.length, "is_reply" to (replyId != null)),
+                    )
+                }
                 SendMessageOutcome.Queued(packetId)
             }
         } catch (e: CancellationException) {
@@ -236,17 +242,35 @@ class SendMessageUseCaseImpl(
         }
 
         val packetId = Random.nextInt(1, Int.MAX_VALUE)
-        // Side effects run only once the repository has found the row, so a missing message touches nothing.
-        val requeued =
-            packetRepository.resendMessage(uuid, packetId, source) { origin ->
-                sendDirectMessageSideEffects(
-                    parsedKey.channelOrNull,
-                    parsedKey.addressString,
-                    nodeRepository.ourNodeInfo.value,
-                )
-                messageQueue.enqueue(origin.id, origin.ownerToken)
-            }
-        return if (requeued == null) SendMessageOutcome.Refused else SendMessageOutcome.Queued(packetId)
+        // The repository commits the row QUEUED before this returns: null means nothing was persisted (missing row or
+        // stale source token), so no side effect or queue work may run. Pre-commit failures propagate untouched.
+        val origin = packetRepository.resendMessage(uuid, packetId, source) ?: return SendMessageOutcome.Refused
+
+        // Side effects run only once the row is committed, so a missing message touches nothing.
+        sendDirectMessageSideEffects(
+            parsedKey.channelOrNull,
+            parsedKey.addressString,
+            nodeRepository.ourNodeInfo.value,
+        )
+        scheduleQueued(origin)
+        return SendMessageOutcome.Queued(packetId)
+    }
+
+    /**
+     * Hands the persisted row to the queue exactly once with its immutable id and owner token, then runs [onEnqueued].
+     * The row is already durable and QUEUED, so a failure here never fails the send: the queue re-registers ownership
+     * when it re-claims a restored row and the reconnect sweep re-dispatches every queued row, so no retry, reread, or
+     * direct radio resend runs from here. Cancellation still propagates.
+     */
+    private suspend fun scheduleQueued(origin: PersistedQueuedPacket, onEnqueued: () -> Unit = {}) {
+        try {
+            messageQueue.enqueue(origin.id, origin.ownerToken)
+            onEnqueued()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (ex: Exception) {
+            Logger.w(ex) { "Queued packet ${origin.id.uuid} stays queued for recovery" }
+        }
     }
 
     // Both side effects are best-effort: the message still goes out if the radio rejects or drops them.

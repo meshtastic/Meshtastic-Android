@@ -65,8 +65,6 @@ import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
-import org.meshtastic.core.repository.PersistedPacketId
-import org.meshtastic.core.repository.PersistedQueuedPacket
 import org.meshtastic.core.repository.QueuedClaim
 import org.meshtastic.core.testing.database.FakeDatabaseProvider
 import org.meshtastic.core.testing.paging.PagingDataTestPresenter
@@ -1483,15 +1481,18 @@ abstract class CommonPacketRepositoryTest {
         runTest(testDispatcher) {
             val failed = textPacket(id = 1, text = "original").copy(status = MessageStatus.ERROR)
             val original = repository.savePacket(0, "0^all", failed, 1_000L)
-            val queued = mutableListOf<PersistedQueuedPacket>()
 
-            val id =
-                repository.resendMessage(original.uuid, packetId = 2, source = dbProvider.currentDb.value.source) {
-                    queued += it
-                }
+            val origin =
+                assertNotNull(
+                    repository.resendMessage(
+                        original.uuid,
+                        packetId = 2,
+                        source = dbProvider.currentDb.value.source,
+                    ),
+                )
 
-            assertEquals(original, id)
-            assertEquals(listOf(original), queued.map { it.id })
+            assertEquals(original, origin.id)
+            assertTrue(origin.ownerToken.isNotEmpty())
             val row = assertNotNull(dbProvider.currentDb.value.packetDao().getPacketByUuid(original.uuid))
             assertEquals(1_000L, row.received_time)
             assertEquals(2, row.packetId)
@@ -1501,25 +1502,18 @@ abstract class CommonPacketRepositoryTest {
         }
 
     @Test
-    fun `resendMessage records the row's database owner before enqueueing work`() = runTest(testDispatcher) {
+    fun `resendMessage returns the row and owning storage token before scheduling work`() = runTest(testDispatcher) {
         val failed = textPacket(id = 1, text = "original").copy(status = MessageStatus.ERROR)
         val original = repository.savePacket(0, "0^all", failed, 1_000L)
         val source = dbProvider.currentDb.value.source
-        var claimedStatus: MessageStatus? = null
-        var claimedSourceMatches = false
 
-        val requeued =
-            repository.resendMessage(original.uuid, packetId = 2, source = source) { origin ->
-                assertTrue(origin.ownerToken.isNotEmpty(), "the resend carries its owning storage token")
-                val claimed =
-                    assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(origin.id, origin.ownerToken))
-                claimedStatus = claimed.packet.status
-                claimedSourceMatches = claimed.source == source
-            }
+        val origin = assertNotNull(repository.resendMessage(original.uuid, packetId = 2, source = source))
 
-        assertEquals(original, requeued)
-        assertEquals(MessageStatus.QUEUED, claimedStatus, "the resend is claimable as soon as it is queued")
-        assertTrue(claimedSourceMatches, "the resend claim carries its row's database token")
+        assertEquals(original, origin.id)
+        assertTrue(origin.ownerToken.isNotEmpty(), "the resend carries its owning storage token")
+        val claimed = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(origin.id, origin.ownerToken))
+        assertEquals(MessageStatus.QUEUED, claimed.packet.status, "the resend is claimable as soon as it is queued")
+        assertEquals(source, claimed.source, "the resend claim carries its row's database token")
     }
 
     @Test
@@ -1527,56 +1521,61 @@ abstract class CommonPacketRepositoryTest {
         val reply = textPacket(id = 1, text = "reply").copy(replyId = 777, status = MessageStatus.ERROR)
         val original = repository.savePacket(0, "0^all", reply, 1_000L)
 
-        repository.resendMessage(original.uuid, packetId = 2, source = dbProvider.currentDb.value.source) {}
+        assertNotNull(
+            repository.resendMessage(original.uuid, packetId = 2, source = dbProvider.currentDb.value.source),
+        )
 
         assertEquals(777, repository.getPacketByPersistedId(original)?.replyId)
     }
 
     @Test
-    fun `resendMessage keeps the original row exactly as it was when the enqueue throws`() = runTest(testDispatcher) {
-        val failed = textPacket(id = 1, text = "original").copy(status = MessageStatus.ERROR)
-        val original = repository.savePacket(0, "0^all", failed, 1_000L)
-        val before = assertNotNull(dbProvider.currentDb.value.packetDao().getPacketByUuid(original.uuid))
-
-        assertFailsWith<IllegalStateException> {
-            repository.resendMessage(original.uuid, packetId = 2, source = dbProvider.currentDb.value.source) {
-                error("queue refused the message")
-            }
-        }
-
-        assertEquals(before, dbProvider.currentDb.value.packetDao().getPacketByUuid(original.uuid))
+    fun `resendMessage returns null for a missing row`() = runTest(testDispatcher) {
+        assertNull(repository.resendMessage(uuid = 12345L, packetId = 2, source = dbProvider.currentDb.value.source))
     }
 
     @Test
-    fun `resendMessage returns null and enqueues nothing for a missing row`() = runTest(testDispatcher) {
-        var enqueued = false
+    fun `resendMessage retains its queued owner across a switch and repository recreation`() = runTest(testDispatcher) {
+        val contact = "0^all"
+        val failed = textPacket(id = 1, text = "failed in A").copy(status = MessageStatus.ERROR)
+        val row = repository.savePacket(0, contact, failed, 1_000L)
+        val dbA = dbProvider.currentDb.value
+        val origin = assertNotNull(repository.resendMessage(row.uuid, packetId = 2, source = dbA.source))
+        val dbB = getInMemoryDatabaseBuilder().build()
+        try {
+            dbProvider.switchTo(dbB)
+            val colliding =
+                repository.savePacket(
+                    0,
+                    contact,
+                    textPacket(id = 3, text = "failed in B").copy(status = MessageStatus.ERROR),
+                    2_000L,
+                )
+            assertEquals(row, colliding)
+            assertEquals(
+                MessageStatus.ERROR,
+                dbB.packetDao().getPacketByPersistedId(0, row.uuid)?.data?.status,
+                "B's colliding failed row is untouched",
+            )
+            val retained = assertNotNull(dbA.packetDao().getPacketByPersistedId(0, row.uuid))
+            assertEquals(MessageStatus.QUEUED, retained.data.status, "A keeps the committed resend queued")
+            assertEquals(2, retained.packetId)
+            assertEquals("failed in A", retained.data.text)
 
-        val id =
-            repository.resendMessage(uuid = 12345L, packetId = 2, source = dbProvider.currentDb.value.source) {
-                enqueued = true
-            }
-
-        assertNull(id)
-        assertFalse(enqueued)
-    }
-
-    @Test
-    fun `resendMessage leaves the newly active database alone when the enqueue fails`() = runTest(testDispatcher) {
-        val original = repository.savePacket(0, "0^all", textPacket(id = 1, text = "device A"), 1L)
-        val originalToken = dbProvider.currentDb.value.source
-        var unrelated: PersistedPacketId? = null
-
-        assertFailsWith<IllegalStateException> {
-            repository.resendMessage(original.uuid, packetId = 2, source = originalToken) {
-                dbProvider.switchToNewDatabase()
-                unrelated = repository.savePacket(0, "0^all", textPacket(id = 3, text = "device B"), 2L)
-                error("queue refused the message")
-            }
+            dbProvider.switchTo(dbA)
+            val recreated =
+                PacketRepositoryImpl(
+                    dbProvider,
+                    CoroutineDispatchers(io = testDispatcher, main = testDispatcher, default = testDispatcher),
+                )
+            val queued = recreated.getQueuedPackets().single()
+            assertEquals(origin, queued)
+            val claimed = assertIs<QueuedClaim.Claimed>(recreated.claimQueuedPacket(queued.id, queued.ownerToken))
+            assertEquals(dbA.source, claimed.source)
+            assertEquals("failed in A", claimed.packet.text)
+        } finally {
+            dbProvider.switchTo(dbA)
+            dbB.close()
         }
-
-        val survivor = assertNotNull(unrelated)
-        assertEquals("device B", repository.getPacketByPersistedId(survivor)?.text)
-        assertEquals(MessageStatus.RECEIVED, repository.getPacketByPersistedId(survivor)?.status)
     }
 
     /**

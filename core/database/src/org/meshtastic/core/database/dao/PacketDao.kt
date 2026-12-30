@@ -515,40 +515,6 @@ interface PacketDao {
         )
     }
 
-    /**
-     * Restores a failed resend's row to its exact pre-requeue fields only while the row still carries
-     * [attemptedPacketId] in the QUEUED state the resend wrote, so a newer claim, resend, or settlement is never
-     * overwritten.
-     */
-    @Transaction
-    suspend fun restoreFailedResend(
-        myNodeNum: Int,
-        uuid: Long,
-        attemptedPacketId: Int,
-        priorPacketId: Int,
-        priorDataId: Int,
-        priorStatus: MessageStatus?,
-        priorRoutingError: Int,
-        priorSfppHash: ByteString?,
-    ): Boolean {
-        val packet = getPacketByPersistedId(myNodeNum, uuid) ?: return false
-        val matches =
-            packet.packetId == attemptedPacketId &&
-                packet.data.id == attemptedPacketId &&
-                packet.data.status == MessageStatus.QUEUED
-        if (matches) {
-            update(
-                packet.copy(
-                    packetId = priorPacketId,
-                    data = packet.data.copy(id = priorDataId, status = priorStatus),
-                    routingError = priorRoutingError,
-                    sfpp_hash = priorSfppHash,
-                ),
-            )
-        }
-        return matches
-    }
-
     @Query(
         """
         SELECT * FROM packet

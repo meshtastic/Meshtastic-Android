@@ -23,7 +23,6 @@ import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import okio.ByteString
 import org.meshtastic.core.database.DatabaseProvider
 import org.meshtastic.core.database.MeshtasticDatabase
 import org.meshtastic.core.database.dao.PacketDao
@@ -182,17 +181,6 @@ internal class QueuedSendSettlement(
         val original: RoomPacket,
         val id: PersistedPacketId,
         val retirement: List<PersistedPacketId>?,
-    )
-
-    /** A resend's registered origin and the prior row snapshot a failed enqueue must restore. */
-    private data class ResentQueuedPacket(
-        val origin: PersistedQueuedPacket,
-        val owner: DatabaseOwner,
-        val priorPacketId: Int,
-        val priorDataId: Int,
-        val priorStatus: MessageStatus?,
-        val priorRoutingError: Int,
-        val priorSfppHash: ByteString?,
     )
 
     /** Enumerates QUEUED rows of [database], settling recoveries first and recording the rows it read. */
@@ -465,45 +453,30 @@ internal class QueuedSendSettlement(
     }
 
     /**
-     * Requeues [uuid] in its owning storage and registers the resend before [enqueue] hands it to the queue; a failed
-     * enqueue restores the exact prior row through [QueuedRecoveryOutcome.RestorePrior].
+     * Requeues [uuid] in its owning storage and registers the resend, returning the immutable row identity and owner
+     * token for the caller to hand to its queue. Missing rows, stale sources, and superseded writes return null;
+     * pre-commit failures propagate.
      */
     suspend fun resendMessage(
         uuid: Long,
         packetId: Int,
         source: DatabaseSource?,
-        enqueue: suspend (PersistedQueuedPacket) -> Unit,
-    ): PersistedPacketId? {
-        val resent =
-            dbManager.withDb { database ->
-                // The token is checked at the admitted write: a switch that completed before this resolved the
-                // uuid against whatever is current now, and requeueing it would resend a replacement row that
-                // reused the uuid.
-                if (database.source != source) return@withDb null
-                withDatabaseLock(database) {
-                    requeueForResend(database, uuid, packetId, database.queuedOwner)
-                }
-            } ?: return null
-        val origin = resent.origin
-        var enqueued = false
-        try {
-            enqueue(origin)
-            enqueued = true
-            ownership.retireReplacedQueuedAttempt(origin.id, packetId, resent.owner)
-        } finally {
-            if (!enqueued) {
-                restoreFailedResend(resent, packetId)
+    ): PersistedQueuedPacket? =
+        dbManager.withDb { database ->
+            // The token is checked at the admitted write: a switch that completed before this resolved the uuid
+            // against whatever is current now, and requeueing it would resend a replacement row that reused the uuid.
+            if (database.source != source) return@withDb null
+            withDatabaseLock(database) {
+                requeueForResend(database, uuid, packetId, database.queuedOwner)
             }
         }
-        return origin.id
-    }
 
     private suspend fun requeueForResend(
         database: MeshtasticDatabase,
         uuid: Long,
         packetId: Int,
         owner: DatabaseOwner,
-    ): ResentQueuedPacket? {
+    ): PersistedQueuedPacket? {
         ownership.applyPendingRecoveries(database, owner)
         return when (
             val result = database.fencedWrite { dao ->
@@ -521,16 +494,16 @@ internal class QueuedSendSettlement(
             FencedResult.Superseded -> null
 
             is FencedResult.Applied ->
-                result.value?.let { requeued -> buildResent(database, requeued, packetId, owner) }
+                result.value?.let { requeued -> registerResent(database, requeued, packetId, owner) }
         }
     }
 
-    private fun buildResent(
+    private fun registerResent(
         database: MeshtasticDatabase,
         requeued: RequeuedResend,
         packetId: Int,
         owner: DatabaseOwner,
-    ): ResentQueuedPacket {
+    ): PersistedQueuedPacket {
         val original = requeued.original
         val id = requeued.id
         ownership.recordQueuedSendOwner(database, mapOf(id to packetId))
@@ -539,90 +512,6 @@ internal class QueuedSendSettlement(
                 retireBindingsIfCurrent(database, id, original.data.id, owner, siblings)
             }
         }
-        return ResentQueuedPacket(
-            origin = PersistedQueuedPacket(id, owner.opaqueToken()),
-            owner = owner,
-            priorPacketId = original.packetId,
-            priorDataId = original.data.id,
-            priorStatus = original.data.status,
-            priorRoutingError = original.routingError,
-            priorSfppHash = original.sfpp_hash,
-        )
-    }
-
-    private suspend fun restoreFailedResend(resent: ResentQueuedPacket, attemptedPacketId: Int) {
-        val outcome =
-            QueuedRecoveryOutcome.RestorePrior(
-                priorPacketId = resent.priorPacketId,
-                priorDataId = resent.priorDataId,
-                priorStatus = resent.priorStatus,
-                priorRoutingError = resent.priorRoutingError,
-                priorSfppHash = resent.priorSfppHash,
-            )
-        val key = QueuedRecoveryKey(resent.origin.id, resent.owner, attemptedPacketId)
-        fun defer() {
-            ownership.recordPendingRecovery(key, outcome)
-        }
-        runSettlement(
-            onFailure = ::defer,
-            fallback = { false },
-        ) { database ->
-            settleRestore(database, resent, attemptedPacketId, ::defer)
-        }
-    }
-
-    private suspend fun settleRestore(
-        database: MeshtasticDatabase,
-        resent: ResentQueuedPacket,
-        attemptedPacketId: Int,
-        defer: () -> Unit,
-    ): Boolean {
-        if (database.queuedOwner != resent.owner) {
-            defer()
-            return false
-        }
-        ownership.applyPendingRecoveries(database, database.queuedOwner)
-        return when (
-            val result = database.fencedWrite { dao ->
-                val didRestore =
-                    dao.restoreFailedResend(
-                        myNodeNum = resent.origin.id.myNodeNum,
-                        uuid = resent.origin.id.uuid,
-                        attemptedPacketId = attemptedPacketId,
-                        priorPacketId = resent.priorPacketId,
-                        priorDataId = resent.priorDataId,
-                        priorStatus = resent.priorStatus,
-                        priorRoutingError = resent.priorRoutingError,
-                        priorSfppHash = resent.priorSfppHash,
-                    )
-                val retirement = ownership.retirementSiblingsIfRetire(dao, resent.origin.id, attemptedPacketId)
-                didRestore to retirement
-            }
-        ) {
-            FencedResult.Superseded -> {
-                defer()
-                false
-            }
-
-            is FencedResult.Applied -> {
-                val (didRestore, retirement) = result.value
-                retirement?.let { siblings ->
-                    retireBindingsIfCurrent(
-                        database,
-                        resent.origin.id,
-                        attemptedPacketId,
-                        resent.owner,
-                        siblings,
-                    )
-                }
-                if (didRestore && resent.priorStatus == MessageStatus.QUEUED) {
-                    ownership.recordQueuedSendOwner(
-                        database,
-                        mapOf(resent.origin.id to resent.priorPacketId),
-                    )
-                }
-                didRestore
-            }
-        }
+        return PersistedQueuedPacket(id, owner.opaqueToken())
     }
 }

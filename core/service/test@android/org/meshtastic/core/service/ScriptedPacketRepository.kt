@@ -193,8 +193,7 @@ internal class ScriptedPacketRepository : PacketRepository {
         uuid: Long,
         packetId: Int,
         source: DatabaseSource?,
-        enqueue: suspend (PersistedQueuedPacket) -> Unit,
-    ): PersistedPacketId? = error("not used")
+    ): PersistedQueuedPacket? = error("not used")
 
     override suspend fun deleteContacts(contactList: List<String>) = error("not used")
 

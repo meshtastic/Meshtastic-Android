@@ -21,7 +21,6 @@ import androidx.room3.useWriterConnection
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.flow.MutableStateFlow
-import okio.ByteString
 import org.meshtastic.core.database.DatabaseProvider
 import org.meshtastic.core.database.MeshtasticDatabase
 import org.meshtastic.core.database.dao.ClaimedQueuedPacket
@@ -43,14 +42,6 @@ internal sealed interface QueuedRecoveryOutcome {
     data object Requeue : QueuedRecoveryOutcome
 
     data object Fail : QueuedRecoveryOutcome
-
-    data class RestorePrior(
-        val priorPacketId: Int,
-        val priorDataId: Int,
-        val priorStatus: MessageStatus?,
-        val priorRoutingError: Int,
-        val priorSfppHash: ByteString?,
-    ) : QueuedRecoveryOutcome
 }
 
 /** Identifies a pending obligation by its row, owning storage, and the attempted packet ID. */
@@ -59,14 +50,14 @@ internal data class QueuedRecoveryKey(val id: PersistedPacketId, val owner: Data
 /**
  * Queued-send ownership registry for one repository. The stable backing storage each queued-send dispatch belongs to: a
  * claim runs only in the storage its row was queued in, so a uuid-colliding QUEUED row in another database can never be
- * claimed, stamped, or rolled back for someone else's work. Fresh saves and in-place resends record their row's storage
- * owner before handing work to the queue, and enumeration records the rows it read only while that database is still
- * current. In-memory by design: after a process restart the reconnect requeue-all re-records owners for every QUEUED
- * row of the reconnecting database and re-dispatches their work. Pending recoveries retain only a stable storage owner,
- * row identity, attempt packet ID, and typed outcome metadata, so a definite refusal or failed enqueue from a
- * switched-away database settles when that storage is next current or reopened without retaining handles or writing to
- * another database. Database work is serialized per pool by the settlement layer; shared map transitions are guarded by
- * a short state lock and never held across database I/O.
+ * claimed, stamped, or rolled back for someone else's work. Fresh saves and in-place resends register their row's
+ * storage owner before returning work to the caller, and enumeration records the rows it read only while that database
+ * is still current. In-memory by design: after a process restart the reconnect requeue-all re-records owners for every
+ * QUEUED row of the reconnecting database and re-dispatches their work. Pending recoveries retain only a stable storage
+ * owner, row identity, attempt packet ID, and typed outcome metadata, so a definite refusal from a switched-away
+ * database settles when that storage is next current or reopened without retaining handles or writing to another
+ * database. Database work is serialized per pool by the settlement layer; shared map transitions are guarded by a
+ * short state lock and never held across database I/O.
  */
 @Suppress("TooManyFunctions") // Ownership registry operations mirror queued-send storage and recovery concerns.
 internal class QueuedSendOwnership(private val dbManager: DatabaseProvider) {
@@ -303,30 +294,6 @@ internal class QueuedSendOwnership(private val dbManager: DatabaseProvider) {
         return copy(packetOwners = updatedRows, meshPacketOwners = updatedMesh)
     }
 
-    /**
-     * After a successful enqueue, drops the attempt's mesh packet-ID binding only if a concurrent resend or claim has
-     * already replaced its row binding, so an overwritten attempt never lingers as a stale mapping.
-     */
-    fun retireReplacedQueuedAttempt(id: PersistedPacketId, attemptPacketId: Int, owner: DatabaseOwner) {
-        if (attemptPacketId == 0) return
-        synchronized(stateLock) {
-            val state = queuedSendState.value
-            val rowBinding = state.packetOwners[id]
-            if (rowBinding?.owner != owner || rowBinding.packetId != attemptPacketId) {
-                val meshBinding = state.meshPacketOwners[attemptPacketId]
-                queuedSendState.value =
-                    state.copy(
-                        meshPacketOwners =
-                        if (meshBinding?.owner == owner && meshBinding.rowId == id) {
-                            state.meshPacketOwners - attemptPacketId
-                        } else {
-                            state.meshPacketOwners
-                        },
-                    )
-            }
-        }
-    }
-
     fun forgetOwnedRows(owner: DatabaseOwner, predicate: (PersistedPacketId) -> Boolean) {
         synchronized(stateLock) {
             val state = queuedSendState.value
@@ -394,34 +361,6 @@ internal class QueuedSendOwnership(private val dbManager: DatabaseProvider) {
                 } else {
                     RecoveryStep(null, retirementSiblingsIfRetire(dao, key.id, key.attemptPacketId))
                 }
-            }
-
-        is QueuedRecoveryOutcome.RestorePrior ->
-            database.fencedRecovery { dao ->
-                val restored =
-                    dao.restoreFailedResend(
-                        myNodeNum = key.id.myNodeNum,
-                        uuid = key.id.uuid,
-                        attemptedPacketId = key.attemptPacketId,
-                        priorPacketId = outcome.priorPacketId,
-                        priorDataId = outcome.priorDataId,
-                        priorStatus = outcome.priorStatus,
-                        priorRoutingError = outcome.priorRoutingError,
-                        priorSfppHash = outcome.priorSfppHash,
-                    )
-                val queuedPrior =
-                    if (outcome.priorStatus != MessageStatus.QUEUED) {
-                        false
-                    } else if (restored) {
-                        true
-                    } else {
-                        val row = dao.getPacketByPersistedId(key.id.myNodeNum, key.id.uuid)
-                        row?.data?.status == MessageStatus.QUEUED && row.packetId == outcome.priorPacketId
-                    }
-                RecoveryStep(
-                    queuedPacketId = if (queuedPrior) outcome.priorPacketId else null,
-                    retirement = retirementSiblingsIfRetire(dao, key.id, key.attemptPacketId),
-                )
             }
     }
 
