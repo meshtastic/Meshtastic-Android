@@ -97,6 +97,8 @@
     <string name="are_you_sure">Сигурни ли сте?</string>
     <string name="are_you_sure_change_default">Сигурни ли сте, че искате да промените канала по подразбиране?</string>
     <string name="audio">Аудио</string>
+    <string name="audio_bitrate_codec2_700">700 bps</string>
+    <string name="audio_bitrate_codec2_700b">700 bps (700B)</string>
     <string name="audio_config">Конфигуриране на аудиото</string>
     <string name="available_pins">Налични пинове</string>
     <string name="back">Назад</string>
@@ -120,6 +122,7 @@
     <string name="bluetooth_feature_config_description">Управлявайте безжично настройките и каналите на вашето устройство.</string>
     <string name="bluetooth_feature_discovery">Откриване</string>
     <string name="bluetooth_feature_discovery_description">Намерете и идентифицирайте устройства Meshtastic близо до вас.</string>
+    <string name="bluetooth_fixed_pin_range">Шест цифри, 100000 до 999999</string>
     <string name="bluetooth_permission">Bluetooth</string>
     <string name="bluetooth_scan_location_services_disabled">Услугите за местоположение са изключени. Включете ги, за сканиране за устройства наблизо.</string>
     <string name="bluetooth_scan_missing_permission">Bluetooth сканирането изисква разрешение. Предоставете разрешение на "Устройства наблизо" (или "Местоположение"), за намиране на устройства.</string>
@@ -159,6 +162,8 @@
     <string name="channel_6">Канал 6</string>
     <string name="channel_7">Канал 7</string>
     <string name="channel_8">Канал 8</string>
+    <string name="channel_import_confirm_add">Добавяне на канали</string>
+    <string name="channel_import_confirm_replace">Замяна на канали</string>
     <string name="channel_invalid">URL адресът на този канал е невалиден и не може да се използва</string>
     <string name="channel_name">Име на канал</string>
     <string name="channel_utilization">Изпол. на канала</string>
@@ -228,6 +233,12 @@
     <string name="connecting">Свързване</string>
     <!-- CONNECTION -->
     <string name="connection_failed">Връзката е неуспешна</string>
+    <string name="connection_phase_connecting">Свързване с радиото</string>
+    <string name="connection_phase_handshake_channels">Зареждане на канали</string>
+    <string name="connection_phase_handshake_config">Зареждане на конфигурацията на радиото</string>
+    <string name="connection_phase_handshake_nodes">Зареждане на списъка с възли</string>
+    <string name="connection_phase_handshake_nodes_of">Зареждане на списъка с възли (%1$d от %2$d)</string>
+    <string name="connection_phase_handshake_nodes_received">Зареждане на списъка с възли (%1$d)</string>
     <string name="connection_status">Текущи връзки:</string>
     <string name="connections">Свързване</string>
     <string name="contact_pinned">Закачен</string>
@@ -236,6 +247,7 @@
     <string name="contrast_medium">Среден</string>
     <string name="contrast_standard">Стандартен</string>
     <string name="conversations">Разговори</string>
+    <string name="copied_to_clipboard">Копирано в клипборда</string>
     <string name="copy">Копиране</string>
     <string name="copyright_notice">Meshtastic® Авторско право Meshtastic LLC</string>
     <string name="create_your_own_networks">Създайте свои собствени мрежи</string>
@@ -288,8 +300,10 @@
     <string name="description">Описание</string>
     <!-- DESKTOP -->
     <string name="desktop_board_opacity">%1$d%</string>
+    <string name="desktop_menu_window">Прозорец</string>
     <string name="desktop_notification_title">Meshtastic</string>
     <string name="desktop_tray_quit">Изход</string>
+    <string name="desktop_tray_status_battery">Батерия %1$d%</string>
     <string name="desktop_tray_status_unread">%1$d непрочетени</string>
     <string name="desktop_tray_tooltip">Meshtastic Desktop</string>
     <string name="desktop_update_available_message">Meshtastic Desktop %1$s е готов за изтегляне.</string>
@@ -300,6 +314,8 @@
     <string name="device">Устройство</string>
     <string name="device_configuration">Конфигурация на устройството</string>
     <string name="device_db_cache_limit">Лимит на кеша на DB на устройството</string>
+    <string name="device_links">Връзки към устройства</string>
+    <string name="device_links_affiliate_disclosure">Връзките към продукти може да са партньорски връзки — покупките могат да донесат на Meshtastic комисионна.</string>
     <string name="device_links_i_want_one">Искам един</string>
     <string name="device_links_open_in_browser">Отваряне в браузър</string>
     <string name="device_metrics_label_value">%1$s: %2$s</string>
@@ -403,6 +419,10 @@
     <!-- DURATION -->
     <string name="duration_ago">Преди %1$s</string>
     <string name="duration_days_short">%1$dд</string>
+    <string name="duration_error_invalid_number">Въведете цяло число между 0 и %1$d</string>
+    <string name="duration_hint_max">Максимум: %1$s</string>
+    <string name="duration_hint_min">Минимум: %1$s</string>
+    <string name="duration_hint_range">Допустим диапазон: %1$s – %2$s</string>
     <string name="duration_hours_short">%1$dч</string>
     <string name="duration_minutes_short">%1$dм</string>
     <string name="duration_seconds_short">%1$dс</string>
@@ -478,6 +498,7 @@
     <string name="firmware_recovery_button">Възобновяване на актуализацията на фърмуера</string>
     <string name="firmware_too_old">Необходима е актуализация на фърмуера.</string>
     <string name="firmware_update_alpha">Алфа</string>
+    <string name="firmware_update_architecture">Архитектура: %1$s</string>
     <string name="firmware_update_archive_missing_target">Не е намерен фърмуер за %2$s (%3$s) в "%1$s".</string>
     <string name="firmware_update_available">Налична е актуализация на фърмуера</string>
     <string name="firmware_update_battery_low">Батерията е твърде изтощена (%1$d%). Моля, заредете устройството си преди актуализиране.</string>
@@ -491,6 +512,7 @@
     <string name="firmware_update_details">Подробности</string>
     <string name="firmware_update_device">Устройство: %1$s</string>
     <string name="firmware_update_done">Готово</string>
+    <string name="firmware_update_downloading">Изтегляне на фърмуера...</string>
     <string name="firmware_update_downloading_percent">Изтегляне на фърмуера... %1$d%</string>
     <string name="firmware_update_enabling_dfu">Активиране на режим DFU...</string>
     <string name="firmware_update_erasing">Изтриване...</string>
@@ -509,6 +531,7 @@
     <string name="firmware_update_preparing_flash">Подготовка на устройството: изтриване на флаша. Това може да отнеме до минута...</string>
     <string name="firmware_update_release_notes">Бележки за изданието</string>
     <string name="firmware_update_retrying_upload">Устройството не отговори. Повторен опит за качване (опит %1$d/%2$d)...</string>
+    <string name="firmware_update_running">Фърмуер %1$s</string>
     <string name="firmware_update_searching_device">Търсене на OTA устройство в мрежата...</string>
     <string name="firmware_update_select_file">Изберете локален файл</string>
     <string name="firmware_update_source_local">Източник: Локален файл</string>
@@ -516,6 +539,7 @@
     <string name="firmware_update_stage_done">Актуализацията е завършена</string>
     <string name="firmware_update_starting_dfu">Стартиране на DFU...</string>
     <string name="firmware_update_starting_ota">Стартиране на OTA актуализация...</string>
+    <string name="firmware_update_stop">Стоп</string>
     <string name="firmware_update_success_wiped">Устройството е върнато към фабричните настройки и трябва да бъде конфигурирано (и сдвоено) отново.</string>
     <string name="firmware_update_target">Цел: %1$s</string>
     <string name="firmware_update_title">Актуализация на фърмуера</string>
@@ -526,14 +550,25 @@
     <string name="firmware_update_unknown_hardware">Неизвестен модел хардуер: %1$d</string>
     <string name="firmware_update_unsupported_transport">Актуализациите на фърмуера не се поддържат чрез тази връзка за това устройство. За да извършите актуализация, използвайте друг начин на свързване (напр. Bluetooth).</string>
     <string name="firmware_update_unsupported_update_method">Локални файлове с фърмуер не се поддържат за този метод на актуализация.</string>
+    <string name="firmware_update_up_to_date">Актуален</string>
     <string name="firmware_update_update">Актуализация</string>
     <string name="firmware_update_uploading">Качване на фърмуера...</string>
+    <string name="firmware_update_uploading_after_bootloader">Качване на фърмуера, стъпка 2 от 2...</string>
     <string name="firmware_update_usb_failed">Актуализацията през USB не е успешна</string>
     <string name="firmware_update_validating">Валидиране на фърмуера...</string>
     <string name="firmware_update_verification_failed">Времето за проверка изтече. Устройството не се свърза отново навреме.</string>
+    <string name="firmware_update_version_available">Версия %1$s е налична</string>
+    <string name="firmware_update_version_older">Версия %1$s е по-стара от този фърмуер</string>
     <string name="firmware_update_waiting_reboot">Изчаква се устройството да се рестартира в режим OTA...</string>
+    <string name="firmware_update_wipe_confirm_button">Изтриване и актуализиране</string>
+    <string name="firmware_update_wipe_confirm_title">Изтриване и актуализиране?</string>
+    <string name="firmware_update_wipe_confirm_warning">Радиото също ще бъде изтрито. Всички настройки, канали и ключове ще бъдат загубени.</string>
     <string name="firmware_update_wipe_label">Изтриване на устройството по време на актуализацията</string>
     <string name="firmware_usb_step_done">Готово</string>
+    <string name="firmware_usb_step_install_bootloader">Инсталиране на буутлоудъра</string>
+    <string name="firmware_usb_title_bootloader">Актуализиране на буутлоудъра</string>
+    <string name="firmware_usb_title_erase">Изтриване на това радио</string>
+    <string name="firmware_usb_title_firmware">Актуализиране през USB</string>
     <string name="firmware_version">Версия на фърмуера: %1$s</string>
     <string name="fixed_position">Фиксирана позиция</string>
     <string name="for_more_information_see_our_privacy_policy">За повече информация вижте нашата политика за поверителност.</string>
@@ -545,6 +580,7 @@
     <string name="free_memory">Свободна памет</string>
     <string name="free_memory_description">Налична системна памет в байтове</string>
     <string name="freq">Чест.</string>
+    <string name="frequency_value_mhz">%1$s MHz</string>
     <!-- GAS -->
     <string name="gas_index_high">Високо</string>
     <string name="gas_index_normal">Нормален</string>
@@ -558,6 +594,12 @@
     <string name="get_started">Започнете</string>
     <string name="github_repository">GitHub хранилище</string>
     <!-- GLASSES -->
+    <plurals name="glasses_status_new_messages">
+        <item quantity="one">%1$d ново съобщение</item>
+        <item quantity="other">%1$d нови съобщения</item>
+    </plurals>
+    <string name="glasses_status_no_new_messages">Няма нови съобщения</string>
+    <string name="glasses_status_not_connected">Не е свързано с радио. Отворете Meshtastic на телефона си, за да се свържете.</string>
     <string name="glasses_status_sentence">%1$s, %2$s</string>
     <string name="good">Добър</string>
     <string name="gpio">GPIO</string>
@@ -579,6 +621,8 @@
     <string name="iaq_definition">(Качество на въздуха в помещенията) относителна скала за IAQ, стойностите са измерени с Bosch BME680. Диапазон на стойностите 0–500.</string>
     <string name="iaq_level_excellent">Отлично</string>
     <string name="iaq_level_good">Добър</string>
+    <string name="iaq_level_range">%1$s (%2$d-%3$d)</string>
+    <string name="iaq_level_range_open">%1$s (%2$d+)</string>
     <string name="iaq_value">IAQ %1$d</string>
     <string name="ignore">Игнорирай</string>
     <string name="ignore_add">Добави '%1$s' към списъка с игнорирани?</string>
@@ -602,6 +646,7 @@
     <string name="interval_unset">Не е зададен</string>
     <!-- INTRO -->
     <string name="intro_location">Местоположение</string>
+    <string name="intro_map_location_description">Показва къде се намирате на mesh картата.</string>
     <string name="intro_show">Показване на въведение</string>
     <string name="intro_welcome">Добре дошли в</string>
     <string name="ip">IP</string>
@@ -614,7 +659,16 @@
     <string name="key_verification_request_title">Заявка за проверка на ключ</string>
     <string name="key_verification_title">Проверка на ключ</string>
     <!-- LABEL -->
+    <string name="label_print_connecting">Свързване с %1$s…</string>
+    <string name="label_print_default_channel">Канал по подразбиране</string>
+    <string name="label_print_ethernet">Ethernet</string>
+    <string name="label_print_length">Дължина на етикета</string>
+    <string name="label_print_length_mm">%1$d mm</string>
+    <string name="label_print_pin">ПИН</string>
     <string name="label_print_print">Отпечатване</string>
+    <string name="label_print_printer">Принтер</string>
+    <string name="label_print_printing">Печат…</string>
+    <string name="label_print_wifi">Wi-Fi</string>
     <string name="label_with_unit">%1$s (%2$s)</string>
     <string name="last_heard_filter_label">Филтриране по време на последното чуване: %1$s</string>
     <string name="last_position_update">Последна актуализация на позицията</string>
@@ -682,6 +736,8 @@
     <string name="longitude">Географска дължина</string>
     <!-- LORA -->
     <string name="lora">LoRa</string>
+    <string name="lora_change_spoken">%1$s, от %2$s до %3$s</string>
+    <string name="lora_change_values">%1$s → %2$s</string>
     <string name="lora_config">LoRa</string>
     <string name="lora_fem_lna_auto">Автоматично</string>
     <string name="lora_field_frequency_offset">Отместване на честотата</string>
@@ -700,6 +756,7 @@
     <string name="map_cache_size">Текущ размер на свалените данни</string>
     <string name="map_clear_tiles">Изчистване на свалените карти</string>
     <string name="map_download_complete">Свалянето приключи!</string>
+    <string name="map_download_errors">Изтеглянето завърши с %1$d грешки</string>
     <string name="map_download_region">Сваляне на регион</string>
     <string name="map_download_status_complete">Пълно</string>
     <string name="map_download_status_downloading">Изтегляне</string>
@@ -773,8 +830,12 @@
     <string name="mesh_hud_cardinal_west">З</string>
     <string name="mesh_hud_coach_point">Дръжте телефона високо и го насочете към хоризонта.</string>
     <string name="mesh_hud_joined">%1$s · %2$s</string>
+    <string name="mesh_hud_more">+%1$d</string>
+    <string name="mesh_hud_nearby">Наблизо</string>
     <string name="mesh_hud_no_nodes">Няма възли с позиция</string>
     <string name="mesh_hud_radar_description">%1$s, %2$s</string>
+    <string name="mesh_hud_rise_above">▲ %1$s</string>
+    <string name="mesh_hud_rise_below">▼ %1$s</string>
     <string name="mesh_hud_snr">%1$s dB</string>
     <plurals name="mesh_hud_track_points">
         <item quantity="one">%1$d точка</item>
@@ -786,6 +847,7 @@
     <string name="meshtastic_alerts_notifications">Известия за предупреждения</string>
     <string name="meshtastic_app_name">Meshtastic</string>
     <string name="meshtastic_broadcast_notifications">Известия за излъчвани съобщения</string>
+    <string name="meshtastic_client_notifications">Радио известия</string>
     <string name="meshtastic_low_battery_notifications">Известия за изтощена батерия</string>
     <string name="meshtastic_low_battery_temporary_remote_notifications">Известия за изтощена батерия (любими възли)</string>
     <string name="meshtastic_messages_notifications">Известия за директни съобщения</string>
@@ -848,6 +910,9 @@
     <string name="mqtt_topic_finder_level_country">Държава</string>
     <string name="mqtt_topic_finder_level_region">Регион</string>
     <string name="mqtt_topic_finder_level_subdivision">Щат или провинция</string>
+    <string name="mqtt_topic_finder_near_you">Близо до вас</string>
+    <string name="mqtt_topic_finder_nearby">Наблизо</string>
+    <string name="mqtt_topic_finder_no_region">Първо задайте LoRa региона.</string>
     <string name="mqtt_topic_finder_nodes">възли</string>
     <string name="must_set_region">Трябва да зададете регион!</string>
     <!-- MUTE -->
@@ -870,6 +935,10 @@
     <string name="new_messages_below">Нови съобщения по-долу</string>
     <string name="new_node_seen">Видян нов възел: %1$s</string>
     <string name="new_nodes">Нови възли</string>
+    <plurals name="new_nodes_seen_count">
+        <item quantity="one">Видян е %1$d нов възел</item>
+        <item quantity="other">Видени са %1$d нови възела</item>
+    </plurals>
     <string name="next">Напред</string>
     <string name="nfc_disabled">NFC е деактивиран. Моля, активирайте го в системните настройки.</string>
     <string name="nitrogen">Азот</string>
@@ -908,6 +977,10 @@
     <string name="node_layout_complete">Пълно</string>
     <string name="node_layout_complete_description">Пълното оформление показва всички налични данни за възлите. Полетата без данни се скриват автоматично.</string>
     <string name="node_layout_device_role">Устройство &amp; Роля</string>
+    <string name="node_layout_help_signal_bad">Сигналът е слаб. SNR е с 5,5 до 7,5 dB под ограничението на SNR на предварително зададената настройка.</string>
+    <string name="node_layout_help_signal_fair">Сигналът е умерен. SNR е по-малко от 5,5 dB под ограничението на SNR на предварително зададената настройка.</string>
+    <string name="node_layout_help_signal_good">Сигналът е силен. SNR е над лимита на SNR, зададен на вашия модем.</string>
+    <string name="node_layout_help_signal_none">Няма използваем сигнал. SNR е с повече от 7,5 dB под ограничението на SNR на предварително зададената настройка.</string>
     <string name="node_layout_hops_away">Брой отскоци</string>
     <string name="node_layout_log_icons">Показатели на околната среда</string>
     <string name="node_layout_no_preview_available">Няма налични възли за преглед.</string>
