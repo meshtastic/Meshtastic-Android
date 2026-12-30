@@ -26,6 +26,7 @@ import androidx.room3.migration.AutoMigrationSpec
 import androidx.room3.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.async.executeSQL
+import okio.ByteString.Companion.encodeUtf8
 import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.core.database.dao.BootloaderOtaQuirksDao
 import org.meshtastic.core.database.dao.ChannelSetDao
@@ -181,14 +182,6 @@ import kotlin.uuid.Uuid
 @Suppress("TooManyFunctions") // One accessor per DAO; the count grows with the schema, not with class complexity.
 abstract class MeshtasticDatabase : RoomDatabase() {
     /**
-     * Opaque, ephemeral token identifying this loaded database instance, minted when the instance is opened. A database
-     * switch or re-open mints a fresh one and nothing survives the process that minted it. Rows the message pager maps
-     * from this database carry it, and admitted writes compare against it instead of trusting uuids, which are only
-     * unique within one database.
-     */
-    val source: DatabaseSource = DatabaseSource()
-
-    /**
      * Identity of the backing storage incarnation this pool reads and writes. Pools opened over the same stored
      * database share one identity across legitimate reopens while their manager holds it; a recreated storage after
      * deletion, retirement, corrupt move-aside, or restore gets a fresh identity, and an in-memory database with no
@@ -196,6 +189,18 @@ abstract class MeshtasticDatabase : RoomDatabase() {
      * value.
      */
     var storageIdentity: String = Uuid.random().toString()
+
+    /**
+     * Opaque, ephemeral token identifying this loaded database instance, derived from [storageIdentity] on first access
+     * after the database manager stamps it before publication. A database switch or re-open mints a fresh token and
+     * nothing survives the process that minted it; two pools over the same backing storage share
+     * [DatabaseSource.sameStorageKey] while remaining distinct tokens, and a recreated, restored, or in-memory pool
+     * derives a fresh key. Rows the message pager maps from this database carry the token, and admitted writes compare
+     * against it instead of trusting uuids, which are only unique within one database.
+     */
+    val source: DatabaseSource by lazy {
+        DatabaseSource("storage:${storageIdentity.encodeUtf8().sha256().hex()}")
+    }
 
     abstract fun nodeInfoDao(): NodeInfoDao
 

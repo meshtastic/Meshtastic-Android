@@ -35,6 +35,7 @@ import org.meshtastic.core.database.entity.PacketEntity
 import org.meshtastic.core.database.entity.ReactionEntity
 import org.meshtastic.core.model.ContactKey
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.DraftClear
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.util.ChannelKeyChange
@@ -176,6 +177,30 @@ interface PacketDao {
 
     /** Inserts a new packet row and returns its auto-generated stable database UUID. */
     @Insert suspend fun insertAndGetId(packet: Packet): Long
+
+    /**
+     * Persists a queued outgoing row and, in the same transaction after the insert, reads the conversation's stored
+     * composer draft and retires it only when [submittedDraft] is still live and the stored text equals its positively
+     * known [DraftClear.priorStoredDraft] or [DraftClear.text] modulo surrounding whitespace. The clear targets the
+     * exact stored bytes read, so a stored draft the composer edited past before its debounce is retired while an
+     * unrelated or newer draft is preserved. An accepted composer send binds the draft clear to the admitted insert: a
+     * database switch after the user sent must not leave an already-sent draft stored for a fresh view model to
+     * restore, while a token invalidated before or during the read no longer matches and clears nothing.
+     *
+     * The transaction's first step wins [DraftClear.admitInsert], so a caller that abandoned the save before this
+     * transaction entered returns null without inserting the row or touching the draft; an invalidated token still
+     * admits its intended insert while suppressing the clear.
+     */
+    @Transaction
+    suspend fun insertQueuedAndClearMatchingDraft(packet: Packet, contact: String, submittedDraft: DraftClear): Long? {
+        if (!submittedDraft.admitInsert()) return null
+        val uuid = insertAndGetId(packet)
+        val storedDraft = getDraft(contact)
+        if (storedDraft != null && submittedDraft.matchesStoredDraft(storedDraft)) {
+            clearDraftMatching(contact, storedDraft)
+        }
+        return uuid
+    }
 
     @Transaction
     @Query(
@@ -684,6 +709,10 @@ interface PacketDao {
         insertContactSettingsIgnore(listOf(ContactSettings(contact_key = contact)))
         updateDraft(contact, draft)
     }
+
+    /** Clears the stored draft of [contact] only when it still equals [submittedDraft]; a missing row is a no-op. */
+    @Query("UPDATE contact_settings SET draft = '' WHERE contact_key = :contact AND draft = :submittedDraft")
+    suspend fun clearDraftMatching(contact: String, submittedDraft: String)
 
     @Query("SELECT draft FROM contact_settings WHERE contact_key = :contact LIMIT 1")
     suspend fun getDraft(contact: String): String?

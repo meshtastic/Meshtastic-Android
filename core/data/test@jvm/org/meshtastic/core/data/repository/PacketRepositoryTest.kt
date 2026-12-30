@@ -318,6 +318,60 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
         }
 
     @Test
+    fun `a read acknowledgment is verified against the database the write is admitted to even after a silent switch`() =
+        runTest(testDispatcher) {
+            val contact = "0^all"
+            val dbA = dbProvider.currentDb.value
+            val dbB = getInMemoryDatabaseBuilder().build()
+            try {
+                val rowA =
+                    repository.savePacket(
+                        0,
+                        contact,
+                        textPacket(id = 1, text = "device A"),
+                        1L,
+                        read = false,
+                    )
+                val staleToken = dbA.source
+                dbProvider.switchReadTargetTo(dbB)
+                val rowB =
+                    repository.savePacket(
+                        0,
+                        contact,
+                        textPacket(id = 1, text = "device B"),
+                        2_000L,
+                        read = false,
+                    )
+                assertFalse(dbA.packetDao().getPacketByUuid(rowA.uuid)?.read ?: false, "seed A's row unread")
+                assertFalse(dbB.packetDao().getPacketByUuid(rowB.uuid)?.read ?: false, "seed B's row unread")
+
+                assertFalse(
+                    repository.markConversationRead(
+                        contact,
+                        messageUuid = rowB.uuid,
+                        lastReadTimestamp = 3_000L,
+                        source = staleToken,
+                    ),
+                    "a stale token must be ignored even when write admission reaches the replacement database",
+                )
+                assertFalse(
+                    dbB.packetDao().getPacketByUuid(rowB.uuid)?.read ?: false,
+                    "B's colliding row stays unread",
+                )
+                assertFalse(
+                    dbA.packetDao().getPacketByUuid(rowA.uuid)?.read ?: false,
+                    "A's unread row survives the refused acknowledgment",
+                )
+                assertNull(dbA.packetDao().getContactSettings(contact), "A's watermark is untouched")
+                assertNull(dbB.packetDao().getContactSettings(contact), "B's watermark is untouched")
+                assertEquals(listOf("device A"), messagesOf(dbA, contact), "A's rows survive an unadmitted target")
+            } finally {
+                dbProvider.switchReadTargetTo(dbA)
+                dbB.close()
+            }
+        }
+
+    @Test
     fun `a translation write scoped to a stale token is refused and no colliding row is translated`() =
         runTest(testDispatcher) {
             val contact = "0^all"

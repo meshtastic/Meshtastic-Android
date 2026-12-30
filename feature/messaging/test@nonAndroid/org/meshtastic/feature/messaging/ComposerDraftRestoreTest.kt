@@ -203,6 +203,21 @@ class ComposerDraftRestoreTest {
     }
 
     @Test
+    fun consumedPrefillPublicationLeavesAnEmptyOwnedDraftAlone() {
+        val decision =
+            decideDraftRestore(
+                field = draftField(text = "", syncedText = "", viewModelText = ""),
+                publication = draftPublication(storedText = STORED_DRAFT, prefill = null),
+            )
+
+        assertEquals(
+            DraftRestoreDecision.SyncField,
+            decision,
+            "an already consumed prefill must not be reinstalled over the accepted empty draft",
+        )
+    }
+
+    @Test
     fun `a view-model-owned edit is not overwritten by the initial load`() {
         val decision =
             decideDraftRestore(

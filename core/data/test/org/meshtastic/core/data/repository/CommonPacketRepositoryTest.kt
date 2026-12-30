@@ -19,6 +19,8 @@ package org.meshtastic.core.data.repository
 import androidx.paging.PagingDataEvent
 import androidx.paging.PagingDataPresenter
 import androidx.paging.cachedIn
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
 import app.cash.turbine.test
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CancellationException
@@ -33,6 +35,8 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,9 +66,11 @@ import org.meshtastic.core.database.entity.MyNodeEntity
 import org.meshtastic.core.database.getInMemoryDatabaseBuilder
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.DraftClear
 import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.repository.DatabaseOwner
 import org.meshtastic.core.repository.QueuedClaim
 import org.meshtastic.core.repository.QueuedSettlementOutcome
 import org.meshtastic.core.testing.database.FakeDatabaseProvider
@@ -78,6 +84,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
@@ -550,6 +557,298 @@ abstract class CommonPacketRepositoryTest {
             val savedB = repository.saveQueuedPacketAdmitted(0, contact, queuedB, 3L, source = tokenB)
             assertNotNull(savedB)
             assertEquals("queued in B", repository.getPacketByPersistedId(savedB.id)?.text)
+        }
+
+    @Test
+    fun `an admitted queued send retires the stored draft it submitted in the same write`() = runTest(testDispatcher) {
+        val contact = "0^all"
+        val tokenA = repository.activeSource()
+        repository.setDraft(contact, "  submitted draft\n", tokenA)
+
+        val queued = textPacket(id = 1, text = "submitted draft").copy(status = MessageStatus.QUEUED)
+        val clear = DraftClear("submitted draft ")
+        val saved =
+            repository.saveQueuedPacketAdmitted(
+                0,
+                contact,
+                queued,
+                1L,
+                source = tokenA,
+                clearDraftMatching = clear,
+            )
+        assertNotNull(saved)
+        assertTrue(clear.saveStarted, "the admitted entry marks the save boundary")
+        assertTrue(clear.saveCommitted, "the committed transaction records its positive persisted result")
+        assertEquals("", repository.getDraft(contact, tokenA), "the accepted send retires its stored draft")
+        assertNotNull(repository.getPacketByPersistedId(saved.id), "the queued row itself is persisted")
+
+        // Opposite padding and newlines on the submitted side match the exact stored bytes read in the transaction.
+        repository.setDraft(contact, "submitted draft", tokenA)
+        repository.saveQueuedPacketAdmitted(
+            0,
+            contact,
+            textPacket(id = 2, text = "submitted draft").copy(status = MessageStatus.QUEUED),
+            2L,
+            source = tokenA,
+            clearDraftMatching = DraftClear("\tsubmitted draft\r\n"),
+        )
+        assertEquals("", repository.getDraft(contact, tokenA), "surrounding whitespace on the submission matches")
+
+        // A stored draft a newer edit already replaced does not match the submitted text and survives the send.
+        repository.setDraft(contact, " newer edit ", tokenA)
+        repository.saveQueuedPacketAdmitted(
+            0,
+            contact,
+            textPacket(id = 3, text = "submitted draft").copy(status = MessageStatus.QUEUED),
+            3L,
+            source = tokenA,
+            clearDraftMatching = DraftClear("submitted draft"),
+        )
+        assertEquals(" newer edit ", repository.getDraft(contact, tokenA), "a newer edit is not the sent draft")
+
+        // A superseded save is refused, clears nothing, and never touches either database's draft.
+        val dbA = dbProvider.currentDb.value
+        repository.setDraft(contact, "kept in A", tokenA)
+        val dbB = getInMemoryDatabaseBuilder().build()
+        try {
+            dbProvider.switchTo(dbB)
+            val tokenB = repository.activeSource()
+            repository.setDraft(contact, "draft in B", tokenB)
+            val supersededClear = DraftClear("draft in B")
+            assertNull(
+                repository.saveQueuedPacketAdmitted(
+                    0,
+                    contact,
+                    textPacket(id = 4, text = "kept in A").copy(status = MessageStatus.QUEUED),
+                    4L,
+                    source = tokenA,
+                    clearDraftMatching = supersededClear,
+                ),
+            )
+            assertTrue(supersededClear.saveStarted, "the admitted entry was reached before source refusal")
+            assertFalse(
+                supersededClear.saveCommitted,
+                "a superseded save that writes no row records no persisted result",
+            )
+            assertEquals("draft in B", repository.getDraft(contact, tokenB), "the replacement's draft is untouched")
+            assertEquals(
+                "kept in A",
+                dbA.packetDao().getDraft(contact),
+                "the superseded database's draft is untouched",
+            )
+        } finally {
+            dbProvider.switchTo(dbA)
+            dbB.close()
+        }
+    }
+
+    @Test
+    fun `an invalidated draft clear keeps the matching stored draft while the queued packet is admitted`() =
+        runTest(testDispatcher) {
+            val contact = "0^all"
+            val tokenA = repository.activeSource()
+            repository.setDraft(contact, "submitted draft", tokenA)
+            val clear = DraftClear("submitted draft")
+            clear.invalidate()
+            assertNull(clear.text, "invalidation retires the token")
+
+            val queued = textPacket(id = 1, text = "submitted draft").copy(status = MessageStatus.QUEUED)
+            val saved =
+                repository.saveQueuedPacketAdmitted(
+                    0,
+                    contact,
+                    queued,
+                    1L,
+                    source = tokenA,
+                    clearDraftMatching = clear,
+                )
+            assertNotNull(saved)
+            assertEquals(
+                "submitted draft",
+                repository.getDraft(contact, tokenA),
+                "an invalidated clear keeps the identical stored draft",
+            )
+            assertEquals(
+                "submitted draft",
+                repository.getPacketByPersistedId(saved.id)?.text,
+                "the queued row is still admitted",
+            )
+        }
+
+    @Test
+    fun anAdmittedQueuedSendRetiresItsPositivelyKnownPriorPersistedDraftOnly() = runTest(testDispatcher) {
+        val contact = "0^all"
+        val tokenA = repository.activeSource()
+        repository.setDraft(contact, "old stored", tokenA)
+        val saved =
+            repository.saveQueuedPacketAdmitted(
+                0,
+                contact,
+                textPacket(id = 1, text = "new sent").copy(status = MessageStatus.QUEUED),
+                1L,
+                source = tokenA,
+                clearDraftMatching = DraftClear("new sent", priorStoredDraft = "old stored"),
+            )
+        assertNotNull(saved)
+        assertEquals(
+            "",
+            repository.getDraft(contact, tokenA),
+            "the admitted send retires its prior persisted draft",
+        )
+
+        repository.setDraft(contact, "unrelated stored", tokenA)
+        val mismatch =
+            repository.saveQueuedPacketAdmitted(
+                0,
+                contact,
+                textPacket(id = 2, text = "new sent").copy(status = MessageStatus.QUEUED),
+                2L,
+                source = tokenA,
+                clearDraftMatching = DraftClear("new sent", priorStoredDraft = "old stored"),
+            )
+        assertNotNull(mismatch)
+        assertEquals(
+            "unrelated stored",
+            repository.getDraft(contact, tokenA),
+            "a stored draft the submission never observed is preserved",
+        )
+
+        repository.setDraft(contact, "old stored", tokenA)
+        val invalidated = DraftClear("new sent", priorStoredDraft = "old stored")
+        invalidated.invalidate()
+        val invalidatedSave =
+            repository.saveQueuedPacketAdmitted(
+                0,
+                contact,
+                textPacket(id = 3, text = "new sent").copy(status = MessageStatus.QUEUED),
+                3L,
+                source = tokenA,
+                clearDraftMatching = invalidated,
+            )
+        assertNotNull(invalidatedSave)
+        assertEquals("old stored", repository.getDraft(contact, tokenA), "an invalidated token clears nothing")
+    }
+
+    @Test
+    fun `an admitted queued send whose transaction rolls back records failure and releases its clear for retry`() =
+        runTest(testDispatcher) {
+            val contact = "0^all"
+            val tokenA = repository.activeSource()
+            repository.setDraft(contact, "sent draft", tokenA)
+            dbProvider.currentDb.value.useWriterConnection {
+                it.executeSQL(
+                    """
+                    CREATE TRIGGER fail_admitted_draft_insert
+                    BEFORE INSERT ON packet
+                    BEGIN
+                        SELECT RAISE(ABORT, 'forced admitted insert failure');
+                    END
+                    """
+                        .trimIndent(),
+                )
+            }
+            val queued = textPacket(id = 1, text = "sent draft").copy(status = MessageStatus.QUEUED)
+            val clear = DraftClear("sent draft")
+            assertFailsWith<Exception> {
+                repository.saveQueuedPacketAdmitted(0, contact, queued, 1L, source = tokenA, clearDraftMatching = clear)
+            }
+            assertTrue(clear.saveStarted, "the admitted entry reached the transaction that rolled back")
+            assertFalse(clear.saveCommitted, "a rolled-back transaction records no commit")
+            assertEquals(
+                DraftClear.SaveInterruption.FAILED,
+                clear.interruptSave(),
+                "the repository recorded the rollback resolution inside its callback",
+            )
+            assertEquals("sent draft", repository.getDraft(contact, tokenA), "the failed transaction cleared nothing")
+            assertTrue(repository.getQueuedPackets().isEmpty(), "the failed transaction inserted no queued row")
+
+            dbProvider.currentDb.value.useWriterConnection { it.executeSQL("DROP TRIGGER fail_admitted_draft_insert") }
+            val retry = DraftClear("sent draft")
+            val saved =
+                repository.saveQueuedPacketAdmitted(
+                    0,
+                    contact,
+                    queued,
+                    2L,
+                    source = tokenA,
+                    clearDraftMatching = retry,
+                )
+            assertNotNull(saved, "a fresh token retries the send after the rollback")
+            assertTrue(retry.saveCommitted)
+            assertEquals("", repository.getDraft(contact, tokenA), "the retried transaction clears its matching draft")
+        }
+
+    @Test
+    fun `a cancelled composer admission keeps the queued row and cleared draft for a fresh repository`() =
+        runTest(testDispatcher) {
+            val contact = "0^all"
+            val tokenA = repository.activeSource()
+            repository.setDraft(contact, "submitted draft", tokenA)
+            val armed = atomic(false)
+            val admitted = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val gatedProvider =
+                object : DatabaseProvider by dbProvider {
+                    override suspend fun <T> withDb(block: suspend (MeshtasticDatabase) -> T): T? {
+                        val result = dbProvider.withDb(block)
+                        if (armed.value) {
+                            armed.value = false
+                            admitted.complete(Unit)
+                            release.await()
+                        }
+                        return result
+                    }
+                }
+            val gatedRepository = PacketRepositoryImpl(gatedProvider, dispatchers)
+            val packet = textPacket(id = 1, text = "submitted draft").copy(status = MessageStatus.QUEUED)
+            val cancellationObserved = CompletableDeferred<Unit>()
+            armed.value = true
+            val admission = launch {
+                try {
+                    gatedRepository.saveQueuedPacketAdmitted(
+                        0,
+                        contact,
+                        packet,
+                        1L,
+                        source = tokenA,
+                    )
+                    // Returning from the non-cancellable write on the same dispatcher resumes the caller with its
+                    // result rather than throwing; cancellation is observed at the first real checkpoint.
+                    currentCoroutineContext().ensureActive()
+                } catch (_: CancellationException) {
+                    cancellationObserved.complete(Unit)
+                    return@launch
+                }
+                throw AssertionError("the cancelled caller must observe cancellation at its checkpoint")
+            }
+            admitted.await()
+            // Committed and paused; cancel the caller before it can act on the result.
+            admission.cancel()
+            release.complete(Unit)
+            // The deferred releases only through the caller's own catch, and joining is a pure scheduler barrier:
+            // the queued gate resumption runs before the join's own resumption, with no virtual timer to race.
+            admission.join()
+            assertTrue(admission.isCancelled, "the caller job must actually be cancelled")
+            assertTrue(
+                cancellationObserved.isCompleted,
+                "the cancelled caller must have observed cancellation at its checkpoint",
+            )
+
+            val db = dbProvider.currentDb.value
+            val fresh = PacketRepositoryImpl(dbProvider, dispatchers)
+            val queued = fresh.getQueuedPackets().single()
+            assertEquals(
+                MessageStatus.QUEUED,
+                db.packetDao().getPacketByPersistedId(0, queued.id.uuid)?.data?.status,
+                "the owning storage keeps the admitted row queued",
+            )
+            assertEquals(
+                DatabaseOwner(db.storageIdentity).opaqueToken(),
+                queued.ownerToken,
+                "the admitted row belongs to the storage that committed it",
+            )
+            assertEquals("submitted draft", fresh.getPacketByPersistedId(queued.id)?.text)
+            assertEquals("", fresh.getDraft(contact, tokenA), "the admitted clear survives caller cancellation")
         }
 
     @Test

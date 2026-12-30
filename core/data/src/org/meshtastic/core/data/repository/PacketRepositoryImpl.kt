@@ -33,6 +33,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -65,6 +66,7 @@ import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.ContactSettings
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.DatabaseSource
+import org.meshtastic.core.model.DraftClear
 import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
@@ -272,6 +274,9 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
         ),
     )
 
+    // The generic catch records the draft-clear token's definitive rollback for any transaction failure before
+    // rethrowing; a narrower catch would leave the token unresolved for wrapped Room or pool errors.
+    @Suppress("TooGenericExceptionCaught")
     private suspend fun tryInsertQueuedPacketRow(
         myNodeNum: Int,
         contactKey: String,
@@ -280,6 +285,7 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
         read: Boolean,
         filtered: Boolean,
         admittedSource: DatabaseSource?,
+        clearDraftMatching: DraftClear? = null,
     ): Pair<PersistedPacketId, MeshtasticDatabase>? {
         val packetToSave =
             RoomPacket(
@@ -300,7 +306,33 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
         return withContext(dispatchers.io + NonCancellable) {
             dbManager.withDb { database ->
                 if (admittedSource != null && database.source != admittedSource) return@withDb null
-                val uuid = database.packetDao().insertAndGetId(packetToSave)
+                // The conditional clear rides the same admitted database as the insert, before the caller schedules
+                // anything: a database switch after this point cannot leave the sent draft stored. The transaction
+                // entry atomically wins insert admission on the token, and this callback records the transaction's
+                // definitive success or rollback even when the caller was already abandoned by its wait timeout.
+                val uuid =
+                    if (clearDraftMatching == null) {
+                        database.packetDao().insertAndGetId(packetToSave)
+                    } else {
+                        val inserted =
+                            try {
+                                database
+                                    .packetDao()
+                                    .insertQueuedAndClearMatchingDraft(packetToSave, contactKey, clearDraftMatching)
+                            } catch (failure: Exception) {
+                                clearDraftMatching.markSaveFailed()
+                                throw failure
+                            }
+                        if (inserted == null) return@withDb null
+                        inserted
+                    }
+                // The insert and conditional draft clear committed together in the admitted database transaction.
+                // Recording the positive result here, inside the noncancellable write callback before any ownership
+                // registration or caller resumption, lets an interrupted caller distinguish a committed save from a
+                // superseded or timed-out one that committed nothing.
+                if (clearDraftMatching != null) {
+                    clearDraftMatching.markSaveCommitted()
+                }
                 val id = PersistedPacketId(myNodeNum = myNodeNum, uuid = uuid)
                 if (packet.status == MessageStatus.QUEUED) {
                     // A late callback may resume after enumeration, a claim, or a resend already owns this row; an
@@ -345,9 +377,30 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
         read: Boolean,
         filtered: Boolean,
         source: DatabaseSource,
+        clearDraftMatching: DraftClear?,
     ): PersistedQueuedPacket? {
+        // The durable write inside runs NonCancellable, so a caller that reached this entry already cancelled — its
+        // last preflight returned without a cancellation checkpoint — would otherwise commit its row and draft clear
+        // into a send that can never schedule. The composer use case checks its caller before this entry; this check
+        // repeats the refusal for callers that reach the admitted entry directly.
+        currentCoroutineContext().ensureActive()
+        // Marked only here, after the entry's cancellation check and with no suspension between the mark and the
+        // noncancellable commit below: a cancellation before the mark stays pre-save — nothing durable happened and
+        // the token's caller may re-arm the draft — while a cancellation from the mark on is indistinguishable from
+        // a committed save until the transaction itself records [DraftClear.saveCommitted] on commit. Unbound paths
+        // never mark: only this admitted composer entry owns the boundary.
+        clearDraftMatching?.markSaveStarted()
         val (id, database) =
-            tryInsertQueuedPacketRow(myNodeNum, contactKey, packet, receivedTime, read, filtered, source) ?: return null
+            tryInsertQueuedPacketRow(
+                myNodeNum = myNodeNum,
+                contactKey = contactKey,
+                packet = packet,
+                receivedTime = receivedTime,
+                read = read,
+                filtered = filtered,
+                admittedSource = source,
+                clearDraftMatching = clearDraftMatching,
+            ) ?: return null
         return PersistedQueuedPacket(id, database.queuedOwner.opaqueToken())
     }
 
@@ -1065,15 +1118,20 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
         }
     }
 
-    override suspend fun setDraft(contactKey: String, draft: String, source: DatabaseSource?) {
+    override suspend fun setDraft(contactKey: String, draft: String, source: DatabaseSource?): Boolean {
+        var admitted = false
         withContext(dispatchers.io) {
             // The token is re-verified inside the admitted handle: a debounced flush captured under one database can
             // never enter the replacement database that answers the same contact key, whichever db is current when
             // the delay elapses or the write resumes.
             dbManager.withDb { database ->
-                if (database.source == source) database.packetDao().setDraft(contactKey, draft)
+                if (database.source == source) {
+                    database.packetDao().setDraft(contactKey, draft)
+                    admitted = true
+                }
             }
         }
+        return admitted
     }
 
     override suspend fun getDraft(contactKey: String, source: DatabaseSource?): String? = dbManager.withReadDb {

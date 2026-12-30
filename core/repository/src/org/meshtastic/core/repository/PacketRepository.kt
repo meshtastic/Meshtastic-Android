@@ -22,6 +22,7 @@ import okio.ByteString.Companion.encodeUtf8
 import org.meshtastic.core.model.ContactSettings
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.DatabaseSource
+import org.meshtastic.core.model.DraftClear
 import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
@@ -275,6 +276,14 @@ interface PacketRepository {
      * Persists a queued packet only while [source] is still the database the insert runs against, returning null
      * instead of writing into a replacement database when the capture is superseded. The returned owner token is
      * captured from the same admitting handle as the insert.
+     *
+     * When [clearDraftMatching] is non-null, the stored draft of [contactKey] is read in the same transaction as the
+     * insert and cleared when the token is still live and the stored text equals its positively known
+     * [DraftClear.priorStoredDraft] or [DraftClear.text] modulo surrounding whitespace, targeting the exact stored
+     * bytes read: an accepted composer send retires its stored draft on the admitted database before any scheduling can
+     * move on, so the clear is durable even when acceptance settles after the composer moved to another database. An
+     * invalidated [DraftClear] or a draft a newer edit already replaced is preserved, and a refused or superseded save
+     * clears nothing. Only meaningful with a non-null [source]; the unbound [saveQueuedPacket] never clears.
      */
     suspend fun saveQueuedPacketAdmitted(
         myNodeNum: Int,
@@ -284,6 +293,7 @@ interface PacketRepository {
         read: Boolean = true,
         filtered: Boolean = false,
         source: DatabaseSource,
+        clearDraftMatching: DraftClear? = null,
     ): PersistedQueuedPacket?
 
     /**
@@ -473,9 +483,10 @@ interface PacketRepository {
      * Persists unsent composer text for [contactKey] so it survives leaving the screen, and shows in the list. Admitted
      * only when [source] is the token of the database the write is admitted against: a null or superseded token writes
      * nothing, so a debounced flush captured under one database can never enter a replacement database that reuses the
-     * contact key — including when the two databases store equal text for it.
+     * contact key — including when the two databases store equal text for it. Returns true when the write was admitted;
+     * a refused write reports false.
      */
-    suspend fun setDraft(contactKey: String, draft: String, source: DatabaseSource?)
+    suspend fun setDraft(contactKey: String, draft: String, source: DatabaseSource?): Boolean
 
     /**
      * Reads the stored draft of [contactKey] from the database whose token is [source]. A null or superseded token

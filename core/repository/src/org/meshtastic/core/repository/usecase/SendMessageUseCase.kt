@@ -18,6 +18,8 @@ package org.meshtastic.core.repository.usecase
 
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import org.meshtastic.core.common.util.HomoglyphCharacterStringTransformer
 import org.meshtastic.core.common.util.nowMillis
@@ -25,6 +27,7 @@ import org.meshtastic.core.model.Capabilities
 import org.meshtastic.core.model.ContactKey
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.DatabaseSource
+import org.meshtastic.core.model.DraftClear
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
@@ -60,12 +63,25 @@ interface SendMessageUseCase {
      * owned when the user acted: the source is checked before side effects and again when the queued row is persisted,
      * so a switch during a suspension refuses the send instead of writing it into the replacement database. Null keeps
      * the existing unbound behavior for callers that carry no database-row identity.
+     *
+     * [clearDraftMatching] marks the send as a composer submission: the admitted queued save reads the stored draft of
+     * [contactKey] in the same transaction and clears it when the token is still live and the stored text equals its
+     * positively known [DraftClear.priorStoredDraft] or [DraftClear.text] after trimming surrounding whitespace, with
+     * the SQL clear targeting the exact stored bytes it read. This retires the sent draft durably even when acceptance
+     * settles after the composer moved to another database. An invalidated [DraftClear] clears nothing, so a newer edit
+     * keeps its stored draft. The admitted save marks the token via [DraftClear.markSaveStarted] after its final
+     * cancellation check, immediately before its noncancellable commit, and records [DraftClear.markSaveCommitted] once
+     * that transaction commits, so a cancellation during the send's earlier suspensions stays distinguishable from a
+     * possibly committed save and from a positively committed one. Only a caller that owns the conversation's draft
+     * passes it — quick chat, resends, notification replies and unbound direct text leave it null and never clear a
+     * draft.
      */
     suspend operator fun invoke(
         text: String,
         contactKey: String = "0${NodeAddress.ID_BROADCAST}",
         replyId: Int? = null,
         expectedSource: DatabaseSource? = null,
+        clearDraftMatching: DraftClear? = null,
     ): SendMessageOutcome
 
     /**
@@ -122,6 +138,7 @@ class SendMessageUseCaseImpl(
         contactKey: String,
         replyId: Int?,
         expectedSource: DatabaseSource?,
+        clearDraftMatching: DraftClear?,
     ): SendMessageOutcome {
         val parsedKey = ContactKey(contactKey)
         val refused =
@@ -156,6 +173,10 @@ class SendMessageUseCaseImpl(
             }
 
         return try {
+            // A caller whose job already died — its last preflight resumed cancelled but returned anyway — refuses
+            // here, before anything durable or observable happens: no marker, no row, no draft clear, no scheduling.
+            // The repository's own durable entry repeats the refusal for callers that bypass this use case.
+            currentCoroutineContext().ensureActive()
             // Write to the DB to immediately reflect the queued state on the UI. A composer-bound send re-admits its
             // captured source inside the write so a suspension before persistence cannot move it to a replacement.
             val saved =
@@ -167,12 +188,18 @@ class SendMessageUseCaseImpl(
                         receivedTime = nowMillis,
                     )
                 } else {
+                    // Durable admission starts with this save: the save itself marks the token at its boundary —
+                    // after its final cancellation check, immediately before its noncancellable commit — so a
+                    // cancellation anywhere before that entry stays recognizably pre-save and the send's caller may
+                    // re-arm the draft the token carries. Past that mark a cancellation is indistinguishable from a
+                    // save that committed.
                     packetRepository.saveQueuedPacketAdmitted(
                         myNodeNum = ourNode?.num ?: 0,
                         contactKey = contactKey,
                         packet = packet,
                         receivedTime = nowMillis,
                         source = expectedSource,
+                        clearDraftMatching = clearDraftMatching,
                     )
                 }
             if (saved == null) {

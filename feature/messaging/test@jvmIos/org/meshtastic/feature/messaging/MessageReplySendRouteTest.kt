@@ -58,8 +58,11 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import org.meshtastic.core.model.ContactKey
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.DatabaseSource
+import org.meshtastic.core.model.DraftClear
+import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.QuickChatAction
 import org.meshtastic.core.repository.ActiveConversationTracker
 import org.meshtastic.core.repository.PersistedPacketId
@@ -107,7 +110,7 @@ class MessageReplySendRouteTest {
     private val nodeRepository = FakeNodeRepository()
     private val packetRepository = FakePacketRepository()
     private val connectionStateProvider = FakeServiceRepository()
-    private val sendMessageUseCase = FakeSendMessageUseCase()
+    private val sendMessageUseCase = FakeSendMessageUseCase(packetRepository)
     private val viewModelStore = ViewModelStore()
 
     // Paging presents its pages on the main dispatcher.
@@ -215,7 +218,7 @@ class MessageReplySendRouteTest {
     @Test
     fun reselectedReplyTargetSurvivesAnEarlierSendsAcceptance() = runComposeUiTest {
         seedConversation()
-        val scripted = ScriptedSendMessageUseCase()
+        val scripted = scriptedSend()
         val sendGate = CompletableDeferred<Unit>()
         scripted.gates += sendGate
         val viewModel = buildViewModel(sendUseCase = scripted)
@@ -269,7 +272,7 @@ class MessageReplySendRouteTest {
     @Test
     fun quickChatInstantActionsSendPlainWithoutClearingTheDraftOrReplyTarget() = runComposeUiTest {
         seedConversation()
-        val scripted = ScriptedSendMessageUseCase()
+        val scripted = scriptedSend()
         val firstQuickGate = CompletableDeferred<Unit>()
         val secondQuickGate = CompletableDeferred<Unit>()
         val composerGate = CompletableDeferred<Unit>()
@@ -516,6 +519,8 @@ class MessageReplySendRouteTest {
         assertEquals("", field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
     }
 
+    private fun scriptedSend() = ScriptedSendMessageUseCase(packetRepository)
+
     private fun ComposeUiTest.fieldText(): String =
         onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText))
             .fetchSemanticsNode()
@@ -626,7 +631,8 @@ class MessageReplySendRouteTest {
         from = REMOTE_USER_ID
     }
 
-    private class ScriptedSendMessageUseCase : SendMessageUseCase {
+    private class ScriptedSendMessageUseCase(private val packetRepository: FakePacketRepository? = null) :
+        SendMessageUseCase {
         data class Sent(
             val text: String,
             val contactKey: String,
@@ -643,12 +649,43 @@ class MessageReplySendRouteTest {
             contactKey: String,
             replyId: Int?,
             expectedSource: DatabaseSource?,
+            clearDraftMatching: DraftClear?,
         ): SendMessageOutcome {
             val entry = Sent(text, contactKey, replyId, expectedSource)
             sent += entry
+            val result =
+                if (expectedSource != null && clearDraftMatching != null && packetRepository != null) {
+                    val queued =
+                        DataPacket(
+                            to = contactKey,
+                            channel = ContactKey(contactKey).channelOrNull ?: 0,
+                            text = text,
+                            replyId = replyId,
+                        )
+                            .apply {
+                                id = 1
+                                status = MessageStatus.QUEUED
+                            }
+                    if (
+                        packetRepository.saveQueuedPacketAdmitted(
+                            myNodeNum = 0,
+                            contactKey = contactKey,
+                            packet = queued,
+                            receivedTime = 0L,
+                            source = expectedSource,
+                            clearDraftMatching = clearDraftMatching,
+                        ) == null
+                    ) {
+                        SendMessageOutcome.Refused
+                    } else {
+                        SendMessageOutcome.Queued(1)
+                    }
+                } else {
+                    SendMessageOutcome.Queued(1)
+                }
             gates.removeFirstOrNull()?.await()
             finished += entry
-            return SendMessageOutcome.Queued(1)
+            return result
         }
 
         override suspend fun resend(uuid: Long, contactKey: String, source: DatabaseSource?): SendMessageOutcome =

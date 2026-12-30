@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.flowOf
 import org.meshtastic.core.model.ContactSettings
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.DatabaseSource
+import org.meshtastic.core.model.DraftClear
 import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
@@ -140,6 +141,7 @@ internal class ScriptedPacketRepository : PacketRepository {
         read: Boolean,
         filtered: Boolean,
         source: DatabaseSource,
+        clearDraftMatching: DraftClear?,
     ): PersistedQueuedPacket? = error("not used")
 
     override fun getMessagesFromPaged(contact: String, getNode: suspend (String?) -> Node): Flow<PagingData<Message>> =
@@ -219,7 +221,8 @@ internal class ScriptedPacketRepository : PacketRepository {
 
     override suspend fun setContactFilteringDisabled(contactKey: String, disabled: Boolean) = error("not used")
 
-    override suspend fun setDraft(contactKey: String, draft: String, source: DatabaseSource?) = error("not used")
+    override suspend fun setDraft(contactKey: String, draft: String, source: DatabaseSource?): Boolean =
+        error("not used")
 
     override suspend fun getDraft(contactKey: String, source: DatabaseSource?): String? = error("not used")
 

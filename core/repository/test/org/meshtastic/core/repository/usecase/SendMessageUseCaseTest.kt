@@ -17,19 +17,29 @@
 package org.meshtastic.core.repository.usecase
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.meshtastic.core.model.ContactKey
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.DatabaseSource
+import org.meshtastic.core.model.DraftClear
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.repository.ConnectionIdentity
 import org.meshtastic.core.repository.DataPair
+import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.PersistedPacketId
+import org.meshtastic.core.repository.PersistedQueuedPacket
 import org.meshtastic.core.repository.PlatformAnalytics
+import org.meshtastic.core.repository.QueuedClaim
 import org.meshtastic.core.repository.TransparentModeController
 import org.meshtastic.core.testing.message.FakeMessageQueue
 import org.meshtastic.core.testing.node.FakeNodeManager
@@ -49,8 +59,10 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SendMessageUseCaseTest {
@@ -173,6 +185,189 @@ class SendMessageUseCaseTest {
     }
 
     @Test
+    fun `a composer submission forwards its draft clear to the admitted save`() = runTest {
+        nodeRepository.setOurNode(Node(num = 1))
+        appPreferences.homoglyph.homoglyphEncodingEnabled.value = false
+        val source = packetRepository.currentMessageSource.first()
+        val clear = DraftClear("Hello")
+
+        assertIs<SendMessageOutcome.Queued>(
+            useCase("Hello", "0${NodeAddress.ID_BROADCAST}", null, source, clearDraftMatching = clear),
+        )
+
+        assertTrue(clear.saveStarted, "the admitted save marks its entry boundary")
+        assertTrue(clear.saveCommitted, "the admitted save records its committed transaction")
+        assertEquals(
+            listOf(FakePacketRepository.AdmittedSave("0${NodeAddress.ID_BROADCAST}", source, "Hello")),
+            packetRepository.admittedSaves,
+        )
+    }
+
+    @Test
+    fun `an admitted save hook publishing another database keeps the row on its admitting storage`() = runTest {
+        nodeRepository.setOurNode(Node(num = 1))
+        appPreferences.homoglyph.homoglyphEncodingEnabled.value = false
+        val sourceA = packetRepository.currentMessageSource.first()
+        val sourceB = DatabaseSource()
+        packetRepository.onAdmittedSave = { packetRepository.publishMessageSource(sourceB) }
+
+        val outcome = useCase("Hello", "0${NodeAddress.ID_BROADCAST}", null, sourceA)
+
+        assertIs<SendMessageOutcome.Queued>(outcome)
+        val saved = packetRepository.savedPackets.single()
+        assertEquals(listOf(saved.id), messageQueue.enqueued)
+        val ownerToken = assertNotNull(messageQueue.enqueuedOwners.single())
+        assertEquals(sourceB, packetRepository.currentSource, "the hook published the replacement database")
+        assertIs<QueuedClaim.Unavailable>(
+            packetRepository.claimQueuedPacket(saved.id, ownerToken),
+            "the admitting storage's owner token does not claim the row on another database",
+        )
+        packetRepository.publishMessageSource(sourceA)
+        val claim = assertIs<QueuedClaim.Claimed>(packetRepository.claimQueuedPacket(saved.id, ownerToken))
+        assertEquals(saved.id, claim.id, "the committed send stays claimable under its admitting storage")
+    }
+
+    @Test
+    fun `a send without the composer binding requests no draft clear`() = runTest {
+        nodeRepository.setOurNode(Node(num = 1))
+        appPreferences.homoglyph.homoglyphEncodingEnabled.value = false
+        val source = packetRepository.currentMessageSource.first()
+
+        assertIs<SendMessageOutcome.Queued>(useCase("Hello", "0${NodeAddress.ID_BROADCAST}", null, source))
+
+        assertNull(packetRepository.admittedSaves.single().clearDraftMatching)
+    }
+
+    @Test
+    fun `a refused composer submission never reaches the admitted save`() = runTest {
+        nodeRepository.setOurNode(Node(num = 1))
+        cacheTransparentNode(ConnectionState.Connected)
+
+        assertEquals(
+            SendMessageOutcome.TransparentMode,
+            useCase(
+                "Hello",
+                "0${NodeAddress.ID_BROADCAST}",
+                null,
+                packetRepository.currentMessageSource.first(),
+                clearDraftMatching = DraftClear("Hello"),
+            ),
+        )
+
+        assertEquals(0, packetRepository.admittedSaves.size)
+        assertEquals(0, packetRepository.savedPackets.size)
+    }
+
+    @Test
+    fun `a cancellation before the admitted save leaves the draft clear unmarked and saves nothing`() = runTest {
+        nodeRepository.setOurNode(Node(num = 1))
+        appPreferences.homoglyph.homoglyphEncodingEnabled.value = false
+        val inner = FakePacketRepository()
+        val preSaveGate = CompletableDeferred<Unit>()
+        val sending =
+            SendMessageUseCaseImpl(
+                nodeRepository = nodeRepository,
+                packetRepository = GatedPacketRepository(inner, gateActiveSource = preSaveGate),
+                radioController = radioController,
+                homoglyphEncodingPrefs = appPreferences.homoglyph,
+                messageQueue = messageQueue,
+                analytics = analytics,
+                transparentMode = transparentMode,
+            )
+        val clear = DraftClear("Hello")
+        val send = launch {
+            sending("Hello", "0${NodeAddress.ID_BROADCAST}", null, inner.currentMessageSource.first(), clear)
+        }
+        testScheduler.runCurrent()
+        assertTrue(send.isActive, "the send suspends inside the use case before its admitted save")
+
+        send.cancel()
+        send.join()
+        preSaveGate.complete(Unit)
+
+        assertFalse(clear.saveStarted, "a pre-save cancellation never crosses the admission boundary")
+        assertFalse(clear.saveCommitted, "a pre-save cancellation commits no save")
+        assertEquals(0, inner.admittedSaves.size)
+        assertEquals(0, inner.savedPackets.size)
+    }
+
+    @Test
+    fun `a caller cancelled during its preflight saves nothing and leaves the clear unmarked`() = runTest {
+        nodeRepository.setOurNode(Node(num = 1))
+        appPreferences.homoglyph.homoglyphEncodingEnabled.value = false
+        val inner = FakePacketRepository()
+        val preflightGate = CompletableDeferred<Unit>()
+        val wrapped = GatedPacketRepository(inner, resumesCancelledActiveSource = preflightGate)
+        val sending =
+            SendMessageUseCaseImpl(
+                nodeRepository = nodeRepository,
+                packetRepository = wrapped,
+                radioController = radioController,
+                homoglyphEncodingPrefs = appPreferences.homoglyph,
+                messageQueue = messageQueue,
+                analytics = analytics,
+                transparentMode = transparentMode,
+            )
+        val clear = DraftClear("Hello")
+        val send = launch {
+            sending("Hello", "0${NodeAddress.ID_BROADCAST}", null, inner.currentMessageSource.first(), clear)
+        }
+        testScheduler.runCurrent()
+        assertTrue(send.isActive, "the send suspends parked inside its preflight read")
+
+        // The caller's job dies while the preflight is parked; the parked read still completes and returns the
+        // expected source, so the send resumes cancelled with no cooperative checkpoint ahead of the save.
+        send.cancel()
+        preflightGate.complete(Unit)
+        send.join()
+
+        assertFalse(clear.saveStarted, "a dead caller never reaches the admission marker")
+        assertFalse(clear.saveCommitted, "a dead caller commits no save")
+        assertEquals(0, inner.admittedSaves.size, "no durable save is attempted for a dead caller")
+        assertEquals(0, inner.savedPackets.size)
+    }
+
+    @Test
+    fun `a cancellation during the held admitted save finds the draft clear already marked`() = runTest {
+        nodeRepository.setOurNode(Node(num = 1))
+        appPreferences.homoglyph.homoglyphEncodingEnabled.value = false
+        val inner = FakePacketRepository()
+        val saveGate = CompletableDeferred<Unit>()
+        val wrapped = GatedPacketRepository(inner, gateAdmittedSave = saveGate)
+        val sending =
+            SendMessageUseCaseImpl(
+                nodeRepository = nodeRepository,
+                packetRepository = wrapped,
+                radioController = radioController,
+                homoglyphEncodingPrefs = appPreferences.homoglyph,
+                messageQueue = messageQueue,
+                analytics = analytics,
+                transparentMode = transparentMode,
+            )
+        val clear = DraftClear("Hello")
+        val send = launch {
+            sending("Hello", "0${NodeAddress.ID_BROADCAST}", null, inner.currentMessageSource.first(), clear)
+        }
+        testScheduler.runCurrent()
+        assertTrue(send.isActive, "the send waits inside its admitted save")
+        assertFalse(
+            wrapped.clearMarkedAtSaveEntry,
+            "the admitted save receives an unmarked token: the use case itself marks nothing",
+        )
+        assertTrue(clear.saveStarted, "the token is marked once the admitted save starts")
+        assertEquals(0, inner.admittedSaves.size, "the held save has not settled")
+
+        send.cancel()
+        send.join()
+        saveGate.complete(Unit)
+
+        assertTrue(clear.saveStarted, "a past-the-mark cancellation stays classified as possibly committed")
+        assertFalse(clear.saveCommitted, "a save cancelled before the repository callback commits nothing")
+        assertEquals(0, inner.admittedSaves.size)
+        assertEquals(0, inner.savedPackets.size)
+    }
+
+    @Test
     fun `a send whose scheduling throws stays queued and recoverable`() = runTest {
         messageQueue.failure = IllegalStateException("queue refused")
 
@@ -189,6 +384,25 @@ class SendMessageUseCaseTest {
             messageQueue.enqueuedOwners,
             "the handoff carries the persisted row's owner token",
         )
+    }
+
+    @Test
+    fun `a composer submission whose queue scheduling fails stays queued with its draft cleared`() = runTest {
+        nodeRepository.setOurNode(Node(num = 1))
+        appPreferences.homoglyph.homoglyphEncodingEnabled.value = false
+        val contact = "0${NodeAddress.ID_BROADCAST}"
+        val source = packetRepository.currentMessageSource.first()
+        packetRepository.seedDraft(contact, "Hello", source)
+        val clear = DraftClear("Hello")
+        messageQueue.failure = IllegalStateException("queue refused")
+
+        val outcome = useCase("Hello", contact, null, source, clearDraftMatching = clear)
+
+        assertIs<SendMessageOutcome.Queued>(outcome)
+        assertTrue(clear.saveStarted, "the admitted save marks its entry boundary")
+        assertTrue(clear.saveCommitted, "the committed transaction records its persisted result before scheduling")
+        assertEquals("", packetRepository.getDraft(contact, source), "the admitted composer clear stays durable")
+        assertEquals(1, packetRepository.admittedSaves.size)
     }
 
     @Test
@@ -470,6 +684,57 @@ class SendMessageUseCaseTest {
             throw IllegalStateException("rum backend down")
 
         override val isPlatformServicesAvailable: Boolean = true
+    }
+
+    /**
+     * Delegates every call to [delegate] while pinning the admission boundary: [gateActiveSource] holds the send's
+     * suspending preflight re-admission, and [gateAdmittedSave] holds the admitted save after its entry check and mark
+     * — the boundary the real repository owns — so a test can cancel the send on either side of the mark.
+     */
+    private class GatedPacketRepository(
+        private val delegate: PacketRepository,
+        private val gateActiveSource: CompletableDeferred<Unit>? = null,
+        private val gateAdmittedSave: CompletableDeferred<Unit>? = null,
+        private val resumesCancelledActiveSource: CompletableDeferred<Unit>? = null,
+    ) : PacketRepository by delegate {
+        /** Whether the token reached this save already marked — the use case must hand over an unmarked token. */
+        var clearMarkedAtSaveEntry: Boolean = false
+
+        override suspend fun activeSource(): DatabaseSource {
+            // A parked preflight read whose suspension resumes cancelled but still returns its value: exactly the
+            // non-cooperative last preflight a dead caller passes through on its way to the save.
+            resumesCancelledActiveSource?.let { gate -> withContext(NonCancellable) { gate.await() } }
+            gateActiveSource?.await()
+            return delegate.activeSource()
+        }
+
+        override suspend fun saveQueuedPacketAdmitted(
+            myNodeNum: Int,
+            contactKey: String,
+            packet: DataPacket,
+            receivedTime: Long,
+            read: Boolean,
+            filtered: Boolean,
+            source: DatabaseSource,
+            clearDraftMatching: DraftClear?,
+        ): PersistedQueuedPacket? {
+            clearMarkedAtSaveEntry = clearDraftMatching?.saveStarted ?: false
+            // This save owns the boundary the real repository owns: refuse a dead caller at its entry check, then
+            // mark the token only after that check and immediately before the held durable write.
+            currentCoroutineContext().ensureActive()
+            clearDraftMatching?.markSaveStarted()
+            gateAdmittedSave?.await()
+            return delegate.saveQueuedPacketAdmitted(
+                myNodeNum = myNodeNum,
+                contactKey = contactKey,
+                packet = packet,
+                receivedTime = receivedTime,
+                read = read,
+                filtered = filtered,
+                source = source,
+                clearDraftMatching = clearDraftMatching,
+            )
+        }
     }
 
     private fun sentPacket() =
