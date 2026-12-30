@@ -434,10 +434,14 @@ internal class QueuedSendOwnership(private val dbManager: DatabaseProvider) {
      * ownership. Clearing is compare-and-set on the obligation sequence so a newer obligation is never dropped.
      */
     suspend fun applyPendingRecoveries(database: MeshtasticDatabase, owner: DatabaseOwner) {
-        if (dbManager.currentDb.value !== database) return
-        val pending = synchronized(stateLock) {
-            queuedSendState.value.pendingRecoveries.filterKeys { it.owner == owner }
-        }
+        val pending =
+            if (dbManager.currentDb.value === database) {
+                synchronized(stateLock) {
+                    queuedSendState.value.pendingRecoveries.filterKeys { it.owner == owner }
+                }
+            } else {
+                emptyMap<QueuedRecoveryKey, PendingQueuedRecovery>()
+            }
         if (pending.isEmpty()) return
         val applied = mutableListOf<Pair<QueuedRecoveryKey, PendingQueuedRecovery>>()
         val recoveredQueuedRows = mutableMapOf<PersistedPacketId, Int>()
@@ -455,8 +459,9 @@ internal class QueuedSendOwnership(private val dbManager: DatabaseProvider) {
                 }
             }
         }
-        if (applied.isEmpty()) return
-        recordAppliedRecoveries(database, owner, applied, recoveredQueuedRows, retirements)
+        if (applied.isNotEmpty()) {
+            recordAppliedRecoveries(database, owner, applied, recoveredQueuedRows, retirements)
+        }
     }
 
     private fun recordAppliedRecoveries(

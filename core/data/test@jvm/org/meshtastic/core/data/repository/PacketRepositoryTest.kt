@@ -22,6 +22,7 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -42,6 +43,7 @@ import okio.ByteString.Companion.toByteString
 import okio.FileSystem
 import okio.Path
 import org.meshtastic.core.database.BusyTimeoutSQLiteDriver
+import org.meshtastic.core.database.DatabaseOperationTimeoutException
 import org.meshtastic.core.database.DatabaseProvider
 import org.meshtastic.core.database.MeshtasticDatabase
 import org.meshtastic.core.database.MeshtasticDatabase.Companion.configureCommon
@@ -2418,6 +2420,313 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
         }
     }
 
+    @Test
+    fun `a failed resend cleanup read rolls back the requeue atomically`() = runTest(testDispatcher) {
+        val contact = "0^all"
+        val driver = FailingSiblingReadDriver(BundledSQLiteDriver())
+        val database =
+            Room.inMemoryDatabaseBuilder<MeshtasticDatabase>(
+                factory = { MeshtasticDatabaseConstructor.initialize() },
+            )
+                .configureCommon()
+                .setDriver(driver)
+                .build()
+        val initial = dbProvider.currentDb.value
+        dbProvider.switchTo(database)
+        try {
+            val failed = textPacket(id = 1, text = "original in A").copy(status = MessageStatus.ERROR)
+            val row = repository.savePacket(0, contact, failed, 1_000L)
+            val before = assertNotNull(database.packetDao().getPacketByPersistedId(0, row.uuid))
+            var enqueued = false
+            driver.failSiblingRead = true
+            assertFailsWith<IllegalStateException> {
+                repository.resendMessage(row.uuid, packetId = 2, source = database.source) { enqueued = true }
+            }
+            assertFalse(enqueued, "a failed requeue cleanup must not hand work to the scheduler")
+            assertEquals(
+                before,
+                database.packetDao().getPacketByPersistedId(0, row.uuid),
+                "the requeue must roll back with its failed ownership cleanup",
+            )
+
+            val queued = mutableListOf<PersistedQueuedPacket>()
+            val id = repository.resendMessage(row.uuid, packetId = 2, source = database.source) { queued += it }
+            assertEquals(row, id)
+            assertEquals(1, queued.size)
+            val after = assertNotNull(database.packetDao().getPacketByPersistedId(0, row.uuid))
+            assertEquals(2, after.packetId)
+            assertEquals(MessageStatus.QUEUED, after.data.status)
+        } finally {
+            driver.failSiblingRead = false
+            dbProvider.switchTo(initial)
+            database.close()
+        }
+    }
+
+    @Test
+    fun `a refused send records its requeue obligation when write admission throws`() = runTest(testDispatcher) {
+        val contact = "0^all"
+        val dbA = dbProvider.currentDb.value
+        val provider = AdmissionThrowingProvider(dbProvider)
+        val throwingRepository =
+            PacketRepositoryImpl(
+                provider,
+                CoroutineDispatchers(io = testDispatcher, main = testDispatcher, default = testDispatcher),
+            )
+        val saved = throwingRepository.saveQueuedPacket(0, contact, queuedPacket(1, "unsent in A"), 1L)
+        val claim = assertIs<QueuedClaim.Claimed>(throwingRepository.claimQueuedPacket(saved.id, saved.ownerToken))
+
+        provider.failure = IllegalStateException("pool quarantined")
+        assertFalse(
+            throwingRepository.rollbackEnroutePacket(claim, refusedBeforeSend = true),
+            "unavailable admission defers the requeue obligation",
+        )
+        assertEquals(
+            MessageStatus.ENROUTE,
+            dbA.packetDao().getPacketByPersistedId(0, saved.id.uuid)?.data?.status,
+        )
+
+        provider.failure = null
+        assertEquals(listOf(saved.id), throwingRepository.getQueuedPackets().map { it.id })
+        assertEquals(
+            MessageStatus.QUEUED,
+            dbA.packetDao().getPacketByPersistedId(0, saved.id.uuid)?.data?.status,
+        )
+    }
+
+    @Test
+    fun `a permanent refusal records its failure obligation when write admission throws`() = runTest(testDispatcher) {
+        val contact = "0^all"
+        val dbA = dbProvider.currentDb.value
+        val provider = AdmissionThrowingProvider(dbProvider)
+        val throwingRepository =
+            PacketRepositoryImpl(
+                provider,
+                CoroutineDispatchers(io = testDispatcher, main = testDispatcher, default = testDispatcher),
+            )
+        val saved = throwingRepository.saveQueuedPacket(0, contact, queuedPacket(1, "refused in A"), 1L)
+        val claim = assertIs<QueuedClaim.Claimed>(throwingRepository.claimQueuedPacket(saved.id, saved.ownerToken))
+
+        provider.failure = IllegalStateException("pool quarantined")
+        assertFalse(throwingRepository.markQueuedPacketFailed(claim))
+
+        provider.failure = null
+        assertTrue(throwingRepository.getEnroutePackets().isEmpty())
+        assertEquals(
+            MessageStatus.ERROR,
+            dbA.packetDao().getPacketByPersistedId(0, saved.id.uuid)?.data?.status,
+        )
+    }
+
+    @Test
+    fun `a failed resend records its restoration obligation when write admission throws`() = runTest(testDispatcher) {
+        val contact = "0^all"
+        val dbA = dbProvider.currentDb.value
+        val provider = AdmissionThrowingProvider(dbProvider)
+        val throwingRepository =
+            PacketRepositoryImpl(
+                provider,
+                CoroutineDispatchers(io = testDispatcher, main = testDispatcher, default = testDispatcher),
+            )
+        val failed = textPacket(id = 1, text = "original in A").copy(status = MessageStatus.ERROR)
+        val row = throwingRepository.savePacket(0, contact, failed, 1_000L)
+        val before = assertNotNull(dbA.packetDao().getPacketByPersistedId(0, row.uuid))
+
+        assertFailsWith<IllegalStateException> {
+            throwingRepository.resendMessage(row.uuid, packetId = 2, source = dbA.source) {
+                provider.failure = IllegalStateException("pool quarantined")
+                error("queue refused the resend")
+            }
+        }
+        assertEquals(
+            MessageStatus.QUEUED,
+            dbA.packetDao().getPacketByPersistedId(0, row.uuid)?.data?.status,
+            "the attempted resend waits for its restoration obligation",
+        )
+
+        provider.failure = null
+        assertTrue(
+            throwingRepository.getQueuedPackets().isEmpty(),
+            "restoration runs before enumeration returns rows",
+        )
+        assertEquals(before, dbA.packetDao().getPacketByPersistedId(0, row.uuid))
+        assertTrue(throwingRepository.getQueuedPackets().isEmpty(), "recovery is idempotent")
+    }
+
+    @Test
+    fun `a recovery committed before replacement registration stays pending for the replacement pool`() =
+        runTest(testDispatcher) {
+            val contact = "0^all"
+            val initial = dbProvider.currentDb.value
+            val dir = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "packetQueueRecoveryOwnership-${Uuid.random()}"
+            FileSystem.SYSTEM.createDirectories(dir)
+            val file = dir / "a.db"
+            val driver =
+                GatedSqliteDriver(
+                    BusyTimeoutSQLiteDriver(BundledSQLiteDriver()),
+                    pauseOnSql = { sql -> "UPDATE" in sql && "packet" in sql },
+                )
+            var oldHandle: MeshtasticDatabase? = null
+            var replacementHandle: MeshtasticDatabase? = null
+            var otherHandle: MeshtasticDatabase? = null
+            var oldEnumeration: Deferred<List<PersistedQueuedPacket>>? = null
+            try {
+                val oldDb = openFileBackedDatabase(file, driver).also { oldHandle = it }
+                dbProvider.switchTo(oldDb)
+                val row = repository.saveQueuedPacket(0, contact, queuedPacket(1, "queued in A"), 1L)
+                val claim = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(row.id, row.ownerToken))
+                val otherDb = getInMemoryDatabaseBuilder().build().also { otherHandle = it }
+                dbProvider.switchTo(otherDb)
+                assertFalse(repository.rollbackEnroutePacket(claim, refusedBeforeSend = true))
+                val replacementDb = openFileBackedDatabase(file).also { replacementHandle = it }
+                assertEquals(oldDb.storageIdentity, replacementDb.storageIdentity)
+                dbProvider.switchTo(oldDb)
+
+                driver.arm()
+                oldEnumeration = async(Dispatchers.IO) { repository.getQueuedPackets() }
+                assertTrue(
+                    driver.reached.await(5, TimeUnit.SECONDS),
+                    "the old pool must reach its recovery row update",
+                )
+
+                dbProvider.switchTo(replacementDb)
+                driver.releaseGate()
+                oldEnumeration.await()
+
+                val claimed =
+                    assertIs<QueuedClaim.Claimed>(
+                        withContext(Dispatchers.Default) {
+                            withTimeoutOrNull(5_000) {
+                                repository.claimQueuedPacket(row.id, row.ownerToken)
+                            }
+                        },
+                        "replacement direct claim replays the pending recovery and owns the row",
+                    )
+                assertEquals(replacementDb.source, claimed.source)
+                val stored = assertNotNull(replacementDb.packetDao().getPacketByPersistedId(0, row.id.uuid))
+                assertEquals(MessageStatus.ENROUTE, stored.data.status)
+                assertEquals(1, stored.packetId)
+            } finally {
+                driver.releaseGate()
+                withContext(Dispatchers.Default) { withTimeoutOrNull(5_000) { oldEnumeration?.join() } }
+                if (dbProvider.currentDb.value !== initial) dbProvider.switchTo(initial)
+                oldHandle?.close()
+                replacementHandle?.close()
+                otherHandle?.close()
+                dbProvider.close()
+                FileSystem.SYSTEM.deleteRecursively(dir)
+            }
+        }
+
+    @Test
+    fun `an abandoned started rollback records its recovery obligation for the replacement pool`() =
+        runTest(testDispatcher) {
+            val contact = "0^all"
+            val initial = dbProvider.currentDb.value
+            val dir = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "packetQueueAbandonedRollback-${Uuid.random()}"
+            FileSystem.SYSTEM.createDirectories(dir)
+            val file = dir / "a.db"
+            val driver =
+                GatedSqliteDriver(
+                    BusyTimeoutSQLiteDriver(BundledSQLiteDriver()),
+                    pauseOnSql = { sql -> "BEGIN IMMEDIATE" in sql },
+                )
+            val provider = AbandoningProvider(dbProvider, driver)
+            val abandoningRepository =
+                PacketRepositoryImpl(
+                    provider,
+                    CoroutineDispatchers(io = testDispatcher, main = testDispatcher, default = testDispatcher),
+                )
+            var oldHandle: MeshtasticDatabase? = null
+            var replacementHandle: MeshtasticDatabase? = null
+            try {
+                val oldDb = openFileBackedDatabase(file, driver).also { oldHandle = it }
+                dbProvider.switchTo(oldDb)
+                val saved = abandoningRepository.saveQueuedPacket(0, contact, queuedPacket(1, "refused in A"), 1L)
+                val claim =
+                    assertIs<QueuedClaim.Claimed>(
+                        abandoningRepository.claimQueuedPacket(saved.id, saved.ownerToken),
+                    )
+
+                val replacementDb = openFileBackedDatabase(file).also { replacementHandle = it }
+                assertEquals(oldDb.storageIdentity, replacementDb.storageIdentity)
+                driver.arm()
+                provider.abandonNextWrite = true
+                assertFalse(
+                    abandoningRepository.rollbackEnroutePacket(claim, refusedBeforeSend = true),
+                    "an abandoned started rollback returns unavailable",
+                )
+
+                dbProvider.switchTo(replacementDb)
+                val recovered =
+                    withContext(Dispatchers.Default) {
+                        withTimeoutOrNull(5_000) { abandoningRepository.getQueuedPackets() }
+                    }
+                assertEquals(
+                    listOf(saved.id),
+                    recovered?.map { it.id },
+                    "the replacement pool settles the obligation of an abandoned started rollback",
+                )
+                assertEquals(
+                    MessageStatus.QUEUED,
+                    replacementDb.packetDao().getPacketByPersistedId(0, saved.id.uuid)?.data?.status,
+                )
+
+                driver.releaseGate()
+                withContext(Dispatchers.Default) { withTimeout(5_000) { provider.awaitAbandoned() } }
+                val token = recovered?.single()?.ownerToken
+                val claimed =
+                    assertIs<QueuedClaim.Claimed>(
+                        withContext(Dispatchers.Default) {
+                            withTimeoutOrNull(5_000) {
+                                abandoningRepository.claimQueuedPacket(saved.id, token)
+                            }
+                        },
+                        "the late old completion cannot strip the recovered ownership",
+                    )
+                assertEquals(replacementDb.source, claimed.source)
+            } finally {
+                driver.releaseGate()
+                withContext(Dispatchers.Default) { withTimeoutOrNull(5_000) { provider.awaitAbandoned() } }
+                if (dbProvider.currentDb.value !== initial) dbProvider.switchTo(initial)
+                oldHandle?.close()
+                replacementHandle?.close()
+                dbProvider.close()
+                FileSystem.SYSTEM.deleteRecursively(dir)
+            }
+        }
+
+    @Test
+    fun `wrapped callback cancellation propagates after recording the recovery obligation`() = runTest(testDispatcher) {
+        val contact = "0^all"
+        val dbA = dbProvider.currentDb.value
+        val provider = AdmissionThrowingProvider(dbProvider)
+        val throwingRepository =
+            PacketRepositoryImpl(
+                provider,
+                CoroutineDispatchers(io = testDispatcher, main = testDispatcher, default = testDispatcher),
+            )
+        val saved = throwingRepository.saveQueuedPacket(0, contact, queuedPacket(1, "cancelled in A"), 1L)
+        val claim = assertIs<QueuedClaim.Claimed>(throwingRepository.claimQueuedPacket(saved.id, saved.ownerToken))
+
+        provider.failure =
+            IllegalStateException("withDb work was cancelled before completing", CancellationException("wrapped"))
+        assertFailsWith<CancellationException> {
+            throwingRepository.rollbackEnroutePacket(claim, refusedBeforeSend = true)
+        }
+        assertEquals(
+            MessageStatus.ENROUTE,
+            dbA.packetDao().getPacketByPersistedId(0, saved.id.uuid)?.data?.status,
+        )
+
+        provider.failure = null
+        assertEquals(listOf(saved.id), throwingRepository.getQueuedPackets().map { it.id })
+        assertEquals(
+            MessageStatus.QUEUED,
+            dbA.packetDao().getPacketByPersistedId(0, saved.id.uuid)?.data?.status,
+        )
+    }
+
     /** Our own queued reaction as the send path persists it. */
     private fun ourReaction() = Reaction(
         replyId = 42,
@@ -2521,11 +2830,18 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
             val connection = delegate.open(fileName)
             return object : SQLiteConnection by connection {
                 override fun prepare(sql: String): SQLiteStatement {
-                    if (failSiblingRead && "FROM packet" in sql && "packet_id = ?" in sql) {
-                        failSiblingRead = false
-                        error("injected queued-sibling read failure")
+                    val statement = connection.prepare(sql)
+                    return object : SQLiteStatement by statement {
+                        // Room caches prepared statements per connection: failing at execution keeps the injection
+                        // honest across cache hits, like the sibling-read pause drivers above.
+                        override fun step(): Boolean {
+                            if (failSiblingRead && "FROM packet" in sql && "packet_id = ?" in sql) {
+                                failSiblingRead = false
+                                error("injected queued-sibling read failure")
+                            }
+                            return statement.step()
+                        }
                     }
-                    return connection.prepare(sql)
                 }
             }
         }
@@ -2537,6 +2853,34 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
 
         override suspend fun <T> withDb(block: suspend (MeshtasticDatabase) -> T): T? =
             if (admissionUnavailable) null else delegate.withDb(block)
+    }
+
+    /** Models a wedged-pool quarantine where admission throws before the callback can run. */
+    private class AdmissionThrowingProvider(private val delegate: DatabaseProvider) : DatabaseProvider by delegate {
+        var failure: Exception? = null
+
+        override suspend fun <T> withDb(block: suspend (MeshtasticDatabase) -> T): T? =
+            failure?.let { throw it } ?: delegate.withDb(block)
+    }
+
+    /** Models DatabaseManager abandoning a started callback after its bounded wait expires. */
+    private class AbandoningProvider(private val delegate: DatabaseProvider, private val driver: GatedSqliteDriver) :
+        DatabaseProvider by delegate {
+        var abandonNextWrite = false
+        private var abandoned: Job? = null
+
+        override suspend fun <T> withDb(block: suspend (MeshtasticDatabase) -> T): T? {
+            if (!abandonNextWrite) return delegate.withDb(block)
+            abandonNextWrite = false
+            val database = delegate.currentDb.value
+            abandoned = CoroutineScope(Dispatchers.IO).launch { block(database) }
+            check(driver.reached.await(10, TimeUnit.SECONDS)) { "abandoned write must reach its database work" }
+            throw DatabaseOperationTimeoutException("started callback abandoned")
+        }
+
+        suspend fun awaitAbandoned() {
+            abandoned?.join()
+        }
     }
 
     /**
