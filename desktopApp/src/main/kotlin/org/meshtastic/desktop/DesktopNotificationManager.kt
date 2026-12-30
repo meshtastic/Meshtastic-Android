@@ -37,8 +37,8 @@ import androidx.compose.ui.window.Notification as ComposeNotification
  * Desktop notification manager that dispatches domain [Notification] objects to native OS notifications.
  *
  * Uses platform-specific [NativeNotificationSender] implementations (libnotify on Linux, `UNUserNotificationCenter` on
- * macOS, PowerShell toast on Windows) for proper native look-and-feel. Falls back to Compose Desktop tray notifications
- * (via [fallbackNotifications]) when the native sender is unavailable or fails.
+ * macOS) for proper native look-and-feel. Uses Compose Desktop tray notifications (via [fallbackNotifications]) on
+ * Windows, and when the native sender is unavailable or fails.
  *
  * Native sends run on [Dispatchers.IO] within the suspending [dispatch] call, so the returned Boolean reflects the
  * resolved outcome (native success, or acceptance by the tray fallback) rather than an optimistic guess.
@@ -59,8 +59,8 @@ class DesktopNotificationManager(
     private val _fallbackNotifications = MutableSharedFlow<ComposeNotification>(extraBufferCapacity = 10)
 
     /**
-     * Fallback flow of Compose [ComposeNotification] objects, emitted only when the native sender fails. Collected by
-     * the tray composable in Main.kt as a last resort.
+     * Fallback flow of Compose [ComposeNotification] objects, emitted whenever the native sender does not deliver,
+     * which on Windows is always. Collected by the tray composable in Main.kt.
      */
     val fallbackNotifications: SharedFlow<ComposeNotification> = _fallbackNotifications.asSharedFlow()
 
@@ -78,7 +78,7 @@ class DesktopNotificationManager(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    // Native senders shell out to OS tools / JNA; guard against any unexpected throw so fire-and-forget
+                    // Native senders call the OS through JNA; guard against any unexpected throw so fire-and-forget
                     // callers still get the tray fallback instead of silently swallowing the failure.
                     Logger.e(e) { "Native notification send threw: ${notification.title}" }
                     false
@@ -86,7 +86,7 @@ class DesktopNotificationManager(
             if (success) {
                 true
             } else {
-                Logger.w { "Native notification failed, falling back to tray: ${notification.title}" }
+                Logger.d { "No native delivery, showing from the tray: category=${notification.category}" }
                 emitFallback(notification)
             }
         }

@@ -19,11 +19,15 @@ package org.meshtastic.desktop.notification
 import org.meshtastic.core.repository.Notification
 
 /**
- * Sends a native OS notification. Implementations use [ProcessBuilder] with argument lists (never shell interpolation)
- * to invoke platform-specific notification tools.
+ * Sends a native OS notification. Implementations call the platform API in process and never launch another program.
  *
- * Returns `true` if the notification was delivered (process exited 0), `false` otherwise.
+ * Returns `true` if the notification was delivered, `false` to show it from the tray icon instead.
  */
 interface NativeNotificationSender {
     fun send(notification: Notification): Boolean
+}
+
+/** For a platform with no native sender: every notification shows from the tray icon. */
+object TrayNotificationSender : NativeNotificationSender {
+    override fun send(notification: Notification): Boolean = false
 }
