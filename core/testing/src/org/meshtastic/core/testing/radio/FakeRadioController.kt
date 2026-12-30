@@ -379,6 +379,7 @@ class FakeRadioController :
         registerResetAction {
             connectionState.value = ConnectionState.Disconnected
             sentPackets.clear()
+            sentAdmittedSourceLog.value = emptyList()
             favoritedNodes.clear()
             sentSharedContacts.clear()
             factoryResetCalls.clear()

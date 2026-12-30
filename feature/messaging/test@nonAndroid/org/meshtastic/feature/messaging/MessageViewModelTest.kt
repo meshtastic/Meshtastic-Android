@@ -354,11 +354,14 @@ class MessageViewModelTest {
             )
         }
 
-        // And the previous database still holds its own draft: nothing leaked from B back into A. The read itself is
-        // admitted only against its own generation, so A has to be the published one when it is read.
+        // And the previous database still holds its own draft: nothing leaked from B back into A — the reload
+        // under A surfaces A's stored draft again through the view model instead of B's typing.
         packetRepository.publishMessageSource(sourceA)
-        testDispatcher.scheduler.advanceUntilIdle()
-        assertEquals("draft in A", packetRepository.getDraft(draftContact, sourceA))
+        awaitDraftState(
+            viewModel,
+            "draft in A",
+            MessageViewModel.DraftRestore(draftContact, sourceA, "draft in A", generation = 4L),
+        )
     }
 
     @Test

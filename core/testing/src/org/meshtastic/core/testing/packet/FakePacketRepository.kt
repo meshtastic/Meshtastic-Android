@@ -266,7 +266,9 @@ class FakePacketRepository :
             queuedSendOwners.value = emptyMap()
             queuedSendMeshOwners.value = emptyMap()
             queuedSendRecoveries.value = emptyMap()
+            activeClaims.clear()
             nextRecoverySequence = 0L
+            nextAttemptToken = 1L
         }
     }
 
@@ -814,11 +816,11 @@ class FakePacketRepository :
         val owner = currentQueuedOwner()
         if (pendingRecoveryFor(id, owner) != null) return false
         val expectedToken = expectedAttemptToken?.takeIf { it != 0L }
+        val active = activeClaims[FakeActiveClaimKey(id, owner)]
         if (expectedToken == null) {
-            if (activeClaims.keys.any { it.id == id }) return false
-        } else {
-            val active = activeClaims[FakeActiveClaimKey(id, owner)]
-            if (active?.owner != owner || active.packetId != packetId || active.token != expectedToken) return false
+            if (active?.owner == owner) return false
+        } else if (active?.owner != owner || active.packetId != packetId || active.token != expectedToken) {
+            return false
         }
         val row = rows.value.firstOrNull { it.id == id }
         if (row?.packet?.status != MessageStatus.ENROUTE || row.packet.id != packetId) return false
@@ -1326,10 +1328,9 @@ class FakePacketRepository :
     }
 
     override suspend fun deleteContacts(contactList: List<String>) {
+        // Mirrors PacketDao.deleteContacts: packet rows only; contact settings and drafts survive.
         val doomed = rows.value.filter { it.contactKey in contactList }
-        reactions.update { list -> list.filterNot { r -> doomed.any { it.packet.id == r.reaction.replyId } } }
         rows.update { list -> list.filterNot { it.contactKey in contactList } }
-        settings.update { it - contactList.toSet() }
         forgetOwnedRows(doomed.map { it.id }.toSet())
     }
 
@@ -1378,10 +1379,16 @@ class FakePacketRepository :
         draftWriteStartCount.update { it + 1 }
         holdDraftWrites?.await()
         val admitted = source == messageSourceState.value
-        draftWriteLog.update { it + DraftWrite(contactKey, draft, source, admitted) }
-        if (!admitted) return
+        if (!admitted) {
+            draftWriteLog.update { it + DraftWrite(contactKey, draft, source, admitted) }
+            return
+        }
         draftsBySource.getOrPut(source!!) { mutableMapOf() }[contactKey] = draft
         updateSettings(contactKey) { it.copy(draft = draft) }
+        // The record is a completion signal, not an entry signal: it lands only after the settings mutation
+        // committed, so a wait on draftWrites implies the pager's settings flow carries the new draft and
+        // pager-stability assertions cannot run against a stale snapshot.
+        draftWriteLog.update { it + DraftWrite(contactKey, draft, source, admitted) }
     }
 
     override suspend fun getDraft(contactKey: String, source: DatabaseSource?): String? {
