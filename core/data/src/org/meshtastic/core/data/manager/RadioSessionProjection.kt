@@ -291,7 +291,7 @@ class RadioSessionProjection(
             }
         return node.copy(
             heardOnCurrentLora = node.heardOnCurrentLora || heardOverOurRadio,
-            lastTransport = packet.transport_mechanism.value,
+            lastTransport = if (packet.isNodeDbReplay()) node.lastTransport else packet.transport_mechanism.value,
             snr = if (updateRadioMetrics) packet.snrOrNull() ?: node.snr else node.snr,
             rssi = if (updateRadioMetrics) packet.rx_rssi ?: node.rssi else node.rssi,
             hopsAway = hopsAway,
