@@ -18,6 +18,7 @@
 
 package org.meshtastic.feature.node.component
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -28,10 +29,12 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.common.util.MeasurementSystem
+import org.meshtastic.core.model.Node
 import org.meshtastic.core.ui.component.NodeItem
 import org.meshtastic.core.ui.component.NodeItemCompact
 import org.meshtastic.core.ui.component.preview.NodePreviewParameterProvider
 import org.meshtastic.core.ui.theme.AppTheme
+import org.meshtastic.feature.node.list.UnheardNodesBanner
 import org.meshtastic.sdk.ConnectionState
 
 // ---------------------------------------------------------------------------
@@ -101,6 +104,19 @@ fun NodeItemUnheardPreview() {
                     tempInFahrenheit = false,
                     connectionState = ConnectionState.Connected,
                 )
+            }
+        }
+    }
+}
+
+@PreviewLightDark
+@Composable
+fun UnheardNodesBannerPreview() {
+    AppTheme {
+        Surface {
+            Column(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                UnheardNodesBanner(unheardNodes = List(27) { Node(num = it + 1) }, onKeep = {}, onRemoveAll = {})
+                UnheardNodesBanner(unheardNodes = listOf(Node(num = 1)), onKeep = {}, onRemoveAll = {})
             }
         }
     }

@@ -1784,6 +1784,8 @@ nodes_empty_searching_hint
 nodes_empty_searching_title
 nodes_queued_for_deletion
 nodes_unheard_banner
+nodes_unheard_banner_detail
+nodes_unheard_banner_detail_one
 nodes_unheard_banner_one
 nodes_unheard_keep
 nodes_unheard_remove
