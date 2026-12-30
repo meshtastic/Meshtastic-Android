@@ -4036,6 +4036,100 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
         }
 
     @Test
+    fun `deleteContacts keeps drafts while removing packets and queued ownership in the active database`() =
+        runTest(testDispatcher) {
+            val deleted = "0!deleted"
+            val kept = "0!kept"
+            val dbA = dbProvider.currentDb.value
+            val dbB = getInMemoryDatabaseBuilder().build()
+            try {
+                repository.setDraft(deleted, "deleted draft in A", dbA.source)
+                repository.setDraft(kept, "kept draft in A", dbA.source)
+                repository.savePacket(0, deleted, textPacket(id = 1, text = "deleted in A"), 1L)
+                val keptQueuedA = repository.saveQueuedPacket(0, kept, queuedPacket(2, "kept in A"), 2L)
+                val keptClaimA =
+                    assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(keptQueuedA.id, keptQueuedA.ownerToken))
+
+                dbProvider.switchTo(dbB)
+                repository.setDraft(deleted, "deleted draft in B", dbB.source)
+                repository.setDraft(kept, "kept draft in B", dbB.source)
+                repository.savePacket(0, deleted, textPacket(id = 3, text = "deleted in B"), 3L)
+                val deletedQueuedB = repository.saveQueuedPacket(0, deleted, queuedPacket(4, "deleted in B"), 4L)
+                val deletedClaimB =
+                    assertIs<QueuedClaim.Claimed>(
+                        repository.claimQueuedPacket(deletedQueuedB.id, deletedQueuedB.ownerToken),
+                    )
+
+                repository.deleteContacts(listOf(deleted))
+
+                assertEquals(
+                    "deleted draft in B",
+                    dbB.packetDao().getDraft(deleted),
+                    "deleting a conversation's packets leaves its contact settings and draft intact",
+                )
+                assertEquals("kept draft in B", dbB.packetDao().getDraft(kept))
+                assertEquals(0, dbB.packetDao().getMessageCount(deleted))
+                assertNull(
+                    repository.getActiveAttemptToken(deletedClaimB.id),
+                    "active send ownership in the active database is forgotten",
+                )
+                assertEquals("deleted draft in A", dbA.packetDao().getDraft(deleted))
+                assertEquals("kept draft in A", dbA.packetDao().getDraft(kept))
+                assertEquals(1, dbA.packetDao().getMessageCount(deleted))
+                dbProvider.switchTo(dbA)
+                assertEquals("deleted draft in A", repository.getDraft(deleted, dbA.source))
+                assertEquals(
+                    keptClaimA.attemptToken,
+                    repository.getActiveAttemptToken(keptQueuedA.id),
+                    "another database's active claim is not pruned",
+                )
+            } finally {
+                if (dbProvider.currentDb.value !== dbA) dbProvider.switchTo(dbA)
+                dbB.close()
+            }
+        }
+
+    @Test
+    fun `clearPacketDB removes drafts only from the active database`() = runTest(testDispatcher) {
+        val contact = "0!draft"
+        val dbA = dbProvider.currentDb.value
+        val dbB = getInMemoryDatabaseBuilder().build()
+        try {
+            repository.setDraft(contact, "draft in A", dbA.source)
+            repository.savePacket(0, contact, textPacket(id = 1, text = "kept in A"), 1L)
+
+            dbProvider.switchTo(dbB)
+            repository.setDraft(contact, "draft in B", dbB.source)
+            repository.savePacket(0, contact, textPacket(id = 2, text = "cleared in B"), 2L)
+            repository.clearPacketDB()
+
+            assertNull(dbB.packetDao().getDraft(contact), "the active database's settings row is cleared")
+            assertEquals(0, dbB.packetDao().getMessageCount(contact))
+            assertEquals("draft in A", dbA.packetDao().getDraft(contact), "the other database's draft survives")
+            assertEquals(1, dbA.packetDao().getMessageCount(contact))
+            dbProvider.switchTo(dbA)
+            assertEquals("draft in A", repository.getDraft(contact, dbA.source))
+            assertEquals(1, repository.getMessageCount(contact))
+        } finally {
+            if (dbProvider.currentDb.value !== dbA) dbProvider.switchTo(dbA)
+            dbB.close()
+        }
+    }
+
+    @Test
+    fun `deleteContacts with an empty contact list changes nothing`() = runTest(testDispatcher) {
+        val contact = "0!kept"
+        val db = dbProvider.currentDb.value
+        repository.setDraft(contact, "kept draft", db.source)
+        repository.savePacket(0, contact, textPacket(id = 1, text = "kept"), 1L)
+
+        repository.deleteContacts(emptyList())
+
+        assertEquals("kept draft", db.packetDao().getDraft(contact))
+        assertEquals(1, db.packetDao().getMessageCount(contact))
+    }
+
+    @Test
     fun `a replacement claim that reuses the packet ID rejects null and stale tokens`() = runTest(testDispatcher) {
         val contact = "0^all"
         val db = dbProvider.currentDb.value

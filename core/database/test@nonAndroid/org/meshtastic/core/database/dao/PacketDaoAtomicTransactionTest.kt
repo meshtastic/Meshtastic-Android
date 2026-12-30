@@ -1070,6 +1070,102 @@ class PacketDaoAtomicTransactionTest {
         assertEquals(MessageStatus.ERROR, packetDao.getPacketByPersistedId(myNodeNum, uuid)?.data?.status)
     }
 
+    // ── deleteContacts ───────────────────────────────────────────────────────────
+
+    @Test
+    fun deleteContactsBatchesLookupAndDeleteAcrossBindLimit() = runTest {
+        seedMyNodeInfo()
+        val contacts = (0..SQLITE_MAX_BIND_PARAMETERS).map { "0!batch$it" }
+        val deletedUuids = mutableSetOf<Long>()
+        var firstContactUuid = 0L
+        contacts.forEachIndexed { index, contact ->
+            val uuid =
+                packetDao.insertAndGetId(
+                    textPacket(contact, "message $index", time = index.toLong(), packetId = 1000 + index),
+                )
+            if (index == 0) firstContactUuid = uuid
+            deletedUuids += uuid
+        }
+        val nodeZeroUuid =
+            packetDao.insertAndGetId(
+                textPacket(
+                    contacts.first(),
+                    "node zero",
+                    2000,
+                    packetId = 2000,
+                    ownerNodeNum = 0,
+                ),
+            )
+        deletedUuids += nodeZeroUuid
+        val otherNodeUuid =
+            packetDao.insertAndGetId(
+                textPacket(
+                    contacts.last(),
+                    "other node",
+                    2001,
+                    packetId = 2001,
+                    ownerNodeNum = myNodeNum + 1,
+                ),
+            )
+        val unrelatedContact = "0!unrelated"
+        val unrelatedUuid = packetDao.insertAndGetId(textPacket(unrelatedContact, "keep", 2002, packetId = 2002))
+        packetDao.setDraft(contacts.first(), "first draft")
+        packetDao.setDraft(contacts.last(), "last draft")
+        packetDao.setDraft(unrelatedContact, "keep draft")
+
+        assertTrue(packetDao.deleteContacts(emptyList()).isEmpty(), "an empty contact list is a no-op")
+        assertTrue(packetDao.deleteContacts(listOf("")).isEmpty(), "an empty contact key matches no rows")
+        assertEquals("keep draft", packetDao.getDraft(unrelatedContact))
+        assertNotNull(packetDao.getPacketByUuid(unrelatedUuid))
+
+        val deleted = packetDao.deleteContacts(contacts)
+
+        assertEquals(deletedUuids, deleted.map { it.uuid }.toSet())
+        assertEquals(contacts.size + 1, deleted.size)
+        assertNull(packetDao.getPacketByUuid(firstContactUuid))
+        assertNull(packetDao.getPacketByUuid(nodeZeroUuid))
+        assertNotNull(packetDao.getPacketByUuid(otherNodeUuid), "an unrelated node's row survives")
+        assertNotNull(packetDao.getPacketByUuid(unrelatedUuid), "an unrelated contact's row survives")
+        assertEquals(1, packetDao.getAllPackets(PortNum.TEXT_MESSAGE_APP.value).first().size)
+        assertEquals("first draft", packetDao.getDraft(contacts.first()), "contact settings survive packet deletion")
+        assertEquals("last draft", packetDao.getDraft(contacts.last()), "contact settings survive packet deletion")
+        assertEquals("keep draft", packetDao.getDraft(unrelatedContact))
+    }
+
+    @Test
+    fun deleteContactsRollsBackEarlierChunkWhenLaterChunkFails() = runTest {
+        seedMyNodeInfo()
+        val contacts = (0..SQLITE_MAX_BIND_PARAMETERS).map { "0!rollback$it" }
+        val firstUuid = packetDao.insertAndGetId(textPacket(contacts.first(), "first", 100, packetId = 300))
+        val secondUuid = packetDao.insertAndGetId(textPacket(contacts.last(), "second", 200, packetId = 301))
+        packetDao.setDraft(contacts.first(), "first draft")
+        packetDao.setDraft(contacts.last(), "second draft")
+        database.useWriterConnection {
+            it.executeSQL(
+                """
+                CREATE TRIGGER fail_contact_delete_chunk
+                BEFORE DELETE ON packet
+                WHEN OLD.uuid = $secondUuid
+                BEGIN
+                    SELECT RAISE(ABORT, 'forced later contact-delete chunk failure');
+                END
+                """
+                    .trimIndent(),
+            )
+        }
+
+        assertFails { packetDao.deleteContacts(contacts) }
+
+        assertNotNull(packetDao.getPacketByUuid(firstUuid), "the first chunk's packet must roll back")
+        assertNotNull(packetDao.getPacketByUuid(secondUuid), "the failing chunk's packet must remain")
+        assertEquals(
+            "first draft",
+            packetDao.getDraft(contacts.first()),
+            "contact settings are not part of the packet deletion",
+        )
+        assertEquals("second draft", packetDao.getDraft(contacts.last()))
+    }
+
     // ── deleteMessagesAtomic ─────────────────────────────────────────────────────
 
     @Test

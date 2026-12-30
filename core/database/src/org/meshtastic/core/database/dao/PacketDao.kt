@@ -45,6 +45,9 @@ import org.meshtastic.proto.MeshPacket
 /** A claimed queued row and the other queued rows in the same storage that still carry its mesh packet ID. */
 data class ClaimedQueuedPacket(val packet: Packet, val queuedSiblings: List<Packet>)
 
+/** Stable row identity collected before deleting a contact batch so queued ownership can be retired after commit. */
+data class PacketRowId(val myNodeNum: Int, val uuid: Long)
+
 @Suppress("TooManyFunctions", "LargeClass")
 @Dao
 interface PacketDao {
@@ -235,12 +238,38 @@ interface PacketDao {
 
     @Query(
         """
+    SELECT myNodeNum, uuid FROM packet
+    WHERE (myNodeNum = 0 OR myNodeNum = (SELECT myNodeNum FROM my_node))
+        AND contact_key IN (:contactList)
+    """,
+    )
+    suspend fun getPacketRowIdsForContacts(contactList: List<String>): List<PacketRowId>
+
+    @Query(
+        """
     DELETE FROM packet
     WHERE (myNodeNum = 0 OR myNodeNum = (SELECT myNodeNum FROM my_node))
         AND contact_key IN (:contactList)
     """,
     )
-    suspend fun deleteContacts(contactList: List<String>)
+    suspend fun deleteContactsChunk(contactList: List<String>)
+
+    /**
+     * Atomically deletes the packets for [contactList] and returns the stable packet row identities removed. The ID
+     * lookup and packet deletion carry the identical node-scoped predicate and bind only the contact-list argument, so
+     * each chunk may use the full SQLite bind budget; every chunk participates in the same transaction. Contact
+     * settings, including drafts, are intentionally not part of this packet deletion.
+     */
+    @Transaction
+    suspend fun deleteContacts(contactList: List<String>): List<PacketRowId> {
+        if (contactList.isEmpty()) return emptyList()
+        val deleted = mutableListOf<PacketRowId>()
+        for (chunk in contactList.chunked(SQLITE_MAX_BIND_PARAMETERS)) {
+            deleted += getPacketRowIdsForContacts(chunk)
+            deleteContactsChunk(chunk)
+        }
+        return deleted
+    }
 
     @Query("DELETE FROM packet WHERE uuid=:uuid")
     suspend fun delete(uuid: Long)

@@ -1001,12 +1001,14 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
         }
 
     override suspend fun deleteContacts(contactList: List<String>) {
+        if (contactList.isEmpty()) return
         withContext(dispatchers.io) {
             dbManager.withDb { database ->
-                val deletedRows = contactList.flatMap { contact -> database.packetDao().getPacketsForContact(contact) }
-                database.packetDao().deleteContacts(contactList)
-                val deletedIds = deletedRows.map { PersistedPacketId(it.myNodeNum, it.uuid) }.toSet()
-                queuedOwnership.forgetOwnedRows(database.queuedOwner) { it in deletedIds }
+                val deletedRows = database.packetDao().deleteContacts(contactList)
+                if (deletedRows.isNotEmpty()) {
+                    val deletedIds = deletedRows.map { PersistedPacketId(it.myNodeNum, it.uuid) }.toSet()
+                    queuedOwnership.forgetOwnedRows(database.queuedOwner) { it in deletedIds }
+                }
             }
         }
     }
