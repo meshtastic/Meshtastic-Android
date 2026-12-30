@@ -59,7 +59,7 @@ class AndroidMeshWorkerManager(private val workManager: WorkManager) : MeshWorke
     override fun enqueueSendMessage(persistedId: PersistedPacketId, ownerToken: String?) {
         // Every enqueue through this manager is new work and must carry its owning storage binding. Only jobs
         // persisted by older app versions lack the token; they reach SendQueuedMessage as a null token directly.
-        if (ownerToken.isNullOrEmpty()) {
+        if (ownerToken.isNullOrBlank()) {
             Logger.w { "Refusing to schedule queued packet ${persistedId.uuid} without an owning storage binding" }
             return
         }

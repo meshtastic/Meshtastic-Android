@@ -32,7 +32,7 @@ class WorkManagerMessageQueue(private val workerManager: MeshWorkerManager) : Me
     override suspend fun enqueue(persistedId: PersistedPacketId, ownerToken: String?) {
         // The token is the row's owning storage binding: without it the send could be claimed by any database pool,
         // so it is refused loudly instead of dropped silently (the token value itself is never logged).
-        if (ownerToken.isNullOrEmpty()) {
+        if (ownerToken.isNullOrBlank()) {
             Logger.w { "Refusing to schedule queued packet ${persistedId.uuid} without an owning storage binding" }
             return
         }

@@ -26,6 +26,8 @@ class FakeMeshWorkerManager : MeshWorkerManager {
     val enqueuedSendOwners = mutableListOf<String?>()
 
     override fun enqueueSendMessage(persistedId: PersistedPacketId, ownerToken: String?) {
+        // Mirrors the real schedulers' admission: a blank token is no owning storage binding and schedules nothing.
+        if (ownerToken.isNullOrBlank()) return
         enqueuedSendMessages += persistedId
         enqueuedSendOwners += ownerToken
     }

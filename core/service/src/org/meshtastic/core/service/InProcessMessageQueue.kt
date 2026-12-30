@@ -64,7 +64,7 @@ class InProcessMessageQueue(
     override fun enqueueSendMessage(persistedId: PersistedPacketId, ownerToken: String?) {
         // Every in-process send is new work: without its owning storage binding it fails closed instead of falling
         // back to an unbounded claim that could consume a colliding row in another database.
-        if (ownerToken == null || ownerToken.isEmpty()) {
+        if (ownerToken.isNullOrBlank()) {
             Logger.w { "Refusing to enqueue queued packet ${persistedId.uuid} without an owning storage binding" }
             return
         }

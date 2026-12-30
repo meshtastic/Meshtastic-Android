@@ -22,10 +22,10 @@ package org.meshtastic.core.repository
 interface MessageQueue {
     /**
      * Enqueues new work to send [persistedId] bound to its row's owning storage token [ownerToken]. New work must carry
-     * that token: the enqueue refuses a null or empty token without scheduling, and the sender fails closed on a blank
-     * token rather than falling back to an unbound claim. A null token exists only on a legacy job restored from
-     * persisted work input written before tokens existed; that job is handed directly to the sender with its persisted
-     * input and never enqueued here.
+     * that token: the enqueue refuses a null, empty, or whitespace token without scheduling, and the sender fails
+     * closed on a blank token rather than falling back to an unbound claim. A null token exists only on a legacy job
+     * restored from persisted work input written before tokens existed; that job is handed directly to the sender with
+     * its persisted input and never enqueued here.
      */
-    suspend fun enqueue(persistedId: PersistedPacketId, ownerToken: String? = null)
+    suspend fun enqueue(persistedId: PersistedPacketId, ownerToken: String?)
 }

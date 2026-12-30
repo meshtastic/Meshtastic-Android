@@ -20,9 +20,10 @@ package org.meshtastic.core.repository
 interface MeshWorkerManager {
     /**
      * Enqueues new work to send [persistedId] bound to its row's owning storage token [ownerToken]. New work must carry
-     * that token: the enqueue refuses a null or empty token without scheduling, and the sender fails closed on a blank
-     * token rather than falling back to an unbound claim. A null token exists only on a legacy job restored from work
-     * input persisted before storage tokens existed; that job is passed directly to the sender and never enqueued here.
+     * that token: the enqueue refuses a null, empty, or whitespace token without scheduling, and the sender fails
+     * closed on a blank token rather than falling back to an unbound claim. A null token exists only on a legacy job
+     * restored from work input persisted before storage tokens existed; that job is passed directly to the sender and
+     * never enqueued here.
      */
-    fun enqueueSendMessage(persistedId: PersistedPacketId, ownerToken: String? = null)
+    fun enqueueSendMessage(persistedId: PersistedPacketId, ownerToken: String?)
 }

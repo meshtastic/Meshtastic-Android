@@ -231,6 +231,7 @@ class InProcessMessageQueueTest {
 
         queue.enqueue(saved.id, null)
         queue.enqueue(saved.id, "")
+        queue.enqueue(saved.id, "   ")
         advanceUntilIdle()
 
         assertEquals(emptyList(), radio.sentPackets)

@@ -30,6 +30,7 @@ import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.repository.DatabaseOwner
 import org.meshtastic.core.repository.PersistedPacket
 import org.meshtastic.core.repository.PersistedPacketId
+import org.meshtastic.core.repository.PersistedQueuedPacket
 import org.meshtastic.core.repository.QueuedClaim
 import org.meshtastic.core.repository.QueuedSettlementOutcome
 import org.meshtastic.core.repository.RadioRequestRejectedException
@@ -59,6 +60,9 @@ class SendQueuedMessageTest {
         val rolledBack = mutableListOf<QueuedClaim.Claimed>()
         val rollbackRefusals = mutableListOf<Boolean>()
         var failureOutcome: QueuedSettlementOutcome? = null
+        var getQueuedPacketsCalls = 0
+        var refreshResolvesPending = false
+        var onGetQueuedPackets: suspend () -> Unit = {}
 
         var claimCommitted: CompletableDeferred<Unit>? = null
         var holdClaimReturn: CompletableDeferred<Unit>? = null
@@ -92,6 +96,16 @@ class SendQueuedMessageTest {
             if (packetId in pendingLegacy) return QueuedClaim.PendingRegistration
             val row = legacyQueued[packetId] ?: return QueuedClaim.Unavailable
             return claimRow(row)
+        }
+
+        override suspend fun getQueuedPackets(): List<PersistedQueuedPacket> {
+            getQueuedPacketsCalls += 1
+            onGetQueuedPackets()
+            if (refreshResolvesPending) {
+                pending.clear()
+                pendingLegacy.clear()
+            }
+            return queued.values.map { PersistedQueuedPacket(it.id, owner.opaqueToken()) }
         }
 
         private fun resolveClaim(id: PersistedPacketId): QueuedClaim {
@@ -199,7 +213,7 @@ class SendQueuedMessageTest {
     }
 
     @Test
-    fun `a restored pending registration retries without sending`() = runTest {
+    fun `a restored pending registration refreshes once and retries without sending`() = runTest {
         val packetId = PersistedPacketId(myNodeNum = 123, uuid = 12345L)
         claims.enqueue(PersistedPacket(packetId, queued("Hello")))
         claims.pending += packetId
@@ -208,14 +222,15 @@ class SendQueuedMessageTest {
 
         assertEquals(WorkOutcome.Retry, outcome)
         assertEquals(emptyList(), radioController.sentPackets)
-        assertEquals(listOf(packetId), claims.claimed)
+        assertEquals(1, claims.getQueuedPacketsCalls)
+        assertEquals(listOf(packetId, packetId), claims.claimed)
         assertEquals(MessageStatus.QUEUED, claims.status(packetId))
         assertEquals(emptyList(), claims.rolledBack)
         assertEquals(emptyList(), claims.rollbackRefusals)
     }
 
     @Test
-    fun `a restored legacy pending registration retries without sending`() = runTest {
+    fun `a restored legacy pending registration refreshes once and retries without sending`() = runTest {
         val meshPacketId = 77
         val packetId = PersistedPacketId(myNodeNum = 123, uuid = 9L)
         claims.enqueueLegacy(meshPacketId, PersistedPacket(packetId, queued("Hello", id = meshPacketId)))
@@ -225,7 +240,80 @@ class SendQueuedMessageTest {
 
         assertEquals(WorkOutcome.Retry, outcome)
         assertEquals(emptyList(), radioController.sentPackets)
-        assertEquals(listOf(meshPacketId), claims.legacyClaimed)
+        assertEquals(1, claims.getQueuedPacketsCalls)
+        assertEquals(listOf(meshPacketId, meshPacketId), claims.legacyClaimed)
+        assertEquals(MessageStatus.QUEUED, claims.status(packetId))
+        assertEquals(emptyList(), claims.rolledBack)
+    }
+
+    @Test
+    fun `a pending owner bound claim refreshes queued rows and reclaims with the same owner`() = runTest {
+        val packetId = PersistedPacketId(myNodeNum = 123, uuid = 10L)
+        val row = PersistedPacket(packetId, queued("Hello"))
+        claims.enqueue(row)
+        claims.pending += packetId
+        claims.refreshResolvesPending = true
+
+        val outcome = sender.run(packetId.uuid, packetId.myNodeNum, 0, ownerToken = "owner-a")
+
+        assertEquals(WorkOutcome.Success, outcome)
+        assertEquals(1, claims.getQueuedPacketsCalls)
+        assertEquals(listOf(packetId, packetId), claims.claimed)
+        assertEquals(listOf<String?>("owner-a", "owner-a"), claims.claimedOwners)
+        assertEquals(listOf(row.packet), radioController.sentPackets)
+        assertEquals(MessageStatus.ENROUTE, claims.status(packetId))
+        assertEquals(emptyList(), claims.rolledBack)
+    }
+
+    @Test
+    fun `a pending legacy claim refreshes queued rows and reclaims the same legacy id`() = runTest {
+        val meshPacketId = 78
+        val packetId = PersistedPacketId(myNodeNum = 123, uuid = 11L)
+        claims.enqueueLegacy(meshPacketId, PersistedPacket(packetId, queued("Hello", id = meshPacketId)))
+        claims.pendingLegacy += meshPacketId
+        claims.refreshResolvesPending = true
+
+        val outcome = sender.run(0L, 0, meshPacketId)
+
+        assertEquals(WorkOutcome.Success, outcome)
+        assertEquals(1, claims.getQueuedPacketsCalls)
+        assertEquals(listOf(meshPacketId, meshPacketId), claims.legacyClaimed)
+        assertEquals(listOf<String?>(null, null), claims.claimedOwners)
+        assertEquals(listOf("Hello"), radioController.sentPackets.map { it.text })
+    }
+
+    @Test
+    fun `a pending claim whose reclaim is deferred retries after one refresh`() = runTest {
+        val packetId = PersistedPacketId(myNodeNum = 123, uuid = 12L)
+        claims.enqueue(PersistedPacket(packetId, queued("Hello")))
+        claims.pending += packetId
+        claims.refreshResolvesPending = true
+        claims.onGetQueuedPackets = { claims.deferred += packetId }
+
+        val outcome = sender.run(packetId.uuid, packetId.myNodeNum, 0, ownerToken = "owner-a")
+
+        assertEquals(WorkOutcome.Retry, outcome)
+        assertEquals(1, claims.getQueuedPacketsCalls)
+        assertEquals(listOf(packetId, packetId), claims.claimed)
+        assertEquals(emptyList(), radioController.sentPackets)
+        assertEquals(MessageStatus.QUEUED, claims.status(packetId))
+        assertEquals(emptyList(), claims.rolledBack)
+    }
+
+    @Test
+    fun `a pending claim whose reclaim is foreign unavailable fails without sending`() = runTest {
+        val packetId = PersistedPacketId(myNodeNum = 123, uuid = 13L)
+        claims.enqueue(PersistedPacket(packetId, queued("Hello")))
+        claims.pending += packetId
+        claims.refreshResolvesPending = true
+        claims.onGetQueuedPackets = { claims.foreign += packetId }
+
+        val outcome = sender.run(packetId.uuid, packetId.myNodeNum, 0, ownerToken = "owner-a")
+
+        assertEquals(WorkOutcome.Failure, outcome)
+        assertEquals(1, claims.getQueuedPacketsCalls)
+        assertEquals(listOf(packetId, packetId), claims.claimed)
+        assertEquals(emptyList(), radioController.sentPackets)
         assertEquals(MessageStatus.QUEUED, claims.status(packetId))
         assertEquals(emptyList(), claims.rolledBack)
     }
@@ -240,6 +328,7 @@ class SendQueuedMessageTest {
 
         assertEquals(WorkOutcome.Retry, outcome)
         assertEquals(emptyList(), radioController.sentPackets)
+        assertEquals(0, claims.getQueuedPacketsCalls)
         assertEquals(listOf(packetId), claims.claimed)
         assertEquals(emptyList(), claims.rolledBack)
         assertEquals(MessageStatus.QUEUED, claims.status(packetId))
@@ -312,9 +401,11 @@ class SendQueuedMessageTest {
         claims.enqueue(PersistedPacket(packetId, queued("Hello")))
         claims.foreign += packetId
 
-        val outcome = sender.run(packetId.uuid, packetId.myNodeNum, 0)
+        val outcome = sender.run(packetId.uuid, packetId.myNodeNum, 0, ownerToken = "other-owner")
 
         assertEquals(WorkOutcome.Failure, outcome)
+        assertEquals(0, claims.getQueuedPacketsCalls)
+        assertEquals(listOf<String?>("other-owner"), claims.claimedOwners)
         assertEquals(emptyList(), radioController.sentPackets)
         assertEquals(MessageStatus.QUEUED, claims.status(packetId))
         assertEquals(emptyList(), claims.rolledBack)
@@ -347,7 +438,7 @@ class SendQueuedMessageTest {
 
         val outcome = sender.run(packetId.uuid, packetId.myNodeNum, 0)
 
-        assertEquals(WorkOutcome.Retry, outcome)
+        assertEquals(WorkOutcome.Failure, outcome)
         assertEquals(emptyList(), radioController.sentPackets)
         assertEquals(emptyList(), claims.rolledBack)
         assertEquals(emptyList(), claims.rollbackRefusals)
@@ -483,7 +574,37 @@ class SendQueuedMessageTest {
         val outcome = sender.run(packetId.uuid, packetId.myNodeNum, 0, ownerToken = "owner-a")
 
         assertEquals(WorkOutcome.Retry, outcome)
-        assertEquals(listOf<String?>("owner-a"), claims.claimedOwners)
+        assertEquals(1, claims.getQueuedPacketsCalls)
+        assertEquals(listOf<String?>("owner-a", "owner-a"), claims.claimedOwners)
+        assertEquals(MessageStatus.QUEUED, claims.status(packetId))
+    }
+
+    @Test
+    fun `cancellation while a refreshed claim returns rolls that claim back non-cancellably`() = runTest {
+        val packetId = PersistedPacketId(myNodeNum = 123, uuid = 14L)
+        val row = PersistedPacket(packetId, queued("Hello"))
+        claims.enqueue(row)
+        claims.pending += packetId
+        claims.refreshResolvesPending = true
+        val refreshStarted = CompletableDeferred<Unit>()
+        val releaseRefresh = CompletableDeferred<Unit>()
+        claims.onGetQueuedPackets = {
+            refreshStarted.complete(Unit)
+            releaseRefresh.await()
+        }
+
+        val job = launch { sender.run(packetId.uuid, packetId.myNodeNum, 0, ownerToken = "owner-a") }
+        refreshStarted.await()
+        job.cancel()
+        releaseRefresh.complete(Unit)
+        job.join()
+
+        assertTrue(job.isCancelled)
+        assertEquals(emptyList(), radioController.sentPackets)
+        assertEquals(1, claims.getQueuedPacketsCalls)
+        assertEquals(listOf(packetId, packetId), claims.claimed)
+        assertEquals(listOf(QueuedClaim.Claimed(row, claims.owner)), claims.rolledBack)
+        assertEquals(listOf(true), claims.rollbackRefusals)
         assertEquals(MessageStatus.QUEUED, claims.status(packetId))
     }
 
@@ -553,16 +674,18 @@ class SendQueuedMessageTest {
     }
 
     @Test
-    fun `a new job without an owner token fails closed before claiming`() = runTest {
+    fun `a new job with an empty or whitespace owner token fails closed before claiming`() = runTest {
         val packetId = PersistedPacketId(myNodeNum = 123, uuid = 8L)
         claims.enqueue(PersistedPacket(packetId, queued("Hello")))
 
-        val outcome = sender.run(packetId.uuid, packetId.myNodeNum, 0, ownerToken = "")
+        for (ownerToken in listOf("", "   ")) {
+            val outcome = sender.run(packetId.uuid, packetId.myNodeNum, 0, ownerToken = ownerToken)
 
-        assertEquals(WorkOutcome.Failure, outcome)
-        assertEquals(emptyList(), claims.claimed)
-        assertEquals(emptyList(), radioController.sentPackets)
-        assertEquals(MessageStatus.QUEUED, claims.status(packetId))
+            assertEquals(WorkOutcome.Failure, outcome)
+            assertEquals(emptyList(), claims.claimed)
+            assertEquals(emptyList(), radioController.sentPackets)
+            assertEquals(MessageStatus.QUEUED, claims.status(packetId))
+        }
     }
 
     @Test

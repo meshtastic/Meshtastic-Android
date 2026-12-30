@@ -31,6 +31,8 @@ class FakeMessageQueue : MessageQueue {
     var failure: Throwable? = null
 
     override suspend fun enqueue(persistedId: PersistedPacketId, ownerToken: String?) {
+        // Mirrors the real queues' admission: a blank token is no owning storage binding and schedules nothing.
+        if (ownerToken.isNullOrBlank()) return
         enqueued += persistedId
         enqueuedOwners += ownerToken
         failure?.let { throw it }

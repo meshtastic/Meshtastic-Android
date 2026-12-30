@@ -16,12 +16,14 @@
  */
 package org.meshtastic.core.service
 
+import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.meshtastic.core.repository.PersistedPacketId
+import org.meshtastic.core.repository.PersistedQueuedPacket
 import org.meshtastic.core.repository.QueuedClaim
 import org.meshtastic.core.repository.QueuedSettlementOutcome
 import org.meshtastic.core.repository.RadioController
@@ -34,6 +36,9 @@ interface QueuedPacketClaims {
 
     /** Legacy lookup by mesh packet id, available only while exactly one row carries that id. */
     suspend fun claimQueuedPacketByPacketIdIfUnique(packetId: Int, expectedOwner: String? = null): QueuedClaim
+
+    /** Enumerates current-database queued rows, registering their storage ownership for a pending claim retry. */
+    suspend fun getQueuedPackets(): List<PersistedQueuedPacket>
 
     suspend fun rollbackEnroutePacket(claim: QueuedClaim.Claimed, refusedBeforeSend: Boolean): QueuedSettlementOutcome
 
@@ -55,9 +60,9 @@ class SendQueuedMessage(private val claims: QueuedPacketClaims, private val radi
         val legacyId = if (persistedId == null) legacyPacketId else 0
         if (persistedId == null && legacyId == 0) return WorkOutcome.Failure
         // New work always carries its owning storage token. A null token is reserved for a legacy WorkManager job
-        // persisted before tokens existed; an empty token is new work that lost its binding and must fail closed
-        // instead of falling back to an unbounded claim.
-        if (ownerToken != null && ownerToken.isEmpty()) return WorkOutcome.Failure
+        // persisted before tokens existed; an empty or whitespace token is new work that lost its binding and must
+        // fail closed instead of falling back to an unbounded claim.
+        if (ownerToken != null && ownerToken.isBlank()) return WorkOutcome.Failure
 
         if (radioController.connectionState.value != ConnectionState.Connected) {
             return WorkOutcome.Retry
@@ -79,7 +84,7 @@ class SendQueuedMessage(private val claims: QueuedPacketClaims, private val radi
         }
     }
 
-    @Suppress("TooGenericExceptionCaught", "SwallowedException", "SuspendFunSwallowedCancellation")
+    @Suppress("TooGenericExceptionCaught", "SuspendFunSwallowedCancellation")
     private suspend fun send(claim: QueuedClaim.Claimed): WorkOutcome {
         var sendStarted = false
         return try {
@@ -118,12 +123,24 @@ class SendQueuedMessage(private val claims: QueuedPacketClaims, private val radi
                 withContext(NonCancellable) { claims.rollbackEnroutePacket(claim, refusedBeforeSend = true) }
             }
             throw e
-        } catch (_: Exception) {
-            WorkOutcome.Retry
+        } catch (failure: Exception) {
+            // The SDK may already have the packet. Reconcile by ACK or timeout instead of resending it.
+            Logger.w { "Queued send for row ${claim.id.uuid} left ENROUTE after ${failure::class.simpleName}" }
+            WorkOutcome.Failure
         }
     }
 
-    private suspend fun claim(id: PersistedPacketId?, legacyPacketId: Int, ownerToken: String?): QueuedClaim =
+    private suspend fun claim(id: PersistedPacketId?, legacyPacketId: Int, ownerToken: String?): QueuedClaim {
+        val initial = claimOnce(id, legacyPacketId, ownerToken)
+        if (initial != QueuedClaim.PendingRegistration) return initial
+        // A restored row has no registered owner yet. Enumerating queued rows registers current-storage ownership,
+        // so one owner-bound reclaim per invocation can make progress instead of retrying forever against
+        // PendingRegistration. Deferred and Unavailable claims are returned above and never reclaimed here.
+        claims.getQueuedPackets()
+        return claimOnce(id, legacyPacketId, ownerToken)
+    }
+
+    private suspend fun claimOnce(id: PersistedPacketId?, legacyPacketId: Int, ownerToken: String?): QueuedClaim =
         if (id != null) {
             claims.claimQueuedPacket(id, ownerToken)
         } else {
