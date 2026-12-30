@@ -146,7 +146,7 @@ fun MessageItem(
     showUserName: Boolean = true,
     showFullMessageTimestamp: Boolean = false,
     emojis: List<Reaction> = emptyList(),
-    quickEmojis: List<String> = listOf("👍", "👎", "😂", "🔥", "❤️", "😮"),
+    quickEmojis: List<String> = DEFAULT_QUICK_EMOJIS,
     /** False for an archived conversation: existing reactions still render, but none can be added. */
     canReact: Boolean = true,
     /** False for an archived conversation: its channel is gone, so there is nothing to reply into. */

@@ -79,6 +79,7 @@ import org.meshtastic.core.ui.util.SnackbarManager
 import org.meshtastic.core.ui.viewmodel.errorEventFlow
 import org.meshtastic.core.ui.viewmodel.safeLaunch
 import org.meshtastic.core.ui.viewmodel.stateInWhileSubscribed
+import org.meshtastic.feature.messaging.component.DEFAULT_QUICK_EMOJIS
 import org.meshtastic.feature.messaging.translation.DownloadResult
 import org.meshtastic.feature.messaging.translation.MessageTranslationService
 import org.meshtastic.feature.messaging.translation.TranslationResult
@@ -262,7 +263,7 @@ class MessageViewModel(
                 }
                 ?.sortedByDescending { it.second }
                 ?.map { it.first }
-                ?.take(6) ?: listOf("👍", "👎", "😂", "🔥", "❤️", "😮")
+                ?.take(6) ?: DEFAULT_QUICK_EMOJIS
 
     val homoglyphEncodingEnabled = homoglyphEncodingPrefs.homoglyphEncodingEnabled
 
