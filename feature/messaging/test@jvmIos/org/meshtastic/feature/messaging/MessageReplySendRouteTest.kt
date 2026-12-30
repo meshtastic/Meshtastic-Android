@@ -464,17 +464,43 @@ class MessageReplySendRouteTest {
     }
 
     @Test
-    fun screenRecreationStartsCleanAndTheReplySendIsPlain() = runComposeUiTest {
+    fun screenRestorationStartsCleanAndTheReplySendIsPlain() = runComposeUiTest {
         seedConversation()
-        val generation = mutableStateOf(0)
-        show(buildViewModel(), generation)
+        val viewModel = buildViewModel()
+        val harness = SaveRestoreHarness()
+        val probe = SaveableProbe()
+        setContent {
+            MaterialTheme {
+                harness.Content {
+                    CompositionLocalProvider(LocalLifecycleOwner provides ResumedLifecycleOwner()) {
+                        probe.Install()
+                        MessageScreen(
+                            contactKey = CONTACT_KEY,
+                            message = "",
+                            viewModel = viewModel,
+                            navigateToNodeDetails = {},
+                            navigateToQuickChatOptions = {},
+                            navigateToFilterSettings = {},
+                            onNavigateBack = {},
+                        )
+                    }
+                }
+            }
+        }
         waitUntil { onAllNodesWithText(ROW_TEXT).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil { probe.observed == 0 }
         captureReply()
 
-        // Recreating the screen is a configuration change: the same view model survives, screen-lifetime state does
-        // not, and the still-present same-id row is never re-adopted.
-        generation.value++
+        // A configuration change saves the saveable state, disposes the composition, and restores it. The probe set
+        // before the save must come back from the saved values, proving the cycle really ran both halves; the reply
+        // target is plain remember state, so the restored screen starts clean and the still-present same-id row is
+        // never re-adopted.
+        probe.set(7)
+        waitForIdle()
+        assertEquals(7, probe.observed)
+        harness.saveAndRestore(this)
         waitUntil { onAllNodesWithContentDescription(CANCEL_REPLY).fetchSemanticsNodes().isEmpty() }
+        assertEquals(7, probe.observed, "the probe must be restored from saved state, not re-initialized")
         waitForIdle()
 
         sendComposerText(FIRST_TEXT)

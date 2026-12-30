@@ -19,7 +19,6 @@ package org.meshtastic.feature.messaging
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.Clipboard
@@ -156,18 +155,19 @@ class MessageSelectionUiTest {
     }
 
     @Test
-    fun sameSourceReloadKeepsSelectionAndPendingDeleteWhileRecreationClearsBoth() = runComposeUiTest {
+    fun sameSourceReloadKeepsSelectionAndPendingDeleteWhileRestorationStartsClean() = runComposeUiTest {
         val clipboard = RecordingClipboard()
         val recorder = DeleteRecorder()
         val sourceA = DatabaseSource()
         val published = mutableStateOf<DatabaseSource?>(sourceA)
         val visible = mutableStateOf(listOf<Message?>(message(1, sourceA), message(2, sourceA)))
-        val generation = mutableStateOf(0)
+        val harness = SaveRestoreHarness()
+        val probe = SaveableProbe()
         var ui: MessageSelectionUi? = null
         setContent {
-            CompositionLocalProvider(LocalClipboard provides clipboard) {
-                MaterialTheme {
-                    key(generation.value) {
+            MaterialTheme {
+                harness.Content {
+                    CompositionLocalProvider(LocalClipboard provides clipboard) {
                         val selectionUi =
                             rememberMessageSelectionUi(
                                 messageSource = published.value,
@@ -177,6 +177,7 @@ class MessageSelectionUiTest {
                         selectionUi.SelectionTopBar(searching = { false }, visibleSnapshot = { visible.value })
                         selectionUi.DeleteDialogIfPending()
                     }
+                    probe.Install()
                 }
             }
         }
@@ -194,11 +195,15 @@ class MessageSelectionUiTest {
         assertEquals(setOf(1L), selectionUi.selection.selectedIds.value)
         waitUntil { onAllNodesWithText("Delete").fetchSemanticsNodes().isNotEmpty() }
 
-        // Recreation rebuilds the composition: screen-lifetime state is never re-adopted, not even under the same
-        // token, so nothing can be dispatched against the fresh composition. Bumping the keyed subtree retires the
-        // remembered holder and composes a fresh one, without a second setContent call.
-        generation.value++
+        // A configuration change saves the saveable state, disposes the composition, and restores it. The probe is
+        // set before the save and must come back from the saved values, proving the cycle really ran both halves:
+        // the selection and the pending delete are plain remember state, so a restored composition starts clean and
+        // nothing can be dispatched against it.
+        probe.set(7)
         waitForIdle()
+        assertEquals(7, probe.observed)
+        harness.saveAndRestore(this)
+        assertEquals(7, probe.observed, "the probe must be restored from saved state, not re-initialized")
         assertEquals(emptySet<Long>(), ui!!.selection.selectedIds.value)
         waitUntil { onAllNodesWithText("Delete").fetchSemanticsNodes().isEmpty() }
         assertEquals(0, recorder.calls.size)
