@@ -75,6 +75,8 @@ import org.meshtastic.core.resources.nodes_empty_disconnected_title
 import org.meshtastic.core.resources.nodes_empty_searching_hint
 import org.meshtastic.core.resources.nodes_empty_searching_title
 import org.meshtastic.core.resources.nodes_unheard_banner
+import org.meshtastic.core.resources.nodes_unheard_banner_detail
+import org.meshtastic.core.resources.nodes_unheard_banner_detail_one
 import org.meshtastic.core.resources.nodes_unheard_banner_one
 import org.meshtastic.core.resources.nodes_unheard_keep
 import org.meshtastic.core.resources.nodes_unheard_remove
@@ -510,7 +512,7 @@ private fun NodeListEmptyState(
 }
 
 /**
- * Offers to remove the nodes the radio has not heard since its LoRa settings changed.
+ * Offers to remove the nodes the radio has no record of hearing on its current LoRa settings.
  *
  * Shown as an offer, never an automatic removal: the app's node DB is deliberately a superset of the radio's, and a
  * node may simply be out of range rather than on another channel — it comes back on its own when next heard.
@@ -519,7 +521,7 @@ private fun NodeListEmptyState(
  * hides it for this composition, since the removal still waits on its confirmation.
  */
 @Composable
-private fun UnheardNodesBanner(
+internal fun UnheardNodesBanner(
     unheardNodes: List<Node>,
     onKeep: () -> Unit,
     onRemoveAll: () -> Unit,
@@ -545,15 +547,27 @@ private fun UnheardNodesBanner(
                     tint = MaterialTheme.colorScheme.StatusOrange,
                     modifier = Modifier.size(20.dp),
                 )
-                Text(
-                    text =
-                    if (count == 1) {
-                        stringResource(Res.string.nodes_unheard_banner_one)
-                    } else {
-                        stringResource(Res.string.nodes_unheard_banner, count)
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text =
+                        if (count == 1) {
+                            stringResource(Res.string.nodes_unheard_banner_one)
+                        } else {
+                            stringResource(Res.string.nodes_unheard_banner, count)
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        text =
+                        if (count == 1) {
+                            stringResource(Res.string.nodes_unheard_banner_detail_one)
+                        } else {
+                            stringResource(Res.string.nodes_unheard_banner_detail)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.align(Alignment.End)) {
                 TextButton(onClick = onKeep) { Text(stringResource(Res.string.nodes_unheard_keep)) }

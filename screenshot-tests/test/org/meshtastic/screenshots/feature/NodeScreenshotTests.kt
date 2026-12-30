@@ -69,6 +69,7 @@ import org.meshtastic.feature.node.component.SoilWaterMetricsPreview
 import org.meshtastic.feature.node.component.TelemetricActionsSectionEmptyPreview
 import org.meshtastic.feature.node.component.TelemetricActionsSectionLocalPreview
 import org.meshtastic.feature.node.component.TelemetricActionsSectionPreview
+import org.meshtastic.feature.node.component.UnheardNodesBannerPreview
 import org.meshtastic.feature.node.detail.NodeDetailContentLoadingPreview
 import org.meshtastic.feature.node.detail.NodeDetailContentLocalPreview
 import org.meshtastic.feature.node.detail.NodeDetailContentMinimalPreview
@@ -261,6 +262,10 @@ class NodeScreenshotTests {
     @Test
     fun screenshotNodeItemUnheard() =
         capture("NodeScreenshotTests/ScreenshotNodeItemUnheard", LightDark) { NodeItemUnheardPreview() }
+
+    @Test
+    fun screenshotUnheardNodesBanner() =
+        capture("NodeScreenshotTests/ScreenshotUnheardNodesBanner", LightDark) { UnheardNodesBannerPreview() }
 
     @Test
     fun screenshotNodeItemCompactUnheard() =
