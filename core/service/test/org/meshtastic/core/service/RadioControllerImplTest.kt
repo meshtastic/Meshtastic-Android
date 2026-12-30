@@ -209,6 +209,7 @@ class RadioControllerImplTest {
         val shared: SharedRadioInterfaceService,
         val links: FakeLinks,
         val lock: RadioOperationLock,
+        val bluetooth: FakeBluetoothRepository,
         private val controllerScope: CoroutineScope,
         private val serviceRepository: ServiceRepositoryImpl,
     ) {
@@ -289,7 +290,7 @@ class RadioControllerImplTest {
                     serviceStateWriter = serviceRepository,
                 )
             shared = service
-            RealServiceContext(service, links, lock, backgroundScope, serviceRepository).body()
+            RealServiceContext(service, links, lock, bluetooth, backgroundScope, serviceRepository).body()
         } finally {
             try {
                 withContext(NonCancellable) { shared?.disconnect() }
@@ -1303,6 +1304,7 @@ class RadioControllerImplTest {
     fun `a pending GATT refresh is carried across a same-address reactivation`() = runTest {
         val target = "xAA:BB:CC:DD:EE:FF"
         withRealRadio(prefsAddress = target) {
+            links.retryEndsBackoff = false
             nodeManager.myNodeNum.value = 1234
             nodeManager.connectionIdentity.value = null
             meshPrefs.deviceAddress.value = target
@@ -1333,6 +1335,94 @@ class RadioControllerImplTest {
                 shared.pendingGattCacheInvalidationAddress,
                 "the carried request is bound to the replacement link until it connects",
             )
+
+            // The carry spent the request's single transfer on the reactivation, so a replacement of the reopened
+            // link receives nothing.
+            bluetooth.setBluetoothEnabled(false)
+            bluetooth.setBluetoothEnabled(true)
+
+            assertEquals(3, links.opened.size)
+            assertEquals(
+                0,
+                links.opened.last().gattRefreshes,
+                "the carry through the reactivation leaves no transfer for the replacement link",
+            )
+            assertNull(shared.pendingGattCacheInvalidationAddress)
+        }
+    }
+
+    @Test
+    fun `a replacement-carried refresh is not carried again by a same-address reactivation`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        withRealRadio(prefsAddress = target) {
+            links.retryEndsBackoff = false
+            nodeManager.myNodeNum.value = 1234
+            nodeManager.connectionIdentity.value = null
+            meshPrefs.deviceAddress.value = target
+            shared.completeLinkAdmission(target)
+            shared.connect()
+            val first = links.opened.single()
+            shared.requestGattCacheInvalidationOnNextConnect(target)
+            assertEquals(1, first.gattRefreshes)
+
+            // An internal replacement spends the request's single transfer before the reactivation runs.
+            bluetooth.setBluetoothEnabled(false)
+            bluetooth.setBluetoothEnabled(true)
+
+            assertEquals(2, links.opened.size)
+            assertEquals(
+                1,
+                links.opened.last().gattRefreshes,
+                "the replacement takes the request's one transfer",
+            )
+
+            databaseManager.setReadyAddress(null)
+            val controller = createController()
+
+            controller.setDeviceAddress(target)
+            advanceUntilIdle()
+
+            assertEquals(3, links.opened.size)
+            assertEquals(
+                0,
+                links.opened.last().gattRefreshes,
+                "the reactivation does not hand a spent request to the reopened link",
+            )
+            assertNull(shared.pendingGattCacheInvalidationAddress)
+        }
+    }
+
+    @Test
+    fun `a restore-armed refresh keeps its own transfer across a replacement`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        withRealRadio {
+            links.retryEndsBackoff = false
+            nodeManager.myNodeNum.value = 1234
+            nodeManager.connectionIdentity.value = null
+            meshPrefs.deviceAddress.value = "n"
+            val controller = createController()
+
+            val authorization = controller.beginFirmwareUpdate(target)
+            assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
+            advanceUntilIdle()
+
+            assertEquals(1, links.opened.single().gattRefreshes, "the restore arms a fresh request for the link")
+
+            bluetooth.setBluetoothEnabled(false)
+            bluetooth.setBluetoothEnabled(true)
+
+            assertEquals(2, links.opened.size)
+            assertEquals(
+                1,
+                links.opened.last().gattRefreshes,
+                "a fresh request carries to its replacement once, like any explicit arm",
+            )
+
+            bluetooth.setBluetoothEnabled(false)
+            bluetooth.setBluetoothEnabled(true)
+
+            assertEquals(3, links.opened.size)
+            assertEquals(0, links.opened.last().gattRefreshes, "one request never reaches a second replacement")
         }
     }
 
@@ -1563,8 +1653,13 @@ class RadioControllerImplTest {
                     override suspend fun requestGattCacheInvalidationOnNextConnect(
                         address: String,
                         expectedLifecycleStopGeneration: Long?,
+                        reOffered: Boolean,
                     ) {
-                        shared.requestGattCacheInvalidationOnNextConnect(address, expectedLifecycleStopGeneration)
+                        shared.requestGattCacheInvalidationOnNextConnect(
+                            address,
+                            expectedLifecycleStopGeneration,
+                            reOffered,
+                        )
                         if (stopAfterArm) {
                             stopAfterArm = false
                             shared.stopLinkAdmission()

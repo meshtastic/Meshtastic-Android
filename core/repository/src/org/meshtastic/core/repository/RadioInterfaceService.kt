@@ -87,6 +87,14 @@ suspend fun RadioSessionAuthority.runInSession(session: RadioSessionContext, blo
 }
 
 /**
+ * The pending GATT cache refresh a stop carries across it: the address to re-arm and whether the request's single
+ * transfer to a replacement link is already spent. A request the closing link still held spends the budget on the
+ * carry, because the stop replaces that link; a request no link took yet keeps the budget for the link the reactivation
+ * opens. A request that already reached its one replacement link is not carried at all.
+ */
+data class CarriedGattCacheRefresh(val address: String, val reOffered: Boolean)
+
+/**
  * The selected radio and its SDK client: device selection, session admission and the per-session SDK clients.
  *
  * The SDK client owns connecting and reconnecting. This service builds one client per selected device, starts and stops
@@ -243,12 +251,12 @@ interface RadioInterfaceService : RadioSessionAuthority {
 
     /**
      * Revokes app session admission and disconnects the selected radio's client after its session work drains. Safe to
-     * call with nothing connected. Suspends until teardown completes. Returns the address of the pending GATT cache
-     * refresh carried across this stop when the request was still eligible after the link stopped, or null; the stop
-     * clears the request and the caller may re-arm the returned address before selecting the radio again, passing the
-     * [lifecycleStopGeneration] captured before the switch so a lifecycle stop that lands in between rejects it.
+     * call with nothing connected. Suspends until teardown completes. Returns the pending GATT cache refresh carried
+     * across this stop while its transfer budget remains, or null; the stop clears the request and the caller may
+     * re-arm the carried address before selecting the radio again, passing the [lifecycleStopGeneration] captured
+     * before the switch so a lifecycle stop that lands in between rejects it.
      */
-    suspend fun disconnect(): String?
+    suspend fun disconnect(): CarriedGattCacheRefresh?
 
     /**
      * Requests that the next Bluetooth connection to [address] refreshes Android's GATT service cache before service
@@ -261,11 +269,14 @@ interface RadioInterfaceService : RadioSessionAuthority {
      * When [expectedLifecycleStopGeneration] is non-null, the arm is accepted only while [lifecycleStopGeneration]
      * still equals it both before and at the atomic publication, so a lifecycle stop that landed after the caller
      * captured the generation rejects earlier work. A null value arms an explicit new request: it rejects only a stop
-     * concurrent with this call and stands when called after a stop.
+     * concurrent with this call and stands when called after a stop. [reOffered] re-arms a request carried across a
+     * stop with the transfer budget it stopped with, so a reactivation cannot spend a second handoff on a replacement
+     * link; a fresh explicit request starts with its own budget.
      */
     suspend fun requestGattCacheInvalidationOnNextConnect(
         address: String,
         expectedLifecycleStopGeneration: Long? = null,
+        reOffered: Boolean = false,
     )
 
     /**

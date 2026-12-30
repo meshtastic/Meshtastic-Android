@@ -67,6 +67,7 @@ import org.meshtastic.core.model.InterfaceId
 import org.meshtastic.core.model.MeshActivity
 import org.meshtastic.core.model.isBluetoothAddress
 import org.meshtastic.core.model.util.anonymize
+import org.meshtastic.core.repository.CarriedGattCacheRefresh
 import org.meshtastic.core.repository.LinkAdmissionState
 import org.meshtastic.core.repository.PlatformAnalytics
 import org.meshtastic.core.repository.RadioInterfaceService
@@ -188,8 +189,11 @@ class SharedRadioInterfaceService(
     /**
      * A firmware update's GATT cache refresh request, bound to the radio it was armed for. The matching live link takes
      * it at once, or the next link opened for that address does. If the link that took it is replaced before it makes
-     * connection progress or admits a session, the request is re-offered to the replacement once. Eligibility ends at a
-     * connection observed after binding, its link's session admission, a stop, a deselect or a switch.
+     * connection progress or admits a session, the request is re-offered to the replacement once, and a stop that
+     * carries it across a same-address reactivation spends that same transfer, because the closing link is a
+     * replacement too. [reOffered] marks the transfer spent, so neither a further replacement nor a later stop hands
+     * the request to another link. Eligibility ends at a connection observed after binding, its link's session
+     * admission, a stop, a deselect or a switch.
      */
     private class GattRefreshRequest(
         val address: String,
@@ -717,18 +721,22 @@ class SharedRadioInterfaceService(
         }
     }
 
-    override suspend fun disconnect(): String? {
-        var transferred: String? = null
+    override suspend fun disconnect(): CarriedGattCacheRefresh? {
+        var transferred: CarriedGattCacheRefresh? = null
         linkMutex.withLock {
             connectionRequested = false
             val request = gattRefreshFor.value
             ignoreExceptionSuspend { closeLinkLocked(releaseRequest = false) }
             synchronized(selectionLock) { stopGeneration++ }
             // The stop owns the request only when it is still the stored request after the link's callbacks have
-            // stopped and its bound link has made no connection progress. An admission racing through the close clears
-            // its captured request; a connection observed while closing leaves the bound link progressed.
-            if (request != null && gattRefreshFor.value === request && request.isPending) {
-                transferred = request.address
+            // stopped, its bound link has made no connection progress, and its single transfer is unspent: a request
+            // that already reached its one replacement link ends here instead of handing the reactivation a second
+            // handoff. A request the closing link still held spends the transfer on this carry, since the stop
+            // replaces that link; a request no link took yet keeps the transfer for the link the reactivation opens.
+            // An admission racing through the close clears its captured request; a connection observed while closing
+            // leaves the bound link progressed.
+            if (request != null && gattRefreshFor.value === request && request.isPending && !request.reOffered) {
+                transferred = CarriedGattCacheRefresh(request.address, reOffered = request.boundLink != null)
             }
             gattRefreshFor.value = null
         }
@@ -738,13 +746,15 @@ class SharedRadioInterfaceService(
     override suspend fun requestGattCacheInvalidationOnNextConnect(
         address: String,
         expectedLifecycleStopGeneration: Long?,
+        reOffered: Boolean,
     ) {
         // Serialized with the link's open and close so the request binds the link that is active when it lands, and
         // can neither keep a link that is closing nor miss the replacement one. A selection or stop that changed while
         // the request waited for the lock or during the link's refresh call overtook it, so the request is not stored;
         // a request made after the selection change or stop captures the newer generations and stands. A carried
         // request passes the lifecycle generation captured before the switch that produced it, so any lifecycle stop
-        // that landed since rejects earlier work.
+        // that landed since rejects earlier work, and re-arms with [reOffered] so the carry keeps the transfer budget
+        // it stopped with instead of granting a replacement link a second handoff.
         val guard =
             synchronized(selectionLock) {
                 val currentLifecycle = lifecycleStopCount
@@ -781,7 +791,7 @@ class SharedRadioInterfaceService(
                     return
                 }
                 gattRefreshFor.value =
-                    GattRefreshRequest(address = address, boundLink = bound, reOffered = false, baseline = baseline)
+                    GattRefreshRequest(address = address, boundLink = bound, reOffered = reOffered, baseline = baseline)
             }
         }
         Logger.d { "GATT cache refresh requested for the next Bluetooth connect to ${address.anonymize}" }

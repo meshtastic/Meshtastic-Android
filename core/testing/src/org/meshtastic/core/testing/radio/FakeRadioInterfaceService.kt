@@ -35,6 +35,7 @@ import org.meshtastic.core.common.util.NO_DEVICE_SELECTED
 import org.meshtastic.core.model.DeviceType
 import org.meshtastic.core.model.InterfaceId
 import org.meshtastic.core.model.MeshActivity
+import org.meshtastic.core.repository.CarriedGattCacheRefresh
 import org.meshtastic.core.repository.LinkAdmissionState
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioSessionContext
@@ -246,7 +247,7 @@ class FakeRadioInterfaceService(val serviceScope: CoroutineScope = MainScope()) 
         if (connectAdmitsSession && activeSession.value == null) admitSelectedSession()
     }
 
-    override suspend fun disconnect(): String? {
+    override suspend fun disconnect(): CarriedGattCacheRefresh? {
         disconnectCount++
         val captured = gattCacheInvalidationRequest.value
         onDisconnect()
@@ -255,10 +256,11 @@ class FakeRadioInterfaceService(val serviceScope: CoroutineScope = MainScope()) 
         // The stop hands back the request only when the one it captured at entry is still the stored one after the
         // drain: a request armed or cleared while the stop ran belongs to its own armer, never to the stop. This is
         // the identity and pending re-check the real service runs after closing its link, so a test cannot pass on
-        // a transfer production does not make.
-        val transferred = gattCacheInvalidationRequest.value?.takeIf { it === captured }?.address
+        // a transfer production does not make. The fake binds no links and re-offers nothing, so a carried request
+        // always keeps its transfer budget.
+        val carried = gattCacheInvalidationRequest.value?.takeIf { it === captured }
         gattCacheInvalidationRequest.value = null
-        return transferred
+        return carried?.let { CarriedGattCacheRefresh(it.address, reOffered = false) }
     }
 
     /** Number of [connectSelected] calls; every invocation counts, before the real service's selection check. */
@@ -427,6 +429,7 @@ class FakeRadioInterfaceService(val serviceScope: CoroutineScope = MainScope()) 
     override suspend fun requestGattCacheInvalidationOnNextConnect(
         address: String,
         expectedLifecycleStopGeneration: Long?,
+        reOffered: Boolean,
     ) {
         if (expectedLifecycleStopGeneration != null && expectedLifecycleStopGeneration != lifecycleStopGeneration) {
             return
@@ -437,6 +440,8 @@ class FakeRadioInterfaceService(val serviceScope: CoroutineScope = MainScope()) 
         // A stop or a disconnect that ran inside the hook overtook the arm, as the shared service re-checks after its
         // link call: the request is neither stored nor handed back by that stop.
         if (selectionGeneration != selectionAtCall || stopGeneration != stopAtCall) return
+        // The fake models no link handoff, so the carried request's transfer budget has no observable effect here;
+        // the parameter exists so controller flows re-arm carried requests through this same entry point.
         gattCacheInvalidationRequest.value = GattCacheInvalidationRequest(address)
     }
 }

@@ -635,15 +635,17 @@ private class DeviceSwitchTransaction(
     private val meshPrefs: MeshPrefs,
 ) {
     /**
-     * Takes the pending refresh the stop returns for the incoming radio, revokes the old radio session, activates the
-     * radio's database, completes its admission so the gate cannot refuse the radio this switch deliberately targets,
-     * re-arms the refresh after activation and before the transport publishes the selection, and rolls the switch back
-     * — admission included — on failure. The re-arm carries [stopAtStart], the lifecycle stop generation captured
-     * before the switch, so a lifecycle stop that lands during activation, after the admission claim, or while the arm
-     * is publishing rejects earlier work; a stop after publication clears the pending refresh in the service. A
-     * same-selection activation that fails before replacing admission keeps the selection and closes a Ready admission
-     * that no longer matches the database. Never admits a radio other than [address]. Every call enters from
-     * [RadioControllerImpl] under its device-switch mutex.
+     * Takes the pending refresh the stop returns for the incoming radio, with the transfer budget it stopped with,
+     * revokes the old radio session, activates the radio's database, completes its admission so the gate cannot refuse
+     * the radio this switch deliberately targets, re-arms the refresh after activation and before the transport
+     * publishes the selection, and rolls the switch back — admission included — on failure. The re-arm carries
+     * [stopAtStart], the lifecycle stop generation captured before the switch, so a lifecycle stop that lands during
+     * activation, after the admission claim, or while the arm is publishing rejects earlier work; a stop after
+     * publication clears the pending refresh in the service. A fresh explicit arm starts with its own single transfer;
+     * a carried request re-arms with the budget it stopped with, so a same-address reactivation never grants a
+     * replacement link a second handoff. A same-selection activation that fails before replacing admission keeps the
+     * selection and closes a Ready admission that no longer matches the database. Never admits a radio other than
+     * [address]. Every call enters from [RadioControllerImpl] under its device-switch mutex.
      */
     @Suppress("TooGenericExceptionCaught")
     suspend fun switchSelectionTo(
@@ -657,12 +659,7 @@ private class DeviceSwitchTransaction(
         // into the database that switch installs. The stop also takes any request still eligible after the old link
         // has closed, so a connection or admission landing before the stop cannot resurrect a spent refresh.
         val stoppedGattRefresh = radioInterfaceService.disconnect()
-        val pendingGattRefresh =
-            if (armGattRefresh) {
-                address
-            } else {
-                stoppedGattRefresh?.takeIf { it == address }
-            }
+        val carriedGattRefresh = stoppedGattRefresh?.takeIf { it.address == address }
         var writtenAdmission: LinkAdmissionState? = null
         var replacedAdmission: LinkAdmissionState? = null
         val admissionBefore = radioInterfaceService.linkAdmission.value
@@ -679,8 +676,17 @@ private class DeviceSwitchTransaction(
                 replacedAdmission = replaced
                 writtenAdmission = tentativeAdmission
             }
-            if (pendingGattRefresh != null) {
-                radioInterfaceService.requestGattCacheInvalidationOnNextConnect(pendingGattRefresh, stopAtStart)
+            if (armGattRefresh) {
+                radioInterfaceService.requestGattCacheInvalidationOnNextConnect(
+                    address = address,
+                    expectedLifecycleStopGeneration = stopAtStart,
+                )
+            } else if (carriedGattRefresh != null) {
+                radioInterfaceService.requestGattCacheInvalidationOnNextConnect(
+                    address = carriedGattRefresh.address,
+                    expectedLifecycleStopGeneration = stopAtStart,
+                    reOffered = carriedGattRefresh.reOffered,
+                )
             }
             check(radioInterfaceService.setDeviceAddress(address)) {
                 "Transport rejected the new device address"

@@ -49,6 +49,7 @@ import org.meshtastic.core.common.util.NO_DEVICE_SELECTED
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.MeshActivity
 import org.meshtastic.core.network.repository.SerialDevicePresence
+import org.meshtastic.core.repository.CarriedGattCacheRefresh
 import org.meshtastic.core.repository.LinkAdmissionState
 import org.meshtastic.core.repository.RadioPrefs
 import org.meshtastic.core.repository.RadioSessionContext
@@ -1229,7 +1230,7 @@ class SharedRadioInterfaceServiceTest {
 
         assertEquals(1, link.gattRefreshes)
         assertEquals(BLE, service.pendingGattCacheInvalidationAddress, "scheduler steps leave it pending")
-        assertEquals(BLE, service.disconnect(), "the connection before arming does not spend the transfer")
+        assertEquals(BLE, service.disconnect()?.address, "the connection before arming does not spend the transfer")
     }
 
     @Test
@@ -1485,6 +1486,91 @@ class SharedRadioInterfaceServiceTest {
         }
 
     @Test
+    fun `a stop spends the transfer of a request its closing link held`() = runTest(testDispatcher) {
+        links.retryEndsBackoff = false
+        val service = service()
+        service.connect()
+        val first = links.opened.single()
+        service.requestGattCacheInvalidationOnNextConnect(BLE)
+        assertEquals(1, first.gattRefreshes)
+
+        assertEquals(
+            CarriedGattCacheRefresh(BLE, reOffered = true),
+            service.disconnect(),
+            "a request the closing link held spends its one transfer on the carry",
+        )
+
+        service.requestGattCacheInvalidationOnNextConnect(BLE, reOffered = true)
+        service.connect()
+        assertEquals(1, links.opened.last().gattRefreshes, "the carried request still reaches the reopened link")
+
+        bluetoothRepository.setBluetoothEnabled(false)
+        bluetoothRepository.setBluetoothEnabled(true)
+
+        assertEquals(3, links.opened.size)
+        assertEquals(
+            0,
+            links.opened.last().gattRefreshes,
+            "the carry leaves no transfer for the reopened link's replacement",
+        )
+        assertNull(service.pendingGattCacheInvalidationAddress)
+    }
+
+    @Test
+    fun `a stop keeps the transfer of a request no link took yet`() = runTest(testDispatcher) {
+        links.retryEndsBackoff = false
+        val service = service()
+        service.requestGattCacheInvalidationOnNextConnect(BLE)
+
+        assertEquals(
+            CarriedGattCacheRefresh(BLE, reOffered = false),
+            service.disconnect(),
+            "a request no link took keeps its transfer for the link the reactivation opens",
+        )
+
+        service.requestGattCacheInvalidationOnNextConnect(BLE)
+        service.connect()
+        assertEquals(1, links.opened.single().gattRefreshes)
+
+        bluetoothRepository.setBluetoothEnabled(false)
+        bluetoothRepository.setBluetoothEnabled(true)
+
+        assertEquals(2, links.opened.size)
+        assertEquals(1, links.opened.last().gattRefreshes, "the unspent transfer reaches the replacement once")
+
+        bluetoothRepository.setBluetoothEnabled(false)
+        bluetoothRepository.setBluetoothEnabled(true)
+
+        assertEquals(3, links.opened.size)
+        assertEquals(0, links.opened.last().gattRefreshes, "one request never transfers twice")
+    }
+
+    @Test
+    fun `a stop discards a request that already reached its replacement`() = runTest(testDispatcher) {
+        links.retryEndsBackoff = false
+        val service = service()
+        service.connect()
+        val first = links.opened.single()
+        service.requestGattCacheInvalidationOnNextConnect(BLE)
+        assertEquals(1, first.gattRefreshes)
+
+        bluetoothRepository.setBluetoothEnabled(false)
+        bluetoothRepository.setBluetoothEnabled(true)
+
+        assertEquals(2, links.opened.size)
+        assertEquals(1, links.opened.last().gattRefreshes, "the replacement takes the request's one transfer")
+
+        assertNull(
+            service.disconnect(),
+            "a request that spent its transfer on the replacement is not carried by a later stop",
+        )
+
+        service.connect()
+        assertEquals(0, links.opened.last().gattRefreshes, "the reactivation opens with no refresh armed")
+        assertNull(service.pendingGattCacheInvalidationAddress)
+    }
+
+    @Test
     fun `a GATT refresh request queued across a stop is dropped`() = runTest(testDispatcher) {
         val service = service()
         service.connect()
@@ -1518,7 +1604,7 @@ class SharedRadioInterfaceServiceTest {
         assertEquals(1, link.gattRefreshes)
         val gate = CompletableDeferred<Unit>()
         link.disconnectGate = gate
-        var transferred: String? = null
+        var transferred: CarriedGattCacheRefresh? = null
         var stopReturned = false
 
         val stopping = launch {
@@ -1536,7 +1622,11 @@ class SharedRadioInterfaceServiceTest {
 
         stopping.join()
         assertTrue(stopReturned)
-        assertEquals(BLE, transferred, "the untouched request is handed back to the switch")
+        assertEquals(
+            CarriedGattCacheRefresh(BLE, reOffered = true),
+            transferred,
+            "the untouched request is handed back to the switch with its transfer spent on the carry",
+        )
         assertNull(service.pendingGattCacheInvalidationAddress, "the stop clears the request slot")
         assertTrue(link.closed)
     }
@@ -1550,7 +1640,7 @@ class SharedRadioInterfaceServiceTest {
         assertEquals(1, link.gattRefreshes)
         val gate = CompletableDeferred<Unit>()
         link.disconnectGate = gate
-        var transferred: String? = null
+        var transferred: CarriedGattCacheRefresh? = null
         var stopReturned = false
 
         val stopping = launch {
@@ -1584,7 +1674,7 @@ class SharedRadioInterfaceServiceTest {
             assertEquals(1, link.gattRefreshes)
             val gate = CompletableDeferred<Unit>()
             link.disconnectGate = gate
-            var transferred: String? = null
+            var transferred: CarriedGattCacheRefresh? = null
             var stopReturned = false
 
             val stopping = launch {
@@ -1729,7 +1819,7 @@ class SharedRadioInterfaceServiceTest {
             service.pendingGattCacheInvalidationAddress,
             "the refusal leaves the armed request standing",
         )
-        assertEquals(BLE, service.disconnect(), "the preserved request transfers to the switch")
+        assertEquals(BLE, service.disconnect()?.address, "the preserved request transfers to the switch")
         assertNull(service.pendingGattCacheInvalidationAddress)
     }
 
@@ -1748,7 +1838,7 @@ class SharedRadioInterfaceServiceTest {
             service.pendingGattCacheInvalidationAddress,
             "the failed persist leaves the armed request",
         )
-        assertEquals(BLE, service.disconnect(), "the preserved request transfers to the switch")
+        assertEquals(BLE, service.disconnect()?.address, "the preserved request transfers to the switch")
     }
 
     @Test
@@ -1760,7 +1850,7 @@ class SharedRadioInterfaceServiceTest {
         assertEquals(1, first.gattRefreshes)
         val gate = CompletableDeferred<Unit>()
         first.disconnectGate = gate
-        var transferred: String? = null
+        var transferred: CarriedGattCacheRefresh? = null
         var stopReturned = false
 
         val stopping = launch {
@@ -1793,7 +1883,7 @@ class SharedRadioInterfaceServiceTest {
         assertEquals(1, first.gattRefreshes)
         val gate = CompletableDeferred<Unit>()
         first.disconnectGate = gate
-        var transferred: String? = null
+        var transferred: CarriedGattCacheRefresh? = null
 
         val stopping = launch { transferred = service.disconnect() }
         try {
@@ -1805,7 +1895,7 @@ class SharedRadioInterfaceServiceTest {
         }
 
         stopping.join()
-        assertEquals(BLE, transferred, "a request the same-address reselect preserved transfers")
+        assertEquals(BLE, transferred?.address, "a request the same-address reselect preserved transfers")
         assertNull(service.pendingGattCacheInvalidationAddress, "the stop clears the request slot")
     }
 
