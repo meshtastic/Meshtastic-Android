@@ -214,9 +214,9 @@ internal sealed interface EncodeState {
             get() = encoding
     }
 
-    data class TooBig(val closest: Im4Encoding?, val last: Im4Encoding?) : EncodeState {
+    data class TooBig(val closest: Im4Encoding?) : EncodeState {
         override val preview: Im4Encoding?
-            get() = closest ?: last
+            get() = closest
     }
 }
 
@@ -247,6 +247,7 @@ internal data class ImageComposeUiState(
     val typing: Typing? = null,
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
+    val photoLoading: Boolean = false,
     val photoUnreadable: Boolean = false,
     val sending: Boolean = false,
     val sendFailed: Boolean = false,
@@ -256,6 +257,8 @@ internal data class ImageComposeUiState(
     val photoGroup: PhotoGroup = PhotoGroup.Look,
     val looks: LookPreviews = LookPreviews(),
     val canSaveDraft: Boolean = false,
+    /** The stored draft is still being read, and an edit made now would replace it. */
+    val restoring: Boolean = false,
     /** A draft was opened, so leaving has to write it back or delete it. */
     val hasDraft: Boolean = false,
     /** The draft is dealt with and the editor can go. */
@@ -269,6 +272,10 @@ internal data class ImageComposeUiState(
 
     val canSend: Boolean
         get() = encode is EncodeState.Fits && !sending && typing == null
+
+    /** Whether the canvas draws the sketch itself, since nothing encoded shows it yet. */
+    val showItems: Boolean
+        get() = encode is EncodeState.Working || (encode is EncodeState.TooBig && encode.closest == null)
 
     /** The offered encoding that is marked as picked. */
     val marked: Im4Encoding?

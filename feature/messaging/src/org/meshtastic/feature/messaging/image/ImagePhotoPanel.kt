@@ -17,19 +17,21 @@
 
 package org.meshtastic.feature.messaging.image
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -44,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -69,7 +72,9 @@ import org.meshtastic.core.resources.image_compose_remove_photo
 import org.meshtastic.core.resources.image_compose_replace_photo
 import org.meshtastic.core.resources.overflow_menu
 import org.meshtastic.core.ui.component.LabelTooltipIcon
+import org.meshtastic.core.ui.icon.AddPhotoAlternate
 import org.meshtastic.core.ui.icon.Check
+import org.meshtastic.core.ui.icon.Delete
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.More
 import org.meshtastic.core.ui.im4.Im4Image
@@ -115,7 +120,7 @@ internal fun PhotoPanel(
         } else {
             if (state.choices.isNotEmpty()) Alternatives(state.choices, state.marked, onAction)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                SegmentedChoice(
+                ConnectedChoice(
                     choices = GROUPS,
                     selected = state.photoGroup,
                     onSelect = { onAction(ImageAction.SelectPhotoGroup(it)) },
@@ -123,10 +128,12 @@ internal fun PhotoPanel(
                 )
                 PhotoMenu(onPickPhoto) { onAction(ImageAction.RemovePhoto) }
             }
-            when (state.photoGroup) {
-                PhotoGroup.Look -> LookChoice(state, onAction)
-                PhotoGroup.Crop -> CropGroup(state.sketch, photo, onAction, atScreenStart)
-                PhotoGroup.Adjust -> AdjustGroup(state.sketch.adjust, onAction, atScreenStart)
+            AnimatedContent(state.photoGroup, contentAlignment = Alignment.TopStart) { group ->
+                when (group) {
+                    PhotoGroup.Look -> LookChoice(state, onAction)
+                    PhotoGroup.Crop -> CropGroup(state.sketch, photo, onAction, atScreenStart)
+                    PhotoGroup.Adjust -> AdjustGroup(state.sketch.adjust, onAction, atScreenStart)
+                }
             }
         }
     }
@@ -135,7 +142,7 @@ internal fun PhotoPanel(
 /** Pictures of what else fits, each as it would arrive. Their numbers are only spoken. */
 @Composable
 private fun Alternatives(choices: List<Im4Encoding>, marked: Im4Encoding?, onAction: (ImageAction) -> Unit) {
-    Column {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // The four bands share the width rather than scroll, so the marked one is always in sight.
         Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.SpaceBetween) {
             choices.forEach { choice ->
@@ -172,17 +179,23 @@ private fun Thumbnail(
     modifier: Modifier = Modifier,
     name: String? = null,
 ) {
+    val shape = MaterialTheme.shapes.small
     val border =
         if (selected) {
-            Modifier.border(3.dp, MaterialTheme.colorScheme.primary)
+            Modifier.border(3.dp, MaterialTheme.colorScheme.primary, shape)
         } else {
-            Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
         }
     Column(
         modifier.selectable(selected, role = Role.RadioButton, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(border.background(MaterialTheme.colorScheme.surfaceContainerHigh).size(THUMBNAIL + 6.dp)) {
+        Box(
+            Modifier.clip(shape)
+                .then(border)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .size(THUMBNAIL + 6.dp),
+        ) {
             if (document != null) {
                 Im4Image(document, Modifier.align(Alignment.Center).size(THUMBNAIL).clearAndSetSemantics {})
             }
@@ -192,7 +205,8 @@ private fun Thumbnail(
                     contentDescription = null,
                     modifier =
                     Modifier.align(Alignment.TopEnd)
-                        .background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.extraSmall)
+                        .padding(6.dp)
+                        .background(MaterialTheme.colorScheme.primary, CircleShape)
                         .size(18.dp),
                     tint = MaterialTheme.colorScheme.onPrimary,
                 )
@@ -214,11 +228,11 @@ private fun Thumbnail(
 private fun LookChoice(state: ImageComposeUiState, onAction: (ImageAction) -> Unit) {
     val previews = state.looks.of(state.sketch)
     val group = stringResource(Res.string.image_compose_look)
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup().semantics {
-            contentDescription = group
-        },
+    // Wrapped rather than scrolled, so that every look is in sight.
+    FlowRow(
+        Modifier.fillMaxWidth().selectableGroup().semantics { contentDescription = group },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         LOOKS.forEach { (look, name) ->
             Thumbnail(
@@ -241,6 +255,7 @@ private fun PhotoMenu(onReplace: () -> Unit, onRemove: () -> Unit) {
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(Res.string.image_compose_replace_photo)) },
+                leadingIcon = { Icon(MeshtasticIcons.AddPhotoAlternate, contentDescription = null) },
                 onClick = {
                     open = false
                     onReplace()
@@ -248,6 +263,7 @@ private fun PhotoMenu(onReplace: () -> Unit, onRemove: () -> Unit) {
             )
             DropdownMenuItem(
                 text = { Text(stringResource(Res.string.image_compose_remove_photo)) },
+                leadingIcon = { Icon(MeshtasticIcons.Delete, contentDescription = null) },
                 onClick = {
                     open = false
                     onRemove()

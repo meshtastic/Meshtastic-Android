@@ -1057,6 +1057,7 @@ image_compose_color_yellow
 image_compose_contrast
 image_compose_crop
 image_compose_delete
+image_compose_deselect
 image_compose_discard
 image_compose_discard_body
 image_compose_duplicate
@@ -1084,6 +1085,7 @@ image_compose_move_right
 image_compose_move_up
 image_compose_next_element
 image_compose_open
+image_compose_photo_loading
 image_compose_photo_unreadable
 image_compose_picked_color
 image_compose_preview
@@ -1111,6 +1113,7 @@ image_compose_text_background
 image_compose_text_hint
 image_compose_title
 image_compose_too_big
+image_compose_too_big_photo
 image_compose_too_much
 image_compose_tool_arrow
 image_compose_tool_ellipse

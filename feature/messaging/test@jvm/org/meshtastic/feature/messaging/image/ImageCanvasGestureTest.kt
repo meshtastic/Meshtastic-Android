@@ -74,7 +74,7 @@ class ImageCanvasGestureTest {
         setContent {
             CompositionLocalProvider(LocalDensity provides Density(1f)) {
                 AppTheme {
-                    Box(stealing) { ImageCanvas(state, { actions += it }, onPickPhoto = {}, Modifier.size(320.dp)) }
+                    Box(stealing) { ImageCanvas(state, { actions += it }, Modifier.size(320.dp)) }
                 }
             }
         }

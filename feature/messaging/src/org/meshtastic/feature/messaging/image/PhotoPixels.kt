@@ -116,6 +116,16 @@ internal data class PhotoTransform(val zoom: Float = 1f, val centerX: Float = 0.
     }
 }
 
+/** How much of the canvas one press moves the photo. */
+private const val PAN_STEP = 0.1f
+
+/** The photo moved one step in the [direction], or null when its edge is already there. */
+internal fun ImageSnapshot.panned(direction: Offset): ImageAction.Transform? {
+    val photo = turnedPhoto() ?: return null
+    val to = transform.moved(photo, shape.aspect, direction.x * PAN_STEP, direction.y * PAN_STEP, zoomChange = 1f)
+    return ImageAction.Transform(to).takeIf { to != transform }
+}
+
 /**
  * Decodes an image file to at most [maxSide] pixels on its long side, or returns null when this platform can't read it.
  * The EXIF orientation is applied.

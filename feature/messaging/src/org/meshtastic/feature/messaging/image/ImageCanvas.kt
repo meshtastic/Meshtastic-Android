@@ -18,14 +18,13 @@
 package org.meshtastic.feature.messaging.image
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,18 +39,24 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
-import org.meshtastic.core.resources.image_compose_add_photo
 import org.meshtastic.core.resources.image_compose_empty
+import org.meshtastic.core.resources.image_compose_photo_loading
 import org.meshtastic.core.resources.image_compose_preview
 import org.meshtastic.core.ui.im4.Im4Image
 import org.meshtastic.core.ui.im4.argbImageBitmap
@@ -61,17 +66,13 @@ import org.meshtastic.core.ui.im4.argbImageBitmap
  * drawn over it, and the source photo while that is being moved. On the Photo tab the finger moves the photo.
  */
 @Composable
-internal fun ImageCanvas(
-    state: ImageComposeUiState,
-    onAction: (ImageAction) -> Unit,
-    onPickPhoto: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+internal fun ImageCanvas(state: ImageComposeUiState, onAction: (ImageAction) -> Unit, modifier: Modifier = Modifier) {
     var live by remember { mutableStateOf<SketchItem?>(null) }
     var moving by remember { mutableStateOf<PhotoTransform?>(null) }
     var dragging by remember { mutableStateOf(false) }
     val current by rememberUpdatedState(state)
     val action by rememberUpdatedState(onAction)
+    val haptics = LocalHapticFeedback.current
     val photo = remember(state.sketch.photo, state.sketch.quarterTurns) { state.sketch.turnedPhoto() }
     val measurer = rememberTextMeasurer()
     val sans = MaterialTheme.typography.bodyMedium.fontFamily
@@ -81,16 +82,9 @@ internal fun ImageCanvas(
     val description = (listOf(preview) + state.encode.preview?.document?.texts.orEmpty()).joinToString(" ")
     val selected = state.selectedItem()
     val typing = state.typing
-    val outline =
-        remember(state.sketch.items, shape, state.selected, state.encode, typing == null) {
-            state.selected
-                ?.takeIf { typing == null && it in state.sketch.items.indices }
-                ?.let { index ->
-                    val bounds = state.boundsOf(index)
-                    bounds to state.sketch.items[index].handles(bounds)
-                }
-        }
-    val actions = selectionActions(state, onAction)
+    val outline = remember(state.sketch.items, shape, state.selected, state.encode, typing == null) { state.outline() }
+    val actions = canvasActions(state, onAction)
+    val selection = selectionDescription(state)
     // The moved photo stays put until the state has caught up, which then shows the source itself.
     LaunchedEffect(state.sketch.transform) { moving = null }
     val gestures =
@@ -98,7 +92,13 @@ internal fun ImageCanvas(
             canvasGestures(
                 photo,
                 state = { current },
-                onAction = { action(it) },
+                onAction = {
+                    // An eraser takes a whole item away at a touch.
+                    if (it is ImageAction.Erase && current.itemAt(it.at) != null) {
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    }
+                    action(it)
+                },
                 onFraming = { moving = it },
                 onLive = { live = it },
                 onDragging = { dragging = it },
@@ -114,13 +114,12 @@ internal fun ImageCanvas(
             ?.takeIf { hidden == null }
             ?.let {
                 // The canvas below names itself for the whole stack.
-                Box(Modifier.fillMaxSize().semantics(mergeDescendants = true) {}) {
-                    Im4Image(it.document, Modifier.fillMaxSize())
-                }
+                Im4Image(it.document, Modifier.fillMaxSize().clearAndSetSemantics {})
             }
         Canvas(
             Modifier.fillMaxSize().canvasFocus(state, onAction).then(gestures).semantics {
                 contentDescription = description
+                if (selection != null) stateDescription = selection
                 customActions = actions
             },
         ) {
@@ -134,7 +133,38 @@ internal fun ImageCanvas(
             outline?.let { (bounds, handles) -> drawSelection(bounds, handles, scale) }
         }
         typing?.let { CaptionField(it, state.sketch.frame, sans, onAction, Modifier.matchParentSize()) }
-        if (state.sketch.isEmpty && live == null && typing == null) EmptyCanvas(onPickPhoto)
+        val idle = live == null && typing == null && !state.restoring && !state.photoLoading
+        if (state.sketch.isEmpty && idle && state.tab == ImageTab.Draw) DrawHint()
+        if (state.photoLoading) LoadingPhoto()
+    }
+}
+
+/** The bounds and handles of the selection, while no caption is being typed. */
+private fun ImageComposeUiState.outline() = selected
+    ?.takeIf { typing == null && it in sketch.items.indices }
+    ?.let { index ->
+        val bounds = boundsOf(index)
+        bounds to sketch.items[index].handles(bounds)
+    }
+
+/** The image with the caption being typed, for where there is no room to type on the image itself. */
+@Composable
+internal fun CaptionPreview(state: ImageComposeUiState, modifier: Modifier = Modifier) {
+    val photo = remember(state.sketch.photo, state.sketch.quarterTurns) { state.sketch.turnedPhoto() }
+    val bitmap = remember(photo) { photo?.let { argbImageBitmap(it.argb, it.width, it.height) } }
+    val measurer = rememberTextMeasurer()
+    val sans = MaterialTheme.typography.bodyMedium.fontFamily
+    val shape = state.sketch.shape
+    Canvas(modifier.aspectRatio(shape.aspect, matchHeightConstraintsFirst = true).clearAndSetSemantics {}) {
+        val scale = size.width / shape.width
+        clipRect {
+            drawRect(Color.White)
+            if (photo != null && bitmap != null) drawCrop(bitmap, state.sketch.transform.crop(photo, shape.aspect))
+            state.sketch.items.forEachIndexed { index, item ->
+                if (index != state.typing?.index) drawItem(item, scale, measurer, sans)
+            }
+            state.typing?.let { drawItem(it.draft, scale, measurer, sans) }
+        }
     }
 }
 
@@ -150,13 +180,16 @@ private fun DrawScope.drawSource(
     draw: (SketchItem) -> Unit,
 ) {
     val hidden = state.typing?.index
-    val transform = moving ?: state.sketch.transform.takeIf { state.showSource || hidden != null }
+    val unseen = state.showItems && state.encode.preview == null
+    val transform = moving ?: state.sketch.transform.takeIf { state.showSource || hidden != null || unseen }
     val source = transform != null && photo != null && bitmap != null
     if (source) drawCrop(bitmap, transform.crop(photo, state.sketch.shape.aspect))
+    // Without a photo the items are all there is, so they replace the last encoded image instead of covering it.
+    val replaced = state.showItems && (photo == null || state.encode.preview == null)
     // With nothing encoded yet, the placeholder behind a new caption would hide black text.
     val blank = state.typing != null && state.encode.preview == null
-    if (!source && (hidden != null || blank)) drawRect(Color.White)
-    if (source || hidden != null) {
+    if (!source && (hidden != null || blank || replaced)) drawRect(Color.White)
+    if (source || hidden != null || state.showItems) {
         state.sketch.items.forEachIndexed { index, item -> if (index != hidden) draw(item) }
     }
 }
@@ -197,19 +230,26 @@ private suspend fun PointerInputScope.canvasGestures(
     }
 }
 
+/** Only words, so that a stroke can start anywhere. */
 @Composable
-private fun EmptyCanvas(onPickPhoto: () -> Unit) {
-    Column(
+private fun DrawHint() {
+    Text(
+        text = stringResource(Res.string.image_compose_empty),
         modifier = Modifier.padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = stringResource(Res.string.image_compose_empty),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        OutlinedButton(onClick = onPickPhoto) { Text(stringResource(Res.string.image_compose_add_photo)) }
-    }
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+    )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun LoadingPhoto() {
+    val opening = stringResource(Res.string.image_compose_photo_loading)
+    ContainedLoadingIndicator(
+        Modifier.semantics {
+            contentDescription = opening
+            liveRegion = LiveRegionMode.Polite
+        },
+    )
 }

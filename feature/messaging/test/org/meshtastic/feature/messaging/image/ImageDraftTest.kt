@@ -114,6 +114,7 @@ class ImageDraftTest : ImageComposeViewModelFixture() {
         advanceUntilIdle()
 
         assertTrue(viewModel.state.value.sketch.isEmpty)
+        assertFalse(viewModel.state.value.restoring)
         assertTrue(drafts.files.isEmpty())
     }
 

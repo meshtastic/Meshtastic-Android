@@ -17,6 +17,7 @@
 
 package org.meshtastic.feature.messaging.image
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -24,6 +25,7 @@ import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -31,15 +33,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.LayoutDirection
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.image_compose_add_text
 import org.meshtastic.core.resources.image_compose_delete
+import org.meshtastic.core.resources.image_compose_deselect
 import org.meshtastic.core.resources.image_compose_duplicate
 import org.meshtastic.core.resources.image_compose_edit_text
 import org.meshtastic.core.resources.image_compose_element
@@ -52,6 +58,12 @@ import org.meshtastic.core.resources.image_compose_move_up
 import org.meshtastic.core.resources.image_compose_next_element
 import org.meshtastic.core.resources.image_compose_previous_element
 import org.meshtastic.core.resources.image_compose_smaller
+import org.meshtastic.core.resources.image_compose_tool_arrow
+import org.meshtastic.core.resources.image_compose_tool_ellipse
+import org.meshtastic.core.resources.image_compose_tool_line
+import org.meshtastic.core.resources.image_compose_tool_pen
+import org.meshtastic.core.resources.image_compose_tool_rectangle
+import org.meshtastic.core.resources.image_compose_tool_text
 import org.meshtastic.core.ui.component.LabelTooltipIcon
 import org.meshtastic.core.ui.icon.Add
 import org.meshtastic.core.ui.icon.Copy
@@ -76,15 +88,20 @@ private const val SMALLER = 1 / LARGER
 /** One thing to do to the selected item without dragging it. */
 private class Adjustment(val name: StringResource, val action: ImageAction)
 
-private val MOVES =
+private val NUDGES =
     listOf(
         Adjustment(Res.string.image_compose_move_left, ImageAction.Nudge(Offset(-NUDGE, 0f))),
         Adjustment(Res.string.image_compose_move_right, ImageAction.Nudge(Offset(NUDGE, 0f))),
         Adjustment(Res.string.image_compose_move_up, ImageAction.Nudge(Offset(0f, -NUDGE))),
         Adjustment(Res.string.image_compose_move_down, ImageAction.Nudge(Offset(0f, NUDGE))),
-        Adjustment(Res.string.image_compose_smaller, ImageAction.Resize(SMALLER)),
-        Adjustment(Res.string.image_compose_larger, ImageAction.Resize(LARGER)),
     )
+
+private val MOVES =
+    NUDGES +
+        listOf(
+            Adjustment(Res.string.image_compose_smaller, ImageAction.Resize(SMALLER)),
+            Adjustment(Res.string.image_compose_larger, ImageAction.Resize(LARGER)),
+        )
 
 /** What can be done with the selection, so that nothing needs a drag, and the steps through the elements. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -94,8 +111,8 @@ internal fun SelectionRow(state: ImageComposeUiState, onAction: (ImageAction) ->
     val selected = state.selected
     var adjusting by rememberSaveable { mutableStateOf(false) }
     Column(modifier) {
-        // The element's number is only spoken, so that the buttons fit one row of a narrow phone.
-        val element = selected?.let { stringResource(Res.string.image_compose_element, it + 1, count) }
+        // Which element it is is only spoken, so that the buttons fit one row of a narrow phone.
+        val element = selectionDescription(state)
         FlowRow(
             Modifier.semantics {
                 if (element != null) {
@@ -137,12 +154,54 @@ internal fun SelectionRow(state: ImageComposeUiState, onAction: (ImageAction) ->
                 }
             }
         }
-        if (selected != null && adjusting) {
-            FlowRow {
-                MOVES.forEach { ItemButton(it.icon(), it.name) { onAction(it.action) } }
+        AnimatedVisibility(selected != null && adjusting) {
+            LeftToRight {
+                FlowRow { MOVES.forEach { ItemButton(it.icon(), it.name) { onAction(it.action) } } }
             }
         }
     }
+}
+
+/** Buttons that move a photo that is larger than the image a step each, off where its edge is already in view. */
+@Composable
+internal fun PanRow(sketch: ImageSnapshot, onAction: (ImageAction) -> Unit) {
+    if (NUDGES.none { sketch.panned((it.action as ImageAction.Nudge).by / NUDGE) != null }) return
+    LeftToRight {
+        FlowRow {
+            NUDGES.forEach { nudge ->
+                val pan = sketch.panned((nudge.action as ImageAction.Nudge).by / NUDGE)
+                ItemButton(nudge.icon(), nudge.name, enabled = pan != null) { pan?.let(onAction) }
+            }
+        }
+    }
+}
+
+/** Arrows point the way they move things, so they neither mirror nor swap places. */
+@Composable
+private fun LeftToRight(content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr, content = content)
+
+/** The selected element in words: what it is, what tells it from the others, and its number. */
+@Composable
+internal fun selectionDescription(state: ImageComposeUiState): String? {
+    val index = state.selected
+    val item = state.selectedItem()
+    if (index == null || item == null) return null
+    val kind =
+        when (item) {
+            is SketchItem.Stroke -> Res.string.image_compose_tool_pen
+
+            is SketchItem.Line ->
+                if (item.arrow) Res.string.image_compose_tool_arrow else Res.string.image_compose_tool_line
+
+            is SketchItem.Box ->
+                if (item.ellipse) Res.string.image_compose_tool_ellipse else Res.string.image_compose_tool_rectangle
+
+            is SketchItem.Label -> Res.string.image_compose_tool_text
+        }
+    val detail = if (item is SketchItem.Label) item.text else swatchName(item.argb)?.let { stringResource(it) }
+    val number = stringResource(Res.string.image_compose_element, index + 1, state.sketch.items.size)
+    return listOfNotNull(stringResource(kind), detail, number).joinToString()
 }
 
 @Composable
@@ -165,26 +224,47 @@ private fun ItemButton(icon: ImageVector, name: StringResource, enabled: Boolean
     IconButton(onClick = onClick, enabled = enabled) { LabelTooltipIcon(icon, stringResource(name)) }
 }
 
-/** The same, offered on the canvas to assistive technology. */
+/** The same, offered on the canvas to assistive technology, along with what starts or changes a selection. */
 @Composable
-internal fun selectionActions(
+internal fun canvasActions(
     state: ImageComposeUiState,
     onAction: (ImageAction) -> Unit,
 ): List<CustomAccessibilityAction> {
-    val index = state.selected.takeIf { state.typing == null } ?: return emptyList()
-    val common =
-        listOf(
-            Adjustment(Res.string.image_compose_delete, ImageAction.Delete(index)),
-            Adjustment(Res.string.image_compose_duplicate, ImageAction.Duplicate),
-        )
-    val text =
-        listOf(Adjustment(Res.string.image_compose_edit_text, ImageAction.EditText(index))).filter {
-            state.selectedItem() is SketchItem.Label
+    val offered =
+        when {
+            state.typing != null -> emptyList()
+
+            state.tab == ImageTab.Photo ->
+                NUDGES.mapNotNull { nudge ->
+                    state.sketch.panned((nudge.action as ImageAction.Nudge).by / NUDGE)?.let {
+                        Adjustment(nudge.name, it)
+                    }
+                }
+
+            else -> selectionActions(state) + STEPS.filter { state.sketch.items.isNotEmpty() } + ADD_TEXT
         }
-    return (common + text + MOVES).map { adjustment ->
+    return offered.map { adjustment ->
         CustomAccessibilityAction(stringResource(adjustment.name)) {
             onAction(adjustment.action)
             true
         }
     }
+}
+
+private val STEPS =
+    listOf(
+        Adjustment(Res.string.image_compose_next_element, ImageAction.StepSelection(1)),
+        Adjustment(Res.string.image_compose_previous_element, ImageAction.StepSelection(-1)),
+    )
+
+private val ADD_TEXT = Adjustment(Res.string.image_compose_add_text, AddText)
+
+private fun selectionActions(state: ImageComposeUiState): List<Adjustment> {
+    val index = state.selected ?: return emptyList()
+    val text = Adjustment(Res.string.image_compose_edit_text, ImageAction.EditText(index))
+    return listOf(
+        Adjustment(Res.string.image_compose_delete, ImageAction.Delete(index)),
+        Adjustment(Res.string.image_compose_duplicate, ImageAction.Duplicate),
+        Adjustment(Res.string.image_compose_deselect, ImageAction.Deselect),
+    ) + listOf(text).filter { state.selectedItem() is SketchItem.Label } + MOVES
 }

@@ -19,17 +19,14 @@ package org.meshtastic.feature.messaging.image
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -37,11 +34,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconToggleButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +56,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.done
+import org.meshtastic.core.resources.image_compose_add_photo
 import org.meshtastic.core.resources.image_compose_add_text
 import org.meshtastic.core.resources.image_compose_color
 import org.meshtastic.core.resources.image_compose_color_black
@@ -85,7 +85,8 @@ import org.meshtastic.core.ui.icon.Eyedropper
 import org.meshtastic.core.ui.icon.FillColor
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 
-private const val HALF_LUMINANCE = 0.5f
+// Where black and white stand out equally from a color, by WCAG contrast.
+private const val EVEN_LUMINANCE = 0.179f
 
 private class Swatch(val argb: Long, val name: StringResource)
 
@@ -106,6 +107,8 @@ private val SWATCHES =
         Swatch(0xFF22CCDD, Res.string.image_compose_color_cyan),
     )
 
+internal fun swatchName(argb: Int): StringResource? = SWATCHES.firstOrNull { it.argb.toInt() == argb }?.name
+
 private val LINE_WIDTHS =
     mapOf(
         WIDTH_THIN to Res.string.image_compose_width_thin,
@@ -118,7 +121,7 @@ private val LINE_WIDTHS =
 internal fun DrawPanel(
     state: ImageComposeUiState,
     onAction: (ImageAction) -> Unit,
-    onAddText: () -> Unit,
+    onPickPhoto: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -127,11 +130,15 @@ internal fun DrawPanel(
             Button(onClick = { onAction(ImageAction.FinishTyping) }) { Text(stringResource(Res.string.done)) }
         } else if (state.selected != null || state.tool == ImageTool.Select) {
             SelectionRow(state, onAction)
+        } else if (state.tool == ImageTool.Text) {
+            FilledTonalButton(onClick = { onAction(AddText) }) {
+                Text(stringResource(Res.string.image_compose_add_text))
+            }
         }
-        SwatchRow(state, onAction)
+        Swatches(state, onAction)
         StyleControls(state, onAction)
-        if (state.typing == null && state.tool == ImageTool.Text && state.selected == null) {
-            Button(onClick = onAddText) { Text(stringResource(Res.string.image_compose_add_text)) }
+        if (state.sketch.isEmpty && state.typing == null) {
+            OutlinedButton(onClick = onPickPhoto) { Text(stringResource(Res.string.image_compose_add_photo)) }
         }
     }
 }
@@ -150,13 +157,12 @@ private fun StyleControls(state: ImageComposeUiState, onAction: (ImageAction) ->
 }
 
 @Composable
-private fun SwatchRow(state: ImageComposeUiState, onAction: (ImageAction) -> Unit) {
+private fun Swatches(state: ImageComposeUiState, onAction: (ImageAction) -> Unit) {
     val group = stringResource(Res.string.image_compose_color)
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup().semantics {
-            contentDescription = group
-        },
-        verticalAlignment = Alignment.CenterVertically,
+    // Wrapped rather than scrolled, so that every color is in sight.
+    FlowRow(
+        Modifier.fillMaxWidth().selectableGroup().semantics { contentDescription = group },
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         if (state.sketch.photo != null) {
             Eyedropper(state.eyedropping) { onAction(ImageAction.ToggleEyedropper) }
@@ -192,9 +198,12 @@ private fun Swatch(argb: Int, name: String, selected: Boolean, onClick: () -> Un
     val color = Color(argb)
     Box(
         modifier =
-        Modifier.size(48.dp).selectable(selected = selected, role = Role.RadioButton, onClick = onClick).semantics {
-            contentDescription = name
-        },
+        Modifier.size(48.dp)
+            .clip(CircleShape)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .semantics {
+                contentDescription = name
+            },
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -207,7 +216,7 @@ private fun Swatch(argb: Int, name: String, selected: Boolean, onClick: () -> Un
             Icon(
                 imageVector = MeshtasticIcons.Check,
                 contentDescription = null,
-                tint = if (color.luminance() > HALF_LUMINANCE) Color.Black else Color.White,
+                tint = if (color.luminance() > EVEN_LUMINANCE) Color.Black else Color.White,
             )
         }
     }
@@ -222,7 +231,7 @@ private fun StrokeRow(state: ImageComposeUiState, fills: Boolean, onAction: (Ima
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        SegmentedChoice(
+        ConnectedChoice(
             choices = LINE_WIDTHS,
             selected = state.shownWidth,
             onSelect = { onAction(ImageAction.SelectWidth(it)) },
@@ -245,23 +254,22 @@ private fun CaptionRows(state: ImageComposeUiState, onAction: (ImageAction) -> U
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            SegmentedChoice(TEXT_SIZES, state.shownTextSize, { onAction(ImageAction.SelectTextSize(it)) })
+            ConnectedChoice(TEXT_SIZES, state.shownTextSize, { onAction(ImageAction.SelectTextSize(it)) })
             Toggle(state.shownTextBackground, Res.string.image_compose_text_background, MeshtasticIcons.FillColor) {
                 onAction(ImageAction.ToggleTextBackground)
             }
         }
-        SegmentedChoice(
+        ConnectedChoice(
             choices = ALIGNMENTS,
             selected = state.shownTextAlign,
             onSelect = { onAction(ImageAction.SelectTextAlign(it)) },
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
         )
     }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Toggle(checked: Boolean, name: StringResource, icon: ImageVector, onClick: () -> Unit) {
-    ToggleButton(checked = checked, onCheckedChange = { onClick() }) {
+    FilledTonalToggleButton(checked = checked, onCheckedChange = { onClick() }) {
         Icon(icon, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
         Text(stringResource(name))

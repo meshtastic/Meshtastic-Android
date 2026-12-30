@@ -22,7 +22,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -42,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -66,8 +67,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
@@ -146,7 +147,8 @@ internal fun CaptionField(
         val caption = rememberCaptionText(typing, frame, sans, onAction)
         val laid = caption.laid
         val hint = stringResource(Res.string.image_compose_text_hint)
-        BoxWithConstraints(modifier) {
+        // The image's coordinates run from the left in every language.
+        BoxWithConstraints(modifier, contentAlignment = AbsoluteAlignment.TopLeft) {
             val scale = constraints.maxWidth / frame.width
             val density = LocalDensity.current
             val color = Color(laid.argb)
@@ -160,7 +162,7 @@ internal fun CaptionField(
                     )
                 }
             val place =
-                Modifier.offset { IntOffset((laid.at.x * scale).roundToInt(), (laid.at.y * scale).roundToInt()) }
+                Modifier.absoluteOffset { (laid.at * scale).round() }
                     .width(with(density) { (laid.boxWidth * scale).toDp() })
             val box = if (laid.boxArgb != 0) Modifier.background(Color(laid.boxArgb)) else Modifier
             BasicTextField(
@@ -172,9 +174,14 @@ internal fun CaptionField(
                 onKeyboardAction = { onAction(ImageAction.FinishTyping) },
                 inputTransformation = CaptionInput,
                 modifier =
-                place.then(box).border(1.dp, MaterialTheme.colorScheme.primary).captionKeys(onAction).semantics {
-                    contentDescription = hint
-                },
+                place
+                    .then(box)
+                    .border(1.dp, Color.Black)
+                    .border(2.dp, Color.White)
+                    .captionKeys(onAction)
+                    .semantics {
+                        contentDescription = hint
+                    },
             )
         }
     }

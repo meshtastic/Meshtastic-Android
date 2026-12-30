@@ -87,6 +87,14 @@ class ImageComposeScreenshotTests {
     }
 
     @Test
+    fun screenshotImageComposeLargeText() = capture(
+        "ImageComposeScreenshotTests/ScreenshotImageComposeLargeText",
+        listOf(Variant("Light", widthDp = 360, heightDp = 800, fontScale = 2f)),
+    ) {
+        ImageComposeDrawingSample()
+    }
+
+    @Test
     fun screenshotImageComposeLandscape() = capture(
         "ImageComposeScreenshotTests/ScreenshotImageComposeLandscape",
         // A Pixel 6a on its side, less the app's navigation rail.

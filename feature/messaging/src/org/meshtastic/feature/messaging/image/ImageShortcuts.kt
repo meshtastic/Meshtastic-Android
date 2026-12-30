@@ -40,6 +40,7 @@ internal fun ImageComposeUiState.shortcut(
 ): ImageAction? = when {
     typing != null -> null
     command -> historyShortcut(key, shift)
+    onCanvas && tab == ImageTab.Photo -> arrowShortcut(key)?.let { sketch.panned(it.by / NUDGE) }
     onCanvas -> selected?.let { arrowShortcut(key) }
     else -> selected?.let { selectionShortcut(key, it) }
 }
@@ -60,7 +61,7 @@ private fun selectionShortcut(key: Key, selected: Int): ImageAction? = when (key
     else -> null
 }
 
-private fun arrowShortcut(key: Key): ImageAction? = when (key) {
+private fun arrowShortcut(key: Key): ImageAction.Nudge? = when (key) {
     Key.DirectionLeft -> ImageAction.Nudge(Offset(-NUDGE, 0f))
     Key.DirectionRight -> ImageAction.Nudge(Offset(NUDGE, 0f))
     Key.DirectionUp -> ImageAction.Nudge(Offset(0f, -NUDGE))

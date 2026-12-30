@@ -103,20 +103,28 @@ class ImageComposeViewModel(
 ) : ViewModel() {
     private val mutableState =
         MutableStateFlow(
-            ImageComposeUiState(maxBytes = imageByteBudget(contactKey, replyId != null)),
+            ImageComposeUiState(
+                maxBytes = imageByteBudget(contactKey, replyId != null),
+                restoring = draftStore.keeps,
+            ),
         )
     internal val state: StateFlow<ImageComposeUiState> = mutableState.asStateFlow()
 
     private val history = ImageHistory()
     private var encodeJob: Job? = null
+    private var pickJob: Job? = null
     private val drafts = ImageDraftKeeper(draftStore, radioPrefs, contactKey, dispatcher)
     private val restoring: Job = viewModelScope.launch {
-        val canSave = drafts.canKeep()
-        mutableState.update { it.copy(canSaveDraft = canSave) }
-        val sketch = drafts.load() ?: return@launch
-        mutableState.update { it.copy(hasDraft = true) }
-        // Anything drawn while it was being read wins.
-        if (state.value.sketch.isEmpty && state.value.typing == null) show(sketch)
+        try {
+            val canSave = drafts.canKeep()
+            mutableState.update { it.copy(canSaveDraft = canSave) }
+            val sketch = drafts.load() ?: return@launch
+            mutableState.update { it.copy(hasDraft = true) }
+            // Anything drawn while it was being read wins.
+            if (state.value.sketch.isEmpty && state.value.typing == null) show(sketch)
+        } finally {
+            mutableState.update { it.copy(restoring = false) }
+        }
     }
 
     init {
@@ -124,8 +132,12 @@ class ImageComposeViewModel(
     }
 
     internal fun onAction(action: ImageAction) {
-        // While a caption is open, undo takes back the typing, leaving nothing to redo.
-        if (state.value.typing != null && action == ImageAction.Undo) return onAction(ImageAction.CancelTyping)
+        if (state.value.typing != null && action == ImageAction.Undo) {
+            // Takes back the typing and nothing before it. Redo brings the caption back.
+            val before = state.value.sketch
+            onAction(ImageAction.FinishTyping)
+            if (state.value.sketch == before) return
+        }
         if (state.value.typing != null && action !is ImageAction.WhileTyping) onAction(ImageAction.FinishTyping)
         val inGesture = action is ImageAction.Held || action == ImageAction.GestureCancel
         if (!inGesture && history.endDrag(state.value.sketch)) {
@@ -183,9 +195,14 @@ class ImageComposeViewModel(
     }
 
     internal fun pickPhoto(uri: CommonUri) {
-        viewModelScope.launch {
+        pickJob?.cancel()
+        mutableState.update { it.copy(photoLoading = true) }
+        pickJob = viewModelScope.launch {
             val photo = withContext(dispatcher) { fileService.readPhoto(uri) }
-            if (photo == null) mutableState.update { it.copy(photoUnreadable = true) } else setPhoto(photo)
+            // The draft would lose to a photo that is there first.
+            restoring.join()
+            mutableState.update { it.copy(photoLoading = false, photoUnreadable = photo == null) }
+            photo?.let(::setPhoto)
         }
     }
 
@@ -360,7 +377,7 @@ private fun ImageComposeUiState.published(session: Im4EncodeSession): ImageCompo
 
         is Im4EncodeResult.TooBig ->
             copy(
-                encode = EncodeState.TooBig(result.closest, last = encode.preview),
+                encode = EncodeState.TooBig(result.closest),
                 offered = emptyList(),
                 choices = emptyList(),
                 showSource = false,

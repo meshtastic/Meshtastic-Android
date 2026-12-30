@@ -108,6 +108,7 @@ import org.meshtastic.core.resources.transparent_mode_send_blocked
 import org.meshtastic.core.resources.type_a_message
 import org.meshtastic.core.resources.unknown_channel
 import org.meshtastic.core.ui.component.InlineStyle
+import org.meshtastic.core.ui.component.LabelTooltipIcon
 import org.meshtastic.core.ui.component.ShareContactDialog
 import org.meshtastic.core.ui.icon.AddPhotoAlternate
 import org.meshtastic.core.ui.icon.History
@@ -975,10 +976,7 @@ internal fun MessageInput(
                     modifier = Modifier.padding(top = SEND_BUTTON_TOP_PADDING, start = 8.dp),
                     enabled = isEnabled,
                 ) {
-                    Icon(
-                        imageVector = MeshtasticIcons.AddPhotoAlternate,
-                        contentDescription = stringResource(Res.string.image_compose_open),
-                    )
+                    LabelTooltipIcon(MeshtasticIcons.AddPhotoAlternate, stringResource(Res.string.image_compose_open))
                 }
             }
             OutlinedTextField(

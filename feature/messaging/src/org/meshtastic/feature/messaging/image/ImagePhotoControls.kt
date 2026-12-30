@@ -17,7 +17,6 @@
 
 package org.meshtastic.feature.messaging.image
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,13 +24,15 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemGestures
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -60,6 +61,7 @@ import org.meshtastic.core.ui.component.LabelTooltipIcon
 import org.meshtastic.core.ui.component.rememberHoistedSliderState
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Rotate
+import org.meshtastic.core.ui.theme.primaryText
 
 /** How far outside its thumb a finger lands when taking hold of it. */
 private val THUMB_REACH = 12.dp
@@ -85,19 +87,21 @@ internal fun CropGroup(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ShapeChoice(sketch.shape, onAction)
         ZoomAndRotate(sketch, photo, onAction, atScreenStart)
-        TextButton(onClick = { onAction(ImageAction.ResetCrop) }) { Text(stringResource(Res.string.reset)) }
+        PanRow(sketch, onAction)
+        ResetButton(changed = sketch.quarterTurns != 0 || sketch.transform != PhotoTransform()) {
+            onAction(ImageAction.ResetCrop)
+        }
     }
 }
 
 @Composable
 internal fun ShapeChoice(selected: ImageShape, onAction: (ImageAction) -> Unit) {
     val name = stringResource(Res.string.image_compose_shape)
-    SegmentedChoice(
+    ConnectedChoice(
         choices = SHAPES,
         selected = selected,
         onSelect = { onAction(ImageAction.SetShape(it)) },
-        modifier =
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).semantics { contentDescription = name },
+        modifier = Modifier.semantics { contentDescription = name },
     )
 }
 
@@ -157,11 +161,18 @@ internal fun AdjustGroup(adjust: PhotoAdjust, onAction: (ImageAction) -> Unit, a
             onDone = done,
             modifier = Modifier.clearOfBackGesture(atScreenStart),
         )
-        TextButton(onClick = { onAction(ImageAction.ResetAdjust) }) { Text(stringResource(Res.string.reset)) }
+        ResetButton(changed = adjust != PhotoAdjust()) { onAction(ImageAction.ResetAdjust) }
     }
 }
 
+@Composable
+private fun ResetButton(changed: Boolean, onClick: () -> Unit) {
+    val colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primaryText)
+    TextButton(onClick = onClick, enabled = changed, colors = colors) { Text(stringResource(Res.string.reset)) }
+}
+
 /** [onSlide] follows the thumb and [onDone] marks where it is let go. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun LabeledSlider(
     label: String,
@@ -180,6 +191,8 @@ private fun LabeledSlider(
             onValueChange = { slide(it) },
             modifier = Modifier.semantics { contentDescription = label },
             onValueChangeFinished = { done() },
+            // A range around zero fills from its middle.
+            track = { if (range.start < 0f) SliderDefaults.CenteredTrack(it) else SliderDefaults.Track(it) },
         )
     }
 }

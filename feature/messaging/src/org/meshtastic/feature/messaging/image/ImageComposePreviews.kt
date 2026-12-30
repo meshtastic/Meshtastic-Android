@@ -72,7 +72,7 @@ internal fun encoded(sketch: ImageSnapshot): ImageComposeUiState {
                 choices = (listOf(result.encoding) + result.alternatives).inRow(),
             )
 
-        is Im4EncodeResult.TooBig -> state.copy(encode = EncodeState.TooBig(result.closest, last = null))
+        is Im4EncodeResult.TooBig -> state.copy(encode = EncodeState.TooBig(result.closest))
 
         is Im4EncodeResult.Pending -> state
     }

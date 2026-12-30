@@ -62,7 +62,7 @@ class ImageStylusTest {
             ImageComposeScene(320, 320, Density(1f)) {
                 AppTheme {
                     Box(stealing.fillMaxSize()) {
-                        ImageCanvas(state, { actions += it }, onPickPhoto = {}, Modifier.fillMaxSize())
+                        ImageCanvas(state, { actions += it }, Modifier.fillMaxSize())
                     }
                 }
             }

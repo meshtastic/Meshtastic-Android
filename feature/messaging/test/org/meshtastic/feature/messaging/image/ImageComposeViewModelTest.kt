@@ -391,7 +391,35 @@ class ImageComposeViewModelTest : ImageComposeViewModelFixture() {
 
         assertNull(viewModel.state.value.typing)
         assertEquals(listOf<SketchItem>(dot(10f)), viewModel.state.value.sketch.items)
-        assertFalse(viewModel.state.value.canRedo)
+
+        viewModel.onAction(ImageAction.Redo)
+        assertEquals("hi", (viewModel.state.value.sketch.items.last() as SketchItem.Label).text)
+    }
+
+    @Test
+    fun undoOfAnEmptyCaptionLeavesTheDrawing() = run {
+        val viewModel = viewModel(encoder = drawingOnly())
+        viewModel.add(dot(10f))
+        viewModel.onAction(ImageAction.StartTyping(Offset(16f, 16f)))
+
+        viewModel.onAction(ImageAction.Undo)
+
+        assertNull(viewModel.state.value.typing)
+        assertEquals(listOf<SketchItem>(dot(10f)), viewModel.state.value.sketch.items)
+    }
+
+    @Test
+    fun aPhotoIsPannedByStepsUntilItsEdge() {
+        val photo = ArgbPhoto(4, 4, IntArray(16) { BLACK })
+        val whole = ImageSnapshot(photo = photo)
+        assertNull(whole.panned(Offset(1f, 0f)))
+
+        val zoomed = whole.copy(transform = PhotoTransform(zoom = 2f))
+        val moved = assertNotNull(zoomed.panned(Offset(1f, 0f))).transform
+        // Moving the photo right brings what is left of it into view.
+        assertEquals(0.45f, moved.centerX, 0.001f)
+        assertEquals(0.5f, moved.centerY, 0.001f)
+        assertNull(whole.copy(transform = PhotoTransform(2f, 0.25f, 0.5f)).panned(Offset(1f, 0f)))
     }
 
     @Test
