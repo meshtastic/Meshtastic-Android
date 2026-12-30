@@ -8,7 +8,7 @@ See [GitHub Releases](https://github.com/meshtastic/Meshtastic-Android/releases)
 <!-- UNRELEASED_START -->
 ## [Unreleased]
 
-### Internal (v2.8.7-internal.2)
+### Internal (v2.8.7-internal.3)
 Changes since [`v2.8.6`](https://github.com/meshtastic/Meshtastic-Android/releases/tag/v2.8.6):
 
 #### 🏗️ Features
@@ -28,8 +28,10 @@ Changes since [`v2.8.6`](https://github.com/meshtastic/Meshtastic-Android/releas
 * feat(settings): clear every radio's packet log and name its choices plainly by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8906
 * feat(database): record the connection each log entry came in on by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8913
 * feat(settings): show how each logged packet reached the app by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8914
+* feat(connections): show the node count while a radio connects by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8921
 #### 🖥️ Desktop
 * fix(desktop): load Skiko and SQLite from the Windows install and log failed starts by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8864
+* fix(desktop): recommend libnotify in the .deb by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8926
 #### 🛠️ Fixes
 * fix(play): upload the store listing during a staged rollout by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8847
 * fix(widget): remove Glance's second crash-on-launch activity by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8846
@@ -67,12 +69,18 @@ Changes since [`v2.8.6`](https://github.com/meshtastic/Meshtastic-Android/releas
 * fix(node): resume the live screen after a reconnect by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8918
 * fix(settings): name the target node in the reset dialogs by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8919
 * fix(node): correct traceroute colors and battery readings by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8920
+* fix(mqtt): stop the proxy at a server that is not MQTT by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8940
+* fix(node): round trip desc in the info dialog by @MmAaXx500 in https://github.com/meshtastic/Meshtastic-Android/pull/8938
+* fix(service): resume Bluetooth connections when the adapter becomes available by @jeremiah-k in https://github.com/meshtastic/Meshtastic-Android/pull/8804
 #### 📝 Other Changes
 * refactor(connections): read the connected card's strings in place by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8878
 * fix(ui): darken yellow and orange status text in light mode by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8891
 * fix(desktop): make the .deb installable on Debian 12 again by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8922
 * docs(release): add the last 2.8.7 highlights by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8923
 * fix(desktop): drop Debian 12 support from the .deb by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8924
+
+## New Contributors
+* @MmAaXx500 made their first contribution in https://github.com/meshtastic/Meshtastic-Android/pull/8938
 <!-- UNRELEASED_END -->
 
 <!-- RELEASED_START -->
