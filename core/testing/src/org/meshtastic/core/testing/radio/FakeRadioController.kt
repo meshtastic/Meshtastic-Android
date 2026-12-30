@@ -817,7 +817,14 @@ class FakeRadioController :
     override suspend fun setDeviceAddress(address: String) = deviceSwitchMutex.withLock {
         firmwareRestoreGrant = null
         userSelectionWrites++
-        activeSession.value = null
+        // Production keeps a connected same-address reselect on the transport's no-op path, which leaves the live
+        // session standing while the grant invalidation and the user-selection count still apply. A deselection, an
+        // address move, or a radio that is not connected ends the session like the production switch does.
+        val sameAddressConnected =
+            connectionState.value is ConnectionState.Connected &&
+                selectedTarget(address) != null &&
+                selectedDeviceAddress == address
+        if (!sameAddressConnected) activeSession.value = null
         publishSelection(address, stopLink = true)
     }
 

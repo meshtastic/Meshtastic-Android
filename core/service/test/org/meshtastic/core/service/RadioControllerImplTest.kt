@@ -2355,6 +2355,37 @@ class RadioControllerImplTest {
     }
 
     @Test
+    fun `a connected same-address reselect keeps the live session owned`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        withRealRadio(prefsAddress = target) {
+            nodeManager.myNodeNum.value = 1234
+            nodeManager.connectionIdentity.value = null
+            meshPrefs.deviceAddress.value = target
+            databaseManager.setReadyAddress(target)
+            shared.completeLinkAdmission(target)
+            shared.connect()
+            val link = links.opened.single()
+            link.connection.value = ConnectionState.Connected
+            runCurrent()
+            val session = checkNotNull(link.host.openSession()) { "the connected link admits a session" }
+            val controller = createController()
+
+            controller.setDeviceAddress(target)
+            advanceUntilIdle()
+
+            assertEquals(target, shared.getDeviceAddress())
+            assertSame(
+                session,
+                shared.activeSession.value,
+                "a connected same-address reselect is a transport no-op that keeps the session",
+            )
+            assertTrue(shared.isSessionActive(session), "the preserved session still owns admission")
+            val ownership = checkNotNull(controller.admitRadioOwnership(target, session.generation))
+            ownership.release()
+        }
+    }
+
+    @Test
     fun reselectingAFailedRadioRerunsActivationAndClaimsReady() = runTest {
         val controller =
             createController(

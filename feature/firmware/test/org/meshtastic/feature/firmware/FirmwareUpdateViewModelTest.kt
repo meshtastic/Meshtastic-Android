@@ -2078,6 +2078,41 @@ class FirmwareUpdateViewModelTest : FirmwareUpdateViewModelTestFixture() {
         }
 
     @Test
+    fun `a connected same-address reselect during verification keeps the session owned`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        radioPrefs.devAddr.value = target
+        viewModel = createViewModel()
+        advanceUntilIdle()
+        firmwareUpdateManager.startUpdateHandler = { _, _, _, updateState, _ ->
+            updateState(FirmwareUpdateState.Success())
+            null
+        }
+
+        viewModel.startUpdate(wipeDevice = true)
+        runCurrent()
+        radioController.setConnectionState(ConnectionState.Connected)
+        runCurrent()
+        assertIs<FirmwareUpdateState.Verifying>(viewModel.state.value)
+
+        // The user re-selects the radio they are already connected to: the transport reports a no-op and the live
+        // session stays owned, so verification and the opted-in reset still run against it.
+        radioController.setDeviceAddress(target)
+        runCurrent()
+        assertIs<FirmwareUpdateState.Verifying>(
+            viewModel.state.value,
+            "the no-op reselect does not end verification",
+        )
+
+        advanceTimeBy(3.seconds)
+        runCurrent()
+
+        val state = viewModel.state.value
+        assertIs<FirmwareUpdateState.Success>(state)
+        assertTrue(state.deviceWasWiped)
+        assertEquals(listOf(123), radioController.factoryResetCalls)
+    }
+
+    @Test
     fun `cancelling verification while a same-radio reconnect is pending leaves verification cancelled`() = runTest {
         val target = "xAA:BB:CC:DD:EE:FF"
         radioPrefs.devAddr.value = target
