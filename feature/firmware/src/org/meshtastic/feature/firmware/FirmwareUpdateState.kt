@@ -130,10 +130,10 @@ sealed interface FirmwareUpdateState {
      * The device did not reconnect within the expected timeout after flashing, or the flash's selection restore was
      * refused and verification was skipped.
      *
-     * @property restoreRefused True when the post-flash restore was refused — the live selection moved to another radio
-     *   or the radio was left deselected, whether by an explicit disconnect or a revoked grant — so the updated radio
-     *   must be selected to reconnect. Says nothing about the firmware itself: the flash was written. A reconnect that
-     *   genuinely timed out keeps this false.
+     * @property restoreRefused True when the updated radio is not the selected one, whether the post-flash restore was
+     *   refused by an explicit disconnect or a revoked grant, or the live selection moved to another radio or to none
+     *   while verification waited — so the updated radio must be selected to reconnect. Says nothing about the firmware
+     *   itself: the flash was written. A reconnect that genuinely timed out keeps this false.
      * @property factoryResetNotApplied True when the user opted into a post-update factory reset that was never
      *   dispatched because verification did not complete, so a later retry reports it as not applied instead of
      *   silently dropping it.

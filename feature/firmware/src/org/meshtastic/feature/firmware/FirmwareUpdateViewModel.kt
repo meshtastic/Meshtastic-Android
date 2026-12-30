@@ -1710,6 +1710,13 @@ class FirmwareUpdateViewModel(
 
     private data class VerifiedNode(val session: RadioSessionContext, val nodeNum: Int, val firmwareVersion: String?)
 
+    /** The verified flashed session, or a terminal loss of the selected radio while waiting for it. */
+    private sealed interface VerifiedWait {
+        data class Verified(val node: VerifiedNode) : VerifiedWait
+
+        data object Lost : VerifiedWait
+    }
+
     private data class VerifiedAdmission(val verified: VerifiedNode, val ownership: RadioOwnership)
 
     private suspend fun performUpdateVerification(
@@ -1738,30 +1745,43 @@ class FirmwareUpdateViewModel(
     ) {
         val expected = expectedFirmwareVersion
         var admission: VerifiedAdmission? = null
+        var selectionLost = false
         try {
-            val admitted =
-                withTimeoutOrNull(VERIFY_TIMEOUT) {
-                    var verified = awaitVerifiedSession(address, expected)
-                    // Lock acquisition and the session ownership check share the single verification deadline. A
-                    // same-address replacement in the settle-to-admit gap loops back to reacquire and re-verify it.
-                    while (verified != null && admission == null) {
-                        val ownership = radioController.admitRadioOwnership(address, verified.session.generation)
-                        if (ownership != null) {
-                            admission = VerifiedAdmission(verified, ownership)
-                        } else {
-                            verified = awaitVerifiedSession(address, expected)
-                        }
+            withTimeoutOrNull(VERIFY_TIMEOUT) {
+                var step = awaitVerifiedSession(address, expected)
+                // Lock acquisition and the session ownership check share the single verification deadline. A
+                // same-address replacement in the settle-to-admit gap loops back to reacquire and re-verify it.
+                while (step is VerifiedWait.Verified && admission == null) {
+                    val ownership = radioController.admitRadioOwnership(address, step.node.session.generation)
+                    if (ownership != null) {
+                        admission = VerifiedAdmission(step.node, ownership)
+                    } else {
+                        step = awaitVerifiedSession(address, expected)
                     }
-                    admission
                 }
-            if (admitted == null) {
-                Logger.w {
-                    "Post-update verification did not confirm ${address.anonymize()} (expected=$expected, " +
-                        "reported=${nodeRepository.myNodeInfo.value?.firmwareVersion})"
+                selectionLost = step is VerifiedWait.Lost && admission == null
+            }
+            val admitted = admission
+            when {
+                admitted != null ->
+                    completeVerifiedUpdate(
+                        attempt,
+                        admitted,
+                        wasLowSpeedTransfer,
+                        factoryResetAfterVerify,
+                        pendingError,
+                    )
+
+                isCurrentVerification(attempt) -> {
+                    Logger.w {
+                        "Post-update verification did not confirm ${address.anonymize()} (expected=$expected, " +
+                            "reported=${nodeRepository.myNodeInfo.value?.firmwareVersion})"
+                    }
+                    // A selection lost during the wait or the admission shows the selection instruction, not the
+                    // timeout text: the deadline did not expire, the flashed radio is simply no longer the selected
+                    // one. A genuine deadline expiry keeps the timeout message.
+                    state.value = verificationFailedState(restoreRefused = selectionLost)
                 }
-                if (isCurrentVerification(attempt)) state.value = verificationFailedState()
-            } else {
-                completeVerifiedUpdate(attempt, admitted, wasLowSpeedTransfer, factoryResetAfterVerify, pendingError)
             }
         } finally {
             // Covers timeout/cancellation discarding the timeout result after lease capture and cleanup failures.
@@ -1828,16 +1848,20 @@ class FirmwareUpdateViewModel(
     }
 
     /**
-     * Waits out one flashed session's post-update handshake, returning the verified session or null when the selection
-     * changes or the radio drops before verification completes. A dropped or replaced same-address session resumes from
-     * [awaitConnectedTarget] inside the caller's single verification deadline; only a selection change is terminal.
+     * Waits out one flashed session's post-update handshake, returning the verified session or [VerifiedWait.Lost] when
+     * the selection changes away from the flashed radio before verification completes. A dropped or replaced
+     * same-address session resumes from [awaitConnectedTarget] inside the caller's single verification deadline; only a
+     * selection change is terminal.
      */
-    private suspend fun awaitVerifiedSession(address: String, expected: String?): VerifiedNode? {
+    private suspend fun awaitVerifiedSession(address: String, expected: String?): VerifiedWait {
         var attempt: TargetWait = TargetWait.Reacquire
         while (attempt is TargetWait.Reacquire) {
             attempt = awaitSessionAttempt(address, expected)
         }
-        return (attempt as? TargetWait.Ready)?.value as? VerifiedNode
+        return when (val value = (attempt as? TargetWait.Ready)?.value) {
+            is VerifiedNode -> VerifiedWait.Verified(value)
+            else -> VerifiedWait.Lost
+        }
     }
 
     /** One settle attempt for a connected flashed session; [TargetWait.Reacquire] re-runs the whole attempt. */

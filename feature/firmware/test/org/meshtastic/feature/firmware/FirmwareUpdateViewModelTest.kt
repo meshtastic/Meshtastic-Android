@@ -2038,7 +2038,8 @@ class FirmwareUpdateViewModelTest : FirmwareUpdateViewModelTestFixture() {
 
         advanceTimeBy(2.seconds)
         runCurrent()
-        assertIs<FirmwareUpdateState.VerificationFailed>(viewModel.state.value)
+        val failed = assertIs<FirmwareUpdateState.VerificationFailed>(viewModel.state.value)
+        assertFalse(failed.restoreRefused, "a genuine deadline expiry keeps the timeout message")
     }
 
     @Test
@@ -2072,7 +2073,9 @@ class FirmwareUpdateViewModelTest : FirmwareUpdateViewModelTestFixture() {
             radioPrefs.devAddr.value = deselected
             runCurrent()
 
-            assertIs<FirmwareUpdateState.VerificationFailed>(viewModel.state.value)
+            val failed = assertIs<FirmwareUpdateState.VerificationFailed>(viewModel.state.value)
+            assertTrue(failed.restoreRefused, "a selection lost during verification shows the selection instruction")
+            assertTrue(failed.factoryResetNotApplied, "the opted-in reset was never dispatched and is reported")
             assertTrue(radioController.factoryResetCalls.isEmpty(), "a deselected radio must not be factory reset")
             assertEquals(0, firmwareRecoveryDataSource.clearCount, "the target's recovery record stays intact")
         }
