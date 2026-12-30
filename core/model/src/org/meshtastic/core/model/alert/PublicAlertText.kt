@@ -18,6 +18,7 @@ package org.meshtastic.core.model.alert
 
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
+import org.meshtastic.core.resources.public_alerts_area_on_map
 import org.meshtastic.core.resources.public_alerts_area_unknown
 import org.meshtastic.core.resources.public_alerts_event_flash_flood_warning
 import org.meshtastic.core.resources.public_alerts_event_flash_flood_watch
@@ -65,10 +66,11 @@ fun PublicAlert.statusNote(): UiText? = when (status) {
     AlertStatus.Unspecified -> UiText.Resource(Res.string.public_alerts_not_specified)
 }
 
-/** The issuer's area description, else its region codes, else a note that none was given. */
+/** The issuer's area description, else its region codes, else whether the map has the outline. */
 fun PublicAlert.areaName(): UiText = when {
     area.description.isNotBlank() -> UiText.DynamicString(area.description)
     area.regionCodes.isNotEmpty() -> UiText.DynamicString(area.regionCodes.joinToString(AREA_SEPARATOR))
+    area.polygon.isNotEmpty() -> UiText.Resource(Res.string.public_alerts_area_on_map)
     else -> UiText.Resource(Res.string.public_alerts_area_unknown)
 }
 

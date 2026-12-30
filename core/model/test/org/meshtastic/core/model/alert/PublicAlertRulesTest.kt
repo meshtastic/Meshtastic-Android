@@ -16,7 +16,11 @@
  */
 package org.meshtastic.core.model.alert
 
+import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.UiText
+import org.meshtastic.core.resources.public_alerts_area_on_map
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -25,6 +29,15 @@ class PublicAlertRulesTest {
     @Test
     fun empty_area_contains_no_point() {
         assertFalse(AlertArea().contains(0.0, 0.0))
+    }
+
+    @Test
+    fun an_outline_without_a_name_is_not_called_missing() {
+        val outline = listOf(AlertPoint(34.8, -99.1), AlertPoint(34.9, -99.0), AlertPoint(34.7, -98.7))
+
+        val name = PublicAlert(alertId = 1, revision = 1, area = AlertArea(polygon = outline)).areaName()
+
+        assertEquals(UiText.Resource(Res.string.public_alerts_area_on_map), name)
     }
 
     @Test

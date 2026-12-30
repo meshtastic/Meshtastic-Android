@@ -2049,6 +2049,7 @@
     <string name="public_alerts_allow_unverified_body">Any node can pretend to be this one when a packet has no signature. Leave this off unless you trust the channel.</string>
     <string name="public_alerts_approximate_area">Approximate area. The alert may cover only part of it.</string>
     <string name="public_alerts_area">Area</string>
+    <string name="public_alerts_area_on_map">Area shown on the map</string>
     <string name="public_alerts_area_unknown">Area not given</string>
     <string name="public_alerts_channel_emergency">Emergency alerts</string>
     <string name="public_alerts_channel_emergency_description">Severe weather and public alerts from senders you accepted</string>
