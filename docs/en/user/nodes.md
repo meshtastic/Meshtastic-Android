@@ -184,7 +184,7 @@ your radio:
 - last heard it on other settings: a different region, preset or custom modem settings, frequency
   slot, frequency override, or primary channel name
 - last heard it before it ran firmware 2.8.1
-- never heard it over LoRa
+- never heard it over LoRa, unless it was heard over MQTT
 
 The app can't tell which of these applies. If you go back to earlier settings, the nodes last heard on
 them are no longer marked.
