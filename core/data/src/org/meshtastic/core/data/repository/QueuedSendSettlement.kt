@@ -229,7 +229,7 @@ internal class QueuedSendSettlement(
         }
         val expectedToken = expectedAttemptToken?.takeIf { it != 0L }
         if (expectedToken == null) {
-            if (ownership.hasActiveClaim(id)) return@withDatabaseLock false
+            if (ownership.activeClaimToken(id, owner) != null) return@withDatabaseLock false
         } else if (!ownership.isCurrentAttempt(id, owner, packetId, expectedToken)) {
             return@withDatabaseLock false
         }

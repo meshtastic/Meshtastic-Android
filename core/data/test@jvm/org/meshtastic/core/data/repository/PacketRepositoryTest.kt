@@ -2867,6 +2867,114 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
     }
 
     @Test
+    fun `a claimless enroute row in another storage times out while the earlier storage holds a live claim`() =
+        runTest(testDispatcher) {
+            val contact = "0^all"
+            val dbA = dbProvider.currentDb.value
+            val dbB = getInMemoryDatabaseBuilder().build()
+            try {
+                val savedA = repository.saveQueuedPacket(0, contact, queuedPacket(1, "claimed in A"), 1L)
+                val claimA = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(savedA.id, savedA.ownerToken))
+
+                dbProvider.switchTo(dbB)
+                val rowB =
+                    seedRow(
+                        dbB,
+                        contact,
+                        uuid = savedA.id.uuid,
+                        text = "legacy enroute in B",
+                        status = MessageStatus.ENROUTE,
+                        packetId = 1,
+                        receivedTime = 2_000L,
+                    )
+                assertEquals(savedA.id, rowB)
+                assertEquals(0L, repository.getEnroutePackets().single().attemptToken)
+
+                assertTrue(
+                    repository.timeOutEnroutePacket(rowB, packetId = 1, routingError = 7, expectedAttemptToken = 0L),
+                    "A's live claim must not suppress B's tokenless timeout",
+                )
+                assertEquals(
+                    MessageStatus.ERROR,
+                    dbB.packetDao().getPacketByPersistedId(0, rowB.uuid)?.data?.status,
+                )
+                assertEquals(7, dbB.packetDao().getPacketByPersistedId(0, rowB.uuid)?.routingError)
+                assertEquals(
+                    MessageStatus.ENROUTE,
+                    dbA.packetDao().getPacketByPersistedId(0, savedA.id.uuid)?.data?.status,
+                )
+                dbProvider.switchTo(dbA)
+                assertEquals(claimA.attemptToken, repository.getActiveAttemptToken(savedA.id))
+            } finally {
+                closeAll(dbProvider, dbA, dbB)
+            }
+        }
+
+    @Test
+    fun `a replacement claim in B rejects null and foreign attempt tokens and accepts only its own`() =
+        runTest(testDispatcher) {
+            val contact = "0^all"
+            val dbA = dbProvider.currentDb.value
+            val dbB = getInMemoryDatabaseBuilder().build()
+            try {
+                val savedA = repository.saveQueuedPacket(0, contact, queuedPacket(1, "claimed in A"), 1L)
+                val claimA = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(savedA.id, savedA.ownerToken))
+
+                dbProvider.switchTo(dbB)
+                val savedB = repository.saveQueuedPacket(0, contact, queuedPacket(1, "claimed in B"), 2_000L)
+                assertEquals(savedA.id, savedB.id)
+                val firstB = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(savedB.id, savedB.ownerToken))
+                dbB.packetDao().requeueMessage(savedB.id.uuid, 1)
+                val queuedB = repository.getQueuedPackets().single()
+                assertEquals(savedB.id, queuedB.id)
+                val secondB =
+                    assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(queuedB.id, queuedB.ownerToken))
+                assertNotEquals(firstB.attemptToken, secondB.attemptToken)
+
+                assertFalse(repository.timeOutEnroutePacket(savedB.id, packetId = 1, routingError = 7))
+                assertFalse(
+                    repository.timeOutEnroutePacket(
+                        savedB.id,
+                        packetId = 1,
+                        routingError = 7,
+                        expectedAttemptToken = firstB.attemptToken,
+                    ),
+                )
+                assertFalse(
+                    repository.timeOutEnroutePacket(
+                        savedB.id,
+                        packetId = 1,
+                        routingError = 7,
+                        expectedAttemptToken = claimA.attemptToken,
+                    ),
+                )
+                assertEquals(
+                    MessageStatus.ENROUTE,
+                    dbB.packetDao().getPacketByPersistedId(0, savedB.id.uuid)?.data?.status,
+                )
+                assertTrue(
+                    repository.timeOutEnroutePacket(
+                        savedB.id,
+                        packetId = 1,
+                        routingError = 9,
+                        expectedAttemptToken = secondB.attemptToken,
+                    ),
+                )
+                assertEquals(
+                    MessageStatus.ERROR,
+                    dbB.packetDao().getPacketByPersistedId(0, savedB.id.uuid)?.data?.status,
+                )
+                assertEquals(9, dbB.packetDao().getPacketByPersistedId(0, savedB.id.uuid)?.routingError)
+                assertEquals(
+                    MessageStatus.ENROUTE,
+                    dbA.packetDao().getPacketByPersistedId(0, savedA.id.uuid)?.data?.status,
+                )
+            } finally {
+                closeAll(dbProvider, dbA, dbB)
+            }
+        }
+
+    @Test
     fun `a null timeout token cannot act as a wildcard against an active replacement claim`() =
         runTest(testDispatcher) {
             val contact = "0^all"
