@@ -44,8 +44,9 @@ The list has two densities, set at **Settings → Node Layout**. **Complete** sh
 
 There is no separate "away" tier, but the orange unreachable state takes precedence over the
 green one: a node can be online and still be unreachable on your current settings. Nodes known
-only over MQTT are never shown as unreachable. The orange state needs your node on firmware 2.8.1
-or newer, the first release that reports which nodes it has heard on its current LoRa settings.
+only over MQTT and nodes last heard over the UDP bridge are never shown as unreachable. The orange
+state needs your node on firmware 2.8.1 or newer, the first release that reports which nodes it has
+heard on its current LoRa settings.
 
 ### Node roles
 
@@ -184,14 +185,14 @@ your radio:
 - last heard it on other settings: a different region, preset or custom modem settings, frequency
   slot, frequency override, or primary channel name
 - last heard it before it ran firmware 2.8.1
-- never heard it over LoRa, unless it was heard over MQTT
+- never heard it over LoRa, unless it was heard over MQTT or the UDP bridge
 
 The app can't tell which of these applies. If you go back to earlier settings, the nodes last heard on
 them are no longer marked.
 
 A banner at the top of the list counts the marked nodes: **Your radio has no record of hearing N nodes
-on its current LoRa settings.** The count leaves out your favorites, your own node, and nodes heard only
-over MQTT. The banner offers two actions:
+on its current LoRa settings.** The count leaves out your favorites, your own node, nodes heard only
+over MQTT, and nodes last heard over the UDP bridge. The banner offers two actions:
 
 - **Keep** dismisses the banner and leaves every node in place. The app remembers the choice for
   each of those nodes, so the banner returns only for nodes you haven't kept. A kept node that your

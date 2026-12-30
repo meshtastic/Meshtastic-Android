@@ -20,6 +20,7 @@ import okio.ByteString.Companion.decodeBase64
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.model.util.onlineTimeThreshold
 import org.meshtastic.proto.HardwareModel
+import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.Position
 import org.meshtastic.proto.User
 import kotlin.test.Test
@@ -301,6 +302,34 @@ class NodeTest {
         // node on an MQTT-uplinked mesh and offer it for removal, and removing one is pointless.
         assertFalse(Node(num = 1, heardOnCurrentLora = false, viaMqtt = true).isUnheardOnCurrentLora)
         assertFalse(Node(num = 1, heardOnCurrentLora = true, viaMqtt = true).isUnheardOnCurrentLora)
+    }
+
+    @Test
+    fun `isUnheardOnCurrentLora excludes UDP nodes but not LoRa nodes`() {
+        assertFalse(
+            Node(
+                num = 1,
+                heardOnCurrentLora = false,
+                lastTransport = MeshPacket.TransportMechanism.TRANSPORT_MULTICAST_UDP.value,
+            )
+                .isUnheardOnCurrentLora,
+        )
+        assertFalse(
+            Node(
+                num = 2,
+                heardOnCurrentLora = false,
+                lastTransport = MeshPacket.TransportMechanism.TRANSPORT_UNICAST_UDP.value,
+            )
+                .isUnheardOnCurrentLora,
+        )
+        assertTrue(
+            Node(
+                num = 3,
+                heardOnCurrentLora = false,
+                lastTransport = MeshPacket.TransportMechanism.TRANSPORT_LORA.value,
+            )
+                .isUnheardOnCurrentLora,
+        )
     }
 
     private companion object {

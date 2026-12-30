@@ -105,10 +105,16 @@ data class Node(
      * [viaMqtt] nodes are excluded because they arrive over the internet rather than over our own radio, so the radio
      * never marks them heard over RF and [heardOnCurrentLora] is false for them permanently - not because a setting
      * changed. Presenting those as unreachable would badge every node on an MQTT-uplinked mesh and offer it for
-     * removal, and removing one is pointless because it returns on the next uplinked packet.
+     * removal, and removing one is pointless because it returns on the next uplinked packet. UDP-bridged nodes are
+     * excluded for the same reason: they reach us over the LAN, not our radio.
      */
     val isUnheardOnCurrentLora: Boolean
-        get() = !heardOnCurrentLora && !viaMqtt
+        get() = !heardOnCurrentLora && !viaMqtt && !isViaUdp
+
+    val isViaUdp: Boolean
+        get() =
+            lastTransport == MeshPacket.TransportMechanism.TRANSPORT_MULTICAST_UDP.value ||
+                lastTransport == MeshPacket.TransportMechanism.TRANSPORT_UNICAST_UDP.value
 
     val isOnline: Boolean
         get() = isOnline(onlineTimeThreshold())

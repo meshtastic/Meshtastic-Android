@@ -250,6 +250,23 @@ class RadioSessionProjectionTest {
         }
 
     @Test
+    fun `a node DB replay preserves the last live transport`() = runTest {
+        val harness = Harness(backgroundScope)
+        harness.nodeManager.installNodeInfo(NodeInfo.Builder().also { it.num = REMOTE }.build())
+        val udpTransport = MeshPacket.TransportMechanism.TRANSPORT_MULTICAST_UDP.value
+        harness.nodeManager.updateNode(REMOTE) {
+            it.copy(heardOnCurrentLora = false, lastTransport = udpTransport)
+        }
+
+        harness.packet(neverHeardReplayFrom(REMOTE))
+        runCurrent()
+
+        val node = checkNotNull(harness.nodeManager.nodeDBbyNodeNum[REMOTE])
+        assertEquals(udpTransport, node.lastTransport)
+        assertFalse(node.heardOnCurrentLora)
+    }
+
+    @Test
     fun `a node DB replay of a known direct neighbor keeps its heard time and hops without writing its stored snr`() =
         runTest {
             val handled = mutableListOf<MeshPacket>()
