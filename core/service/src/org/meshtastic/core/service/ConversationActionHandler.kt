@@ -22,6 +22,7 @@ import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.repository.MeshNotificationManager
+import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.repository.usecase.SendMessageOutcome
 import org.meshtastic.core.repository.usecase.SendMessageUseCase
@@ -118,3 +119,20 @@ class ConversationActionHandler(
         const val ACTION_REACT = "org.meshtastic.app.REACT_ACTION"
     }
 }
+
+/**
+ * Builds the handler ConversationActionService runs notification actions with: both database writes resolve against
+ * [packetRepository] at the moment each action runs, never against a token captured when the handler was constructed.
+ */
+fun ConversationActionHandler(
+    sendMessageUseCase: SendMessageUseCase,
+    radioController: RadioController,
+    notifications: MeshNotificationManager,
+    packetRepository: PacketRepository,
+): ConversationActionHandler = ConversationActionHandler(
+    sendMessageUseCase = sendMessageUseCase,
+    radioController = radioController,
+    notifications = notifications,
+    clearUnreadCount = packetRepository::clearUnreadCount,
+    reactionSource = packetRepository::activeSource,
+)

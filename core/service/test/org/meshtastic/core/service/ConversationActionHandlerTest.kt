@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.repository.usecase.SendMessageOutcome
 import org.meshtastic.core.testing.message.FakeSendMessageUseCase
+import org.meshtastic.core.testing.packet.FakePacketRepository
 import org.meshtastic.core.testing.platform.FakeMeshNotificationManager
 import org.meshtastic.core.testing.radio.FakeRadioController
 import kotlin.test.Test
@@ -149,5 +150,28 @@ class ConversationActionHandlerTest {
 
         assertTrue(markedRead.isEmpty())
         assertTrue(notifications.cancelledMessages.isEmpty())
+    }
+
+    @Test
+    fun `successive taps resolve the reaction against the database current at each tap`() = runTest {
+        val database = FakePacketRepository()
+        val firstDatabase = DatabaseSource()
+        val secondDatabase = DatabaseSource()
+        database.publishMessageSource(firstDatabase)
+        // Built once, the way ConversationActionService wires it: the reaction source must come from the repository
+        // at tap time, so a token captured at construction would keep sending with the first database.
+        val wired =
+            ConversationActionHandler(
+                sendMessageUseCase = sendMessageUseCase,
+                radioController = radioController,
+                notifications = notifications,
+                packetRepository = database,
+            )
+
+        wired.handle(ConversationActionHandler.ACTION_REACT, contactKey, null, "\uD83D\uDC4D", 42)
+        database.publishMessageSource(secondDatabase)
+        wired.handle(ConversationActionHandler.ACTION_REACT, contactKey, null, "\uD83D\uDC4D", 42)
+
+        assertEquals(listOf(firstDatabase, secondDatabase), radioController.reactions.map { it.source })
     }
 }
