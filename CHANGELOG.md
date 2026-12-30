@@ -8,7 +8,7 @@ See [GitHub Releases](https://github.com/meshtastic/Meshtastic-Android/releases)
 <!-- UNRELEASED_START -->
 ## [Unreleased]
 
-### Internal (v2.8.7-internal.4)
+### Internal (v2.8.7-internal.5)
 Changes since [`v2.8.6`](https://github.com/meshtastic/Meshtastic-Android/releases/tag/v2.8.6):
 
 #### 🏗️ Features
@@ -74,6 +74,8 @@ Changes since [`v2.8.6`](https://github.com/meshtastic/Meshtastic-Android/releas
 * fix(node): round trip desc in the info dialog by @MmAaXx500 in https://github.com/meshtastic/Meshtastic-Android/pull/8938
 * fix(service): resume Bluetooth connections when the adapter becomes available by @jeremiah-k in https://github.com/meshtastic/Meshtastic-Android/pull/8804
 * fix(firmware): wait longer for a slow bootloader to restart by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8951
+* fix(nodes): say what the unheard nodes banner means and removes by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8956
+* fix(nodes): don't treat UDP-bridged nodes as unheard on the current LoRa by @dzienisz in https://github.com/meshtastic/Meshtastic-Android/pull/8953
 #### 📝 Other Changes
 * refactor(connections): read the connected card's strings in place by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8878
 * fix(ui): darken yellow and orange status text in light mode by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8891
@@ -83,6 +85,7 @@ Changes since [`v2.8.6`](https://github.com/meshtastic/Meshtastic-Android/releas
 
 ## New Contributors
 * @MmAaXx500 made their first contribution in https://github.com/meshtastic/Meshtastic-Android/pull/8938
+* @dzienisz made their first contribution in https://github.com/meshtastic/Meshtastic-Android/pull/8953
 <!-- UNRELEASED_END -->
 
 <!-- RELEASED_START -->
