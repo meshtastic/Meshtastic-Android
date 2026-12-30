@@ -17,7 +17,7 @@ Documentation for using the Meshtastic Android, Desktop and web app.
 Keep the last 5–8 entries and archive older ones by removing them.
 -->
 
-**December 2026** — [Nodes](user/nodes) — What marks a node as not heard on your current LoRa settings, and that **Remove** on the banner deletes those nodes from the app and your radio.
+**December 2026** — [Nodes](user/nodes) — What marks a node as not heard on your current LoRa settings, and that **Remove** on the banner deletes the nodes it counts from the app and your radio.
 
 **December 2026** — [Modules & Admin](user/settings-module-admin) — **Speak mesh status on glasses** speaks your new message and node counts on connected glasses.
 
