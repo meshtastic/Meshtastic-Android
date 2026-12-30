@@ -8,7 +8,7 @@ See [GitHub Releases](https://github.com/meshtastic/Meshtastic-Android/releases)
 <!-- UNRELEASED_START -->
 ## [Unreleased]
 
-### Internal (v2.8.7-internal.3)
+### Internal (v2.8.7-internal.4)
 Changes since [`v2.8.6`](https://github.com/meshtastic/Meshtastic-Android/releases/tag/v2.8.6):
 
 #### 🏗️ Features
@@ -32,6 +32,7 @@ Changes since [`v2.8.6`](https://github.com/meshtastic/Meshtastic-Android/releas
 #### 🖥️ Desktop
 * fix(desktop): load Skiko and SQLite from the Windows install and log failed starts by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8864
 * fix(desktop): recommend libnotify in the .deb by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8926
+* fix(desktop): install the .deb on a system without a desktop by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8952
 #### 🛠️ Fixes
 * fix(play): upload the store listing during a staged rollout by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8847
 * fix(widget): remove Glance's second crash-on-launch activity by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8846
@@ -72,6 +73,7 @@ Changes since [`v2.8.6`](https://github.com/meshtastic/Meshtastic-Android/releas
 * fix(mqtt): stop the proxy at a server that is not MQTT by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8940
 * fix(node): round trip desc in the info dialog by @MmAaXx500 in https://github.com/meshtastic/Meshtastic-Android/pull/8938
 * fix(service): resume Bluetooth connections when the adapter becomes available by @jeremiah-k in https://github.com/meshtastic/Meshtastic-Android/pull/8804
+* fix(firmware): wait longer for a slow bootloader to restart by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8951
 #### 📝 Other Changes
 * refactor(connections): read the connected card's strings in place by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8878
 * fix(ui): darken yellow and orange status text in light mode by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8891
