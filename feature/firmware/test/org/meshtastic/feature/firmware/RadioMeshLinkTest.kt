@@ -147,7 +147,13 @@ class RadioMeshLinkTest {
         link.forAuthorization(stale).release()
 
         assertEquals(selected, radio.selectedDeviceAddress, "the newer flash target stays selected")
+
+        // Release the newer authorization through the link while its target is selected: the grant deselects the
+        // radio, and the restore afterwards only succeeds while the newer grant survived the stale release.
+        link.forAuthorization(fresh).release()
+        assertEquals("n", radio.selectedDeviceAddress, "the fresh release deselects its own target")
         assertTrue(radio.restoreAfterFirmwareUpdate(selected, fresh, refreshGattCache = false))
+        assertEquals(selected, radio.selectedDeviceAddress, "the restore reselects the flashed radio")
     }
 
     @Test
