@@ -33,6 +33,7 @@ import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactoryKey
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -188,6 +189,9 @@ class MessageViewModel(
     /** Invalidates in-flight draft loads and saves when a newer edit, clear, or ownership handoff lands. */
     private var draftEditEpoch = 0L
 
+    /** Advances on database source changes so a detached handoff write cannot cross into a replacement source. */
+    private var draftSourceEpoch = 0L
+
     /**
      * Unsaved composer text per database token and conversation, held only in memory. Entries belong to the exact
      * source object that accepted the edit, so switching to another database never reads them, returning to the same
@@ -281,13 +285,23 @@ class MessageViewModel(
         val handoff = previousContact != null
         val sourceChanged = previousSource != null && previousSource != source
 
+        if (!sourceChanged && previousContact != null && previousSource != null && previousContact != contactKey) {
+            if (pendingDraftPersistence?.isActive == true) {
+                pendingDraftOverlays[previousSource]?.get(previousContact)?.let { pendingText ->
+                    persistDetachedDraft(previousContact, pendingText, previousSource)
+                }
+            }
+        }
         pendingDraftPersistence?.cancel()
         pendingDraftPersistence = null
         draftEditEpoch += 1
         val loadEpoch = draftEditEpoch
 
         if (handoff) {
-            if (sourceChanged) clearSavedDraftOverlays()
+            if (sourceChanged) {
+                draftSourceEpoch += 1
+                clearSavedDraftOverlays()
+            }
             draftGeneration += 1
         }
         draftContactKey = contactKey
@@ -353,6 +367,25 @@ class MessageViewModel(
                 delay(DRAFT_PERSISTENCE_DELAY_MS)
                 persistDraft(contactKey, text, source, editEpoch)
             }
+    }
+
+    /**
+     * Persists a captured draft for a source/contact that no longer owns the composer, such as an outgoing contact
+     * during a same-source handoff or an accepted send settled after navigating away. The overlay is re-checked under
+     * the persistence mutex so a newer edit or accepted clear wins, and the source epoch drops writes whose database
+     * was replaced while they waited.
+     */
+    private fun persistDetachedDraft(contactKey: String, text: String, source: DatabaseSource) {
+        val sourceEpoch = draftSourceEpoch
+        safeLaunch(tag = "persistDetachedDraft") {
+            draftPersistenceMutex.withLock {
+                if (draftSourceEpoch != sourceEpoch) return@withLock
+                if (pendingDraftOverlays[source]?.get(contactKey) != text) return@withLock
+                withContext(NonCancellable + ioDispatcher) {
+                    packetRepository.setDraft(contactKey, text, source)
+                }
+            }
+        }
     }
 
     private suspend fun persistDraft(contactKey: String, text: String, source: DatabaseSource, editEpoch: Long) {
@@ -842,6 +875,9 @@ class MessageViewModel(
         if (retained != null && retained.trim() != acceptedText.trim()) return
         recordPendingOverlay(source, contactKey, "")
         advanceDraftRevision(source, contactKey)
+        if (draftSource == source) {
+            persistDetachedDraft(contactKey, "", source)
+        }
     }
 
     fun sendReaction(emoji: String, replyId: Int, contactKey: String, source: DatabaseSource?) =

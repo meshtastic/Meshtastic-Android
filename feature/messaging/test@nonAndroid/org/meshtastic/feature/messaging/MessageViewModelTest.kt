@@ -180,18 +180,21 @@ class MessageViewModelTest {
      * Assert on collection contents rather than calling `single()` inside [verification]: `single()` throws
      * `NoSuchElementException`, not `AssertionError`, so a transient empty collection would escape the retry.
      */
-    private suspend fun eventually(timeout: Duration = 5.seconds, verification: () -> Unit) {
-        withContext(Dispatchers.Default) {
-            val start = TimeSource.Monotonic.markNow()
-            while (true) {
-                try {
-                    verification()
-                    return@withContext
-                } catch (e: AssertionError) {
-                    if (start.elapsedNow() >= timeout) throw e
-                    delay(POLL_INTERVAL)
-                }
+    private suspend fun eventually(
+        pumpScheduler: Boolean = false,
+        timeout: Duration = 5.seconds,
+        verification: suspend () -> Unit,
+    ) {
+        val start = TimeSource.Monotonic.markNow()
+        while (true) {
+            if (pumpScheduler) testDispatcher.scheduler.runCurrent()
+            try {
+                verification()
+                return
+            } catch (e: AssertionError) {
+                if (start.elapsedNow() >= timeout) throw e
             }
+            withContext(Dispatchers.Default) { delay(POLL_INTERVAL) }
         }
     }
 
@@ -787,6 +790,182 @@ class MessageViewModelTest {
         }
         assertEquals("b stored", packetRepository.getDraft(otherContact, source))
         assertTrue(packetRepository.draftWrites.none { it.contactKey == otherContact && it.draft == "pending A" })
+    }
+
+    @Test
+    fun sameSourceContactHandoffPersistsOutgoingDraftWithoutBlockingNewContact() = runViewModelTest {
+        val source = packetRepository.currentMessageSource.first()
+        val otherContact = "0!87654321"
+        loadDraftAndAwait(stored = "stored A")
+        packetRepository.seedDraft(otherContact, "stored B")
+        viewModel.setDraftMessage("pending A")
+        val writeGate = CompletableDeferred<Unit>()
+        packetRepository.holdDraftWrites = writeGate
+        var recreated: MessageViewModel? = null
+        try {
+            viewModel.loadDraft(otherContact)
+            awaitDraftState(
+                viewModel,
+                "stored B",
+                MessageViewModel.DraftRestore(otherContact, source, "stored B", generation = 1L),
+            )
+            eventually(pumpScheduler = true) { assertTrue(packetRepository.startedDraftWrites >= 1) }
+            assertEquals(
+                "stored A",
+                packetRepository.getDraft(draftContact, source),
+                "the new contact loads without waiting for the outgoing write",
+            )
+
+            viewModel.viewModelScope.coroutineContext.job.cancel()
+            writeGate.complete(Unit)
+            packetRepository.holdDraftWrites = null
+            eventually(pumpScheduler = true) {
+                assertEquals("pending A", packetRepository.getDraft(draftContact, source))
+            }
+            viewModel.viewModelScope.coroutineContext.job.cancelAndJoin()
+            assertEquals("stored B", packetRepository.getDraft(otherContact, source))
+
+            recreated = createViewModel()
+            recreated.loadDraft(draftContact)
+            awaitDraftState(
+                recreated,
+                "pending A",
+                MessageViewModel.DraftRestore(draftContact, source, "pending A"),
+            )
+        } finally {
+            writeGate.complete(Unit)
+            packetRepository.holdDraftWrites = null
+            viewModel.viewModelScope.coroutineContext.job.cancelAndJoin()
+            recreated?.let { it.viewModelScope.coroutineContext.job.cancelAndJoin() }
+        }
+    }
+
+    @Test
+    fun acceptedSendAfterSameSourceHandoffPersistsTheClearedDraft() = runViewModelTest {
+        val source = packetRepository.currentMessageSource.first()
+        val otherContact = "0!87654321"
+        val scripted = ScriptedSendMessageUseCase()
+        val sendGate = CompletableDeferred<Unit>()
+        scripted.gates += sendGate
+        val target =
+            createViewModel(
+                handle = SavedStateHandle(mapOf("contactKey" to draftContact)),
+                sendUseCase = scripted,
+            )
+        var recreated: MessageViewModel? = null
+        try {
+            packetRepository.seedDraft(draftContact, "stored A")
+            packetRepository.seedDraft(otherContact, "stored B")
+            target.loadDraft(draftContact)
+            awaitDraftState(target, "stored A", MessageViewModel.DraftRestore(draftContact, source, "stored A"))
+            target.setDraftMessage("first")
+            val owner = assertNotNull(target.currentDraftOwner())
+            assertTrue(target.sendMessage("first", draftContact, null, owner, revision = 0L))
+            testDispatcher.scheduler.runCurrent()
+            assertEquals(1, scripted.sent.size)
+
+            target.loadDraft(otherContact)
+            awaitDraftState(
+                target,
+                "stored B",
+                MessageViewModel.DraftRestore(otherContact, source, "stored B", generation = 1L),
+            )
+            eventually(pumpScheduler = true) {
+                assertEquals("first", packetRepository.getDraft(draftContact, source))
+            }
+
+            sendGate.complete(Unit)
+            testDispatcher.scheduler.runCurrent()
+            eventually(pumpScheduler = true) {
+                assertEquals("", packetRepository.getDraft(draftContact, source))
+            }
+            assertEquals("stored B", packetRepository.getDraft(otherContact, source))
+
+            target.viewModelScope.coroutineContext.job.cancelAndJoin()
+            recreated = createViewModel(handle = SavedStateHandle(mapOf("contactKey" to draftContact)))
+            recreated.loadDraft(draftContact)
+            awaitDraftState(recreated, "", MessageViewModel.DraftRestore(draftContact, source, ""))
+            assertEquals(listOf(ScriptedSendMessageUseCase.Sent("first", draftContact, null)), scripted.sent)
+        } finally {
+            sendGate.complete(Unit)
+            recreated?.let { it.viewModelScope.coroutineContext.job.cancelAndJoin() }
+            target.viewModelScope.coroutineContext.job.cancelAndJoin()
+        }
+    }
+
+    @Test
+    fun sameSourceHandoffKeepsANewerEditAfterReturningToTheContact() = runViewModelTest {
+        val source = packetRepository.currentMessageSource.first()
+        val otherContact = "0!87654321"
+        loadDraftAndAwait(stored = "stored A")
+        packetRepository.seedDraft(otherContact, "stored B")
+        viewModel.setDraftMessage("first")
+        val writeGate = CompletableDeferred<Unit>()
+        packetRepository.holdDraftWrites = writeGate
+        var recreated: MessageViewModel? = null
+        try {
+            viewModel.loadDraft(otherContact)
+            awaitDraftState(
+                viewModel,
+                "stored B",
+                MessageViewModel.DraftRestore(otherContact, source, "stored B", generation = 1L),
+            )
+            eventually(pumpScheduler = true) { assertTrue(packetRepository.startedDraftWrites >= 1) }
+
+            viewModel.loadDraft(draftContact)
+            awaitDraftState(
+                viewModel,
+                "first",
+                MessageViewModel.DraftRestore(draftContact, source, "first", generation = 2L),
+            )
+            viewModel.setDraftMessage("second")
+            testDispatcher.scheduler.advanceTimeBy(300L)
+            testDispatcher.scheduler.runCurrent()
+            writeGate.complete(Unit)
+            packetRepository.holdDraftWrites = null
+
+            eventually(pumpScheduler = true) {
+                assertEquals("second", packetRepository.getDraft(draftContact, source))
+            }
+            assertEquals("stored B", packetRepository.getDraft(otherContact, source))
+
+            viewModel.viewModelScope.coroutineContext.job.cancelAndJoin()
+            recreated = createViewModel()
+            recreated.loadDraft(draftContact)
+            awaitDraftState(recreated, "second", MessageViewModel.DraftRestore(draftContact, source, "second"))
+        } finally {
+            writeGate.complete(Unit)
+            packetRepository.holdDraftWrites = null
+            recreated?.let { it.viewModelScope.coroutineContext.job.cancelAndJoin() }
+        }
+    }
+
+    @Test
+    fun aSourceChangeNeverFlushesTheOldDraftIntoTheReplacementDatabase() = runViewModelTest {
+        val sourceA = packetRepository.currentMessageSource.first()
+        val otherContact = "0!87654321"
+        loadDraftAndAwait(stored = "stored A")
+        viewModel.setDraftMessage("pending A")
+        val sourceB = DatabaseSource()
+        packetRepository.seedDraft(draftContact, "stored A in B", sourceB)
+        packetRepository.seedDraft(otherContact, "stored B in B", sourceB)
+        packetRepository.publishMessageSource(sourceB)
+        testDispatcher.scheduler.runCurrent()
+        awaitDraftState(
+            viewModel,
+            "stored A in B",
+            MessageViewModel.DraftRestore(draftContact, sourceB, "stored A in B", generation = 1L),
+        )
+        viewModel.loadDraft(otherContact)
+        awaitDraftState(
+            viewModel,
+            "stored B in B",
+            MessageViewModel.DraftRestore(otherContact, sourceB, "stored B in B", generation = 2L),
+        )
+        assertTrue(packetRepository.draftWrites.none { it.source == sourceB && it.draft == "pending A" })
+        assertTrue(packetRepository.draftWrites.none { it.source == sourceA && it.applied })
+        assertEquals("stored A in B", packetRepository.getDraft(draftContact, sourceB))
+        assertEquals("stored B in B", packetRepository.getDraft(otherContact, sourceB))
     }
 
     @Test

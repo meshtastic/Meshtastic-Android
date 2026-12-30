@@ -172,6 +172,18 @@ class FakePacketRepository :
     val completedDraftReads: Int
         get() = draftReadCount.value
 
+    /**
+     * When set, every [setDraft] suspends on it before writing: a scripted window in which a test can hold an outgoing
+     * contact's handoff flush against a newer edit or a new contact load.
+     */
+    var holdDraftWrites: CompletableDeferred<Unit>? = null
+
+    private val draftWriteStartCount = mutableStateFlow(0)
+
+    /** Number of [setDraft] calls that reached the scripted hold, so a test can await a write being in flight. */
+    val startedDraftWrites: Int
+        get() = draftWriteStartCount.value
+
     /** Every [getMessagesFromPaged] request as the contact key and screen toggle, in request order. */
     val pagedMessageRequests: List<Pair<String, Boolean>>
         get() = pagedRequestLog.value
@@ -218,6 +230,8 @@ class FakePacketRepository :
             holdDraftReads = null
             draftReadStartCount.value = 0
             draftReadCount.value = 0
+            holdDraftWrites = null
+            draftWriteStartCount.value = 0
             onReadAcknowledgmentAdmitted = null
             claimQueuedPacketCalls.clear()
             rollbackEnroutePacketCalls.clear()
@@ -1167,6 +1181,8 @@ class FakePacketRepository :
     }
 
     override suspend fun setDraft(contactKey: String, draft: String, source: DatabaseSource?) {
+        draftWriteStartCount.update { it + 1 }
+        holdDraftWrites?.await()
         val admitted = source == messageSourceState.value
         draftWriteLog.update { it + DraftWrite(contactKey, draft, source, admitted) }
         if (!admitted) return
