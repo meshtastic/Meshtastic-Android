@@ -16,11 +16,11 @@
  */
 package org.meshtastic.feature.firmware
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -2881,14 +2881,14 @@ class FirmwareUpdateViewModelTest : FirmwareUpdateViewModelTestFixture() {
     }
 
     @Test
-    fun `a cancellation while arming the update authorization is rethrown`() = runTest {
+    fun `a cancellation while arming the update authorization lands ready without an error stop`() = runTest {
         advanceUntilIdle()
         val authorizationStarted = CompletableDeferred<Unit>()
         val controller =
             object : RadioController by radioController {
                 override suspend fun beginFirmwareUpdate(address: String): FirmwareUpdateAuthorization {
                     authorizationStarted.complete(Unit)
-                    awaitCancellation()
+                    throw CancellationException("arming cancelled")
                 }
             }
         viewModel = createViewModel(controller = controller)
@@ -2903,11 +2903,14 @@ class FirmwareUpdateViewModelTest : FirmwareUpdateViewModelTestFixture() {
         viewModel.startUpdate()
         runCurrent()
         assertTrue(authorizationStarted.isCompleted)
-        viewModel.cancelUpdate()
         advanceUntilIdle()
 
         assertFalse(started)
-        assertIs<FirmwareUpdateState.Ready>(viewModel.state.value)
+        assertIs<FirmwareUpdateState.Ready>(
+            viewModel.state.value,
+            "the rethrow path resets the UI state and refreshes updates; a swallowed cancellation " +
+                "would surface as an Error nothing clears",
+        )
     }
 
     @Test
