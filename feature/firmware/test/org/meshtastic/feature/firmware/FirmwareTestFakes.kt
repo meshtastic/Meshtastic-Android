@@ -24,6 +24,7 @@ import org.meshtastic.core.datastore.model.PendingFirmwareRecovery
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.model.FirmwareRelease
 import org.meshtastic.core.model.MaintenanceUf2Manifest
+import org.meshtastic.core.repository.FirmwareUpdateAuthorization
 import org.meshtastic.core.repository.MaintenanceUf2Repository
 
 internal typealias StartUpdateHandler =
@@ -41,6 +42,10 @@ internal data class StartUpdateCall(
 internal class FakeFirmwareUpdateManager : FirmwareUpdateManager {
     val startUpdateCalls = mutableListOf<StartUpdateCall>()
     var startUpdateHandler: StartUpdateHandler = { _, _, _, _, _ -> null }
+
+    /** The authorization of the manager call currently running or most recently started. */
+    var lastAuthorization: FirmwareUpdateAuthorization? = null
+        private set
 
     var recoverDfuDeviceHandler:
         suspend (FirmwareRelease, DeviceHardware, String, (FirmwareUpdateState) -> Unit) -> FirmwareArtifact? =
@@ -66,7 +71,9 @@ internal class FakeFirmwareUpdateManager : FirmwareUpdateManager {
         address: String,
         updateState: (FirmwareUpdateState) -> Unit,
         firmwareUri: CommonUri?,
+        authorization: FirmwareUpdateAuthorization?,
     ): FirmwareArtifact? {
+        lastAuthorization = authorization
         startUpdateCalls += StartUpdateCall(release, hardware, address, firmwareUri)
         return startUpdateHandler(release, hardware, address, updateState, firmwareUri)
     }
@@ -76,7 +83,11 @@ internal class FakeFirmwareUpdateManager : FirmwareUpdateManager {
         hardware: DeviceHardware,
         address: String,
         updateState: (FirmwareUpdateState) -> Unit,
-    ): FirmwareArtifact? = recoverDfuDeviceHandler(release, hardware, address, updateState)
+        authorization: FirmwareUpdateAuthorization?,
+    ): FirmwareArtifact? {
+        lastAuthorization = authorization
+        return recoverDfuDeviceHandler(release, hardware, address, updateState)
+    }
 
     override suspend fun upgradeBootloaderOverBle(
         release: FirmwareRelease,
@@ -84,7 +95,11 @@ internal class FakeFirmwareUpdateManager : FirmwareUpdateManager {
         address: String,
         bootloader: BootloaderDfuZip,
         updateState: (FirmwareUpdateState) -> Unit,
-    ): FirmwareArtifact? = upgradeBootloaderOverBleHandler(release, hardware, address, bootloader, updateState)
+        authorization: FirmwareUpdateAuthorization?,
+    ): FirmwareArtifact? {
+        lastAuthorization = authorization
+        return upgradeBootloaderOverBleHandler(release, hardware, address, bootloader, updateState)
+    }
 }
 
 /** [FirmwareRecoverySource] that records writes; [pending] is only what a test puts there. */
@@ -94,11 +109,18 @@ internal class FakeFirmwareRecoverySource : FirmwareRecoverySource {
     var clearCount = 0
         private set
 
+    /**
+     * When set, [clear] parks on it before recording, so a test can move the world while the verification block is
+     * suspended inside the recovery clear.
+     */
+    var clearGate: (suspend () -> Unit)? = null
+
     override suspend fun set(recovery: PendingFirmwareRecovery) {
         setCalls += recovery
     }
 
     override suspend fun clear() {
+        clearGate?.invoke()
         clearCount++
     }
 }

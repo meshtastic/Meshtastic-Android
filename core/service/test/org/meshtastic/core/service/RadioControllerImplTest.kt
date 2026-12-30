@@ -19,38 +19,52 @@ package org.meshtastic.core.service
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.common.state.RadioOperationLock
+import org.meshtastic.core.common.util.NO_DEVICE_SELECTED
+import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.Position
+import org.meshtastic.core.network.repository.SerialDevicePresence
 import org.meshtastic.core.repository.ConnectionIdentity
 import org.meshtastic.core.repository.EditSettingsTransactionException
 import org.meshtastic.core.repository.LinkAdmissionState
 import org.meshtastic.core.repository.LocalNodeUnavailableException
 import org.meshtastic.core.repository.REMOTE_READ_TIMEOUT
+import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.core.testing.admin.FakeAdminApi
+import org.meshtastic.core.testing.ble.FakeBluetoothRepository
 import org.meshtastic.core.testing.database.FakeDatabaseManager
+import org.meshtastic.core.testing.lifecycle.TestLifecycleOwner
 import org.meshtastic.core.testing.location.FakeMeshLocationManager
+import org.meshtastic.core.testing.network.FakeNetworkRepository
 import org.meshtastic.core.testing.node.FakeNeighborInfoHandler
 import org.meshtastic.core.testing.node.FakeNodeManager
 import org.meshtastic.core.testing.node.FakeNodeRepository
@@ -61,6 +75,7 @@ import org.meshtastic.core.testing.packet.FakePacketRepository
 import org.meshtastic.core.testing.platform.FakeMeshNotificationManager
 import org.meshtastic.core.testing.platform.FakePlatformAnalytics
 import org.meshtastic.core.testing.prefs.FakeMeshPrefs
+import org.meshtastic.core.testing.prefs.FakeRadioPrefs
 import org.meshtastic.core.testing.prefs.FakeUiPrefs
 import org.meshtastic.core.testing.radio.FakeRadioConfigRepository
 import org.meshtastic.core.testing.radio.FakeRadioInterfaceService
@@ -188,6 +203,102 @@ class RadioControllerImplTest {
             deviceAddressChangeHook = { onDeviceAddressChanged?.invoke() },
             deviceSwitchLock = DeviceSwitchMutex(),
         )
+    }
+
+    private inner class RealServiceContext(
+        val shared: SharedRadioInterfaceService,
+        val links: FakeLinks,
+        val lock: RadioOperationLock,
+        val bluetooth: FakeBluetoothRepository,
+        private val controllerScope: CoroutineScope,
+        private val serviceRepository: ServiceRepositoryImpl,
+    ) {
+        fun createController(radio: RadioInterfaceService = shared): RadioControllerImpl = RadioControllerImpl(
+            serviceRepository = serviceRepository,
+            nodeRepository = nodeRepository,
+            tracerouteHandler = FakeTracerouteHandler(),
+            neighborInfoHandler = FakeNeighborInfoHandler(),
+            packetHandler = packetHandler,
+            nodeManager = nodeManager,
+            radioInterfaceService = radio,
+            sessionAdmin = SessionAdmin(radio, controllerScope.asServiceScope()),
+            locationManager = locationManager,
+            packetRepository = lazy { packetRepository },
+            dataHandler = lazy { dataHandler },
+            analytics = analytics,
+            meshPrefs = meshPrefs,
+            uiPrefs = uiPrefs,
+            databaseManager = databaseManager,
+            serviceNotifications = serviceNotifications,
+            radioOperationLock = lock,
+            radioConfigRepository = radioConfigRepository,
+            scope = controllerScope.asServiceScope(),
+            deviceAddressChangeHook = {},
+            deviceSwitchLock = DeviceSwitchMutex(),
+        )
+    }
+
+    /**
+     * Wires the service lifecycle stop to land inside a switch of [target]'s database swap — refusing the switch's
+     * admission claim — and hands back the startup scope the test then installs, claims and completes as the restart.
+     */
+    private fun TestScope.stoppedSwitchWithRestartScope(
+        target: String,
+        shared: SharedRadioInterfaceService,
+    ): CoroutineScope {
+        val startupScope = CoroutineScope(Job() + UnconfinedTestDispatcher(testScheduler))
+        databaseManager.onSwitchActiveDatabase = { address ->
+            if (address == target) shared.stopLinkAdmission()
+        }
+        return startupScope
+    }
+
+    private suspend fun TestScope.withRealRadio(
+        prefsAddress: String? = null,
+        body: suspend RealServiceContext.() -> Unit,
+    ) {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        val lifecycleOwner = TestLifecycleOwner()
+        var shared: SharedRadioInterfaceService? = null
+        try {
+            val bluetooth = FakeBluetoothRepository().apply { setBluetoothEnabled(true) }
+            val links = FakeLinks()
+            val lock = RadioOperationLock()
+            val prefs = FakeRadioPrefs().apply { devAddr.value = prefsAddress }
+            val serviceRepository = ServiceRepositoryImpl()
+            val service =
+                SharedRadioInterfaceService(
+                    dispatchers = CoroutineDispatchers(io = dispatcher, main = dispatcher, default = dispatcher),
+                    environment =
+                    LinkEnvironmentObserver(
+                        bluetoothRepository = bluetooth,
+                        networkRepository = FakeNetworkRepository(),
+                        serialDevicePresence =
+                        object : SerialDevicePresence {
+                            override val deviceKeys: StateFlow<Set<String>> = MutableStateFlow(emptySet())
+                        },
+                        radioOperationLock = lock,
+                        processLifecycle = lifecycleOwner.lifecycle,
+                    ),
+                    bluetoothRepository = bluetooth,
+                    processLifecycle = lifecycleOwner.lifecycle,
+                    radioPrefs = prefs,
+                    links = links,
+                    analytics = analytics,
+                    radioOperationLock = lock,
+                    serviceStateWriter = serviceRepository,
+                )
+            shared = service
+            RealServiceContext(service, links, lock, bluetooth, backgroundScope, serviceRepository).body()
+        } finally {
+            try {
+                withContext(NonCancellable) { shared?.disconnect() }
+            } finally {
+                lifecycleOwner.destroy()
+                Dispatchers.resetMain()
+            }
+        }
     }
 
     @Test
@@ -578,6 +689,1076 @@ class RadioControllerImplTest {
         advanceUntilIdle()
 
         assertEquals(listOf("disconnect", "writes-off", "database", "prefs", "transport"), callOrder)
+    }
+
+    @Test
+    fun `a pre-armed GATT refresh survives the switch stop and arms before the reselect`() = runTest {
+        val controller = createController(scope = backgroundScope)
+        meshPrefs.deviceAddress.value = "n"
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val calls = mutableListOf<String>()
+        radioInterfaceService.onDisconnect = { calls += "disconnect" }
+        radioInterfaceService.onRequestGattCacheInvalidation = { address -> calls += "gatt:$address" }
+        radioInterfaceService.setDeviceAddressResult = { address ->
+            calls += "select:$address"
+            address == target
+        }
+
+        controller.requestGattCacheInvalidationOnNextConnect(target)
+        calls.clear()
+        controller.setDeviceAddress(target)
+
+        assertEquals(target, radioInterfaceService.gattCacheInvalidationRequestedFor)
+        assertEquals(
+            listOf("disconnect", "gatt:$target", "select:$target"),
+            calls,
+            "the pre-arm is re-issued after the internal stop and before the target is reselected",
+        )
+    }
+
+    @Test
+    fun `a deselected firmware restore re-arms a pre-armed refresh carried across its stop`() = runTest {
+        val controller = createController(scope = backgroundScope)
+        meshPrefs.deviceAddress.value = "n"
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val calls = mutableListOf<String>()
+        radioInterfaceService.onDisconnect = { calls += "disconnect" }
+        radioInterfaceService.onRequestGattCacheInvalidation = { address -> calls += "gatt:$address" }
+        radioInterfaceService.setDeviceAddressResult = { address ->
+            calls += "select:$address"
+            address == target
+        }
+
+        controller.requestGattCacheInvalidationOnNextConnect(target)
+        val authorization = controller.beginFirmwareUpdate(target)
+        calls.clear()
+        assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = false))
+
+        assertEquals(target, radioInterfaceService.gattCacheInvalidationRequestedFor)
+        assertEquals(
+            listOf("disconnect", "gatt:$target", "select:$target"),
+            calls,
+            "the restore carries the pre-arm across its stop and re-arms before reselecting",
+        )
+    }
+
+    @Test
+    fun `firmware restore follows the live selection when prefs lag`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val live = "x11:22:33:44:55:66"
+        val controller = createController(scope = backgroundScope, deviceAddress = live)
+        meshPrefs.deviceAddress.value = target
+        val calls = mutableListOf<String>()
+        radioInterfaceService.onDisconnect = { calls += "disconnect" }
+        radioInterfaceService.onRequestGattCacheInvalidation = { address -> calls += "gatt:$address" }
+        radioInterfaceService.setDeviceAddressResult = { address ->
+            calls += "select:$address"
+            true
+        }
+
+        val restored = controller.restoreAfterFirmwareUpdate(target, authorization = null, refreshGattCache = true)
+
+        assertFalse(restored)
+        assertTrue(calls.isEmpty(), "a skipped restore neither stops nor arms over the newer radio")
+        assertNull(radioInterfaceService.gattCacheInvalidationRequestedFor)
+        assertEquals(live, radioInterfaceService.getDeviceAddress())
+    }
+
+    @Test
+    fun `firmware restore arms the refresh only after the internal stop and before reselect`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val controller = createController(scope = backgroundScope, deviceAddress = null)
+        val calls = mutableListOf<String>()
+        radioInterfaceService.onDisconnect = { calls += "disconnect" }
+        radioInterfaceService.onRequestGattCacheInvalidation = { address -> calls += "gatt:$address" }
+        radioInterfaceService.setDeviceAddressResult = { address ->
+            calls += "select:$address"
+            address == target
+        }
+
+        val authorization = controller.beginFirmwareUpdate(target)
+        assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
+
+        assertEquals(listOf("disconnect", "gatt:$target", "select:$target"), calls)
+        assertEquals(target, radioInterfaceService.gattCacheInvalidationRequestedFor)
+        assertEquals(target, radioInterfaceService.getDeviceAddress())
+    }
+
+    @Test
+    fun `firmware restore reruns activation for a failed same-address radio`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val controller =
+            createController(
+                scope = backgroundScope,
+                deviceAddress = target,
+                activeSession = null,
+                linkAdmissionAddress = target,
+            )
+        radioInterfaceService.failLinkAdmission(target)
+        val calls = mutableListOf<String>()
+        radioInterfaceService.onDisconnect = { calls += "disconnect" }
+        radioInterfaceService.onRequestGattCacheInvalidation = { calls += "gatt:$it" }
+        radioInterfaceService.setDeviceAddressResult = { address ->
+            calls += "select:$address"
+            address == target
+        }
+
+        assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization = null, refreshGattCache = true))
+
+        assertEquals(listOf<String?>(target), databaseManager.switchedAddresses)
+        assertEquals(target, databaseManager.readyAddress.value)
+        assertEquals(LinkAdmissionState.Ready(target), radioInterfaceService.linkAdmission.value)
+        assertEquals(listOf("disconnect", "gatt:$target", "select:$target"), calls)
+        assertEquals(target, radioInterfaceService.gattCacheInvalidationRequestedFor)
+        assertEquals(target, radioInterfaceService.getDeviceAddress())
+    }
+
+    @Test
+    fun `firmware restore reruns activation when a same-address ready admission is stale`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val controller =
+            createController(
+                scope = backgroundScope,
+                deviceAddress = target,
+                activeSession = null,
+                readyDatabaseAddress = null,
+                linkAdmissionAddress = target,
+            )
+        val calls = mutableListOf<String>()
+        radioInterfaceService.onDisconnect = { calls += "disconnect" }
+        radioInterfaceService.onRequestGattCacheInvalidation = { calls += "gatt:$it" }
+        radioInterfaceService.setDeviceAddressResult = { address ->
+            calls += "select:$address"
+            address == target
+        }
+
+        assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization = null, refreshGattCache = true))
+
+        assertEquals(listOf<String?>(target), databaseManager.switchedAddresses)
+        assertEquals(target, databaseManager.readyAddress.value)
+        assertEquals(LinkAdmissionState.Ready(target), radioInterfaceService.linkAdmission.value)
+        assertEquals(listOf("disconnect", "gatt:$target", "select:$target"), calls)
+        assertEquals(target, radioInterfaceService.gattCacheInvalidationRequestedFor)
+    }
+
+    @Test
+    fun `firmware restore keeps the transport-only path for a healthy same-address radio`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val controller = createController(scope = backgroundScope, deviceAddress = target, activeSession = null)
+        val calls = mutableListOf<String>()
+        radioInterfaceService.onDisconnect = { calls += "disconnect" }
+        radioInterfaceService.onRequestGattCacheInvalidation = { calls += "gatt:$it" }
+        radioInterfaceService.setDeviceAddressResult = { address ->
+            calls += "select:$address"
+            true
+        }
+
+        assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization = null, refreshGattCache = true))
+
+        assertEquals(listOf("gatt:$target", "select:$target"), calls)
+        assertTrue(databaseManager.switchedAddresses.isEmpty(), "a healthy same-address restore does not reactivate")
+        assertEquals(LinkAdmissionState.Ready(target), radioInterfaceService.linkAdmission.value)
+        assertEquals(target, radioInterfaceService.gattCacheInvalidationRequestedFor)
+    }
+
+    @Test
+    fun `a flash-authorized deselected live selection restores the firmware target`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val controller = createController(scope = backgroundScope, deviceAddress = NO_DEVICE_SELECTED)
+        val calls = mutableListOf<String>()
+        radioInterfaceService.onDisconnect = { calls += "disconnect" }
+        radioInterfaceService.onRequestGattCacheInvalidation = { address -> calls += "gatt:$address" }
+        radioInterfaceService.setDeviceAddressResult = { address ->
+            calls += "select:$address"
+            address == target
+        }
+
+        val authorization = controller.beginFirmwareUpdate(target)
+        assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
+
+        assertEquals(listOf("disconnect", "gatt:$target", "select:$target"), calls)
+        assertEquals(target, radioInterfaceService.gattCacheInvalidationRequestedFor)
+        assertEquals(target, radioInterfaceService.getDeviceAddress())
+    }
+
+    @Test
+    fun `a deselected wireless restore without flash authorization is refused without side effects`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val controller = createController(scope = backgroundScope, deviceAddress = NO_DEVICE_SELECTED)
+        val calls = mutableListOf<String>()
+        radioInterfaceService.onDisconnect = { calls += "disconnect" }
+        radioInterfaceService.onRequestGattCacheInvalidation = { address -> calls += "gatt:$address" }
+        radioInterfaceService.setDeviceAddressResult = { address ->
+            calls += "select:$address"
+            true
+        }
+
+        assertFalse(controller.restoreAfterFirmwareUpdate(target, authorization = null, refreshGattCache = true))
+
+        assertTrue(calls.isEmpty(), "an unauthorized restore never switches, stops or arms")
+        assertNull(radioInterfaceService.gattCacheInvalidationRequestedFor)
+        assertEquals(NO_DEVICE_SELECTED, radioInterfaceService.getDeviceAddress())
+        assertTrue(databaseManager.switchedAddresses.isEmpty())
+        assertTrue(meshPrefs.deviceAddressWrites.isEmpty())
+    }
+
+    @Test
+    fun `an explicit disconnect already on the sentinel invalidates the flash authorization`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val controller = createController(scope = backgroundScope, deviceAddress = target)
+        radioInterfaceService.setDeviceAddressResult = { it == target || it == NO_DEVICE_SELECTED || it == null }
+
+        val authorization = controller.beginFirmwareUpdate(target)
+        controller.releaseForFirmwareUpdate(authorization)
+        assertEquals(NO_DEVICE_SELECTED, radioInterfaceService.getDeviceAddress())
+        controller.setDeviceAddress(NO_DEVICE_SELECTED)
+
+        val calls = mutableListOf<String>()
+        radioInterfaceService.onDisconnect = { calls += "disconnect" }
+        radioInterfaceService.onRequestGattCacheInvalidation = { address -> calls += "gatt:$address" }
+        radioInterfaceService.setDeviceAddressResult = { address ->
+            calls += "select:$address"
+            true
+        }
+        databaseManager.switchedAddresses.clear()
+        assertFalse(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
+        assertTrue(calls.isEmpty(), "the repeated disconnect revoked the restore before any side effect")
+        assertNull(radioInterfaceService.gattCacheInvalidationRequestedFor)
+        assertEquals(NO_DEVICE_SELECTED, radioInterfaceService.getDeviceAddress())
+        assertTrue(databaseManager.switchedAddresses.isEmpty())
+    }
+
+    @Test
+    fun `a selection then disconnect refuses the earlier flash restore`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val other = "x11:22:33:44:55:66"
+        val controller = createController(scope = backgroundScope, deviceAddress = target)
+        radioInterfaceService.setDeviceAddressResult = { it in setOf(target, other, NO_DEVICE_SELECTED, null) }
+
+        val authorization = controller.beginFirmwareUpdate(target)
+        controller.releaseForFirmwareUpdate(authorization)
+        controller.setDeviceAddress(other)
+        controller.setDeviceAddress(NO_DEVICE_SELECTED)
+
+        val calls = mutableListOf<String>()
+        radioInterfaceService.onDisconnect = { calls += "disconnect" }
+        radioInterfaceService.onRequestGattCacheInvalidation = { address -> calls += "gatt:$address" }
+        radioInterfaceService.setDeviceAddressResult = { address ->
+            calls += "select:$address"
+            true
+        }
+        databaseManager.switchedAddresses.clear()
+        assertFalse(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
+        assertTrue(calls.isEmpty())
+        assertEquals(NO_DEVICE_SELECTED, radioInterfaceService.getDeviceAddress())
+        assertNull(radioInterfaceService.gattCacheInvalidationRequestedFor)
+        assertTrue(databaseManager.switchedAddresses.isEmpty())
+    }
+
+    @Test
+    fun `a stale flash release does not deselect another radio`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val other = "x11:22:33:44:55:66"
+        val controller = createController(scope = backgroundScope, deviceAddress = target)
+        radioInterfaceService.setDeviceAddressResult = { true }
+
+        val authorization = controller.beginFirmwareUpdate(target)
+        // Simulate the transport moving on without this controller's own switch path.
+        radioInterfaceService.setDeviceAddress(other)
+        controller.releaseForFirmwareUpdate(authorization)
+
+        assertEquals(other, radioInterfaceService.getDeviceAddress(), "a stale release leaves the new radio alone")
+        assertFalse(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
+        assertEquals(other, radioInterfaceService.getDeviceAddress())
+    }
+
+    @Test
+    fun `a stale release keeps the restore alive over the untouched pre-flash selection`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val before = "x11:22:33:44:55:66"
+        val controller = createController(scope = backgroundScope, deviceAddress = before)
+        radioInterfaceService.setDeviceAddressResult = { it in setOf(target, before, NO_DEVICE_SELECTED, null) }
+
+        // A disconnected recovery screen flashes a saved target while another radio stays selected, so the
+        // wireless handlers' own release is stale: the flash target was never the live selection.
+        val authorization = controller.beginFirmwareUpdate(target)
+        controller.releaseForFirmwareUpdate(authorization)
+
+        assertEquals(before, radioInterfaceService.getDeviceAddress(), "the stale release leaves the live radio alone")
+        assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
+        assertEquals(
+            target,
+            radioInterfaceService.getDeviceAddress(),
+            "the selection the flash started under is replaced when nobody changed it",
+        )
+        assertEquals(target, radioInterfaceService.gattCacheInvalidationRequestedFor)
+    }
+
+    @Test
+    fun `a restore refuses a selection the user makes during a stale-release flash`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val before = "x11:22:33:44:55:66"
+        val during = "x33:33:33:33:33:33"
+        val controller = createController(scope = backgroundScope, deviceAddress = before)
+        radioInterfaceService.setDeviceAddressResult = { true }
+
+        val authorization = controller.beginFirmwareUpdate(target)
+        controller.releaseForFirmwareUpdate(authorization)
+        controller.setDeviceAddress(during)
+
+        assertFalse(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
+        assertEquals(during, radioInterfaceService.getDeviceAddress(), "the mid-flash selection stays")
+        assertNull(radioInterfaceService.gattCacheInvalidationRequestedFor)
+    }
+
+    @Test
+    fun `a stale release loses the deselected-restore right`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val other = "x11:22:33:44:55:66"
+        val controller = createController(scope = backgroundScope, deviceAddress = target)
+        radioInterfaceService.setDeviceAddressResult = { true }
+
+        val authorization = controller.beginFirmwareUpdate(target)
+        // The transport moved on without this controller's own switch path, so the flash's release is stale and never
+        // deselected anything.
+        radioInterfaceService.setDeviceAddress(other)
+        controller.releaseForFirmwareUpdate(authorization)
+        radioInterfaceService.setDeviceAddress(NO_DEVICE_SELECTED)
+
+        val calls = mutableListOf<String>()
+        radioInterfaceService.onDisconnect = { calls += "disconnect" }
+        radioInterfaceService.onRequestGattCacheInvalidation = { address -> calls += "gatt:$address" }
+        radioInterfaceService.setDeviceAddressResult = { address ->
+            calls += "select:$address"
+            true
+        }
+        assertFalse(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
+        assertTrue(calls.isEmpty(), "a deselection this flash never performed grants no restore")
+        assertEquals(NO_DEVICE_SELECTED, radioInterfaceService.getDeviceAddress())
+        assertNull(radioInterfaceService.gattCacheInvalidationRequestedFor)
+    }
+
+    @Test
+    fun `a newer flash authorization replaces the previous one`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val controller = createController(scope = backgroundScope, deviceAddress = NO_DEVICE_SELECTED)
+        val calls = mutableListOf<String>()
+        radioInterfaceService.onDisconnect = { calls += "disconnect" }
+        radioInterfaceService.onRequestGattCacheInvalidation = { address -> calls += "gatt:$address" }
+        radioInterfaceService.setDeviceAddressResult = { address ->
+            calls += "select:$address"
+            address == target
+        }
+
+        val first = controller.beginFirmwareUpdate(target)
+        val second = controller.beginFirmwareUpdate(target)
+        assertFalse(controller.restoreAfterFirmwareUpdate(target, first, refreshGattCache = true))
+        assertTrue(calls.isEmpty(), "the superseded authorization has no side effect")
+        assertTrue(controller.restoreAfterFirmwareUpdate(target, second, refreshGattCache = false))
+        assertEquals(target, radioInterfaceService.getDeviceAddress())
+    }
+
+    @Test
+    fun `a stale release from a superseded flash leaves the newer flash selected and restorable`() = runTest {
+        val staleTarget = "xAA:BB:CC:DD:EE:FF"
+        val selected = "x11:22:33:44:55:66"
+        val controller = createController(scope = backgroundScope, deviceAddress = selected)
+        radioInterfaceService.setDeviceAddressResult = { true }
+
+        val stale = controller.beginFirmwareUpdate(staleTarget)
+        val fresh = controller.beginFirmwareUpdate(selected)
+        controller.releaseForFirmwareUpdate(stale)
+
+        assertEquals(selected, radioInterfaceService.getDeviceAddress(), "the stale release leaves the newer target")
+        controller.releaseForFirmwareUpdate(fresh)
+        assertEquals(NO_DEVICE_SELECTED, radioInterfaceService.getDeviceAddress())
+        assertTrue(controller.restoreAfterFirmwareUpdate(selected, fresh, refreshGattCache = false))
+    }
+
+    @Test
+    fun `a same-address user reselect restores without the flash authorization but a later disconnect still wins`() =
+        runTest {
+            val target = "xAA:BB:CC:DD:EE:FF"
+            val controller = createController(scope = backgroundScope, deviceAddress = target)
+            radioInterfaceService.setDeviceAddressResult = { it in setOf(target, NO_DEVICE_SELECTED, null) }
+
+            val authorization = controller.beginFirmwareUpdate(target)
+            controller.releaseForFirmwareUpdate(authorization)
+            controller.setDeviceAddress(target)
+            assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
+
+            controller.setDeviceAddress(NO_DEVICE_SELECTED)
+            val calls = mutableListOf<String>()
+            radioInterfaceService.onDisconnect = { calls += "disconnect" }
+            radioInterfaceService.onRequestGattCacheInvalidation = { address -> calls += "gatt:$address" }
+            radioInterfaceService.setDeviceAddressResult = { address ->
+                calls += "select:$address"
+                true
+            }
+            assertFalse(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
+            assertTrue(calls.isEmpty())
+            assertEquals(NO_DEVICE_SELECTED, radioInterfaceService.getDeviceAddress())
+        }
+
+    @Test
+    fun `a deselected serial restore keeps its legacy behavior`() = runTest {
+        val target = "s/dev/ttyUSB0"
+        val controller = createController(scope = backgroundScope, deviceAddress = NO_DEVICE_SELECTED)
+        val calls = mutableListOf<String>()
+        radioInterfaceService.onDisconnect = { calls += "disconnect" }
+        radioInterfaceService.onRequestGattCacheInvalidation = { address -> calls += "gatt:$address" }
+        radioInterfaceService.setDeviceAddressResult = { address ->
+            calls += "select:$address"
+            address == target
+        }
+
+        assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization = null, refreshGattCache = true))
+        assertEquals(listOf("disconnect", "select:$target"), calls)
+        assertEquals(target, radioInterfaceService.getDeviceAddress())
+    }
+
+    @Test
+    fun `runIfRadioOwned requires the live selection and active session`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val other = "x11:22:33:44:55:66"
+        val controller = createController(scope = backgroundScope, deviceAddress = target, activeSession = null)
+        radioInterfaceService.setActiveSession(RadioSessionContext(generation = 5L, address = target))
+        var runs = 0
+
+        assertEquals(
+            "ok",
+            controller.runIfRadioOwned(target, 5L) {
+                runs++
+                "ok"
+            },
+        )
+        assertNull(
+            controller.runIfRadioOwned(target, 6L) {
+                runs++
+                "wrong session"
+            },
+        )
+        assertNull(
+            controller.runIfRadioOwned(other, 5L) {
+                runs++
+                "wrong selection"
+            },
+        )
+        radioInterfaceService.setActiveSession(RadioSessionContext(generation = 6L, address = target))
+        assertNull(
+            controller.runIfRadioOwned(target, 5L) {
+                runs++
+                "replaced session"
+            },
+        )
+        assertEquals(1, runs)
+    }
+
+    @Test
+    fun `a firmware restore reaches the link opened through the real service`() = runTest {
+        withRealRadio {
+            nodeManager.myNodeNum.value = 1234
+            nodeManager.connectionIdentity.value = null
+            meshPrefs.deviceAddress.value = "n"
+            val controller = createController()
+            val target = "xAA:BB:CC:DD:EE:FF"
+
+            val authorization = controller.beginFirmwareUpdate(target)
+            assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
+            advanceUntilIdle()
+
+            assertEquals(target, shared.getDeviceAddress())
+            assertEquals(1, links.opened.single().gattRefreshes, "the replacement link takes the GATT refresh")
+        }
+    }
+
+    @Test
+    fun `a restore replaces another radio's pending refresh with its own`() = runTest {
+        withRealRadio {
+            nodeManager.myNodeNum.value = 1234
+            nodeManager.connectionIdentity.value = null
+            meshPrefs.deviceAddress.value = "n"
+            val controller = createController()
+            val target = "xAA:BB:CC:DD:EE:FF"
+            val other = "x11:22:33:44:55:66"
+
+            shared.requestGattCacheInvalidationOnNextConnect(other)
+            assertEquals(other, shared.pendingGattCacheInvalidationAddress)
+
+            val authorization = controller.beginFirmwareUpdate(target)
+            assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
+            advanceUntilIdle()
+
+            assertEquals(target, shared.getDeviceAddress())
+            assertEquals(
+                target,
+                shared.pendingGattCacheInvalidationAddress,
+                "the restore leaves its own target's refresh armed",
+            )
+            assertEquals(1, links.opened.single().gattRefreshes, "the opened link takes the target's refresh")
+        }
+    }
+
+    @Test
+    fun `releasing a flash deselects and drops its pending refresh`() = runTest {
+        withRealRadio(prefsAddress = "xAA:BB:CC:DD:EE:FF") {
+            nodeManager.myNodeNum.value = 1234
+            nodeManager.connectionIdentity.value = null
+            meshPrefs.deviceAddress.value = "xAA:BB:CC:DD:EE:FF"
+            shared.completeLinkAdmission("xAA:BB:CC:DD:EE:FF")
+            val controller = createController()
+            val target = "xAA:BB:CC:DD:EE:FF"
+
+            val authorization = controller.beginFirmwareUpdate(target)
+            shared.requestGattCacheInvalidationOnNextConnect(target)
+            assertEquals(target, shared.pendingGattCacheInvalidationAddress)
+
+            controller.releaseForFirmwareUpdate(authorization)
+            advanceUntilIdle()
+
+            assertNull(shared.getDeviceAddress(), "the release leaves the radio deselected")
+            assertNull(
+                shared.pendingGattCacheInvalidationAddress,
+                "the deselection ends the armed refresh",
+            )
+        }
+    }
+
+    @Test
+    fun `a restore reselects the target over a pre-flash selection left untouched`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val before = "x11:22:33:44:55:66"
+        val controller = createController(scope = backgroundScope, deviceAddress = before)
+        radioInterfaceService.setDeviceAddressResult = { it in setOf(target, before, NO_DEVICE_SELECTED, null) }
+
+        val authorization = controller.beginFirmwareUpdate(target)
+        assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
+
+        assertEquals(
+            target,
+            radioInterfaceService.getDeviceAddress(),
+            "the selection the flash started under is replaced when nobody changed it",
+        )
+        assertEquals(target, radioInterfaceService.gattCacheInvalidationRequestedFor)
+    }
+
+    @Test
+    fun `a restore refuses a selection changed during the flash`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val before = "x11:22:33:44:55:66"
+        val during = "x33:33:33:33:33:33"
+        val controller = createController(scope = backgroundScope, deviceAddress = before)
+        radioInterfaceService.setDeviceAddressResult = { true }
+
+        val authorization = controller.beginFirmwareUpdate(target)
+        controller.setDeviceAddress(during)
+
+        assertFalse(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
+        assertEquals(during, radioInterfaceService.getDeviceAddress(), "the mid-flash selection stays")
+        assertNull(radioInterfaceService.gattCacheInvalidationRequestedFor)
+    }
+
+    @Test
+    fun `a restore refuses a pre-flash selection moved and put back during the flash`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        val before = "x11:22:33:44:55:66"
+        val moved = "x33:33:33:33:33:33"
+        val controller = createController(scope = backgroundScope, deviceAddress = before)
+        radioInterfaceService.setDeviceAddressResult = { true }
+
+        val authorization = controller.beginFirmwareUpdate(target)
+        controller.setDeviceAddress(moved)
+        controller.setDeviceAddress(before)
+
+        assertFalse(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
+        assertEquals(before, radioInterfaceService.getDeviceAddress(), "the reverted selection stays selected")
+        assertNull(radioInterfaceService.gattCacheInvalidationRequestedFor)
+    }
+
+    @Test
+    fun `a failed same-address firmware restore activation opens no link and keeps the selection`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        withRealRadio(prefsAddress = target) {
+            shared.completeLinkAdmission(target)
+            nodeManager.myNodeNum.value = 1234
+            nodeManager.connectionIdentity.value = null
+            meshPrefs.deviceAddress.value = target
+            databaseManager.setReadyAddress(null)
+            databaseManager.onSwitchActiveDatabase = { throw IllegalStateException("activation failed") }
+            val controller = createController()
+
+            assertFailsWith<IllegalStateException> {
+                controller.restoreAfterFirmwareUpdate(target, authorization = null, refreshGattCache = true)
+            }
+            advanceUntilIdle()
+
+            assertEquals(target, shared.getDeviceAddress())
+            assertEquals(LinkAdmissionState.Failed(target), shared.linkAdmission.value)
+            assertEquals(target, meshPrefs.deviceAddress.value)
+            assertTrue(meshPrefs.deviceAddressWrites.isEmpty())
+            assertTrue(links.opened.isEmpty(), "no link opens while activation failed")
+        }
+    }
+
+    @Test
+    fun `a pending GATT refresh is carried across a same-address reactivation`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        withRealRadio(prefsAddress = target) {
+            links.retryEndsBackoff = false
+            nodeManager.myNodeNum.value = 1234
+            nodeManager.connectionIdentity.value = null
+            meshPrefs.deviceAddress.value = target
+            shared.completeLinkAdmission(target)
+            shared.connect()
+            val first = links.opened.single()
+            shared.requestGattCacheInvalidationOnNextConnect(target)
+            assertEquals(1, first.gattRefreshes)
+            assertEquals(
+                target,
+                shared.pendingGattCacheInvalidationAddress,
+                "the request stays pending while its link has not connected",
+            )
+            databaseManager.setReadyAddress(null)
+            val controller = createController()
+
+            controller.setDeviceAddress(target)
+            advanceUntilIdle()
+
+            assertEquals(2, links.opened.size)
+            assertEquals(
+                1,
+                links.opened.last().gattRefreshes,
+                "a pending request survives the activation stop and reaches the replacement link",
+            )
+            assertEquals(
+                target,
+                shared.pendingGattCacheInvalidationAddress,
+                "the carried request is bound to the replacement link until it connects",
+            )
+
+            // The carry spent the request's single transfer on the reactivation, so a replacement of the reopened
+            // link receives nothing.
+            bluetooth.setBluetoothEnabled(false)
+            bluetooth.setBluetoothEnabled(true)
+
+            assertEquals(3, links.opened.size)
+            assertEquals(
+                0,
+                links.opened.last().gattRefreshes,
+                "the carry through the reactivation leaves no transfer for the replacement link",
+            )
+            assertNull(shared.pendingGattCacheInvalidationAddress)
+        }
+    }
+
+    @Test
+    fun `a replacement-carried refresh is not carried again by a same-address reactivation`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        withRealRadio(prefsAddress = target) {
+            links.retryEndsBackoff = false
+            nodeManager.myNodeNum.value = 1234
+            nodeManager.connectionIdentity.value = null
+            meshPrefs.deviceAddress.value = target
+            shared.completeLinkAdmission(target)
+            shared.connect()
+            val first = links.opened.single()
+            shared.requestGattCacheInvalidationOnNextConnect(target)
+            assertEquals(1, first.gattRefreshes)
+
+            // An internal replacement spends the request's single transfer before the reactivation runs.
+            bluetooth.setBluetoothEnabled(false)
+            bluetooth.setBluetoothEnabled(true)
+
+            assertEquals(2, links.opened.size)
+            assertEquals(
+                1,
+                links.opened.last().gattRefreshes,
+                "the replacement takes the request's one transfer",
+            )
+
+            databaseManager.setReadyAddress(null)
+            val controller = createController()
+
+            controller.setDeviceAddress(target)
+            advanceUntilIdle()
+
+            assertEquals(3, links.opened.size)
+            assertEquals(
+                0,
+                links.opened.last().gattRefreshes,
+                "the reactivation does not hand a spent request to the reopened link",
+            )
+            assertNull(shared.pendingGattCacheInvalidationAddress)
+        }
+    }
+
+    @Test
+    fun `a restore-armed refresh keeps its own transfer across a replacement`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        withRealRadio {
+            links.retryEndsBackoff = false
+            nodeManager.myNodeNum.value = 1234
+            nodeManager.connectionIdentity.value = null
+            meshPrefs.deviceAddress.value = "n"
+            val controller = createController()
+
+            val authorization = controller.beginFirmwareUpdate(target)
+            assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
+            advanceUntilIdle()
+
+            assertEquals(1, links.opened.single().gattRefreshes, "the restore arms a fresh request for the link")
+
+            bluetooth.setBluetoothEnabled(false)
+            bluetooth.setBluetoothEnabled(true)
+
+            assertEquals(2, links.opened.size)
+            assertEquals(
+                1,
+                links.opened.last().gattRefreshes,
+                "a fresh request carries to its replacement once, like any explicit arm",
+            )
+
+            bluetooth.setBluetoothEnabled(false)
+            bluetooth.setBluetoothEnabled(true)
+
+            assertEquals(3, links.opened.size)
+            assertEquals(0, links.opened.last().gattRefreshes, "one request never reaches a second replacement")
+        }
+    }
+
+    @Test
+    fun `a firmware restore arms the GATT cache refresh for a Bluetooth address only - bluetooth armed`() = runTest {
+        withRealRadio {
+            nodeManager.myNodeNum.value = 1234
+            nodeManager.connectionIdentity.value = null
+            meshPrefs.deviceAddress.value = "n"
+            val controller = createController()
+            val target = "xAA:BB:CC:DD:EE:FF"
+
+            val authorization = controller.beginFirmwareUpdate(target)
+            assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
+            advanceUntilIdle()
+
+            assertEquals(target, shared.getDeviceAddress())
+            assertEquals(1, links.opened.single().gattRefreshes, "the opened Bluetooth link takes the refresh")
+        }
+    }
+
+    @Test
+    fun `a firmware restore arms the GATT cache refresh for a Bluetooth address only - tcp not armed`() = runTest {
+        withRealRadio {
+            nodeManager.myNodeNum.value = 1234
+            nodeManager.connectionIdentity.value = null
+            meshPrefs.deviceAddress.value = "n"
+            val controller = createController()
+            val target = "tcp:192.168.1.2"
+
+            val authorization = controller.beginFirmwareUpdate(target)
+            assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
+            advanceUntilIdle()
+
+            assertEquals(target, shared.getDeviceAddress())
+            assertNull(
+                shared.pendingGattCacheInvalidationAddress,
+                "production arms the cache refresh for Bluetooth addresses only",
+            )
+            assertEquals(
+                0,
+                links.opened.single().gattRefreshes,
+                "the opened TCP link takes no cache refresh",
+            )
+        }
+    }
+
+    @Test
+    fun `a spent GATT refresh is not re-armed by a same-address reactivation`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        withRealRadio(prefsAddress = target) {
+            nodeManager.myNodeNum.value = 1234
+            nodeManager.connectionIdentity.value = null
+            meshPrefs.deviceAddress.value = target
+            shared.completeLinkAdmission(target)
+            shared.connect()
+            val first = links.opened.single()
+            shared.requestGattCacheInvalidationOnNextConnect(target)
+            assertEquals(1, first.gattRefreshes)
+            first.connection.value = ConnectionState.Connected
+            assertNull(
+                shared.pendingGattCacheInvalidationAddress,
+                "a connection observed after arming spends the request",
+            )
+            databaseManager.setReadyAddress(null)
+            val controller = createController()
+
+            controller.setDeviceAddress(target)
+            advanceUntilIdle()
+
+            assertEquals(2, links.opened.size)
+            assertEquals(
+                0,
+                links.opened.last().gattRefreshes,
+                "the reactivation does not restore a request its link already spent",
+            )
+            assertNull(shared.pendingGattCacheInvalidationAddress, "no request stays armed for the replacement")
+        }
+    }
+
+    @Test
+    fun `a connection observed while the switch stops does not re-arm its GATT refresh`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        withRealRadio(prefsAddress = target) {
+            nodeManager.myNodeNum.value = 1234
+            nodeManager.connectionIdentity.value = null
+            meshPrefs.deviceAddress.value = target
+            shared.completeLinkAdmission(target)
+            shared.connect()
+            val first = links.opened.single()
+            shared.requestGattCacheInvalidationOnNextConnect(target)
+            assertEquals(1, first.gattRefreshes)
+            databaseManager.setReadyAddress(null)
+            val controller = createController()
+            val gate = CompletableDeferred<Unit>()
+            first.disconnectGate = gate
+
+            val switching = launch { controller.setDeviceAddress(target) }
+            try {
+                runCurrent()
+                assertEquals(1, first.disconnects, "the switch's stop is parked inside the link disconnect")
+                first.connection.value = ConnectionState.Connected
+                runCurrent()
+            } finally {
+                gate.complete(Unit)
+            }
+            advanceUntilIdle()
+            switching.join()
+
+            assertEquals(2, links.opened.size)
+            assertEquals(
+                0,
+                links.opened.last().gattRefreshes,
+                "a connection observed during the stop spends the request before it can transfer",
+            )
+            assertNull(shared.pendingGattCacheInvalidationAddress)
+        }
+    }
+
+    @Test
+    fun `a lifecycle stop during a switch drops the refresh carried across it`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        withRealRadio(prefsAddress = target) {
+            nodeManager.myNodeNum.value = 1234
+            nodeManager.connectionIdentity.value = null
+            meshPrefs.deviceAddress.value = target
+            shared.completeLinkAdmission(target)
+            shared.connect()
+            val first = links.opened.single()
+            shared.requestGattCacheInvalidationOnNextConnect(target)
+            assertEquals(1, first.gattRefreshes)
+            assertEquals(target, shared.pendingGattCacheInvalidationAddress)
+
+            databaseManager.setReadyAddress(null)
+            val controller = createController()
+            val startupScope = stoppedSwitchWithRestartScope(target, shared)
+
+            controller.setDeviceAddress(target)
+            advanceUntilIdle()
+
+            assertEquals(
+                LinkAdmissionState.Stopped,
+                shared.linkAdmission.value,
+                "the switch ran with a refused admission claim",
+            )
+            assertEquals(1, links.opened.size, "a stopped admission opens no link")
+            assertNull(
+                shared.pendingGattCacheInvalidationAddress,
+                "the lifecycle stop invalidates the refresh armed before it",
+            )
+
+            // The restart: the platform service installs its startup scope, claims and completes admission.
+            shared.installStartupScope(startupScope) { true }
+            shared.claimStartupAdmission(target, startupGeneration = 1L, startupScope)
+            shared.completeLinkAdmission(target)
+            shared.connect()
+
+            assertEquals(2, links.opened.size)
+            assertEquals(
+                0,
+                links.opened.last().gattRefreshes,
+                "the restarted link does not inherit the refresh armed before the stop",
+            )
+            assertNull(shared.pendingGattCacheInvalidationAddress)
+            startupScope.cancel()
+        }
+    }
+
+    @Test
+    fun `a lifecycle stop after the switch admission claim rejects the carried refresh`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        withRealRadio(prefsAddress = target) {
+            nodeManager.myNodeNum.value = 1234
+            nodeManager.connectionIdentity.value = null
+            meshPrefs.deviceAddress.value = target
+            shared.completeLinkAdmission(target)
+            shared.connect()
+            val first = links.opened.single()
+            shared.requestGattCacheInvalidationOnNextConnect(target)
+            assertEquals(1, first.gattRefreshes)
+
+            databaseManager.setReadyAddress(null)
+            val startupScope = CoroutineScope(Job() + UnconfinedTestDispatcher(testScheduler))
+            val stoppingAfterClaim =
+                object : RadioInterfaceService by shared {
+                    override fun claimLinkAdmission(next: LinkAdmissionState): LinkAdmissionState? =
+                        shared.claimLinkAdmission(next).also { replaced ->
+                            if (replaced != null) shared.stopLinkAdmission()
+                        }
+                }
+            val controller = createController(stoppingAfterClaim)
+
+            controller.setDeviceAddress(target)
+            advanceUntilIdle()
+
+            assertEquals(LinkAdmissionState.Stopped, shared.linkAdmission.value)
+            assertNull(
+                shared.pendingGattCacheInvalidationAddress,
+                "a stop after the admission claim rejects the arm the switch still holds",
+            )
+
+            shared.installStartupScope(startupScope) { true }
+            shared.claimStartupAdmission(target, startupGeneration = 1L, startupScope)
+            shared.completeLinkAdmission(target)
+            shared.connect()
+
+            assertEquals(2, links.opened.size)
+            assertEquals(0, links.opened.last().gattRefreshes)
+            assertNull(shared.pendingGattCacheInvalidationAddress)
+            startupScope.cancel()
+        }
+    }
+
+    @Test
+    fun `a lifecycle stop after arming before the selection publish clears the refresh`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        withRealRadio(prefsAddress = target) {
+            nodeManager.myNodeNum.value = 1234
+            nodeManager.connectionIdentity.value = null
+            meshPrefs.deviceAddress.value = target
+            shared.completeLinkAdmission(target)
+            shared.connect()
+            val first = links.opened.single()
+            shared.requestGattCacheInvalidationOnNextConnect(target)
+            assertEquals(1, first.gattRefreshes)
+
+            databaseManager.setReadyAddress(null)
+            val startupScope = CoroutineScope(Job() + UnconfinedTestDispatcher(testScheduler))
+            var stopAfterArm = true
+            val stoppingAfterArm =
+                object : RadioInterfaceService by shared {
+                    override suspend fun requestGattCacheInvalidationOnNextConnect(
+                        address: String,
+                        expectedLifecycleStopGeneration: Long?,
+                        reOffered: Boolean,
+                    ) {
+                        shared.requestGattCacheInvalidationOnNextConnect(
+                            address,
+                            expectedLifecycleStopGeneration,
+                            reOffered,
+                        )
+                        if (stopAfterArm) {
+                            stopAfterArm = false
+                            shared.stopLinkAdmission()
+                        }
+                    }
+                }
+            val controller = createController(stoppingAfterArm)
+
+            controller.setDeviceAddress(target)
+            advanceUntilIdle()
+
+            assertEquals(LinkAdmissionState.Stopped, shared.linkAdmission.value)
+            assertNull(
+                shared.pendingGattCacheInvalidationAddress,
+                "a stop between arming and the selection publish clears the pending refresh",
+            )
+
+            shared.installStartupScope(startupScope) { true }
+            shared.claimStartupAdmission(target, startupGeneration = 1L, startupScope)
+            shared.completeLinkAdmission(target)
+            shared.connect()
+
+            assertEquals(2, links.opened.size)
+            assertEquals(0, links.opened.last().gattRefreshes)
+            assertNull(shared.pendingGattCacheInvalidationAddress)
+            startupScope.cancel()
+        }
+    }
+
+    @Test
+    fun `a GATT refresh requested after a lifecycle stop reaches the restarted link`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        withRealRadio(prefsAddress = target) {
+            nodeManager.myNodeNum.value = 1234
+            nodeManager.connectionIdentity.value = null
+            meshPrefs.deviceAddress.value = target
+            val startupScope = CoroutineScope(Job() + UnconfinedTestDispatcher(testScheduler))
+
+            shared.stopLinkAdmission()
+            shared.installStartupScope(startupScope) { true }
+            shared.claimStartupAdmission(target, startupGeneration = 1L, startupScope)
+            shared.completeLinkAdmission(target)
+            val controller = createController()
+            controller.requestGattCacheInvalidationOnNextConnect(target)
+            shared.connect()
+
+            assertEquals(1, links.opened.size)
+            assertEquals(
+                1,
+                links.opened.single().gattRefreshes,
+                "an explicit request after the lifecycle stop stands for the restarted link",
+            )
+            assertEquals(target, shared.pendingGattCacheInvalidationAddress)
+            startupScope.cancel()
+        }
+    }
+
+    @Test
+    fun `a spent refresh is not carried across a stopped switch to the restart`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        withRealRadio(prefsAddress = target) {
+            nodeManager.myNodeNum.value = 1234
+            nodeManager.connectionIdentity.value = null
+            meshPrefs.deviceAddress.value = target
+            shared.completeLinkAdmission(target)
+            shared.connect()
+            val first = links.opened.single()
+            shared.requestGattCacheInvalidationOnNextConnect(target)
+            assertEquals(1, first.gattRefreshes)
+            first.connection.value = ConnectionState.Connected
+            assertNull(shared.pendingGattCacheInvalidationAddress, "the connection spends the request")
+
+            databaseManager.setReadyAddress(null)
+            val controller = createController()
+            val startupScope = stoppedSwitchWithRestartScope(target, shared)
+
+            controller.setDeviceAddress(target)
+            advanceUntilIdle()
+
+            assertEquals(LinkAdmissionState.Stopped, shared.linkAdmission.value)
+
+            shared.installStartupScope(startupScope) { true }
+            shared.claimStartupAdmission(target, startupGeneration = 1L, startupScope)
+            shared.completeLinkAdmission(target)
+            shared.connect()
+
+            assertEquals(2, links.opened.size)
+            assertEquals(
+                0,
+                links.opened.last().gattRefreshes,
+                "a spent request is not resurrected on the restarted link",
+            )
+            assertNull(shared.pendingGattCacheInvalidationAddress)
+            startupScope.cancel()
+        }
     }
 
     @Test
@@ -1178,6 +2359,37 @@ class RadioControllerImplTest {
     }
 
     @Test
+    fun `a connected same-address reselect keeps the live session owned`() = runTest {
+        val target = "xAA:BB:CC:DD:EE:FF"
+        withRealRadio(prefsAddress = target) {
+            nodeManager.myNodeNum.value = 1234
+            nodeManager.connectionIdentity.value = null
+            meshPrefs.deviceAddress.value = target
+            databaseManager.setReadyAddress(target)
+            shared.completeLinkAdmission(target)
+            shared.connect()
+            val link = links.opened.single()
+            link.connection.value = ConnectionState.Connected
+            runCurrent()
+            val session = checkNotNull(link.host.openSession()) { "the connected link admits a session" }
+            val controller = createController()
+
+            controller.setDeviceAddress(target)
+            advanceUntilIdle()
+
+            assertEquals(target, shared.getDeviceAddress())
+            assertSame(
+                session,
+                shared.activeSession.value,
+                "a connected same-address reselect is a transport no-op that keeps the session",
+            )
+            assertTrue(shared.isSessionActive(session), "the preserved session still owns admission")
+            val ownership = checkNotNull(controller.admitRadioOwnership(target, session.generation))
+            ownership.release()
+        }
+    }
+
+    @Test
     fun reselectingAFailedRadioRerunsActivationAndClaimsReady() = runTest {
         val controller =
             createController(
@@ -1616,6 +2828,171 @@ class RadioControllerImplTest {
     }
 
     @Test
+    fun postUpdateResetOnlyTargetsTheVerifiedLocalSession() = runTest {
+        val admin = recordingAdmin()
+        val controller = editController(backgroundScope, admin)
+        controller.factoryResetOn(EDIT_SESSION, destNum = 1234)
+        assertEquals(listOf("factoryReset:false"), admin.commands)
+        assertTrue(admin.targets.isEmpty())
+
+        assertEquals(AdminResult.NodeUnreachable, controller.factoryResetOn(EDIT_SESSION, destNum = 101))
+        radioInterfaceService.setActiveSession(EDIT_SESSION.copy(generation = EDIT_SESSION.generation + 1))
+        assertEquals(AdminResult.NodeUnreachable, controller.factoryResetOn(EDIT_SESSION, destNum = 1234))
+        radioInterfaceService.setActiveSession(null)
+        assertEquals(AdminResult.NodeUnreachable, controller.factoryResetOn(EDIT_SESSION, destNum = 1234))
+        assertEquals(listOf("factoryReset:false"), admin.commands)
+    }
+
+    @Test
+    fun postUpdateResetLinkLossAfterDispatchIsUnconfirmed() = runTest {
+        val outcomes =
+            listOf<suspend () -> AdminResult<Unit>>(
+                { throw MeshtasticException.Transport("reset link dropped after write") },
+                { AdminResult.NodeUnreachable },
+            )
+        for (outcome in outcomes) {
+            val admin =
+                recordingAdmin().apply {
+                    factoryResetHandler = { preserve ->
+                        commands += "factoryReset:$preserve"
+                        outcome()
+                    }
+                }
+            val controller = editController(backgroundScope, admin)
+
+            assertEquals(AdminResult.Timeout, controller.factoryResetOn(EDIT_SESSION, destNum = 1234))
+            assertEquals(
+                listOf("factoryReset:false"),
+                admin.commands,
+                "a post-dispatch link loss is unconfirmed and never retried",
+            )
+            assertEquals(AdminResult.NodeUnreachable, controller.factoryResetOn(EDIT_SESSION, destNum = 101))
+        }
+    }
+
+    @Test
+    fun postUpdateResetDispatchesOnTheVerifiedSessionAndSessionLossIsUnconfirmed() = runTest {
+        val (controller, transport) = resetSdkRadio()
+        val reset = async { controller.factoryResetOn(EDIT_SESSION, destNum = 123) }
+        runCurrent()
+
+        assertEquals(1, factoryResetPackets(transport).size, "the reset reached the SDK transport once")
+        assertFalse(reset.isCompleted, "the reset waits for its routing answer")
+
+        radioInterfaceService.disconnect()
+        val result = reset.await()
+
+        assertEquals(
+            AdminResult.Timeout,
+            result,
+            "a transmitted reset whose session closes is unconfirmed, not cancelled",
+        )
+        assertFalse(reset.isCancelled, "session closure must not cancel the caller")
+        assertEquals(1, factoryResetPackets(transport).size, "the reset is never retried or dispatched twice")
+    }
+
+    @Test
+    fun postUpdateResetCallerCancellationPropagatesWithoutRetry() = runTest {
+        val (controller, transport) = resetSdkRadio()
+        val reset = async { controller.factoryResetOn(EDIT_SESSION, destNum = 123) }
+        runCurrent()
+        assertEquals(1, factoryResetPackets(transport).size)
+
+        reset.cancel()
+        assertFailsWith<CancellationException> { reset.await() }
+        runCurrent()
+
+        assertEquals(1, factoryResetPackets(transport).size, "a cancelled caller never retries the reset")
+        assertTrue(radioInterfaceService.isSessionActive(EDIT_SESSION), "cancelling the caller keeps the session")
+    }
+
+    @Test
+    fun postUpdateResetRefusesAReconnectedClientWhoseLocalNodeChanged() = runTest {
+        val transport =
+            FakeRadioTransport(
+                identity = TransportIdentity("fake:reset-reconnect"),
+                autoHandshake = true,
+                autoQueueStatus = true,
+                nodeNum = 123,
+            )
+        val client =
+            RadioClient.Builder()
+                .transport(transport)
+                .storage(InMemoryStorageProvider())
+                .autoSyncTimeOnConnect(false)
+                .coroutineContext(backgroundScope.coroutineContext)
+                .rpcTimeout(60.seconds)
+                .sendAckTimeout(60.seconds)
+                .build()
+        val controller =
+            createController(
+                scope = backgroundScope,
+                myNodeNum = 123,
+                deviceAddress = EDIT_SESSION.address,
+                activeSession = null,
+            )
+        radioInterfaceService.client = client
+        radioInterfaceService.adminApi = null
+        radioInterfaceService.sessionActiveResolver = null
+        radioInterfaceService.sessionScopeResolver = null
+        radioInterfaceService.setActiveSession(EDIT_SESSION, backgroundScope)
+        client.connect()
+        runCurrent()
+        assertEquals(123, client.ownNode.value?.num)
+
+        transport.nodeNum = 456
+        client.disconnect()
+        runCurrent()
+        client.connect()
+        runCurrent()
+        assertEquals(456, client.ownNode.value?.num)
+
+        assertEquals(AdminResult.NodeUnreachable, controller.factoryResetOn(EDIT_SESSION, destNum = 123))
+        assertTrue(factoryResetPackets(transport).isEmpty(), "the reconnected node must not receive the reset")
+        assertTrue(radioInterfaceService.isSessionActive(EDIT_SESSION), "the refusal leaves the app session open")
+    }
+
+    @Test
+    fun postUpdateResetIsRejectedWhenTheVerifiedSessionIsReplacedDuringDispatch() = runTest {
+        val admin = recordingAdmin()
+        val controller = editController(backgroundScope, admin)
+        val sessionScope =
+            CoroutineScope(backgroundScope.coroutineContext + SupervisorJob(backgroundScope.coroutineContext[Job]))
+        radioInterfaceService.sessionActiveResolver = null
+        radioInterfaceService.sessionScopeResolver = null
+        radioInterfaceService.setActiveSession(EDIT_SESSION, sessionScope)
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val attempts = mutableListOf<RadioSessionContext?>()
+        val submissions = mutableListOf<RadioSessionContext?>()
+        admin.factoryResetHandler = { preserve ->
+            attempts += radioInterfaceService.activeSession.value
+            entered.complete(Unit)
+            release.await()
+            admin.commands += "factoryReset:$preserve"
+            submissions += radioInterfaceService.activeSession.value
+            AdminResult.Success(Unit)
+        }
+
+        val reset = async { controller.factoryResetOn(EDIT_SESSION, destNum = 1234) }
+        runCurrent()
+        entered.await()
+        // A closes and drains its session work; B is then admitted on the same link before the paused call resumes.
+        radioInterfaceService.disconnect()
+        val replacement = EDIT_SESSION.copy(generation = EDIT_SESSION.generation + 1)
+        radioInterfaceService.setActiveSession(replacement, sessionScope)
+        release.complete(Unit)
+        val result = reset.await()
+
+        assertEquals(listOf<RadioSessionContext?>(EDIT_SESSION), attempts, "the reset started on the verified session")
+        assertEquals(AdminResult.Timeout, result, "a closed session leaves an attempted dispatch unconfirmed")
+        assertTrue(submissions.isEmpty(), "the replacement session must never receive the reset")
+        assertTrue(admin.commands.isEmpty(), "the paused dispatch was cancelled before submission")
+        assertEquals(replacement, radioInterfaceService.activeSession.value)
+        sessionScope.cancel()
+    }
+
+    @Test
     fun lifecycleCommandsReachTheTargetNodeWithTheirArguments() = runTest {
         val admin = recordingAdmin()
         val controller = editController(backgroundScope, admin)
@@ -1673,6 +3050,7 @@ class RadioControllerImplTest {
         val commands = mutableListOf<String>()
         val rpcTimeouts = mutableListOf<Duration>()
         var contactResult: AdminResult<Unit> = AdminResult.Success(Unit)
+        var factoryResetHandler: (suspend (Boolean) -> AdminResult<Unit>)? = null
 
         override fun forNode(dest: NodeId): AdminApi = also { targets += dest }
 
@@ -1704,7 +3082,10 @@ class RadioControllerImplTest {
 
         override suspend fun shutdown(after: Duration) = record("shutdown:$after")
 
-        override suspend fun factoryReset(preserveBleBonds: Boolean) = record("factoryReset:$preserveBleBonds")
+        override suspend fun factoryReset(preserveBleBonds: Boolean): AdminResult<Unit> {
+            val handler = factoryResetHandler
+            return if (handler != null) handler(preserveBleBonds) else record("factoryReset:$preserveBleBonds")
+        }
 
         override suspend fun nodeDbReset(preserveFavorites: Boolean) = record("nodeDbReset:$preserveFavorites")
 
@@ -2192,6 +3573,28 @@ class RadioControllerImplTest {
         radioInterfaceService.client = client
         return Triple(controller, transport, client)
     }
+
+    private suspend fun TestScope.resetSdkRadio(): Pair<RadioControllerImpl, FakeRadioTransport> {
+        val (transport, client) = hamClient()
+        val controller =
+            createController(
+                scope = backgroundScope,
+                myNodeNum = 123,
+                deviceAddress = EDIT_SESSION.address,
+                activeSession = null,
+            )
+        radioInterfaceService.client = client
+        radioInterfaceService.adminApi = null
+        radioInterfaceService.sessionActiveResolver = null
+        radioInterfaceService.sessionScopeResolver = null
+        radioInterfaceService.setActiveSession(EDIT_SESSION, backgroundScope)
+        client.connect()
+        runCurrent()
+        return controller to transport
+    }
+
+    private fun factoryResetPackets(transport: FakeRadioTransport): List<MeshPacket> =
+        transport.outboundPackets().filter { hamAdminOf(it)?.factory_reset_device == 1 }
 
     // Regression: sending the caller's zero tx_power/frequency instead of the radio's LoRa values.
     // Oracle: firmware AdminModule.cpp:1942-1943 applies both verbatim.

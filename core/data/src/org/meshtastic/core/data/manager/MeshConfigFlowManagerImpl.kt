@@ -89,7 +89,7 @@ class MeshConfigFlowManagerImpl(
                 runForSession(session) {
                     nodeManager.setNodeDbReady(false)
                     nodeManager.setAllowNodeDbWrites(false)
-                    publishMyNodeIdentity(myInfo, session)
+                    publishMyNodeIdentity(myInfo, info.firmwareVersion, session)
                     nodeManager.setFirmwareVersion(metadata?.firmware_version, session)
                 }
             if (!admitted) return@runWhileForSession
@@ -190,7 +190,7 @@ class MeshConfigFlowManagerImpl(
         return isActiveSession(session)
     }
 
-    private fun publishMyNodeIdentity(myInfo: ProtoMyNodeInfo, session: RadioSessionContext) {
+    private fun publishMyNodeIdentity(myInfo: ProtoMyNodeInfo, firmwareVersion: String?, session: RadioSessionContext) {
         // The hardware device ID is raw bytes. Hex preserves it for database association.
         val deviceId = myInfo.device_id.hex().takeIf { it.isNotBlank() }
         nodeManager.setMyDeviceId(deviceId)
@@ -200,6 +200,7 @@ class MeshConfigFlowManagerImpl(
             address = session.address,
             nodeNum = myInfo.my_node_num,
             deviceId = deviceId,
+            firmwareVersion = firmwareVersion,
         )
         Logger.d {
             "[DeviceAssociation] fresh-identity node=${myInfo.my_node_num} " + "deviceIdPresent=${deviceId != null}"

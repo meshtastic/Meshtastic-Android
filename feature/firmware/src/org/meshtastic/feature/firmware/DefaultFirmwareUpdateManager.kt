@@ -24,6 +24,7 @@ import org.meshtastic.core.common.state.RadioOperationLock
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.model.FirmwareRelease
+import org.meshtastic.core.repository.FirmwareUpdateAuthorization
 import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
 import org.meshtastic.core.repository.RadioPrefs
 import org.meshtastic.core.repository.isBle
@@ -31,7 +32,6 @@ import org.meshtastic.core.repository.isSerial
 import org.meshtastic.core.repository.isTcp
 import org.meshtastic.sdk.firmwareupdate.FirmwareImage
 import org.meshtastic.sdk.firmwareupdate.FirmwareUpdater
-import org.meshtastic.sdk.firmwareupdate.MeshLink
 import org.meshtastic.sdk.firmwareupdate.UpdateEvent
 
 /** Which update path a connection and device architecture take. */
@@ -54,7 +54,7 @@ internal enum class FirmwareUpdateRoute {
 class DefaultFirmwareUpdateManager(
     private val radioPrefs: RadioPrefs,
     private val updater: FirmwareUpdater,
-    private val meshLink: MeshLink,
+    private val meshLink: RadioMeshLink,
     private val usbUpdateHandler: UsbUpdateHandler,
     private val imageObtainer: FirmwareImageObtainer,
     private val radioOperationLock: RadioOperationLock,
@@ -67,6 +67,7 @@ class DefaultFirmwareUpdateManager(
         address: String,
         updateState: (FirmwareUpdateState) -> Unit,
         firmwareUri: CommonUri?,
+        authorization: FirmwareUpdateAuthorization?,
     ): FirmwareArtifact? = radioOperationLock.withOperation(RadioOperation.FirmwareUpdate) {
         val target = getTarget(address)
         when (route(hardware)) {
@@ -79,14 +80,15 @@ class DefaultFirmwareUpdateManager(
                     firmwareUri = firmwareUri,
                 )
 
-            FirmwareUpdateRoute.NordicDfu -> nordicDfu(release, hardware, target, updateState, firmwareUri)
+            FirmwareUpdateRoute.NordicDfu ->
+                nordicDfu(release, hardware, target, updateState, firmwareUri, authorization)
 
             FirmwareUpdateRoute.Esp32Ota -> {
                 val obtained = imageObtainer.esp32(release, hardware, firmwareUri, updateState)
                 obtained.image?.let {
                     firmwareUpdateStatusRepository.beginOtaUpdate()
                     try {
-                        runUpdate(it, target, updateState)
+                        runUpdate(it, target, authorization, updateState)
                     } finally {
                         // A radio that rejects the OTA request never reaches release(), which would end the
                         // preflight.
@@ -103,11 +105,12 @@ class DefaultFirmwareUpdateManager(
         hardware: DeviceHardware,
         address: String,
         updateState: (FirmwareUpdateState) -> Unit,
+        authorization: FirmwareUpdateAuthorization?,
     ): FirmwareArtifact? = radioOperationLock.withOperation(RadioOperation.FirmwareUpdate) {
         // Recovery is inherently a BLE DFU operation — route straight to the DFU handler rather than the
         // connection-type dispatch in route(), which would fail with no live connection. The handler derives
         // MAC+1 from address and its buttonless trigger already no-ops when the device is already in DFU mode.
-        nordicDfu(release, hardware, address, updateState, firmwareUri = null)
+        nordicDfu(release, hardware, address, updateState, firmwareUri = null, authorization = authorization)
     }
 
     override suspend fun upgradeBootloaderOverBle(
@@ -116,11 +119,12 @@ class DefaultFirmwareUpdateManager(
         address: String,
         bootloader: BootloaderDfuZip,
         updateState: (FirmwareUpdateState) -> Unit,
+        authorization: FirmwareUpdateAuthorization?,
     ): FirmwareArtifact? = radioOperationLock.withOperation(RadioOperation.FirmwareUpdate) {
         check(radioPrefs.isBle() && hardware.isNrf52Arc) { "BLE bootloader upgrade needs an nRF52 node on BLE" }
         val obtained = imageObtainer.nordicBootloaderUpgrade(release, hardware, bootloader, updateState)
         obtained.image?.let {
-            runUpdate(it, address, updateState)
+            runUpdate(it, address, authorization, updateState)
         }
         obtained.artifact
     }
@@ -131,17 +135,25 @@ class DefaultFirmwareUpdateManager(
         target: String,
         updateState: (FirmwareUpdateState) -> Unit,
         firmwareUri: CommonUri?,
+        authorization: FirmwareUpdateAuthorization?,
     ): FirmwareArtifact? {
         val obtained = imageObtainer.nordicDfu(release, hardware, firmwareUri, updateState)
         obtained.image?.let {
-            runUpdate(it, target, updateState)
+            runUpdate(it, target, authorization, updateState)
         }
         return obtained.artifact
     }
 
-    private suspend fun runUpdate(image: FirmwareImage, address: String, updateState: (FirmwareUpdateState) -> Unit) {
+    private suspend fun runUpdate(
+        image: FirmwareImage,
+        address: String,
+        authorization: FirmwareUpdateAuthorization?,
+        updateState: (FirmwareUpdateState) -> Unit,
+    ) {
+        val flashAuthorization =
+            requireNotNull(authorization) { "A wireless firmware update requires a flash authorization" }
         val mapper = UpdateStateMapper(updateState)
-        updater.update(image, address, meshLink).collect(mapper::onEvent)
+        updater.update(image, address, meshLink.forAuthorization(flashAuthorization)).collect(mapper::onEvent)
     }
 
     internal fun route(hardware: DeviceHardware): FirmwareUpdateRoute = when {

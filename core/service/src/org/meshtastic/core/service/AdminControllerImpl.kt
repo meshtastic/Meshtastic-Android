@@ -20,6 +20,8 @@ import co.touchlab.kermit.Logger
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okio.ByteString
 import okio.ByteString.Companion.toByteString
@@ -342,6 +344,51 @@ internal class AdminControllerImpl(
     override suspend fun factoryReset(destNum: Int): AdminResult<Unit> {
         Logger.i { "Factory reset requested for node $destNum" }
         return onNode(destNum) { factoryReset(preserveBleBonds = false) }
+    }
+
+    /**
+     * Sends the local factory reset only while [session] owns admission, in that session's scope so teardown cancels
+     * it. A refusal before dispatch is [AdminResult.NodeUnreachable]; a session loss or transport failure after
+     * dispatch starts is [AdminResult.Timeout] (unconfirmed), while explicit caller cancellation propagates.
+     */
+    override suspend fun factoryResetOn(session: RadioSessionContext, destNum: Int): AdminResult<Unit> {
+        if (!isLocal(destNum)) return AdminResult.NodeUnreachable
+        var dispatchAttempted = false
+        var result: AdminResult<Unit>? = null
+        val completed =
+            radio.runInSession(session) {
+                if (!radio.isSessionActive(session)) return@runInSession
+                val client = radio.clientForSession(session)
+                val admin = client?.admin ?: radio.adminForSession(session) ?: return@runInSession
+                if (client != null && client.ownNode.value?.num != destNum) {
+                    Logger.w { "Factory reset refused: live radio node does not match verified node $destNum" }
+                    return@runInSession
+                }
+                currentCoroutineContext().ensureActive()
+                dispatchAttempted = true
+                result =
+                    try {
+                        admin.factoryReset(preserveBleBonds = false).let { outcome ->
+                            if (outcome == AdminResult.NodeUnreachable) {
+                                Logger.w { "Factory reset outcome unconfirmed after dispatch: $outcome" }
+                                AdminResult.Timeout
+                            } else {
+                                outcome
+                            }
+                        }
+                    } catch (e: MeshtasticException) {
+                        // The link may have dropped because the transmitted reset rebooted the radio, so this is not a
+                        // proven pre-dispatch refusal. Report it as unconfirmed so callers keep the expected reboot.
+                        Logger.w(e) { "Factory reset ended with the verified radio session" }
+                        AdminResult.Timeout
+                    }
+            }
+        val outcome = result
+        return when {
+            outcome != null -> outcome
+            completed || !dispatchAttempted -> AdminResult.NodeUnreachable
+            else -> AdminResult.Timeout
+        }
     }
 
     override suspend fun nodedbReset(destNum: Int, preserveFavorites: Boolean): AdminResult<Unit> =

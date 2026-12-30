@@ -204,6 +204,11 @@ class FakeAdminController : AdminController {
         return AdminResult.Timeout
     }
 
+    override suspend fun factoryResetOn(session: RadioSessionContext, destNum: Int): AdminResult<Unit> {
+        record("factoryResetOn", session, destNum)
+        return AdminResult.Timeout
+    }
+
     override suspend fun nodedbReset(destNum: Int, preserveFavorites: Boolean): AdminResult<Unit> {
         record("nodedbReset", destNum, preserveFavorites)
         return AdminResult.Timeout

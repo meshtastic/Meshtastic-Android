@@ -35,6 +35,9 @@ class FirmwareUpdateStatusRepository {
 
     private val _progress = MutableStateFlow<FirmwareUpdateProgress?>(null)
 
+    /** The flash whose OTA request is awaiting status, or null when the preflight is unbound or already finished. */
+    private var otaPreflightAuthorization: FirmwareUpdateAuthorization? = null
+
     /** Null whenever no update is transferring, including while the flow waits on the user. */
     val progress: StateFlow<FirmwareUpdateProgress?> = _progress.asStateFlow()
 
@@ -43,18 +46,23 @@ class FirmwareUpdateStatusRepository {
     }
 
     fun beginOtaUpdate() {
+        otaPreflightAuthorization = null
         _status.value = FirmwareUpdateStatus(isOtaUpdateActive = true)
     }
 
-    fun beginOtaPreflight() {
+    fun beginOtaPreflight(authorization: FirmwareUpdateAuthorization? = null) {
+        otaPreflightAuthorization = authorization
         _status.value = FirmwareUpdateStatus(isOtaUpdateActive = true, isAwaitingOtaStatus = true)
     }
 
-    fun finishOtaPreflight() {
+    fun finishOtaPreflight(authorization: FirmwareUpdateAuthorization? = null) {
+        if (authorization != null && otaPreflightAuthorization != authorization) return
+        otaPreflightAuthorization = null
         _status.update { it.copy(isAwaitingOtaStatus = false) }
     }
 
     fun endOtaUpdate() {
+        otaPreflightAuthorization = null
         _status.value = FirmwareUpdateStatus()
     }
 }

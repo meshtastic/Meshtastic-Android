@@ -39,6 +39,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.meshtastic.proto.MyNodeInfo as ProtoMyNodeInfo
 
@@ -99,6 +100,7 @@ class MeshConfigFlowManagerImplTest {
         nodes: List<NodeInfo> = emptyList(),
         moduleConfigs: List<ModuleConfig> = emptyList(),
         myInfo: ProtoMyNodeInfo? = protoMyNodeInfo,
+        metadata: DeviceMetadata = this.metadata,
     ) = RadioSessionEvent.Ready(
         sessionId = 1L,
         myInfo = myInfo,
@@ -125,6 +127,37 @@ class MeshConfigFlowManagerImplTest {
         assertEquals(listOf(false), notificationPrefs.eventFirmwareDefaults)
         assertEquals(listOf(myNodeNum to metadata), nodeRepository.insertedMetadata)
         assertTrue(true in nodeManager.nodeDbReadyCalls)
+    }
+
+    @Test
+    fun `SDK snapshot publishes the handshake firmware version as the connection identity`() = testScope.runTest {
+        assertTrue(manager.installRadioSnapshot(activeSession, snapshot()))
+
+        val identity =
+            checkNotNull(nodeManager.connectionIdentity.value) { "the snapshot publishes the identity first" }
+        assertEquals(metadata.firmware_version, identity.firmwareVersion)
+        assertEquals(myNodeNum, identity.nodeNum)
+        assertEquals(activeSession.generation, identity.sessionGeneration)
+        assertEquals(activeSession.address, identity.address)
+    }
+
+    @Test
+    fun `a blank snapshot firmware version publishes an identity without a version`() = testScope.runTest {
+        val blank =
+            DeviceMetadata.Builder()
+                .also { wb ->
+                    wb.firmware_version = " "
+                    wb.hw_model = HardwareModel.HELTEC_V3
+                    wb.hasWifi = false
+                }
+                .build()
+
+        assertTrue(manager.installRadioSnapshot(activeSession, snapshot(metadata = blank)))
+
+        val identity =
+            checkNotNull(nodeManager.connectionIdentity.value) { "the snapshot publishes the identity first" }
+        assertNull(identity.firmwareVersion, "a blank reported version is not a usable identity version")
+        assertEquals(myNodeNum, identity.nodeNum)
     }
 
     @Test

@@ -16,6 +16,7 @@
  */
 package org.meshtastic.core.service
 
+import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import org.meshtastic.core.repository.RadioLink
@@ -25,7 +26,13 @@ import org.meshtastic.sdk.MeshtasticException
 import kotlin.concurrent.Volatile
 
 /** The selected radio's open link. Each one gets its own scope, cancelled when the link closes. */
-internal class ActiveLink(val address: String, val link: RadioLink, val scope: CoroutineScope) {
+internal class ActiveLink(
+    val address: String,
+    val link: RadioLink,
+    val scope: CoroutineScope,
+    /** Latest adapter reading sequence published when this link opened; delayed older returns are stale for it. */
+    val openedAtAdapterSequence: Long = 0L,
+) {
     /** Set when teardown starts, so the link's pipeline cannot open another session. */
     @Volatile var closing = false
 
@@ -36,6 +43,23 @@ internal class ActiveLink(val address: String, val link: RadioLink, val scope: C
 
     /** Whether this link has reached [ConnectionState.Connected]; failures before that name a connect problem. */
     @Volatile var connected = false
+
+    /**
+     * Count of [ConnectionState.Connected] publications observed before their state write returns. The link state is
+     * observed without batching, so a disconnect and reconnect cannot collapse into one latest state.
+     */
+    private val connectionProgress = atomic(0L)
+
+    /** Records [state] as published by the link's connection state flow. */
+    fun onConnectionStateObserved(state: ConnectionState) {
+        if (state is ConnectionState.Connected) connectionProgress.incrementAndGet()
+    }
+
+    /** Captures the connection progress published before a GATT refresh binds. */
+    fun connectionBaseline(): Long = connectionProgress.value
+
+    /** True once a connection is published after [baseline]. */
+    fun connectionProgressedAfter(baseline: Long): Boolean = connectionProgress.value > baseline
 
     /** The reason last shown for this link, so an attempt that fails the same way stays quiet. */
     @Volatile var shownReason: TransportDisconnectReason? = null

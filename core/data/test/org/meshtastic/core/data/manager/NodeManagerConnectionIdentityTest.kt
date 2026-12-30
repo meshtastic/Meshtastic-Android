@@ -75,6 +75,23 @@ class NodeManagerConnectionIdentityTest {
     }
 
     @Test
+    fun `publishConnectionIdentity stores the handshake firmware version`() = testScope.runTest {
+        nodeManager.publishConnectionIdentity(
+            sessionGeneration = 1L,
+            address = "tcp:one",
+            nodeNum = 42,
+            deviceId = "deadbeef",
+            firmwareVersion = "2.6.0",
+        )
+
+        assertEquals(
+            "2.6.0",
+            nodeManager.connectionIdentity.value?.firmwareVersion,
+            "the verification gate reads the expected version from the stored identity",
+        )
+    }
+
+    @Test
     fun `connectionIdentity diagnostic text redacts persistent identifiers`() = testScope.runTest {
         val identity = ConnectionIdentity(7L, "ble:AA:BB:CC:DD:EE:FF", 42, "factory-burned-id")
 

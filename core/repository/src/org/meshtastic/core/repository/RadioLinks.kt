@@ -16,8 +16,12 @@
  */
 package org.meshtastic.core.repository
 
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.job
+import kotlinx.coroutines.plus
 import org.meshtastic.core.model.DeviceType
 import org.meshtastic.core.model.InterfaceId
 import org.meshtastic.sdk.ConnectionState
@@ -72,6 +76,10 @@ interface RadioLink {
 
     /** Feeds the client's sessions into the app through [host] until cancelled. */
     suspend fun run(host: RadioSessionHost)
+
+    /** Creates the scope for an app session admitted on this link, derived from the link's scope. */
+    fun sessionScope(linkScope: CoroutineScope, dispatcher: CoroutineDispatcher): CoroutineScope =
+        linkScope + (dispatcher + SupervisorJob(linkScope.coroutineContext.job))
 
     /**
      * Asks the link to refresh Android's cached GATT table on its next connect, after a firmware update. Returns false

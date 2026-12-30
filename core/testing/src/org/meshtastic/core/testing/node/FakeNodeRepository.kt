@@ -113,6 +113,7 @@ class FakeNodeRepository :
             displayNameSets.clear()
             setNodeDisplayNameFailure = null
             nodeDbSnapshotProvider = null
+            onMyNodeInfoSet = null
         }
     }
 
@@ -270,7 +271,16 @@ class FakeNodeRepository :
         _ourNodeInfo.value = node
     }
 
+    /** Runs when [setMyNodeInfo] updates the repository's node info; a test can model a fresh handshake report. */
+    var onMyNodeInfoSet: ((MyNodeInfo?) -> Unit)? = null
+
     fun setMyNodeInfo(info: MyNodeInfo?) {
+        _myNodeInfo.value = info
+        onMyNodeInfoSet?.invoke(info)
+    }
+
+    /** Updates the DB-backed flow without signalling a fresh session report, as a cached row would. */
+    fun setCachedMyNodeInfo(info: MyNodeInfo?) {
         _myNodeInfo.value = info
     }
 }

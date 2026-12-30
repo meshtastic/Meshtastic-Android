@@ -126,8 +126,20 @@ sealed interface FirmwareUpdateState {
     /** Waiting for the device to reboot and reconnect after a successful flash. */
     data object Verifying : FirmwareUpdateState
 
-    /** The device did not reconnect within the expected timeout after flashing. */
-    data object VerificationFailed : FirmwareUpdateState
+    /**
+     * The device did not reconnect within the expected timeout after flashing, or the flash's selection restore was
+     * refused and verification was skipped.
+     *
+     * @property restoreRefused True when the updated radio is not the selected one, whether the post-flash restore was
+     *   refused by an explicit disconnect or a revoked grant, or the live selection moved to another radio or to none
+     *   while verification waited — so the updated radio must be selected to reconnect. Says nothing about the firmware
+     *   itself: the flash was written. A reconnect that genuinely timed out keeps this false.
+     * @property factoryResetNotApplied True when the user opted into a post-update factory reset that was never
+     *   dispatched because verification did not complete, so a later retry reports it as not applied instead of
+     *   silently dropping it.
+     */
+    data class VerificationFailed(val restoreRefused: Boolean = false, val factoryResetNotApplied: Boolean = false) :
+        FirmwareUpdateState
 
     /**
      * An error occurred at any stage of the update pipeline.
@@ -142,6 +154,8 @@ sealed interface FirmwareUpdateState {
      * @property notInUpdateMode True when the radio was asked to restart into update mode and never showed up in it.
      * @property bootloaderAdvice True when the screen says the bootloader likely needs updating over USB. Set only by a
      *   Bluetooth update whose [notInUpdateMode] radio has a bootloader that may predate 2.6.0.
+     * @property factoryResetNotApplied True when the user opted into a post-update factory reset that was not applied
+     *   for this failed update, so the failure screen reports it beside the failure.
      */
     data class Error(
         val error: UiText,
@@ -151,6 +165,7 @@ sealed interface FirmwareUpdateState {
         val details: UiText? = null,
         val notInUpdateMode: Boolean = false,
         val bootloaderAdvice: Boolean = false,
+        val factoryResetNotApplied: Boolean = false,
     ) : FirmwareUpdateState
 
     /**
@@ -160,11 +175,19 @@ sealed interface FirmwareUpdateState {
      *   Success screen can offer a one-time OTAFIX upgrade tip for faster future updates.
      * @property verified False when a transfer handler reports the flash done, which is followed by [Verifying]; true
      *   once the device has reconnected and the update is final.
+     * @property deviceWasWiped True when the opted-in post-update factory reset was sent and the local node database
+     *   cleared.
+     * @property factoryResetNotApplied True when the user opted into a post-update factory reset and it was refused or
+     *   rejected without being applied.
+     * @property factoryResetUnconfirmed True when the user opted into a post-update factory reset but its outcome could
+     *   not be confirmed, so the success screen reports neither a wipe nor a refusal.
      */
     data class Success(
         val wasLowSpeedTransfer: Boolean = false,
         val deviceWasWiped: Boolean = false,
         val verified: Boolean = false,
+        val factoryResetNotApplied: Boolean = false,
+        val factoryResetUnconfirmed: Boolean = false,
     ) : FirmwareUpdateState
 
     /**
@@ -240,7 +263,7 @@ internal fun FirmwareUpdateState.toUpdateProgress(): FirmwareUpdateProgress? = w
     FirmwareUpdateState.Idle,
     FirmwareUpdateState.Checking,
     is FirmwareUpdateState.Ready,
-    FirmwareUpdateState.VerificationFailed,
+    is FirmwareUpdateState.VerificationFailed,
     is FirmwareUpdateState.Error,
     is FirmwareUpdateState.AwaitingFileSave,
     is FirmwareUpdateState.ReviewingBootloader,

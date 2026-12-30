@@ -134,7 +134,9 @@ import org.meshtastic.core.resources.firmware_update_nightly
 import org.meshtastic.core.resources.firmware_update_not_in_update_mode_message
 import org.meshtastic.core.resources.firmware_update_not_in_update_mode_title
 import org.meshtastic.core.resources.firmware_update_rak4631_bootloader_hint
+import org.meshtastic.core.resources.firmware_update_reconnect_needs_selection
 import org.meshtastic.core.resources.firmware_update_release_notes
+import org.meshtastic.core.resources.firmware_update_reset_not_applied
 import org.meshtastic.core.resources.firmware_update_restarts_note
 import org.meshtastic.core.resources.firmware_update_running
 import org.meshtastic.core.resources.firmware_update_select_file
@@ -144,6 +146,8 @@ import org.meshtastic.core.resources.firmware_update_stable
 import org.meshtastic.core.resources.firmware_update_stop
 import org.meshtastic.core.resources.firmware_update_stop_text
 import org.meshtastic.core.resources.firmware_update_stop_title
+import org.meshtastic.core.resources.firmware_update_success_reset_not_applied
+import org.meshtastic.core.resources.firmware_update_success_reset_unconfirmed
 import org.meshtastic.core.resources.firmware_update_success_wiped
 import org.meshtastic.core.resources.firmware_update_target
 import org.meshtastic.core.resources.firmware_update_title
@@ -525,7 +529,7 @@ private fun FirmwareUpdateContent(
 }
 
 @Composable
-private fun OtherStateContent(
+internal fun OtherStateContent(
     state: FirmwareUpdateState,
     selectedReleaseType: FirmwareReleaseType,
     actions: FirmwareUpdateActions,
@@ -548,7 +552,12 @@ private fun OtherStateContent(
             -> Unit
 
             is FirmwareUpdateState.VerificationFailed ->
-                VerificationFailedState(onRetry = actions.onRetryVerification, onIgnore = actions.onDone)
+                VerificationFailedState(
+                    onRetry = actions.onRetryVerification,
+                    restoreRefused = state.restoreRefused,
+                    factoryResetNotApplied = state.factoryResetNotApplied,
+                    onIgnore = actions.onDone,
+                )
 
             is FirmwareUpdateState.Error ->
                 ErrorState(
@@ -563,6 +572,8 @@ private fun OtherStateContent(
                     onDone = actions.onDone,
                     wasLowSpeedTransfer = state.wasLowSpeedTransfer,
                     deviceWasWiped = state.deviceWasWiped,
+                    factoryResetNotApplied = state.factoryResetNotApplied,
+                    factoryResetUnconfirmed = state.factoryResetUnconfirmed,
                 )
 
             is FirmwareUpdateState.ReviewingBootloader ->
@@ -1605,7 +1616,12 @@ internal fun AwaitingFileSaveState(
 }
 
 @Composable
-private fun VerificationFailedState(onRetry: () -> Unit, onIgnore: () -> Unit) {
+private fun VerificationFailedState(
+    onRetry: () -> Unit,
+    restoreRefused: Boolean = false,
+    factoryResetNotApplied: Boolean = false,
+    onIgnore: () -> Unit,
+) {
     Icon(
         MeshtasticIcons.Warning,
         contentDescription = null,
@@ -1613,12 +1629,30 @@ private fun VerificationFailedState(onRetry: () -> Unit, onIgnore: () -> Unit) {
         tint = MaterialTheme.colorScheme.error,
     )
     Spacer(Modifier.height(24.dp))
+    // A restore refused while another radio stayed selected is not a timeout: the image is written, but the updated
+    // radio is not the selected one, so the selection instruction is the whole message and the timeout text never
+    // shows for a refused restore.
     Text(
-        stringResource(Res.string.firmware_update_verification_failed),
+        stringResource(
+            if (restoreRefused) {
+                Res.string.firmware_update_reconnect_needs_selection
+            } else {
+                Res.string.firmware_update_verification_failed
+            },
+        ),
         color = MaterialTheme.colorScheme.error,
         style = MaterialTheme.typography.bodyLarge,
         textAlign = TextAlign.Center,
     )
+    if (factoryResetNotApplied) {
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = stringResource(Res.string.firmware_update_reset_not_applied),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
     Spacer(Modifier.height(32.dp))
     Row(horizontalArrangement = spacedBy(16.dp)) {
         OutlinedButton(onClick = onRetry) {
@@ -1666,6 +1700,15 @@ internal fun ErrorState(
     if (advice) {
         TextButton(onClick = { openUrl(BOOTLOADER_UPDATE_DOCS_URL) }) { Text(stringResource(Res.string.learn_more)) }
     }
+    if (state.factoryResetNotApplied) {
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = stringResource(Res.string.firmware_update_reset_not_applied),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
     // The advice replaces the failure's own text, which then moves under Details.
     (if (advice) state.details ?: state.error else state.details)?.let { details ->
         Spacer(Modifier.height(8.dp))
@@ -1680,7 +1723,13 @@ internal fun ErrorState(
 }
 
 @Composable
-internal fun SuccessState(wasLowSpeedTransfer: Boolean = false, deviceWasWiped: Boolean = false, onDone: () -> Unit) {
+internal fun SuccessState(
+    wasLowSpeedTransfer: Boolean = false,
+    deviceWasWiped: Boolean = false,
+    factoryResetNotApplied: Boolean = false,
+    factoryResetUnconfirmed: Boolean = false,
+    onDone: () -> Unit,
+) {
     val haptic = LocalHapticFeedback.current
     val openUrl = rememberOpenUrl()
     LaunchedEffect(Unit) { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
@@ -1703,6 +1752,22 @@ internal fun SuccessState(wasLowSpeedTransfer: Boolean = false, deviceWasWiped: 
             Spacer(Modifier.height(16.dp))
             Text(
                 text = stringResource(Res.string.firmware_update_success_wiped),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        } else if (factoryResetNotApplied) {
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = stringResource(Res.string.firmware_update_success_reset_not_applied),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        } else if (factoryResetUnconfirmed) {
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = stringResource(Res.string.firmware_update_success_reset_unconfirmed),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,

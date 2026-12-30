@@ -16,13 +16,17 @@
  */
 package org.meshtastic.core.testing.radio
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.proto.Channel
 import org.meshtastic.proto.ChannelSettings
 import org.meshtastic.proto.Config
+import org.meshtastic.sdk.AdminResult
+import org.meshtastic.sdk.MeshtasticException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -144,6 +148,52 @@ class FakeRadioControllerRestoreTest {
 
         assertEquals(listOf(channel), controller.localChannels)
         assertTrue(controller.localConfigs.isEmpty())
+    }
+
+    @Test
+    fun factoryResetOnRequiresLocalIdentityAndMapsTransportFailureToTimeout() = runTest {
+        val controller = FakeRadioController().apply { localNodeNum = 123 }
+        val session = RadioSessionContext(generation = 1L, address = "x:DEVICE")
+        controller.setActiveSession(session)
+        controller.factoryResetFailure = MeshtasticException.Transport("reset link dropped")
+
+        assertEquals(AdminResult.Timeout, controller.factoryResetOn(session, destNum = 123))
+        assertEquals(listOf(123), controller.factoryResetCalls)
+        assertEquals(listOf<RadioSessionContext?>(session), controller.factoryResetResolvedSessions)
+
+        controller.factoryResetCalls.clear()
+        controller.factoryResetResolvedSessions.clear()
+        assertEquals(AdminResult.NodeUnreachable, controller.factoryResetOn(session, destNum = 456))
+        assertTrue(controller.factoryResetCalls.isEmpty(), "a non-local destination is refused before recording")
+        assertTrue(controller.factoryResetResolvedSessions.isEmpty())
+        val stale = RadioSessionContext(generation = 2L, address = session.address)
+        assertEquals(AdminResult.NodeUnreachable, controller.factoryResetOn(stale, destNum = 123))
+        assertTrue(controller.factoryResetCalls.isEmpty(), "a stale session is refused before recording")
+
+        controller.factoryResetFailure = CancellationException("cancelled")
+        assertFailsWith<CancellationException> { controller.factoryResetOn(session, destNum = 123) }
+        assertEquals(listOf(123), controller.factoryResetCalls, "cancellation propagates after the dispatch record")
+    }
+
+    @Test
+    fun factoryResetOnRefusesAHookReplacedSessionAndRecordsAKeptOne() = runTest {
+        val controller = FakeRadioController().apply { localNodeNum = 123 }
+        val session = RadioSessionContext(generation = 1L, address = "x:DEVICE")
+        controller.setActiveSession(session)
+        controller.beforeFactoryReset = { controller.replaceSessionAtSameAddress() }
+
+        assertEquals(AdminResult.NodeUnreachable, controller.factoryResetOn(session, destNum = 123))
+        assertTrue(controller.factoryResetCalls.isEmpty(), "a hook replaced session is refused before recording")
+        assertTrue(controller.factoryResetResolvedSessions.isEmpty(), "the refused reset records no session")
+
+        controller.setActiveSession(session)
+        var hookRan = false
+        controller.beforeFactoryReset = { hookRan = true }
+
+        assertEquals(AdminResult.Success(Unit), controller.factoryResetOn(session, destNum = 123))
+        assertTrue(hookRan, "the hook runs before the dispatch record")
+        assertEquals(listOf(123), controller.factoryResetCalls)
+        assertEquals(listOf<RadioSessionContext?>(session), controller.factoryResetResolvedSessions)
     }
 
     @Test

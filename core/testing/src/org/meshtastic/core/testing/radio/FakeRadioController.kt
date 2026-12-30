@@ -16,18 +16,25 @@
  */
 package org.meshtastic.core.testing.radio
 
+import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.meshtastic.core.common.util.NO_DEVICE_SELECTED
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.DeviceAddress
+import org.meshtastic.core.model.InterfaceId
 import org.meshtastic.core.model.Position
 import org.meshtastic.core.model.TelemetryType
+import org.meshtastic.core.model.isBluetoothAddress
 import org.meshtastic.core.repository.AdminEditScope
 import org.meshtastic.core.repository.EditSettingsTransactionException
+import org.meshtastic.core.repository.FirmwareUpdateAuthorization
 import org.meshtastic.core.repository.NodeRequest
 import org.meshtastic.core.repository.RadioController
+import org.meshtastic.core.repository.RadioOwnership
 import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.testing.support.BaseFake
@@ -42,6 +49,7 @@ import org.meshtastic.proto.SharedContact
 import org.meshtastic.proto.User
 import org.meshtastic.sdk.AdminResult
 import org.meshtastic.sdk.ConnectionState
+import org.meshtastic.sdk.MeshtasticException
 
 /**
  * A test double for [RadioController] that provides a no-op implementation and tracks calls for assertions in tests.
@@ -223,19 +231,121 @@ class FakeRadioController :
     var editSettingsCalled = false
     var startProvideLocationCalled = false
     var stopProvideLocationCalled = false
-    var gattCacheInvalidationRequested = false
-        private set
+    private val gattCacheInvalidationRequestedForState = atomic<String?>(null)
+
+    /** Selection changes published by the fake, matching the shared service's selection and stop generations. */
+    private var selectionGeneration = 0L
+    private var stopGeneration = 0L
+
+    /** Test hook that can suspend before a GATT refresh request is recorded. */
+    var beforeGattCacheInvalidation: suspend (String) -> Unit = {}
+
+    /**
+     * The address a pending GATT cache refresh is armed for, or null when no request is pending. Selection changes and
+     * restores clear a refresh bound to another radio, while a reselection of its target preserves it.
+     */
+    val gattCacheInvalidationRequestedFor: String?
+        get() = gattCacheInvalidationRequestedForState.value
+
+    val gattCacheInvalidationRequested: Boolean
+        get() = gattCacheInvalidationRequestedFor != null
+
+    private fun selectedTarget(address: String?): String? = address?.takeUnless {
+        it.isBlank() || it == NO_DEVICE_SELECTED
+    }
+
+    private fun clearMismatchedGattCacheInvalidation(address: String?) {
+        val selected = selectedTarget(address)
+        val request = gattCacheInvalidationRequestedForState.value
+        if (request != null && request != selected) gattCacheInvalidationRequestedForState.value = null
+    }
+
+    /**
+     * Publishes the fake's selection and advances its generation when the target changes or is deselected. A non-null
+     * reselection of the same target preserves pending refresh ownership, while an address move or deselect ends it.
+     * [stopLink] marks a selection switch that also stops the previous link, matching the controller's switch path.
+     */
+    private fun publishSelection(address: String?, stopLink: Boolean) {
+        val previous = selectedTarget(selectedDeviceAddress)
+        val selected = selectedTarget(address)
+        if (selected == null || selected != previous) {
+            selectionGeneration++
+            if (stopLink) stopGeneration++
+        }
+        selectedDeviceAddress = address
+        lastSetDeviceAddress = address
+        clearMismatchedGattCacheInvalidation(address)
+    }
+
+    /**
+     * Arms the refresh for [address] only when no selection switch or stop happened while the hook suspended, as the
+     * shared service rejects an arm overtaken by a selection change or stop.
+     */
+    private suspend fun armGattCacheInvalidation(address: String) {
+        val selectionAtArm = selectionGeneration
+        val stopAtArm = stopGeneration
+        beforeGattCacheInvalidation(address)
+        if (selectionGeneration != selectionAtArm || stopGeneration != stopAtArm) return
+        gattCacheInvalidationRequestedForState.value = address
+    }
 
     override val sessionGeneration: StateFlow<Long>
         field: MutableStateFlow<Long> = mutableStateFlow(0L)
+
+    private val selectedDeviceAddressState = MutableStateFlow<String?>(null)
+
+    override val currentDeviceAddressFlow: StateFlow<String?> = selectedDeviceAddressState
+
+    override val activeSession: StateFlow<RadioSessionContext?>
+        field: MutableStateFlow<RadioSessionContext?> = mutableStateFlow(null)
 
     private val deviceSwitchMutex = Mutex()
 
     /** Test hook that can suspend while a conditional local-configuration restore owns device selection. */
     var beforeRestoreLocalConfiguration: suspend () -> Unit = {}
 
+    /** Test hook that can suspend before a factory reset is recorded. */
+    var beforeFactoryReset: suspend () -> Unit = {}
+
     /** Device identity currently owned by the conditional restore seam. */
-    var selectedDeviceAddress: String? = null
+    var selectedDeviceAddress: String?
+        get() = selectedDeviceAddressState.value
+        set(value) {
+            selectedDeviceAddressState.value = value
+        }
+
+    /**
+     * The one flash whose restore is authorized, with the selection snapshot [beginFirmwareUpdate] took — the same
+     * untouched-selection allowance and stale-release downgrade the real controller enforces, so view-model tests
+     * exercise the production rule: a release that found another radio live keeps the replace path but loses the
+     * deselected-restore path.
+     */
+    private data class FirmwareRestoreGrant(
+        val address: String,
+        val authorization: FirmwareUpdateAuthorization,
+        val preFlashSelection: String?,
+        val preFlashSelectionWrites: Long,
+        val released: Boolean = false,
+    )
+
+    private var firmwareRestoreGrant: FirmwareRestoreGrant? = null
+    private var nextFirmwareUpdateAuthorization = 0L
+    private var userSelectionWrites = 0L
+
+    /** One recorded [restoreAfterFirmwareUpdate] call. */
+    data class FirmwareRestoreCall(
+        val address: String,
+        val authorization: FirmwareUpdateAuthorization?,
+        val refreshGattCache: Boolean,
+    )
+
+    val firmwareRestoreCalls = mutableListOf<FirmwareRestoreCall>()
+    val beginFirmwareUpdateCalls = mutableListOf<String>()
+    var releaseForFirmwareUpdateCalls = 0
+        private set
+
+    /** Test hook run under the device-switch lock before an ownership admission check. */
+    var beforeAdmitRadioOwnership: suspend () -> Unit = {}
 
     /** Deterministic test hook invoked inside every [requestRebootOta] call with the request parameters. */
     var onRequestRebootOta: suspend (destNum: Int, mode: Int, hash: ByteArray?) -> Unit = { _, _, _ -> }
@@ -247,6 +357,9 @@ class FakeRadioController :
             favoritedNodes.clear()
             sentSharedContacts.clear()
             factoryResetCalls.clear()
+            factoryResetResolvedSessions.clear()
+            factoryResetFailure = null
+            localNodeNum = null
             displayMirrorCalls.clear()
             displayFrameRequests = 0
             inputEvents.clear()
@@ -288,9 +401,20 @@ class FakeRadioController :
             startProvideLocationCalled = false
             stopProvideLocationCalled = false
             onRequestRebootOta = { _, _, _ -> }
-            gattCacheInvalidationRequested = false
+            gattCacheInvalidationRequestedForState.value = null
+            beforeGattCacheInvalidation = {}
+            beforeFactoryReset = {}
             beforeRestoreLocalConfiguration = {}
+            beforeAdmitRadioOwnership = {}
+            firmwareRestoreGrant = null
+            nextFirmwareUpdateAuthorization = 0L
+            userSelectionWrites = 0L
+            onActiveSessionAdmitted = null
+            firmwareRestoreCalls.clear()
+            beginFirmwareUpdateCalls.clear()
+            releaseForFirmwareUpdateCalls = 0
             selectedDeviceAddress = null
+            activeSession.value = null
             sessionGeneration.value = 0L
         }
     }
@@ -539,9 +663,61 @@ class FakeRadioController :
     /** Destination node numbers of [factoryReset] calls, for tests asserting a reset was (or was not) sent. */
     val factoryResetCalls = mutableListOf<Int>()
 
-    override suspend fun factoryReset(destNum: Int): AdminResult<Unit> {
+    /** Session used by each dispatched reset; rejected requests record nothing. */
+    val factoryResetResolvedSessions = mutableListOf<RadioSessionContext?>()
+
+    /** Failure thrown after recording a reset dispatch, for post-dispatch transport-loss tests. */
+    var factoryResetFailure: Throwable? = null
+
+    /** Local node number the local-only reset guard accepts; null refuses every destination, as production does. */
+    var localNodeNum: Int? = null
+
+    override suspend fun factoryReset(destNum: Int): AdminResult<Unit> = recordReset(activeSession.value, destNum)
+
+    override suspend fun factoryResetOn(session: RadioSessionContext, destNum: Int): AdminResult<Unit> {
+        if (destNum != localNodeNum || session != activeSession.value) return AdminResult.NodeUnreachable
+        val result =
+            try {
+                recordReset(session, destNum)
+            } catch (_: MeshtasticException) {
+                // CancellationException is not a MeshtasticException and still propagates to the caller.
+                AdminResult.Timeout
+            }
+        return when {
+            // A hook that replaced the session refused the reset before dispatch; the Timeout mapping is for an
+            // unconfirmed outcome once the dispatch has started.
+            session != activeSession.value -> AdminResult.NodeUnreachable
+
+            result == AdminResult.NodeUnreachable -> AdminResult.Timeout
+
+            else -> result
+        }
+    }
+
+    private suspend fun recordReset(session: RadioSessionContext?, destNum: Int): AdminResult<Unit> {
+        beforeFactoryReset()
+        // The hook suspends before the dispatch, and a replacement - even at the same address - means production
+        // would refuse: return without recording instead of confirming a reset the session never receives.
+        if (session != activeSession.value) return AdminResult.NodeUnreachable
+        factoryResetResolvedSessions += session
         factoryResetCalls += destNum
+        factoryResetFailure?.let { throw it }
         return writeResult
+    }
+
+    /** Test hook invoked whenever a fresh session is admitted or replaces the active one. */
+    var onActiveSessionAdmitted: ((RadioSessionContext) -> Unit)? = null
+
+    /**
+     * Revokes the active session and admits a replacement at the same selected address, as the service can without the
+     * device-switch mutex: a controller-side ownership check cannot see it happen.
+     */
+    fun replaceSessionAtSameAddress() {
+        val current = activeSession.value ?: error("replaceSessionAtSameAddress needs an active session to replace")
+        sessionGeneration.value += 1
+        val replacement = RadioSessionContext(sessionGeneration.value, current.address)
+        activeSession.value = replacement
+        onActiveSessionAdmitted?.invoke(replacement)
     }
 
     override suspend fun nodedbReset(destNum: Int, preserveFavorites: Boolean): AdminResult<Unit> = writeResult
@@ -639,18 +815,153 @@ class FakeRadioController :
     }
 
     override suspend fun setDeviceAddress(address: String) = deviceSwitchMutex.withLock {
-        selectedDeviceAddress = address
-        lastSetDeviceAddress = address
+        firmwareRestoreGrant = null
+        userSelectionWrites++
+        // Production keeps a connected same-address reselect on the transport's no-op path, which leaves the live
+        // session standing while the grant invalidation and the user-selection count still apply. A deselection, an
+        // address move, or a radio that is not connected ends the session like the production switch does.
+        val sameAddressConnected =
+            connectionState.value is ConnectionState.Connected &&
+                selectedTarget(address) != null &&
+                selectedDeviceAddress == address
+        if (!sameAddressConnected) activeSession.value = null
+        publishSelection(address, stopLink = true)
     }
 
-    override fun requestGattCacheInvalidationOnNextConnect() {
-        gattCacheInvalidationRequested = true
+    override suspend fun beginFirmwareUpdate(address: String): FirmwareUpdateAuthorization =
+        deviceSwitchMutex.withLock {
+            beginFirmwareUpdateCalls += address
+            val authorization = FirmwareUpdateAuthorization(++nextFirmwareUpdateAuthorization)
+            firmwareRestoreGrant =
+                FirmwareRestoreGrant(
+                    address = address,
+                    authorization = authorization,
+                    preFlashSelection = selectedDeviceAddress,
+                    preFlashSelectionWrites = userSelectionWrites,
+                )
+            authorization
+        }
+
+    override suspend fun releaseForFirmwareUpdate(authorization: FirmwareUpdateAuthorization) {
+        deviceSwitchMutex.withLock {
+            releaseForFirmwareUpdateCalls++
+            val grant = firmwareRestoreGrant ?: return@withLock
+            if (grant.authorization != authorization) return@withLock
+            val live = selectedDeviceAddress
+            if (live != grant.address && !live.isNullOrBlank() && live != NO_DEVICE_SELECTED) {
+                firmwareRestoreGrant = grant.copy(released = true)
+                return@withLock
+            }
+            activeSession.value = null
+            publishSelection(NO_DEVICE_SELECTED, stopLink = true)
+        }
+    }
+
+    override suspend fun restoreAfterFirmwareUpdate(
+        address: String,
+        authorization: FirmwareUpdateAuthorization?,
+        refreshGattCache: Boolean,
+    ): Boolean = deviceSwitchMutex.withLock {
+        firmwareRestoreCalls += FirmwareRestoreCall(address, authorization, refreshGattCache)
+        val live = selectedDeviceAddress
+        val deselected = live.isNullOrBlank() || live == NO_DEVICE_SELECTED
+        if (!deselected && live != address) {
+            val grant = firmwareRestoreGrant
+            val untouchedPreFlashSelection =
+                grant != null &&
+                    grant.address == address &&
+                    grant.authorization == authorization &&
+                    !grant.preFlashSelection.isNullOrBlank() &&
+                    grant.preFlashSelection != NO_DEVICE_SELECTED &&
+                    grant.preFlashSelection == live &&
+                    grant.preFlashSelectionWrites == userSelectionWrites
+            if (!untouchedPreFlashSelection) return@withLock false
+        }
+        if (deselected && DeviceAddress.parse(address)?.interfaceId != InterfaceId.SERIAL) {
+            val grant = firmwareRestoreGrant
+            if (grant == null || grant.released || grant.address != address || grant.authorization != authorization) {
+                return@withLock false
+            }
+        }
+        val switchingSelection = live != address
+        if (switchingSelection) stopGeneration++
+        val armGattRefresh = refreshGattCache && address.isBluetoothAddress
+        if (armGattRefresh) {
+            armGattCacheInvalidation(address)
+        }
+        publishSelection(address, stopLink = false)
+        if (connectionState.value is ConnectionState.Connected) admitActiveSession()
+        val grant = firmwareRestoreGrant
+        if (grant != null && grant.address == address && grant.authorization == authorization) {
+            firmwareRestoreGrant = null
+        }
+        true
+    }
+
+    override suspend fun admitRadioOwnership(
+        expectedAddress: String,
+        expectedSessionGeneration: Long?,
+    ): RadioOwnership? {
+        deviceSwitchMutex.lock()
+        var handedOff = false
+        try {
+            beforeAdmitRadioOwnership()
+            if (!isOwned(expectedAddress, expectedSessionGeneration)) return null
+            handedOff = true
+            return object : RadioOwnership {
+                private val released = atomic(false)
+
+                override fun release() {
+                    // A concurrent repeat must not unlock a selection that acquired the mutex after the first release.
+                    if (released.compareAndSet(false, true)) deviceSwitchMutex.unlock()
+                }
+            }
+        } finally {
+            if (!handedOff) deviceSwitchMutex.unlock()
+        }
+    }
+
+    private fun isOwned(expectedAddress: String, expectedSessionGeneration: Long?): Boolean {
+        val session = activeSession.value
+        val ownedSelection = selectedDeviceAddress == expectedAddress
+        val ownedSession =
+            if (expectedSessionGeneration == null) {
+                true
+            } else {
+                session != null && session.address == expectedAddress && session.generation == expectedSessionGeneration
+            }
+        return ownedSelection && ownedSession
+    }
+
+    override suspend fun requestGattCacheInvalidationOnNextConnect(address: String) {
+        armGattCacheInvalidation(address)
     }
 
     // --- Helper methods for testing ---
 
     fun setConnectionState(state: ConnectionState) {
         connectionState.value = state
+        if (state is ConnectionState.Connected) {
+            admitActiveSession()
+        } else {
+            activeSession.value = null
+        }
+    }
+
+    private fun admitActiveSession() {
+        val address = selectedTarget(selectedDeviceAddress) ?: return
+        if (activeSession.value?.address != address) {
+            sessionGeneration.value += 1
+            val session = RadioSessionContext(sessionGeneration.value, address)
+            activeSession.value = session
+            onActiveSessionAdmitted?.invoke(session)
+        }
+    }
+
+    fun setActiveSession(context: RadioSessionContext?) {
+        activeSession.value = context
+        sessionGeneration.value = context?.generation ?: sessionGeneration.value
+        if (context != null) onActiveSessionAdmitted?.invoke(context)
     }
 
     fun setSessionGeneration(generation: Long) {

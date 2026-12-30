@@ -901,10 +901,12 @@
     <string name="firmware_update_preparing_flash">Preparing device: erasing flash. This can take up to a minute...</string>
     <string name="firmware_update_rak4631_bootloader_hint">Copying the RAK bootloader .zip to the drive won't work. Use the bootloader upgrade in this app.</string>
     <string name="firmware_update_rebooting">Restarting the radio into update mode</string>
+    <string name="firmware_update_reconnect_needs_selection">The firmware was written, but the updated radio is not selected. Select it to reconnect.</string>
     <string name="firmware_update_release_notes">Release Notes</string>
     <string name="firmware_update_requires_bin">%1$s requires a target-matching .bin file.</string>
     <string name="firmware_update_requires_ota_zip">%1$s requires a target-matching OTA .zip file.</string>
     <string name="firmware_update_requires_uf2">%1$s requires a target-matching .uf2 file.</string>
+    <string name="firmware_update_reset_not_applied">The requested factory reset was not applied.</string>
     <string name="firmware_update_restarts_note">Your radio will restart a few times and reconnect when it's done.</string>
     <string name="firmware_update_retrieval_failed">Could not retrieve firmware file.</string>
     <string name="firmware_update_retrying_upload">Device did not respond. Retrying upload (attempt %1$d/%2$d)...</string>
@@ -931,6 +933,8 @@
     <string name="firmware_update_stop_text">If the device is mid-update it stays in update mode until you finish or recover it.</string>
     <string name="firmware_update_stop_title">Stop update?</string>
     <string name="firmware_update_stopping">Stopping the update...</string>
+    <string name="firmware_update_success_reset_not_applied">Firmware update verified, but the factory reset was not applied.</string>
+    <string name="firmware_update_success_reset_unconfirmed">Firmware update verified, but the factory reset outcome could not be confirmed.</string>
     <string name="firmware_update_success_wiped">The device was reset to factory defaults and needs to be set up (and paired) again.</string>
     <string name="firmware_update_target">Target: %1$s</string>
     <string name="firmware_update_title">Firmware Update</string>
