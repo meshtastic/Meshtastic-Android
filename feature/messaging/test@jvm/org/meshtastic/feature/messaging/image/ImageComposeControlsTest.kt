@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import org.meshtastic.core.ui.theme.AppTheme
@@ -32,12 +34,22 @@ class ImageComposeControlsTest {
     @Test
     fun theSelectedToolIsScrolledIntoARowTooNarrowForAllOfThem() = runComposeUiTest {
         setContent {
-            AppTheme { ToolBar(ImageTool.Text, onAction = {}, vertical = false, Modifier.width(300.dp)) }
+            AppTheme { ToolBar(ImageTool.Photo, onAction = {}, Modifier.width(150.dp)) }
         }
         waitForIdle()
 
         // Bounds are clipped to what shows, so a tool that is cut off measures less than it takes.
-        val tool = onNodeWithContentDescription("Text").fetchSemanticsNode()
+        val tool = onNodeWithContentDescription("Photo").fetchSemanticsNode()
         assertEquals(tool.size.width.toFloat(), tool.boundsInRoot.width)
+    }
+
+    @Test
+    fun aShapeCanBePlacedWithoutADrag() = runComposeUiTest {
+        val actions = mutableListOf<ImageAction>()
+        setContent { AppTheme { ShapeRow(ImageTool.Arrow, onAction = { actions += it }) } }
+
+        onNodeWithText("Add to center").performClick()
+
+        assertEquals(listOf<ImageAction>(ImageAction.PlaceShape), actions)
     }
 }

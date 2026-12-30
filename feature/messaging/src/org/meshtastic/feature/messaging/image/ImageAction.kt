@@ -38,6 +38,11 @@ internal sealed interface ImageAction {
         override fun applyTo(sketch: ImageSnapshot) = sketch.copy(items = sketch.items + item)
     }
 
+    /** Puts [item] in place of the last one, so that undo brings back the stroke it was made from. */
+    data class Straighten(val item: SketchItem) : Edit {
+        override fun applyTo(sketch: ImageSnapshot) = sketch.copy(items = sketch.items.dropLast(1) + item)
+    }
+
     data class Transform(val transform: PhotoTransform) : Edit {
         override fun applyTo(sketch: ImageSnapshot) = sketch.copy(transform = transform)
     }
@@ -105,8 +110,6 @@ internal sealed interface ImageAction {
         override fun applyTo(sketch: ImageSnapshot) = sketch.copy(adjust = PhotoAdjust())
     }
 
-    data class SelectTab(val tab: ImageTab) : ImageAction
-
     data class SelectPhotoGroup(val group: PhotoGroup) : ImageAction
 
     data class SelectTool(val tool: ImageTool) : ImageAction
@@ -144,6 +147,12 @@ internal sealed interface ImageAction {
 
     /** Scales the selected item about its center, as one undo step. */
     data class Resize(val factor: Float) : ImageAction
+
+    /** Adds the current shape at the center, selected, without a drag. */
+    data object PlaceShape : ImageAction
+
+    /** The lines a drag in progress has snapped to. */
+    data class ShowGuides(val guides: List<SnapGuide>) : WhileTyping
 
     /** Deletes the item at [at], if there is one. */
     data class Erase(val at: Offset) : Held

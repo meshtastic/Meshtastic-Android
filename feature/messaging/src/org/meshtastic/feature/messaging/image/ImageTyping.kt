@@ -19,13 +19,13 @@ package org.meshtastic.feature.messaging.image
 
 import androidx.compose.ui.geometry.Offset
 
-private const val TEXT_INSET = 16f
+internal const val TEXT_INSET = 16f
 
 /** Starts a caption without a tap on the canvas. */
 internal val AddText = ImageAction.StartTyping(Offset(TEXT_INSET, TEXT_INSET))
 
 internal fun ImageComposeUiState.startedTyping(at: Offset): ImageComposeUiState {
-    val box = if (textBackground) captionBox(argb) else 0
+    val box = if (newCaptionBackground) captionBox(argb) else 0
     val draft = SketchItem.Label("", at, textSize, argb, box, textSize, textAlign)
     return copy(typing = Typing(index = null, anchor = at, draft = draft), selected = null, eyedropping = false)
 }

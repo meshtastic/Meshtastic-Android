@@ -24,6 +24,7 @@ import org.meshtastic.kim4.Im4Align
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 private const val INK = 0xFF000000.toInt()
@@ -112,5 +113,39 @@ class ImageItemsTest {
             ImageSnapshot(shape = ImageShape.Portrait, quarterTurns = 1, transform = PhotoTransform(zoom = 2f))
 
         assertEquals(ImageSnapshot(shape = ImageShape.Portrait), ImageAction.ResetCrop.applyTo(cropped))
+    }
+
+    @Test
+    fun aDragSnapsALineToADiagonalAndShiftSquaresABox() {
+        val line = snapEnd(Offset(100f, 100f), Offset(200f, 196f), true, false, frame, reach = 6f)
+        val square = snapEnd(Offset(100f, 100f), Offset(200f, 130f), false, true, frame, reach = 6f)
+
+        assertTrue(abs(line.point.x - line.point.y) < 0.01f, "end ${line.point}")
+        assertEquals(Offset(200f, 200f), square.point)
+    }
+
+    @Test
+    fun aShapePlacedWithoutADragIsTheLastShapeUsedAndStaysSelected() {
+        val state =
+            ImageComposeUiState(maxBytes = 163)
+                .applied(ImageAction.SelectTool(ImageTool.Ellipse))
+                .applied(ImageAction.SelectTool(ImageTool.Select))
+                .applied(ImageAction.PlaceShape)
+
+        assertTrue(assertIs<SketchItem.Box>(state.sketch.items.single()).ellipse)
+        assertEquals(0, state.selected)
+    }
+
+    @Test
+    fun aCaptionOverAPhotoStartsWithABackgroundUntilTheUserTurnsItOff() {
+        val photo = ArgbPhoto(1, 1, intArrayOf(INK))
+        val opened = ImageComposeUiState(maxBytes = 163, sketch = ImageSnapshot(photo = photo))
+
+        val first = opened.applied(ImageAction.SelectTool(ImageTool.Text))
+        val refused = first.applied(ImageAction.ToggleTextBackground).applied(ImageAction.CancelTyping)
+        val second = refused.applied(ImageAction.SelectTool(ImageTool.Text))
+
+        assertTrue(checkNotNull(first.typing).draft.boxArgb != 0)
+        assertEquals(0, checkNotNull(second.typing).draft.boxArgb)
     }
 }

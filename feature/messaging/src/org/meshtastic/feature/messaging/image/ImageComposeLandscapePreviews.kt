@@ -22,7 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 
-/** A phone on its side, where the tools go above the panel. */
+/** A phone on its side, with the tools and properties beside the canvas. */
 @Composable
 fun ImageComposeLandscapeSample() {
     Screen(remember { encoded(ImageSnapshot(items = DRAWING)) }, Modifier)

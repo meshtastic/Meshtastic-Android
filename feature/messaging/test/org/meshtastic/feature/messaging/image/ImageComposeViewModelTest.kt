@@ -28,6 +28,7 @@ import org.meshtastic.kim4.Im4EncodeOptions
 import org.meshtastic.kim4.Im4EncodeOptionsBuilder
 import org.meshtastic.kim4.Im4EncodeSession
 import org.meshtastic.kim4.Im4Encoder
+import org.meshtastic.kim4.Im4Look
 import org.meshtastic.kim4.Im4Sketch
 import org.meshtastic.kim4.Im4Text
 import org.meshtastic.kim4.im4Sketch
@@ -348,7 +349,7 @@ class ImageComposeViewModelTest : ImageComposeViewModelFixture() {
         viewModel.onAction(ImageAction.StartTyping(Offset(16f, 16f)))
         viewModel.type("hi")
 
-        viewModel.onAction(ImageAction.SelectTab(ImageTab.Photo))
+        viewModel.onAction(ImageAction.SelectTool(ImageTool.Photo))
 
         assertNull(viewModel.state.value.typing)
         assertEquals(1, viewModel.state.value.sketch.items.size)
@@ -367,7 +368,7 @@ class ImageComposeViewModelTest : ImageComposeViewModelFixture() {
     }
 
     @Test
-    fun nothingIsSentWhileACaptionIsOpen() = run {
+    fun sendFinishesAnOpenCaptionAndSendsOnceItFits() = run {
         val viewModel = viewModel(encoder = drawingOnly())
         viewModel.add(dot(10f))
         advanceUntilIdle()
@@ -375,9 +376,78 @@ class ImageComposeViewModelTest : ImageComposeViewModelFixture() {
         viewModel.type("hi")
 
         viewModel.send()
+
+        assertNull(viewModel.state.value.typing)
+        assertTrue(viewModel.state.value.sendQueued)
+        assertEquals(0, sent.size)
+        advanceUntilIdle()
+        assertEquals(1, sent.size)
+        assertTrue(viewModel.state.value.sent)
+    }
+
+    @Test
+    fun anEditDropsAQueuedSend() = run {
+        val viewModel = viewModel(encoder = drawingOnly())
+        viewModel.add(dot(10f))
+        viewModel.send()
+
+        viewModel.add(dot(20f))
         advanceUntilIdle()
 
+        assertFalse(viewModel.state.value.sendQueued)
         assertEquals(0, sent.size)
+    }
+
+    @Test
+    fun anEditRestartsTheLastSessionUnlessTheLookChanges() = run {
+        var started = 0
+        var restarted = 0
+        val encoder =
+            object : SketchEncoder {
+                override fun start(sketch: Im4Sketch, options: Im4EncodeOptions): Im4EncodeSession {
+                    started++
+                    return Im4Encoder.start(small, options)
+                }
+
+                override fun restart(
+                    previous: Im4EncodeSession,
+                    sketch: Im4Sketch,
+                    options: Im4EncodeOptions,
+                ): Im4EncodeSession {
+                    restarted++
+                    return Im4Encoder.start(small, options)
+                }
+            }
+        val viewModel = viewModel(encoder = encoder)
+
+        viewModel.add(dot(10f))
+        advanceUntilIdle()
+        viewModel.add(dot(20f))
+        advanceUntilIdle()
+        assertEquals(1 to 1, started to restarted)
+
+        viewModel.onAction(ImageAction.SetLook(Im4Look.LineArt))
+        advanceUntilIdle()
+        assertEquals(2 to 1, started to restarted)
+    }
+
+    @Test
+    fun theNextEditorStartsWithTheLastBrushButNeverOnText() = run {
+        val first = viewModel(encoder = drawingOnly())
+        first.onAction(ImageAction.SelectTool(ImageTool.Arrow))
+        first.onAction(ImageAction.SelectColor(RED))
+        first.onAction(ImageAction.SelectWidth(WIDTH_THICK))
+        advanceUntilIdle()
+        first.onAction(ImageAction.SelectTool(ImageTool.Text))
+        first.onAction(ImageAction.CancelTyping)
+        advanceUntilIdle()
+
+        val next = viewModel(encoder = drawingOnly()).state.value
+
+        assertEquals(ImageTool.Arrow, next.tool)
+        assertEquals(ImageTool.Arrow, next.shapeTool)
+        assertEquals(RED, next.argb)
+        assertEquals(WIDTH_THICK, next.width)
     }
 
     @Test

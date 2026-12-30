@@ -50,6 +50,7 @@ import org.meshtastic.core.resources.ic_mark_chat_unread
 import org.meshtastic.core.resources.ic_more_vert
 import org.meshtastic.core.resources.ic_north_east
 import org.meshtastic.core.resources.ic_offline_share
+import org.meshtastic.core.resources.ic_open_with
 import org.meshtastic.core.resources.ic_output
 import org.meshtastic.core.resources.ic_play_arrow
 import org.meshtastic.core.resources.ic_power_settings_new
@@ -68,6 +69,8 @@ import org.meshtastic.core.resources.ic_search
 import org.meshtastic.core.resources.ic_select_all
 import org.meshtastic.core.resources.ic_send
 import org.meshtastic.core.resources.ic_share
+import org.meshtastic.core.resources.ic_skip_next
+import org.meshtastic.core.resources.ic_skip_previous
 import org.meshtastic.core.resources.ic_sort
 import org.meshtastic.core.resources.ic_system_update
 import org.meshtastic.core.resources.ic_thumb_up
@@ -165,6 +168,12 @@ val MeshtasticIcons.List: ImageVector
     @Composable get() = vectorResource(Res.drawable.ic_list)
 val MeshtasticIcons.Translate: ImageVector
     @Composable get() = vectorResource(Res.drawable.ic_translate)
+val MeshtasticIcons.OpenWith: ImageVector
+    @Composable get() = vectorResource(Res.drawable.ic_open_with)
+val MeshtasticIcons.SkipNext: ImageVector
+    @Composable get() = vectorResource(Res.drawable.ic_skip_next)
+val MeshtasticIcons.SkipPrevious: ImageVector
+    @Composable get() = vectorResource(Res.drawable.ic_skip_previous)
 val MeshtasticIcons.SelectPointer: ImageVector
     @Composable get() = vectorResource(Res.drawable.ic_arrow_selector_tool)
 val MeshtasticIcons.LineTool: ImageVector

@@ -30,16 +30,14 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.yield
 import org.meshtastic.core.common.di.ApplicationCoroutineScope
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.common.util.safeCatching
@@ -49,24 +47,15 @@ import org.meshtastic.core.repository.FileService
 import org.meshtastic.core.repository.RadioPrefs
 import org.meshtastic.kim4.ExperimentalIm4Api
 import org.meshtastic.kim4.Im4Carrier
-import org.meshtastic.kim4.Im4EncodeOptions
-import org.meshtastic.kim4.Im4EncodeOptionsBuilder
 import org.meshtastic.kim4.Im4EncodeResult
 import org.meshtastic.kim4.Im4EncodeSession
-import org.meshtastic.kim4.Im4Encoder
 import org.meshtastic.kim4.Im4PacketBudget
-import org.meshtastic.kim4.Im4Sketch
 
 private const val DEBOUNCE_MILLIS = 150L
 private const val PHOTO_SIDE = 2048
 private const val MAX_FILE_BYTES = 32L * 1024 * 1024
 
 private const val OPAQUE = 0xFF000000.toInt()
-
-/** Starts an encode. The app uses [Im4Encoder.start]; a test puts its own sessions here. */
-fun interface SketchEncoder {
-    fun start(sketch: Im4Sketch, options: Im4EncodeOptions): Im4EncodeSession
-}
 
 private suspend fun FileService.readPhoto(uri: CommonUri): ArgbPhoto? = safeCatching {
     var photo: ArgbPhoto? = null
@@ -95,10 +84,11 @@ class ImageComposeViewModel(
     @Assisted private val replyId: Int?,
     private val fileService: FileService,
     private val sender: PacketMediaSender,
-    private val encoder: SketchEncoder = SketchEncoder(Im4Encoder::start),
+    private val encoder: SketchEncoder = RestartingEncoder,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     radioPrefs: RadioPrefs,
     private val appScope: ApplicationCoroutineScope,
+    private val memory: ImageEditorMemory,
     draftStore: ImageDraftStore = NoImageDrafts(),
 ) : ViewModel() {
     private val mutableState =
@@ -106,14 +96,19 @@ class ImageComposeViewModel(
             ImageComposeUiState(
                 maxBytes = imageByteBudget(contactKey, replyId != null),
                 restoring = draftStore.keeps,
-            ),
+            )
+                .withBrush(memory.uiPrefs),
         )
     internal val state: StateFlow<ImageComposeUiState> = mutableState.asStateFlow()
 
     private val history = ImageHistory()
+    private val encodes = EncodeChain(encoder)
     private var encodeJob: Job? = null
     private var pickJob: Job? = null
     private val drafts = ImageDraftKeeper(draftStore, radioPrefs, contactKey, dispatcher)
+    private val outbox =
+        // A send outlives the editor, which may be closed in the middle of it.
+        ImageOutbox(mutableState, appScope, { sender.sendIm4(it, contactKey, replyId) }, drafts::drop)
     private val restoring: Job = viewModelScope.launch {
         try {
             val canSave = drafts.canKeep()
@@ -129,6 +124,8 @@ class ImageComposeViewModel(
 
     init {
         viewModelScope.launch { encoder.previewLooks(mutableState, dispatcher) }
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) { memory.uiPrefs.keepBrush(mutableState) }
+        viewModelScope.launch { mutableState.filter { it.sendQueued }.collect { outbox.flush() } }
     }
 
     internal fun onAction(action: ImageAction) {
@@ -139,7 +136,8 @@ class ImageComposeViewModel(
             if (state.value.sketch == before) return
         }
         if (state.value.typing != null && action !is ImageAction.WhileTyping) onAction(ImageAction.FinishTyping)
-        val inGesture = action is ImageAction.Held || action == ImageAction.GestureCancel
+        val inGesture =
+            action is ImageAction.Held || action is ImageAction.ShowGuides || action == ImageAction.GestureCancel
         if (!inGesture && history.endDrag(state.value.sketch)) {
             mutableState.update { it.copy(canUndo = true, canRedo = false) }
         }
@@ -169,7 +167,11 @@ class ImageComposeViewModel(
     private fun perform(action: ImageAction) {
         val before = state.value.sketch
         val after = state.value.applied(action).sketch
-        mutableState.update { it.applied(action).copy(sketch = before) }
+        mutableState.update {
+            val next = it.applied(action)
+            // A caption begun after Send belongs in the image.
+            next.copy(sketch = before, sendQueued = next.sendQueued && next.typing == null)
+        }
         if (after == before) return
         history.record(before)
         show(after)
@@ -196,7 +198,7 @@ class ImageComposeViewModel(
 
     internal fun pickPhoto(uri: CommonUri) {
         pickJob?.cancel()
-        mutableState.update { it.copy(photoLoading = true) }
+        mutableState.update { it.copy(photoLoading = true, sendQueued = false) }
         pickJob = viewModelScope.launch {
             val photo = withContext(dispatcher) { fileService.readPhoto(uri) }
             // The draft would lose to a photo that is there first.
@@ -208,27 +210,20 @@ class ImageComposeViewModel(
 
     internal fun setPhoto(photo: ArgbPhoto) {
         onAction(ImageAction.SetPhoto(photo))
-        onAction(ImageAction.SelectTab(ImageTab.Photo))
+        onAction(ImageAction.SelectTool(ImageTool.Photo))
     }
 
-    /** Sends what is shown, which already fits, without waiting for the encode to finish. */
+    /** Finishes an open caption and sends the image as soon as its sketch fits. */
     internal fun send() {
-        val current = state.value
-        val fits = current.encode as? EncodeState.Fits
-        if (fits == null || !current.canSend || !sender.isAvailable) return
-        mutableState.update { it.copy(sending = true) }
-        viewModelScope.launch {
-            safeCatching { sender.sendIm4(fits.encoding.toByteArray(), contactKey, replyId) }
-                .onSuccess {
-                    drafts.drop()
-                    mutableState.update { it.copy(sent = true) }
-                }
-                .onFailure { mutableState.update { it.copy(sending = false, sendFailed = true) } }
-        }
+        if (state.value.typing != null) onAction(ImageAction.FinishTyping)
+        if (!state.value.canSend || !sender.isAvailable) return
+        mutableState.update { it.copy(sendQueued = true) }
+        outbox.flush()
     }
 
     /** Keeps what is here, the open caption included, as the conversation's draft. [close] then lets the editor go. */
     internal fun saveDraft(close: Boolean = false) {
+        if (close) mutableState.update { it.copy(sendQueued = false) }
         // Not viewModelScope: the app going to the background can take this entry with it before the draft is written.
         appScope.launch {
             // Until the draft has been read, an empty editor would delete it.
@@ -237,11 +232,15 @@ class ImageComposeViewModel(
             // A read that was cut short has shown nothing, which must not pass for an emptied editor.
             if (restoring.isCancelled && sketch.isEmpty) return@launch
             val kept = drafts.keep(sketch)
-            if (close) mutableState.update { if (kept) it.copy(closed = true) else it.copy(saveFailed = true) }
+            if (!close) return@launch
+            val unsent = state.value.run { !sending && !sent }
+            if (kept && unsent && !sketch.isEmpty) memory.offerDiscard { appScope.launch { drafts.drop() } }
+            mutableState.update { if (kept) it.copy(closed = true) else it.copy(saveFailed = true) }
         }
     }
 
     internal fun discardDraft() {
+        mutableState.update { it.copy(sendQueued = false) }
         viewModelScope.launch {
             drafts.drop()
             mutableState.update { it.copy(closed = true) }
@@ -260,14 +259,17 @@ class ImageComposeViewModel(
 
     private fun show(sketch: ImageSnapshot) {
         val old = state.value.sketch
-        mutableState.update { it.showing(sketch).copy(canUndo = history.canUndo, canRedo = history.canRedo) }
+        mutableState.update {
+            it.showing(sketch)
+                .copy(canUndo = history.canUndo, canRedo = history.canRedo, sendQueued = it.sendQueued && sketch == old)
+        }
         if (sketch.sameImage(old)) return
         encodeJob?.cancel()
         if (sketch.isEmpty) return
         encodeJob = viewModelScope.launch {
             delay(DEBOUNCE_MILLIS)
             withContext(dispatcher) {
-                encoder.run(sketch, state.value.maxBytes) { session ->
+                encodes.run(sketch, state.value.maxBytes) { session ->
                     // An encode that was overtaken by an edit can still be inside a step when it is canceled.
                     mutableState.update {
                         if (it.sketch.sameImage(sketch)) it.published(session) else it
@@ -321,38 +323,6 @@ private fun ImageComposeUiState.showing(sketch: ImageSnapshot): ImageComposeUiSt
         eyedropping = eyedropping && sketch.photo != null,
         selected = selected?.takeIf { it in sketch.items.indices },
     )
-}
-
-/**
- * Encodes [sketch] while [wanted] says so of the latest result, by default to the end, reporting every better one. The
- * encoder is left to choose the colors, so that every alternative stays on offer. Canceling the caller cancels the
- * session, which stops the step in progress.
- */
-internal suspend fun SketchEncoder.run(
-    sketch: ImageSnapshot,
-    maxBytes: Int,
-    wanted: (Im4EncodeResult) -> Boolean = { true },
-    publish: (Im4EncodeSession) -> Unit,
-): Im4EncodeResult = coroutineScope {
-    val options = Im4EncodeOptionsBuilder(maxBytes).apply { look(sketch.look) }.build()
-    val session = start(sketch.toSketch(), options)
-    // Unconfined and started at once, so that it runs on the canceling thread while this one is inside a step.
-    val canceller =
-        launch(Dispatchers.Unconfined, CoroutineStart.UNDISPATCHED) {
-            try {
-                awaitCancellation()
-            } finally {
-                session.cancel()
-            }
-        }
-    while (!session.isFinished && wanted(session.result)) {
-        if (session.advance()) publish(session)
-        yield()
-    }
-    // A session may set isRefined on a step that reports no change.
-    publish(session)
-    canceller.cancel()
-    session.result
 }
 
 /** The state once the encode of its sketch has got as far as [session]. */

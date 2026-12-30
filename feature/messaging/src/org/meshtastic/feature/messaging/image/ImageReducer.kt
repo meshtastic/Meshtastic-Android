@@ -18,15 +18,17 @@
 package org.meshtastic.feature.messaging.image
 
 import androidx.compose.ui.geometry.Offset
+import org.meshtastic.kim4.Im4Raster
 
 /** How far a duplicate lands from its original. */
 private const val DUPLICATE_OFFSET = 16f
 
+/** Half the side of a shape placed without a drag. */
+private const val PLACED_HALF = 60f
+
 /** The state after [action], for every action that is not a gesture, a photo's framing or a step through history. */
 internal fun ImageComposeUiState.applied(action: ImageAction): ImageComposeUiState = when (action) {
     is ImageAction.Edit -> edited(action)
-
-    is ImageAction.SelectTab -> copy(tab = action.tab, eyedropping = false, selected = null)
 
     is ImageAction.SelectPhotoGroup -> copy(photoGroup = action.group, eyedropping = false)
 
@@ -42,11 +44,15 @@ internal fun ImageComposeUiState.applied(action: ImageAction): ImageComposeUiSta
 
     ImageAction.ToggleTextBackground -> withTextBackground(!shownTextBackground)
 
+    ImageAction.PlaceShape -> edited(ImageAction.Add(centeredShape()))
+
+    is ImageAction.ShowGuides -> copy(guides = action.guides)
+
     is ImageAction.SelectTextAlign -> withTextAlign(action.align)
 
     ImageAction.ToggleEyedropper -> copy(eyedropping = !eyedropping)
 
-    is ImageAction.Eyedrop -> eyedropped(action.at)
+    is ImageAction.Eyedrop -> eyedroppedCell(action.at)
 
     is ImageAction.SelectAt -> copy(selected = itemAt(action.at))
 
@@ -86,6 +92,8 @@ internal fun ImageComposeUiState.edited(action: ImageAction.Edit): ImageComposeU
         // A new shape is ready to be adjusted; a pen stroke is one of many.
         is ImageAction.Add -> next.copy(selected = sketch.items.size.takeIf { action.item !is SketchItem.Stroke })
 
+        is ImageAction.Straighten -> next.copy(selected = next.sketch.items.lastIndex)
+
         is ImageAction.Delete,
         ImageAction.Clear,
         -> next.copy(selected = null)
@@ -94,9 +102,46 @@ internal fun ImageComposeUiState.edited(action: ImageAction.Edit): ImageComposeU
     }
 }
 
-/** The pen always draws, so it never has a selection. */
-private fun ImageComposeUiState.withTool(tool: ImageTool): ImageComposeUiState =
-    copy(tool = tool, eyedropping = false, selected = selected.takeIf { tool != ImageTool.Pen })
+/** Only Select keeps the selection. Text with nothing being typed starts a caption at once. */
+private fun ImageComposeUiState.withTool(tool: ImageTool): ImageComposeUiState {
+    val next =
+        copy(
+            tool = tool,
+            shapeTool = if (tool.isShape) tool else shapeTool,
+            eyedropping = false,
+            selected = selected.takeIf { tool == ImageTool.Select },
+        )
+    if (tool != ImageTool.Text || typing != null) return next
+    return next.startedTyping(Offset(TEXT_INSET, sketch.shape.height / 2))
+}
+
+private fun ImageComposeUiState.centeredShape(): SketchItem {
+    val kind = tool.takeIf { it.isShape } ?: shapeTool
+    val center = Offset(sketch.shape.width / 2, sketch.shape.height / 2)
+    val half = Offset(PLACED_HALF, PLACED_HALF)
+    return when (kind) {
+        ImageTool.Line,
+        ImageTool.Arrow,
+        -> {
+            val reach = Offset(PLACED_HALF, 0f)
+            SketchItem.Line(center - reach, center + reach, argb, width, kind == ImageTool.Arrow)
+        }
+
+        else -> SketchItem.Box(center - half, center + half, argb, width, kind == ImageTool.Ellipse, fill)
+    }
+}
+
+/** Takes the color of the cell on screen under [at], or else of the source photo. */
+private fun ImageComposeUiState.eyedroppedCell(at: Offset): ImageComposeUiState {
+    val document = encode.preview?.document?.takeUnless { showSource } ?: return eyedropped(at)
+    val column = (at.x * document.width / sketch.shape.width).toInt().coerceIn(0, document.width - 1)
+    val row = (at.y * document.height / sketch.shape.height).toInt().coerceIn(0, document.height - 1)
+    val color =
+        document.figures.filterIsInstance<Im4Raster>().asReversed().firstNotNullOfOrNull { raster ->
+            raster.argb(column - raster.x, row - raster.y).takeIf { it != 0 }
+        }
+    return if (color == null) eyedropped(at) else copy(picked = color).withColor(color)
+}
 
 private fun ImageComposeUiState.duplicated(): ImageComposeUiState {
     val item = selectedItem() ?: return this

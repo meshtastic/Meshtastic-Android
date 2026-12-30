@@ -38,6 +38,8 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -102,6 +104,7 @@ import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.util.getChannel
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.archived_channel_read_only
+import org.meshtastic.core.resources.image_compose_draft_waiting
 import org.meshtastic.core.resources.image_compose_open
 import org.meshtastic.core.resources.send
 import org.meshtastic.core.resources.transparent_mode_send_blocked
@@ -159,6 +162,7 @@ private val SEND_BUTTON_TOP_PADDING = 8.dp
  * @param onOpenInPanel Opens this conversation beside the main window; null hides the action.
  * @param onOpenImageComposer Opens the image composer for this conversation and the message being replied to; null
  *   hides the button.
+ * @param hasImageDraft Marks that button while this conversation has an unsent image.
  */
 @Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
@@ -173,6 +177,7 @@ fun MessageScreen(
     modifier: Modifier = Modifier,
     onOpenInPanel: (() -> Unit)? = null,
     onOpenImageComposer: ((replyId: Int?) -> Unit)? = null,
+    hasImageDraft: Boolean = false,
 ) {
     val coroutineScope = rememberCoroutineScope()
     val clipboardManager = LocalClipboard.current
@@ -525,6 +530,7 @@ fun MessageScreen(
                         textFieldState = messageInputState,
                         mentionCandidates = mentionCandidates,
                         onOpenImageComposer = onOpenImageComposer?.let { open -> { open(replyingToPacketId) } },
+                        hasImageDraft = hasImageDraft,
                         onSendMessage = {
                             val messageText = messageInputState.text.toString().trim { it.isWhitespace() }
                             if (messageText.isNotEmpty()) {
@@ -879,6 +885,7 @@ private fun ComposerNotice(icon: ImageVector, text: String, modifier: Modifier =
  * @param maxByteSize The maximum allowed size of the message in bytes.
  * @param onSendMessage Callback invoked when the send button is pressed or send IME action is triggered.
  * @param onOpenImageComposer Callback for the add image button, which is not shown when this is null.
+ * @param hasImageDraft Puts a dot on the add image button.
  */
 @Suppress("LongMethod", "CyclomaticComplexMethod") // Due to multiple parts of the OutlinedTextField
 @Composable
@@ -890,6 +897,7 @@ internal fun MessageInput(
     modifier: Modifier = Modifier,
     maxByteSize: Int = MESSAGE_CHARACTER_LIMIT_BYTES,
     onOpenImageComposer: (() -> Unit)? = null,
+    hasImageDraft: Boolean = false,
     onSendMessage: () -> Unit,
 ) {
     val currentTextRaw = textFieldState.text.toString()
@@ -976,7 +984,11 @@ internal fun MessageInput(
                     modifier = Modifier.padding(top = SEND_BUTTON_TOP_PADDING, start = 8.dp),
                     enabled = isEnabled,
                 ) {
-                    LabelTooltipIcon(MeshtasticIcons.AddPhotoAlternate, stringResource(Res.string.image_compose_open))
+                    val label =
+                        if (hasImageDraft) Res.string.image_compose_draft_waiting else Res.string.image_compose_open
+                    BadgedBox(badge = { if (hasImageDraft) Badge() }) {
+                        LabelTooltipIcon(MeshtasticIcons.AddPhotoAlternate, stringResource(label))
+                    }
                 }
             }
             OutlinedTextField(

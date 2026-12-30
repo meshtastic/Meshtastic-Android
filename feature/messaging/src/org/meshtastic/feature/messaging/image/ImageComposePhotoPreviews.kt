@@ -17,25 +17,22 @@
 
 package org.meshtastic.feature.messaging.image
 
-import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.PreviewLightDark
-import androidx.compose.ui.unit.dp
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.kim4.Im4EncodeOptionsBuilder
 import org.meshtastic.kim4.Im4EncodeResult
 import org.meshtastic.kim4.Im4Encoder
 import org.meshtastic.kim4.Im4Look
 
-/** The photo tab with [group] open, and the look previews the editor would have made by then. */
+/** The Photo tool with [group] open, and the look previews the editor would have made by then. */
 @Composable
-private fun PhotoScreen(group: PhotoGroup, modifier: Modifier = Modifier.height(800.dp)) {
+private fun PhotoScreen(group: PhotoGroup) {
     Screen(
         remember {
             val sketch = ImageSnapshot(photo = gradient())
-            val state = encoded(sketch).copy(tab = ImageTab.Photo, photoGroup = group)
+            val state = encoded(sketch).copy(tool = ImageTool.Photo, photoGroup = group)
             if (group != PhotoGroup.Look) {
                 state
             } else {
@@ -48,7 +45,6 @@ private fun PhotoScreen(group: PhotoGroup, modifier: Modifier = Modifier.height(
                 state.copy(looks = LookPreviews(sketch.lookSource, documents))
             }
         },
-        modifier,
     )
 }
 
@@ -60,19 +56,17 @@ fun ImageComposePhotoSample() {
 
 @Composable
 fun ImageComposeCropSample() {
-    // Given whatever height is asked for, so that the whole group shows.
-    PhotoScreen(PhotoGroup.Crop, Modifier)
+    PhotoScreen(PhotoGroup.Crop)
 }
 
 @Composable
 fun ImageComposeAdjustSample() {
-    // Given whatever height is asked for, so that the whole group shows.
-    PhotoScreen(PhotoGroup.Adjust, Modifier)
+    PhotoScreen(PhotoGroup.Adjust)
 }
 
 @Composable
 fun ImageComposeCloseSample() {
-    AppTheme { CloseImageDialog(canSave = true, onSave = {}, onDiscard = {}, onDismiss = {}) }
+    AppTheme { CloseImageDialog(onDiscard = {}, onDismiss = {}) }
 }
 
 @PreviewLightDark
@@ -91,12 +85,6 @@ private fun ImageComposeCropPreview() {
 @Composable
 private fun ImageComposeAdjustPreview() {
     ImageComposeAdjustSample()
-}
-
-/** The same question where no drafts are kept. */
-@Composable
-fun ImageComposeCloseNoDraftSample() {
-    AppTheme { CloseImageDialog(canSave = false, onSave = {}, onDiscard = {}, onDismiss = {}) }
 }
 
 @PreviewLightDark

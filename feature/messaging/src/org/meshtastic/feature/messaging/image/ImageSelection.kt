@@ -30,6 +30,9 @@ import org.meshtastic.kim4.Im4Align
 private val OUTLINE_WIDTH = 2.dp
 private val DASH = 6.dp
 private val HANDLE_RADIUS = 6.dp
+private val GUIDE_WIDTH = 1.dp
+private val HEAVY_WIDTH = 2.dp
+private val GUIDE_COLOR = Color(0xFFE91E63)
 
 internal fun ImageComposeUiState.selectedItem(): SketchItem? = selected?.let(sketch.items::getOrNull)
 
@@ -58,7 +61,7 @@ internal val ImageComposeUiState.shownTextSize: Float
     get() = (styledItem as? SketchItem.Label)?.size ?: textSize
 
 internal val ImageComposeUiState.shownTextBackground: Boolean
-    get() = (styledItem as? SketchItem.Label)?.let { it.boxArgb != 0 } ?: textBackground
+    get() = (styledItem as? SketchItem.Label)?.let { it.boxArgb != 0 } ?: newCaptionBackground
 
 internal val ImageComposeUiState.shownTextAlign: Im4Align
     get() = (styledItem as? SketchItem.Label)?.align ?: textAlign
@@ -71,6 +74,22 @@ internal val Im4Align.anchor: Float
             Im4Align.Center -> 0.5f
             Im4Align.Right -> 1f
         }
+
+/** A guide a drag has snapped to, across the whole image. */
+internal fun DrawScope.drawGuide(guide: SnapGuide, scale: Float) {
+    val at = guide.at * scale
+    val start = if (guide.vertical) Offset(at, 0f) else Offset(0f, at)
+    val end = if (guide.vertical) Offset(at, size.height) else Offset(size.width, at)
+    drawLine(GUIDE_COLOR, start, end, GUIDE_WIDTH.toPx())
+}
+
+/** A red box around the item that takes the most of an image that is too big. */
+internal fun DrawScope.drawHeaviest(bounds: Rect, scale: Float) {
+    val topLeft = bounds.topLeft * scale
+    val size = Size(bounds.width * scale, bounds.height * scale)
+    drawRect(Color.White, topLeft, size, style = Stroke(HEAVY_WIDTH.toPx() * 2))
+    drawRect(Color.Red, topLeft, size, style = Stroke(HEAVY_WIDTH.toPx()))
+}
 
 /** A dashed box around [bounds], in black and white so that it shows on any image, and a knob on each handle. */
 internal fun DrawScope.drawSelection(bounds: Rect, handles: List<Offset>, scale: Float) {

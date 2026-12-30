@@ -73,12 +73,20 @@ internal enum class ImageTool {
     Rectangle,
     Ellipse,
     Text,
-}
-
-internal enum class ImageTab {
-    Draw,
     Photo,
 }
+
+private val SHAPE_TOOLS = setOf(ImageTool.Line, ImageTool.Arrow, ImageTool.Rectangle, ImageTool.Ellipse)
+
+internal val ImageTool.isShape: Boolean
+    get() = this in SHAPE_TOOLS
+
+/** Whether a drag with [this] makes a new item. */
+internal val ImageTool.draws: Boolean
+    get() = this == ImageTool.Pen || isShape
+
+/** A line across the image that a drag has snapped to, [at] sketch units from its left or top edge. */
+@Immutable internal data class SnapGuide(val vertical: Boolean, val at: Float)
 
 /** The photo controls that are open. */
 internal enum class PhotoGroup {
@@ -154,9 +162,13 @@ internal data class ImageSnapshot(
     }
 
     /** The topmost item near [at], or null. A caption covers what [captionBounds] says. */
-    fun itemAt(at: Offset, captionBounds: (Int) -> Rect = ::boundsOf): Int? = items.indices.lastOrNull { index ->
+    fun itemAt(at: Offset, captionBounds: (Int) -> Rect = ::boundsOf): Int? =
+        items.indices.lastOrNull { covers(it, at, captionBounds) }
+
+    /** Whether [at] is near the item at [index] itself: its line, its filled inside, or a caption's box. */
+    fun covers(index: Int, at: Offset, captionBounds: (Int) -> Rect = ::boundsOf): Boolean {
         val item = items[index]
-        if (item is SketchItem.Label) {
+        return if (item is SketchItem.Label) {
             captionBounds(index).inflate(SELECT_SLOP).contains(at)
         } else {
             im4Sketch(shape.width, shape.height) { add(item) }.elementAt(at.x, at.y, SELECT_SLOP) >= 0
@@ -231,8 +243,9 @@ internal data class ImageComposeUiState(
     val choices: List<Im4Encoding> = emptyList(),
     /** Whether the photo's framing has changed since the last result, so the canvas shows the source instead. */
     val showSource: Boolean = false,
-    val tab: ImageTab = ImageTab.Draw,
     val tool: ImageTool = ImageTool.Pen,
+    /** The shape tool last used. */
+    val shapeTool: ImageTool = ImageTool.Rectangle,
     val argb: Int = BLACK,
     /** The color taken from the photo with the eyedropper. */
     val picked: Int? = null,
@@ -243,6 +256,8 @@ internal data class ImageComposeUiState(
     val selected: Int? = null,
     val textSize: Float = TEXT_MEDIUM,
     val textBackground: Boolean = false,
+    /** Whether the user has turned the caption background on or off, which then holds over a photo too. */
+    val textBackgroundChosen: Boolean = false,
     val textAlign: Im4Align = Im4Align.Left,
     val typing: Typing? = null,
     val canUndo: Boolean = false,
@@ -250,6 +265,9 @@ internal data class ImageComposeUiState(
     val photoLoading: Boolean = false,
     val photoUnreadable: Boolean = false,
     val sending: Boolean = false,
+    /** Send was pressed and waits for the encode to fit. */
+    val sendQueued: Boolean = false,
+    val guides: List<SnapGuide> = emptyList(),
     val sendFailed: Boolean = false,
     /** "Save draft" could not keep the work, so the editor stays. */
     val saveFailed: Boolean = false,
@@ -271,7 +289,24 @@ internal data class ImageComposeUiState(
     fun itemAt(at: Offset): Int? = sketch.itemAt(at, ::boundsOf)
 
     val canSend: Boolean
-        get() = encode is EncodeState.Fits && !sending && typing == null
+        get() {
+            val something = !sketch.isEmpty || typing?.draft?.text?.isNotBlank() == true
+            return something && !sending && !sendQueued && encode !is EncodeState.TooBig
+        }
+
+    val photoMode: Boolean
+        get() = tool == ImageTool.Photo
+
+    /** Whether a new caption gets a background. */
+    val newCaptionBackground: Boolean
+        get() = textBackground || (!textBackgroundChosen && sketch.photo != null)
+
+    /** The item that takes the most bytes of an image that is too big, or null when removing none would help. */
+    val heaviest: Int?
+        get() {
+            val bytes = (encode as? EncodeState.TooBig)?.closest?.elementBytes.orEmpty()
+            return bytes.indices.maxByOrNull { bytes[it] }?.takeIf { bytes[it] > 0 && it in sketch.items.indices }
+        }
 
     /** Whether the canvas draws the sketch itself, since nothing encoded shows it yet. */
     val showItems: Boolean

@@ -39,11 +39,33 @@ internal fun ImageComposeUiState.shortcut(
     onCanvas: Boolean = false,
 ): ImageAction? = when {
     typing != null -> null
-    command -> historyShortcut(key, shift)
-    onCanvas && tab == ImageTab.Photo -> arrowShortcut(key)?.let { sketch.panned(it.by / NUDGE) }
-    onCanvas -> selected?.let { arrowShortcut(key) }
-    else -> selected?.let { selectionShortcut(key, it) }
+    command -> commandShortcut(key, shift)
+    else -> toolShortcut(key) ?: if (onCanvas) canvasShortcut(key) else selected?.let { selectionShortcut(key, it) }
 }
+
+private fun ImageComposeUiState.canvasShortcut(key: Key): ImageAction? {
+    val arrow = arrowShortcut(key) ?: return null
+    return when {
+        !photoMode -> arrow.takeIf { selected != null }
+        photoGroup == PhotoGroup.Crop -> sketch.panned(arrow.by / NUDGE)
+        else -> null
+    }
+}
+
+private fun ImageComposeUiState.commandShortcut(key: Key, shift: Boolean): ImageAction? =
+    if (key == Key.D) ImageAction.Duplicate.takeIf { selected != null } else historyShortcut(key, shift)
+
+private fun toolShortcut(key: Key): ImageAction.SelectTool? = when (key) {
+    Key.V -> ImageTool.Select
+    Key.P -> ImageTool.Pen
+    Key.L -> ImageTool.Line
+    Key.A -> ImageTool.Arrow
+    Key.R -> ImageTool.Rectangle
+    Key.O -> ImageTool.Ellipse
+    Key.T -> ImageTool.Text
+    Key.I -> ImageTool.Photo
+    else -> null
+}?.let(ImageAction::SelectTool)
 
 private fun historyShortcut(key: Key, shift: Boolean): ImageAction? = when (key) {
     Key.Z -> if (shift) ImageAction.Redo else ImageAction.Undo

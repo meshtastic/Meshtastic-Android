@@ -19,6 +19,9 @@ package org.meshtastic.feature.messaging.image
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -35,8 +38,11 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.kim4.Im4Align
+import org.meshtastic.kim4.Im4EncodeResult
+import org.meshtastic.kim4.Im4Encoder
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 
 private const val INK = 0xFF000000.toInt()
 private const val BLUE = 0xFF0000FF.toInt()
@@ -82,6 +88,37 @@ class ImageCanvasDrawingTest {
         val pixels = onNodeWithContentDescription("Image preview").captureToImage().toPixelMap()
         assertEquals(Color.Black, pixels[120, 120])
         assertEquals(Color.Blue, pixels[250, 250])
+    }
+
+    @Test
+    fun aNewImageIsWhiteBeforeAnythingIsDrawn() = runComposeUiTest {
+        show(ImageComposeUiState(maxBytes = 163))
+
+        val pixels = onNodeWithContentDescription("Image preview").captureToImage().toPixelMap()
+        assertEquals(Color.White, pixels[20, 20])
+    }
+
+    @Test
+    fun aMovedShapeOverAPhotoIsNotLeftBehindWhileItIsEncodedAgain() = runComposeUiTest {
+        val before = ImageSnapshot(items = listOf(box), photo = ArgbPhoto(4, 4, IntArray(16) { BLUE }))
+        val encoding = assertIs<Im4EncodeResult.Encoded>(Im4Encoder.fit(before.toSketch(), 163)).encoding
+        var state by
+            mutableStateOf(
+                ImageComposeUiState(maxBytes = 163, sketch = before, encode = EncodeState.Fits(encoding, true)),
+            )
+        setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                AppTheme { ImageCanvas(state, onAction = {}, Modifier.size(320.dp)) }
+            }
+        }
+        waitForIdle()
+
+        val after = before.copy(items = listOf(box.moved(Offset(100f, 100f))))
+        state = state.copy(sketch = after, encode = EncodeState.Working(encoding))
+
+        val pixels = onNodeWithContentDescription("Image preview").captureToImage().toPixelMap()
+        assertEquals(Color.Blue, pixels[70, 70])
+        assertEquals(Color.Black, pixels[220, 220])
     }
 
     @Test

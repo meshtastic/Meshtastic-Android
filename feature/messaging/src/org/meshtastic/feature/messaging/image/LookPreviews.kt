@@ -48,7 +48,7 @@ internal val ImageSnapshot.lookSource: ImageSnapshot
 /** The image to preview now, or null while no preview is wanted: Look is shut, or the main image is not done. */
 private val ImageComposeUiState.previewSource: ImageSnapshot?
     get() {
-        val open = tab == ImageTab.Photo && photoGroup == PhotoGroup.Look && typing == null
+        val open = photoMode && photoGroup == PhotoGroup.Look && typing == null
         val done = (encode as? EncodeState.Fits)?.refined == true
         return sketch.lookSource.takeIf { open && done && sketch.photo != null }
     }

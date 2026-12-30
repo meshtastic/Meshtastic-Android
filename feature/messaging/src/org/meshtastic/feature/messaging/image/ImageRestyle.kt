@@ -37,7 +37,7 @@ internal fun ImageComposeUiState.withTextSize(size: Float): ImageComposeUiState 
 }
 
 internal fun ImageComposeUiState.withTextBackground(on: Boolean): ImageComposeUiState =
-    copy(textBackground = on).restyled {
+    copy(textBackground = on, textBackgroundChosen = true).restyled {
         if (it is SketchItem.Label) it.copy(boxArgb = if (on) captionBox(it.argb) else 0) else it
     }
 

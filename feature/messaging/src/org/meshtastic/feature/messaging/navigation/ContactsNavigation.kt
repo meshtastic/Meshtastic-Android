@@ -21,6 +21,7 @@ import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation3.runtime.EntryProviderScope
@@ -71,6 +72,9 @@ fun EntryProviderScope<NavKey>.contactsGraph(
         messageViewModel.setContactKey(contactKey)
         val imageGate = metroViewModel<ImageComposeGateViewModel>()
         val canSendImages by imageGate.canSendImages.collectAsStateWithLifecycle()
+        val hasImageDraft by
+            remember(imageGate, contactKey) { imageGate.hasImageDraft(contactKey) }
+                .collectAsStateWithLifecycle(initialValue = false)
         val openImageComposer: (Int?) -> Unit = { replyId ->
             backStack.add(ContactsRoute.ImageCompose(contactKey, replyId))
         }
@@ -86,6 +90,7 @@ fun EntryProviderScope<NavKey>.contactsGraph(
             onNavigateBack = dropUnlessResumed { backStack.removeLastOrNull() },
             onOpenInPanel = panelOpener.openAction(PanelTarget.Chat(contactKey)),
             onOpenImageComposer = openImageComposer.takeIf { canSendImages },
+            hasImageDraft = hasImageDraft,
         )
     }
 

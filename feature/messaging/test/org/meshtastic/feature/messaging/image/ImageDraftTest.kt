@@ -21,6 +21,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
 import org.meshtastic.kim4.Im4Align
 import org.meshtastic.kim4.Im4Encoder
@@ -53,6 +54,8 @@ private class MemoryDrafts : ImageDraftStore {
         files -= key
     }
 
+    override fun observe(key: String) = flowOf(key in files)
+
     // Everything else counts as old, so a sweep that is not told which draft is open would lose it.
     override suspend fun sweep(keeping: String) {
         files.keys.retainAll(setOf(keeping))
@@ -65,13 +68,9 @@ class ImageDraftTest : ImageComposeViewModelFixture() {
 
     private val small = im4Sketch(SKETCH_SIDE, SKETCH_SIDE) { dot(10f, 10f, INK, 10f) }
 
-    private fun editor() = viewModel(encoder = { _, options -> Im4Encoder.start(small, options) }).also {
-        it.onAction(ImageAction.SelectTab(ImageTab.Draw))
-    }
-
     private fun open(): ImageComposeViewModel {
         draftStore = drafts
-        return editor()
+        return viewModel(encoder = { _, options -> Im4Encoder.start(small, options) })
     }
 
     private val sketch =
@@ -149,6 +148,36 @@ class ImageDraftTest : ImageComposeViewModelFixture() {
 
             assertTrue(drafts.files.isEmpty())
         }
+    }
+
+    @Test
+    fun theDiscardOfferedOnClosingDeletesTheDraft() = run {
+        val viewModel = open()
+        viewModel.add(dot(1f))
+        viewModel.saveDraft(close = true)
+        advanceUntilIdle()
+        assertNotNull(drafts.files[DIRECT_KEY])
+
+        snackbarActions.single()()
+        advanceUntilIdle()
+
+        assertTrue(drafts.files.isEmpty())
+    }
+
+    @Test
+    fun closingInTheMiddleOfASendStillSendsAndKeepsNoDraft() = run {
+        val viewModel = open()
+        viewModel.add(dot(1f))
+        advanceUntilIdle()
+
+        viewModel.send()
+        viewModel.saveDraft(close = true)
+        viewModel.viewModelScope.cancel()
+        advanceUntilIdle()
+
+        assertEquals(1, sent.size)
+        assertTrue(snackbarActions.isEmpty())
+        assertTrue(drafts.files.isEmpty())
     }
 
     @Test

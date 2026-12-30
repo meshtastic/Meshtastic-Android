@@ -17,6 +17,13 @@
 
 package org.meshtastic.feature.messaging.image
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -39,6 +46,9 @@ interface ImageDraftStore {
 
     suspend fun delete(key: String)
 
+    /** Whether there is a draft under [key], now and after every change. */
+    fun observe(key: String): Flow<Boolean>
+
     /** Removes what interrupted writes left, and drafts long untouched, but never the one under [keeping]. */
     suspend fun sweep(keeping: String)
 }
@@ -52,6 +62,8 @@ class NoImageDrafts : ImageDraftStore {
     override suspend fun write(key: String, bytes: ByteArray) = false
 
     override suspend fun delete(key: String) = Unit
+
+    override fun observe(key: String) = flowOf(false)
 
     override suspend fun sweep(keeping: String) = Unit
 }
@@ -71,6 +83,8 @@ class FileImageDrafts(
 
     // A sweep must not take the file a write is about to move into place.
     private val writing = Mutex()
+
+    private val changes = MutableStateFlow(0)
 
     override suspend fun read(key: String): ByteArray? = withContext(context) {
         safeCatching {
@@ -93,12 +107,19 @@ class FileImageDrafts(
                 fileSystem.atomicMove(aside, file(key))
             }
                 .isSuccess
+                .also { changes.update { it + 1 } }
         }
     }
 
     override suspend fun delete(key: String) {
         withContext(context) { safeCatching { fileSystem.delete(file(key)) } }
+        changes.update { it + 1 }
     }
+
+    override fun observe(key: String): Flow<Boolean> = changes
+        .map { safeCatching { fileSystem.exists(file(key)) }.getOrDefault(false) }
+        .distinctUntilChanged()
+        .flowOn(context)
 
     override suspend fun sweep(keeping: String) {
         withContext(context) {
@@ -117,6 +138,7 @@ class FileImageDrafts(
                     }
             }
         }
+        changes.update { it + 1 }
     }
 
     private fun file(key: String) = directory / "${name(key)}$DRAFT"

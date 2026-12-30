@@ -18,71 +18,147 @@
 package org.meshtastic.feature.messaging.image
 
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconToggleButton
-import androidx.compose.material3.HorizontalFloatingToolbar
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.VerticalFloatingToolbar
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.image_compose_clear
+import org.meshtastic.core.resources.image_compose_close
+import org.meshtastic.core.resources.image_compose_more
+import org.meshtastic.core.resources.image_compose_place_shape
+import org.meshtastic.core.resources.image_compose_redo
+import org.meshtastic.core.resources.image_compose_send
 import org.meshtastic.core.resources.image_compose_tool_arrow
 import org.meshtastic.core.resources.image_compose_tool_ellipse
 import org.meshtastic.core.resources.image_compose_tool_line
 import org.meshtastic.core.resources.image_compose_tool_pen
+import org.meshtastic.core.resources.image_compose_tool_photo
 import org.meshtastic.core.resources.image_compose_tool_rectangle
 import org.meshtastic.core.resources.image_compose_tool_select
+import org.meshtastic.core.resources.image_compose_tool_shape
 import org.meshtastic.core.resources.image_compose_tool_text
+import org.meshtastic.core.resources.image_compose_undo
 import org.meshtastic.core.ui.component.LabelTooltipIcon
+import org.meshtastic.core.ui.icon.AddPhotoAlternate
 import org.meshtastic.core.ui.icon.ArrowTool
+import org.meshtastic.core.ui.icon.ClearAll
+import org.meshtastic.core.ui.icon.Close
 import org.meshtastic.core.ui.icon.Edit
 import org.meshtastic.core.ui.icon.EllipseTool
 import org.meshtastic.core.ui.icon.LineTool
 import org.meshtastic.core.ui.icon.MeshtasticIcons
+import org.meshtastic.core.ui.icon.More
 import org.meshtastic.core.ui.icon.RectangleTool
+import org.meshtastic.core.ui.icon.Redo
 import org.meshtastic.core.ui.icon.SelectPointer
 import org.meshtastic.core.ui.icon.TextTool
+import org.meshtastic.core.ui.icon.Undo
 
-/** The drawing tools, floating beside the canvas and never over it. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/** The toolbar in thumb reach, with Send beside it. */
+@Composable
+internal fun EditorBar(
+    state: ImageComposeUiState,
+    onAction: (ImageAction) -> Unit,
+    onSend: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ToolBar(state.tool, onAction, Modifier.weight(1f), shape = state.shapeTool)
+        SendButton(state.canSend, onSend)
+    }
+}
+
+@Composable
+internal fun SendButton(enabled: Boolean, onSend: () -> Unit, modifier: Modifier = Modifier) {
+    Button(
+        onClick = onSend,
+        modifier = modifier,
+        enabled = enabled,
+        contentPadding = PaddingValues(horizontal = 16.dp),
+    ) {
+        Text(stringResource(Res.string.image_compose_send))
+    }
+}
+
+/** Select, Pen, Shape, Text and Photo. Shape opens the [shape] used last. */
 @Composable
 internal fun ToolBar(
     selected: ImageTool,
     onAction: (ImageAction) -> Unit,
-    vertical: Boolean,
     modifier: Modifier = Modifier,
+    shape: ImageTool = ImageTool.Rectangle,
 ) {
-    // A small screen leaves the toolbar less room than the tools take.
-    if (vertical) {
-        Box(modifier.verticalScroll(rememberScrollState())) {
-            VerticalFloatingToolbar(expanded = true) {
-                ImageTool.entries.forEach { Tool(it, it == selected, onAction) }
+    // Large text or a narrow window leaves less room than the tools take.
+    Row(modifier.horizontalScroll(rememberScrollState()).selectableGroup()) {
+        listOf(ImageTool.Select, ImageTool.Pen, shape, ImageTool.Text, ImageTool.Photo).forEach { tool ->
+            val look = tool.look()
+            val name = if (tool.isShape) Res.string.image_compose_tool_shape else look.second
+            ToolButton(look.first, name, chosen = tool == selected || (tool.isShape && selected.isShape)) {
+                onAction(ImageAction.SelectTool(tool))
             }
         }
-    } else {
-        Box(modifier.horizontalScroll(rememberScrollState())) {
-            HorizontalFloatingToolbar(expanded = true) {
-                ImageTool.entries.forEach { Tool(it, it == selected, onAction) }
-            }
+    }
+}
+
+/** The four kinds of shape, and placing one without a drag. */
+@Composable
+internal fun ShapeRow(selected: ImageTool, onAction: (ImageAction) -> Unit, modifier: Modifier = Modifier) {
+    FlowRow(modifier, itemVerticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.selectableGroup()) {
+            ImageTool.entries
+                .filter { it.isShape }
+                .forEach { tool ->
+                    val (icon, name) = tool.look()
+                    ToolButton(icon, name, chosen = tool == selected) { onAction(ImageAction.SelectTool(tool)) }
+                }
+        }
+        FilledTonalButton(onClick = { onAction(ImageAction.PlaceShape) }) {
+            Text(stringResource(Res.string.image_compose_place_shape))
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Tool(tool: ImageTool, chosen: Boolean, onAction: (ImageAction) -> Unit) {
-    val (icon, name) = tool.look()
+private fun ToolButton(icon: ImageVector, name: StringResource, chosen: Boolean, onClick: () -> Unit) {
     val inView = remember { BringIntoViewRequester() }
     // The open tool must not be cut off.
     LaunchedEffect(chosen) {
@@ -93,9 +169,9 @@ private fun Tool(tool: ImageTool, chosen: Boolean, onAction: (ImageAction) -> Un
     }
     FilledIconToggleButton(
         checked = chosen,
-        onCheckedChange = { onAction(ImageAction.SelectTool(tool)) },
+        onCheckedChange = { onClick() },
         shapes = IconButtonDefaults.toggleableShapes(),
-        modifier = Modifier.bringIntoViewRequester(inView),
+        modifier = Modifier.bringIntoViewRequester(inView).semantics { role = Role.RadioButton },
     ) {
         LabelTooltipIcon(icon, stringResource(name))
     }
@@ -110,4 +186,50 @@ private fun ImageTool.look(): Pair<ImageVector, StringResource> = when (this) {
     ImageTool.Rectangle -> MeshtasticIcons.RectangleTool to Res.string.image_compose_tool_rectangle
     ImageTool.Ellipse -> MeshtasticIcons.EllipseTool to Res.string.image_compose_tool_ellipse
     ImageTool.Text -> MeshtasticIcons.TextTool to Res.string.image_compose_tool_text
+    ImageTool.Photo -> MeshtasticIcons.AddPhotoAlternate to Res.string.image_compose_tool_photo
+}
+
+/** Under the canvas: leaving, how full the image is, and what takes a step back. */
+@Composable
+internal fun MeterRow(
+    state: ImageComposeUiState,
+    onAction: (ImageAction) -> Unit,
+    onClose: () -> Unit,
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onClose) {
+            LabelTooltipIcon(MeshtasticIcons.Close, stringResource(Res.string.image_compose_close))
+        }
+        ByteMeter(state, Modifier.weight(1f).padding(horizontal = 4.dp))
+        IconButton(onClick = { onAction(ImageAction.Undo) }, enabled = state.canUndo) {
+            LabelTooltipIcon(MeshtasticIcons.Undo, stringResource(Res.string.image_compose_undo))
+        }
+        IconButton(onClick = { onAction(ImageAction.Redo) }, enabled = state.canRedo) {
+            LabelTooltipIcon(MeshtasticIcons.Redo, stringResource(Res.string.image_compose_redo))
+        }
+        MoreMenu(canClear = !state.sketch.isEmpty, onClear)
+    }
+}
+
+@Composable
+private fun MoreMenu(canClear: Boolean, onClear: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            LabelTooltipIcon(MeshtasticIcons.More, stringResource(Res.string.image_compose_more))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.image_compose_clear)) },
+                leadingIcon = { Icon(MeshtasticIcons.ClearAll, contentDescription = null) },
+                enabled = canClear,
+                onClick = {
+                    open = false
+                    onClear()
+                },
+            )
+        }
+    }
 }

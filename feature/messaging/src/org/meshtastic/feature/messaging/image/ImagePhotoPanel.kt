@@ -20,15 +20,16 @@ package org.meshtastic.feature.messaging.image
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -101,7 +102,7 @@ private val GROUPS =
         PhotoGroup.Adjust to Res.string.image_compose_adjust,
     )
 
-/** Adding a photo, and what can be done with it: the alternatives first, then one group of controls at a time. */
+/** Adding a photo, and what can be done with it, one group of controls at a time. */
 @Composable
 internal fun PhotoPanel(
     state: ImageComposeUiState,
@@ -118,7 +119,6 @@ internal fun PhotoPanel(
             }
             ShapeChoice(state.sketch.shape, onAction)
         } else {
-            if (state.choices.isNotEmpty()) Alternatives(state.choices, state.marked, onAction)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ConnectedChoice(
                     choices = GROUPS,
@@ -130,8 +130,14 @@ internal fun PhotoPanel(
             }
             AnimatedContent(state.photoGroup, contentAlignment = Alignment.TopStart) { group ->
                 when (group) {
-                    PhotoGroup.Look -> LookChoice(state, onAction)
+                    PhotoGroup.Look ->
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            LookChoice(state, onAction)
+                            if (state.choices.isNotEmpty()) Alternatives(state.choices, state.marked, onAction)
+                        }
+
                     PhotoGroup.Crop -> CropGroup(state.sketch, photo, onAction, atScreenStart)
+
                     PhotoGroup.Adjust -> AdjustGroup(state.sketch.adjust, onAction, atScreenStart)
                 }
             }
@@ -228,11 +234,11 @@ private fun Thumbnail(
 private fun LookChoice(state: ImageComposeUiState, onAction: (ImageAction) -> Unit) {
     val previews = state.looks.of(state.sketch)
     val group = stringResource(Res.string.image_compose_look)
-    // Wrapped rather than scrolled, so that every look is in sight.
-    FlowRow(
-        Modifier.fillMaxWidth().selectableGroup().semantics { contentDescription = group },
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup().semantics {
+            contentDescription = group
+        },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         LOOKS.forEach { (look, name) ->
             Thumbnail(

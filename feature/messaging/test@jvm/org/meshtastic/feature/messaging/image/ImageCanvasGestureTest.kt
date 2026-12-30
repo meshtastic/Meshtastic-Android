@@ -101,10 +101,46 @@ class ImageCanvasGestureTest {
     }
 
     @Test
-    fun aDragFromInsideTheSelectionMovesItWhateverTheTool() = runComposeUiTest {
-        touch(state(selected = 0)) { drag(Offset(120f, 110f), Offset(150f, 150f)) }
+    fun aDragFromTheSelectionsOutlineMovesItWithADrawingTool() = runComposeUiTest {
+        touch(state(selected = 0)) { drag(Offset(60f, 110f), Offset(80f, 140f)) }
 
-        assertEquals(listOf(ImageAction.Drag(Offset(30f, 40f)), ImageAction.GestureEnd), actions)
+        assertEquals(listOf(ImageAction.Drag(Offset(20f, 30f)), ImageAction.GestureEnd), actions)
+    }
+
+    @Test
+    fun aDragInsideTheSelectionsBoxDrawsANewShape() = runComposeUiTest {
+        touch(state(selected = 0)) { drag(Offset(100f, 100f), Offset(140f, 130f)) }
+
+        assertEquals(ImageAction.Deselect, actions.first())
+        assertEquals(Offset(100f, 100f), assertIs<SketchItem.Box>(assertIs<ImageAction.Add>(actions.last()).item).start)
+    }
+
+    @Test
+    fun aMoveNearTheCenterSnapsToItAndShowsTheGuide() = runComposeUiTest {
+        touch(state(tool = ImageTool.Select, selected = 0)) { drag(Offset(120f, 110f), Offset(157f, 110f)) }
+
+        val expected =
+            listOf(
+                ImageAction.ShowGuides(listOf(SnapGuide(vertical = true, at = 160f))),
+                ImageAction.Drag(Offset(40f, 0f)),
+                ImageAction.ShowGuides(emptyList()),
+                ImageAction.GestureEnd,
+            )
+        assertEquals(expected, actions)
+    }
+
+    @Test
+    fun aPenStrokeHeldStillBecomesALineThatUndoCanTakeBack() = runComposeUiTest {
+        touch(state(tool = ImageTool.Pen)) {
+            down(Offset(20f, 250f))
+            moveTo(Offset(120f, 250f))
+            moveTo(Offset(220f, 250f))
+        }
+        mainClock.advanceTimeBy(600)
+        more { up() }
+
+        assertIs<SketchItem.Stroke>(assertIs<ImageAction.Add>(actions.first()).item)
+        assertIs<SketchItem.Line>(assertIs<ImageAction.Straighten>(actions.last()).item)
     }
 
     @Test
@@ -118,9 +154,16 @@ class ImageCanvasGestureTest {
 
     @Test
     fun aTapOnEmptyCanvasOnlyDeselects() = runComposeUiTest {
-        touch(state(tool = ImageTool.Text, selected = 0)) { click(Offset(260f, 260f)) }
+        touch(state(selected = 0)) { click(Offset(260f, 260f)) }
 
         assertEquals(listOf<ImageAction>(ImageAction.Deselect), actions)
+    }
+
+    @Test
+    fun oneTapWithTheTextToolStartsACaptionEvenWithASelection() = runComposeUiTest {
+        touch(state(tool = ImageTool.Text, selected = 0)) { click(Offset(260f, 260f)) }
+
+        assertEquals(listOf<ImageAction>(ImageAction.StartTyping(Offset(260f, 260f))), actions)
     }
 
     @Test
@@ -134,7 +177,7 @@ class ImageCanvasGestureTest {
 
     @Test
     fun aCanceledMoveIsPutBack() = runComposeUiTest {
-        touch(state(selected = 0)) {
+        touch(state(tool = ImageTool.Select, selected = 0)) {
             down(Offset(120f, 110f))
             moveTo(Offset(150f, 150f))
         }
@@ -171,16 +214,16 @@ class ImageCanvasGestureTest {
 
     @Test
     fun aSecondFingerDoesNotTurnAMoveIntoAPinch() = runComposeUiTest {
-        touch(state(selected = 0)) {
+        touch(state(tool = ImageTool.Select, selected = 0)) {
             down(0, Offset(120f, 110f))
-            moveTo(0, Offset(150f, 150f))
+            moveTo(0, Offset(140f, 140f))
             down(1, Offset(280f, 280f))
             moveTo(1, Offset(300f, 300f))
             up(1)
             up(0)
         }
 
-        assertEquals(listOf(ImageAction.Drag(Offset(30f, 40f)), ImageAction.GestureEnd), actions)
+        assertEquals(listOf(ImageAction.Drag(Offset(20f, 30f)), ImageAction.GestureEnd), actions)
     }
 
     @Test

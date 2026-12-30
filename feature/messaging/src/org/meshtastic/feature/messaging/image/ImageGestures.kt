@@ -22,12 +22,14 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.changedToDown
+import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.unit.dp
 
@@ -37,14 +39,20 @@ private const val MIN_SHAPE = 4f
 /** How far from a handle a finger still takes it: half the touch target. */
 private val HANDLE_REACH = 24.dp
 
+/** How close a drag comes to a guide or a straight angle before it snaps. */
+private val SNAP_REACH = 6.dp
+
+/** How long a pen stroke is held still at its end to be straightened. */
+private const val HOLD_MILLIS = 500L
+
 /** What the canvas gestures read and report. */
 internal class CanvasInput(
     val state: () -> ImageComposeUiState,
     val onAction: (ImageAction) -> Unit,
     /** The item under the finger, not yet part of the sketch. */
     val onLive: (SketchItem?) -> Unit,
-    /** Whether the selected item is being moved or resized. */
-    val onMoving: (Boolean) -> Unit,
+    /** A drag has snapped, or a stroke has been straightened. */
+    val onTick: () -> Unit,
 )
 
 /** Selects, moves, resizes and draws, in sketch units. */
@@ -81,7 +89,8 @@ private suspend fun AwaitPointerEventScope.follow(
 ): PointerInputChange? {
     down.consume()
     val scale = shape.width / size.width
-    val gesture = CanvasGesture(input, down, scale, HANDLE_REACH.toPx() * scale)
+    val reach = Reach(HANDLE_REACH.toPx() * scale, SNAP_REACH.toPx() * scale)
+    val gesture = CanvasGesture(input, down, scale, reach)
     // A canceled gesture may end this coroutine instead of sending an event, as a restart of the input does.
     try {
         return track(down, gesture)
@@ -94,8 +103,14 @@ private suspend fun AwaitPointerEventScope.track(
     down: PointerInputChange,
     gesture: CanvasGesture,
 ): PointerInputChange? {
-    do {
-        val event = awaitPointerEvent()
+    var following = true
+    while (following) {
+        val wait = gesture.holdLeft()
+        val event = if (wait == null) awaitPointerEvent() else withTimeoutOrNull(wait) { awaitPointerEvent() }
+        if (event == null) {
+            gesture.straighten()
+            continue
+        }
         val stylus = event.stylusTakingOver(down)
         val change = event.changes.firstOrNull { it.id == down.id }
         // A gesture the system takes back arrives already consumed. A palm taken back leaves a stylus stroke alone.
@@ -108,10 +123,11 @@ private suspend fun AwaitPointerEventScope.track(
         if (gesture.pinching) {
             gesture.pinch(event.calculateZoom())
         } else if (change != null) {
-            gesture.moveTo(change.position, change.positionChanged(), viewConfiguration.touchSlop)
+            gesture.moveTo(change, event.keyboardModifiers.isShiftPressed, viewConfiguration.touchSlop)
         }
         event.changes.forEach { it.consume() }
-    } while (if (gesture.pinching) event.changes.any { it.pressed } else change?.pressed == true)
+        following = if (gesture.pinching) event.changes.any { it.pressed } else change?.pressed == true
+    }
     gesture.release()
     return null
 }
@@ -126,11 +142,15 @@ private sealed interface Mode {
 
     data class Resize(val handle: Int, val from: Offset) : Mode
 
-    data object Move : Mode
+    /** [bounds] is what the item covered before it moved. */
+    data class Move(val bounds: Rect) : Mode
 
     data object Pinch : Mode
 
     data object Draw : Mode
+
+    /** A held pen stroke, now [shape]. */
+    data class Straight(val stroke: SketchItem, val shape: SketchItem) : Mode
 
     data object Erase : Mode
 
@@ -138,24 +158,35 @@ private sealed interface Mode {
     data object Spent : Mode
 }
 
+/** In sketch units, how far a finger reaches for a handle and a drag for a guide. */
+private class Reach(val handle: Float, val snap: Float)
+
 private class CanvasGesture(
     private val input: CanvasInput,
     down: PointerInputChange,
     private val scale: Float,
-    reach: Float,
+    private val reach: Reach,
 ) {
     private val origin = down.position
     private val start = origin * scale
     private val opened = input.state()
-    private val grab = opened.grabAt(start, reach)
+    private val grab = opened.grabAt(start, reach.handle)
     private val points = mutableListOf(start)
-    private var last = start
+    private var drawn: SketchItem? = null
+    private var movedBy = Offset.Zero
+    private var snapped = Snapped(Offset.Zero)
     private var zoom = 1f
     private var done = false
+
+    private var now = down.uptimeMillis
+    private var stillAt = origin
+    private var stillSince = down.uptimeMillis
+    private var holdTried = false
+
     private var mode: Mode =
         when {
             down.type == PointerType.Eraser -> Mode.Erase.also { input.onAction(ImageAction.Erase(start)) }
-            opened.tool == ImageTool.Pen -> Mode.Draw
+            opened.tool == ImageTool.Pen && opened.selected == null -> Mode.Draw
             else -> Mode.Undecided
         }
 
@@ -163,22 +194,54 @@ private class CanvasGesture(
         get() = mode == Mode.Pinch
 
     private val changing: Boolean
-        get() = mode is Mode.Resize || mode == Mode.Move || mode == Mode.Pinch || mode == Mode.Erase
+        get() = mode is Mode.Resize || mode is Mode.Move || mode == Mode.Pinch || mode == Mode.Erase
 
-    fun moveTo(position: Offset, moved: Boolean, slop: Float) {
-        if (!moved) return
-        val at = position * scale
+    /** How much longer a pen stroke has to be still before it is straightened, or null when it will not be. */
+    fun holdLeft(): Long? = (HOLD_MILLIS - (now - stillSince)).coerceAtLeast(1L).takeIf {
+        mode == Mode.Draw && opened.tool == ImageTool.Pen && !holdTried
+    }
+
+    fun straighten() {
+        holdTried = true
+        val stroke = drawn as? SketchItem.Stroke ?: return
+        val shape = opened.sketch.straightened(stroke) ?: return
+        mode = Mode.Straight(stroke, shape)
+        input.onLive(shape)
+        input.onTick()
+    }
+
+    fun moveTo(change: PointerInputChange, constrain: Boolean, slop: Float) {
+        now = change.uptimeMillis
+        if ((change.position - stillAt).getDistance() > slop) {
+            stillAt = change.position
+            stillSince = now
+            holdTried = false
+        }
+        if (!change.positionChanged()) return
+        val at = change.position * scale
         points += at
-        if (mode == Mode.Undecided && (position - origin).getDistance() > slop) mode = decide()
+        if (mode == Mode.Undecided && (change.position - origin).getDistance() > slop) mode = decide()
+        val frame = opened.sketch.frame
         when (val current = mode) {
-            is Mode.Resize -> input.onAction(ImageAction.DragHandle(current.handle, current.from + (at - start)))
-
-            Mode.Move -> {
-                input.onAction(ImageAction.Drag(at - last))
-                last = at
+            is Mode.Resize -> {
+                val index = checkNotNull(opened.selected)
+                val item = opened.sketch.items[index]
+                val to = current.from + (at - start)
+                val bounds = opened.sketch.boundsOf(index)
+                val end = item.snapHandle(current.handle, to, bounds, constrain, frame, reach.snap)
+                snap(end)
+                input.onAction(ImageAction.DragHandle(current.handle, end.point))
             }
 
-            Mode.Draw -> input.onLive(gestureItem(input.state(), points.toList()))
+            is Mode.Move -> {
+                val pulled = snapBounds(current.bounds.translate(at - start), frame, reach.snap)
+                val wanted = at - start + pulled.point
+                snap(pulled)
+                input.onAction(ImageAction.Drag(wanted - movedBy))
+                movedBy = wanted
+            }
+
+            Mode.Draw -> draw(at, constrain)
 
             Mode.Erase -> input.onAction(ImageAction.Erase(at))
 
@@ -186,46 +249,56 @@ private class CanvasGesture(
         }
     }
 
-    /** What a drag is, by where it began. */
-    private fun decide(): Mode = when (grab) {
-        is Grab.Handle -> resizing(grab.index)
-
-        Grab.Body -> moving()
-
-        Grab.Nothing ->
-            when {
-                opened.tool == ImageTool.Select -> {
-                    input.onAction(ImageAction.SelectAt(start))
-                    if (opened.itemAt(start) != null) moving() else Mode.Spent
-                }
-
-                // With nothing selected, a finger that wandered still places a caption.
-                opened.tool == ImageTool.Text && opened.selected == null -> Mode.Undecided
-
-                else -> {
-                    if (opened.selected != null) input.onAction(ImageAction.Deselect)
-                    if (opened.tool == ImageTool.Text) Mode.Spent else Mode.Draw
-                }
+    private fun draw(at: Offset, constrain: Boolean) {
+        val tool = opened.tool
+        val through =
+            if (tool == ImageTool.Pen) {
+                points.toList()
+            } else {
+                val line = tool == ImageTool.Line || tool == ImageTool.Arrow
+                val end = snapEnd(start, at, line, constrain, opened.sketch.frame, reach.snap)
+                snap(end)
+                listOf(start, end.point)
             }
+        drawn = gestureItem(input.state(), through)
+        input.onLive(drawn)
     }
 
-    private fun resizing(handle: Int): Mode {
-        val index = checkNotNull(opened.selected)
-        val item = opened.sketch.items[index]
-        input.onMoving(true)
-        return Mode.Resize(handle, item.handles(opened.sketch.boundsOf(index))[handle])
+    /** Shows what the drag has snapped to, with a tick as it takes hold. */
+    private fun snap(next: Snapped) {
+        if (next.guides.any { it !in snapped.guides } || (next.angled && !snapped.angled)) input.onTick()
+        if (next.guides != snapped.guides) input.onAction(ImageAction.ShowGuides(next.guides))
+        snapped = next
     }
 
-    private fun moving(): Mode {
-        input.onMoving(true)
-        return Mode.Move
+    /** What a drag is, by where it began. */
+    private fun decide(): Mode = when {
+        grab is Grab.Handle -> {
+            val index = checkNotNull(opened.selected)
+            val handles = opened.sketch.items[index].handles(opened.sketch.boundsOf(index))
+            Mode.Resize(grab.index, handles[grab.index])
+        }
+
+        grab == Grab.Body -> Mode.Move(opened.boundsOf(checkNotNull(opened.selected)))
+
+        opened.tool == ImageTool.Select -> {
+            input.onAction(ImageAction.SelectAt(start))
+            opened.itemAt(start)?.let { Mode.Move(opened.boundsOf(it)) } ?: Mode.Spent
+        }
+
+        // A finger that wandered still places a caption.
+        opened.tool == ImageTool.Text -> Mode.Undecided
+
+        else -> {
+            if (opened.selected != null) input.onAction(ImageAction.Deselect)
+            Mode.Draw
+        }
     }
 
     /** Pinches the selection, or drops an unfinished stroke. A move or resize already under way goes on. */
     fun secondFinger() {
         if (changing || mode == Mode.Spent) return
-        if (opened.selected != null && mode != Mode.Draw) {
-            input.onMoving(true)
+        if (opened.selected != null && mode == Mode.Undecided) {
             mode = Mode.Pinch
         } else {
             abandon()
@@ -239,19 +312,24 @@ private class CanvasGesture(
 
     fun release() {
         done = true
-        when {
-            mode == Mode.Undecided -> tap()
+        snap(Snapped(Offset.Zero))
+        when (val current = mode) {
+            Mode.Undecided -> opened.tapped(start, grab)?.let(input.onAction)
 
-            mode == Mode.Draw -> {
-                val item = gestureItem(input.state(), points.toList())
+            Mode.Draw -> {
+                val item = if (opened.tool == ImageTool.Pen) gestureItem(input.state(), points.toList()) else drawn
                 input.onLive(null)
                 item?.let { input.onAction(ImageAction.Add(it)) }
             }
 
-            changing -> {
-                input.onMoving(false)
-                input.onAction(ImageAction.GestureEnd)
+            // Two steps, so that undo brings back the stroke as it was drawn.
+            is Mode.Straight -> {
+                input.onLive(null)
+                input.onAction(ImageAction.Add(current.stroke))
+                input.onAction(ImageAction.Straighten(current.shape))
             }
+
+            else -> if (changing) input.onAction(ImageAction.GestureEnd)
         }
     }
 
@@ -262,52 +340,48 @@ private class CanvasGesture(
     fun abandon() {
         done = true
         input.onLive(null)
-        if (changing) {
-            input.onMoving(false)
-            input.onAction(ImageAction.GestureCancel)
-        }
+        snap(Snapped(Offset.Zero))
+        if (changing) input.onAction(ImageAction.GestureCancel)
         mode = Mode.Spent
-    }
-
-    private fun tap() {
-        // The text tool opens whatever caption it touches, rather than starting another on top of it.
-        val caption =
-            opened.itemAt(start)?.takeIf {
-                opened.tool == ImageTool.Text && opened.sketch.items[it] is SketchItem.Label
-            }
-        if (caption != null) input.onAction(ImageAction.EditText(caption)) else tapElsewhere()
-    }
-
-    private fun tapElsewhere() {
-        val selected = opened.selected
-        val selecting = opened.tool == ImageTool.Select
-        val onSelection =
-            selected != null &&
-                grab != Grab.Nothing &&
-                !(selecting && opened.itemAt(start).let { it != null && it != selected })
-        when {
-            // A second tap on a caption opens it.
-            onSelection ->
-                if (opened.selectedItem() is SketchItem.Label) {
-                    input.onAction(ImageAction.EditText(checkNotNull(selected)))
-                }
-
-            selecting -> input.onAction(ImageAction.SelectAt(start))
-
-            selected != null -> input.onAction(ImageAction.Deselect)
-
-            opened.tool == ImageTool.Text -> input.onAction(ImageAction.StartTyping(start))
-        }
     }
 }
 
-/** What a finger at [at] takes hold of on the selected item. */
+/** What a tap at [at] does, having taken [grab] of the selection. */
+private fun ImageComposeUiState.tapped(at: Offset, grab: Grab): ImageAction? {
+    val index = selected
+    val top = itemAt(at)
+    val onSelection = grab != Grab.Nothing && !(tool == ImageTool.Select && top != null && top != index)
+    val selectedCaption = index?.takeIf { onSelection && selectedItem() is SketchItem.Label }
+    return when {
+        // The text tool opens whatever caption it touches, rather than starting another on top of it.
+        tool == ImageTool.Text -> {
+            val caption = top?.takeIf { sketch.items[it] is SketchItem.Label } ?: selectedCaption
+            caption?.let(ImageAction::EditText) ?: ImageAction.StartTyping(at)
+        }
+
+        // A second tap on a caption opens it.
+        onSelection -> selectedCaption?.let(ImageAction::EditText)
+
+        tool == ImageTool.Select -> ImageAction.SelectAt(at)
+
+        index != null -> ImageAction.Deselect
+
+        else -> null
+    }
+}
+
+/**
+ * What a finger at [at] takes hold of on the selected item. A drawing tool takes it only by a handle or the item
+ * itself, so that a new item can start inside its box.
+ */
 internal fun ImageComposeUiState.grabAt(at: Offset, reach: Float): Grab {
     val index = selected
     val item = selectedItem()
     if (index == null || item == null) return Grab.Nothing
     val bounds = boundsOf(index)
-    return grab(at, item.handles(bounds), bounds, reach)
+    val taken = grab(at, item.handles(bounds), bounds, reach)
+    val through = taken == Grab.Body && tool.draws && !sketch.covers(index, at, ::boundsOf)
+    return if (through) Grab.Nothing else taken
 }
 
 /** Calls [onTap] where each finger lands. */
@@ -342,6 +416,7 @@ internal fun gestureItem(state: ImageComposeUiState, points: List<Offset>): Sket
 
         ImageTool.Select,
         ImageTool.Text,
+        ImageTool.Photo,
         -> null
     }
 }

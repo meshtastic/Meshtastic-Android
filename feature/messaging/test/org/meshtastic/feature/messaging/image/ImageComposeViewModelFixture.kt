@@ -17,6 +17,7 @@
 
 package org.meshtastic.feature.messaging.image
 
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.ui.geometry.Offset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -27,7 +28,10 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.testing.platform.FakeApplicationCoroutineScope
 import org.meshtastic.core.testing.platform.FakeFileService
+import org.meshtastic.core.testing.platform.FakeStringResolver
 import org.meshtastic.core.testing.prefs.FakeRadioPrefs
+import org.meshtastic.core.testing.prefs.FakeUiPrefs
+import org.meshtastic.core.ui.util.SnackbarManager
 import org.meshtastic.kim4.Im4Encoder
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -65,6 +69,24 @@ abstract class ImageComposeViewModelFixture {
 
     internal val radioPrefs = FakeRadioPrefs().apply { setDevAddr("x01") }
 
+    internal val uiPrefs = FakeUiPrefs()
+
+    /** What each snackbar with an action would do. */
+    internal val snackbarActions = mutableListOf<() -> Unit>()
+
+    private val snackbarManager =
+        object : SnackbarManager() {
+            override fun showSnackbar(
+                message: String,
+                actionLabel: String?,
+                withDismissAction: Boolean,
+                duration: SnackbarDuration,
+                onAction: (() -> Unit)?,
+            ) {
+                onAction?.let { snackbarActions += it }
+            }
+        }
+
     internal var draftStore: ImageDraftStore = NoImageDrafts()
 
     internal fun viewModel(
@@ -80,6 +102,7 @@ abstract class ImageComposeViewModelFixture {
         dispatcher = dispatcher,
         radioPrefs = radioPrefs,
         appScope = FakeApplicationCoroutineScope(dispatcher),
+        memory = ImageEditorMemory(uiPrefs, snackbarManager, FakeStringResolver()),
         draftStore = draftStore,
     )
 

@@ -18,6 +18,9 @@
 package org.meshtastic.feature.messaging.image
 
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -36,6 +39,12 @@ private suspend fun RadioPrefs.draftKey(contactKey: String): String? = safeCatch
     .getOrNull()
     ?.takeUnless { it.isBlank() || it == NO_RADIO }
     ?.let { "$it/$contactKey" }
+
+/** Whether the conversation [contactKey] has a draft on the saved radio. */
+internal fun ImageDraftStore.observeDraft(radioPrefs: RadioPrefs, contactKey: String): Flow<Boolean> = flow {
+    val key = radioPrefs.draftKey(contactKey) ?: return@flow
+    emitAll(observe(key))
+}
 
 /** Deletes the drafts of conversations that are being deleted. */
 internal suspend fun ImageDraftStore.deleteDrafts(radioPrefs: RadioPrefs, contactKeys: List<String>) {

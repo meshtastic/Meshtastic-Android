@@ -32,7 +32,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.maxLengthReject
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.then
-import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -208,7 +208,9 @@ internal fun CaptionBar(typing: Typing, frame: Size, onAction: (ImageAction) -> 
                 inputTransformation = CaptionInput,
                 modifier = Modifier.weight(1f).captionKeys(onAction).semantics { contentDescription = hint },
             )
-            Button(onClick = { onAction(ImageAction.FinishTyping) }) { Text(stringResource(Res.string.done)) }
+            FilledTonalButton(onClick = { onAction(ImageAction.FinishTyping) }) {
+                Text(stringResource(Res.string.done))
+            }
         }
     }
 }

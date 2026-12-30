@@ -18,16 +18,21 @@
 package org.meshtastic.feature.messaging.image
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
@@ -37,12 +42,22 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -59,23 +74,31 @@ import org.meshtastic.core.resources.image_compose_align_left
 import org.meshtastic.core.resources.image_compose_align_right
 import org.meshtastic.core.resources.image_compose_almost_full
 import org.meshtastic.core.resources.image_compose_bytes
+import org.meshtastic.core.resources.image_compose_cleared
 import org.meshtastic.core.resources.image_compose_close_title
 import org.meshtastic.core.resources.image_compose_discard
 import org.meshtastic.core.resources.image_compose_discard_body
 import org.meshtastic.core.resources.image_compose_improving
 import org.meshtastic.core.resources.image_compose_keep_editing
-import org.meshtastic.core.resources.image_compose_save_draft
+import org.meshtastic.core.resources.image_compose_photo_unreadable
+import org.meshtastic.core.resources.image_compose_save_failed
+import org.meshtastic.core.resources.image_compose_send_failed
+import org.meshtastic.core.resources.image_compose_send_waiting
 import org.meshtastic.core.resources.image_compose_size_large
 import org.meshtastic.core.resources.image_compose_size_medium
 import org.meshtastic.core.resources.image_compose_size_small
 import org.meshtastic.core.resources.image_compose_too_big
+import org.meshtastic.core.resources.image_compose_too_big_item
 import org.meshtastic.core.resources.image_compose_too_big_photo
 import org.meshtastic.core.resources.image_compose_too_much
+import org.meshtastic.core.resources.image_compose_undo
+import org.meshtastic.core.resources.image_compose_width
+import org.meshtastic.core.resources.image_compose_width_thick
+import org.meshtastic.core.resources.image_compose_width_thin
 import org.meshtastic.core.ui.component.MeshtasticAlertDialog
 import org.meshtastic.core.ui.icon.Check
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Warning
-import org.meshtastic.core.ui.theme.primaryText
 import org.meshtastic.kim4.Im4Align
 
 internal val TEXT_SIZES =
@@ -134,18 +157,52 @@ internal fun <T> ConnectedChoice(
     }
 }
 
+internal val LINE_WIDTHS =
+    mapOf(
+        WIDTH_THIN to Res.string.image_compose_width_thin,
+        WIDTH_MEDIUM to Res.string.image_compose_size_medium,
+        WIDTH_THICK to Res.string.image_compose_width_thick,
+    )
+
+/** The line widths as dots of their size, named only for screen readers. */
+@Composable
+internal fun WidthDots(selected: Float, onSelect: (Float) -> Unit) {
+    val group = stringResource(Res.string.image_compose_width)
+    Row(Modifier.selectableGroup().semantics { contentDescription = group }) {
+        LINE_WIDTHS.forEach { (width, name) ->
+            val label = stringResource(name)
+            val chosen = width == selected
+            val background = if (chosen) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
+            val dot =
+                if (chosen) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
+            Box(
+                Modifier.size(48.dp)
+                    .clip(CircleShape)
+                    .background(background)
+                    .selectable(selected = chosen, role = Role.RadioButton, onClick = { onSelect(width) })
+                    .semantics { contentDescription = label },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(Modifier.size(width.dp).clip(CircleShape).background(dot))
+            }
+        }
+    }
+}
+
 /** From this share of the budget a drawing is told that it is nearly full. */
 private const val ALMOST_FULL = 0.9f
 
 /**
  * How full the image is. A drawing shows a bar; a photo always fills what there is, so it only says when it is still
- * improving. The count is only spoken, and the line under the bar keeps its height while it has nothing to say.
+ * improving. The count is only spoken.
  */
 @Composable
-internal fun ByteMeter(encode: EncodeState, maxBytes: Int, photo: Boolean, modifier: Modifier = Modifier) {
+internal fun ByteMeter(state: ImageComposeUiState, modifier: Modifier = Modifier) {
+    val encode = state.encode
+    val photo = state.sketch.photo != null
     val bytes = encode.preview?.byteCount
-    val count = bytes?.let { stringResource(Res.string.image_compose_bytes, it, maxBytes) }
-    val share = (bytes ?: 0).toFloat() / maxBytes
+    val count = bytes?.let { stringResource(Res.string.image_compose_bytes, it, state.maxBytes) }
+    val share = (bytes ?: 0).toFloat() / state.maxBytes
     // An edit of what was too big still is, until its own encode says otherwise.
     val overflowing = encode is EncodeState.TooBig || (!photo && share > 1f)
     Column(modifier.fillMaxWidth().semantics { if (count != null) contentDescription = count }) {
@@ -160,17 +217,20 @@ internal fun ByteMeter(encode: EncodeState, maxBytes: Int, photo: Boolean, modif
         val improving = photo && (encode is EncodeState.Working || (encode as? EncodeState.Fits)?.refined == false)
         val message =
             when {
-                overflowing -> tooBigMessage(photo, bytes != null)
+                overflowing -> tooBigMessage(photo, bytes != null, outlined = state.heaviest != null)
+                state.sendQueued -> Res.string.image_compose_send_waiting
                 improving -> Res.string.image_compose_improving
                 !photo && share >= ALMOST_FULL -> Res.string.image_compose_almost_full
                 else -> null
             }
-        MeterMessage(message?.let { stringResource(it) }.orEmpty(), overflowing, busy = improving)
+        val busy = improving && !state.sendQueued
+        MeterMessage(message?.let { stringResource(it) }.orEmpty(), overflowing, busy)
     }
 }
 
-private fun tooBigMessage(photo: Boolean, measured: Boolean): StringResource = when {
+private fun tooBigMessage(photo: Boolean, measured: Boolean, outlined: Boolean): StringResource = when {
     !measured -> Res.string.image_compose_too_much
+    outlined -> Res.string.image_compose_too_big_item
     photo -> Res.string.image_compose_too_big_photo
     else -> Res.string.image_compose_too_big
 }
@@ -180,63 +240,88 @@ private fun tooBigMessage(photo: Boolean, measured: Boolean): StringResource = w
 @Composable
 private fun MeterMessage(text: String, error: Boolean, busy: Boolean) {
     val colors = MaterialTheme.colorScheme
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    // A sliver while there is nothing to say, as a screen reader may skip a node of no height.
+    val height = if (text.isEmpty()) Modifier.height(1.dp) else Modifier
+    Row(height, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         if (error) Icon(MeshtasticIcons.Warning, contentDescription = null, tint = colors.error)
         if (busy) LoadingIndicator(Modifier.size(16.dp))
         Text(
             text = text,
             modifier = Modifier.semantics { if (!busy) liveRegion = LiveRegionMode.Polite },
-            style = if (error) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodySmall,
             color = if (error) colors.error else colors.onSurfaceVariant,
         )
     }
 }
 
-/** Asks what to do with unsent work: keep it for later where drafts are kept, lose it, or stay. */
+/** Asks before unsent work that cannot be kept is lost. */
 @Composable
-internal fun CloseImageDialog(canSave: Boolean, onSave: () -> Unit, onDiscard: () -> Unit, onDismiss: () -> Unit) {
-    val discard: @Composable (Modifier) -> Unit = { modifier ->
-        TextButton(
-            onClick = {
-                onDiscard()
-                onDismiss()
-            },
-            modifier = modifier,
-            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-        ) {
-            Text(stringResource(Res.string.image_compose_discard))
-        }
-    }
+internal fun CloseImageDialog(onDiscard: () -> Unit, onDismiss: () -> Unit) {
     MeshtasticAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.image_compose_close_title)) },
         text = { Text(stringResource(Res.string.image_compose_discard_body)) },
         confirmButton = {
-            if (canSave) {
-                // Three choices do not fit side by side.
-                Column(Modifier.fillMaxWidth()) {
-                    Button(
-                        onClick = {
-                            onSave()
-                            onDismiss()
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(stringResource(Res.string.image_compose_save_draft))
-                    }
-                    discard(Modifier.fillMaxWidth())
-                    TextButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primaryText),
-                    ) {
-                        Text(stringResource(Res.string.image_compose_keep_editing))
-                    }
-                }
-            } else {
-                Button(onClick = onDismiss) { Text(stringResource(Res.string.image_compose_keep_editing)) }
+            Button(onClick = onDismiss) { Text(stringResource(Res.string.image_compose_keep_editing)) }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = {
+                    onDiscard()
+                    onDismiss()
+                },
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) {
+                Text(stringResource(Res.string.image_compose_discard))
             }
         },
-        dismissButton = if (canSave) null else ({ discard(Modifier) }),
     )
+}
+
+/** The snackbars: what failed, and the way back from a clear. */
+@Composable
+internal fun EditorMessages(
+    state: ImageComposeUiState,
+    onAction: (ImageAction) -> Unit,
+    snackbar: SnackbarHostState,
+    cleared: Boolean,
+    onClearedDismiss: () -> Unit,
+) {
+    val action by rememberUpdatedState(onAction)
+    val shown by rememberUpdatedState(onClearedDismiss)
+    val unreadable = stringResource(Res.string.image_compose_photo_unreadable)
+    val sendFailed = stringResource(Res.string.image_compose_send_failed)
+    LaunchedEffect(state.sendFailed) {
+        if (state.sendFailed) {
+            snackbar.showSnackbar(sendFailed)
+            action(ImageAction.SendErrorShown)
+        }
+    }
+    val saveFailed = stringResource(Res.string.image_compose_save_failed)
+    LaunchedEffect(state.saveFailed) {
+        if (state.saveFailed) {
+            snackbar.showSnackbar(saveFailed)
+            action(ImageAction.SaveErrorShown)
+        }
+    }
+    LaunchedEffect(state.photoUnreadable) {
+        if (state.photoUnreadable) {
+            snackbar.showSnackbar(unreadable)
+            action(ImageAction.PhotoErrorShown)
+        }
+    }
+    val clearedMessage = stringResource(Res.string.image_compose_cleared)
+    val undo = stringResource(Res.string.image_compose_undo)
+    // Any change after a clear takes its Undo away, which would otherwise undo that instead.
+    var offered by remember { mutableStateOf(false) }
+    LaunchedEffect(cleared, state.sketch) {
+        if (!cleared) return@LaunchedEffect
+        if (state.sketch.isEmpty && !offered) {
+            offered = true
+            val result = snackbar.showSnackbar(clearedMessage, actionLabel = undo, duration = SnackbarDuration.Long)
+            if (result == SnackbarResult.ActionPerformed) action(ImageAction.Undo)
+        }
+        offered = false
+        shown()
+    }
 }

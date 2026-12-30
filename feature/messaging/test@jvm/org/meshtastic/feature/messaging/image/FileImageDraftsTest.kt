@@ -18,6 +18,9 @@
 package org.meshtastic.feature.messaging.image
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import okio.FileSystem
 import okio.Path.Companion.toPath
@@ -25,6 +28,7 @@ import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -46,6 +50,24 @@ class FileImageDraftsTest {
 
         drafts.delete(key)
         assertNull(drafts.read(key))
+        FileSystem.SYSTEM.deleteRecursively(directory.parent!!)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun anObserverSeesADraftComeAndGo() = runTest {
+        val directory = createTempDirectory().toString().toPath() / "drafts"
+        val drafts = FileImageDrafts(directory, FileSystem.SYSTEM, Dispatchers.Unconfined)
+        val seen = mutableListOf<Boolean>()
+        backgroundScope.launch { drafts.observe("key").collect { seen += it } }
+        runCurrent()
+
+        drafts.write("key", byteArrayOf(1))
+        runCurrent()
+        drafts.delete("key")
+        runCurrent()
+
+        assertEquals(listOf(false, true, false), seen)
         FileSystem.SYSTEM.deleteRecursively(directory.parent!!)
     }
 

@@ -22,17 +22,29 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.meshtastic.core.model.Capabilities
 import org.meshtastic.core.repository.NodeRepository
+import org.meshtastic.core.repository.RadioPrefs
 import org.meshtastic.core.ui.viewmodel.stateInWhileSubscribed
 
-/** Whether a conversation offers the image composer: the radio's firmware and this build can both send one. */
+/**
+ * What a conversation shows of the image composer: whether it is offered, which takes firmware and a build that can
+ * both send an image, and whether it holds a draft.
+ */
 @ViewModelKey
 @ContributesIntoMap(AppScope::class, binding<ViewModel>())
-class ImageComposeGateViewModel(nodeRepository: NodeRepository, sender: PacketMediaSender) : ViewModel() {
+class ImageComposeGateViewModel(
+    nodeRepository: NodeRepository,
+    sender: PacketMediaSender,
+    private val radioPrefs: RadioPrefs,
+    private val drafts: ImageDraftStore = NoImageDrafts(),
+) : ViewModel() {
     val canSendImages =
         nodeRepository.ourNodeInfo
             .map { sender.isAvailable && Capabilities(it?.metadata?.firmware_version).canSendImages }
             .stateInWhileSubscribed(initialValue = false)
+
+    fun hasImageDraft(contactKey: String): Flow<Boolean> = drafts.observeDraft(radioPrefs, contactKey)
 }

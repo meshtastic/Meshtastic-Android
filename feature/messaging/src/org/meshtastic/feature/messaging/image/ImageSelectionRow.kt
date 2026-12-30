@@ -56,6 +56,7 @@ import org.meshtastic.core.resources.image_compose_move_resize
 import org.meshtastic.core.resources.image_compose_move_right
 import org.meshtastic.core.resources.image_compose_move_up
 import org.meshtastic.core.resources.image_compose_next_element
+import org.meshtastic.core.resources.image_compose_place_shape
 import org.meshtastic.core.resources.image_compose_previous_element
 import org.meshtastic.core.resources.image_compose_smaller
 import org.meshtastic.core.resources.image_compose_tool_arrow
@@ -68,15 +69,15 @@ import org.meshtastic.core.ui.component.LabelTooltipIcon
 import org.meshtastic.core.ui.icon.Add
 import org.meshtastic.core.ui.icon.Copy
 import org.meshtastic.core.ui.icon.Delete
-import org.meshtastic.core.ui.icon.ExpandLess
-import org.meshtastic.core.ui.icon.ExpandMore
 import org.meshtastic.core.ui.icon.KeyboardArrowDown
 import org.meshtastic.core.ui.icon.KeyboardArrowLeft
 import org.meshtastic.core.ui.icon.KeyboardArrowRight
 import org.meshtastic.core.ui.icon.KeyboardArrowUp
 import org.meshtastic.core.ui.icon.MeshtasticIcons
-import org.meshtastic.core.ui.icon.OpenInFull
+import org.meshtastic.core.ui.icon.OpenWith
 import org.meshtastic.core.ui.icon.Remove
+import org.meshtastic.core.ui.icon.SkipNext
+import org.meshtastic.core.ui.icon.SkipPrevious
 import org.meshtastic.core.ui.icon.TextTool
 
 /** How far the move buttons and arrow keys carry an item, in sketch units. */
@@ -138,18 +139,18 @@ internal fun SelectionRow(state: ImageComposeUiState, onAction: (ImageAction) ->
                     onCheckedChange = { adjusting = it },
                     shapes = IconButtonDefaults.toggleableShapes(),
                 ) {
-                    LabelTooltipIcon(MeshtasticIcons.OpenInFull, stringResource(Res.string.image_compose_move_resize))
+                    LabelTooltipIcon(MeshtasticIcons.OpenWith, stringResource(Res.string.image_compose_move_resize))
                 }
             }
             if (state.tool == ImageTool.Select) {
                 ItemButton(
-                    MeshtasticIcons.ExpandLess,
+                    MeshtasticIcons.SkipPrevious,
                     Res.string.image_compose_previous_element,
                     enabled = count > 0,
                 ) {
                     onAction(ImageAction.StepSelection(-1))
                 }
-                ItemButton(MeshtasticIcons.ExpandMore, Res.string.image_compose_next_element, enabled = count > 0) {
+                ItemButton(MeshtasticIcons.SkipNext, Res.string.image_compose_next_element, enabled = count > 0) {
                     onAction(ImageAction.StepSelection(1))
                 }
             }
@@ -216,7 +217,7 @@ private fun Adjustment.icon(): ImageVector = when (val adjust = action) {
 
     is ImageAction.Resize -> if (adjust.factor < 1) MeshtasticIcons.Remove else MeshtasticIcons.Add
 
-    else -> MeshtasticIcons.OpenInFull
+    else -> MeshtasticIcons.OpenWith
 }
 
 @Composable
@@ -234,14 +235,18 @@ internal fun canvasActions(
         when {
             state.typing != null -> emptyList()
 
-            state.tab == ImageTab.Photo ->
+            state.photoMode ->
                 NUDGES.mapNotNull { nudge ->
                     state.sketch.panned((nudge.action as ImageAction.Nudge).by / NUDGE)?.let {
                         Adjustment(nudge.name, it)
                     }
                 }
 
-            else -> selectionActions(state) + STEPS.filter { state.sketch.items.isNotEmpty() } + ADD_TEXT
+            else ->
+                selectionActions(state) +
+                    STEPS.filter { state.sketch.items.isNotEmpty() } +
+                    ADD_TEXT +
+                    listOf(PLACE_SHAPE).filter { state.tool.isShape }
         }
     return offered.map { adjustment ->
         CustomAccessibilityAction(stringResource(adjustment.name)) {
@@ -258,6 +263,8 @@ private val STEPS =
     )
 
 private val ADD_TEXT = Adjustment(Res.string.image_compose_add_text, AddText)
+
+private val PLACE_SHAPE = Adjustment(Res.string.image_compose_place_shape, ImageAction.PlaceShape)
 
 private fun selectionActions(state: ImageComposeUiState): List<Adjustment> {
     val index = state.selected ?: return emptyList()
