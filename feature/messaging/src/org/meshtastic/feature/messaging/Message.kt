@@ -549,6 +549,14 @@ fun MessageScreen(
                         // composition: a source publication between composition and click must reject both the old
                         // field text and the old target instead of attaching them to the replacement database.
                         val owner = fieldOwnership
+                        val fieldText = messageInputState.text.toString()
+                        if (fieldText != syncedFieldText && viewModel.setDraftMessage(fieldText, owner)) {
+                            // The snapshot collector has not reported this edit yet: advance the view model's draft
+                            // revision before admission so the send is reserved against the text the user sees.
+                            preserveInitialPrefill = false
+                            syncedFieldText = fieldText
+                            fieldRevision += 1
+                        }
                         val sentRevision = fieldRevision
                         val actionOwner =
                             owner
@@ -564,7 +572,6 @@ fun MessageScreen(
                             replyId = replyId,
                             owner = owner,
                             replySource = replySource,
-                            revision = sentRevision,
                             onAccepted = {
                                 if (
                                     replyId != null &&

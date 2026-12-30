@@ -210,17 +210,19 @@ class MessageViewModel(
     private val pendingDraftRevisions = mutableMapOf<DatabaseSource, MutableMap<String, Long>>()
     private var nextDraftRevision = 0L
 
-    /** The one composer send reservation currently in flight, keyed by actual owner, contact and draft revision. */
-    private var pendingSend: PendingSend? = null
-    private var nextPendingSendId = 0L
+    /**
+     * Stable logical identity of one composer draft: the database source, conversation and user-edit revision. It is
+     * independent of the screen's ownership generation and field revision, so it survives screen recreation and a
+     * same-source database round trip while every newer edit advances the revision.
+     */
+    private data class DraftIdentity(val source: DatabaseSource, val contactKey: String, val revision: Long)
 
-    private data class PendingSend(
-        val id: Long,
-        val owner: DraftOwner,
-        val contactKey: String,
-        val revision: Long,
-        val draftRevision: Long,
-    )
+    /**
+     * Composer send reservations currently in flight by logical draft identity. Distinct identities send concurrently;
+     * a repeated action for an identity already in this map is rejected until its own reservation releases.
+     */
+    private val pendingSendReservations = mutableMapOf<DraftIdentity, Long>()
+    private var nextPendingSendId = 0L
 
     /**
      * Reads the stored draft for [contactKey] once per conversation and database generation. A load that already ran
@@ -249,21 +251,6 @@ class MessageViewModel(
         return DraftOwner(contactKey, source, draftGeneration)
     }
 
-    private fun pendingSendMatches(expectedOwner: DraftOwner, contactKey: String, revision: Long): Boolean {
-        val pending = pendingSend ?: return false
-        return pending.owner == expectedOwner && pending.contactKey == contactKey && pending.revision == revision
-    }
-
-    private fun sendAllowed(
-        expectedOwner: DraftOwner,
-        contactKey: String,
-        replyId: Int?,
-        replySource: DatabaseSource?,
-        revision: Long,
-    ): Boolean = expectedOwner.contactKey == contactKey &&
-        (replyId == null || replySource == expectedOwner.source) &&
-        !pendingSendMatches(expectedOwner, contactKey, revision)
-
     private fun ownerAdmitted(owner: DraftOwner?, current: DraftOwner): Boolean =
         if (owner == null) current.generation == 0L else owner == current
 
@@ -272,6 +259,20 @@ class MessageViewModel(
 
     private fun advanceDraftRevision(source: DatabaseSource, contactKey: String) {
         pendingDraftRevisions.getOrPut(source) { mutableMapOf() }[contactKey] = ++nextDraftRevision
+    }
+
+    private fun pendingSendIdentity(
+        expectedOwner: DraftOwner?,
+        contactKey: String,
+        replyId: Int?,
+        replySource: DatabaseSource?,
+    ): DraftIdentity? {
+        val owner =
+            expectedOwner?.takeIf {
+                it.contactKey == contactKey && (replyId == null || replySource == it.source)
+            } ?: return null
+        val identity = DraftIdentity(owner.source, contactKey, draftRevisionFor(owner.source, contactKey))
+        return identity.takeUnless { it in pendingSendReservations }
     }
 
     /**
@@ -830,9 +831,10 @@ class MessageViewModel(
      * null [owner] names the pre-first-restore generation-0 composer; a handoff rejects it. Once the synchronous
      * ownership check passes, the send is bound to the captured database source through its suspensions and
      * persistence, and [onAccepted] runs on the main dispatcher only after the queued row was admitted. The submission
-     * is reserved synchronously under the resolved owner, contact and composer [revision] so a repeated Send or Enter
-     * action for the same draft is rejected while one is pending; the reservation releases on acceptance, refusal,
-     * failure or cancellation, and only releases the reservation it created.
+     * is reserved synchronously under the stable logical draft identity — source, conversation and the view model's
+     * draft edit revision — so a repeated Send or Enter action for the same draft is rejected while one is pending,
+     * including after screen recreation or a same-source round trip, while another identity can send concurrently. The
+     * reservation releases on acceptance, refusal, failure or cancellation, and only removes its own entry.
      */
     fun sendMessage(
         str: String,
@@ -840,43 +842,35 @@ class MessageViewModel(
         replyId: Int?,
         owner: DraftOwner?,
         replySource: DatabaseSource? = null,
-        revision: Long = 0L,
         onAccepted: (() -> Unit)? = null,
     ): Boolean {
         val expectedOwner = currentDraftOwner()?.takeIf { current -> ownerAdmitted(owner, current) }
-        if (expectedOwner == null || !sendAllowed(expectedOwner, contactKey, replyId, replySource, revision)) {
-            return false
-        }
-        val expectedSource = expectedOwner.source
-        val reservation =
-            PendingSend(
-                id = ++nextPendingSendId,
-                owner = expectedOwner,
-                contactKey = contactKey,
-                revision = revision,
-                draftRevision = draftRevisionFor(expectedSource, contactKey),
-            )
-        pendingSend = reservation
+        val identity = pendingSendIdentity(expectedOwner, contactKey, replyId, replySource) ?: return false
+        val reservationId = ++nextPendingSendId
+        pendingSendReservations[identity] = reservationId
+        val expectedSource = identity.source
         safeLaunch(errorEvents = sendErrorEvents, tag = "sendMessage") {
             try {
                 if (packetRepository.activeSource() != expectedSource) return@safeLaunch
                 val outcome = sendMessageUseCase.invoke(str, contactKey, replyId, expectedSource)
                 if (outcome is SendMessageOutcome.Queued) {
-                    settleAcceptedDraft(reservation, str)
+                    settleAcceptedDraft(identity, str)
                     onAccepted?.invoke()
                 }
                 reportTransparentMode(outcome)
             } finally {
-                if (pendingSend === reservation) pendingSend = null
+                if (pendingSendReservations[identity] == reservationId) {
+                    pendingSendReservations.remove(identity)
+                }
             }
         }
         return true
     }
 
-    private fun settleAcceptedDraft(reservation: PendingSend, acceptedText: String) {
-        val source = reservation.owner.source
+    private fun settleAcceptedDraft(reservation: DraftIdentity, acceptedText: String) {
+        val source = reservation.source
         val contact = reservation.contactKey
-        if (draftRevisionFor(source, contact) != reservation.draftRevision) return
+        if (draftRevisionFor(source, contact) != reservation.revision) return
         if (draftContactKey == contact && draftSource == source) {
             settleVisibleAcceptedDraft(source, contact, acceptedText)
         } else {

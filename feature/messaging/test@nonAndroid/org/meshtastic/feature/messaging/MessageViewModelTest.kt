@@ -692,7 +692,6 @@ class MessageViewModelTest {
                     contactKey = draftContact,
                     replyId = null,
                     owner = assertNotNull(target.currentDraftOwner()),
-                    revision = 0L,
                     onAccepted = { accepted = true },
                 ),
             )
@@ -860,7 +859,7 @@ class MessageViewModelTest {
             awaitDraftState(target, "stored A", MessageViewModel.DraftRestore(draftContact, source, "stored A"))
             target.setDraftMessage("first")
             val owner = assertNotNull(target.currentDraftOwner())
-            assertTrue(target.sendMessage("first", draftContact, null, owner, revision = 0L))
+            assertTrue(target.sendMessage("first", draftContact, null, owner))
             testDispatcher.scheduler.runCurrent()
             assertEquals(1, scripted.sent.size)
 

@@ -37,6 +37,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -689,6 +690,165 @@ class MessageDraftHandoffUiTest {
         waitUntil { packetRepository.completedDraftReads >= 2 }
         waitForIdle()
         assertEquals("", fieldText())
+    }
+
+    @Test
+    fun recreatedScreenCannotResubmitADraftWhoseSendIsStillHeld() = runComposeUiTest {
+        seedConversation()
+        val scripted = ScriptedSendMessageUseCase()
+        val sendGate = CompletableDeferred<Unit>()
+        scripted.gates += sendGate
+        val viewModel = buildViewModel(scripted)
+        val generation = mutableStateOf(0)
+        show(viewModel, generation = generation)
+        waitUntil { viewModel.draftRestore.value?.contactKey == CONTACT_KEY }
+        replaceComposerText("h")
+        waitUntil { viewModel.draftMessage.value == "h" }
+        waitForIdle()
+        replaceComposerText("he")
+        waitUntil { viewModel.draftMessage.value == "he" }
+        waitForIdle()
+        replaceComposerText("hello")
+        waitUntil { viewModel.draftMessage.value == "hello" }
+        waitForIdle()
+
+        clickSendButton()
+        waitUntil { scripted.sent.size == 1 }
+        assertEquals("hello", fieldText())
+
+        generation.value++
+        waitUntil { fieldText() == "hello" }
+        waitForIdle()
+
+        clickSendButton()
+        waitForIdle()
+        pressEnterToSend()
+        waitForIdle()
+        assertEquals(1, scripted.sent.size, "restored unchanged text must not submit the held draft again")
+
+        sendGate.complete(Unit)
+        waitUntil { scripted.finished.size == 1 }
+        waitUntil { fieldText().isEmpty() }
+        waitUntil { viewModel.draftMessage.value == "" }
+    }
+
+    @Test
+    fun sourceRoundTripAndPendingSendInAnotherSourcePreserveTheHeldDraftReservation() = runComposeUiTest {
+        seedConversation()
+        packetRepository.seedDraft(CONTACT_KEY, OLD_DRAFT)
+        val scripted = ScriptedSendMessageUseCase()
+        val firstGate = CompletableDeferred<Unit>()
+        val otherSourceGate = CompletableDeferred<Unit>()
+        val newerEditGate = CompletableDeferred<Unit>()
+        scripted.gates += firstGate
+        scripted.gates += otherSourceGate
+        scripted.gates += newerEditGate
+        val viewModel = buildViewModel(scripted)
+        show(viewModel)
+        waitUntil { fieldText() == OLD_DRAFT }
+        waitUntil { viewModel.draftMessage.value == OLD_DRAFT }
+        val sourceA = assertNotNull(viewModel.currentDraftOwner()).source
+        waitForIdle()
+
+        clickSendButton()
+        waitUntil { scripted.sent.size == 1 }
+        assertEquals(OLD_DRAFT, scripted.sent[0].text)
+
+        val sourceB = DatabaseSource()
+        packetRepository.seedDraft(CONTACT_KEY, REPLACEMENT_DRAFT, sourceB)
+        packetRepository.publishMessageSource(sourceB)
+        waitUntil {
+            viewModel.messageSource.value == sourceB &&
+                fieldText() == REPLACEMENT_DRAFT &&
+                viewModel.draftMessage.value == REPLACEMENT_DRAFT
+        }
+        waitForIdle()
+        clickSendButton()
+        waitUntil { scripted.sent.size == 2 }
+        assertEquals(REPLACEMENT_DRAFT, scripted.sent[1].text)
+
+        packetRepository.publishMessageSource(sourceA)
+        waitUntil {
+            viewModel.messageSource.value == sourceA &&
+                fieldText() == OLD_DRAFT &&
+                viewModel.draftMessage.value == OLD_DRAFT
+        }
+        waitForIdle()
+        clickSendButton()
+        waitForIdle()
+        pressEnterToSend()
+        waitForIdle()
+        assertEquals(2, scripted.sent.size, "a same-source round trip must keep the held draft reservation")
+
+        replaceComposerText("newer in A")
+        waitUntil { viewModel.draftMessage.value == "newer in A" }
+        waitForIdle()
+        clickSendButton()
+        waitUntil { scripted.sent.size == 3 }
+        assertEquals("newer in A", scripted.sent[2].text)
+
+        firstGate.complete(Unit)
+        waitUntil { scripted.finished.size == 1 }
+        waitForIdle()
+        assertEquals("newer in A", fieldText(), "the older acceptance must not clear a newer edit")
+        assertEquals("newer in A", viewModel.draftMessage.value)
+
+        newerEditGate.complete(Unit)
+        waitUntil { scripted.finished.size == 2 }
+        waitUntil { fieldText().isEmpty() }
+        waitUntil { viewModel.draftMessage.value == "" }
+
+        packetRepository.publishMessageSource(sourceB)
+        waitUntil {
+            viewModel.messageSource.value == sourceB &&
+                fieldText() == REPLACEMENT_DRAFT &&
+                viewModel.draftMessage.value == REPLACEMENT_DRAFT
+        }
+        waitForIdle()
+        clickSendButton()
+        waitForIdle()
+        pressEnterToSend()
+        waitForIdle()
+        assertEquals(3, scripted.sent.size, "another draft's completion must not release B's held reservation")
+
+        otherSourceGate.complete(Unit)
+        waitUntil { scripted.finished.size == 3 }
+        waitUntil { fieldText().isEmpty() }
+        waitUntil { viewModel.draftMessage.value == "" }
+    }
+
+    @Test
+    fun anUnsyncedEditBeforeTheSnapshotCollectorDrainsIsSentAndClearedOnce() = runComposeUiTest {
+        seedConversation()
+        val scripted = ScriptedSendMessageUseCase()
+        val sendGate = CompletableDeferred<Unit>()
+        scripted.gates += sendGate
+        val viewModel = buildViewModel(scripted)
+        show(viewModel)
+        waitUntil { viewModel.draftRestore.value?.contactKey == CONTACT_KEY }
+        replaceComposerText("first")
+        waitUntil { viewModel.draftMessage.value == "first" }
+        waitForIdle()
+
+        val setFieldText =
+            assertNotNull(
+                onNode(hasSetTextAction()).fetchSemanticsNode().config[SemanticsActions.SetText].action,
+            )
+        val sendClick = assertNotNull(sendAction())
+        runOnUiThread {
+            setFieldText(AnnotatedString("unsynced edit"))
+            sendClick()
+        }
+        waitUntil { scripted.sent.size == 1 }
+        assertEquals("unsynced edit", scripted.sent[0].text)
+
+        // The snapshot collector drains the edit while the send is held: it must match the same draft revision.
+        waitForIdle()
+        sendGate.complete(Unit)
+        waitUntil { scripted.finished.size == 1 }
+        waitUntil { fieldText().isEmpty() }
+        waitUntil { viewModel.draftMessage.value == "" }
+        assertEquals(1, scripted.sent.size)
     }
 
     private fun ComposeUiTest.fieldText(): String =
