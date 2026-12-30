@@ -2,7 +2,7 @@
 title: Nodos
 parent: User Guide
 nav_order: 4
-last_updated: 2026-12-25
+last_updated: 2026-12-30
 description: Browse, filter, and sort mesh nodes — view details, signal quality, roles, and quick actions.
 aliases:
   - node-list
@@ -35,18 +35,19 @@ The list has two densities, set at **Settings → Node Layout**. **Complete** sh
 
 ### Node Status indicators
 
-| Indicator                                             | Meaning                                                                             |
-| ----------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Green last-heard time                                 | Node heard within the last 2 hours                                                  |
-| Plain last-heard time                                 | Node not heard for over 2 hours                                                     |
-| Orange last-heard time with a crossed-out signal icon | Not heard since your node's LoRa settings changed, so it can't be reached from here |
-| Struck-through name                                   | Node you have ignored                                                               |
-| ⭐ Favorite                                            | Node you marked as a favorite.                                      |
+| Indicator                                             | Meaning                                                                    |
+| ----------------------------------------------------- | -------------------------------------------------------------------------- |
+| Green last-heard time                                 | Node heard within the last 2 hours                                         |
+| Plain last-heard time                                 | Node not heard for over 2 hours                                            |
+| Orange last-heard time with a crossed-out signal icon | Your radio has no record of hearing this node on its current LoRa settings |
+| Struck-through name                                   | Node you have ignored                                                      |
+| ⭐ Favorite                                            | Node you marked as a favorite.                             |
 
 There is no separate "away" tier, but the orange unreachable state takes precedence over the
 green one: a node can be online and still be unreachable on your current settings. Nodes known
-only over MQTT are never shown as unreachable. The orange state needs your node on firmware 2.8.1
-or newer, the first release that reports which nodes it has heard on its current LoRa settings.
+only over MQTT and nodes last heard over the UDP bridge are never shown as unreachable. The orange
+state needs your node on firmware 2.8.1 or newer, the first release that reports which nodes it has
+heard on its current LoRa settings.
 
 ### Node roles
 
@@ -171,30 +172,40 @@ The sort button at the end of the search field opens a menu with the sort option
 | **Include unknown**         | Show nodes that haven't sent user info yet. **On by default**, so a node heard before its info arrives stays visible; these carry a badge marking them incomplete, and can't be direct messaged until their user info brings a public key, unless your own node is licensed, and then only a licensed node accepts the message |
 | **Exclude infrastructure**  | Hide infrastructure-role nodes (Router, Router Late, Client Base, and legacy Repeater nodes) and any node that can't be messaged, whatever its role                                                                                                                                                                         |
 | **Exclude MQTT**            | Hide nodes heard only via MQTT internet bridge                                                                                                                                                                                                                                                                                                 |
-| **Hide unheard nodes**      | Hide nodes your own node hasn't heard since its LoRa settings changed. Off by default, and it does nothing unless your node runs firmware 2.8.1 or newer                                                                                                                                       |
+| **Hide unheard nodes**      | Hide nodes your radio has no record of hearing on its current LoRa settings. Off by default, and it does nothing unless your node runs firmware 2.8.1 or newer                                                                                                                                 |
 | **Signed only**             | Show only nodes whose signed broadcasts your node has actually heard and verified. Stricter than the icon: a node on 2.8 shows as signed by its firmware version before any signed broadcast arrives, and a contact verified in person on older firmware isn't signed at all                   |
 | **Encrypted only**          | Show nodes with a matching public key on file, the key an encrypted direct message needs. A node with a key mismatch is excluded                                                                                                                                                                                               |
 | **Only show ignored Nodes** | Replace the list with the nodes you have ignored. Every other node is hidden while this is on, and a banner appears at the top of the list to take you back                                                                                                                                                                    |
 
 ### Nodes not heard on your current Settings
 
-When your node's LoRa settings change — a different preset, region or frequency slot — nodes heard
-under the old settings are still in the list but can no longer be reached. On firmware 2.8.1 or
-newer, the app marks them with an orange last-heard time and a crossed-out signal icon, and shows a
-banner at the top of the list: **N nodes not heard on your current LoRa settings**. The count leaves
-out your favorites, your own node, and nodes heard only over MQTT.
+On firmware 2.8.1 or newer, your radio remembers which LoRa settings it was using when it last heard
+each node over the air. When it has no record of hearing a node on the settings it uses now, the app
+marks that node with an orange last-heard time and a crossed-out signal icon. A node is marked when
+your radio:
 
-The banner offers two actions:
+- last heard it on other settings: a different region, preset or custom modem settings, frequency
+  slot, frequency override, or primary channel name
+- last heard it before it ran firmware 2.8.1
+- never heard it over LoRa, unless it was heard over MQTT or the UDP bridge
+
+The app can't tell which of these applies. If you go back to earlier settings, the nodes last heard on
+them are no longer marked.
+
+A banner at the top of the list counts the marked nodes: **Your radio has no record of hearing N nodes
+on its current LoRa settings.** The count leaves out your favorites, your own node, nodes heard only
+over MQTT, and nodes last heard over the UDP bridge. The banner offers two actions:
 
 - **Keep** dismisses the banner and leaves every node in place. The app remembers the choice for
   each of those nodes, so the banner returns only for nodes you haven't kept. A kept node that your
-  node hears again is forgotten, and is counted again after a later settings change.
-- **Remove** asks you to confirm, then deletes every node the banner counted.
+  radio hears again is forgotten, and is counted again if it is marked later.
+- **Remove** asks you to confirm, then deletes every node the banner counted from the app and your
+  radio.
 
-**Remove** is a bulk delete and there is no undo, so use **Keep** if you expect to switch back to
-the old settings. Removed nodes reappear if your node hears them again.
+**Remove** cannot be undone, so use **Keep** if you expect to switch back to earlier settings. A
+removed node returns if your radio hears it again.
 
-The **Hide unheard nodes** filter does the same hiding without deleting anything.
+The **Hide unheard nodes** filter hides the marked nodes without deleting anything.
 
 ### Sort options
 

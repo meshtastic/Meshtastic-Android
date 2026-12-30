@@ -1835,8 +1835,6 @@
     <string name="nodes_empty_searching_hint">Вузли поруч з'являтимуться тут у міру їх виявлення.</string>
     <string name="nodes_empty_searching_title">Пошук вузлів</string>
     <string name="nodes_queued_for_deletion">%1$d вузлів поставлено в чергу до видалення:</string>
-    <string name="nodes_unheard_banner">%1$d вузлів не чутно з поточними налаштуваннями LoRa</string>
-    <string name="nodes_unheard_banner_one">1 вузол не чутно з поточними налаштуваннями LoRa</string>
     <string name="nodes_unheard_keep">Залишити</string>
     <string name="nodes_unheard_remove">Видалити</string>
     <string name="noise_floor">Рівень шуму</string>
@@ -2171,12 +2169,6 @@
     <string name="remove_ignored">Вилучити з ігнорованих</string>
     <string name="remove_layer">Видалити шар</string>
     <string name="remove_node_text">Цей вузол буде видалений зі списку доки ваш вузол не отримає дані з нього знову.</string>
-    <plurals name="remove_nodes_text">
-        <item quantity="one">%1$d вузол буде видалено з вашого списку, доки ваш вузол знову не отримає від нього дані.</item>
-        <item quantity="few">%1$d вузли буде видалено з вашого списку, доки ваш вузол знову не отримає від них дані.</item>
-        <item quantity="many">%1$d вузлів буде видалено з вашого списку, доки ваш вузол знову не отримає від них дані.</item>
-        <item quantity="other">%1$d вузла буде видалено з вашого списку, доки ваш вузол знову не отримає від нього дані.</item>
-    </plurals>
     <string name="replace">Замінити</string>
     <string name="reply">Відповісти</string>
     <string name="replying_to">Переслано до %1$s</string>

@@ -1818,8 +1818,6 @@
     <string name="nodes_empty_searching_hint">近くのノードは、検出され次第ここに表示されます。</string>
     <string name="nodes_empty_searching_title">ノードを検索中</string>
     <string name="nodes_queued_for_deletion">%1$d 台のノードが削除待ちです：</string>
-    <string name="nodes_unheard_banner">現在の LoRa 設定で受信していないノードが %1$d 台あります</string>
-    <string name="nodes_unheard_banner_one">現在の LoRa 設定で受信していないノードが 1 台あります</string>
     <string name="nodes_unheard_keep">保持</string>
     <string name="nodes_unheard_remove">削除</string>
     <string name="noise_floor">ノイズフロア</string>
@@ -2137,9 +2135,6 @@
     <string name="remove_ignored">無視リストから削除</string>
     <string name="remove_layer">レイヤーを削除</string>
     <string name="remove_node_text">このノードから再びデータを受信するまで、このノードはリストに表示されなくなります。</string>
-    <plurals name="remove_nodes_text">
-        <item quantity="other">%1$d 台のノードは、再びデータを受信するまでリストから削除されます。</item>
-    </plurals>
     <string name="replace">置き換え</string>
     <string name="reply">返信</string>
     <string name="replying_to">%1$s に返信中</string>

@@ -2,7 +2,7 @@
 title: ノード
 parent: User Guide
 nav_order: 4
-last_updated: 2026-12-25
+last_updated: 2026-12-30
 description: メッシュ上のノードの一覧、絞り込み、並べ替えを説明します。詳細、信号品質、役割、クイック操作も扱います。
 aliases:
   - node-list
@@ -35,15 +35,18 @@ aliases:
 
 ### ノードのステータス表示
 
-| 指標                         | 意味                                            |
-| -------------------------- | --------------------------------------------- |
-| 緑色の最終受信時刻                  | 過去 2 時間以内に受信したノード                             |
-| 通常の色の最終受信時刻                | 2 時間を超えて受信していないノード                            |
-| 信号アイコンに斜線が入った、オレンジ色の最終受信時刻 | 自分のノードの LoRa 設定が変わってから受信していないため、今の設定では通信できません |
-| 取り消し線付きの名前                 | 無視したノード                                       |
-| ⭐ お気に入り                    | お気に入りに設定したノード。                                |
+| 指標                         | 意味                                                                         |
+| -------------------------- | -------------------------------------------------------------------------- |
+| 緑色の最終受信時刻                  | 過去 2 時間以内に受信したノード                                                          |
+| 通常の色の最終受信時刻                | 2 時間を超えて受信していないノード                                                         |
+| 信号アイコンに斜線が入った、オレンジ色の最終受信時刻 | Your radio has no record of hearing this node on its current LoRa settings |
+| 取り消し線付きの名前                 | 無視したノード                                                                    |
+| ⭐ お気に入り                    | お気に入りに設定したノード。                                                             |
 
-「離席中」のような中間の状態はありません。ただし、オレンジ色（通信できない状態）は緑色より優先されるため、オンラインのノードでも、現在の設定では通信できないことがあります。 MQTT でのみ受信したノードが、通信できない状態として表示されることはありません。オレンジ色の表示には、自分のノードのファームウェアが 2.8.1 以降であることが必要です。現在の LoRa 設定でどのノードを受信したかを報告するのは、このバージョンからです。
+「離席中」のような中間の状態はありません。ただし、オレンジ色（通信できない状態）は緑色より優先されるため、オンラインのノードでも、現在の設定では通信できないことがあります。 Nodes known
+only over MQTT and nodes last heard over the UDP bridge are never shown as unreachable. The orange
+state needs your node on firmware 2.8.1 or newer, the first release that reports which nodes it has
+heard on its current LoRa settings.
 
 ### ノードの役割
 
@@ -168,23 +171,39 @@ QR コードが細かくなりすぎて読み取れないほど長い名前は�
 | **不明なノードを含む**     | まだユーザー情報を送信していないノードを表示します。**デフォルトでオン**のため、ノード情報が届く前に受信したノードも表示されたままになります。これらには情報が未受信であることを示すバッジが付き、自分のノードが免許モードでない限り、ユーザー情報で公開鍵が届くまでダイレクトメッセージを送れません。免許モードの場合も、メッセージを受け付けるのは免許モードのノードだけです |
 | **インフラを除外**       | インフラ系の役割のノード（Router、Router Late、Client Base、従来の Repeater）と、役割にかかわらずメッセージを送れないノードを非表示にします                                                                                                  |
 | **MQTT を除外**      | MQTT のインターネットブリッジ経由でのみ受信したノードを非表示にします                                                                                                                                                     |
-| **未受信のノードを非表示**   | LoRa 設定が変わってから自分のノードが受信していないノードを非表示にします。デフォルトではオフです。自分のノードのファームウェアが 2.8.1 以降でない場合は効果がありません                                                                |
+| **未受信のノードを非表示**   | Hide nodes your radio has no record of hearing on its current LoRa settings. デフォルトではオフです。自分のノードのファームウェアが 2.8.1 以降でない場合は効果がありません           |
 | **署名済みのみ**        | 署名されたブロードキャストを、自分のノードが実際に受信して検証したノードだけを表示します。アイコンより厳しい条件です。アイコンでは、2.8 のノードはバージョンだけで、署名されたブロードキャストが届く前から署名済みと表示されます。また、古いファームウェアのノードは、対面で確認した連絡先でも署名済みにはなりません              |
 | **暗号化済みのみ**       | 一致する公開鍵が登録されているノードを表示します。暗号化されたダイレクトメッセージにはこの鍵が必要です。鍵が一致しないノードは除外されます                                                                                                                     |
 | **無視したノードのみ表示**   | 無視したノードだけをリストに表示します。オンの間は、それ以外のノードはすべて非表示になり、リストの上部に元に戻すためのバナーが表示されます                                                                                                                     |
 
 ### 現在の設定で受信していないノード
 
-自分のノードの LoRa 設定（プリセット、リージョン、周波数スロット）が変わると、以前の設定で受信したノードはリストに残りますが、通信できなくなります。ファームウェア 2.8.1 以降では、アプリはこれらのノードの最終受信時刻をオレンジ色にして信号アイコンに斜線を入れ、リストの上部に「**現在の LoRa 設定で受信していないノードが N 台あります**」というバナーを表示します。この数には、お気に入り、自分のノード、MQTT でのみ受信したノードは含まれません。
+On firmware 2.8.1 or newer, your radio remembers which LoRa settings it was using when it last heard
+each node over the air. When it has no record of hearing a node on the settings it uses now, the app
+marks that node with an orange last-heard time and a crossed-out signal icon. A node is marked when
+your radio:
 
-バナーには 2 つの操作があります：
+- last heard it on other settings: a different region, preset or custom modem settings, frequency
+  slot, frequency override, or primary channel name
+- last heard it before it ran firmware 2.8.1
+- never heard it over LoRa, unless it was heard over MQTT or the UDP bridge
 
-- 「**保持**」を選ぶと、バナーが閉じ、ノードはすべてそのまま残ります。選んだ内容はノードごとに記憶されるため、次にバナーが表示されるのは、保持していないノードがある場合だけです。保持したノードを自分のノードが再び受信すると、その記憶は消えます。後で設定を変更すると、そのノードも再び数に含まれます。
-- 「**削除**」を選ぶと、確認の後、バナーの数に含まれるすべてのノードが削除されます。
+The app can't tell which of these applies. If you go back to earlier settings, the nodes last heard on
+them are no longer marked.
 
-「**削除**」は一括削除で、元に戻せません。以前の設定に戻す予定がある場合は「**保持**」を使ってください。削除したノードも、自分のノードが再び受信すると、また表示されます。
+A banner at the top of the list counts the marked nodes: **Your radio has no record of hearing N nodes
+on its current LoRa settings.** The count leaves out your favorites, your own node, nodes heard only
+over MQTT, and nodes last heard over the UDP bridge. バナーには 2 つの操作があります：
 
-「**未受信のノードを非表示**」の絞り込みでも、何も削除せずに同じように非表示にできます。
+- 「**保持**」を選ぶと、バナーが閉じ、ノードはすべてそのまま残ります。選んだ内容はノードごとに記憶されるため、次にバナーが表示されるのは、保持していないノードがある場合だけです。 A kept node that your
+  radio hears again is forgotten, and is counted again if it is marked later.
+- **Remove** asks you to confirm, then deletes every node the banner counted from the app and your
+  radio.
+
+**Remove** cannot be undone, so use **Keep** if you expect to switch back to earlier settings. A
+removed node returns if your radio hears it again.
+
+The **Hide unheard nodes** filter hides the marked nodes without deleting anything.
 
 ### 並べ替えのオプション
 

@@ -1227,8 +1227,6 @@
     <string name="nodes_empty_disconnected_title">Není připojeno žádné zařízení</string>
     <string name="nodes_empty_searching_hint">Zde se budou postupně zobrazovat nalezené uzly v okolí.</string>
     <string name="nodes_empty_searching_title">Vyhledávání uzlů</string>
-    <string name="nodes_unheard_banner">%1$d uzlů nebylo slyšeno při vašem aktuálním nastavení LoRa</string>
-    <string name="nodes_unheard_banner_one">1 uzel nebyl slyšen při vašem aktuálním nastavení LoRa</string>
     <string name="nodes_unheard_keep">Ponechat</string>
     <string name="nodes_unheard_remove">Odstranit</string>
     <string name="noise_floor">Úroveň šumu</string>
