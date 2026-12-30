@@ -699,7 +699,10 @@ class MessageViewModelTest {
                 ),
             )
             testDispatcher.scheduler.runCurrent()
-            assertEquals(listOf(ScriptedSendMessageUseCase.Sent("accepted in A", draftContact, null)), scripted.sent)
+            assertEquals(
+                listOf(ScriptedSendMessageUseCase.Sent("accepted in A", draftContact, null, sourceA)),
+                scripted.sent,
+            )
 
             val sourceB = DatabaseSource()
             packetRepository.seedDraft(draftContact, "draft in B", sourceB)
@@ -744,6 +747,24 @@ class MessageViewModelTest {
         } finally {
             target.viewModelScope.coroutineContext.job.cancelAndJoin()
         }
+    }
+
+    @Test
+    fun aNullOwnerEditIsRefusedAfterAHandoffAndAdvancesNothing() = runViewModelTest {
+        loadDraftAndAwait(stored = "draft in A")
+        val sourceB = DatabaseSource()
+        packetRepository.seedDraft(draftContact, "draft in B", sourceB)
+        packetRepository.publishMessageSource(sourceB)
+        testDispatcher.scheduler.advanceUntilIdle()
+        eventually { assertEquals("draft in B", viewModel.draftMessage.value) }
+        val restoreBefore = assertNotNull(viewModel.draftRestore.value)
+
+        // Null names the pre-first-restore generation-0 composer only; after the handoff the edit is refused and
+        // no draft state, overlay or revision may move.
+        assertFalse(viewModel.setDraftMessage("typed under no owner", null))
+        assertEquals("draft in B", viewModel.draftMessage.value)
+        eventually { assertEquals(restoreBefore, viewModel.draftRestore.value) }
+        assertEquals("draft in B", packetRepository.getDraft(draftContact, sourceB))
     }
 
     @Test
@@ -887,7 +908,7 @@ class MessageViewModelTest {
             recreated = createViewModel(handle = SavedStateHandle(mapOf("contactKey" to draftContact)))
             recreated.loadDraft(draftContact)
             awaitDraftState(recreated, "", MessageViewModel.DraftRestore(draftContact, source, ""))
-            assertEquals(listOf(ScriptedSendMessageUseCase.Sent("first", draftContact, null)), scripted.sent)
+            assertEquals(listOf(ScriptedSendMessageUseCase.Sent("first", draftContact, null, source)), scripted.sent)
         } finally {
             sendGate.complete(Unit)
             recreated?.let { it.viewModelScope.coroutineContext.job.cancelAndJoin() }
@@ -1720,7 +1741,12 @@ class MessageViewModelTest {
     }
 
     private class ScriptedSendMessageUseCase : SendMessageUseCase {
-        data class Sent(val text: String, val contactKey: String, val replyId: Int?)
+        data class Sent(
+            val text: String,
+            val contactKey: String,
+            val replyId: Int?,
+            val expectedSource: DatabaseSource?,
+        )
 
         val sent = mutableListOf<Sent>()
         val gates = mutableListOf<CompletableDeferred<Unit>>()
@@ -1731,7 +1757,7 @@ class MessageViewModelTest {
             replyId: Int?,
             expectedSource: DatabaseSource?,
         ): SendMessageOutcome {
-            sent += Sent(text, contactKey, replyId)
+            sent += Sent(text, contactKey, replyId, expectedSource)
             gates.removeFirstOrNull()?.await()
             return SendMessageOutcome.Queued(1)
         }

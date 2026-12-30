@@ -163,6 +163,8 @@ class MessageViewModel(
         val text: String,
         val generation: Long = 0L,
         val reset: Boolean = false,
+        /** The navigation prefill still awaiting adoption for this load, or null once consumed or absent. */
+        val prefill: String? = null,
     )
 
     /**
@@ -192,6 +194,16 @@ class MessageViewModel(
 
     /** Advances on database source changes so a detached handoff write cannot cross into a replacement source. */
     private var draftSourceEpoch = 0L
+
+    /**
+     * The navigation-supplied prefill the screen handed to [loadDraft] and no accepted edit, clear, adoption or settled
+     * send has consumed yet, scoped to the load that received it. It survives screen recreation — the screen's own
+     * one-shot flags do not — so a recreation that races the stored draft cannot hand the still unconsumed prefill to
+     * that draft. A handoff to another source or contact replaces it.
+     */
+    private data class PendingNavPrefill(val source: DatabaseSource, val contactKey: String, val text: String)
+
+    private var pendingNavPrefill: PendingNavPrefill? = null
 
     /**
      * Unsaved composer text per database token and conversation, held only in memory. Entries belong to the exact
@@ -227,21 +239,34 @@ class MessageViewModel(
     /**
      * Reads the stored draft for [contactKey] once per conversation and database generation. A load that already ran
      * for the same conversation under the same published token returns without reading again, so returning to a
-     * conversation inside one database never disturbs the composer or its unsent draft.
+     * conversation inside one database never disturbs the composer or its unsent draft. [prefill] carries the
+     * navigation-supplied initial text as unconsumed intent on the first load that runs for it; the same-owner early
+     * return ignores repeats, so a recreated screen cannot resurrect a consumed prefill.
      *
      * A pending overlay recorded by this view model under the same source wins over the database because it can carry
      * keystrokes newer than the debounced write. Source-less [SavedStateHandle] overlays are only kept in sync for
      * compatibility; a fresh view model never trusts them, because it cannot prove which database instance they were
      * typed under, and a database handoff removes them so they cannot carry into the replacement.
      */
-    fun loadDraft(contactKey: String) {
+    fun loadDraft(contactKey: String, prefill: String? = null) {
         // The coroutine itself stays on the view-model dispatcher and only the database read hops to IO, so the
         // publish below is ordered against everything else the view model does rather than racing it.
         safeLaunch(tag = "loadDraft") {
             val source = packetRepository.currentMessageSource.first()
-            startDraftLoad(contactKey, source)
+            startDraftLoad(contactKey, source, prefill)
         }
     }
+
+    /** The prefill intent dies with its accepted composer state; any other owner keeps its own. */
+    private fun consumeNavPrefill(source: DatabaseSource, contactKey: String) {
+        val pending = pendingNavPrefill
+        if (pending != null && pending.source == source && pending.contactKey == contactKey) {
+            pendingNavPrefill = null
+        }
+    }
+
+    private fun navPrefillFor(source: DatabaseSource, contactKey: String): String? =
+        pendingNavPrefill?.takeIf { it.source == source && it.contactKey == contactKey }?.text
 
     /** The composer ownership currently installed, or null before any conversation has been loaded. */
     fun currentDraftOwner(): DraftOwner? {
@@ -280,7 +305,7 @@ class MessageViewModel(
      * and then reading its draft unless a newer edit or ownership change disarms the read. Same-owner calls preserve
      * the unsent draft: the field state is already current for the screen to seed from.
      */
-    private fun startDraftLoad(contactKey: String, source: DatabaseSource) {
+    private fun startDraftLoad(contactKey: String, source: DatabaseSource, prefill: String? = null) {
         if (draftContactKey == contactKey && draftSource == source) return
         val previousContact = draftContactKey
         val previousSource = draftSource
@@ -308,6 +333,7 @@ class MessageViewModel(
         }
         draftContactKey = contactKey
         draftSource = source
+        pendingNavPrefill = prefill?.takeIf { it.isNotEmpty() }?.let { PendingNavPrefill(source, contactKey, it) }
         _draftMessage.value = null
         if (handoff) {
             _draftRestore.value =
@@ -329,7 +355,14 @@ class MessageViewModel(
             // field may publish, or one conversation's unsent text surfaces in another.
             if (draftEditEpoch == loadEpoch && draftContactKey == contactKey && draftSource == source) {
                 _draftMessage.value = loaded
-                _draftRestore.value = DraftRestore(contactKey, source, loaded, generation = draftGeneration)
+                _draftRestore.value =
+                    DraftRestore(
+                        contactKey,
+                        source,
+                        loaded,
+                        generation = draftGeneration,
+                        prefill = navPrefillFor(source, contactKey),
+                    )
                 if (pendingOverlay != null) {
                     recordPendingOverlay(source, contactKey, loaded)
                     writeSavedOverlay(contactKey, loaded)
@@ -454,6 +487,7 @@ class MessageViewModel(
         draftEditEpoch += 1
         val editEpoch = draftEditEpoch
         if (userEdit) advanceDraftRevision(source, contactKey)
+        consumeNavPrefill(source, contactKey)
         _draftMessage.value = text
         // Contact and token are captured here, while the keystroke is attributed — not after the debounce, when the
         // active database may already have moved on.
@@ -489,6 +523,7 @@ class MessageViewModel(
 
     private fun clearDraftForOwner(contactKey: String, source: DatabaseSource) {
         advanceDraftRevision(source, contactKey)
+        consumeNavPrefill(source, contactKey)
         _draftMessage.value = ""
         pendingDraftPersistence?.cancel()
         pendingDraftPersistence = null
@@ -892,6 +927,7 @@ class MessageViewModel(
     private fun clearAcceptedOverlay(source: DatabaseSource, contactKey: String, acceptedText: String) {
         val retained = pendingDraftOverlays[source]?.get(contactKey)
         if (retained != null && retained.trim() != acceptedText.trim()) return
+        consumeNavPrefill(source, contactKey)
         recordPendingOverlay(source, contactKey, "")
         advanceDraftRevision(source, contactKey)
         if (draftSource == source) {

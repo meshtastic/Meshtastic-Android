@@ -95,6 +95,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.HomoglyphCharacterStringTransformer
 import org.meshtastic.core.model.ContactKey
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.MENTION_TOKEN_REGEX
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
@@ -136,6 +137,14 @@ private const val FORMATTING_TOOLBAR_MIN_CHARS = 3
 
 // Byte counter appears only once the draft is within this much of the limit.
 private const val COUNTER_VISIBLE_WITHIN_BYTES = 20
+
+/** One composer field observation: the text, its ownership and revision, and the database token then published. */
+private data class ComposerFieldSnapshot(
+    val text: String,
+    val ownership: MessageViewModel.DraftOwner?,
+    val revision: Long,
+    val publishedSource: DatabaseSource?,
+)
 
 // The field's 4dp outer padding plus half of (56dp field - 48dp button) centres the button on a one-line field.
 private val SEND_BUTTON_TOP_PADDING = 8.dp
@@ -223,8 +232,10 @@ fun MessageScreen(
     val translationAvailable by viewModel.translationAvailable.collectAsStateWithLifecycle()
     val translationDialogState by viewModel.translationDialogState.collectAsStateWithLifecycle()
 
-    // Read the stored draft before wiring the composer up, so its initial empty value cannot erase one.
-    LaunchedEffect(contactKey) { viewModel.loadDraft(contactKey) }
+    // Read the stored draft before wiring the composer up, so its initial empty value cannot erase one. The
+    // navigation prefill rides along as unconsumed intent held by the view model, which survives a screen
+    // recreation and keeps a still-unconsumed prefill away from a late stored draft.
+    LaunchedEffect(contactKey) { viewModel.loadDraft(contactKey, prefill = message.takeIf { it.isNotEmpty() }) }
 
     val draftRestore by viewModel.draftRestore.collectAsStateWithLifecycle()
 
@@ -235,16 +246,12 @@ fun MessageScreen(
     var appliedGeneration by remember { mutableStateOf<Long?>(null) }
     var fieldOwnership by remember { mutableStateOf<MessageViewModel.DraftOwner?>(null) }
     var fieldRevision by remember { mutableLongStateOf(0L) }
-    // An initial prefill belongs to the first same-generation load and survives it; once edited, cleared, or handed to
-    // another source/conversation it must not survive. Only the navigation-supplied prefill text qualifies; a restored
-    // field value from saved state never pretends to be one.
-    var preserveInitialPrefill by remember {
-        mutableStateOf(
-            viewModel.draftRestore.value?.contactKey != contactKey &&
-                messageInputState.text.isNotEmpty() &&
-                messageInputState.text.toString() == message,
-        )
-    }
+    // Provenance of typing the view model refused before any composer owner was installed: the database token the
+    // field showed when the keystroke landed (null when the field had not yet published one). The first restore may
+    // adopt that typing only for the database it was typed under, so a database that publishes late cannot claim
+    // keystrokes it never saw. Screen-lifetime on purpose: text that arrives through saved state has no attributable
+    // provenance.
+    var refusedEdit by remember { mutableStateOf<RefusedComposerEdit?>(null) }
     fun adoptOwnership(owner: MessageViewModel.DraftOwner) {
         if (fieldOwnership == owner) return
         // An initial generation-0 restore adopts the prefill's owner without changing the text, so it is not a user
@@ -259,7 +266,6 @@ fun MessageScreen(
         val initialAdoption =
             sameText && fieldOwnership == null && owner.contactKey == contactKey && owner.generation == 0L
         syncedFieldText = text
-        preserveInitialPrefill = false
         fieldOwnership = owner
         if (!initialAdoption) fieldRevision += 1
         if (sameText) return
@@ -272,103 +278,74 @@ fun MessageScreen(
     LaunchedEffect(draftRestore) {
         val restore = draftRestore ?: return@LaunchedEffect
         if (restore.contactKey != contactKey) return@LaunchedEffect
-        val restoreOwner =
-            MessageViewModel.DraftOwner(restore.contactKey, restore.source ?: return@LaunchedEffect, restore.generation)
+        val source = restore.source ?: return@LaunchedEffect
+        val restoreOwner = MessageViewModel.DraftOwner(restore.contactKey, source, restore.generation)
         val current = messageInputState.text.toString()
-        val unsyncedEdit = current != syncedFieldText
-        val applied = appliedGeneration
-        val keepPrefill =
-            applied == null &&
-                preserveInitialPrefill &&
-                current.isNotEmpty() &&
-                current == message &&
-                restore.generation == 0L
-        val unsyncedInitial = applied == null && unsyncedEdit && restore.generation == 0L && fieldOwnership == null
-        val modelOwnsInitial =
-            applied == null &&
-                fieldOwnership == null &&
-                restore.generation == 0L &&
-                current != restore.text &&
-                viewModel.draftMessage.value == current
-        val modelOwnsCurrent =
-            applied == restore.generation && current != restore.text && viewModel.draftMessage.value == current
-        when {
-            restore.reset -> {
-                installDraftText(restore.text, restoreOwner)
+        val appliedBefore = appliedGeneration
+        val decision =
+            decideDraftRestore(
+                ComposerDraftState(
+                    text = current,
+                    syncedText = syncedFieldText,
+                    appliedGeneration = appliedGeneration,
+                    hasOwnership = fieldOwnership != null,
+                    refusedEdit = refusedEdit,
+                    viewModelText = viewModel.draftMessage.value,
+                ),
+                DraftPublication(
+                    source = source,
+                    storedText = restore.text,
+                    generation = restore.generation,
+                    reset = restore.reset,
+                    prefill = restore.prefill,
+                ),
+            )
+        when (decision) {
+            is DraftRestoreDecision.Install -> {
+                installDraftText(decision.text, restoreOwner)
                 appliedGeneration = restore.generation
             }
 
-            keepPrefill -> {
-                preserveInitialPrefill = false
-                syncedFieldText = current
+            is DraftRestoreDecision.KeepPrefill -> {
+                // The view model still holds the navigation prefill as unconsumed intent: keep the field text (or
+                // re-install the prefill when the field arrived empty from the recreation) and adopt it as the owned
+                // draft instead of the stored text.
+                syncedFieldText = decision.text
                 adoptOwnership(restoreOwner)
                 appliedGeneration = restore.generation
-                viewModel.adoptDraftMessage(current, restoreOwner)
+                if (current != decision.text) messageInputState.setTextAndPlaceCursorAtEnd(decision.text)
+                viewModel.adoptDraftMessage(decision.text, restoreOwner)
             }
 
-            unsyncedInitial -> {
-                preserveInitialPrefill = false
-                syncedFieldText = current
+            is DraftRestoreDecision.ForwardEdit -> {
+                // An edit the snapshot collector has not drained yet stays ahead of the late publication and is
+                // reported exactly as a drained edit would be, consuming any pending prefill intent.
+                syncedFieldText = decision.text
                 adoptOwnership(restoreOwner)
                 appliedGeneration = restore.generation
-                viewModel.adoptDraftMessage(current, restoreOwner)
+                viewModel.setDraftMessage(decision.text, restoreOwner)
             }
 
-            modelOwnsInitial -> {
-                // A user edit/clear already reached the view model before this load publication was applied.
-                preserveInitialPrefill = false
-                syncedFieldText = current
+            is DraftRestoreDecision.AdoptRefusedEdit -> {
+                syncedFieldText = decision.text
                 adoptOwnership(restoreOwner)
                 appliedGeneration = restore.generation
+                viewModel.adoptDraftMessage(decision.text, restoreOwner)
             }
 
-            applied == null -> {
-                installDraftText(restore.text, restoreOwner)
-                appliedGeneration = restore.generation
-            }
-
-            restore.generation > applied -> {
-                // The reset frame was conflated with this publication: a changed generation still replaces old or
-                // prefilled text.
-                installDraftText(restore.text, restoreOwner)
-                appliedGeneration = restore.generation
-            }
-
-            restore.generation < applied -> {}
-
-            current == restore.text -> {
-                preserveInitialPrefill = false
+            DraftRestoreDecision.SyncField -> {
+                // The view model already owns this manual edit/clear (or the field already matches the owned state);
+                // a publication must not overwrite it or echo it back as a user edit.
                 syncedFieldText = current
                 adoptOwnership(restoreOwner)
                 appliedGeneration = restore.generation
             }
 
-            unsyncedEdit -> {
-                // Typing arrived after the ownership reset and before the pending load published. Keep the field text
-                // and report the edit: the view model disarms the late load instead of overwriting what was typed.
-                preserveInitialPrefill = false
-                syncedFieldText = current
-                adoptOwnership(restoreOwner)
-                appliedGeneration = restore.generation
-                viewModel.setDraftMessage(current, fieldOwnership ?: restoreOwner)
-            }
-
-            modelOwnsCurrent -> {
-                // The view model already owns this manual edit or clear; a late load publication must not replace it
-                // with the older stored value.
-                preserveInitialPrefill = false
-                syncedFieldText = current
-                adoptOwnership(restoreOwner)
-                appliedGeneration = restore.generation
-            }
-
-            else -> {
-                // The field was cleared by the reset (or already matches the owned state) and the load published its
-                // content; install it as the owned draft without echoing it as a user edit.
-                installDraftText(restore.text, restoreOwner)
-                appliedGeneration = restore.generation
-            }
+            DraftRestoreDecision.Ignore -> Unit
         }
+        // Once any restore was applied, refused pre-owner typing is resolved (adopted or dropped) and has no
+        // provenance a later restore could act on.
+        if (appliedGeneration != appliedBefore) refusedEdit = null
     }
 
     // Sync user edits back to the ViewModel draft. Both the text and the ownership/revision are read inside the
@@ -377,16 +354,23 @@ fun MessageScreen(
     // persisted as user edits (in particular, a reset never clears the replacement database's stored draft).
     LaunchedEffect(messageInputState) {
         snapshotFlow {
-            Triple(messageInputState.text.toString(), fieldOwnership, fieldRevision)
+            ComposerFieldSnapshot(messageInputState.text.toString(), fieldOwnership, fieldRevision, messageSource)
         }
-            .collect { (text, originOwner, revision) ->
-                if (revision != fieldRevision || originOwner != fieldOwnership) return@collect
+            .collect { snapshot ->
+                if (snapshot.revision != fieldRevision || snapshot.ownership != fieldOwnership) return@collect
+                val text = snapshot.text
                 if (text == syncedFieldText) return@collect
                 if (text != messageInputState.text.toString()) return@collect
-                preserveInitialPrefill = false
+                // Sync state advances only when the view model accepts the edit: a refused edit — no composer
+                // owner yet — stays unsynced, so the first restore sees true typing instead of an echo, and the
+                // token the field showed then records where the typing belongs.
+                if (!viewModel.setDraftMessage(text, snapshot.ownership)) {
+                    refusedEdit = RefusedComposerEdit(snapshot.publishedSource)
+                    return@collect
+                }
+                refusedEdit = null
                 syncedFieldText = text
                 fieldRevision += 1
-                viewModel.setDraftMessage(text, originOwner)
             }
     }
     // A field stays usable only under the ownership the view model and the published source agree on. The null-owner
@@ -553,9 +537,9 @@ fun MessageScreen(
                         if (fieldText != syncedFieldText && viewModel.setDraftMessage(fieldText, owner)) {
                             // The snapshot collector has not reported this edit yet: advance the view model's draft
                             // revision before admission so the send is reserved against the text the user sees.
-                            preserveInitialPrefill = false
                             syncedFieldText = fieldText
                             fieldRevision += 1
+                            refusedEdit = null
                         }
                         val sentRevision = fieldRevision
                         val actionOwner =
@@ -587,7 +571,6 @@ fun MessageScreen(
                                     fieldRevision == sentRevision &&
                                     messageInputState.text.toString().trim { it.isWhitespace() } == sentText
                                 ) {
-                                    preserveInitialPrefill = false
                                     syncedFieldText = ""
                                     fieldRevision += 1
                                     messageInputState.clearText()

@@ -261,6 +261,7 @@ class MessageDraftHandoffUiTest {
         val viewModel = buildViewModel(scripted)
         show(viewModel)
         waitUntil { viewModel.draftRestore.value?.contactKey == CONTACT_KEY }
+        val sourceA = assertNotNull(viewModel.currentDraftOwner()).source
         replaceComposerText("hello")
         waitUntil { viewModel.draftMessage.value == "hello" }
         waitForIdle()
@@ -275,7 +276,7 @@ class MessageDraftHandoffUiTest {
         sendGate.complete(Unit)
         waitUntil { fieldText().isEmpty() }
         waitForIdle()
-        assertEquals(listOf(ScriptedSendMessageUseCase.Sent("hello", CONTACT_KEY, null)), scripted.sent)
+        assertEquals(listOf(ScriptedSendMessageUseCase.Sent("hello", CONTACT_KEY, null, sourceA)), scripted.sent)
         waitUntil { viewModel.draftMessage.value == "" }
     }
 
@@ -288,6 +289,7 @@ class MessageDraftHandoffUiTest {
         val viewModel = buildViewModel(scripted)
         show(viewModel)
         waitUntil { viewModel.draftRestore.value?.contactKey == CONTACT_KEY }
+        val sourceA = assertNotNull(viewModel.currentDraftOwner()).source
         replaceComposerText("hello")
         waitUntil { viewModel.draftMessage.value == "hello" }
         waitForIdle()
@@ -302,7 +304,7 @@ class MessageDraftHandoffUiTest {
         sendGate.complete(Unit)
         waitUntil { fieldText().isEmpty() }
         waitForIdle()
-        assertEquals(listOf(ScriptedSendMessageUseCase.Sent("hello", CONTACT_KEY, null)), scripted.sent)
+        assertEquals(listOf(ScriptedSendMessageUseCase.Sent("hello", CONTACT_KEY, null, sourceA)), scripted.sent)
         waitUntil { viewModel.draftMessage.value == "" }
     }
 
@@ -313,6 +315,7 @@ class MessageDraftHandoffUiTest {
         val viewModel = buildViewModel()
         show(viewModel)
         waitUntil { viewModel.draftRestore.value?.contactKey == CONTACT_KEY }
+        val sourceA = assertNotNull(viewModel.currentDraftOwner()).source
         replaceComposerText("hello")
         waitUntil { viewModel.draftMessage.value == "hello" }
         waitForIdle()
@@ -328,6 +331,7 @@ class MessageDraftHandoffUiTest {
         waitUntil { fieldText().isEmpty() }
         waitForIdle()
         assertEquals(2, sendMessageUseCase.sent.size)
+        assertEquals(listOf<DatabaseSource?>(sourceA, sourceA), sendMessageUseCase.sentSources)
         waitUntil { viewModel.draftMessage.value == "" }
     }
 
@@ -337,6 +341,7 @@ class MessageDraftHandoffUiTest {
         val viewModel = buildViewModel()
         show(viewModel)
         waitUntil { viewModel.draftRestore.value?.contactKey == CONTACT_KEY }
+        val sourceA = assertNotNull(viewModel.currentDraftOwner()).source
         replaceComposerText("hello")
         waitUntil { viewModel.draftMessage.value == "hello" }
         waitForIdle()
@@ -368,6 +373,7 @@ class MessageDraftHandoffUiTest {
         waitUntil { fieldText().isEmpty() }
         waitForIdle()
         assertEquals(4, sendMessageUseCase.sent.size)
+        assertEquals(listOf<DatabaseSource?>(sourceA, sourceA, sourceA, sourceA), sendMessageUseCase.sentSources)
         waitUntil { viewModel.draftMessage.value == "" }
     }
 
@@ -441,7 +447,7 @@ class MessageDraftHandoffUiTest {
         waitUntil { fieldText().isEmpty() }
         waitUntil { viewModel.draftMessage.value == "" }
         waitUntil { packetRepository.draftWrites.any { it.source == sourceA && it.draft.isEmpty() && it.applied } }
-        assertEquals(listOf(ScriptedSendMessageUseCase.Sent(PREFILL, CONTACT_KEY, null)), scripted.sent)
+        assertEquals(listOf(ScriptedSendMessageUseCase.Sent(PREFILL, CONTACT_KEY, null, sourceA)), scripted.sent)
     }
 
     @Test
@@ -567,7 +573,7 @@ class MessageDraftHandoffUiTest {
             },
             "the accepted draft must not be persisted again on return to source A",
         )
-        assertEquals(listOf(ScriptedSendMessageUseCase.Sent("sent in A", CONTACT_KEY, null)), scripted.sent)
+        assertEquals(listOf(ScriptedSendMessageUseCase.Sent("sent in A", CONTACT_KEY, null, sourceA)), scripted.sent)
     }
 
     @Test
@@ -748,11 +754,13 @@ class MessageDraftHandoffUiTest {
         waitUntil { fieldText() == OLD_DRAFT }
         waitUntil { viewModel.draftMessage.value == OLD_DRAFT }
         val sourceA = assertNotNull(viewModel.currentDraftOwner()).source
+        replaceComposerText("held in A")
+        waitUntil { viewModel.draftMessage.value == "held in A" }
         waitForIdle()
 
         clickSendButton()
         waitUntil { scripted.sent.size == 1 }
-        assertEquals(OLD_DRAFT, scripted.sent[0].text)
+        assertEquals(ScriptedSendMessageUseCase.Sent("held in A", CONTACT_KEY, null, sourceA), scripted.sent[0])
 
         val sourceB = DatabaseSource()
         packetRepository.seedDraft(CONTACT_KEY, REPLACEMENT_DRAFT, sourceB)
@@ -762,16 +770,18 @@ class MessageDraftHandoffUiTest {
                 fieldText() == REPLACEMENT_DRAFT &&
                 viewModel.draftMessage.value == REPLACEMENT_DRAFT
         }
+        replaceComposerText("held in B")
+        waitUntil { viewModel.draftMessage.value == "held in B" }
         waitForIdle()
         clickSendButton()
         waitUntil { scripted.sent.size == 2 }
-        assertEquals(REPLACEMENT_DRAFT, scripted.sent[1].text)
+        assertEquals(ScriptedSendMessageUseCase.Sent("held in B", CONTACT_KEY, null, sourceB), scripted.sent[1])
 
         packetRepository.publishMessageSource(sourceA)
         waitUntil {
             viewModel.messageSource.value == sourceA &&
-                fieldText() == OLD_DRAFT &&
-                viewModel.draftMessage.value == OLD_DRAFT
+                fieldText() == "held in A" &&
+                viewModel.draftMessage.value == "held in A"
         }
         waitForIdle()
         clickSendButton()
@@ -785,7 +795,7 @@ class MessageDraftHandoffUiTest {
         waitForIdle()
         clickSendButton()
         waitUntil { scripted.sent.size == 3 }
-        assertEquals("newer in A", scripted.sent[2].text)
+        assertEquals(ScriptedSendMessageUseCase.Sent("newer in A", CONTACT_KEY, null, sourceA), scripted.sent[2])
 
         firstGate.complete(Unit)
         waitUntil { scripted.finished.size == 1 }
@@ -801,8 +811,8 @@ class MessageDraftHandoffUiTest {
         packetRepository.publishMessageSource(sourceB)
         waitUntil {
             viewModel.messageSource.value == sourceB &&
-                fieldText() == REPLACEMENT_DRAFT &&
-                viewModel.draftMessage.value == REPLACEMENT_DRAFT
+                fieldText() == "held in B" &&
+                viewModel.draftMessage.value == "held in B"
         }
         waitForIdle()
         clickSendButton()
@@ -849,6 +859,88 @@ class MessageDraftHandoffUiTest {
         waitUntil { fieldText().isEmpty() }
         waitUntil { viewModel.draftMessage.value == "" }
         assertEquals(1, scripted.sent.size)
+    }
+
+    @Test
+    fun navigationPrefillSurvivesRecreationThatRacesTheStoredDraftLoad() = runComposeUiTest {
+        seedConversation()
+        packetRepository.seedDraft(CONTACT_KEY, OLD_DRAFT)
+        val initialGate = CompletableDeferred<Unit>()
+        packetRepository.holdDraftReads = initialGate
+        val generation = mutableStateOf(0)
+        val viewModel = buildViewModel()
+        show(viewModel, initialText = PREFILL, generation = generation)
+        waitUntil { fieldText() == PREFILL }
+        waitUntil { packetRepository.startedDraftReads >= 1 }
+
+        // The stored draft publishes and the screen is recreated in one UI task, before any composition applies
+        // the load: the untouched navigation prefill is not superseded, so the late stored draft must not
+        // replace it and the prefill becomes the model's draft instead.
+        runOnUiThread {
+            initialGate.complete(Unit)
+            generation.value++
+        }
+        waitUntil { viewModel.draftRestore.value?.contactKey == CONTACT_KEY }
+        waitForIdle()
+        assertEquals(PREFILL, fieldText(), "the late stored draft must not replace an unconsumed prefill")
+        assertEquals(PREFILL, viewModel.draftMessage.value)
+        assertFalse(packetRepository.draftWrites.any { it.applied && it.draft == OLD_DRAFT })
+    }
+
+    @Test
+    fun aClearedPrefillStaysClearedAcrossRecreation() = runComposeUiTest {
+        seedConversation()
+        packetRepository.seedDraft(CONTACT_KEY, OLD_DRAFT)
+        val generation = mutableStateOf(0)
+        val viewModel = buildViewModel()
+        show(viewModel, initialText = PREFILL, generation = generation)
+        waitUntil { fieldText() == PREFILL }
+        waitUntil { viewModel.draftMessage.value == PREFILL }
+
+        replaceComposerText("")
+        waitUntil { viewModel.draftMessage.value == "" }
+        waitForIdle()
+
+        generation.value++
+        waitUntil { fieldText().isEmpty() }
+        waitForIdle()
+        assertEquals("", fieldText(), "a cleared prefill must not come back on recreation")
+        assertEquals("", viewModel.draftMessage.value)
+        assertEquals("", viewModel.draftRestore.value?.text)
+    }
+
+    @Test
+    fun typingUnderTheCurrentSourceDuringAHeldLoadNeverLeaksIntoTheReplacement() = runComposeUiTest {
+        seedConversation()
+        packetRepository.seedDraft(CONTACT_KEY, OLD_DRAFT)
+        val viewModel = buildViewModel()
+        show(viewModel)
+        waitUntil { fieldText() == OLD_DRAFT }
+        val sourceA = assertNotNull(viewModel.currentDraftOwner()).source
+
+        // Typing lands under A and the replacement database then publishes while A's follow-up read is held:
+        // A's typing is A's business — the replacement installs its own stored draft and nothing typed under A
+        // is written into the replacement.
+        replaceComposerText("typed in A")
+        waitUntil { viewModel.draftMessage.value == "typed in A" }
+        val gate = CompletableDeferred<Unit>()
+        packetRepository.holdDraftReads = gate
+        val sourceB = DatabaseSource()
+        packetRepository.seedDraft(CONTACT_KEY, REPLACEMENT_DRAFT, sourceB)
+        packetRepository.publishMessageSource(sourceB)
+        waitUntil {
+            fieldText().isEmpty() && viewModel.messageSource.value == sourceB && packetRepository.startedDraftReads >= 2
+        }
+        waitForIdle()
+
+        gate.complete(Unit)
+        waitUntil { packetRepository.completedDraftReads >= 2 }
+        waitUntil { fieldText() == REPLACEMENT_DRAFT }
+        assertEquals(REPLACEMENT_DRAFT, viewModel.draftMessage.value)
+        assertTrue(
+            packetRepository.draftWrites.none { it.source == sourceB },
+            "no text typed under the superseded source may be written into the replacement",
+        )
     }
 
     private fun ComposeUiTest.fieldText(): String =
@@ -982,7 +1074,12 @@ class MessageDraftHandoffUiTest {
     }
 
     private class ScriptedSendMessageUseCase : SendMessageUseCase {
-        data class Sent(val text: String, val contactKey: String, val replyId: Int?)
+        data class Sent(
+            val text: String,
+            val contactKey: String,
+            val replyId: Int?,
+            val expectedSource: DatabaseSource?,
+        )
 
         val sent = mutableListOf<Sent>()
         val finished = mutableListOf<Sent>()
@@ -995,7 +1092,7 @@ class MessageDraftHandoffUiTest {
             replyId: Int?,
             expectedSource: DatabaseSource?,
         ): SendMessageOutcome {
-            val entry = Sent(text, contactKey, replyId)
+            val entry = Sent(text, contactKey, replyId, expectedSource)
             sent += entry
             gates.removeFirstOrNull()?.await()
             finished += entry
