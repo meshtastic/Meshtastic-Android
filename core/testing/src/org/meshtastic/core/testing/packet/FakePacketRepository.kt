@@ -23,6 +23,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -49,6 +50,7 @@ import org.meshtastic.core.repository.PersistedQueuedPacket
 import org.meshtastic.core.repository.PersistedReaction
 import org.meshtastic.core.repository.PersistedReactionId
 import org.meshtastic.core.repository.QueuedClaim
+import org.meshtastic.core.repository.QueuedSettlementOutcome
 import org.meshtastic.core.repository.UnreadAnchor
 import org.meshtastic.core.testing.support.BaseFake
 import org.meshtastic.proto.MeshPacket
@@ -62,7 +64,7 @@ import org.meshtastic.proto.PortNum
  * modeled: Store-and-Forward status updates (recorded in [sfppStatusUpdates] and [sfppHashStatusUpdates] only), paging
  * (a single page) and full-text search ranking (a case-insensitive substring match).
  */
-@Suppress("TooManyFunctions", "LongParameterList")
+@Suppress("TooManyFunctions", "LongParameterList", "LargeClass")
 class FakePacketRepository :
     BaseFake(),
     PacketRepository {
@@ -472,6 +474,7 @@ class FakePacketRepository :
         val id: PersistedPacketId,
         val owner: DatabaseOwner,
         val attemptPacketId: Int,
+        val attemptToken: Long,
     )
 
     private data class FakePendingRecovery(val sequence: Long, val outcome: FakeQueuedRecoveryOutcome)
@@ -480,15 +483,125 @@ class FakePacketRepository :
 
     private data class FakeMeshOwner(val owner: DatabaseOwner, val rowId: PersistedPacketId)
 
+    private data class FakeActiveClaimKey(val id: PersistedPacketId, val owner: DatabaseOwner)
+
+    private data class FakeActiveClaim(val owner: DatabaseOwner, val packetId: Int, val token: Long)
+
+    private enum class FakeRecoveryWait {
+        Waiting,
+        Ready,
+        Settled,
+    }
+
     private val sourceOwners = mutableMapOf<DatabaseSource, DatabaseOwner>()
     private var nextOwner = 1
     private val queuedSendOwners = mutableStateFlow(emptyMap<PersistedPacketId, FakeRowOwner>())
     private val queuedSendMeshOwners = mutableStateFlow(emptyMap<Int, FakeMeshOwner>())
     private val queuedSendRecoveries = mutableStateFlow(emptyMap<FakeQueuedRecoveryKey, FakePendingRecovery>())
+    private val activeClaims = mutableMapOf<FakeActiveClaimKey, FakeActiveClaim>()
     private var nextRecoverySequence = 0L
+    private var nextAttemptToken = 1L
 
     private fun currentQueuedOwner(): DatabaseOwner =
         sourceOwners.getOrPut(messageSourceState.value) { DatabaseOwner("fake-${nextOwner++}") }
+
+    private fun activeMatches(key: FakeQueuedRecoveryKey): Boolean {
+        val active = activeClaims[FakeActiveClaimKey(key.id, key.owner)] ?: return false
+        return active.owner == key.owner && active.packetId == key.attemptPacketId && active.token == key.attemptToken
+    }
+
+    private fun pendingRecoveryFor(
+        id: PersistedPacketId,
+        owner: DatabaseOwner,
+    ): Pair<FakeQueuedRecoveryKey, FakePendingRecovery>? = queuedSendRecoveries.value.entries
+        .filter { (key, _) -> key.id == id && key.owner == owner && activeMatches(key) }
+        .maxByOrNull { it.value.sequence }
+        ?.let { it.key to it.value }
+
+    private fun hasPendingForOwnerToken(id: PersistedPacketId?, packetId: Int?, ownerToken: String): Boolean =
+        queuedSendRecoveries.value.keys.any { key ->
+            val matchesRow = if (id != null) key.id == id else packetId != null && key.attemptPacketId == packetId
+            matchesRow && key.owner.opaqueToken() == ownerToken && activeMatches(key)
+        }
+
+    private fun isCurrentAttempt(claim: QueuedClaim.Claimed): Boolean {
+        val active = activeClaims[FakeActiveClaimKey(claim.id, claim.owner)] ?: return false
+        return active.owner == claim.owner &&
+            active.packetId == claim.packet.id &&
+            active.token == claim.attemptToken &&
+            claim.attemptToken != 0L
+    }
+
+    private fun acceptFakeClaim(id: PersistedPacketId, owner: DatabaseOwner, packetId: Int): Long {
+        retireFakeAttemptOwnership(id, packetId, owner)
+        val token = nextAttemptToken++
+        activeClaims[FakeActiveClaimKey(id, owner)] = FakeActiveClaim(owner, packetId, token)
+        queuedSendRecoveries.update { recoveries ->
+            recoveries.filterNot { (key, _) -> key.id == id && key.owner == owner }
+        }
+        return token
+    }
+
+    @Suppress("ReturnCount") // Guard rejects mismatched attempts before clearing state.
+    private fun settleFakeClaim(
+        id: PersistedPacketId,
+        owner: DatabaseOwner,
+        packetId: Int,
+        attemptToken: Long,
+        clearRecoveries: Boolean = true,
+    ): Boolean {
+        val claimKey = FakeActiveClaimKey(id, owner)
+        val active = activeClaims[claimKey] ?: return false
+        if (
+            active.owner != owner || active.packetId != packetId || attemptToken == 0L || active.token != attemptToken
+        ) {
+            return false
+        }
+        activeClaims.remove(claimKey)
+        if (clearRecoveries) {
+            queuedSendRecoveries.update { recoveries ->
+                recoveries.filterNot { (key, _) -> key.id == id && key.owner == owner }
+            }
+        }
+        return true
+    }
+
+    private fun clearClaimState(id: PersistedPacketId, owner: DatabaseOwner): Boolean {
+        val claimKey = FakeActiveClaimKey(id, owner)
+        val active = activeClaims[claimKey]
+        val cleared = active?.owner == owner
+        if (cleared) activeClaims.remove(claimKey)
+        queuedSendRecoveries.update { recoveries ->
+            recoveries.filterNot { (key, _) -> key.id == id && key.owner == owner }
+        }
+        return cleared
+    }
+
+    private fun clearAttemptClaimState(
+        id: PersistedPacketId,
+        owner: DatabaseOwner,
+        attemptPacketId: Int,
+        attemptToken: Long,
+    ): Boolean {
+        val claimKey = FakeActiveClaimKey(id, owner)
+        val active = activeClaims[claimKey]
+        val matches =
+            active != null &&
+                active.owner == owner &&
+                active.packetId == attemptPacketId &&
+                attemptToken != 0L &&
+                active.token == attemptToken
+        if (matches) activeClaims.remove(claimKey)
+        queuedSendRecoveries.update { recoveries ->
+            recoveries.filterNot { (key, _) ->
+                key.id == id &&
+                    key.owner == owner &&
+                    key.attemptPacketId == attemptPacketId &&
+                    key.attemptToken == attemptToken
+            }
+        }
+        return matches
+    }
 
     private fun forgetOwnedRows(rowIds: Set<PersistedPacketId>?) {
         val owner = currentQueuedOwner()
@@ -507,9 +620,13 @@ class FakePacketRepository :
                 key.owner == owner && (rowIds == null || key.id in rowIds)
             }
         }
+        activeClaims.entries.removeAll { (claimKey, active) ->
+            active.owner == owner && (rowIds == null || claimKey.id in rowIds)
+        }
     }
 
-    private fun recordPendingRecovery(key: FakeQueuedRecoveryKey, outcome: FakeQueuedRecoveryOutcome) {
+    private fun recordPendingRecovery(key: FakeQueuedRecoveryKey, outcome: FakeQueuedRecoveryOutcome): Boolean {
+        if (!activeMatches(key)) return false
         queuedSendRecoveries.update { recoveries ->
             if (recoveries[key]?.outcome == outcome) {
                 recoveries
@@ -517,6 +634,8 @@ class FakePacketRepository :
                 recoveries + (key to FakePendingRecovery(sequence = nextRecoverySequence++, outcome = outcome))
             }
         }
+        retireFakeAttemptForPendingRestore(key.id, key.attemptPacketId, key.owner)
+        return true
     }
 
     private fun recordQueuedSendOwner(id: PersistedPacketId, packetId: Int) {
@@ -524,6 +643,10 @@ class FakePacketRepository :
         queuedSendOwners.update { owners -> owners + (id to FakeRowOwner(owner, packetId)) }
         if (packetId != 0) {
             queuedSendMeshOwners.update { owners -> owners + (packetId to FakeMeshOwner(owner, id)) }
+        }
+        activeClaims.remove(FakeActiveClaimKey(id, owner))
+        queuedSendRecoveries.update { recoveries ->
+            recoveries.filterNot { (key, _) -> key.id == id && key.owner == owner }
         }
     }
 
@@ -562,12 +685,19 @@ class FakePacketRepository :
 
     private fun applyPendingRecoveries() {
         val owner = currentQueuedOwner()
-        val pending = queuedSendRecoveries.value.filterKeys { it.owner == owner }
+        val candidates = queuedSendRecoveries.value.filterKeys { it.owner == owner }
+        val pending = candidates.filterKeys { activeMatches(it) }
+        val staleKeys = candidates.keys - pending.keys
+        if (staleKeys.isNotEmpty()) {
+            queuedSendRecoveries.update { recoveries ->
+                recoveries.filterKeys { key -> key !in staleKeys }
+            }
+        }
         if (pending.isEmpty()) return
         val recovered = mutableMapOf<PersistedPacketId, Int>()
         pending.forEach { (key, pendingRecovery) ->
             val row = rows.value.firstOrNull { it.id == key.id }
-            when (val outcome = pendingRecovery.outcome) {
+            when (pendingRecovery.outcome) {
                 FakeQueuedRecoveryOutcome.Requeue -> {
                     if (row?.packet?.status == MessageStatus.ENROUTE && row.packet.id == key.attemptPacketId) {
                         updateRow(key.id) { it.copy(packet = it.packet.copy(status = MessageStatus.QUEUED)) }
@@ -577,6 +707,7 @@ class FakePacketRepository :
                     } else {
                         retireFakeAttemptOwnership(key.id, key.attemptPacketId, owner)
                     }
+                    if (activeMatches(key)) activeClaims.remove(FakeActiveClaimKey(key.id, key.owner))
                 }
 
                 FakeQueuedRecoveryOutcome.Fail -> {
@@ -588,6 +719,7 @@ class FakePacketRepository :
                     } else {
                         retireFakeAttemptOwnership(key.id, key.attemptPacketId, owner)
                     }
+                    if (activeMatches(key)) activeClaims.remove(FakeActiveClaimKey(key.id, key.owner))
                 }
             }
         }
@@ -609,6 +741,23 @@ class FakePacketRepository :
         }
     }
 
+    override suspend fun awaitQueuedSendRecovery(id: PersistedPacketId, ownerToken: String): Boolean {
+        val outcome =
+            combine(queuedSendRecoveries, messageSourceState) { recoveries, source ->
+                val pending =
+                    recoveries.keys.any { key ->
+                        key.id == id && key.owner.opaqueToken() == ownerToken && activeMatches(key)
+                    }
+                when {
+                    !pending -> FakeRecoveryWait.Settled
+                    sourceOwners[source]?.opaqueToken() == ownerToken -> FakeRecoveryWait.Ready
+                    else -> FakeRecoveryWait.Waiting
+                }
+            }
+                .first { it != FakeRecoveryWait.Waiting }
+        return outcome == FakeRecoveryWait.Ready
+    }
+
     override suspend fun getQueuedPackets(): List<PersistedQueuedPacket> {
         applyPendingRecoveries()
         val owner = currentQueuedOwner()
@@ -622,24 +771,59 @@ class FakePacketRepository :
                     row.packet.id.takeIf { id -> id != 0 }?.let { id -> id to FakeMeshOwner(owner, row.id) }
                 }
         }
+        val queuedIds = queued.map { it.id }.toSet()
+        activeClaims.entries.removeAll { (claimKey, active) ->
+            claimKey.id in queuedIds && active.owner == owner
+        }
+        queuedSendRecoveries.update { recoveries ->
+            recoveries.filterNot { (key, _) -> key.owner == owner && key.id in queuedIds }
+        }
         val token = owner.opaqueToken()
         return queued.map { PersistedQueuedPacket(it.id, token) }
     }
 
     override suspend fun getEnroutePackets(): List<PersistedPacket> {
         applyPendingRecoveries()
-        return rows.value.filter { it.packet.status == MessageStatus.ENROUTE }.map { it.persisted }
+        val owner = currentQueuedOwner()
+        return rows.value
+            .filter { it.packet.status == MessageStatus.ENROUTE }
+            .map { row ->
+                row.persisted.copy(
+                    attemptToken =
+                    activeClaims[FakeActiveClaimKey(row.id, owner)]?.takeIf { it.owner == owner }?.token ?: 0L,
+                )
+            }
+    }
+
+    override suspend fun getActiveAttemptToken(id: PersistedPacketId): Long? {
+        val owner = currentQueuedOwner()
+        return activeClaims[FakeActiveClaimKey(id, owner)]?.takeIf { it.owner == owner }?.token
     }
 
     override suspend fun getEnrouteReactions(): List<PersistedReaction> = reactions.value
         .filter { it.reaction.status == MessageStatus.ENROUTE }
         .map { PersistedReaction(it.id, it.reaction) }
 
-    override suspend fun timeOutEnroutePacket(id: PersistedPacketId, packetId: Int, routingError: Int): Boolean {
-        applyPendingRecoveries()
+    @Suppress("ReturnCount") // Guard rejects pending or stale attempts before the timeout write.
+    override suspend fun timeOutEnroutePacket(
+        id: PersistedPacketId,
+        packetId: Int,
+        routingError: Int,
+        expectedAttemptToken: Long?,
+    ): Boolean {
+        val owner = currentQueuedOwner()
+        if (pendingRecoveryFor(id, owner) != null) return false
+        val expectedToken = expectedAttemptToken?.takeIf { it != 0L }
+        if (expectedToken == null) {
+            if (activeClaims.keys.any { it.id == id }) return false
+        } else {
+            val active = activeClaims[FakeActiveClaimKey(id, owner)]
+            if (active?.owner != owner || active.packetId != packetId || active.token != expectedToken) return false
+        }
         val row = rows.value.firstOrNull { it.id == id }
         if (row?.packet?.status != MessageStatus.ENROUTE || row.packet.id != packetId) return false
         updateRow(id) { it.copy(packet = it.packet.copy(status = MessageStatus.ERROR), routingError = routingError) }
+        if (expectedToken != null) settleFakeClaim(id, owner, packetId, expectedToken)
         return true
     }
 
@@ -775,13 +959,22 @@ class FakePacketRepository :
 
     override suspend fun updateMessageStatus(id: PersistedPacketId, status: MessageStatus) {
         updateRow(id) { it.copy(packet = it.packet.copy(status = status)) }
+        if (status != MessageStatus.ENROUTE) clearClaimState(id, currentQueuedOwner())
     }
 
+    @Suppress("ReturnCount") // Each guard maps to one distinct claim outcome.
     override suspend fun claimQueuedPacket(id: PersistedPacketId, expectedOwner: String?): QueuedClaim {
         claimQueuedPacketCalls += id
         val owner = currentQueuedOwner()
-        if (expectedOwner != null && owner.opaqueToken() != expectedOwner) return QueuedClaim.Unavailable
-        applyPendingRecoveries()
+        if (expectedOwner != null && owner.opaqueToken() != expectedOwner) {
+            return if (hasPendingForOwnerToken(id, null, expectedOwner)) {
+                QueuedClaim.Deferred
+            } else {
+                QueuedClaim.Unavailable
+            }
+        }
+        val pending = pendingRecoveryFor(id, owner)
+        if (pending != null) return claimPendingFake(id, owner, pending.first, pending.second)
         val row = rows.value.firstOrNull { it.id == id }?.takeUnless { ContactKey(it.contactKey).isRetired }
         val recorded = queuedSendOwners.value[id]?.owner
         return when {
@@ -793,18 +986,28 @@ class FakePacketRepository :
 
             else -> {
                 updateRow(id) { it.copy(packet = it.packet.copy(status = MessageStatus.ENROUTE)) }
-                retireFakeAttemptOwnership(id, row.packet.id, owner)
-                QueuedClaim.Claimed(row.persisted.copy(source = messageSourceState.value), owner)
+                val token = acceptFakeClaim(id, owner, row.packet.id)
+                QueuedClaim.Claimed(row.persisted.copy(source = messageSourceState.value, attemptToken = token), owner)
             }
         }
     }
 
+    @Suppress("ReturnCount") // Each guard maps to one distinct claim outcome.
     override suspend fun claimQueuedPacketByPacketIdIfUnique(packetId: Int, expectedOwner: String?): QueuedClaim {
         val owner = currentQueuedOwner()
-        if (expectedOwner != null && owner.opaqueToken() != expectedOwner) return QueuedClaim.Unavailable
-        applyPendingRecoveries()
+        if (expectedOwner != null && owner.opaqueToken() != expectedOwner) {
+            return if (hasPendingForOwnerToken(null, packetId, expectedOwner)) {
+                QueuedClaim.Deferred
+            } else {
+                QueuedClaim.Unavailable
+            }
+        }
         val row =
             rows.value.singleOrNull { it.packet.id == packetId }?.takeUnless { ContactKey(it.contactKey).isRetired }
+        val pending = row?.let { pendingRecoveryFor(it.id, owner) }
+        if (row != null && pending != null) {
+            return claimPendingFake(row.id, owner, pending.first, pending.second, legacyPacketId = packetId)
+        }
         val recorded = queuedSendMeshOwners.value[packetId]?.owner
         return when {
             row == null || (recorded != null && recorded != owner) -> QueuedClaim.Unavailable
@@ -815,41 +1018,99 @@ class FakePacketRepository :
 
             else -> {
                 updateRow(row.id) { it.copy(packet = it.packet.copy(status = MessageStatus.ENROUTE)) }
-                retireFakeAttemptOwnership(row.id, row.packet.id, owner)
-                QueuedClaim.Claimed(row.persisted.copy(source = messageSourceState.value), owner)
+                val token = acceptFakeClaim(row.id, owner, row.packet.id)
+                QueuedClaim.Claimed(row.persisted.copy(source = messageSourceState.value, attemptToken = token), owner)
             }
         }
     }
 
-    override suspend fun rollbackEnroutePacket(claim: QueuedClaim.Claimed, refusedBeforeSend: Boolean): Boolean {
+    @Suppress("ReturnCount") // Each guard maps to one distinct pending-claim outcome.
+    private fun claimPendingFake(
+        id: PersistedPacketId,
+        owner: DatabaseOwner,
+        key: FakeQueuedRecoveryKey,
+        pending: FakePendingRecovery,
+        legacyPacketId: Int? = null,
+    ): QueuedClaim {
+        if (!activeMatches(key)) {
+            clearAttemptClaimState(id, key.owner, key.attemptPacketId, key.attemptToken)
+            return QueuedClaim.Unavailable
+        }
+        val row = rows.value.firstOrNull { it.id == id }?.takeUnless { ContactKey(it.contactKey).isRetired }
+        if (row == null) {
+            clearAttemptClaimState(id, owner, key.attemptPacketId, key.attemptToken)
+            return QueuedClaim.Unavailable
+        }
+        return when (pending.outcome) {
+            FakeQueuedRecoveryOutcome.Requeue -> {
+                if (row.packet.status == MessageStatus.ENROUTE && row.packet.id == key.attemptPacketId) {
+                    updateRow(id) { it.copy(packet = it.packet.copy(status = MessageStatus.QUEUED)) }
+                }
+                val current =
+                    rows.value.firstOrNull { it.id == id }
+                        ?: run {
+                            clearAttemptClaimState(id, owner, key.attemptPacketId, key.attemptToken)
+                            return QueuedClaim.Unavailable
+                        }
+                if (current.packet.status != MessageStatus.QUEUED || current.packet.id != key.attemptPacketId) {
+                    clearAttemptClaimState(id, owner, key.attemptPacketId, key.attemptToken)
+                    return QueuedClaim.AlreadyHandled
+                }
+                if (legacyPacketId != null && rows.value.count { it.packet.id == legacyPacketId } != 1) {
+                    clearAttemptClaimState(id, owner, key.attemptPacketId, key.attemptToken)
+                    return QueuedClaim.Unavailable
+                }
+                updateRow(id) { it.copy(packet = it.packet.copy(status = MessageStatus.ENROUTE)) }
+                val token = acceptFakeClaim(id, owner, current.packet.id)
+                QueuedClaim.Claimed(
+                    current.persisted.copy(source = messageSourceState.value, attemptToken = token),
+                    owner,
+                )
+            }
+
+            FakeQueuedRecoveryOutcome.Fail -> {
+                if (row.packet.status == MessageStatus.ENROUTE && row.packet.id == key.attemptPacketId) {
+                    updateRow(id) { it.copy(packet = it.packet.copy(status = MessageStatus.ERROR)) }
+                    retireFakeAttemptOwnership(id, key.attemptPacketId, owner)
+                }
+                clearAttemptClaimState(id, owner, key.attemptPacketId, key.attemptToken)
+                if (rows.value.none { it.id == id }) QueuedClaim.Unavailable else QueuedClaim.AlreadyHandled
+            }
+        }
+    }
+
+    @Suppress("ReturnCount") // Each guard maps to one distinct settlement outcome.
+    override suspend fun rollbackEnroutePacket(
+        claim: QueuedClaim.Claimed,
+        refusedBeforeSend: Boolean,
+    ): QueuedSettlementOutcome {
         currentCoroutineContext().ensureActive()
         val id = claim.id
         rollbackEnroutePacketCalls += id
         rollbackEnroutePacketSources += claim.source
-        if (!refusedBeforeSend) return false
-        applyPendingRecoveries()
+        if (!refusedBeforeSend || !isCurrentAttempt(claim)) return QueuedSettlementOutcome.Rejected
         val owner = currentQueuedOwner()
-        return when {
-            claim.source != null && claim.source == messageSourceState.value -> {
-                val restored = rollbackQueuedRow(claim)
-                if (restored) recordQueuedSendOwner(claim.id, claim.packet.id)
-                restored
-            }
-
-            owner == claim.owner -> {
-                val restored = rollbackQueuedRow(claim)
-                if (restored) recordQueuedSendOwner(claim.id, claim.packet.id)
-                restored
-            }
-
-            else -> {
+        val direct = (claim.source != null && claim.source == messageSourceState.value) || owner == claim.owner
+        if (!direct) {
+            return if (
                 recordPendingRecovery(
-                    FakeQueuedRecoveryKey(id, claim.owner, claim.packet.id),
+                    FakeQueuedRecoveryKey(id, claim.owner, claim.packet.id, claim.attemptToken),
                     FakeQueuedRecoveryOutcome.Requeue,
                 )
-                retireFakeAttemptForPendingRestore(id, claim.packet.id, claim.owner)
-                false
+            ) {
+                QueuedSettlementOutcome.Deferred
+            } else {
+                QueuedSettlementOutcome.Rejected
             }
+        }
+        val restored = rollbackQueuedRow(claim)
+        return if (restored) {
+            settleFakeClaim(id, claim.owner, claim.packet.id, claim.attemptToken)
+            recordQueuedSendOwner(claim.id, claim.packet.id)
+            QueuedSettlementOutcome.Applied
+        } else {
+            settleFakeClaim(id, claim.owner, claim.packet.id, claim.attemptToken)
+            QueuedSettlementOutcome.Rejected
         }
     }
 
@@ -860,32 +1121,28 @@ class FakePacketRepository :
         return canRollback
     }
 
-    override suspend fun markQueuedPacketFailed(claim: QueuedClaim.Claimed): Boolean {
+    @Suppress("ReturnCount") // Each guard maps to one distinct settlement outcome.
+    override suspend fun markQueuedPacketFailed(claim: QueuedClaim.Claimed): QueuedSettlementOutcome {
         currentCoroutineContext().ensureActive()
-        applyPendingRecoveries()
+        if (!isCurrentAttempt(claim)) return QueuedSettlementOutcome.Rejected
         val owner = currentQueuedOwner()
-        return when {
-            claim.source != null && claim.source == messageSourceState.value -> {
-                val failed = failQueuedRow(claim)
-                retireFakeAttemptOwnership(claim.id, claim.packet.id, owner)
-                failed
-            }
-
-            owner == claim.owner -> {
-                val failed = failQueuedRow(claim)
-                retireFakeAttemptOwnership(claim.id, claim.packet.id, owner)
-                failed
-            }
-
-            else -> {
+        val direct = (claim.source != null && claim.source == messageSourceState.value) || owner == claim.owner
+        if (!direct) {
+            return if (
                 recordPendingRecovery(
-                    FakeQueuedRecoveryKey(claim.id, claim.owner, claim.packet.id),
+                    FakeQueuedRecoveryKey(claim.id, claim.owner, claim.packet.id, claim.attemptToken),
                     FakeQueuedRecoveryOutcome.Fail,
                 )
-                retireFakeAttemptForPendingRestore(claim.id, claim.packet.id, claim.owner)
-                false
+            ) {
+                QueuedSettlementOutcome.Deferred
+            } else {
+                QueuedSettlementOutcome.Rejected
             }
         }
+        val failed = failQueuedRow(claim)
+        settleFakeClaim(claim.id, claim.owner, claim.packet.id, claim.attemptToken)
+        retireFakeAttemptOwnership(claim.id, claim.packet.id, owner)
+        return if (failed) QueuedSettlementOutcome.Applied else QueuedSettlementOutcome.Rejected
     }
 
     private fun failQueuedRow(claim: QueuedClaim.Claimed): Boolean {
@@ -905,6 +1162,7 @@ class FakePacketRepository :
                 else -> matches.singleOrNull()
             } ?: return null
         if (match.packet.status != status) updateRow(match.id) { it.copy(packet = it.packet.copy(status = status)) }
+        if (status != MessageStatus.ENROUTE) clearClaimState(match.id, currentQueuedOwner())
         return match.id
     }
 
@@ -922,6 +1180,7 @@ class FakePacketRepository :
             updateRow(match.id) {
                 it.copy(packet = it.packet.copy(status = status), routingError = routingError ?: it.routingError)
             }
+            if (status != MessageStatus.ENROUTE) clearClaimState(match.id, currentQueuedOwner())
         }
         return match.persisted
     }
@@ -1049,11 +1308,7 @@ class FakePacketRepository :
         forgetOwnedRows(doomedIds)
     }
 
-    override suspend fun resendMessage(
-        uuid: Long,
-        packetId: Int,
-        source: DatabaseSource?,
-    ): PersistedQueuedPacket? {
+    override suspend fun resendMessage(uuid: Long, packetId: Int, source: DatabaseSource?): PersistedQueuedPacket? {
         val original =
             rows.value.firstOrNull { it.id.uuid == uuid }?.takeIf { source == messageSourceState.value } ?: return null
         val owner = currentQueuedOwner()

@@ -30,6 +30,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -61,12 +62,17 @@ import org.meshtastic.core.repository.DatabaseOwner
 import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.PersistedQueuedPacket
 import org.meshtastic.core.repository.QueuedClaim
+import org.meshtastic.core.repository.QueuedSettlementOutcome
+import org.meshtastic.core.repository.RadioRequestRejectedException
+import org.meshtastic.core.service.InProcessMessageQueue
 import org.meshtastic.core.testing.database.FakeDatabaseProvider
 import org.meshtastic.core.testing.paging.PagingDataTestPresenter
+import org.meshtastic.core.testing.radio.FakeRadioController
 import org.meshtastic.proto.Data
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum
 import org.meshtastic.proto.User
+import org.meshtastic.sdk.ConnectionState
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -780,7 +786,8 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
                 val claimed = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(rowA))
                 assertEquals(dbA.source, claimed.source)
                 assertEquals(dbA.storageIdentity, claimed.owner.storageIdentity)
-                assertTrue(
+                assertEquals(
+                    QueuedSettlementOutcome.Applied,
                     repository.rollbackEnroutePacket(claimed, refusedBeforeSend = true),
                     "the owning generation rolls its row back",
                 )
@@ -807,7 +814,8 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
                     repository.claimQueuedPacketByPacketIdIfUnique(1),
                     "a stale generation's legacy claim consumes nothing in B",
                 )
-                assertFalse(
+                assertEquals(
+                    QueuedSettlementOutcome.Rejected,
                     repository.rollbackEnroutePacket(claimed, refusedBeforeSend = true),
                     "a stale generation's rollback clears nothing in B",
                 )
@@ -825,7 +833,10 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
                 dbProvider.switchTo(dbA)
                 val reclaimed = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(rowA))
                 assertEquals(dbA.source, reclaimed.source)
-                assertTrue(repository.rollbackEnroutePacket(reclaimed, refusedBeforeSend = true))
+                assertEquals(
+                    QueuedSettlementOutcome.Applied,
+                    repository.rollbackEnroutePacket(reclaimed, refusedBeforeSend = true),
+                )
             } finally {
                 closeAll(dbProvider, dbA, dbB)
             }
@@ -993,17 +1004,26 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
                     dbA.packetDao().getPacketByPersistedId(0, rowA.uuid)?.data?.status,
                 )
 
-                assertFalse(repository.rollbackEnroutePacket(claim, refusedBeforeSend = false))
+                assertEquals(
+                    QueuedSettlementOutcome.Rejected,
+                    repository.rollbackEnroutePacket(claim, refusedBeforeSend = false),
+                )
                 assertEquals(
                     MessageStatus.ENROUTE,
                     dbA.packetDao().getPacketByPersistedId(0, rowA.uuid)?.data?.status,
                 )
-                assertTrue(repository.rollbackEnroutePacket(claim, refusedBeforeSend = true))
+                assertEquals(
+                    QueuedSettlementOutcome.Applied,
+                    repository.rollbackEnroutePacket(claim, refusedBeforeSend = true),
+                )
                 assertEquals(
                     MessageStatus.QUEUED,
                     dbA.packetDao().getPacketByPersistedId(0, rowA.uuid)?.data?.status,
                 )
-                assertFalse(repository.rollbackEnroutePacket(claim, refusedBeforeSend = true))
+                assertEquals(
+                    QueuedSettlementOutcome.Rejected,
+                    repository.rollbackEnroutePacket(claim, refusedBeforeSend = true),
+                )
                 assertEquals(
                     MessageStatus.QUEUED,
                     dbA.packetDao().getPacketByPersistedId(0, rowA.uuid)?.data?.status,
@@ -1011,7 +1031,10 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
 
                 val secondClaim = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(rowA))
                 repository.updateMessageStatus(rowA, MessageStatus.DELIVERED)
-                assertFalse(repository.rollbackEnroutePacket(secondClaim, refusedBeforeSend = true))
+                assertEquals(
+                    QueuedSettlementOutcome.Rejected,
+                    repository.rollbackEnroutePacket(secondClaim, refusedBeforeSend = true),
+                )
                 assertIs<QueuedClaim.AlreadyHandled>(repository.claimQueuedPacket(rowA))
                 assertEquals(
                     MessageStatus.DELIVERED,
@@ -1037,7 +1060,10 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
             val claim = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(row))
             dbProvider.switchTo(dbB)
             seedRow(dbB, contact, uuid = row.uuid, text = "sent in B", status = MessageStatus.ENROUTE, packetId = 1)
-            assertFalse(repository.rollbackEnroutePacket(claim, refusedBeforeSend = true))
+            assertEquals(
+                QueuedSettlementOutcome.Deferred,
+                repository.rollbackEnroutePacket(claim, refusedBeforeSend = true),
+            )
             dbProvider.switchTo(dbA)
 
             val entered = Channel<Unit>(capacity = 2)
@@ -1079,7 +1105,10 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
             val ownerA = org.meshtastic.core.repository.DatabaseOwner(dbA.storageIdentity).opaqueToken()
             assertNotEquals(dbA.storageIdentity, ownerA, "work carries an opaque token, never the raw storage name")
             val claimA = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(rowA, ownerA))
-            assertTrue(repository.rollbackEnroutePacket(claimA, refusedBeforeSend = true))
+            assertEquals(
+                QueuedSettlementOutcome.Applied,
+                repository.rollbackEnroutePacket(claimA, refusedBeforeSend = true),
+            )
 
             dbProvider.switchTo(dbB)
             val rowB = seedRow(dbB, contact, uuid = rowA.uuid, text = "queued in B", packetId = 1)
@@ -1131,7 +1160,10 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
                         receivedTime = 2_000L,
                     )
                 assertEquals(row, colliding)
-                assertFalse(repository.rollbackEnroutePacket(claim, refusedBeforeSend = true))
+                assertEquals(
+                    QueuedSettlementOutcome.Deferred,
+                    repository.rollbackEnroutePacket(claim, refusedBeforeSend = true),
+                )
                 assertEquals(
                     MessageStatus.ENROUTE,
                     dbA.packetDao().getPacketByPersistedId(0, row.uuid)?.data?.status,
@@ -1235,16 +1267,24 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
                 packetId = 1,
                 receivedTime = 2_000L,
             )
-            assertFalse(repository.rollbackEnroutePacket(claim, refusedBeforeSend = true))
+            assertEquals(
+                QueuedSettlementOutcome.Deferred,
+                repository.rollbackEnroutePacket(claim, refusedBeforeSend = true),
+            )
 
             dbProvider.switchTo(dbA)
             assertFalse(repository.timeOutEnroutePacket(row, packetId = 1, routingError = 7))
+            assertEquals(
+                MessageStatus.ENROUTE,
+                dbA.packetDao().getPacketByPersistedId(0, row.uuid)?.data?.status,
+                "a timeout leaves the pending pre-send recovery for its owning path",
+            )
+            assertTrue(repository.getEnroutePackets().isEmpty())
             assertEquals(
                 MessageStatus.QUEUED,
                 dbA.packetDao().getPacketByPersistedId(0, row.uuid)?.data?.status,
                 "the refused row is requeued instead of timing out as if sent",
             )
-            assertTrue(repository.getEnroutePackets().isEmpty())
             assertEquals(listOf(row), repository.getQueuedPackets().map { it.id })
             assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(row))
             assertEquals(
@@ -1266,7 +1306,10 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
             val row = repository.savePacket(0, contact, queuedPacket(1, "maybe sent"), 1L)
             val claim = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(row))
             dbProvider.switchTo(dbB)
-            assertFalse(repository.rollbackEnroutePacket(claim, refusedBeforeSend = false))
+            assertEquals(
+                QueuedSettlementOutcome.Rejected,
+                repository.rollbackEnroutePacket(claim, refusedBeforeSend = false),
+            )
             dbProvider.switchTo(dbA)
             assertTrue(repository.getQueuedPackets().isEmpty(), "an ambiguous send is never requeued")
             assertIs<QueuedClaim.AlreadyHandled>(
@@ -1332,48 +1375,47 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
         }
 
     @Test
-    fun `a resend retains its queued owner and row when another database becomes active`() =
-        runTest(testDispatcher) {
-            val contact = "0^all"
-            val dbA = dbProvider.currentDb.value
-            val dbB = getInMemoryDatabaseBuilder().build()
-            try {
-                val failed = textPacket(id = 1, text = "failed in A").copy(status = MessageStatus.ERROR)
-                val rowA = repository.savePacket(0, contact, failed, 1_000L)
-                val origin = assertNotNull(repository.resendMessage(rowA.uuid, packetId = 2, source = dbA.source))
+    fun `a resend retains its queued owner and row when another database becomes active`() = runTest(testDispatcher) {
+        val contact = "0^all"
+        val dbA = dbProvider.currentDb.value
+        val dbB = getInMemoryDatabaseBuilder().build()
+        try {
+            val failed = textPacket(id = 1, text = "failed in A").copy(status = MessageStatus.ERROR)
+            val rowA = repository.savePacket(0, contact, failed, 1_000L)
+            val origin = assertNotNull(repository.resendMessage(rowA.uuid, packetId = 2, source = dbA.source))
 
-                assertEquals(rowA, origin.id)
-                assertEquals(DatabaseOwner(dbA.storageIdentity).opaqueToken(), origin.ownerToken)
-                dbProvider.switchTo(dbB)
-                val savedB = repository.saveQueuedPacket(0, contact, queuedPacket(1, "queued in B"), 2_000L)
-                assertEquals(rowA, savedB.id)
-                assertIs<QueuedClaim.Unavailable>(repository.claimQueuedPacket(origin.id, origin.ownerToken))
-                assertEquals(
-                    MessageStatus.QUEUED,
-                    dbB.packetDao().getPacketByPersistedId(0, rowA.uuid)?.data?.status,
-                )
-                val retainedA = assertNotNull(dbA.packetDao().getPacketByPersistedId(0, rowA.uuid))
-                assertEquals(MessageStatus.QUEUED, retainedA.data.status)
-                assertEquals(2, retainedA.packetId)
-                assertEquals("failed in A", retainedA.data.text)
+            assertEquals(rowA, origin.id)
+            assertEquals(DatabaseOwner(dbA.storageIdentity).opaqueToken(), origin.ownerToken)
+            dbProvider.switchTo(dbB)
+            val savedB = repository.saveQueuedPacket(0, contact, queuedPacket(1, "queued in B"), 2_000L)
+            assertEquals(rowA, savedB.id)
+            assertIs<QueuedClaim.Unavailable>(repository.claimQueuedPacket(origin.id, origin.ownerToken))
+            assertEquals(
+                MessageStatus.QUEUED,
+                dbB.packetDao().getPacketByPersistedId(0, rowA.uuid)?.data?.status,
+            )
+            val retainedA = assertNotNull(dbA.packetDao().getPacketByPersistedId(0, rowA.uuid))
+            assertEquals(MessageStatus.QUEUED, retainedA.data.status)
+            assertEquals(2, retainedA.packetId)
+            assertEquals("failed in A", retainedA.data.text)
 
-                dbProvider.switchTo(dbA)
-                val recreated =
-                    PacketRepositoryImpl(
-                        dbProvider,
-                        CoroutineDispatchers(io = testDispatcher, main = testDispatcher, default = testDispatcher),
-                    )
-                val queuedA = recreated.getQueuedPackets().single()
-                assertEquals(origin, queuedA)
-                assertIs<QueuedClaim.Claimed>(recreated.claimQueuedPacket(queuedA.id, queuedA.ownerToken))
-                assertEquals(
-                    MessageStatus.QUEUED,
-                    dbB.packetDao().getPacketByPersistedId(0, rowA.uuid)?.data?.status,
+            dbProvider.switchTo(dbA)
+            val recreated =
+                PacketRepositoryImpl(
+                    dbProvider,
+                    CoroutineDispatchers(io = testDispatcher, main = testDispatcher, default = testDispatcher),
                 )
-            } finally {
-                closeAll(dbProvider, dbA, dbB)
-            }
+            val queuedA = recreated.getQueuedPackets().single()
+            assertEquals(origin, queuedA)
+            assertIs<QueuedClaim.Claimed>(recreated.claimQueuedPacket(queuedA.id, queuedA.ownerToken))
+            assertEquals(
+                MessageStatus.QUEUED,
+                dbB.packetDao().getPacketByPersistedId(0, rowA.uuid)?.data?.status,
+            )
+        } finally {
+            closeAll(dbProvider, dbA, dbB)
         }
+    }
 
     @Test
     fun `a resend returns null and requeues nothing when the active database switches before commit`() =
@@ -1392,7 +1434,8 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
                 val rowA = switchingRepository.savePacket(0, contact, failedA, 1_000L)
                 val beforeA = assertNotNull(dbA.packetDao().getPacketByPersistedId(0, rowA.uuid))
                 val failedB = textPacket(id = 2, text = "failed in B").copy(status = MessageStatus.ERROR)
-                val beforeB = seedRow(dbB, contact, uuid = rowA.uuid, text = failedB.text.orEmpty(), packetId = 2)
+                seedRow(dbB, contact, uuid = rowA.uuid, text = failedB.text.orEmpty(), packetId = 2)
+                val beforeB = assertNotNull(dbB.packetDao().getPacketByPersistedId(0, rowA.uuid))
                 provider.switchBeforeBlock = true
 
                 assertNull(switchingRepository.resendMessage(rowA.uuid, packetId = 3, source = dbA.source))
@@ -1468,9 +1511,18 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
                 )
                 provider.admissionUnavailable = true
 
-                assertFalse(nullAdmissionRepository.rollbackEnroutePacket(claimOne, refusedBeforeSend = true))
-                assertFalse(nullAdmissionRepository.rollbackEnroutePacket(claimOne, refusedBeforeSend = true))
-                assertFalse(nullAdmissionRepository.rollbackEnroutePacket(claimTwo, refusedBeforeSend = true))
+                assertEquals(
+                    QueuedSettlementOutcome.Deferred,
+                    nullAdmissionRepository.rollbackEnroutePacket(claimOne, refusedBeforeSend = true),
+                )
+                assertEquals(
+                    QueuedSettlementOutcome.Deferred,
+                    nullAdmissionRepository.rollbackEnroutePacket(claimOne, refusedBeforeSend = true),
+                )
+                assertEquals(
+                    QueuedSettlementOutcome.Deferred,
+                    nullAdmissionRepository.rollbackEnroutePacket(claimTwo, refusedBeforeSend = true),
+                )
                 assertEquals(
                     MessageStatus.ENROUTE,
                     dbA.packetDao().getPacketByPersistedId(0, rowOne.id.uuid)?.data?.status,
@@ -1573,8 +1625,14 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
                 )
                 provider.admissionUnavailable = true
 
-                assertFalse(nullAdmissionRepository.markQueuedPacketFailed(claim))
-                assertFalse(nullAdmissionRepository.markQueuedPacketFailed(claim))
+                assertEquals(
+                    QueuedSettlementOutcome.Deferred,
+                    nullAdmissionRepository.markQueuedPacketFailed(claim),
+                )
+                assertEquals(
+                    QueuedSettlementOutcome.Deferred,
+                    nullAdmissionRepository.markQueuedPacketFailed(claim),
+                )
                 assertEquals(
                     MessageStatus.ENROUTE,
                     dbA.packetDao().getPacketByPersistedId(0, saved.id.uuid)?.data?.status,
@@ -1720,7 +1778,10 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
                     )
                 assertEquals(saved.id, colliding)
 
-                assertFalse(repository.markQueuedPacketFailed(claim))
+                assertEquals(
+                    QueuedSettlementOutcome.Deferred,
+                    repository.markQueuedPacketFailed(claim),
+                )
                 assertEquals(
                     MessageStatus.ENROUTE,
                     dbA.packetDao().getPacketByPersistedId(0, saved.id.uuid)?.data?.status,
@@ -1778,7 +1839,7 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
             val saved = repository.saveQueuedPacket(0, contact, queuedPacket(1, "unsent"), 1L)
             val claim = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(saved.id, saved.ownerToken))
             dbProvider.switchTo(dbB)
-            assertFalse(repository.markQueuedPacketFailed(claim))
+            assertEquals(QueuedSettlementOutcome.Deferred, repository.markQueuedPacketFailed(claim))
             dbProvider.switchTo(dbA)
             dbProvider.beforeWithDb = {
                 dbA.packetDao().requeueMessage(saved.id.uuid, 2)
@@ -1828,14 +1889,17 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
                 packetId = 1,
                 receivedTime = 2_000L,
             )
-            assertFalse(switchingRepository.rollbackEnroutePacket(claimA, refusedBeforeSend = true))
+            assertEquals(
+                QueuedSettlementOutcome.Deferred,
+                switchingRepository.rollbackEnroutePacket(claimA, refusedBeforeSend = true),
+            )
             dbProvider.switchTo(dbA)
             provider.switchBeforeBlock = true
 
             val first = switchingRepository.claimQueuedPacket(savedA.id, savedA.ownerToken)
             val second = switchingRepository.claimQueuedPacket(savedA.id, savedA.ownerToken)
 
-            assertEquals(listOf(QueuedClaim.Unavailable, QueuedClaim.Unavailable), listOf(first, second))
+            assertEquals(listOf(QueuedClaim.Deferred, QueuedClaim.Deferred), listOf(first, second))
             assertEquals(
                 MessageStatus.ENROUTE,
                 dbA.packetDao().getPacketByPersistedId(0, savedA.id.uuid)?.data?.status,
@@ -2117,7 +2181,8 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
 
             val otherDb = getInMemoryDatabaseBuilder().build().also { otherHandle = it }
             dbProvider.switchTo(otherDb)
-            assertFalse(
+            assertEquals(
+                QueuedSettlementOutcome.Deferred,
                 repository.rollbackEnroutePacket(claim, refusedBeforeSend = true),
                 "the refusal waits for its owning storage",
             )
@@ -2228,7 +2293,8 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
         val claim = assertIs<QueuedClaim.Claimed>(throwingRepository.claimQueuedPacket(saved.id, saved.ownerToken))
 
         provider.failure = IllegalStateException("pool quarantined")
-        assertFalse(
+        assertEquals(
+            QueuedSettlementOutcome.Deferred,
             throwingRepository.rollbackEnroutePacket(claim, refusedBeforeSend = true),
             "unavailable admission defers the requeue obligation",
         )
@@ -2259,7 +2325,7 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
         val claim = assertIs<QueuedClaim.Claimed>(throwingRepository.claimQueuedPacket(saved.id, saved.ownerToken))
 
         provider.failure = IllegalStateException("pool quarantined")
-        assertFalse(throwingRepository.markQueuedPacketFailed(claim))
+        assertEquals(QueuedSettlementOutcome.Deferred, throwingRepository.markQueuedPacketFailed(claim))
 
         provider.failure = null
         assertTrue(throwingRepository.getEnroutePackets().isEmpty())
@@ -2290,7 +2356,10 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
 
         assertEquals(before, dbA.packetDao().getPacketByPersistedId(0, row.uuid))
         provider.failure = null
-        assertTrue(throwingRepository.getQueuedPackets().isEmpty(), "a failed pre-commit resend leaves no queued row")
+        assertTrue(
+            throwingRepository.getQueuedPackets().isEmpty(),
+            "a failed pre-commit resend leaves no queued row",
+        )
     }
 
     @Test
@@ -2317,7 +2386,10 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
                 val claim = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(row.id, row.ownerToken))
                 val otherDb = getInMemoryDatabaseBuilder().build().also { otherHandle = it }
                 dbProvider.switchTo(otherDb)
-                assertFalse(repository.rollbackEnroutePacket(claim, refusedBeforeSend = true))
+                assertEquals(
+                    QueuedSettlementOutcome.Deferred,
+                    repository.rollbackEnroutePacket(claim, refusedBeforeSend = true),
+                )
                 val replacementDb = openFileBackedDatabase(file).also { replacementHandle = it }
                 assertEquals(oldDb.storageIdentity, replacementDb.storageIdentity)
                 dbProvider.switchTo(oldDb)
@@ -2392,9 +2464,10 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
                 assertEquals(oldDb.storageIdentity, replacementDb.storageIdentity)
                 driver.arm()
                 provider.abandonNextWrite = true
-                assertFalse(
+                assertEquals(
+                    QueuedSettlementOutcome.Deferred,
                     abandoningRepository.rollbackEnroutePacket(claim, refusedBeforeSend = true),
-                    "an abandoned started rollback returns unavailable",
+                    "an abandoned started rollback retains its obligation",
                 )
 
                 dbProvider.switchTo(replacementDb)
@@ -2466,6 +2539,352 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
             dbA.packetDao().getPacketByPersistedId(0, saved.id.uuid)?.data?.status,
         )
     }
+
+    @Test
+    fun `a deferred pre-send refusal recovers on its owning Room storage and schedules only that row`() =
+        runTest(testDispatcher) {
+            val contact = "0^all"
+            val dbA = dbProvider.currentDb.value
+            val dbB = getInMemoryDatabaseBuilder().build()
+            val deferredRecorded = CompletableDeferred<Unit>()
+            val provider =
+                object : DatabaseProvider by dbProvider {
+                    override suspend fun <T> withDb(block: suspend (MeshtasticDatabase) -> T): T? {
+                        val wasRefusalDatabase = dbProvider.currentDb.value === dbB
+                        val result = dbProvider.withDb(block)
+                        if (wasRefusalDatabase) deferredRecorded.complete(Unit)
+                        return result
+                    }
+                }
+            val integrationRepository =
+                PacketRepositoryImpl(
+                    provider,
+                    CoroutineDispatchers(
+                        main = UnconfinedTestDispatcher(testScheduler),
+                        io = UnconfinedTestDispatcher(testScheduler),
+                        default = UnconfinedTestDispatcher(testScheduler),
+                    ),
+                )
+            try {
+                val saved = integrationRepository.saveQueuedPacket(0, contact, queuedPacket(1, "unsent in A"), 1L)
+                val colliding = seedRow(dbB, contact, uuid = saved.id.uuid, text = "queued in B", packetId = 1)
+                val radio = FakeRadioController().apply { setConnectionState(ConnectionState.Connected) }
+                var deferOnce = true
+                radio.onSendMessage = {
+                    if (deferOnce) {
+                        deferOnce = false
+                        dbProvider.switchTo(dbB)
+                        throw RadioRequestRejectedException("Data packet")
+                    }
+                }
+                val queue =
+                    InProcessMessageQueue(
+                        packetRepository = integrationRepository,
+                        radioController = radio,
+                        dispatchers =
+                        CoroutineDispatchers(
+                            main = UnconfinedTestDispatcher(testScheduler),
+                            io = UnconfinedTestDispatcher(testScheduler),
+                            default = UnconfinedTestDispatcher(testScheduler),
+                        ),
+                    )
+
+                queue.enqueue(saved.id, saved.ownerToken)
+                withContext(Dispatchers.Default) {
+                    withTimeout(5_000) { deferredRecorded.await() }
+                }
+
+                assertEquals(emptyList(), radio.sentPackets)
+                assertEquals(
+                    MessageStatus.ENROUTE,
+                    dbA.packetDao().getPacketByPersistedId(0, saved.id.uuid)?.data?.status,
+                    "the definite refusal waits for A instead of touching B",
+                )
+                assertEquals(
+                    MessageStatus.QUEUED,
+                    dbB.packetDao().getPacketByPersistedId(0, colliding.uuid)?.data?.status,
+                )
+
+                dbProvider.switchTo(dbA)
+                withContext(Dispatchers.Default) {
+                    withTimeout(5_000) {
+                        while (radio.sentAdmittedSources.isEmpty()) delay(10)
+                    }
+                }
+
+                assertEquals(listOf(1), radio.sentPackets.map { it.id })
+                assertEquals(listOf<DatabaseSource?>(dbA.source), radio.sentAdmittedSources)
+                assertEquals(
+                    MessageStatus.ENROUTE,
+                    dbA.packetDao().getPacketByPersistedId(0, saved.id.uuid)?.data?.status,
+                )
+                assertEquals(
+                    MessageStatus.QUEUED,
+                    dbB.packetDao().getPacketByPersistedId(0, colliding.uuid)?.data?.status,
+                    "B's colliding row stays queued",
+                )
+                assertEquals("queued in B", dbB.packetDao().getPacketByPersistedId(0, colliding.uuid)?.data?.text)
+            } finally {
+                closeAll(dbProvider, dbA, dbB)
+            }
+        }
+
+    @Test
+    fun `stale settlements from an earlier claim cannot affect a replacement claim that reuses the packet ID`() =
+        runTest(testDispatcher) {
+            val contact = "0^all"
+            val dbA = dbProvider.currentDb.value
+            val dbB = getInMemoryDatabaseBuilder().build()
+            try {
+                val saved = repository.saveQueuedPacket(0, contact, queuedPacket(1, "retry same id"), 1L)
+                val first = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(saved.id, saved.ownerToken))
+                dbProvider.switchTo(dbB)
+                seedRow(
+                    dbB,
+                    contact,
+                    uuid = saved.id.uuid,
+                    text = "sent in B",
+                    status = MessageStatus.ENROUTE,
+                    packetId = 1,
+                )
+                assertEquals(
+                    QueuedSettlementOutcome.Deferred,
+                    repository.rollbackEnroutePacket(first, refusedBeforeSend = true),
+                )
+
+                dbProvider.switchTo(dbA)
+                val second = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(saved.id, saved.ownerToken))
+                assertNotEquals(first.attemptToken, second.attemptToken)
+                assertEquals(1, second.packet.id, "A2 reuses the same mesh packet ID")
+
+                assertEquals(
+                    QueuedSettlementOutcome.Rejected,
+                    repository.rollbackEnroutePacket(first, refusedBeforeSend = true),
+                )
+                assertEquals(QueuedSettlementOutcome.Rejected, repository.markQueuedPacketFailed(first))
+                assertFalse(
+                    repository.timeOutEnroutePacket(
+                        saved.id,
+                        packetId = 1,
+                        routingError = 7,
+                        expectedAttemptToken = first.attemptToken,
+                    ),
+                )
+                assertEquals(
+                    MessageStatus.ENROUTE,
+                    dbA.packetDao().getPacketByPersistedId(0, saved.id.uuid)?.data?.status,
+                    "A2's claim survives every stale completion",
+                )
+                assertEquals(
+                    MessageStatus.ENROUTE,
+                    dbB.packetDao().getPacketByPersistedId(0, saved.id.uuid)?.data?.status,
+                )
+
+                assertEquals(
+                    QueuedSettlementOutcome.Applied,
+                    repository.rollbackEnroutePacket(second, refusedBeforeSend = true),
+                )
+                assertEquals(
+                    MessageStatus.QUEUED,
+                    dbA.packetDao().getPacketByPersistedId(0, saved.id.uuid)?.data?.status,
+                )
+                assertEquals(
+                    MessageStatus.ENROUTE,
+                    dbB.packetDao().getPacketByPersistedId(0, saved.id.uuid)?.data?.status,
+                )
+            } finally {
+                closeAll(dbProvider, dbA, dbB)
+            }
+        }
+
+    @Test
+    fun `a colliding claim in another storage does not hide the earlier owner's refusal`() = runTest(testDispatcher) {
+        val contact = "0^all"
+        val dbA = dbProvider.currentDb.value
+        val dbB = getInMemoryDatabaseBuilder().build()
+        try {
+            val savedA = repository.saveQueuedPacket(0, contact, queuedPacket(1, "unsent in A"), 1L)
+            val claimA = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(savedA.id, savedA.ownerToken))
+
+            dbProvider.switchTo(dbB)
+            seedRow(dbB, contact, uuid = savedA.id.uuid, text = "queued in B", packetId = 1)
+            val queuedB = repository.getQueuedPackets().single()
+            assertEquals(savedA.id, queuedB.id)
+            val claimB = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(savedA.id, queuedB.ownerToken))
+            assertNotEquals(claimA.owner, claimB.owner)
+
+            assertEquals(
+                QueuedSettlementOutcome.Deferred,
+                repository.rollbackEnroutePacket(claimA, refusedBeforeSend = true),
+            )
+            assertEquals(
+                MessageStatus.ENROUTE,
+                dbA.packetDao().getPacketByPersistedId(0, savedA.id.uuid)?.data?.status,
+            )
+            assertEquals(
+                MessageStatus.ENROUTE,
+                dbB.packetDao().getPacketByPersistedId(0, savedA.id.uuid)?.data?.status,
+            )
+
+            dbProvider.switchTo(dbA)
+            assertEquals(listOf(savedA.id), repository.getQueuedPackets().map { it.id })
+            assertEquals(
+                MessageStatus.QUEUED,
+                dbA.packetDao().getPacketByPersistedId(0, savedA.id.uuid)?.data?.status,
+            )
+            assertEquals(listOf(savedA.id), repository.getQueuedPackets().map { it.id })
+            assertEquals(
+                MessageStatus.ENROUTE,
+                dbB.packetDao().getPacketByPersistedId(0, savedA.id.uuid)?.data?.status,
+            )
+
+            assertFalse(
+                repository.timeOutEnroutePacket(
+                    savedA.id,
+                    packetId = 1,
+                    routingError = 7,
+                    expectedAttemptToken = claimA.attemptToken,
+                ),
+            )
+            assertFalse(repository.timeOutEnroutePacket(savedA.id, packetId = 1, routingError = 7))
+            assertEquals(
+                MessageStatus.ENROUTE,
+                dbB.packetDao().getPacketByPersistedId(0, savedA.id.uuid)?.data?.status,
+            )
+            assertEquals(
+                MessageStatus.QUEUED,
+                dbA.packetDao().getPacketByPersistedId(0, savedA.id.uuid)?.data?.status,
+            )
+
+            dbProvider.switchTo(dbB)
+            val enrouteB = repository.getEnroutePackets().single()
+            assertEquals(savedA.id, enrouteB.id)
+            assertEquals(claimB.attemptToken, enrouteB.attemptToken)
+            assertEquals(
+                QueuedSettlementOutcome.Rejected,
+                repository.rollbackEnroutePacket(claimA, refusedBeforeSend = true),
+            )
+            assertEquals(QueuedSettlementOutcome.Rejected, repository.markQueuedPacketFailed(claimA))
+            assertEquals(
+                MessageStatus.ENROUTE,
+                dbB.packetDao().getPacketByPersistedId(0, savedA.id.uuid)?.data?.status,
+            )
+            assertEquals(
+                QueuedSettlementOutcome.Applied,
+                repository.rollbackEnroutePacket(claimB, refusedBeforeSend = true),
+            )
+            assertEquals(
+                MessageStatus.QUEUED,
+                dbB.packetDao().getPacketByPersistedId(0, savedA.id.uuid)?.data?.status,
+            )
+            assertEquals(
+                MessageStatus.QUEUED,
+                dbA.packetDao().getPacketByPersistedId(0, savedA.id.uuid)?.data?.status,
+            )
+        } finally {
+            closeAll(dbProvider, dbA, dbB)
+        }
+    }
+
+    @Test
+    fun `a later colliding claim does not prune another owner's pending refusal`() = runTest(testDispatcher) {
+        val contact = "0^all"
+        val dbA = dbProvider.currentDb.value
+        val dbB = getInMemoryDatabaseBuilder().build()
+        try {
+            val savedA = repository.saveQueuedPacket(0, contact, queuedPacket(1, "unsent in A"), 1L)
+            val claimA = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(savedA.id, savedA.ownerToken))
+
+            dbProvider.switchTo(dbB)
+            seedRow(dbB, contact, uuid = savedA.id.uuid, text = "queued in B", packetId = 1)
+            assertEquals(
+                QueuedSettlementOutcome.Deferred,
+                repository.rollbackEnroutePacket(claimA, refusedBeforeSend = true),
+            )
+            assertEquals(
+                MessageStatus.ENROUTE,
+                dbA.packetDao().getPacketByPersistedId(0, savedA.id.uuid)?.data?.status,
+            )
+            assertEquals(
+                MessageStatus.QUEUED,
+                dbB.packetDao().getPacketByPersistedId(0, savedA.id.uuid)?.data?.status,
+            )
+
+            val queuedB = repository.getQueuedPackets().single()
+            val claimB = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(savedA.id, queuedB.ownerToken))
+            assertEquals(
+                MessageStatus.ENROUTE,
+                dbB.packetDao().getPacketByPersistedId(0, savedA.id.uuid)?.data?.status,
+            )
+            assertEquals(
+                MessageStatus.ENROUTE,
+                dbA.packetDao().getPacketByPersistedId(0, savedA.id.uuid)?.data?.status,
+            )
+
+            assertFalse(
+                repository.timeOutEnroutePacket(
+                    savedA.id,
+                    packetId = 1,
+                    routingError = 7,
+                    expectedAttemptToken = claimA.attemptToken,
+                ),
+            )
+            assertFalse(repository.timeOutEnroutePacket(savedA.id, packetId = 1, routingError = 7))
+            assertEquals(
+                MessageStatus.ENROUTE,
+                dbB.packetDao().getPacketByPersistedId(0, savedA.id.uuid)?.data?.status,
+            )
+
+            dbProvider.switchTo(dbA)
+            assertEquals(listOf(savedA.id), repository.getQueuedPackets().map { it.id })
+            assertEquals(
+                MessageStatus.QUEUED,
+                dbA.packetDao().getPacketByPersistedId(0, savedA.id.uuid)?.data?.status,
+            )
+            assertEquals(
+                MessageStatus.ENROUTE,
+                dbB.packetDao().getPacketByPersistedId(0, savedA.id.uuid)?.data?.status,
+            )
+
+            dbProvider.switchTo(dbB)
+            val enrouteB = repository.getEnroutePackets().single()
+            assertEquals(claimB.attemptToken, enrouteB.attemptToken)
+            assertEquals(
+                QueuedSettlementOutcome.Applied,
+                repository.rollbackEnroutePacket(claimB, refusedBeforeSend = true),
+            )
+            assertEquals(
+                MessageStatus.QUEUED,
+                dbB.packetDao().getPacketByPersistedId(0, savedA.id.uuid)?.data?.status,
+            )
+            assertEquals(
+                MessageStatus.QUEUED,
+                dbA.packetDao().getPacketByPersistedId(0, savedA.id.uuid)?.data?.status,
+            )
+        } finally {
+            closeAll(dbProvider, dbA, dbB)
+        }
+    }
+
+    @Test
+    fun `a null timeout token cannot act as a wildcard against an active replacement claim`() =
+        runTest(testDispatcher) {
+            val contact = "0^all"
+            val dbA = dbProvider.currentDb.value
+            val saved = repository.saveQueuedPacket(0, contact, queuedPacket(1, "claimed"), 1L)
+            val claim = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(saved.id, saved.ownerToken))
+
+            assertFalse(repository.timeOutEnroutePacket(saved.id, packetId = 1, routingError = 7))
+            assertEquals(
+                MessageStatus.ENROUTE,
+                dbA.packetDao().getPacketByPersistedId(0, saved.id.uuid)?.data?.status,
+                "a missing token cannot settle an active claim",
+            )
+            assertEquals(
+                QueuedSettlementOutcome.Applied,
+                repository.rollbackEnroutePacket(claim, refusedBeforeSend = true),
+            )
+        }
 
     /** Our own queued reaction as the send path persists it. */
     private fun ourReaction() = Reaction(

@@ -21,6 +21,8 @@ import androidx.room3.useWriterConnection
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import org.meshtastic.core.database.DatabaseProvider
 import org.meshtastic.core.database.MeshtasticDatabase
 import org.meshtastic.core.database.dao.ClaimedQueuedPacket
@@ -44,8 +46,23 @@ internal sealed interface QueuedRecoveryOutcome {
     data object Fail : QueuedRecoveryOutcome
 }
 
-/** Identifies a pending obligation by its row, owning storage, and the attempted packet ID. */
-internal data class QueuedRecoveryKey(val id: PersistedPacketId, val owner: DatabaseOwner, val attemptPacketId: Int)
+/**
+ * Identifies a pending obligation by its row, owning storage, attempted packet ID, and process-local claim token so an
+ * older attempt can never settle a replacement claim that reused the packet ID.
+ */
+internal data class QueuedRecoveryKey(
+    val id: PersistedPacketId,
+    val owner: DatabaseOwner,
+    val attemptPacketId: Int,
+    val attemptToken: Long,
+)
+
+/** A pending settlement as read by a claim operation. */
+internal data class QueuedRecoveryInfo(
+    val key: QueuedRecoveryKey,
+    val outcome: QueuedRecoveryOutcome,
+    val sequence: Long,
+)
 
 /**
  * Queued-send ownership registry for one repository. The stable backing storage each queued-send dispatch belongs to: a
@@ -56,12 +73,23 @@ internal data class QueuedRecoveryKey(val id: PersistedPacketId, val owner: Data
  * QUEUED row of the reconnecting database and re-dispatches their work. Pending recoveries retain only a stable storage
  * owner, row identity, attempt packet ID, and typed outcome metadata, so a definite refusal from a switched-away
  * database settles when that storage is next current or reopened without retaining handles or writing to another
- * database. Database work is serialized per pool by the settlement layer; shared map transitions are guarded by a
- * short state lock and never held across database I/O.
+ * database. Database work is serialized per pool by the settlement layer; shared map transitions are guarded by a short
+ * state lock and never held across database I/O. Active claims carry a process-local monotonic token so a stalled
+ * completion from an earlier claim is rejected even when a replacement claim reuses the row's packet ID.
  */
 @Suppress("TooManyFunctions") // Ownership registry operations mirror queued-send storage and recovery concerns.
 internal class QueuedSendOwnership(private val dbManager: DatabaseProvider) {
     private data class PendingQueuedRecovery(val sequence: Long, val outcome: QueuedRecoveryOutcome)
+
+    private data class ActiveClaimKey(val id: PersistedPacketId, val owner: DatabaseOwner)
+
+    private data class ActiveQueuedClaim(val owner: DatabaseOwner, val packetId: Int, val token: Long)
+
+    private enum class RecoveryWait {
+        Waiting,
+        Ready,
+        Settled,
+    }
 
     /** Row-id binding carries the attempt packet ID that registered it so cleanup never removes a replacement. */
     private data class QueuedRowOwner(val owner: DatabaseOwner, val packetId: Int)
@@ -74,7 +102,14 @@ internal class QueuedSendOwnership(private val dbManager: DatabaseProvider) {
         val meshPacketOwners: Map<Int, QueuedMeshOwner> = emptyMap(),
         val pendingRecoveries: Map<QueuedRecoveryKey, PendingQueuedRecovery> = emptyMap(),
         val nextRecoverySequence: Long = 0L,
+        val activeClaims: Map<ActiveClaimKey, ActiveQueuedClaim> = emptyMap(),
+        val nextAttemptToken: Long = 1L,
     )
+
+    private fun QueuedSendState.matchesActive(key: QueuedRecoveryKey): Boolean {
+        val active = activeClaims[ActiveClaimKey(key.id, key.owner)] ?: return false
+        return active.owner == key.owner && active.packetId == key.attemptPacketId && active.token == key.attemptToken
+    }
 
     private val queuedSendState = MutableStateFlow(QueuedSendState())
 
@@ -101,6 +136,14 @@ internal class QueuedSendOwnership(private val dbManager: DatabaseProvider) {
                                         packetId to QueuedMeshOwner(owner, id)
                                     }
                             },
+                        activeClaims =
+                        state.activeClaims.filterNot { (claimKey, _) ->
+                            claimKey.id in bindings && claimKey.owner == owner
+                        },
+                        pendingRecoveries =
+                        state.pendingRecoveries.filterNot { (key, _) ->
+                            key.id in bindings && key.owner == owner
+                        },
                     )
             }
         }
@@ -136,9 +179,10 @@ internal class QueuedSendOwnership(private val dbManager: DatabaseProvider) {
                             claimed.queuedSiblings.map { sibling ->
                                 PersistedPacketId(sibling.myNodeNum, sibling.uuid)
                             }
-                        retireAttemptOwnershipBindings(id, packet.data.id, owner, queuedSiblings)
+                        val attemptToken = acceptClaim(id, owner, packet.data.id, queuedSiblings)
                         QueuedClaim.Claimed(
-                            persisted = PersistedPacket(id, packet.data, database.source),
+                            persisted =
+                            PersistedPacket(id, packet.data, database.source, attemptToken = attemptToken),
                             owner = owner,
                         )
                     } else {
@@ -154,18 +198,183 @@ internal class QueuedSendOwnership(private val dbManager: DatabaseProvider) {
             QueuedSendOwnershipSnapshot(
                 packetOwners = state.packetOwners.mapValues { (_, binding) -> binding.owner },
                 meshPacketOwners = state.meshPacketOwners.mapValues { (_, binding) -> binding.owner },
-                pendingRecoveryKeys = state.pendingRecoveries.keys,
+                pendingRecoveryKeys = state.pendingRecoveries.keys.filter { state.matchesActive(it) }.toSet(),
             )
         }
     }
 
-    /**
-     * Records a pending recovery obligation and retires the attempt's ownership bindings in one state transition, so a
-     * concurrent same-storage recovery cannot clear the obligation and register a recovered binding between them.
-     */
-    fun recordPendingRecovery(key: QueuedRecoveryKey, outcome: QueuedRecoveryOutcome) {
+    /** A pending settlement for [id] owned by [owner], or null when none is active. */
+    fun pendingRecovery(id: PersistedPacketId, owner: DatabaseOwner): QueuedRecoveryInfo? = synchronized(stateLock) {
+        val state = queuedSendState.value
+        state.pendingRecoveries.entries
+            .filter { (key, _) -> key.id == id && key.owner == owner && state.matchesActive(key) }
+            .maxByOrNull { it.value.sequence }
+            ?.let { QueuedRecoveryInfo(it.key, it.value.outcome, it.value.sequence) }
+    }
+
+    /** Whether [id] still owes an active recovery obligation to [owner]. */
+    fun hasPendingRecovery(id: PersistedPacketId, owner: DatabaseOwner): Boolean = synchronized(stateLock) {
+        val state = queuedSendState.value
+        state.pendingRecoveries.keys.any { it.id == id && it.owner == owner && state.matchesActive(it) }
+    }
+
+    /** Whether a row or legacy packet ID owes an active recovery to the storage identified by [ownerToken]. */
+    fun hasPendingRecoveryForOwnerToken(id: PersistedPacketId?, packetId: Int?, ownerToken: String): Boolean =
         synchronized(stateLock) {
             val state = queuedSendState.value
+            state.pendingRecoveries.keys.any { key ->
+                val matchesRow = if (id != null) key.id == id else packetId != null && key.attemptPacketId == packetId
+                matchesRow && key.owner.opaqueToken() == ownerToken && state.matchesActive(key)
+            }
+        }
+
+    /** The attempt token currently owning [id] in [owner], or null when unclaimed. */
+    fun activeClaimToken(id: PersistedPacketId, owner: DatabaseOwner): Long? = synchronized(stateLock) {
+        queuedSendState.value.activeClaims[ActiveClaimKey(id, owner)]?.takeIf { it.owner == owner }?.token
+    }
+
+    /** Whether any storage currently owns an active claim for [id]. */
+    fun hasActiveClaim(id: PersistedPacketId): Boolean = synchronized(stateLock) {
+        queuedSendState.value.activeClaims.keys.any { it.id == id }
+    }
+
+    /** Whether [attemptToken] is the active claim for the row and attempt packet ID in [owner]. */
+    fun isCurrentAttempt(
+        id: PersistedPacketId,
+        owner: DatabaseOwner,
+        attemptPacketId: Int,
+        attemptToken: Long,
+    ): Boolean = synchronized(stateLock) {
+        val active = queuedSendState.value.activeClaims[ActiveClaimKey(id, owner)]
+        active != null &&
+            active.owner == owner &&
+            active.packetId == attemptPacketId &&
+            active.token == attemptToken &&
+            attemptToken != 0L
+    }
+
+    /**
+     * Installs [owner]'s new active attempt for [id] after a claim commits, retiring the queued ownership binding and
+     * clearing any pending obligations for the row in that owner.
+     */
+    fun acceptClaim(
+        id: PersistedPacketId,
+        owner: DatabaseOwner,
+        packetId: Int,
+        otherQueuedRows: List<PersistedPacketId>,
+    ): Long = synchronized(stateLock) {
+        val state = queuedSendState.value
+        val token = state.nextAttemptToken
+        val retired = state.retireBindings(id, packetId, owner, otherQueuedRows)
+        queuedSendState.value =
+            retired.copy(
+                activeClaims =
+                retired.activeClaims + (ActiveClaimKey(id, owner) to ActiveQueuedClaim(owner, packetId, token)),
+                nextAttemptToken = token + 1,
+                pendingRecoveries =
+                retired.pendingRecoveries.filterNot { (key, _) -> key.id == id && key.owner == owner },
+            )
+        token
+    }
+
+    /**
+     * Clears the matching active claim for [id] after a direct settlement and optionally clears its pending
+     * obligations. Returns false without touching a replacement claim when the token or packet identity no longer
+     * matches.
+     */
+    fun settleClaim(
+        id: PersistedPacketId,
+        owner: DatabaseOwner,
+        attemptPacketId: Int,
+        attemptToken: Long,
+        clearRecoveries: Boolean = true,
+    ): Boolean = synchronized(stateLock) {
+        val state = queuedSendState.value
+        val claimKey = ActiveClaimKey(id, owner)
+        val active = state.activeClaims[claimKey]
+        val matches =
+            active != null &&
+                active.owner == owner &&
+                active.packetId == attemptPacketId &&
+                attemptToken != 0L &&
+                active.token == attemptToken
+        if (!matches) {
+            false
+        } else {
+            queuedSendState.value =
+                state.copy(
+                    activeClaims = state.activeClaims - claimKey,
+                    pendingRecoveries =
+                    if (clearRecoveries) {
+                        state.pendingRecoveries.filterNot { (key, _) -> key.id == id && key.owner == owner }
+                    } else {
+                        state.pendingRecoveries
+                    },
+                )
+            true
+        }
+    }
+
+    /** Clears the active claim and pending obligations for [id] in [owner] after a terminal status write. */
+    fun clearClaimState(id: PersistedPacketId, owner: DatabaseOwner): Boolean = synchronized(stateLock) {
+        val state = queuedSendState.value
+        val claimKey = ActiveClaimKey(id, owner)
+        val active = state.activeClaims[claimKey]
+        val cleared = active?.owner == owner
+        queuedSendState.value =
+            state.copy(
+                activeClaims = if (cleared) state.activeClaims - claimKey else state.activeClaims,
+                pendingRecoveries =
+                state.pendingRecoveries.filterNot { (key, _) -> key.id == id && key.owner == owner },
+            )
+        cleared
+    }
+
+    /**
+     * Clears only the attempt identified by [attemptPacketId] and [attemptToken], leaving a newer attempt that is
+     * already registered for [id] in [owner] intact. A stale recovery completion therefore cleans its own obligation
+     * without stripping a replacement claim that reused the row and packet ID.
+     */
+    fun clearAttemptClaimState(
+        id: PersistedPacketId,
+        owner: DatabaseOwner,
+        attemptPacketId: Int,
+        attemptToken: Long,
+    ): Boolean = synchronized(stateLock) {
+        val state = queuedSendState.value
+        val claimKey = ActiveClaimKey(id, owner)
+        val active = state.activeClaims[claimKey]
+        val matches =
+            active != null &&
+                active.owner == owner &&
+                active.packetId == attemptPacketId &&
+                attemptToken != 0L &&
+                active.token == attemptToken
+        queuedSendState.value =
+            state.copy(
+                activeClaims = if (matches) state.activeClaims - claimKey else state.activeClaims,
+                pendingRecoveries =
+                state.pendingRecoveries.filterNot { (key, _) ->
+                    key.id == id &&
+                        key.owner == owner &&
+                        key.attemptPacketId == attemptPacketId &&
+                        key.attemptToken == attemptToken
+                },
+            )
+        matches
+    }
+
+    /**
+     * Records a pending recovery obligation for the active claim and retires the attempt's queued ownership bindings in
+     * one state transition, so a concurrent recovery cannot clear the obligation and register a binding between them.
+     * Returns false when [key] no longer names the active claim, leaving a newer attempt untouched.
+     */
+    fun recordPendingRecovery(key: QueuedRecoveryKey, outcome: QueuedRecoveryOutcome): Boolean =
+        synchronized(stateLock) {
+            val state = queuedSendState.value
+            if (!state.matchesActive(key)) {
+                return@synchronized false
+            }
             val withObligation =
                 if (state.pendingRecoveries[key]?.outcome != outcome) {
                     state.copy(
@@ -181,7 +390,29 @@ internal class QueuedSendOwnership(private val dbManager: DatabaseProvider) {
                     state
                 }
             queuedSendState.value = withObligation.retireForPendingRestore(key)
+            true
         }
+
+    /**
+     * Suspends while [id] still owes a deferred settlement to the storage identified by [ownerToken] and that storage
+     * is not current. Returns true when the owning storage is current and the pending attempt can be claimed, or false
+     * when another path settled the obligation first.
+     */
+    suspend fun awaitRecoveryOwner(id: PersistedPacketId, ownerToken: String): Boolean {
+        val outcome =
+            combine(queuedSendState, dbManager.currentDb) { state, database ->
+                val pending =
+                    state.pendingRecoveries.keys.any { key ->
+                        key.id == id && key.owner.opaqueToken() == ownerToken && state.matchesActive(key)
+                    }
+                when {
+                    !pending -> RecoveryWait.Settled
+                    database.queuedOwner.opaqueToken() == ownerToken -> RecoveryWait.Ready
+                    else -> RecoveryWait.Waiting
+                }
+            }
+                .first { it != RecoveryWait.Waiting }
+        return outcome == RecoveryWait.Ready
     }
 
     private fun QueuedSendState.retireForPendingRestore(key: QueuedRecoveryKey): QueuedSendState {
@@ -221,6 +452,7 @@ internal class QueuedSendOwnership(private val dbManager: DatabaseProvider) {
         val siblings = retirementSiblingsIfRetire(database.packetDao(), id, attemptPacketId) ?: return
         if (dbManager.currentDb.value === database) {
             retireAttemptOwnershipBindings(id, attemptPacketId, owner, siblings)
+            clearClaimState(id, owner)
         }
     }
 
@@ -307,6 +539,10 @@ internal class QueuedSendOwnership(private val dbManager: DatabaseProvider) {
                     },
                     pendingRecoveries =
                     state.pendingRecoveries.filterNot { (key, _) -> key.owner == owner && predicate(key.id) },
+                    activeClaims =
+                    state.activeClaims.filterNot { (claimKey, _) ->
+                        claimKey.owner == owner && predicate(claimKey.id)
+                    },
                 )
         }
     }
@@ -376,7 +612,17 @@ internal class QueuedSendOwnership(private val dbManager: DatabaseProvider) {
         val pending =
             if (dbManager.currentDb.value === database) {
                 synchronized(stateLock) {
-                    queuedSendState.value.pendingRecoveries.filterKeys { it.owner == owner }
+                    val state = queuedSendState.value
+                    val candidates = state.pendingRecoveries.filterKeys { it.owner == owner }
+                    val valid = candidates.filterKeys { state.matchesActive(it) }
+                    val staleKeys = candidates.keys - valid.keys
+                    if (staleKeys.isNotEmpty()) {
+                        queuedSendState.value =
+                            state.copy(
+                                pendingRecoveries = state.pendingRecoveries.filterKeys { key -> key !in staleKeys },
+                            )
+                    }
+                    valid
                 }
             } else {
                 emptyMap<QueuedRecoveryKey, PendingQueuedRecovery>()
@@ -419,6 +665,20 @@ internal class QueuedSendOwnership(private val dbManager: DatabaseProvider) {
                         .map { it.first }
                         .toSet()
                 var updated = state.copy(pendingRecoveries = state.pendingRecoveries - appliedKeys)
+                applied.forEach { (key, _) ->
+                    if (key in appliedKeys) {
+                        val claimKey = ActiveClaimKey(key.id, key.owner)
+                        val active = updated.activeClaims[claimKey]
+                        if (
+                            active != null &&
+                            active.owner == key.owner &&
+                            active.packetId == key.attemptPacketId &&
+                            active.token == key.attemptToken
+                        ) {
+                            updated = updated.copy(activeClaims = updated.activeClaims - claimKey)
+                        }
+                    }
+                }
                 retirements.forEach { (id, attemptPacketId, siblings) ->
                     updated = updated.retireBindings(id, attemptPacketId, owner, siblings)
                 }

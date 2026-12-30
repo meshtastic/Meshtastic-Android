@@ -66,6 +66,10 @@ sealed interface QueuedClaim {
 
         val source: DatabaseSource?
             get() = persisted.source
+
+        /** Process-local token of this claim attempt; stale completions never match a replacement claim. */
+        val attemptToken: Long
+            get() = persisted.attemptToken
     }
 
     /** The row already left QUEUED; the work is complete and must not send again. */
@@ -77,8 +81,26 @@ sealed interface QueuedClaim {
      */
     data object PendingRegistration : QueuedClaim
 
+    /**
+     * The row has a deferred settlement bound to its owning storage which is not current yet. Retry when that storage
+     * is current; the pending settlement is retained until it is applied or another path settles the row.
+     */
+    data object Deferred : QueuedClaim
+
     /** The row is missing, retired, ambiguous, or owned by another database; this work cannot proceed here. */
     data object Unavailable : QueuedClaim
+}
+
+/** Outcome of settling a claimed queued row after a definite pre-send refusal or permanent rejection. */
+sealed interface QueuedSettlementOutcome {
+    /** The row was settled in the current database. */
+    data object Applied : QueuedSettlementOutcome
+
+    /** The owning storage is unavailable or the claim was superseded; the retryable obligation remains pending. */
+    data object Deferred : QueuedSettlementOutcome
+
+    /** The claim is stale, ambiguous, or the row was already resolved; nothing may be retried or rewritten. */
+    data object Rejected : QueuedSettlementOutcome
 }
 
 /**
@@ -92,9 +114,15 @@ data class UnreadAnchor(val source: DatabaseSource, val uuid: Long?)
 /**
  * A persisted packet paired with the stable row identity needed by durable background work. [source] is the token of
  * the database whose read produced it, so work claimed under one database can re-admit its send against that same
- * generation at the radio submit.
+ * generation at the radio submit. [attemptToken] identifies the active process-local claim while the row is ENROUTE, or
+ * is 0 when no claim is recorded; stale completions never match a replacement claim even when its packet ID matches.
  */
-data class PersistedPacket(val id: PersistedPacketId, val packet: DataPacket, val source: DatabaseSource? = null)
+data class PersistedPacket(
+    val id: PersistedPacketId,
+    val packet: DataPacket,
+    val source: DatabaseSource? = null,
+    val attemptToken: Long = 0L,
+)
 
 /** Stable identity of one persisted reaction row within its owning node database. */
 data class PersistedReactionId(val myNodeNum: Int, val replyId: Int, val userId: String, val emoji: String)
@@ -177,16 +205,30 @@ interface PacketRepository {
     /** Returns all sent packets still awaiting a routing ACK/NAK, including stable persisted-row identities. */
     suspend fun getEnroutePackets(): List<PersistedPacket>
 
+    /**
+     * Returns the process-local attempt token currently owning [id] on the active storage, or null when no active claim
+     * is registered there. Callers arm timeouts with this token so a stale timer cannot settle a replacement claim.
+     */
+    suspend fun getActiveAttemptToken(id: PersistedPacketId): Long?
+
     /** Returns all sent reactions still awaiting a routing ACK/NAK, including stable persisted-row identities. */
     suspend fun getEnrouteReactions(): List<PersistedReaction>
 
     /**
      * Atomically marks a still-[MessageStatus.ENROUTE] packet as failed with [routingError], leaving it untouched if an
-     * ACK/NAK already resolved it or a retry resent it under a packet ID other than [packetId].
+     * ACK/NAK already resolved it or a retry resent it under a packet ID other than [packetId]. When
+     * [expectedAttemptToken] is non-zero, the write applies only while that claim attempt still owns the row, so a
+     * timeout armed for an earlier attempt can never overwrite a replacement claim that reused the packet ID. A null or
+     * zero token never times out a row that has an active registered claim.
      *
      * @return true if the packet was timed out.
      */
-    suspend fun timeOutEnroutePacket(id: PersistedPacketId, packetId: Int, routingError: Int): Boolean
+    suspend fun timeOutEnroutePacket(
+        id: PersistedPacketId,
+        packetId: Int,
+        routingError: Int,
+        expectedAttemptToken: Long? = null,
+    ): Boolean
 
     /**
      * Atomically marks a still-[MessageStatus.ENROUTE] reaction as failed with [routingError], leaving it untouched if
@@ -283,9 +325,11 @@ interface PacketRepository {
      * Atomically claims a stable queued row for sending in the current database. [QueuedClaim.Claimed] means this
      * caller owns the send and the row is now ENROUTE; [QueuedClaim.AlreadyHandled] means it already left QUEUED and
      * the work is complete; [QueuedClaim.PendingRegistration] means a current QUEUED row has no registered owner yet
-     * and the caller should retry after reconnect registration; [QueuedClaim.Unavailable] means the row is missing,
-     * retired, ambiguous, or owned by another backing database. A uuid-colliding QUEUED row in another database is
-     * never consumed; pending recoveries for the current storage are applied before the claim.
+     * and the caller should retry after reconnect registration; [QueuedClaim.Deferred] means a deferred recovery bound
+     * to the expected owning storage is still pending and the caller should retry once that storage is current;
+     * [QueuedClaim.Unavailable] means the row is missing, retired, ambiguous, or owned by another backing database. A
+     * uuid-colliding QUEUED row in another database is never consumed; a pending recovery for the claimed row is
+     * applied in the claim's transaction.
      */
     suspend fun claimQueuedPacket(id: PersistedPacketId, expectedOwner: String? = null): QueuedClaim
 
@@ -293,24 +337,32 @@ interface PacketRepository {
     suspend fun claimQueuedPacketByPacketIdIfUnique(packetId: Int, expectedOwner: String? = null): QueuedClaim
 
     /**
-     * Restores the exact claimed row to QUEUED only if it is still ENROUTE and the claim is known to have been refused
-     * before radio admission ([refusedBeforeSend]). An ambiguous or admitted result never requeues. When the claiming
-     * storage is not current or write admission is unavailable, a definite refusal records a recovery obligation bound
-     * to that storage's stable owner, row identity, and attempted packet ID; the row is requeued when that storage next
-     * becomes current or reopens, without writing to another database. Returns true only when this call restored the
-     * row on the current database.
+     * Restores the exact claimed row to QUEUED only if the claim is still the active attempt, the row is still ENROUTE
+     * under its attempt packet ID, and the claim is known to have been refused before radio admission
+     * ([refusedBeforeSend]). An ambiguous or admitted result returns [QueuedSettlementOutcome.Rejected] and never
+     * requeues. When the claiming storage is not current or write admission is unavailable, a valid definite refusal
+     * records a retryable obligation bound to the claim attempt and returns [QueuedSettlementOutcome.Deferred]; it is
+     * applied when that storage next becomes current or reopens without writing to another database. A stale attempt
+     * returns [QueuedSettlementOutcome.Rejected] and never creates or rewrites another attempt's state.
      */
-    suspend fun rollbackEnroutePacket(claim: QueuedClaim.Claimed, refusedBeforeSend: Boolean): Boolean
+    suspend fun rollbackEnroutePacket(claim: QueuedClaim.Claimed, refusedBeforeSend: Boolean): QueuedSettlementOutcome
 
     /**
-     * Permanently fails the exact claimed row after a definite pre-submit rejection of invalid data. Only a row still
-     * ENROUTE under the claimed packet ID changes to [MessageStatus.ERROR], so a racing ACK or newer attempt wins. When
-     * the claiming storage is not current or write admission is unavailable, a recovery obligation bound to that
-     * storage's stable owner, row identity, and attempted packet ID carries the failure to when that storage next
-     * becomes current or reopens, without writing to another database. Returns true only when this call failed the row
-     * on the current database.
+     * Permanently fails the exact active claimed row after a definite pre-submit rejection of invalid data. Only a row
+     * still ENROUTE under the claimed packet ID and attempt changes to [MessageStatus.ERROR], so a racing ACK, timeout,
+     * or newer claim wins. When the claiming storage is not current or write admission is unavailable, a valid claim
+     * records a retryable failure obligation and returns [QueuedSettlementOutcome.Deferred]; it applies when that
+     * storage next becomes current or reopens without writing to another database. Stale attempts return
+     * [QueuedSettlementOutcome.Rejected].
      */
-    suspend fun markQueuedPacketFailed(claim: QueuedClaim.Claimed): Boolean
+    suspend fun markQueuedPacketFailed(claim: QueuedClaim.Claimed): QueuedSettlementOutcome
+
+    /**
+     * Suspends while [id] has a deferred settlement bound to [ownerToken] and that owning storage is not current.
+     * Returns true once the owning storage is current and the deferred attempt can be claimed; returns false when
+     * another path already settled the obligation. Holds no database lock while waiting.
+     */
+    suspend fun awaitQueuedSendRecovery(id: PersistedPacketId, ownerToken: String): Boolean
 
     /**
      * Updates the single persisted row matching an outgoing mesh packet and returns its stable identity. Returns null
@@ -391,11 +443,7 @@ interface PacketRepository {
      * only the database whose token is [source]: a null or superseded token requeues nothing and runs no side effect,
      * so a captured row can never resend a replacement row that reused its uuid.
      */
-    suspend fun resendMessage(
-        uuid: Long,
-        packetId: Int,
-        source: DatabaseSource?,
-    ): PersistedQueuedPacket?
+    suspend fun resendMessage(uuid: Long, packetId: Int, source: DatabaseSource?): PersistedQueuedPacket?
 
     /** Deletes all messages and settings for the given contacts. */
     suspend fun deleteContacts(contactList: List<String>)

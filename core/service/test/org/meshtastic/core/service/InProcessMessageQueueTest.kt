@@ -35,6 +35,7 @@ import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.PersistedQueuedPacket
 import org.meshtastic.core.repository.QueuedClaim
+import org.meshtastic.core.repository.QueuedSettlementOutcome
 import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.testing.packet.FakePacketRepository
 import org.meshtastic.core.testing.radio.FakeRadioController
@@ -279,7 +280,10 @@ class InProcessMessageQueueTest {
         repository.publishMessageSource(sourceA)
         val claim = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(rowA.id, rowA.ownerToken))
         repository.publishMessageSource(DatabaseSource())
-        assertTrue(repository.rollbackEnroutePacket(claim, refusedBeforeSend = true).not())
+        assertEquals(
+            QueuedSettlementOutcome.Deferred,
+            repository.rollbackEnroutePacket(claim, refusedBeforeSend = true),
+        )
         repository.publishMessageSource(sourceA)
         assertIs<QueuedClaim.Unavailable>(repository.claimQueuedPacket(rowA.id, "wrong-owner"))
         assertEquals(MessageStatus.ENROUTE, repository.getPacketByPersistedId(rowA.id)?.status)
@@ -317,12 +321,17 @@ class InProcessMessageQueueTest {
         val repository = FakePacketRepository()
         val claimedSource = DatabaseSource()
         repository.publishMessageSource(claimedSource)
-        val saved = repository.saveQueued(queuedPacket(), receivedTime = 1L)
+        val packet = queuedPacket()
+        val saved = repository.saveQueued(packet, receivedTime = 1L)
         val replacement = DatabaseSource()
         val radio = connectedRadio()
+        var switchOnce = true
         radio.onSendMessage = {
-            repository.publishMessageSource(replacement)
-            throw RadioRequestRejectedException("Data packet")
+            if (switchOnce) {
+                switchOnce = false
+                repository.publishMessageSource(replacement)
+                throw RadioRequestRejectedException("Data packet")
+            }
         }
 
         queue(repository, radio, dispatcher).enqueue(saved.id, saved.ownerToken)
@@ -334,9 +343,11 @@ class InProcessMessageQueueTest {
         assertEquals(MessageStatus.ENROUTE, repository.getPacketByPersistedId(saved.id)?.status)
 
         repository.publishMessageSource(claimedSource)
-        assertEquals(listOf(saved.id), repository.getQueuedPackets().map { it.id })
-        assertEquals(MessageStatus.QUEUED, repository.getPacketByPersistedId(saved.id)?.status)
-        assertEquals(emptyList(), radio.sentPackets)
+        advanceUntilIdle()
+
+        assertEquals(listOf(packet), radio.sentPackets)
+        assertEquals(listOf(saved.id), repository.rollbackEnroutePacketCalls)
+        assertEquals(MessageStatus.ENROUTE, repository.getPacketByPersistedId(saved.id)?.status)
     }
 
     @Test

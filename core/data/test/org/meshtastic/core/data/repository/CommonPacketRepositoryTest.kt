@@ -66,6 +66,7 @@ import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.QueuedClaim
+import org.meshtastic.core.repository.QueuedSettlementOutcome
 import org.meshtastic.core.testing.database.FakeDatabaseProvider
 import org.meshtastic.core.testing.paging.PagingDataTestPresenter
 import org.meshtastic.proto.Data
@@ -77,7 +78,6 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
@@ -320,11 +320,13 @@ abstract class CommonPacketRepositoryTest {
 
         repository.updateMessageStatus(ackedId, MessageStatus.DELIVERED)
 
-        assertFalse(
+        assertEquals(
+            QueuedSettlementOutcome.Rejected,
             repository.rollbackEnroutePacket(ackedClaim, refusedBeforeSend = true),
             "ACK advanced the row beyond ENROUTE",
         )
-        assertTrue(
+        assertEquals(
+            QueuedSettlementOutcome.Applied,
             repository.rollbackEnroutePacket(failedClaim, refusedBeforeSend = true),
             "the exact failed row is still ENROUTE",
         )
@@ -1530,7 +1532,9 @@ abstract class CommonPacketRepositoryTest {
 
     @Test
     fun `resendMessage returns null for a missing row`() = runTest(testDispatcher) {
-        assertNull(repository.resendMessage(uuid = 12345L, packetId = 2, source = dbProvider.currentDb.value.source))
+        assertNull(
+            repository.resendMessage(uuid = 12345L, packetId = 2, source = dbProvider.currentDb.value.source),
+        )
     }
 
     @Test

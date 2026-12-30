@@ -23,6 +23,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.QueuedClaim
+import org.meshtastic.core.repository.QueuedSettlementOutcome
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.sdk.ConnectionState
@@ -34,9 +35,9 @@ interface QueuedPacketClaims {
     /** Legacy lookup by mesh packet id, available only while exactly one row carries that id. */
     suspend fun claimQueuedPacketByPacketIdIfUnique(packetId: Int, expectedOwner: String? = null): QueuedClaim
 
-    suspend fun rollbackEnroutePacket(claim: QueuedClaim.Claimed, refusedBeforeSend: Boolean): Boolean
+    suspend fun rollbackEnroutePacket(claim: QueuedClaim.Claimed, refusedBeforeSend: Boolean): QueuedSettlementOutcome
 
-    suspend fun markQueuedPacketFailed(claim: QueuedClaim.Claimed): Boolean
+    suspend fun markQueuedPacketFailed(claim: QueuedClaim.Claimed): QueuedSettlementOutcome
 }
 
 /** Sends one persisted queued message once the radio is connected, as run by the send-message background job. */
@@ -66,9 +67,14 @@ class SendQueuedMessage(private val claims: QueuedPacketClaims, private val radi
         // A committed claim reaches send()'s own cancellation rollback; every other outcome has nothing to restore.
         if (claim !is QueuedClaim.Claimed) currentCoroutineContext().ensureActive()
         return when (claim) {
-            QueuedClaim.PendingRegistration -> WorkOutcome.Retry
+            QueuedClaim.PendingRegistration,
+            QueuedClaim.Deferred,
+            -> WorkOutcome.Retry
+
             QueuedClaim.AlreadyHandled -> WorkOutcome.Success
+
             QueuedClaim.Unavailable -> WorkOutcome.Failure
+
             is QueuedClaim.Claimed -> send(claim)
         }
     }
@@ -84,13 +90,24 @@ class SendQueuedMessage(private val claims: QueuedPacketClaims, private val radi
         } catch (e: RadioRequestRejectedException) {
             // A definite refusal is settled source-bounded through the claim, even if cancellation is also pending.
             if (e.permanent) {
-                withContext(NonCancellable) { claims.markQueuedPacketFailed(claim) }
+                val settled = withContext(NonCancellable) { claims.markQueuedPacketFailed(claim) }
                 currentCoroutineContext().ensureActive()
-                WorkOutcome.Failure
+                when (settled) {
+                    QueuedSettlementOutcome.Deferred -> WorkOutcome.Retry
+                    QueuedSettlementOutcome.Applied -> WorkOutcome.Failure
+                    QueuedSettlementOutcome.Rejected -> WorkOutcome.Success
+                }
             } else {
-                withContext(NonCancellable) { claims.rollbackEnroutePacket(claim, refusedBeforeSend = true) }
+                val settled =
+                    withContext(NonCancellable) { claims.rollbackEnroutePacket(claim, refusedBeforeSend = true) }
                 currentCoroutineContext().ensureActive()
-                WorkOutcome.Retry
+                when (settled) {
+                    QueuedSettlementOutcome.Applied,
+                    QueuedSettlementOutcome.Deferred,
+                    -> WorkOutcome.Retry
+
+                    QueuedSettlementOutcome.Rejected -> WorkOutcome.Success
+                }
             }
         } catch (e: CancellationException) {
             // Cancellation before the radio call starts is a confirmed non-admission and restores the claim

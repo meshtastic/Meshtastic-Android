@@ -33,6 +33,8 @@ import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.PersistedPacketId
+import org.meshtastic.core.repository.QueuedClaim
+import org.meshtastic.core.repository.QueuedSettlementOutcome
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.RadioSessionContext
@@ -59,6 +61,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -105,14 +109,14 @@ class PacketHandlerImplTest {
         assertEquals(MessageStatus.QUEUED, duplicate.status)
         assertEquals(0L, duplicate.time)
         assertEquals(listOf(101), fixture.sentTextIds())
-        assertEquals(0, fixture.applied(packet(102), MessageStatus.ENROUTE))
+        assertEquals(0, fixture.appliedData(102, MessageStatus.ENROUTE))
 
         fixture.queueStatus(101, result = 0)
         runCurrent()
 
         assertEquals(listOf(101, 102), fixture.sentTextIds())
-        assertTrue(fixture.applied(packet(102), MessageStatus.ENROUTE) > 0)
-        assertEquals(0, fixture.applied(packet(102), MessageStatus.ERROR))
+        assertTrue(fixture.appliedData(102, MessageStatus.ENROUTE) > 0)
+        assertEquals(0, fixture.appliedData(102, MessageStatus.ERROR))
         fixture.shutdown()
     }
 
@@ -347,6 +351,90 @@ class PacketHandlerImplTest {
         advanceTimeBy(PacketHandlerImpl.REARM_GRACE)
         runCurrent()
         assertTrue(fixture.timedOut(PERSISTED_ID, Routing.Error.TIMEOUT.value))
+        fixture.shutdown()
+    }
+
+    @Test
+    fun `a stale re-arm timeout never fails a replacement claim that reuses the packet ID`() = runTest {
+        val fixture = fixture()
+        val queued =
+            fixture.repository.saveQueuedPacket(
+                myNodeNum = LOCAL_NODE,
+                contactKey = "0" + NodeAddress.numToDefaultId(PEER),
+                packet =
+                DataPacket(
+                    to = NodeAddress.numToDefaultId(PEER),
+                    bytes = null,
+                    dataType = PortNum.TEXT_MESSAGE_APP.value,
+                    id = 742,
+                    status = MessageStatus.QUEUED,
+                    time = 0,
+                ),
+                receivedTime = 0L,
+            )
+        val first = assertIs<QueuedClaim.Claimed>(fixture.repository.claimQueuedPacket(queued.id, queued.ownerToken))
+        fixture.handler.rearmSendAckTimeouts()
+        runCurrent()
+        assertEquals(
+            QueuedSettlementOutcome.Applied,
+            fixture.repository.rollbackEnroutePacket(first, refusedBeforeSend = true),
+        )
+        val second = assertIs<QueuedClaim.Claimed>(fixture.repository.claimQueuedPacket(queued.id, queued.ownerToken))
+        assertNotEquals(first.attemptToken, second.attemptToken)
+
+        advanceTimeBy(PacketHandlerImpl.REARM_GRACE)
+        runCurrent()
+
+        assertEquals(MessageStatus.ENROUTE, fixture.repository.getPacketByPersistedId(queued.id)?.status)
+        assertFalse(fixture.timedOut(queued.id, Routing.Error.TIMEOUT.value))
+
+        fixture.handler.rearmSendAckTimeouts()
+        runCurrent()
+        advanceTimeBy(PacketHandlerImpl.REARM_GRACE)
+        runCurrent()
+
+        assertTrue(fixture.timedOut(queued.id, Routing.Error.TIMEOUT.value))
+        fixture.shutdown()
+    }
+
+    @Test
+    fun `a re-armed timeout armed before any claim cannot fail a newer claim with the same packet ID`() = runTest {
+        val fixture = fixture()
+        val id = fixture.persistedId(743)
+        fixture.repository.seedPacket(
+            id,
+            contactKey = "0" + NodeAddress.numToDefaultId(PEER),
+            packet =
+            DataPacket(
+                to = NodeAddress.numToDefaultId(PEER),
+                bytes = null,
+                dataType = PortNum.TEXT_MESSAGE_APP.value,
+                id = 743,
+                status = MessageStatus.QUEUED,
+                time = 0,
+            ),
+        )
+        fixture.repository.updateMessageStatus(id, MessageStatus.ENROUTE)
+        fixture.handler.rearmSendAckTimeouts()
+        runCurrent()
+
+        fixture.repository.updateMessageStatus(id, MessageStatus.QUEUED)
+        val queued = fixture.repository.getQueuedPackets().single { it.id == id }
+        assertIs<QueuedClaim.Claimed>(fixture.repository.claimQueuedPacket(id, queued.ownerToken))
+        assertEquals(MessageStatus.ENROUTE, fixture.repository.getPacketByPersistedId(id)?.status)
+
+        advanceTimeBy(PacketHandlerImpl.REARM_GRACE)
+        runCurrent()
+
+        assertEquals(MessageStatus.ENROUTE, fixture.repository.getPacketByPersistedId(id)?.status)
+        assertFalse(fixture.timedOut(id, Routing.Error.TIMEOUT.value))
+
+        fixture.handler.rearmSendAckTimeouts()
+        runCurrent()
+        advanceTimeBy(PacketHandlerImpl.REARM_GRACE)
+        runCurrent()
+
+        assertTrue(fixture.timedOut(id, Routing.Error.TIMEOUT.value))
         fixture.shutdown()
     }
 
@@ -718,6 +806,11 @@ class PacketHandlerImplTest {
         fun applied(packet: MeshPacket, status: MessageStatus) =
             repository.applyOutgoingQueueStatusCalls.count { it == packet to status }
 
+        fun appliedData(id: Int, status: MessageStatus) =
+            repository.applyOutgoingQueueStatusCalls.count { (packet, packetStatus) ->
+                packet.id == id && packetStatus == status
+            }
+
         /** Whether a timeout actually failed row [id], not just whether one was attempted. */
         suspend fun timedOut(id: PersistedPacketId, routingError: Int) =
             repository.getPacketByPersistedId(id)?.status == MessageStatus.ERROR &&
@@ -732,15 +825,14 @@ class PacketHandlerImplTest {
         it.putNode(Node(num = PEER, user = User.Builder().also { u -> u.public_key = PEER_KEY }.build()))
     }
 
-    private fun dataPacket(id: Int, destination: Int = PEER): DataPacket =
-        DataPacket(
-            to = NodeAddress.numToDefaultId(destination),
-            bytes = null,
-            dataType = PortNum.TEXT_MESSAGE_APP.value,
-            id = id,
-            status = MessageStatus.QUEUED,
-            time = 0,
-        )
+    private fun dataPacket(id: Int, destination: Int = PEER): DataPacket = DataPacket(
+        to = NodeAddress.numToDefaultId(destination),
+        bytes = null,
+        dataType = PortNum.TEXT_MESSAGE_APP.value,
+        id = id,
+        status = MessageStatus.QUEUED,
+        time = 0,
+    )
 
     private fun packet(id: Int, destination: Int = PEER): MeshPacket = MeshPacket.Builder()
         .also {

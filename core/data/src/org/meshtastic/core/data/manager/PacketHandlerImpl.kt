@@ -146,6 +146,7 @@ class PacketHandlerImpl(
         throw RadioRequestRejectedException(reason, permanent = true)
     }
 
+    @Suppress("ThrowsCount") // Each branch names its distinct admission failure with one throw.
     override suspend fun sendData(p: DataPacket, admittedSource: DatabaseSource?) {
         if (p.id == 0) p.id = generatePacketId()
         if (p.dataType == 0) rejectPermanentData(p, "Port numbers must be non-zero!")
@@ -268,12 +269,18 @@ class PacketHandlerImpl(
         }
         return when {
             admission.isFailure -> SendAdmission.Ambiguous(cause = admission.exceptionOrNull())
+
             admission.getOrThrow() -> SendAdmission.Admitted
+
             else -> {
                 val reason = (handle.message.state.value as? SendState.Failed)?.reason
                 when (reason) {
-                    SendFailure.Disconnected, SendFailure.QueueFull -> SendAdmission.Refused
+                    SendFailure.Disconnected,
+                    SendFailure.QueueFull,
+                    -> SendAdmission.Refused
+
                     SendFailure.IdCollision -> SendAdmission.Ambiguous(detail = "IdCollision")
+
                     else -> SendAdmission.Ambiguous(detail = reason?.toString())
                 }
             }
@@ -328,6 +335,7 @@ class PacketHandlerImpl(
             return
         }
         val target = projectStatus(session, database, packet, MessageStatus.ENROUTE)
+        val attemptToken = target?.let { attemptTokenFor(it) }
         target?.let { recordAttempt(it) }
 
         val receipt = handle.awaitQueueReceipt()
@@ -349,7 +357,7 @@ class PacketHandlerImpl(
             QueueReceipt.Unconfirmed,
             -> Unit
         }
-        settleAfterSend(session, database, packet, handle, receipt, target)
+        settleAfterSend(session, database, packet, handle, receipt, target, attemptToken)
     }
 
     // The SDK ends the ACK wait at SEND_ACK_TIMEOUT; routing NAKs and ACKs settle the row elsewhere.
@@ -360,16 +368,21 @@ class PacketHandlerImpl(
         handle: PacedMessageHandle,
         receipt: QueueReceipt,
         target: PersistedStatusTarget?,
+        attemptToken: Long?,
     ) {
         when (val reason = (handle.message.await() as? SendOutcome.Failure)?.reason) {
             SendFailure.AckTimeout ->
-                target?.let { scheduleSendAckTimeout(session, database, it, packet.id, Duration.ZERO) }
+                target?.let {
+                    scheduleSendAckTimeout(session, database, it, packet.id, Duration.ZERO, attemptToken)
+                }
 
             SendFailure.Disconnected ->
                 if (receipt == QueueReceipt.Unconfirmed) {
                     projectStatus(session, database, packet, MessageStatus.ERROR, LocalSendError.CONNECTION_LOST)
                 } else {
-                    target?.let { scheduleSendAckTimeout(session, database, it, packet.id) }
+                    target?.let {
+                        scheduleSendAckTimeout(session, database, it, packet.id, attemptToken = attemptToken)
+                    }
                 }
 
             is SendFailure.QueueRejected ->
@@ -425,6 +438,7 @@ class PacketHandlerImpl(
                     target,
                     persisted.packet.id,
                     rearmDelay(target, persisted.packet.time),
+                    persisted.attemptToken,
                 )
             }
             packetRepository.value.getEnrouteReactions().forEach { persisted ->
@@ -438,6 +452,11 @@ class PacketHandlerImpl(
                 )
             }
         }
+    }
+
+    private suspend fun attemptTokenFor(target: PersistedStatusTarget): Long? = when (target) {
+        is PersistedStatusTarget.DataPacket -> packetRepository.value.getActiveAttemptToken(target.id)
+        is PersistedStatusTarget.Reaction -> null
     }
 
     private suspend fun recordAttempt(target: PersistedStatusTarget) {
@@ -469,6 +488,7 @@ class PacketHandlerImpl(
         target: PersistedStatusTarget,
         packetId: Int,
         delayFor: Duration = SEND_ACK_TIMEOUT,
+        attemptToken: Long? = null,
     ) {
         timeoutMutex.withLock {
             sendAckTimeoutJobs.remove(target)?.cancel()
@@ -483,6 +503,7 @@ class PacketHandlerImpl(
                                 target.id,
                                 packetId,
                                 Routing.Error.TIMEOUT.value,
+                                attemptToken,
                             )
 
                         is PersistedStatusTarget.Reaction ->

@@ -76,6 +76,7 @@ import org.meshtastic.core.repository.PersistedQueuedPacket
 import org.meshtastic.core.repository.PersistedReaction
 import org.meshtastic.core.repository.PersistedReactionId
 import org.meshtastic.core.repository.QueuedClaim
+import org.meshtastic.core.repository.QueuedSettlementOutcome
 import org.meshtastic.core.repository.UnreadAnchor
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum
@@ -205,6 +206,9 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
     override suspend fun getEnroutePackets(): List<PersistedPacket> =
         dbManager.withDb { db -> queuedSettlement.enroutePackets(db) } ?: emptyList()
 
+    override suspend fun getActiveAttemptToken(id: PersistedPacketId): Long? =
+        queuedOwnership.activeClaimToken(id, dbManager.currentDb.value.queuedOwner)
+
     override suspend fun getEnrouteReactions(): List<PersistedReaction> = dbManager.withReadDb { db ->
         db.packetDao().getReactionsByStatus(MessageStatus.ENROUTE).map { entity ->
             PersistedReaction(
@@ -215,10 +219,16 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
     }
 
     // A null from withDb means no database was available, so nothing was timed out.
-    override suspend fun timeOutEnroutePacket(id: PersistedPacketId, packetId: Int, routingError: Int): Boolean =
-        withContext(dispatchers.io + NonCancellable) {
-            dbManager.withDb { queuedSettlement.timeOutEnroutePacket(it, id, packetId, routingError) } ?: false
-        }
+    override suspend fun timeOutEnroutePacket(
+        id: PersistedPacketId,
+        packetId: Int,
+        routingError: Int,
+        expectedAttemptToken: Long?,
+    ): Boolean = withContext(dispatchers.io + NonCancellable) {
+        dbManager.withDb {
+            queuedSettlement.timeOutEnroutePacket(it, id, packetId, routingError, expectedAttemptToken)
+        } ?: false
+    }
 
     // A null from withDb means no database was available, so nothing was timed out.
     override suspend fun timeOutEnrouteReaction(id: PersistedReactionId, packetId: Int, routingError: Int): Boolean =
@@ -783,13 +793,18 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
             } ?: QueuedClaim.Unavailable
         }
 
-    override suspend fun rollbackEnroutePacket(claim: QueuedClaim.Claimed, refusedBeforeSend: Boolean): Boolean =
-        withContext(dispatchers.io + NonCancellable) {
-            queuedSettlement.rollbackEnroutePacket(claim, refusedBeforeSend)
-        }
+    override suspend fun rollbackEnroutePacket(
+        claim: QueuedClaim.Claimed,
+        refusedBeforeSend: Boolean,
+    ): QueuedSettlementOutcome = withContext(dispatchers.io + NonCancellable) {
+        queuedSettlement.rollbackEnroutePacket(claim, refusedBeforeSend)
+    }
 
-    override suspend fun markQueuedPacketFailed(claim: QueuedClaim.Claimed): Boolean =
+    override suspend fun markQueuedPacketFailed(claim: QueuedClaim.Claimed): QueuedSettlementOutcome =
         withContext(dispatchers.io + NonCancellable) { queuedSettlement.markQueuedPacketFailed(claim) }
+
+    override suspend fun awaitQueuedSendRecovery(id: PersistedPacketId, ownerToken: String): Boolean =
+        queuedSettlement.awaitQueuedSendRecovery(id, ownerToken)
 
     override suspend fun updateOutgoingMessageStatus(packet: MeshPacket, status: MessageStatus): PersistedPacketId? =
         withContext(dispatchers.io) {
@@ -1011,13 +1026,10 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
         }
     }
 
-    override suspend fun resendMessage(
-        uuid: Long,
-        packetId: Int,
-        source: DatabaseSource?,
-    ): PersistedQueuedPacket? = withContext(dispatchers.io + NonCancellable) {
-        queuedSettlement.resendMessage(uuid, packetId, source)
-    }
+    override suspend fun resendMessage(uuid: Long, packetId: Int, source: DatabaseSource?): PersistedQueuedPacket? =
+        withContext(dispatchers.io + NonCancellable) {
+            queuedSettlement.resendMessage(uuid, packetId, source)
+        }
 
     override suspend fun deleteContacts(contactList: List<String>) {
         withContext(dispatchers.io) {

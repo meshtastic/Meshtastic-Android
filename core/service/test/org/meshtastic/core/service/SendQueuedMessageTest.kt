@@ -31,6 +31,7 @@ import org.meshtastic.core.repository.DatabaseOwner
 import org.meshtastic.core.repository.PersistedPacket
 import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.QueuedClaim
+import org.meshtastic.core.repository.QueuedSettlementOutcome
 import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.testing.radio.FakeRadioController
 import org.meshtastic.sdk.ConnectionState
@@ -48,6 +49,7 @@ class SendQueuedMessageTest {
         val legacyQueued = mutableMapOf<Int, PersistedPacket>()
         val statuses = mutableMapOf<PersistedPacketId, MessageStatus>()
         val pending = mutableSetOf<PersistedPacketId>()
+        val deferred = mutableSetOf<PersistedPacketId>()
         val foreign = mutableSetOf<PersistedPacketId>()
         val pendingLegacy = mutableSetOf<Int>()
         val claimed = mutableListOf<PersistedPacketId>()
@@ -56,6 +58,7 @@ class SendQueuedMessageTest {
         val failed = mutableListOf<QueuedClaim.Claimed>()
         val rolledBack = mutableListOf<QueuedClaim.Claimed>()
         val rollbackRefusals = mutableListOf<Boolean>()
+        var failureOutcome: QueuedSettlementOutcome? = null
 
         var claimCommitted: CompletableDeferred<Unit>? = null
         var holdClaimReturn: CompletableDeferred<Unit>? = null
@@ -93,6 +96,7 @@ class SendQueuedMessageTest {
 
         private fun resolveClaim(id: PersistedPacketId): QueuedClaim {
             if (id in pending) return QueuedClaim.PendingRegistration
+            if (id in deferred) return QueuedClaim.Deferred
             if (id in foreign) return QueuedClaim.Unavailable
             val row = queued[id] ?: return QueuedClaim.Unavailable
             return claimRow(row)
@@ -105,21 +109,34 @@ class SendQueuedMessageTest {
             return QueuedClaim.Claimed(row, owner)
         }
 
-        override suspend fun rollbackEnroutePacket(claim: QueuedClaim.Claimed, refusedBeforeSend: Boolean): Boolean {
+        override suspend fun rollbackEnroutePacket(
+            claim: QueuedClaim.Claimed,
+            refusedBeforeSend: Boolean,
+        ): QueuedSettlementOutcome {
             currentCoroutineContext().ensureActive()
             rolledBack += claim
             rollbackRefusals += refusedBeforeSend
-            if (!refusedBeforeSend || statuses[claim.id] != MessageStatus.ENROUTE) return false
+            failureOutcome?.let {
+                failureOutcome = null
+                return it
+            }
+            if (!refusedBeforeSend || statuses[claim.id] != MessageStatus.ENROUTE) {
+                return QueuedSettlementOutcome.Rejected
+            }
             statuses[claim.id] = MessageStatus.QUEUED
-            return true
+            return QueuedSettlementOutcome.Applied
         }
 
-        override suspend fun markQueuedPacketFailed(claim: QueuedClaim.Claimed): Boolean {
+        override suspend fun markQueuedPacketFailed(claim: QueuedClaim.Claimed): QueuedSettlementOutcome {
             currentCoroutineContext().ensureActive()
             failed += claim
-            if (statuses[claim.id] != MessageStatus.ENROUTE) return false
+            failureOutcome?.let {
+                failureOutcome = null
+                return it
+            }
+            if (statuses[claim.id] != MessageStatus.ENROUTE) return QueuedSettlementOutcome.Rejected
             statuses[claim.id] = MessageStatus.ERROR
-            return true
+            return QueuedSettlementOutcome.Applied
         }
     }
 
@@ -211,6 +228,57 @@ class SendQueuedMessageTest {
         assertEquals(listOf(meshPacketId), claims.legacyClaimed)
         assertEquals(MessageStatus.QUEUED, claims.status(packetId))
         assertEquals(emptyList(), claims.rolledBack)
+    }
+
+    @Test
+    fun `a deferred claim retries without sending or consuming the row`() = runTest {
+        val packetId = PersistedPacketId(myNodeNum = 123, uuid = 12345L)
+        claims.enqueue(PersistedPacket(packetId, queued("Hello")))
+        claims.deferred += packetId
+
+        val outcome = sender.run(packetId.uuid, packetId.myNodeNum, 0)
+
+        assertEquals(WorkOutcome.Retry, outcome)
+        assertEquals(emptyList(), radioController.sentPackets)
+        assertEquals(listOf(packetId), claims.claimed)
+        assertEquals(emptyList(), claims.rolledBack)
+        assertEquals(MessageStatus.QUEUED, claims.status(packetId))
+    }
+
+    @Test
+    fun `a deferred definite refusal settlement retries and keeps the claim enroute`() = runTest {
+        val packetId = PersistedPacketId(myNodeNum = 123, uuid = 12345L)
+        val row = PersistedPacket(packetId, queued("Hello"))
+        claims.enqueue(row)
+        radioController.rejectOnSend = true
+        claims.failureOutcome = QueuedSettlementOutcome.Deferred
+
+        val outcome = sender.run(packetId.uuid, packetId.myNodeNum, 0)
+
+        assertEquals(WorkOutcome.Retry, outcome)
+        assertEquals(emptyList(), radioController.sentPackets)
+        assertEquals(listOf(QueuedClaim.Claimed(row, claims.owner)), claims.rolledBack)
+        assertEquals(listOf(true), claims.rollbackRefusals)
+        assertEquals(MessageStatus.ENROUTE, claims.status(packetId))
+    }
+
+    @Test
+    fun `a deferred permanent refusal settlement retries and keeps the claim enroute`() = runTest {
+        val packetId = PersistedPacketId(myNodeNum = 123, uuid = 12345L)
+        val row = PersistedPacket(packetId, queued("too long"))
+        claims.enqueue(row)
+        radioController.onSendMessage = {
+            throw org.meshtastic.core.repository.RadioRequestRejectedException("Message too long", permanent = true)
+        }
+        claims.failureOutcome = QueuedSettlementOutcome.Deferred
+
+        val outcome = sender.run(packetId.uuid, packetId.myNodeNum, 0)
+
+        assertEquals(WorkOutcome.Retry, outcome)
+        assertEquals(emptyList(), radioController.sentPackets)
+        assertEquals(listOf(QueuedClaim.Claimed(row, claims.owner)), claims.failed)
+        assertEquals(emptyList(), claims.rolledBack)
+        assertEquals(MessageStatus.ENROUTE, claims.status(packetId))
     }
 
     @Test

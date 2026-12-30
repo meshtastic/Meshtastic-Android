@@ -25,6 +25,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.meshtastic.core.database.DatabaseProvider
 import org.meshtastic.core.database.MeshtasticDatabase
+import org.meshtastic.core.database.dao.ClaimedQueuedPacket
 import org.meshtastic.core.database.dao.PacketDao
 import org.meshtastic.core.model.ContactKey
 import org.meshtastic.core.model.DatabaseSource
@@ -34,6 +35,7 @@ import org.meshtastic.core.repository.PersistedPacket
 import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.PersistedQueuedPacket
 import org.meshtastic.core.repository.QueuedClaim
+import org.meshtastic.core.repository.QueuedSettlementOutcome
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.core.database.entity.Packet as RoomPacket
 
@@ -116,64 +118,64 @@ internal class QueuedSendSettlement(
         }
     }
 
-    private fun deferRollback(claim: QueuedClaim.Claimed) {
+    private fun deferRollback(claim: QueuedClaim.Claimed): QueuedSettlementOutcome = if (
         ownership.recordPendingRecovery(
-            QueuedRecoveryKey(claim.id, claim.owner, claim.packet.id),
+            QueuedRecoveryKey(claim.id, claim.owner, claim.packet.id, claim.attemptToken),
             QueuedRecoveryOutcome.Requeue,
         )
+    ) {
+        QueuedSettlementOutcome.Deferred
+    } else {
+        QueuedSettlementOutcome.Rejected
     }
 
-    private fun deferFailure(claim: QueuedClaim.Claimed) {
+    private fun deferFailure(claim: QueuedClaim.Claimed): QueuedSettlementOutcome = if (
         ownership.recordPendingRecovery(
-            QueuedRecoveryKey(claim.id, claim.owner, claim.packet.id),
+            QueuedRecoveryKey(claim.id, claim.owner, claim.packet.id, claim.attemptToken),
             QueuedRecoveryOutcome.Fail,
         )
+    ) {
+        QueuedSettlementOutcome.Deferred
+    } else {
+        QueuedSettlementOutcome.Rejected
     }
 
     /**
      * Runs one settled write against the admitted database pool. Admission, callback, and started-call timeout failures
-     * retain the typed recovery obligation and return [fallback]; cancellation records the obligation and still
-     * propagates.
+     * retain the typed recovery obligation; cancellation records it and still propagates.
      */
     @Suppress("TooGenericExceptionCaught", "SwallowedException")
-    private suspend fun <T> runSettlement(
-        onFailure: () -> Unit,
-        fallback: () -> T,
-        block: suspend (MeshtasticDatabase) -> T,
-    ): T = try {
+    private suspend fun runSettlement(
+        onFailure: () -> QueuedSettlementOutcome,
+        block: suspend (MeshtasticDatabase) -> QueuedSettlementOutcome,
+    ): QueuedSettlementOutcome = try {
         dbManager.withDb { database ->
-            withDatabaseLock(database) { runLockedSettlement(database, onFailure, fallback, block) }
-        }
-            ?: run {
-                onFailure()
-                fallback()
-            }
+            withDatabaseLock(database) { runLockedSettlement(database, onFailure, block) }
+        } ?: onFailure()
     } catch (cancellation: CancellationException) {
         onFailure()
         throw cancellation
     } catch (failure: Exception) {
-        onFailure()
+        val outcome = onFailure()
         failure.cancellationCauseOrNull()?.let { throw it }
-        fallback()
+        outcome
     }
 
     private fun Throwable.cancellationCauseOrNull(): CancellationException? =
         generateSequence(this) { it.cause }.filterIsInstance<CancellationException>().firstOrNull()
 
     @Suppress("TooGenericExceptionCaught", "SwallowedException")
-    private suspend fun <T> runLockedSettlement(
+    private suspend fun runLockedSettlement(
         database: MeshtasticDatabase,
-        onFailure: () -> Unit,
-        fallback: () -> T,
-        block: suspend (MeshtasticDatabase) -> T,
-    ): T = try {
+        onFailure: () -> QueuedSettlementOutcome,
+        block: suspend (MeshtasticDatabase) -> QueuedSettlementOutcome,
+    ): QueuedSettlementOutcome = try {
         block(database)
     } catch (cancellation: CancellationException) {
         onFailure()
         throw cancellation
     } catch (_: Exception) {
         onFailure()
-        fallback()
     }
 
     /** A requeued resend row together with the sibling rows needed to retire its previous attempt binding. */
@@ -198,11 +200,19 @@ internal class QueuedSendSettlement(
     /** Enumerates ENROUTE rows of [database] after settling its pending recoveries. */
     suspend fun enroutePackets(database: MeshtasticDatabase): List<PersistedPacket> = withDatabaseLock(database) {
         ownership.applyPendingRecoveries(database, database.queuedOwner)
+        val owner = database.queuedOwner
         database
             .packetDao()
             .getAllPersistedPackets()
             .filter { it.data.status == MessageStatus.ENROUTE }
-            .map { PersistedPacket(id = PersistedPacketId(it.myNodeNum, it.uuid), packet = it.data) }
+            .map { row ->
+                val id = PersistedPacketId(row.myNodeNum, row.uuid)
+                PersistedPacket(
+                    id = id,
+                    packet = row.data,
+                    attemptToken = ownership.activeClaimToken(id, owner) ?: 0L,
+                )
+            }
     }
 
     /** Times a claimed send out unless a pending recovery obligation already owns the row's settlement. */
@@ -211,10 +221,16 @@ internal class QueuedSendSettlement(
         id: PersistedPacketId,
         packetId: Int,
         routingError: Int,
+        expectedAttemptToken: Long?,
     ): Boolean = withDatabaseLock(database) {
         val owner = database.queuedOwner
-        ownership.applyPendingRecoveries(database, owner)
-        if (ownership.snapshot().hasPendingRecovery(id, owner)) {
+        if (ownership.hasPendingRecovery(id, owner)) {
+            return@withDatabaseLock false
+        }
+        val expectedToken = expectedAttemptToken?.takeIf { it != 0L }
+        if (expectedToken == null) {
+            if (ownership.hasActiveClaim(id)) return@withDatabaseLock false
+        } else if (!ownership.isCurrentAttempt(id, owner, packetId, expectedToken)) {
             return@withDatabaseLock false
         }
         when (
@@ -228,6 +244,9 @@ internal class QueuedSendSettlement(
 
             is FencedResult.Applied -> {
                 val (timedOut, retirement) = result.value
+                if (timedOut && expectedToken != null) {
+                    ownership.settleClaim(id, owner, packetId, expectedToken)
+                }
                 retirement?.let { siblings -> retireBindingsIfCurrent(database, id, packetId, owner, siblings) }
                 timedOut
             }
@@ -240,13 +259,24 @@ internal class QueuedSendSettlement(
         expectedOwner: String?,
     ): QueuedClaim = withDatabaseLock(database) {
         val owner = database.queuedOwner
-        val superseded =
-            (expectedOwner != null && owner.opaqueToken() != expectedOwner) ||
-                run {
-                    ownership.applyPendingRecoveries(database, owner)
-                    dbManager.currentDb.value !== database
-                }
-        if (superseded) return@withDatabaseLock QueuedClaim.Unavailable
+        if (expectedOwner != null && owner.opaqueToken() != expectedOwner) {
+            return@withDatabaseLock if (ownership.hasPendingRecoveryForOwnerToken(id, null, expectedOwner)) {
+                QueuedClaim.Deferred
+            } else {
+                QueuedClaim.Unavailable
+            }
+        }
+        if (dbManager.currentDb.value !== database) {
+            return@withDatabaseLock if (ownership.hasPendingRecovery(id, owner)) {
+                QueuedClaim.Deferred
+            } else {
+                QueuedClaim.Unavailable
+            }
+        }
+        val pending = ownership.pendingRecovery(id, owner)
+        if (pending != null) {
+            return@withDatabaseLock claimPendingRecovery(database, owner, id, pending)
+        }
         val row =
             database.packetDao().getPacketByPersistedId(id.myNodeNum, id.uuid)?.takeUnless {
                 ContactKey(it.contact_key).isRetired
@@ -265,17 +295,31 @@ internal class QueuedSendSettlement(
         expectedOwner: String?,
     ): QueuedClaim = withDatabaseLock(database) {
         val owner = database.queuedOwner
-        val superseded =
-            (expectedOwner != null && owner.opaqueToken() != expectedOwner) ||
-                run {
-                    ownership.applyPendingRecoveries(database, owner)
-                    dbManager.currentDb.value !== database
-                }
-        if (superseded) return@withDatabaseLock QueuedClaim.Unavailable
+        if (expectedOwner != null && owner.opaqueToken() != expectedOwner) {
+            return@withDatabaseLock if (ownership.hasPendingRecoveryForOwnerToken(null, packetId, expectedOwner)) {
+                QueuedClaim.Deferred
+            } else {
+                QueuedClaim.Unavailable
+            }
+        }
+        if (dbManager.currentDb.value !== database) {
+            return@withDatabaseLock if (
+                ownership.hasPendingRecoveryForOwnerToken(null, packetId, owner.opaqueToken())
+            ) {
+                QueuedClaim.Deferred
+            } else {
+                QueuedClaim.Unavailable
+            }
+        }
         val row =
             database.packetDao().findPacketsWithId(packetId).singleOrNull()?.takeUnless {
                 ContactKey(it.contact_key).isRetired
             }
+        val rowId = row?.let { PersistedPacketId(it.myNodeNum, it.uuid) }
+        val pending = rowId?.let { ownership.pendingRecovery(it, owner) }
+        if (row != null && rowId != null && pending != null) {
+            return@withDatabaseLock claimPendingRecovery(database, owner, rowId, pending, legacyPacketId = packetId)
+        }
         ownership.settledClaim(database, owner, row, ownership.snapshot().meshOwner(packetId)) {
             when (val result = database.fencedWrite { dao -> dao.claimQueuedPacketByPacketIdIfUnique(packetId) }) {
                 FencedResult.Superseded -> null
@@ -284,95 +328,234 @@ internal class QueuedSendSettlement(
         }
     }
 
-    suspend fun rollbackEnroutePacket(claim: QueuedClaim.Claimed, refusedBeforeSend: Boolean): Boolean {
-        if (!refusedBeforeSend) return false
-        return runSettlement(
-            onFailure = { deferRollback(claim) },
-            fallback = { false },
-        ) { database ->
+    private sealed interface PendingClaimWrite {
+        data class Claimed(val claimed: ClaimedQueuedPacket) : PendingClaimWrite
+
+        data object Handled : PendingClaimWrite
+
+        data object Missing : PendingClaimWrite
+    }
+
+    private suspend fun claimPendingRecovery(
+        database: MeshtasticDatabase,
+        owner: DatabaseOwner,
+        id: PersistedPacketId,
+        pending: QueuedRecoveryInfo,
+        legacyPacketId: Int? = null,
+    ): QueuedClaim {
+        val key = pending.key
+        if (!ownership.isCurrentAttempt(id, key.owner, key.attemptPacketId, key.attemptToken)) {
+            ownership.clearAttemptClaimState(id, key.owner, key.attemptPacketId, key.attemptToken)
+            return QueuedClaim.Unavailable
+        }
+        return when (pending.outcome) {
+            QueuedRecoveryOutcome.Requeue -> claimPendingRequeue(database, owner, id, key, legacyPacketId)
+            QueuedRecoveryOutcome.Fail -> claimPendingFail(database, owner, id, key)
+        }
+    }
+
+    @Suppress("ReturnCount") // Transaction lambda rejects invalid queued transitions via early returns.
+    private suspend fun claimPendingRequeue(
+        database: MeshtasticDatabase,
+        owner: DatabaseOwner,
+        id: PersistedPacketId,
+        key: QueuedRecoveryKey,
+        legacyPacketId: Int?,
+    ): QueuedClaim =
+        when (
+            val result = database.fencedWrite { dao ->
+                val row =
+                    dao.getPacketByPersistedId(id.myNodeNum, id.uuid)?.takeUnless {
+                        ContactKey(it.contact_key).isRetired
+                    } ?: return@fencedWrite PendingClaimWrite.Missing
+                if (row.data.status == MessageStatus.ENROUTE && row.packetId == key.attemptPacketId) {
+                    if (!dao.rollbackEnroutePacket(id.myNodeNum, id.uuid, key.attemptPacketId)) {
+                        return@fencedWrite PendingClaimWrite.Handled
+                    }
+                }
+                val current =
+                    dao.getPacketByPersistedId(id.myNodeNum, id.uuid) ?: return@fencedWrite PendingClaimWrite.Missing
+                if (current.data.status != MessageStatus.QUEUED || current.packetId != key.attemptPacketId) {
+                    return@fencedWrite PendingClaimWrite.Handled
+                }
+                val claimed =
+                    if (legacyPacketId != null) {
+                        dao.claimQueuedPacketByPacketIdIfUnique(legacyPacketId)?.takeIf {
+                            it.packet.myNodeNum == id.myNodeNum && it.packet.uuid == id.uuid
+                        } ?: return@fencedWrite PendingClaimWrite.Missing
+                    } else {
+                        dao.claimQueuedPacket(id.myNodeNum, id.uuid) ?: return@fencedWrite PendingClaimWrite.Missing
+                    }
+                if (claimed.packet.data.status == MessageStatus.QUEUED) {
+                    PendingClaimWrite.Claimed(claimed)
+                } else {
+                    PendingClaimWrite.Handled
+                }
+            }
+        ) {
+            FencedResult.Superseded -> QueuedClaim.Deferred
+
+            is FencedResult.Applied ->
+                when (val write = result.value) {
+                    is PendingClaimWrite.Claimed -> {
+                        val packet = write.claimed.packet
+                        val siblings =
+                            write.claimed.queuedSiblings.map { sibling ->
+                                PersistedPacketId(sibling.myNodeNum, sibling.uuid)
+                            }
+                        val attemptToken = ownership.acceptClaim(id, owner, packet.data.id, siblings)
+                        QueuedClaim.Claimed(
+                            persisted = PersistedPacket(id, packet.data, database.source, attemptToken = attemptToken),
+                            owner = owner,
+                        )
+                    }
+
+                    PendingClaimWrite.Handled -> {
+                        ownership.clearAttemptClaimState(id, owner, key.attemptPacketId, key.attemptToken)
+                        QueuedClaim.AlreadyHandled
+                    }
+
+                    PendingClaimWrite.Missing -> {
+                        ownership.clearAttemptClaimState(id, owner, key.attemptPacketId, key.attemptToken)
+                        QueuedClaim.Unavailable
+                    }
+                }
+        }
+
+    @Suppress("ReturnCount") // Transaction lambda rejects invalid queued transitions via early returns.
+    private suspend fun claimPendingFail(
+        database: MeshtasticDatabase,
+        owner: DatabaseOwner,
+        id: PersistedPacketId,
+        key: QueuedRecoveryKey,
+    ): QueuedClaim =
+        when (
+            val result = database.fencedWrite { dao ->
+                val row =
+                    dao.getPacketByPersistedId(id.myNodeNum, id.uuid)?.takeUnless {
+                        ContactKey(it.contact_key).isRetired
+                    } ?: return@fencedWrite null
+                if (row.data.status == MessageStatus.ENROUTE && row.packetId == key.attemptPacketId) {
+                    dao.failEnroutePacket(id.myNodeNum, id.uuid, key.attemptPacketId)
+                }
+                dao.getPacketByPersistedId(id.myNodeNum, id.uuid)
+            }
+        ) {
+            FencedResult.Superseded -> QueuedClaim.Deferred
+
+            is FencedResult.Applied -> {
+                ownership.clearAttemptClaimState(id, owner, key.attemptPacketId, key.attemptToken)
+                if (result.value == null) QueuedClaim.Unavailable else QueuedClaim.AlreadyHandled
+            }
+        }
+
+    suspend fun awaitQueuedSendRecovery(id: PersistedPacketId, ownerToken: String): Boolean =
+        ownership.awaitRecoveryOwner(id, ownerToken)
+
+    suspend fun rollbackEnroutePacket(
+        claim: QueuedClaim.Claimed,
+        refusedBeforeSend: Boolean,
+    ): QueuedSettlementOutcome {
+        if (
+            !refusedBeforeSend ||
+            !ownership.isCurrentAttempt(claim.id, claim.owner, claim.packet.id, claim.attemptToken)
+        ) {
+            return QueuedSettlementOutcome.Rejected
+        }
+        return runSettlement(onFailure = { deferRollback(claim) }) { database ->
             settleRollback(database, claim)
         }
     }
 
-    private suspend fun settleRollback(database: MeshtasticDatabase, claim: QueuedClaim.Claimed): Boolean {
+    private suspend fun settleRollback(
+        database: MeshtasticDatabase,
+        claim: QueuedClaim.Claimed,
+    ): QueuedSettlementOutcome {
         val id = claim.id
         val owner = database.queuedOwner
         val attemptPacketId = claim.packet.id
-        ownership.applyPendingRecoveries(database, owner)
+        if (!ownership.isCurrentAttempt(id, claim.owner, attemptPacketId, claim.attemptToken)) {
+            return QueuedSettlementOutcome.Rejected
+        }
         val direct = (claim.source != null && database.source == claim.source) || owner == claim.owner
-        if (!direct) {
+        return if (!direct) {
             // A definite pre-send refusal from a database that is not current: keep its row identity, attempt,
             // and stable storage owner, never writing to the current database. The obligation is applied when
             // that storage is next current or reopened.
             deferRollback(claim)
-            return false
-        }
-        return when (
-            val result = database.fencedWrite { dao ->
-                val restored = dao.rollbackEnroutePacket(id.myNodeNum, id.uuid, attemptPacketId)
-                val retirement =
-                    if (restored) {
-                        null
-                    } else {
-                        ownership.retirementSiblingsIfRetire(dao, id, attemptPacketId)
-                    }
-                restored to retirement
-            }
-        ) {
-            FencedResult.Superseded -> {
-                deferRollback(claim)
-                false
-            }
+        } else {
+            when (
+                val result = database.fencedWrite { dao ->
+                    val restored = dao.rollbackEnroutePacket(id.myNodeNum, id.uuid, attemptPacketId)
+                    val retirement =
+                        if (restored) {
+                            null
+                        } else {
+                            ownership.retirementSiblingsIfRetire(dao, id, attemptPacketId)
+                        }
+                    restored to retirement
+                }
+            ) {
+                FencedResult.Superseded -> deferRollback(claim)
 
-            is FencedResult.Applied -> {
-                val (restored, retirement) = result.value
-                if (restored) {
-                    ownership.recordQueuedSendOwner(database, mapOf(id to attemptPacketId))
-                } else {
-                    retirement?.let { siblings ->
-                        retireBindingsIfCurrent(database, id, attemptPacketId, owner, siblings)
+                is FencedResult.Applied -> {
+                    val (restored, retirement) = result.value
+                    if (restored) {
+                        ownership.settleClaim(id, owner, attemptPacketId, claim.attemptToken)
+                        ownership.recordQueuedSendOwner(database, mapOf(id to attemptPacketId))
+                        QueuedSettlementOutcome.Applied
+                    } else {
+                        retirement?.let { siblings ->
+                            retireBindingsIfCurrent(database, id, attemptPacketId, owner, siblings)
+                        }
+                        ownership.settleClaim(id, owner, attemptPacketId, claim.attemptToken)
+                        QueuedSettlementOutcome.Rejected
                     }
                 }
-                restored
             }
         }
     }
 
-    suspend fun markQueuedPacketFailed(claim: QueuedClaim.Claimed): Boolean = runSettlement(
-        onFailure = { deferFailure(claim) },
-        fallback = { false },
-    ) { database ->
-        settleFailure(database, claim)
+    suspend fun markQueuedPacketFailed(claim: QueuedClaim.Claimed): QueuedSettlementOutcome {
+        if (!ownership.isCurrentAttempt(claim.id, claim.owner, claim.packet.id, claim.attemptToken)) {
+            return QueuedSettlementOutcome.Rejected
+        }
+        return runSettlement(onFailure = { deferFailure(claim) }) { database ->
+            settleFailure(database, claim)
+        }
     }
 
-    private suspend fun settleFailure(database: MeshtasticDatabase, claim: QueuedClaim.Claimed): Boolean {
+    private suspend fun settleFailure(
+        database: MeshtasticDatabase,
+        claim: QueuedClaim.Claimed,
+    ): QueuedSettlementOutcome {
         val id = claim.id
         val owner = database.queuedOwner
         val attemptPacketId = claim.packet.id
-        ownership.applyPendingRecoveries(database, owner)
-        val direct = (claim.source != null && database.source == claim.source) || owner == claim.owner
-        if (!direct) {
-            deferFailure(claim)
-            return false
+        if (!ownership.isCurrentAttempt(id, claim.owner, attemptPacketId, claim.attemptToken)) {
+            return QueuedSettlementOutcome.Rejected
         }
-        return when (
-            val result = database.fencedWrite { dao ->
-                val failed = dao.failEnroutePacket(id.myNodeNum, id.uuid, attemptPacketId)
-                val retirement = ownership.retirementSiblingsIfRetire(dao, id, attemptPacketId)
-                failed to retirement
-            }
-        ) {
-            FencedResult.Superseded -> {
-                deferFailure(claim)
-                false
-            }
-
-            is FencedResult.Applied -> {
-                val (failed, retirement) = result.value
-                retirement?.let { siblings ->
-                    retireBindingsIfCurrent(database, id, attemptPacketId, owner, siblings)
+        val direct = (claim.source != null && database.source == claim.source) || owner == claim.owner
+        return if (!direct) {
+            deferFailure(claim)
+        } else {
+            when (
+                val result = database.fencedWrite { dao ->
+                    val failed = dao.failEnroutePacket(id.myNodeNum, id.uuid, attemptPacketId)
+                    val retirement = ownership.retirementSiblingsIfRetire(dao, id, attemptPacketId)
+                    failed to retirement
                 }
-                failed
+            ) {
+                FencedResult.Superseded -> deferFailure(claim)
+
+                is FencedResult.Applied -> {
+                    val (failed, retirement) = result.value
+                    retirement?.let { siblings ->
+                        retireBindingsIfCurrent(database, id, attemptPacketId, owner, siblings)
+                    }
+                    ownership.settleClaim(id, owner, attemptPacketId, claim.attemptToken)
+                    if (failed) QueuedSettlementOutcome.Applied else QueuedSettlementOutcome.Rejected
+                }
             }
         }
     }
@@ -400,14 +583,14 @@ internal class QueuedSendSettlement(
 
             is FencedResult.Applied -> {
                 val (stored, retirement) = result.value
-                if (stored != null && retirement != null) {
-                    retireBindingsIfCurrent(
-                        database,
-                        PersistedPacketId(stored.myNodeNum, stored.uuid),
-                        stored.data.id,
-                        database.queuedOwner,
-                        retirement,
-                    )
+                if (stored != null) {
+                    val id = PersistedPacketId(stored.myNodeNum, stored.uuid)
+                    if (retirement != null) {
+                        retireBindingsIfCurrent(database, id, stored.data.id, database.queuedOwner, retirement)
+                    }
+                    if (status != MessageStatus.ENROUTE) {
+                        ownership.clearClaimState(id, database.queuedOwner)
+                    }
                 }
                 stored
             }
@@ -438,14 +621,14 @@ internal class QueuedSendSettlement(
 
             is FencedResult.Applied -> {
                 val (stored, retirement) = result.value
-                if (stored != null && retirement != null) {
-                    retireBindingsIfCurrent(
-                        database,
-                        PersistedPacketId(stored.myNodeNum, stored.uuid),
-                        stored.data.id,
-                        database.queuedOwner,
-                        retirement,
-                    )
+                if (stored != null) {
+                    val id = PersistedPacketId(stored.myNodeNum, stored.uuid)
+                    if (retirement != null) {
+                        retireBindingsIfCurrent(database, id, stored.data.id, database.queuedOwner, retirement)
+                    }
+                    if (status != MessageStatus.ENROUTE) {
+                        ownership.clearClaimState(id, database.queuedOwner)
+                    }
                 }
                 stored
             }
@@ -457,11 +640,7 @@ internal class QueuedSendSettlement(
      * token for the caller to hand to its queue. Missing rows, stale sources, and superseded writes return null;
      * pre-commit failures propagate.
      */
-    suspend fun resendMessage(
-        uuid: Long,
-        packetId: Int,
-        source: DatabaseSource?,
-    ): PersistedQueuedPacket? =
+    suspend fun resendMessage(uuid: Long, packetId: Int, source: DatabaseSource?): PersistedQueuedPacket? =
         dbManager.withDb { database ->
             // The token is checked at the admitted write: a switch that completed before this resolved the uuid
             // against whatever is current now, and requeueing it would resend a replacement row that reused the uuid.
@@ -477,7 +656,6 @@ internal class QueuedSendSettlement(
         packetId: Int,
         owner: DatabaseOwner,
     ): PersistedQueuedPacket? {
-        ownership.applyPendingRecoveries(database, owner)
         return when (
             val result = database.fencedWrite { dao ->
                 val original = dao.requeueMessage(uuid, packetId) ?: return@fencedWrite null

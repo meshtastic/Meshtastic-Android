@@ -32,6 +32,7 @@ import org.meshtastic.core.repository.MessageQueue
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.QueuedClaim
+import org.meshtastic.core.repository.QueuedSettlementOutcome
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.sdk.ConnectionState
@@ -73,25 +74,51 @@ class InProcessMessageQueue(
     private enum class SendAttempt {
         Done,
         RefusedRestored,
+        Deferred,
     }
 
-    // A definite pre-send refusal restores its claim non-cancellably and retries within a fixed bound so a restored
-    // row is not dropped without another config event; an ambiguous send result leaves it ENROUTE and never resends.
+    // A definite pre-send refusal restores its claim non-cancellably and retries within a fixed bound. A deferred
+    // settlement waits for its owning storage to become current and retries the claim, never treating the wake as
+    // already handled. An ambiguous send result leaves the row ENROUTE and never resends.
+    @Suppress("ReturnCount") // Terminates on completion, cancellation, or the bounded refusal limit.
     private suspend fun send(persistedId: PersistedPacketId, ownerToken: String) {
         if (persistedId.uuid <= 0L) return
         var attempts = 1
-        while (attempts < MAX_DEFINITIVE_REFUSAL_ATTEMPTS) {
+        while (true) {
             when (attemptSend(persistedId, ownerToken)) {
                 SendAttempt.Done -> return
-                SendAttempt.RefusedRestored -> attempts += 1
+
+                SendAttempt.Deferred -> {
+                    if (!packetRepository.awaitQueuedSendRecovery(persistedId, ownerToken)) return
+                }
+
+                SendAttempt.RefusedRestored -> {
+                    if (attempts >= MAX_DEFINITIVE_REFUSAL_ATTEMPTS) return
+                    attempts += 1
+                }
             }
         }
-        attemptSend(persistedId, ownerToken)
     }
 
-    @Suppress("TooGenericExceptionCaught", "SwallowedException", "SuspendFunSwallowedCancellation")
+    @Suppress(
+        "TooGenericExceptionCaught",
+        "SwallowedException",
+        "SuspendFunSwallowedCancellation",
+        "ReturnCount",
+    )
     private suspend fun attemptSend(persistedId: PersistedPacketId, ownerToken: String): SendAttempt {
-        val claim = awaitClaim(persistedId, ownerToken) ?: return SendAttempt.Done
+        val outcome = awaitClaim(persistedId, ownerToken) ?: return SendAttempt.Done
+        val claim =
+            when (outcome) {
+                QueuedClaim.Deferred -> return SendAttempt.Deferred
+
+                is QueuedClaim.Claimed -> outcome
+
+                QueuedClaim.AlreadyHandled,
+                QueuedClaim.PendingRegistration,
+                QueuedClaim.Unavailable,
+                -> return SendAttempt.Done
+            }
         var sendStarted = false
         return try {
             currentCoroutineContext().ensureActive()
@@ -101,17 +128,21 @@ class InProcessMessageQueue(
         } catch (e: RadioRequestRejectedException) {
             // A definite refusal is settled source-bounded through the claim, even if cancellation is also pending.
             if (e.permanent) {
-                withContext(NonCancellable) { packetRepository.markQueuedPacketFailed(claim) }
+                val settled = withContext(NonCancellable) { packetRepository.markQueuedPacketFailed(claim) }
                 currentCoroutineContext().ensureActive()
-                SendAttempt.Done
+                if (settled == QueuedSettlementOutcome.Deferred) SendAttempt.Deferred else SendAttempt.Done
             } else {
                 Logger.w(e) { "Send refused for packet ${claim.packet.id}, re-queuing" }
-                val restored =
+                val settled =
                     withContext(NonCancellable) {
                         packetRepository.rollbackEnroutePacket(claim, refusedBeforeSend = true)
                     }
                 currentCoroutineContext().ensureActive()
-                if (restored) SendAttempt.RefusedRestored else SendAttempt.Done
+                when (settled) {
+                    QueuedSettlementOutcome.Applied -> SendAttempt.RefusedRestored
+                    QueuedSettlementOutcome.Deferred -> SendAttempt.Deferred
+                    QueuedSettlementOutcome.Rejected -> SendAttempt.Done
+                }
             }
         } catch (e: CancellationException) {
             // Cancellation before the radio call starts is a confirmed non-admission and restores the claim. Once the
@@ -129,7 +160,7 @@ class InProcessMessageQueue(
         }
     }
 
-    private suspend fun awaitClaim(persistedId: PersistedPacketId, ownerToken: String): QueuedClaim.Claimed? {
+    private suspend fun awaitClaim(persistedId: PersistedPacketId, ownerToken: String): QueuedClaim? {
         // A handshake in progress settles one way or the other; a radio that is down leaves the packet queued.
         val connected =
             radioController.connectionState.first {
@@ -139,7 +170,7 @@ class InProcessMessageQueue(
         return if (connected == ConnectionState.Connected) claimQueued(persistedId, ownerToken) else null
     }
 
-    private suspend fun claimQueued(persistedId: PersistedPacketId, ownerToken: String): QueuedClaim.Claimed? {
+    private suspend fun claimQueued(persistedId: PersistedPacketId, ownerToken: String): QueuedClaim {
         var claim = packetRepository.claimQueuedPacket(persistedId, ownerToken)
         if (claim == QueuedClaim.PendingRegistration) {
             // A restored row has no registered owner yet. Enumerating queued rows registers current-storage ownership,
@@ -147,6 +178,6 @@ class InProcessMessageQueue(
             packetRepository.getQueuedPackets()
             claim = packetRepository.claimQueuedPacket(persistedId, ownerToken)
         }
-        return claim as? QueuedClaim.Claimed
+        return claim
     }
 }

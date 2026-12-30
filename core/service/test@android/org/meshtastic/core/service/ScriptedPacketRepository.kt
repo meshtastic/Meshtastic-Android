@@ -34,6 +34,7 @@ import org.meshtastic.core.repository.PersistedQueuedPacket
 import org.meshtastic.core.repository.PersistedReaction
 import org.meshtastic.core.repository.PersistedReactionId
 import org.meshtastic.core.repository.QueuedClaim
+import org.meshtastic.core.repository.QueuedSettlementOutcome
 import org.meshtastic.core.repository.UnreadAnchor
 import org.meshtastic.proto.MeshPacket
 
@@ -99,10 +100,16 @@ internal class ScriptedPacketRepository : PacketRepository {
 
     override suspend fun getEnroutePackets(): List<PersistedPacket> = error("not used")
 
+    override suspend fun getActiveAttemptToken(id: PersistedPacketId): Long? = error("not used")
+
     override suspend fun getEnrouteReactions(): List<PersistedReaction> = error("not used")
 
-    override suspend fun timeOutEnroutePacket(id: PersistedPacketId, packetId: Int, routingError: Int): Boolean =
-        error("not used")
+    override suspend fun timeOutEnroutePacket(
+        id: PersistedPacketId,
+        packetId: Int,
+        routingError: Int,
+        expectedAttemptToken: Long?,
+    ): Boolean = error("not used")
 
     override suspend fun timeOutEnrouteReaction(id: PersistedReactionId, packetId: Int, routingError: Int): Boolean =
         error("not used")
@@ -154,10 +161,14 @@ internal class ScriptedPacketRepository : PacketRepository {
     override suspend fun claimQueuedPacketByPacketIdIfUnique(packetId: Int, expectedOwner: String?): QueuedClaim =
         error("not used")
 
-    override suspend fun rollbackEnroutePacket(claim: QueuedClaim.Claimed, refusedBeforeSend: Boolean): Boolean =
-        error("not used")
+    override suspend fun rollbackEnroutePacket(
+        claim: QueuedClaim.Claimed,
+        refusedBeforeSend: Boolean,
+    ): QueuedSettlementOutcome = error("not used")
 
-    override suspend fun markQueuedPacketFailed(claim: QueuedClaim.Claimed): Boolean = error("not used")
+    override suspend fun markQueuedPacketFailed(claim: QueuedClaim.Claimed): QueuedSettlementOutcome = error("not used")
+
+    override suspend fun awaitQueuedSendRecovery(id: PersistedPacketId, ownerToken: String): Boolean = error("not used")
 
     override suspend fun updateOutgoingMessageStatus(packet: MeshPacket, status: MessageStatus): PersistedPacketId? =
         error("not used")
@@ -189,11 +200,8 @@ internal class ScriptedPacketRepository : PacketRepository {
 
     override suspend fun deleteMessages(uuidList: List<Long>, source: DatabaseSource?) = error("not used")
 
-    override suspend fun resendMessage(
-        uuid: Long,
-        packetId: Int,
-        source: DatabaseSource?,
-    ): PersistedQueuedPacket? = error("not used")
+    override suspend fun resendMessage(uuid: Long, packetId: Int, source: DatabaseSource?): PersistedQueuedPacket? =
+        error("not used")
 
     override suspend fun deleteContacts(contactList: List<String>) = error("not used")
 

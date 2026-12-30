@@ -235,6 +235,7 @@ class SendMessageUseCaseImpl(
         else -> null
     }
 
+    @Suppress("ReturnCount") // Refusals return before the committed enqueue path.
     override suspend fun resend(uuid: Long, contactKey: String, source: DatabaseSource?): SendMessageOutcome {
         val parsedKey = ContactKey(contactKey)
         refusalFor(parsedKey)?.let {
