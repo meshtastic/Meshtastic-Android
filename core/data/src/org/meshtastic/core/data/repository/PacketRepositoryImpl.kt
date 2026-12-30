@@ -50,8 +50,6 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okio.ByteString.Companion.toByteString
@@ -195,22 +193,17 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
         return applied
     }
 
-    /** Serializes recovery, claim, rollback, enumeration, and timeout recheck inside database admissions. */
-    private val queuedSendMutex = Mutex()
-
     /** Owns queued-send storage bindings, pending settlement obligations, and their recovery application. */
     private val queuedOwnership = QueuedSendOwnership(dbManager)
 
-    /** Runs the queued-send lifecycle against the ownership registry under the shared queue mutex. */
-    private val queuedSettlement = QueuedSendSettlement(dbManager, queuedSendMutex, queuedOwnership)
+    /** Runs the queued-send lifecycle against the ownership registry, serialized per admitted database pool. */
+    private val queuedSettlement = QueuedSendSettlement(dbManager, queuedOwnership)
 
-    override suspend fun getQueuedPackets(): List<PersistedQueuedPacket> = dbManager.withDb { db ->
-        queuedSendMutex.withLock { queuedSettlement.queuedPackets(db) }
-    } ?: emptyList()
+    override suspend fun getQueuedPackets(): List<PersistedQueuedPacket> =
+        dbManager.withDb { db -> queuedSettlement.queuedPackets(db) } ?: emptyList()
 
-    override suspend fun getEnroutePackets(): List<PersistedPacket> = dbManager.withDb { db ->
-        queuedSendMutex.withLock { queuedSettlement.enroutePackets(db) }
-    } ?: emptyList()
+    override suspend fun getEnroutePackets(): List<PersistedPacket> =
+        dbManager.withDb { db -> queuedSettlement.enroutePackets(db) } ?: emptyList()
 
     override suspend fun getEnrouteReactions(): List<PersistedReaction> = dbManager.withReadDb { db ->
         db.packetDao().getReactionsByStatus(MessageStatus.ENROUTE).map { entity ->
@@ -224,9 +217,7 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
     // A null from withDb means no database was available, so nothing was timed out.
     override suspend fun timeOutEnroutePacket(id: PersistedPacketId, packetId: Int, routingError: Int): Boolean =
         withContext(dispatchers.io + NonCancellable) {
-            dbManager.withDb {
-                queuedSendMutex.withLock { queuedSettlement.timeOutEnroutePacket(it, id, packetId, routingError) }
-            } ?: false
+            dbManager.withDb { queuedSettlement.timeOutEnroutePacket(it, id, packetId, routingError) } ?: false
         }
 
     // A null from withDb means no database was available, so nothing was timed out.
@@ -782,17 +773,13 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
 
     override suspend fun claimQueuedPacket(id: PersistedPacketId, expectedOwner: String?): QueuedClaim =
         withContext(dispatchers.io + NonCancellable) {
-            dbManager.withDb {
-                queuedSendMutex.withLock { queuedSettlement.claimQueuedPacket(it, id, expectedOwner) }
-            } ?: QueuedClaim.Unavailable
+            dbManager.withDb { queuedSettlement.claimQueuedPacket(it, id, expectedOwner) } ?: QueuedClaim.Unavailable
         }
 
     override suspend fun claimQueuedPacketByPacketIdIfUnique(packetId: Int, expectedOwner: String?): QueuedClaim =
         withContext(dispatchers.io + NonCancellable) {
             dbManager.withDb {
-                queuedSendMutex.withLock {
-                    queuedSettlement.claimQueuedPacketByPacketIdIfUnique(it, packetId, expectedOwner)
-                }
+                queuedSettlement.claimQueuedPacketByPacketIdIfUnique(it, packetId, expectedOwner)
             } ?: QueuedClaim.Unavailable
         }
 
@@ -807,11 +794,7 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
     override suspend fun updateOutgoingMessageStatus(packet: MeshPacket, status: MessageStatus): PersistedPacketId? =
         withContext(dispatchers.io) {
             dbManager
-                .withDb { database ->
-                    queuedSendMutex.withLock {
-                        queuedSettlement.updateOutgoingMessageStatus(database, packet, status)
-                    }
-                }
+                .withDb { database -> queuedSettlement.updateOutgoingMessageStatus(database, packet, status) }
                 ?.let { PersistedPacketId(it.myNodeNum, it.uuid) }
         }
 
@@ -826,9 +809,7 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
     ): PersistedPacket? = withContext(dispatchers.io + NonCancellable) {
         dbManager
             .withDb { database ->
-                queuedSendMutex.withLock {
-                    queuedSettlement.applyOutgoingQueueStatus(database, packet, status, routingError)
-                }
+                queuedSettlement.applyOutgoingQueueStatus(database, packet, status, routingError)
             }
             ?.let { stored -> PersistedPacket(PersistedPacketId(stored.myNodeNum, stored.uuid), stored.data) }
     }

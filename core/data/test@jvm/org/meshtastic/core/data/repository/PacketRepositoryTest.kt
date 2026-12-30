@@ -24,6 +24,7 @@ import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -35,6 +36,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import okio.ByteString.Companion.encodeUtf8
 import okio.ByteString.Companion.toByteString
 import okio.FileSystem
@@ -60,8 +62,13 @@ import org.meshtastic.core.repository.PersistedQueuedPacket
 import org.meshtastic.core.repository.QueuedClaim
 import org.meshtastic.core.testing.database.FakeDatabaseProvider
 import org.meshtastic.core.testing.paging.PagingDataTestPresenter
+import org.meshtastic.proto.Data
+import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum
 import org.meshtastic.proto.User
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -2227,6 +2234,190 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
         }
     }
 
+    @Test
+    fun `a hung old pool read does not block replacement claims enumeration and status`() = runTest(testDispatcher) {
+        val contact = "0^all"
+        val initial = dbProvider.currentDb.value
+        val dir = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "packetQueuePoolScopeRead-${Uuid.random()}"
+        FileSystem.SYSTEM.createDirectories(dir)
+        val file = dir / "a.db"
+        val driver =
+            GatedSqliteDriver(
+                BusyTimeoutSQLiteDriver(BundledSQLiteDriver()),
+                pauseOnSql = { sql ->
+                    "SELECT * FROM packet" in sql && "ORDER BY received_time ASC" in sql
+                },
+            )
+        var oldHandle: MeshtasticDatabase? = null
+        var replacementHandle: MeshtasticDatabase? = null
+        var oldRead: Deferred<List<PersistedQueuedPacket>>? = null
+        try {
+            val oldDb = openFileBackedDatabase(file, driver).also { oldHandle = it }
+            dbProvider.switchTo(oldDb)
+            val rowOne = repository.savePacket(0, contact, queuedPacket(1, "queued one"), 1L)
+            val outgoing =
+                DataPacket(
+                    from = "^local",
+                    to = "!22222222",
+                    bytes = "queued two".encodeToByteArray().toByteString(),
+                    dataType = PortNum.TEXT_MESSAGE_APP.value,
+                    id = 2,
+                    status = MessageStatus.QUEUED,
+                )
+            val rowTwo = repository.savePacket(0, "0!22222222", outgoing, 2L)
+
+            driver.arm()
+            oldRead = async(Dispatchers.IO) { repository.getQueuedPackets() }
+            assertTrue(driver.reached.await(5, TimeUnit.SECONDS), "the old pool must reach its paused read")
+
+            val replacementDb = openFileBackedDatabase(file).also { replacementHandle = it }
+            assertEquals(
+                oldDb.storageIdentity,
+                replacementDb.storageIdentity,
+                "a replacement pool shares the backing file's storage identity",
+            )
+            assertNotEquals(oldDb.source, replacementDb.source, "a replacement pool has its own handle token")
+            dbProvider.switchTo(replacementDb)
+
+            val replacementRows =
+                withContext(Dispatchers.Default) {
+                    withTimeoutOrNull(5_000) { repository.getQueuedPackets() }
+                }
+            assertEquals(
+                setOf(rowOne, rowTwo),
+                replacementRows?.map { it.id }?.toSet(),
+                "replacement enumeration must not wait on the old pool",
+            )
+            val rowOneToken = replacementRows?.first { it.id == rowOne }?.ownerToken
+            val claim =
+                withContext(Dispatchers.Default) {
+                    withTimeoutOrNull(5_000) { repository.claimQueuedPacket(rowOne, rowOneToken) }
+                }
+            val claimed = assertIs<QueuedClaim.Claimed>(claim, "replacement claims must not wait on the old pool")
+            assertEquals(replacementDb.source, claimed.source)
+            val statusUpdate =
+                withContext(Dispatchers.Default) {
+                    withTimeoutOrNull(5_000) {
+                        repository.applyOutgoingQueueStatus(
+                            MeshPacket.Builder()
+                                .also { wb ->
+                                    wb.from = 0x11111111
+                                    wb.to = 0x22222222
+                                    wb.id = 2
+                                    wb.decoded =
+                                        Data.Builder().also { wb -> wb.portnum = PortNum.TEXT_MESSAGE_APP }.build()
+                                }
+                                .build(),
+                            MessageStatus.DELIVERED,
+                        )
+                    }
+                }
+            assertEquals(rowTwo, statusUpdate?.id, "replacement queue status writes must not wait on the old pool")
+
+            driver.releaseGate()
+            val oldRows = oldRead.await()
+            assertTrue(oldRows.isEmpty(), "the late old read sees only the replacement pool's settled rows")
+            assertEquals(
+                MessageStatus.ENROUTE,
+                replacementDb.packetDao().getPacketByPersistedId(0, rowOne.uuid)?.data?.status,
+            )
+            assertEquals(
+                MessageStatus.DELIVERED,
+                replacementDb.packetDao().getPacketByPersistedId(0, rowTwo.uuid)?.data?.status,
+            )
+            assertIs<QueuedClaim.AlreadyHandled>(repository.claimQueuedPacket(rowOne, rowOneToken))
+        } finally {
+            driver.releaseGate()
+            withContext(Dispatchers.Default) { withTimeoutOrNull(5_000) { oldRead?.join() } }
+            if (dbProvider.currentDb.value !== initial) dbProvider.switchTo(initial)
+            oldHandle?.close()
+            replacementHandle?.close()
+            dbProvider.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun `a late old recovery cannot revert a replacement pool claim on the same file`() = runTest(testDispatcher) {
+        val contact = "0^all"
+        val initial = dbProvider.currentDb.value
+        val dir = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "packetQueueLateRecovery-${Uuid.random()}"
+        FileSystem.SYSTEM.createDirectories(dir)
+        val file = dir / "a.db"
+        val driver =
+            GatedSqliteDriver(
+                BusyTimeoutSQLiteDriver(BundledSQLiteDriver()),
+                pauseOnSql = { sql -> "BEGIN IMMEDIATE" in sql },
+            )
+        var oldHandle: MeshtasticDatabase? = null
+        var replacementHandle: MeshtasticDatabase? = null
+        var otherHandle: MeshtasticDatabase? = null
+        var oldEnumeration: Deferred<List<PersistedQueuedPacket>>? = null
+        try {
+            val oldDb = openFileBackedDatabase(file, driver).also { oldHandle = it }
+            dbProvider.switchTo(oldDb)
+            val row = repository.saveQueuedPacket(0, contact, queuedPacket(1, "queued in A"), 1L)
+            val claim = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(row.id, row.ownerToken))
+
+            val otherDb = getInMemoryDatabaseBuilder().build().also { otherHandle = it }
+            dbProvider.switchTo(otherDb)
+            assertFalse(
+                repository.rollbackEnroutePacket(claim, refusedBeforeSend = true),
+                "the refusal waits for its owning storage",
+            )
+            dbProvider.switchTo(oldDb)
+
+            driver.arm()
+            oldEnumeration = async(Dispatchers.IO) { repository.getQueuedPackets() }
+            assertTrue(
+                driver.reached.await(5, TimeUnit.SECONDS),
+                "the old pool must reach its recovery transaction",
+            )
+
+            val replacementDb = openFileBackedDatabase(file).also { replacementHandle = it }
+            assertEquals(oldDb.storageIdentity, replacementDb.storageIdentity)
+            dbProvider.switchTo(replacementDb)
+
+            val replacementRows =
+                withContext(Dispatchers.Default) {
+                    withTimeoutOrNull(5_000) { repository.getQueuedPackets() }
+                }
+            assertEquals(
+                listOf(row.id),
+                replacementRows?.map { it.id },
+                "replacement enumeration applies the pending recovery without waiting on the old pool",
+            )
+            val token = replacementRows?.single()?.ownerToken
+            val newClaim =
+                withContext(Dispatchers.Default) {
+                    withTimeoutOrNull(5_000) { repository.claimQueuedPacket(row.id, token) }
+                }
+            val claimed = assertIs<QueuedClaim.Claimed>(newClaim)
+            assertEquals(replacementDb.source, claimed.source)
+            assertEquals(claim.owner, claimed.owner, "same-storage reopen preserves the attempt owner")
+
+            driver.releaseGate()
+            oldEnumeration.await()
+            val settled = assertNotNull(replacementDb.packetDao().getPacketByPersistedId(0, row.id.uuid))
+            assertEquals(
+                MessageStatus.ENROUTE,
+                settled.data.status,
+                "the late old recovery must not requeue the replacement pool's claim",
+            )
+            assertEquals(1, settled.packetId)
+            assertIs<QueuedClaim.AlreadyHandled>(repository.claimQueuedPacket(row.id, token))
+        } finally {
+            driver.releaseGate()
+            withContext(Dispatchers.Default) { withTimeoutOrNull(5_000) { oldEnumeration?.join() } }
+            if (dbProvider.currentDb.value !== initial) dbProvider.switchTo(initial)
+            oldHandle?.close()
+            replacementHandle?.close()
+            otherHandle?.close()
+            dbProvider.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
     /** Our own queued reaction as the send path persists it. */
     private fun ourReaction() = Reaction(
         replyId = 42,
@@ -2271,16 +2462,55 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
     }
 
     /** Opens a real file-backed Room pool, stamped like production [DatabaseManager] does for its backing file. */
-    private fun openFileBackedDatabase(file: Path): MeshtasticDatabase {
+    private fun openFileBackedDatabase(file: Path): MeshtasticDatabase =
+        openFileBackedDatabase(file, BusyTimeoutSQLiteDriver(BundledSQLiteDriver()))
+
+    private fun openFileBackedDatabase(file: Path, driver: SQLiteDriver): MeshtasticDatabase {
         FileSystem.SYSTEM.createDirectories(file.parent!!)
         return Room.databaseBuilder<MeshtasticDatabase>(
             name = file.toString(),
             factory = { MeshtasticDatabaseConstructor.initialize() },
         )
             .configureCommon()
-            .setDriver(BusyTimeoutSQLiteDriver(BundledSQLiteDriver()))
+            .setDriver(driver)
             .build()
             .also { it.storageIdentity = file.toString() }
+    }
+
+    /** Pauses the first matching statement on a prepared connection before it runs. */
+    private class GatedSqliteDriver(private val delegate: SQLiteDriver, private val pauseOnSql: (String) -> Boolean) :
+        SQLiteDriver {
+        private val armed = AtomicBoolean(false)
+        val reached = CountDownLatch(1)
+        private val release = CountDownLatch(1)
+
+        fun arm() {
+            armed.set(true)
+        }
+
+        fun releaseGate() {
+            release.countDown()
+        }
+
+        override fun open(fileName: String): SQLiteConnection {
+            val connection = delegate.open(fileName)
+            return object : SQLiteConnection by connection {
+                override fun prepare(sql: String): SQLiteStatement {
+                    val statement = connection.prepare(sql)
+                    return object : SQLiteStatement by statement {
+                        // Room caches prepared statements per connection, so a repeat of a cached statement never
+                        // reaches prepare again; pausing at execution keeps the gate honest across cache hits.
+                        override fun step(): Boolean {
+                            if (pauseOnSql(sql) && armed.compareAndSet(true, false)) {
+                                reached.countDown()
+                                release.await()
+                            }
+                            return statement.step()
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /** Fails one queued-sibling read at the driver boundary so the claim transaction's rollback is observable. */
