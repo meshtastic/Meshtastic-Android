@@ -33,9 +33,14 @@ import org.meshtastic.core.model.Message
  */
 internal class MessageReplyTarget {
 
-    private data class Target(val packetId: Int, val source: DatabaseSource?)
+    /**
+     * Immutable identity of one captured selection. Instances are compared by reference: a selection that is cleared
+     * and re-selected with equal values is a new instance, so a completion captured before that round trip can never
+     * act on the newer selection.
+     */
+    class Selection internal constructor(val packetId: Int, val source: DatabaseSource?)
 
-    private val targetState = mutableStateOf<Target?>(null)
+    private val targetState = mutableStateOf<Selection?>(null)
 
     // Snapshot state: a publication that only moves admission — nothing stale to clear — still invalidates every
     // derived read, so the rendered snippet follows the catch-up publication immediately.
@@ -49,7 +54,7 @@ internal class MessageReplyTarget {
     val source: DatabaseSource?
         get() = live()?.source
 
-    private fun live(): Target? = targetState.value?.takeIf { published == null || published == it.source }
+    private fun live(): Selection? = targetState.value?.takeIf { published == null || published == it.source }
 
     /**
      * Feeds the token the repository currently publishes for paged rows. A publication under a different token drops
@@ -65,11 +70,28 @@ internal class MessageReplyTarget {
 
     /** Captures [message]'s packet id and its row's own token as the reply target, or clears it on a null row. */
     fun set(message: Message?) {
-        targetState.value = message?.let { Target(it.packetId, it.source) }
+        targetState.value = message?.let { Selection(it.packetId, it.source) }
     }
 
     /** Drops the target: the reply was sent, or the user cleared the snippet. */
     fun clear() {
         targetState.value = null
+    }
+
+    /**
+     * The live selection instance, or null when no target is held or the held target is hidden behind a lagging
+     * publication. Capture it when an action starts; [clearIfCurrent] settles exactly that selection.
+     */
+    fun capture(): Selection? = live()
+
+    /**
+     * Drops the target only when [selection] is still the exact live selection: an unchanged selection that survived a
+     * same-database reload clears, while a cleared-and-re-selected (or superseded, or already cleared) state refuses.
+     * Returns whether it cleared.
+     */
+    fun clearIfCurrent(selection: Selection?): Boolean {
+        if (selection == null || live() !== selection) return false
+        targetState.value = null
+        return true
     }
 }

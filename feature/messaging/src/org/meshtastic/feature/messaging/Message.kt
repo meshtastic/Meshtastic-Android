@@ -564,22 +564,18 @@ fun MessageScreen(
                                     it.contactKey == contactKey && it.generation == 0L
                                 }
                         val sentText = event.text
-                        val replyId = replyTarget.packetId
-                        val replySource = replyTarget.source
+                        // The exact captured selection rides on the send: acceptance clears the target only while
+                        // it is still that same selection, so clearing and re-selecting an equal row while an
+                        // earlier send is suspended keeps the newer selection.
+                        val sentReply = replyTarget.capture()
                         viewModel.sendMessage(
                             str = sentText,
                             contactKey = contactKey,
-                            replyId = replyId,
+                            replyId = sentReply?.packetId,
                             owner = owner,
-                            replySource = replySource,
+                            replySource = sentReply?.source,
                             onAccepted = {
-                                if (
-                                    replyId != null &&
-                                    replyTarget.packetId == replyId &&
-                                    replyTarget.source == replySource
-                                ) {
-                                    replyTarget.clear()
-                                }
+                                replyTarget.clearIfCurrent(sentReply)
                                 if (
                                     sendOwnershipMatches(
                                         capturedOwner = owner,

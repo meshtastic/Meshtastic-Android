@@ -124,8 +124,11 @@ class MessageReplySendRouteTest {
     @Test
     fun replySendRouteCarriesTheRowPacketIdAndClearsAfterTheSend() = runComposeUiTest {
         seedConversation()
-        show(buildViewModel())
+        val viewModel = buildViewModel()
+        show(viewModel)
         waitUntil { onAllNodesWithText(ROW_TEXT).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil { viewModel.currentDraftOwner()?.contactKey == CONTACT_KEY }
+        val sourceA = assertNotNull(viewModel.currentDraftOwner()).source
         captureReply()
 
         sendComposerText(FIRST_TEXT)
@@ -134,6 +137,11 @@ class MessageReplySendRouteTest {
         assertEquals(
             listOf(FakeSendMessageUseCase.Sent(FIRST_TEXT, CONTACT_KEY, REPLY_PACKET_ID)),
             sendMessageUseCase.sent,
+        )
+        assertEquals(
+            listOf<DatabaseSource?>(sourceA),
+            sendMessageUseCase.sentSources,
+            "the send must carry its captured source",
         )
         waitUntil { onAllNodesWithContentDescription(CANCEL_REPLY).fetchSemanticsNodes().isEmpty() }
 
@@ -148,6 +156,7 @@ class MessageReplySendRouteTest {
             ),
             sendMessageUseCase.sent,
         )
+        assertEquals(listOf<DatabaseSource?>(sourceA, sourceA), sendMessageUseCase.sentSources)
     }
 
     @Test
@@ -159,7 +168,8 @@ class MessageReplySendRouteTest {
 
         // The replacement database republishes the same packet id under a fresh token: the held target is refused
         // instead of re-scoped, and the send is plain even though a same-id row is still on screen.
-        packetRepository.publishMessageSource(DatabaseSource())
+        val sourceB = DatabaseSource()
+        packetRepository.publishMessageSource(sourceB)
         waitUntil { onAllNodesWithContentDescription(CANCEL_REPLY).fetchSemanticsNodes().isEmpty() }
 
         sendComposerText(FIRST_TEXT)
@@ -168,6 +178,11 @@ class MessageReplySendRouteTest {
         assertEquals(
             listOf(FakeSendMessageUseCase.Sent(FIRST_TEXT, CONTACT_KEY, null)),
             sendMessageUseCase.sent,
+        )
+        assertEquals(
+            listOf<DatabaseSource?>(sourceB),
+            sendMessageUseCase.sentSources,
+            "the plain send must ride the replacement token",
         )
     }
 
@@ -194,6 +209,60 @@ class MessageReplySendRouteTest {
         assertEquals(
             listOf(FakeSendMessageUseCase.Sent(FIRST_TEXT, CONTACT_KEY, REPLY_PACKET_ID)),
             sendMessageUseCase.sent,
+        )
+    }
+
+    @Test
+    fun reselectedReplyTargetSurvivesAnEarlierSendsAcceptance() = runComposeUiTest {
+        seedConversation()
+        val scripted = ScriptedSendMessageUseCase()
+        val sendGate = CompletableDeferred<Unit>()
+        scripted.gates += sendGate
+        val viewModel = buildViewModel(sendUseCase = scripted)
+        show(viewModel)
+        waitUntil { onAllNodesWithText(ROW_TEXT).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil { viewModel.currentDraftOwner()?.contactKey == CONTACT_KEY }
+        val sourceA = assertNotNull(viewModel.currentDraftOwner()).source
+        captureReply()
+
+        replaceComposerText(FIRST_TEXT)
+        waitUntil { viewModel.draftMessage.value == FIRST_TEXT }
+        waitForIdle()
+        clickComposerSend()
+        waitUntil { scripted.sent.size == 1 }
+        assertEquals(
+            listOf(ScriptedSendMessageUseCase.Sent(FIRST_TEXT, CONTACT_KEY, REPLY_PACKET_ID, sourceA)),
+            scripted.sent,
+        )
+
+        // While the first send is suspended, the snippet is cleared and the same row is re-selected: equal values
+        // form a new selection, and the suspended send's acceptance must leave the newer selection alone.
+        // The snippet's own X and the sheet's Reply act through their semantics actions: injected clicks at the
+        // snippet's coordinates are unreliable once the composer holds text, the same reason the send button is
+        // addressed in the unmerged tree.
+        onNodeWithContentDescription(CANCEL_REPLY).performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil { onAllNodesWithContentDescription(CANCEL_REPLY).fetchSemanticsNodes().isEmpty() }
+        onNodeWithText(ROW_TEXT).performTouchInput { doubleClick() }
+        waitUntil { onAllNodesWithContentDescription(MORE_ACTIONS_LABEL).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithContentDescription(MORE_ACTIONS_LABEL).performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil { onAllNodesWithText(REPLY_LABEL).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText(REPLY_LABEL).performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil { onAllNodesWithContentDescription(CANCEL_REPLY).fetchSemanticsNodes().isNotEmpty() }
+
+        sendGate.complete(Unit)
+        waitUntil { scripted.finished.size == 1 }
+        waitUntil { fieldText().isEmpty() }
+        waitForIdle()
+        onNodeWithContentDescription(CANCEL_REPLY).assertIsDisplayed()
+
+        sendComposerText(SECOND_TEXT)
+        waitUntil { scripted.sent.size == 2 }
+        assertEquals(
+            listOf(
+                ScriptedSendMessageUseCase.Sent(FIRST_TEXT, CONTACT_KEY, REPLY_PACKET_ID, sourceA),
+                ScriptedSendMessageUseCase.Sent(SECOND_TEXT, CONTACT_KEY, REPLY_PACKET_ID, sourceA),
+            ),
+            scripted.sent,
         )
     }
 
@@ -232,6 +301,7 @@ class MessageReplySendRouteTest {
         show(viewModel)
         waitUntil { onAllNodesWithText(ROW_TEXT).fetchSemanticsNodes().isNotEmpty() }
         waitUntil { viewModel.currentDraftOwner()?.contactKey == CONTACT_KEY }
+        val sourceA = assertNotNull(viewModel.currentDraftOwner()).source
         captureReply()
         waitUntil { onAllNodesWithText(QUICK_ONE_LABEL).fetchSemanticsNodes().isNotEmpty() }
         replaceComposerText(QUICK_TEXT)
@@ -245,8 +315,8 @@ class MessageReplySendRouteTest {
         waitUntil { scripted.sent.size == 2 }
         assertEquals(
             listOf(
-                ScriptedSendMessageUseCase.Sent(QUICK_TEXT, CONTACT_KEY, null),
-                ScriptedSendMessageUseCase.Sent(OTHER_QUICK_TEXT, CONTACT_KEY, null),
+                ScriptedSendMessageUseCase.Sent(QUICK_TEXT, CONTACT_KEY, null, sourceA),
+                ScriptedSendMessageUseCase.Sent(OTHER_QUICK_TEXT, CONTACT_KEY, null, sourceA),
             ),
             scripted.sent,
         )
@@ -265,7 +335,7 @@ class MessageReplySendRouteTest {
         clickComposerSend()
         waitUntil { scripted.sent.size == 3 }
         assertEquals(
-            ScriptedSendMessageUseCase.Sent(QUICK_TEXT, CONTACT_KEY, REPLY_PACKET_ID),
+            ScriptedSendMessageUseCase.Sent(QUICK_TEXT, CONTACT_KEY, REPLY_PACKET_ID, sourceA),
             scripted.sent.last(),
         )
         assertEquals(QUICK_TEXT, fieldText(), "the composer keeps its draft until the send is accepted")
@@ -557,7 +627,12 @@ class MessageReplySendRouteTest {
     }
 
     private class ScriptedSendMessageUseCase : SendMessageUseCase {
-        data class Sent(val text: String, val contactKey: String, val replyId: Int?)
+        data class Sent(
+            val text: String,
+            val contactKey: String,
+            val replyId: Int?,
+            val expectedSource: DatabaseSource?,
+        )
 
         val sent = mutableListOf<Sent>()
         val finished = mutableListOf<Sent>()
@@ -569,7 +644,7 @@ class MessageReplySendRouteTest {
             replyId: Int?,
             expectedSource: DatabaseSource?,
         ): SendMessageOutcome {
-            val entry = Sent(text, contactKey, replyId)
+            val entry = Sent(text, contactKey, replyId, expectedSource)
             sent += entry
             gates.removeFirstOrNull()?.await()
             finished += entry

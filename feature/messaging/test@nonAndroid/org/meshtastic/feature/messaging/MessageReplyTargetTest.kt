@@ -23,6 +23,7 @@ import org.meshtastic.core.ui.component.preview.NodePreviewParameterProvider
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -109,6 +110,70 @@ class MessageReplyTargetTest {
 
         assertNull(target.packetId)
         assertNull(target.source)
+    }
+
+    @Test
+    fun `a captured selection is the live instance and clears only itself`() {
+        val target = MessageReplyTarget()
+        target.onSourcePublished(sourceA)
+        target.set(row(1, sourceA, packetId = 500))
+        val captured = assertNotNull(target.capture())
+        assertEquals(500, captured.packetId)
+        assertEquals(sourceA, captured.source)
+
+        assertTrue(target.clearIfCurrent(captured), "the exact captured selection clears")
+        assertNull(target.packetId)
+        assertFalse(target.clearIfCurrent(captured), "a cleared selection never clears anything again")
+    }
+
+    @Test
+    fun `a re-selected equal target is a distinct selection an earlier send cannot clear`() {
+        val target = MessageReplyTarget()
+        target.onSourcePublished(sourceA)
+        target.set(row(1, sourceA, packetId = 500))
+        val captured = assertNotNull(target.capture())
+
+        // The user clears the snippet and re-selects the same row while an earlier send is suspended: equal
+        // values, but a new selection that the suspended send's acceptance must leave alone.
+        target.clear()
+        target.set(row(1, sourceA, packetId = 500))
+
+        assertFalse(target.clearIfCurrent(captured), "an earlier send must not clear a re-selected reply")
+        assertEquals(500, target.packetId)
+        assertEquals(sourceA, target.source)
+
+        assertTrue(target.clearIfCurrent(assertNotNull(target.capture())))
+        assertNull(target.packetId)
+    }
+
+    @Test
+    fun `a same-database reload keeps the captured selection so acceptance still clears it`() {
+        val target = MessageReplyTarget()
+        target.onSourcePublished(sourceA)
+        target.set(row(1, sourceA, packetId = 500))
+        val captured = assertNotNull(target.capture())
+
+        assertFalse(target.onSourcePublished(sourceA))
+
+        assertTrue(target.clearIfCurrent(captured), "an accepted send clears the unchanged selection across a reload")
+        assertNull(target.packetId)
+    }
+
+    @Test
+    fun `a dropped target captures nothing and cannot clear a newer selection`() {
+        val target = MessageReplyTarget()
+        target.onSourcePublished(sourceA)
+        target.set(row(1, sourceA, packetId = 500))
+        val captured = assertNotNull(target.capture())
+        target.onSourcePublished(sourceB)
+
+        assertNull(target.capture(), "a dropped target has no live selection to capture")
+        assertFalse(target.clearIfCurrent(captured), "a stale capture must not clear anything")
+        assertNull(target.packetId)
+
+        target.set(row(2, sourceB, packetId = 600))
+        assertFalse(target.clearIfCurrent(captured), "a stale capture must not clear the newer selection")
+        assertEquals(600, target.packetId)
     }
 
     private fun row(uuid: Long, source: DatabaseSource?, packetId: Int, text: String = "message $uuid") = Message(
