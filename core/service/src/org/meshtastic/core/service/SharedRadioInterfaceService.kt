@@ -444,8 +444,10 @@ class SharedRadioInterfaceService(
         activeLink.value = active
         Logger.i { "Opened the link for ${address.anonymize}" }
         active.pipeline = scope.handledLaunch { link.run(LinkHost(active)) }
-        // Unconfined resumes this non-suspending observer inline on the producer's state write, so every publication
-        // advances the link's progress before the write returns instead of collapsing into a later latest value.
+        // Unconfined runs a collector's non-suspending body inline on the producer's state write. This observer only
+        // counts the published states, so a connection advances the link's progress at the write instead of relying
+        // on a later collector pass to read the latest value. That ordering is a property of this dispatcher choice
+        // for a non-suspending body, not a delivery guarantee the transport makes.
         link.connection
             .onEach { onLinkState(active, it) }
             .catch { Logger.e(it) { "Link state handling failed for ${address.anonymize}" } }
