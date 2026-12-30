@@ -273,6 +273,12 @@ interface PacketDao {
 
     @Update suspend fun update(packet: Packet)
 
+    /** Applies each already-read row replacement atomically, keeping the caller's guarded row set intact. */
+    @Transaction
+    suspend fun updatePackets(packets: List<Packet>) {
+        packets.forEach { update(it) }
+    }
+
     @Transaction
     suspend fun updateMessageStatus(data: DataPacket, m: MessageStatus) {
         val new = data.copy(status = m)
@@ -431,18 +437,30 @@ interface PacketDao {
         }
     }
 
+    private fun selectOutgoingMessageStatusMatch(matches: List<Packet>, status: MessageStatus): Packet? {
+        val alreadyAtStatus = matches.filter { it.data.status == status }
+        return when {
+            alreadyAtStatus.size == 1 -> alreadyAtStatus.single()
+            alreadyAtStatus.isNotEmpty() -> null
+            else -> matches.singleOrNull()
+        }
+    }
+
+    /** Resolves the row an outgoing status write would target without modifying it. */
+    @Transaction
+    suspend fun resolveOutgoingMessageStatusMatch(packet: MeshPacket, status: MessageStatus): Packet? =
+        selectOutgoingMessageStatusMatch(outgoingCandidates(packet, findPacketsWithId(packet.id)), status)
+
     /** Updates the unique outgoing row, preferring the only candidate already at [status] when duplicates exist. */
     @Transaction
     suspend fun updateOutgoingMessageStatus(packet: MeshPacket, status: MessageStatus): Packet? {
-        val matches = outgoingCandidates(packet, findPacketsWithId(packet.id))
-        val alreadyAtStatus = matches.filter { it.data.status == status }
         val match =
-            when {
-                alreadyAtStatus.size == 1 -> alreadyAtStatus.single()
-                alreadyAtStatus.isNotEmpty() -> null
-                else -> matches.singleOrNull()
-            }
-        return match?.also { if (it.data.status != status) update(it.copy(data = it.data.copy(status = status))) }
+            selectOutgoingMessageStatusMatch(outgoingCandidates(packet, findPacketsWithId(packet.id)), status)
+                ?: return null
+        if (match.data.status != status) {
+            update(match.copy(data = match.data.copy(status = status)))
+        }
+        return match
     }
 
     @Transaction

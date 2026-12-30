@@ -62,3 +62,16 @@ interface DatabaseProvider {
      */
     suspend fun withEachOtherDb(block: suspend (MeshtasticDatabase) -> Unit): Boolean = true
 }
+
+/**
+ * Capability of a [DatabaseProvider] whose backing storage incarnations can be retired in-process: deleted, moved aside
+ * as corrupt, or replaced by a staged restore. Providers that keep one storage for their whole lifetime do not
+ * implement this contract.
+ */
+interface StorageRetirementSource {
+    /** Monotonic revision incrementing whenever a tracked backing storage identity stops being live. */
+    val storageRetirementRevision: StateFlow<Long>
+
+    /** Whether [storageIdentity] still names a live backing storage incarnation. */
+    fun isStorageIdentityLive(storageIdentity: String): Boolean
+}

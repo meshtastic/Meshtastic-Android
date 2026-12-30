@@ -68,6 +68,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -133,6 +134,7 @@ internal fun pendingRouteDbNames(preferences: Preferences): Set<String> = prefer
 @OptIn(ExperimentalCoroutinesApi::class)
 open class DatabaseManager(private val datastore: DatabaseDataStore, private val dispatchers: CoroutineDispatchers) :
     DatabaseProvider,
+    StorageRetirementSource,
     SharedDatabaseManager {
 
     private val managerScope = CoroutineScope(SupervisorJob() + dispatchers.default)
@@ -810,9 +812,15 @@ open class DatabaseManager(private val datastore: DatabaseDataStore, private val
 
     private val storageIdentitiesLock = SynchronizedObject()
     private val storageIdentities = mutableMapOf<String, String>()
+    private val _storageRetirementRevision = MutableStateFlow(0L)
+    override val storageRetirementRevision: StateFlow<Long> = _storageRetirementRevision
+
+    override fun isStorageIdentityLive(storageIdentity: String): Boolean =
+        synchronized(storageIdentitiesLock) { storageIdentity in storageIdentities.values }
 
     private fun forgetStorageIdentity(dbName: String) {
-        synchronized(storageIdentitiesLock) { storageIdentities.remove(dbName) }
+        val retired = synchronized(storageIdentitiesLock) { storageIdentities.remove(dbName) }
+        if (retired != null) _storageRetirementRevision.update { it + 1 }
     }
 
     /** Guarded by [builtDbNamesLock]. Every database name this manager has built a pool for. */
@@ -828,12 +836,19 @@ open class DatabaseManager(private val datastore: DatabaseDataStore, private val
     private fun newDatabase(dbName: String): MeshtasticDatabase {
         val isFirstBuild = synchronized(builtDbNamesLock) { builtDbNames.add(dbName) }
         if (isFirstBuild) applyPendingRestore(dbName)
-        return buildDatabase(dbName)
+        val database = buildDatabase(dbName)
+        val replaced =
+            synchronized(storageIdentitiesLock) {
+                val previous = storageIdentities.put(dbName, database.storageIdentity)
+                previous?.takeIf { it != database.storageIdentity }
+            }
+        if (replaced != null) _storageRetirementRevision.update { it + 1 }
+        return database
     }
 
     /** Swaps a staged restore into place for [dbName]. Tests override it: in-memory databases have no files. */
     protected open fun applyPendingRestore(dbName: String) {
-        if (applyStagedRestore(dbName, getDatabaseFile(dbName), getFileSystem())) {
+        if (applyStagedRestore(dbName, databaseFileFor(dbName), getFileSystem())) {
             forgetStorageIdentity(dbName)
         }
     }
@@ -2322,16 +2337,17 @@ open class DatabaseManager(private val datastore: DatabaseDataStore, private val
     /**
      * Removes a database's files and invalidates state describing that backing storage only after the main database
      * file is gone. Platforms do not all report a failed delete (JVM `File.delete()` returns false without throwing),
-     * so the cross-platform existence check after deletion is the removal proof. A marker or staged restore left beside
-     * a retained database would move or replace it on the next start, and dropping its storage identity would orphan
-     * pending recovery obligations bound to that storage; each therefore stays while the database does.
+     * so the cross-platform existence check after deletion is the removal proof. Once removal is proven, the storage
+     * identity retires before fallible corrupt-marker and staged-restore cleanup, so a failed cleanup cannot leave a
+     * recreated database aliasing the deleted storage; a marker or staged restore beside a retained database stays
+     * while the database does.
      */
     private fun deleteDatabaseFilesAndMark(dbName: String) {
         deleteDatabaseFiles(dbName)
         val dbFile = databaseFileFor(dbName)
         if (!getFileSystem().exists(dbFile)) {
-            forgetCorruption(dbName)
             forgetStorageIdentity(dbName)
+            forgetCorruption(dbName)
             getFileSystem().delete(DatabaseBackup.stagedPath(dbFile), mustExist = false)
         }
     }

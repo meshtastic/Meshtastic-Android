@@ -36,6 +36,7 @@ import org.meshtastic.core.database.MeshtasticDatabase.Companion.configureCommon
 import org.meshtastic.core.database.di.DatabaseDataStore
 import org.meshtastic.core.database.di.asDatabaseDataStore
 import org.meshtastic.core.di.CoroutineDispatchers
+import java.io.IOException
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -98,6 +99,8 @@ class DatabaseManagerStorageIdentityJvmTest {
 
             assertTrue(FileSystem.SYSTEM.exists(dbFile), "the failed deletion leaves the database file")
             assertEquals(listOf(fileName), manager.deletedDatabaseNames)
+            assertEquals(0L, manager.retirementRevision)
+            assertTrue(manager.isIdentityLive(first.storageIdentity), "a retained database file is not retired")
 
             manager.switchActiveDatabase("addrA")
             val reopened = manager.currentDb.value
@@ -129,6 +132,8 @@ class DatabaseManagerStorageIdentityJvmTest {
 
             assertFalse(FileSystem.SYSTEM.exists(dbFile), "the evicted database file is removed")
             assertEquals(listOf(fileName), manager.deletedDatabaseNames)
+            assertEquals(1L, manager.retirementRevision)
+            assertFalse(manager.isIdentityLive(first.storageIdentity))
 
             manager.switchActiveDatabase("addrA")
             val reopened = manager.currentDb.value
@@ -137,9 +142,164 @@ class DatabaseManagerStorageIdentityJvmTest {
                 reopened.storageIdentity,
                 "a recreated database is a new storage incarnation",
             )
+            assertEquals(1L, manager.retirementRevision)
+            assertTrue(manager.isIdentityLive(reopened.storageIdentity))
         } finally {
             manager.close()
             runCurrent()
+        }
+    }
+
+    @Test
+    fun `a marker cleanup failure after deletion retires the identity and recreates a different one`() =
+        runTest(testDispatcher) {
+            val manager = PersistentIdentityManager(datastore, dispatchers, persistentDir)
+            manager.failClearCorruptMark = true
+            try {
+                manager.switchActiveDatabase("addrA")
+                val first = manager.currentDb.value
+                val fileName = buildDbName("addrA")
+                val dbFile = persistentDir / "$fileName.db"
+                assertTrue(FileSystem.SYSTEM.exists(dbFile), "precondition: the backing database file exists")
+
+                manager.switchActiveDatabase("addrB")
+                datastore.edit { it[intPreferencesKey(DatabaseConstants.CACHE_LIMIT_KEY)] = 1 }
+                manager.cacheLimit.first { it == 1 }
+                manager.debugEnforceCacheLimit()
+
+                assertFalse(FileSystem.SYSTEM.exists(dbFile), "the evicted database file is removed")
+                assertEquals(listOf(fileName), manager.deletedDatabaseNames)
+                assertEquals(1L, manager.retirementRevision)
+                assertFalse(manager.isIdentityLive(first.storageIdentity))
+
+                manager.failClearCorruptMark = false
+                manager.switchActiveDatabase("addrA")
+                val reopened = manager.currentDb.value
+                assertNotEquals(first.storageIdentity, reopened.storageIdentity)
+                assertEquals(1L, manager.retirementRevision)
+                assertFalse(manager.isIdentityLive(first.storageIdentity))
+                assertTrue(manager.isIdentityLive(reopened.storageIdentity))
+            } finally {
+                manager.failClearCorruptMark = false
+                manager.close()
+                runCurrent()
+            }
+        }
+
+    @Test
+    fun `switching away or closing a still-valid cached database does not retire it`() = runTest(testDispatcher) {
+        val manager = PersistentIdentityManager(datastore, dispatchers, persistentDir)
+        try {
+            manager.switchActiveDatabase("addrA")
+            val first = manager.currentDb.value
+            val fileName = buildDbName("addrA")
+            manager.switchActiveDatabase("addrB")
+            assertEquals(0L, manager.retirementRevision, "a transient switch must not retire the prior storage")
+
+            manager.closeCachedForTest(fileName)
+            assertTrue(FileSystem.SYSTEM.exists(persistentDir / "$fileName.db"), "the closed database file remains")
+            assertEquals(0L, manager.retirementRevision, "closing a still-valid file must not retire its storage")
+            assertTrue(manager.isIdentityLive(first.storageIdentity))
+
+            manager.switchActiveDatabase("addrA")
+            assertEquals(first.storageIdentity, manager.currentDb.value.storageIdentity)
+            assertEquals(0L, manager.retirementRevision)
+        } finally {
+            manager.close()
+            runCurrent()
+        }
+    }
+
+    @Test
+    fun `moving a corrupt database aside retires its old storage identity`() = runTest(testDispatcher) {
+        val manager = PersistentIdentityManager(datastore, dispatchers, persistentDir)
+        try {
+            manager.switchActiveDatabase("addrA")
+            val first = manager.currentDb.value
+            val fileName = buildDbName("addrA")
+            manager.switchActiveDatabase("addrB")
+            manager.closeCachedForTest(fileName)
+            manager.markCorruptForTest(fileName)
+
+            manager.switchActiveDatabase("addrA")
+
+            val recreated = manager.currentDb.value
+            assertNotEquals(first.storageIdentity, recreated.storageIdentity)
+            assertEquals(1L, manager.retirementRevision)
+            assertFalse(manager.isIdentityLive(first.storageIdentity))
+            assertTrue(manager.isIdentityLive(recreated.storageIdentity))
+            assertTrue(
+                FileSystem.SYSTEM.list(persistentDir).any { it.name.startsWith("$fileName.db.corrupt-") },
+                "the corrupt database files move aside",
+            )
+        } finally {
+            manager.close()
+            runCurrent()
+        }
+    }
+
+    @Test
+    fun `applying a staged restore retires the replaced storage identity`() = runTest(testDispatcher) {
+        val manager = PersistentIdentityManager(datastore, dispatchers, persistentDir)
+        manager.applyStagedRestores = true
+        try {
+            val fileName = buildDbName("addrA")
+            val dbFile = persistentDir / "$fileName.db"
+            val oldIdentity = manager.identityFor(fileName)
+            val backup = tmpDir / "restore-source.db"
+            createValidDatabaseFile(backup)
+            FileSystem.SYSTEM.copy(backup, DatabaseBackup.stagedPath(dbFile))
+
+            manager.switchActiveDatabase("addrA")
+
+            assertNotEquals(oldIdentity, manager.currentDb.value.storageIdentity)
+            assertEquals(1L, manager.retirementRevision)
+            assertFalse(manager.isIdentityLive(oldIdentity))
+            assertTrue(manager.isIdentityLive(manager.currentDb.value.storageIdentity))
+            assertFalse(FileSystem.SYSTEM.exists(DatabaseBackup.stagedPath(dbFile)))
+        } finally {
+            manager.close()
+            runCurrent()
+        }
+    }
+
+    @Test
+    fun `discarding an invalid staged restore keeps the existing storage identity`() = runTest(testDispatcher) {
+        val manager = PersistentIdentityManager(datastore, dispatchers, persistentDir)
+        manager.applyStagedRestores = true
+        try {
+            val fileName = buildDbName("addrA")
+            val dbFile = persistentDir / "$fileName.db"
+            val existingIdentity = manager.identityFor(fileName)
+            val staged = DatabaseBackup.stagedPath(dbFile)
+            FileSystem.SYSTEM.write(staged) { writeUtf8("not a database") }
+
+            manager.switchActiveDatabase("addrA")
+
+            assertEquals(existingIdentity, manager.currentDb.value.storageIdentity)
+            assertEquals(0L, manager.retirementRevision)
+            assertTrue(manager.isIdentityLive(existingIdentity))
+            assertFalse(FileSystem.SYSTEM.exists(staged))
+        } finally {
+            manager.close()
+            runCurrent()
+        }
+    }
+
+    private suspend fun createValidDatabaseFile(file: Path) {
+        FileSystem.SYSTEM.createDirectories(file.parent!!)
+        val database =
+            Room.databaseBuilder<MeshtasticDatabase>(
+                name = file.toString(),
+                factory = { MeshtasticDatabaseConstructor.initialize() },
+            )
+                .configureCommon()
+                .setDriver(BundledSQLiteDriver())
+                .build()
+        try {
+            database.nodeInfoDao().getMyNodeEntity()
+        } finally {
+            database.close()
         }
     }
 
@@ -149,9 +309,28 @@ class DatabaseManagerStorageIdentityJvmTest {
         private val persistentDir: Path,
     ) : DatabaseManager(datastore, testDispatchers) {
         var leaveFilesOnDelete = false
+        var applyStagedRestores = false
+        var failClearCorruptMark = false
         val deletedDatabaseNames = mutableListOf<String>()
+        val retirementRevision: Long
+            get() = storageRetirementRevision.value
 
-        override fun applyPendingRestore(dbName: String) = Unit
+        fun identityFor(dbName: String): String = backingStorageIdentity(dbName)
+
+        fun isIdentityLive(identity: String): Boolean = isStorageIdentityLive(identity)
+
+        fun markCorruptForTest(dbName: String) = markCorrupt(dbName)
+
+        suspend fun closeCachedForTest(dbName: String) = closeCachedDatabase(dbName)
+
+        override fun applyPendingRestore(dbName: String) {
+            if (applyStagedRestores) super.applyPendingRestore(dbName)
+        }
+
+        override fun clearCorruptMark(dbName: String) {
+            if (failClearCorruptMark) throw IOException("corrupt marker cleanup failed")
+            super.clearCorruptMark(dbName)
+        }
 
         override fun buildDatabase(dbName: String): MeshtasticDatabase = Room.databaseBuilder<MeshtasticDatabase>(
             name = (persistentDir / "$dbName.db").toString(),

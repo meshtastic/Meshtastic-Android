@@ -173,7 +173,15 @@ private fun swapInStagedRestore(staged: Path, dbFile: Path, fileSystem: FileSyst
         for (file in movedAside.asReversed()) fileSystem.atomicMove(DatabaseBackup.backupPath(file), file)
         throw e
     }
-    for (file in movedAside) fileSystem.delete(DatabaseBackup.backupPath(file))
+    // The staged file is installed: cleanup failures must not report the committed swap as failed or retain the old
+    // storage identity behind a completed replacement.
+    for (file in movedAside) {
+        try {
+            fileSystem.delete(DatabaseBackup.backupPath(file))
+        } catch (e: IOException) {
+            Logger.w(e) { "Failed to remove the backup copy of a restored database file" }
+        }
+    }
 }
 
 /**

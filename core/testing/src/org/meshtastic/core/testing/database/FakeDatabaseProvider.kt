@@ -16,22 +16,33 @@
  */
 package org.meshtastic.core.testing.database
 
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.update
 import org.meshtastic.core.database.DatabaseProvider
 import org.meshtastic.core.database.MeshtasticDatabase
+import org.meshtastic.core.database.StorageRetirementSource
 import org.meshtastic.core.database.getInMemoryDatabaseBuilder
 import kotlin.concurrent.Volatile
 
 /** A real [DatabaseProvider] that uses an in-memory database for testing. */
 @OptIn(ExperimentalCoroutinesApi::class)
-class FakeDatabaseProvider : DatabaseProvider {
+class FakeDatabaseProvider :
+    DatabaseProvider,
+    StorageRetirementSource {
     @Volatile private var db: MeshtasticDatabase = getInMemoryDatabaseBuilder().build()
     private val _currentDb = MutableStateFlow(db)
     override val currentDb: StateFlow<MeshtasticDatabase> = _currentDb
+
+    private val retirementLock = SynchronizedObject()
+    private val liveStorageIdentities = mutableSetOf(db.storageIdentity)
+    private val _storageRetirementRevision = MutableStateFlow(0L)
+    override val storageRetirementRevision: StateFlow<Long> = _storageRetirementRevision
 
     /** Optional barrier/fault hook used to prove overlapping repository writes before they enter Room. */
     var beforeWithDb: suspend () -> Unit = {}
@@ -46,8 +57,22 @@ class FakeDatabaseProvider : DatabaseProvider {
         return block(db)
     }
 
+    private fun trackStorage(database: MeshtasticDatabase) {
+        synchronized(retirementLock) { liveStorageIdentities += database.storageIdentity }
+    }
+
+    override fun isStorageIdentityLive(storageIdentity: String): Boolean =
+        synchronized(retirementLock) { storageIdentity in liveStorageIdentities }
+
+    /** Simulates [identity]'s backing storage incarnation being retired (deleted, replaced, or moved aside). */
+    fun retireStorage(identity: String) {
+        val retired = synchronized(retirementLock) { liveStorageIdentities.remove(identity) }
+        if (retired) _storageRetirementRevision.update { it + 1 }
+    }
+
     /** Points the provider at an open database without closing the previous one; tests own closing each database. */
     fun switchTo(database: MeshtasticDatabase) {
+        trackStorage(database)
         db = database
         _currentDb.value = database
     }
@@ -58,6 +83,7 @@ class FakeDatabaseProvider : DatabaseProvider {
      * window of a switch open: the active database has moved, the pager restart has not.
      */
     fun switchReadTargetTo(database: MeshtasticDatabase) {
+        trackStorage(database)
         db = database
     }
 
@@ -67,8 +93,10 @@ class FakeDatabaseProvider : DatabaseProvider {
      */
     fun switchToNewDatabase() {
         val previous = db
-        db = getInMemoryDatabaseBuilder().build()
-        _currentDb.value = db
+        val next = getInMemoryDatabaseBuilder().build()
+        trackStorage(next)
+        db = next
+        _currentDb.value = next
         previous.close()
     }
 

@@ -238,6 +238,29 @@ class DatabaseBackupJvmTest {
     }
 
     @Test
+    fun `a committed restore succeeds even when backup cleanup fails`() = runRealTimeTest {
+        val live = dir / "live.db"
+        val backup = dir / "backup.db"
+        createRealDatabase(backup)
+        val expected = fileSystem.read(backup) { readByteString() }
+        fileSystem.write(live) { writeUtf8("old contents") }
+        fileSystem.copy(backup, DatabaseBackup.stagedPath(live))
+        val cleanupFailing =
+            object : ForwardingFileSystem(FileSystem.SYSTEM) {
+                override fun delete(path: Path, mustExist: Boolean) {
+                    if (path.name.endsWith(DatabaseBackup.BACKUP_SUFFIX)) {
+                        throw IOException("simulated backup cleanup failure")
+                    }
+                    super.delete(path, mustExist)
+                }
+            }
+
+        assertTrue(applyStagedRestore("live", live, cleanupFailing))
+        assertEquals(expected, fileSystem.read(live) { readByteString() })
+        assertFalse(fileSystem.exists(DatabaseBackup.stagedPath(live)))
+    }
+
+    @Test
     fun `a failed move of the staged file leaves the original database in place`() = runRealTimeTest {
         val live = dir / "live.db"
         val staged = DatabaseBackup.stagedPath(live)
