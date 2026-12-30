@@ -35,6 +35,12 @@ internal sealed interface MessageScreenEvent {
     data class SendMessage(val text: String) : MessageScreenEvent
 
     /**
+     * Send a quick chat action immediately as a plain message with no reply parent. This path never resolves or clears
+     * the screen's reply target and never consumes or clears the composer draft.
+     */
+    data class SendQuickChat(val text: String) : MessageScreenEvent
+
+    /**
      * Send an emoji reaction to a specific message. The event carries the row's own database token: the controller
      * refuses a null or superseded token before any radio work, so a captured reaction can neither send against nor
      * persist onto a replacement row that reused its packet id.

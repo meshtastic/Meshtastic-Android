@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextContains
@@ -40,6 +41,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -49,6 +51,7 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -57,9 +60,12 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.DatabaseSource
+import org.meshtastic.core.model.QuickChatAction
 import org.meshtastic.core.repository.ActiveConversationTracker
 import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.TransparentModeController
+import org.meshtastic.core.repository.usecase.SendMessageOutcome
+import org.meshtastic.core.repository.usecase.SendMessageUseCase
 import org.meshtastic.core.testing.message.FakeMessagingController
 import org.meshtastic.core.testing.message.FakeQuickChatActionRepository
 import org.meshtastic.core.testing.message.FakeSendMessageUseCase
@@ -84,6 +90,8 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 /**
  * The reply send route through the real [MessageScreen] event boundary: a captured reply's packet id rides on the send,
@@ -190,6 +198,199 @@ class MessageReplySendRouteTest {
     }
 
     @Test
+    fun quickChatInstantActionsSendPlainWithoutClearingTheDraftOrReplyTarget() = runComposeUiTest {
+        seedConversation()
+        val scripted = ScriptedSendMessageUseCase()
+        val firstQuickGate = CompletableDeferred<Unit>()
+        val secondQuickGate = CompletableDeferred<Unit>()
+        val composerGate = CompletableDeferred<Unit>()
+        scripted.gates += firstQuickGate
+        scripted.gates += secondQuickGate
+        scripted.gates += composerGate
+        val viewModel =
+            buildViewModel(
+                sendUseCase = scripted,
+                quickChatActions =
+                listOf(
+                    QuickChatAction(
+                        uuid = 1L,
+                        name = QUICK_ONE_LABEL,
+                        message = QUICK_TEXT,
+                        mode = QuickChatAction.Mode.Instant,
+                        position = 0,
+                    ),
+                    QuickChatAction(
+                        uuid = 2L,
+                        name = QUICK_TWO_LABEL,
+                        message = OTHER_QUICK_TEXT,
+                        mode = QuickChatAction.Mode.Instant,
+                        position = 1,
+                    ),
+                ),
+                showQuickChatEnabled = true,
+            )
+        show(viewModel)
+        waitUntil { onAllNodesWithText(ROW_TEXT).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil { viewModel.currentDraftOwner()?.contactKey == CONTACT_KEY }
+        captureReply()
+        waitUntil { onAllNodesWithText(QUICK_ONE_LABEL).fetchSemanticsNodes().isNotEmpty() }
+        replaceComposerText(QUICK_TEXT)
+        waitUntil { viewModel.draftMessage.value == QUICK_TEXT }
+        waitForIdle()
+
+        onNodeWithText(QUICK_ONE_LABEL).assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil { scripted.sent.size == 1 }
+        // A distinct quick action is its own plain send, not a submission of the composer draft.
+        onNodeWithText(QUICK_TWO_LABEL).assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil { scripted.sent.size == 2 }
+        assertEquals(
+            listOf(
+                ScriptedSendMessageUseCase.Sent(QUICK_TEXT, CONTACT_KEY, null),
+                ScriptedSendMessageUseCase.Sent(OTHER_QUICK_TEXT, CONTACT_KEY, null),
+            ),
+            scripted.sent,
+        )
+        assertEquals(QUICK_TEXT, fieldText(), "quick chat must not consume an equal composer draft")
+        assertEquals(QUICK_TEXT, viewModel.draftMessage.value)
+        onNodeWithContentDescription(CANCEL_REPLY).assertIsDisplayed()
+
+        secondQuickGate.complete(Unit)
+        firstQuickGate.complete(Unit)
+        waitUntil { scripted.finished.size == 2 }
+        waitForIdle()
+        assertEquals(QUICK_TEXT, fieldText(), "an accepted quick chat must not clear an equal composer draft")
+        assertEquals(QUICK_TEXT, viewModel.draftMessage.value)
+        onNodeWithContentDescription(CANCEL_REPLY).assertIsDisplayed()
+
+        clickComposerSend()
+        waitUntil { scripted.sent.size == 3 }
+        assertEquals(
+            ScriptedSendMessageUseCase.Sent(QUICK_TEXT, CONTACT_KEY, REPLY_PACKET_ID),
+            scripted.sent.last(),
+        )
+        assertEquals(QUICK_TEXT, fieldText(), "the composer keeps its draft until the send is accepted")
+        onNodeWithContentDescription(CANCEL_REPLY).assertIsDisplayed()
+
+        composerGate.complete(Unit)
+        waitUntil { scripted.finished.size == 3 }
+        waitUntil { fieldText().isEmpty() }
+        waitUntil { onAllNodesWithContentDescription(CANCEL_REPLY).fetchSemanticsNodes().isEmpty() }
+        waitUntil { viewModel.draftMessage.value == "" }
+        waitForIdle()
+        assertEquals(QUICK_TEXT, scripted.sent.last().text)
+    }
+
+    @Test
+    fun quickChatRefusalAndConnectionOrSourceStalenessKeepTheDraftAndReplyTarget() = runComposeUiTest {
+        seedConversation()
+        sendMessageUseCase.outcome = SendMessageOutcome.Refused
+        val viewModel =
+            buildViewModel(
+                quickChatActions =
+                listOf(
+                    QuickChatAction(
+                        uuid = 1L,
+                        name = QUICK_ONE_LABEL,
+                        message = QUICK_TEXT,
+                        mode = QuickChatAction.Mode.Instant,
+                        position = 0,
+                    ),
+                ),
+                showQuickChatEnabled = true,
+            )
+        show(viewModel)
+        waitUntil { onAllNodesWithText(ROW_TEXT).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil { viewModel.currentDraftOwner()?.contactKey == CONTACT_KEY }
+        captureReply()
+        waitUntil { onAllNodesWithText(QUICK_ONE_LABEL).fetchSemanticsNodes().isNotEmpty() }
+        replaceComposerText(KEPT_DRAFT)
+        waitUntil { viewModel.draftMessage.value == KEPT_DRAFT }
+        waitForIdle()
+
+        onNodeWithText(QUICK_ONE_LABEL).assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil { sendMessageUseCase.sent.size == 1 }
+        waitForIdle()
+        assertEquals(listOf(FakeSendMessageUseCase.Sent(QUICK_TEXT, CONTACT_KEY, null)), sendMessageUseCase.sent)
+        assertEquals(KEPT_DRAFT, fieldText(), "a refused quick chat must not consume the composer draft")
+        assertEquals(KEPT_DRAFT, viewModel.draftMessage.value)
+        onNodeWithContentDescription(CANCEL_REPLY).assertIsDisplayed()
+
+        val connectedAction =
+            assertNotNull(
+                onNodeWithText(QUICK_ONE_LABEL)
+                    .assertIsEnabled()
+                    .fetchSemanticsNode()
+                    .config[SemanticsActions.OnClick]
+                    .action,
+            )
+        runOnUiThread {
+            connectionStateProvider.setConnectionState(ConnectionState.Disconnected)
+            connectedAction()
+        }
+        waitForIdle()
+        assertEquals(1, sendMessageUseCase.sent.size, "a disconnected radio refuses the quick action")
+        assertEquals(KEPT_DRAFT, fieldText())
+        onNodeWithContentDescription(CANCEL_REPLY).assertIsDisplayed()
+
+        connectionStateProvider.setConnectionState(ConnectionState.Connected)
+        waitForIdle()
+        val sourceAAction =
+            assertNotNull(
+                onNodeWithText(QUICK_ONE_LABEL)
+                    .assertIsEnabled()
+                    .fetchSemanticsNode()
+                    .config[SemanticsActions.OnClick]
+                    .action,
+            )
+        val sourceB = DatabaseSource()
+        runOnUiThread {
+            packetRepository.publishMessageSource(sourceB)
+            sourceAAction()
+        }
+        waitForIdle()
+        assertEquals(1, sendMessageUseCase.sent.size, "a click captured under the superseded source is refused")
+        assertTrue(packetRepository.draftWrites.none { it.source == sourceB && it.draft == QUICK_TEXT })
+    }
+
+    @Test
+    fun appendingQuickChatEditsTheDraftAndTheNextComposerSendStillReplies() = runComposeUiTest {
+        seedConversation()
+        val viewModel =
+            buildViewModel(
+                quickChatActions =
+                listOf(
+                    QuickChatAction(
+                        uuid = 1L,
+                        name = QUICK_APPEND_LABEL,
+                        message = APPEND_TEXT,
+                        mode = QuickChatAction.Mode.Append,
+                        position = 0,
+                    ),
+                ),
+                showQuickChatEnabled = true,
+            )
+        show(viewModel)
+        waitUntil { onAllNodesWithText(ROW_TEXT).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil { viewModel.currentDraftOwner()?.contactKey == CONTACT_KEY }
+        captureReply()
+        waitUntil { onAllNodesWithText(QUICK_APPEND_LABEL).fetchSemanticsNodes().isNotEmpty() }
+
+        onNodeWithText(QUICK_APPEND_LABEL).performClick()
+        waitUntil { fieldText() == APPEND_TEXT }
+        waitUntil { viewModel.draftMessage.value == APPEND_TEXT }
+        waitForIdle()
+
+        clickComposerSend()
+        waitUntil { sendMessageUseCase.sent.isNotEmpty() }
+        assertEquals(
+            listOf(FakeSendMessageUseCase.Sent(APPEND_TEXT, CONTACT_KEY, REPLY_PACKET_ID)),
+            sendMessageUseCase.sent,
+        )
+        waitUntil { fieldText().isEmpty() }
+        waitUntil { onAllNodesWithContentDescription(CANCEL_REPLY).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
     fun screenRecreationStartsCleanAndTheReplySendIsPlain() = runComposeUiTest {
         seedConversation()
         val generation = mutableStateOf(0)
@@ -245,6 +446,35 @@ class MessageReplySendRouteTest {
         assertEquals("", field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
     }
 
+    private fun ComposeUiTest.fieldText(): String =
+        onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText))
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.EditableText]
+            .text
+
+    private fun ComposeUiTest.replaceComposerText(text: String) {
+        waitForIdle()
+        val field = onNode(hasSetTextAction())
+        field.requestFocus()
+        waitForIdle()
+        field.performTextReplacement(text)
+        waitForIdle()
+    }
+
+    private fun ComposeUiTest.clickComposerSend() {
+        waitForIdle()
+        onNode(
+            hasClickAction() and
+                !hasSetTextAction() and
+                hasAnyDescendant(hasContentDescription(SEND_LABEL)) and
+                !hasAnyDescendant(hasClickAction()),
+            useUnmergedTree = true,
+        )
+            .assertIsEnabled()
+            .performSemanticsAction(SemanticsActions.OnClick)
+        waitForIdle()
+    }
+
     private fun ComposeUiTest.show(viewModel: MessageViewModel, generation: MutableState<Int> = mutableStateOf(0)) =
         setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides ResumedLifecycleOwner()) {
@@ -264,23 +494,27 @@ class MessageReplySendRouteTest {
             }
         }
 
-    private fun buildViewModel(): MessageViewModel {
+    private fun buildViewModel(
+        sendUseCase: SendMessageUseCase = sendMessageUseCase,
+        quickChatActions: List<QuickChatAction> = emptyList(),
+        showQuickChatEnabled: Boolean = false,
+    ): MessageViewModel {
         connectionStateProvider.setConnectionState(ConnectionState.Connected)
         return MessageViewModel(
             savedStateHandle = SavedStateHandle(mapOf("contactKey" to CONTACT_KEY)),
             nodeRepository = nodeRepository,
             radioConfigRepository = FakeRadioConfigRepository(),
-            quickChatActionRepository = FakeQuickChatActionRepository(),
+            quickChatActionRepository = FakeQuickChatActionRepository().apply { setActions(quickChatActions) },
             connectionStateProvider = connectionStateProvider,
             messagingController = FakeMessagingController(),
             packetRepository = packetRepository,
-            uiPrefs = FakeUiPrefs().apply { showQuickChat.value = false },
+            uiPrefs = FakeUiPrefs().apply { this.showQuickChat.value = showQuickChatEnabled },
             customEmojiPrefs = FakeCustomEmojiPrefs(),
             homoglyphEncodingPrefs = FakeHomoglyphPrefs(),
             filterPrefs = FakeFilterPrefs(),
             meshNotificationManager = FakeMeshNotificationManager(),
             activeConversationTracker = ActiveConversationTracker(),
-            sendMessageUseCase = sendMessageUseCase,
+            sendMessageUseCase = sendUseCase,
             messageTranslationService = ScreenTranslationService(),
             snackbarManager = SnackbarManager(),
             transparentModeController =
@@ -322,6 +556,30 @@ class MessageReplySendRouteTest {
         from = REMOTE_USER_ID
     }
 
+    private class ScriptedSendMessageUseCase : SendMessageUseCase {
+        data class Sent(val text: String, val contactKey: String, val replyId: Int?)
+
+        val sent = mutableListOf<Sent>()
+        val finished = mutableListOf<Sent>()
+        val gates = mutableListOf<CompletableDeferred<Unit>>()
+
+        override suspend fun invoke(
+            text: String,
+            contactKey: String,
+            replyId: Int?,
+            expectedSource: DatabaseSource?,
+        ): SendMessageOutcome {
+            val entry = Sent(text, contactKey, replyId)
+            sent += entry
+            gates.removeFirstOrNull()?.await()
+            finished += entry
+            return SendMessageOutcome.Queued(1)
+        }
+
+        override suspend fun resend(uuid: Long, contactKey: String, source: DatabaseSource?): SendMessageOutcome =
+            SendMessageOutcome.Refused
+    }
+
     private class ScreenTranslationService : MessageTranslationService {
         override suspend fun translate(text: String, targetLocale: String): TranslationResult =
             TranslationResult.Unavailable
@@ -348,6 +606,13 @@ class MessageReplySendRouteTest {
         const val OTHER_ROW_TEXT = "message two"
         const val FIRST_TEXT = "first reply"
         const val SECOND_TEXT = "second message"
+        const val QUICK_TEXT = "quick hello"
+        const val OTHER_QUICK_TEXT = "quick check-in"
+        const val APPEND_TEXT = "appended quick text"
+        const val KEPT_DRAFT = "draft kept"
+        const val QUICK_ONE_LABEL = "Quick One"
+        const val QUICK_TWO_LABEL = "Quick Two"
+        const val QUICK_APPEND_LABEL = "Quick Append"
         const val MORE_ACTIONS_LABEL = "More message actions"
         const val REPLY_LABEL = "Reply"
         const val CANCEL_REPLY = "Cancel reply"

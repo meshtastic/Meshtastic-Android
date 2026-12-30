@@ -90,6 +90,7 @@ import org.meshtastic.feature.messaging.translation.DownloadResult
 import org.meshtastic.feature.messaging.translation.MessageTranslationService
 import org.meshtastic.feature.messaging.translation.TranslationResult
 import org.meshtastic.proto.ChannelSet
+import org.meshtastic.sdk.ConnectionState
 
 /**
  * Test seam for resolving [UiText] to a plain string. Unit tests replace [resolve] so ViewModel snackbar paths don't
@@ -797,6 +798,30 @@ class MessageViewModel(
         safeLaunch(errorEvents = sendErrorEvents, tag = "sendMessage") {
             reportTransparentMode(sendMessageUseCase.invoke(str, contactKey, replyId))
         }
+    }
+
+    /**
+     * Sends a direct quick chat action as a plain message with no reply parent. The composer draft, its pending
+     * submission and the screen's reply target are untouched, so a user's draft equal to the quick text survives even
+     * an accepted send. The action is admitted only while the composer owns [contactKey], the radio is connected and
+     * [owner] still matches the view model's ownership; the captured source is checked before launch and carried into
+     * the send so a database switch before or during admission refuses instead of writing into the replacement. A
+     * failure or refusal changes no draft state, leaving the composer unchanged for retry.
+     */
+    fun sendQuickChatMessage(str: String, contactKey: String, owner: DraftOwner?): Boolean {
+        val expectedOwner =
+            currentDraftOwner()?.takeIf { current ->
+                ownerAdmitted(owner, current) &&
+                    current.contactKey == contactKey &&
+                    connectionState.value is ConnectionState.Connected
+            } ?: return false
+        val expectedSource = expectedOwner.source
+        safeLaunch(errorEvents = sendErrorEvents, tag = "sendQuickChat") {
+            if (packetRepository.activeSource() != expectedSource) return@safeLaunch
+            val outcome = sendMessageUseCase.invoke(str, contactKey, replyId = null, expectedSource = expectedSource)
+            reportTransparentMode(outcome)
+        }
+        return true
     }
 
     /**

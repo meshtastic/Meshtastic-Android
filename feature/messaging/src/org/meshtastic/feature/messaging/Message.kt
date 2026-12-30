@@ -593,6 +593,17 @@ fun MessageScreen(
                         )
                     }
 
+                    is MessageScreenEvent.SendQuickChat -> {
+                        // Direct quick chat stays a plain send: it never resolves or clears the reply target and never
+                        // touches the composer draft or its pending submission. Ownership is read at action time so a
+                        // source publication between composition and click is refused by the view model.
+                        viewModel.sendQuickChatMessage(
+                            str = event.text,
+                            contactKey = contactKey,
+                            owner = fieldOwnership,
+                        )
+                    }
+
                     is MessageScreenEvent.SendReaction ->
                         viewModel.sendReaction(event.emoji, event.messageId, contactKey, event.source)
 
@@ -699,7 +710,7 @@ fun MessageScreen(
                                 handleQuickChatAction(
                                     action = action,
                                     messageInputState = messageInputState,
-                                    onSendMessage = { text -> onEvent(MessageScreenEvent.SendMessage(text)) },
+                                    onSendMessage = { text -> onEvent(MessageScreenEvent.SendQuickChat(text)) },
                                 )
                             },
                         )
