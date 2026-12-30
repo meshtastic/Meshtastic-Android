@@ -68,6 +68,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -238,6 +239,23 @@ class FirmwareUpdateViewModelTest : FirmwareUpdateViewModelTestFixture() {
         )
         assertTrue(state.verified, "The Success published after reconnecting is the final, verified one")
         assertEquals(listOf(123), radioController.factoryResetCalls)
+    }
+
+    @Test
+    fun `a radio back three minutes after a low-speed update is still verified`() = runTest {
+        advanceUntilIdle()
+        firmwareUpdateManager.startUpdateHandler = { _, _, _, updateState, _ ->
+            updateState(FirmwareUpdateState.Success(wasLowSpeedTransfer = true))
+            null
+        }
+        viewModel.startUpdate()
+        advanceTimeBy(3.minutes)
+        assertIs<FirmwareUpdateState.Verifying>(viewModel.state.value)
+
+        radioController.setConnectionState(ConnectionState.Connected)
+        advanceUntilIdle()
+
+        assertTrue(assertIs<FirmwareUpdateState.Success>(viewModel.state.value).verified)
     }
 
     @Test

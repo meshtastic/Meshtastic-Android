@@ -124,6 +124,9 @@ private const val USB_REATTACH_PERMISSION_WAIT = 30_000L
 
 // A weak BLE link may need several connect attempts plus the full handshake before the node reports back.
 private val VERIFY_TIMEOUT = 2.minutes
+
+// A stock bootloader before 0.10.0 can hang after the upload until the firmware's 90 s watchdog resets the radio.
+private val SLOW_BOOTLOADER_VERIFY_TIMEOUT = 4.minutes
 private val VERIFY_DELAY = 2.seconds
 private const val MIN_BATTERY_LEVEL = 10
 private const val LOCAL_RELEASE_ID = "local"
@@ -1747,7 +1750,7 @@ class FirmwareUpdateViewModel(
         var admission: VerifiedAdmission? = null
         var selectionLost = false
         try {
-            withTimeoutOrNull(VERIFY_TIMEOUT) {
+            withTimeoutOrNull(if (wasLowSpeedTransfer) SLOW_BOOTLOADER_VERIFY_TIMEOUT else VERIFY_TIMEOUT) {
                 var step = awaitVerifiedSession(address, expected)
                 // Lock acquisition and the session ownership check share the single verification deadline. A
                 // same-address replacement in the settle-to-admit gap loops back to reacquire and re-verify it.
