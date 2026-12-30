@@ -17,6 +17,7 @@
 package org.meshtastic.feature.node.list
 
 import org.meshtastic.core.model.Node
+import org.meshtastic.proto.MeshPacket
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -33,8 +34,15 @@ class RemovableUnheardNodesTest {
         num: Int,
         heardOnCurrentLora: Boolean = false,
         viaMqtt: Boolean = false,
+        lastTransport: Int = 0,
         isFavorite: Boolean = false,
-    ) = Node(num = num, heardOnCurrentLora = heardOnCurrentLora, viaMqtt = viaMqtt, isFavorite = isFavorite)
+    ) = Node(
+        num = num,
+        heardOnCurrentLora = heardOnCurrentLora,
+        viaMqtt = viaMqtt,
+        lastTransport = lastTransport,
+        isFavorite = isFavorite,
+    )
 
     @Test
     fun offersANodeNotHeardOnTheConfigInForceNow() {
@@ -50,6 +58,18 @@ class RemovableUnheardNodesTest {
         val nodes = listOf(node(2, viaMqtt = true), node(3))
 
         assertEquals(listOf(3), selectRemovableUnheardNodes(nodes, ourNum).map { it.num })
+    }
+
+    @Test
+    fun neverOffersUdpNodesButStillOffersLoraNodes() {
+        val nodes =
+            listOf(
+                node(2, lastTransport = MeshPacket.TransportMechanism.TRANSPORT_MULTICAST_UDP.value),
+                node(3, lastTransport = MeshPacket.TransportMechanism.TRANSPORT_UNICAST_UDP.value),
+                node(4, lastTransport = MeshPacket.TransportMechanism.TRANSPORT_LORA.value),
+            )
+
+        assertEquals(listOf(4), selectRemovableUnheardNodes(nodes, ourNum).map { it.num })
     }
 
     @Test
