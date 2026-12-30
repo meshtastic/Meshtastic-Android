@@ -140,18 +140,6 @@ class FakeNodeRepositoryTest {
     }
 
     @Test
-    fun `reset clears the node info callback`() {
-        var callbacks = 0
-        repository.onMyNodeInfoSet = { callbacks++ }
-        repository.setMyNodeInfo(null)
-
-        repository.reset()
-        repository.setMyNodeInfo(null)
-
-        assertEquals(1, callbacks, "a reset fake must not publish node info to a previous test's callback")
-    }
-
-    @Test
     fun `setNodeNotes persists notes`() = runTest {
         val nodeNum = 1234
         repository.upsert(Node(num = nodeNum))

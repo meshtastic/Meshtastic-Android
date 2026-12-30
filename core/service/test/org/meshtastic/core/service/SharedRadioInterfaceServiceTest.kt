@@ -1763,7 +1763,6 @@ class SharedRadioInterfaceServiceTest {
     /**
      * The one production interleaving the fake cannot produce: a [SharedRadioInterfaceService.disconnect] is serialized
      * with the arm on the link mutex, but the lock-free [stopLinkAdmission] can land inside the link's refresh hook.
-     * The fake-side contract of the same rejection is pinned by FakeRadioInterfaceServiceGattRefreshTest.
      */
     @Test
     fun `a lifecycle stop inside the refresh hook rejects the queued arm`() = runTest(testDispatcher) {

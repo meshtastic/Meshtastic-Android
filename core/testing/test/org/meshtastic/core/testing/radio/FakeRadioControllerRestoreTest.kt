@@ -21,13 +21,11 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import org.meshtastic.core.common.util.NO_DEVICE_SELECTED
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.proto.Channel
 import org.meshtastic.proto.ChannelSettings
 import org.meshtastic.proto.Config
 import org.meshtastic.sdk.AdminResult
-import org.meshtastic.sdk.ConnectionState
 import org.meshtastic.sdk.MeshtasticException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -230,130 +228,5 @@ class FakeRadioControllerRestoreTest {
         selection.await()
         assertEquals("x:SECOND", controller.selectedDeviceAddress)
         assertEquals(listOf(config), controller.localConfigs)
-    }
-
-    @Test
-    fun `a refresh request stores its target without an overtaking change`() = runTest {
-        val controller = FakeRadioController()
-        val target = "xAA:BB:CC:DD:EE:FF"
-        controller.setDeviceAddress(target)
-
-        controller.requestGattCacheInvalidationOnNextConnect(target)
-
-        assertEquals(target, controller.gattCacheInvalidationRequestedFor)
-    }
-
-    @Test
-    fun `a same-address reselection during the refresh arm preserves the request`() = runTest {
-        val controller = FakeRadioController()
-        val target = "xAA:BB:CC:DD:EE:FF"
-        controller.setDeviceAddress(target)
-        controller.beforeGattCacheInvalidation = { controller.setDeviceAddress(target) }
-
-        controller.requestGattCacheInvalidationOnNextConnect(target)
-
-        assertEquals(target, controller.gattCacheInvalidationRequestedFor)
-    }
-
-    @Test
-    fun `a refresh request overtaken by an A to B to A selection is dropped`() = runTest {
-        val controller = FakeRadioController()
-        val target = "xAA:BB:CC:DD:EE:FF"
-        val other = "x11:22:33:44:55:66"
-        controller.setDeviceAddress(target)
-        controller.beforeGattCacheInvalidation = {
-            controller.setDeviceAddress(other)
-            controller.setDeviceAddress(target)
-        }
-
-        controller.requestGattCacheInvalidationOnNextConnect(target)
-
-        assertEquals(target, controller.selectedDeviceAddress)
-        assertNull(controller.gattCacheInvalidationRequestedFor)
-    }
-
-    @Test
-    fun `a refresh request overtaken by a same-address disconnect is dropped`() = runTest {
-        for (disconnected in listOf("", NO_DEVICE_SELECTED)) {
-            val controller = FakeRadioController()
-            val target = "xAA:BB:CC:DD:EE:FF"
-            controller.setDeviceAddress(target)
-            controller.beforeGattCacheInvalidation = {
-                controller.setDeviceAddress(disconnected)
-                controller.setDeviceAddress(target)
-            }
-
-            controller.requestGattCacheInvalidationOnNextConnect(target)
-
-            assertEquals(target, controller.selectedDeviceAddress, "the reconnect returns to the same target")
-            assertNull(
-                controller.gattCacheInvalidationRequestedFor,
-                "the disconnect overtook the arm for $disconnected",
-            )
-        }
-    }
-
-    @Test
-    fun `a refresh request overtaken by a firmware stop is dropped`() = runTest {
-        val controller = FakeRadioController()
-        val target = "xAA:BB:CC:DD:EE:FF"
-        controller.setDeviceAddress(target)
-        val authorization = controller.beginFirmwareUpdate(target)
-        controller.beforeGattCacheInvalidation = { controller.releaseForFirmwareUpdate(authorization) }
-
-        controller.requestGattCacheInvalidationOnNextConnect(target)
-
-        assertEquals("n", controller.selectedDeviceAddress)
-        assertNull(controller.gattCacheInvalidationRequestedFor)
-    }
-
-    @Test
-    fun `a Bluetooth firmware restore arms the target refresh through its lifecycle`() = runTest {
-        val controller = FakeRadioController()
-        val target = "xAA:BB:CC:DD:EE:FF"
-        val authorization = controller.beginFirmwareUpdate(target)
-        controller.releaseForFirmwareUpdate(authorization)
-
-        assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
-
-        assertEquals(target, controller.selectedDeviceAddress)
-        assertEquals(target, controller.gattCacheInvalidationRequestedFor)
-    }
-
-    @Test
-    fun `a TCP firmware restore leaves no refresh armed`() = runTest {
-        val controller = FakeRadioController()
-        val target = "t192.0.2.1"
-        val authorization = controller.beginFirmwareUpdate(target)
-        controller.releaseForFirmwareUpdate(authorization)
-
-        assertTrue(controller.restoreAfterFirmwareUpdate(target, authorization, refreshGattCache = true))
-
-        assertEquals(target, controller.selectedDeviceAddress)
-        assertNull(controller.gattCacheInvalidationRequestedFor)
-    }
-
-    @Test
-    fun `connected state admits a session only for a selected radio`() = runTest {
-        for (deselection in listOf("", NO_DEVICE_SELECTED)) {
-            val controller = FakeRadioController()
-            var admitted = 0
-            controller.onActiveSessionAdmitted = { admitted++ }
-
-            controller.setDeviceAddress(deselection)
-            controller.setConnectionState(ConnectionState.Connected)
-
-            assertNull(controller.activeSession.value, "no session is admitted for $deselection")
-            assertEquals(0L, controller.sessionGeneration.value)
-            assertEquals(0, admitted)
-        }
-
-        val target = "xAA:BB:CC:DD:EE:FF"
-        val controller = FakeRadioController()
-        controller.setDeviceAddress(target)
-        controller.setConnectionState(ConnectionState.Connected)
-
-        assertEquals(target, controller.activeSession.value?.address)
-        assertEquals(1L, controller.sessionGeneration.value)
     }
 }

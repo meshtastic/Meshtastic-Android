@@ -1462,7 +1462,11 @@ class RadioControllerImplTest {
                 shared.pendingGattCacheInvalidationAddress,
                 "production arms the cache refresh for Bluetooth addresses only",
             )
-            assertTrue(links.opened.isEmpty() || links.opened.all { it.gattRefreshes == 0 })
+            assertEquals(
+                0,
+                links.opened.single().gattRefreshes,
+                "the opened TCP link takes no cache refresh",
+            )
         }
     }
 
