@@ -34,13 +34,23 @@
   },
   "packageRules": [
     {
-      "description": "AndroidX and com.android.* resolve only from Google's Maven repository. The project's repository settings route them there, which Renovate does not read, so without this rule it looks them up everywhere except Google's repository and finds nothing.",
+      "description": "Maven Central answers Mend's hosted Renovate with 429, so look Central packages up on Google's mirror of it. Keep this rule first: the Google Maven rule below overrides it. Remove it once Mend's own proxy is on (renovatebot/renovate discussion 48599).",
+      "matchDatasources": [
+        "maven"
+      ],
+      "registryUrls": [
+        "https://maven-central.storage-download.googleapis.com/maven2/"
+      ]
+    },
+    {
+      "description": "AndroidX, com.android.*, Play services, Firebase and ML Kit resolve only from Google's Maven repository. The project's repository settings route them there, which Renovate does not read, so without this rule it looks them up everywhere except Google's repository and finds nothing.",
       "matchDatasources": [
         "maven"
       ],
       "matchPackageNames": [
         "/^androidx\\./",
-        "/^com\\.android\\./"
+        "/^com\\.android\\./",
+        "/^com\\.google\\.(android\\.gms|firebase|mlkit):/"
       ],
       "registryUrls": [
         "https://dl.google.com/android/maven2/"
@@ -97,6 +107,13 @@
         "org.meshtastic:protobufs"
       ],
       "allowedVersions": "/^\\d+\\.\\d+\\.\\d+(\\.\\d+-g[0-9a-f]+-SNAPSHOT)?$/"
+    },
+    {
+      "description": "Guava stays on its -android flavor: Renovate sorts -jre after it and would offer the swap as a patch, which automerges.",
+      "matchPackageNames": [
+        "com.google.guava:guava"
+      ],
+      "allowedVersions": "/-android$/"
     },
     {
       "description": "Group CMP and the androidx.compose artifacts that track it so Renovate bumps them together (see PR #5180). Every artifact pinned to the `androidx-compose-bom-aligned` catalog ref must be listed here: bumping any one of them rewrites that shared ref, so an ungrouped artifact silently drags the Android Compose stack out of step with CMP (see PR #6651).",
