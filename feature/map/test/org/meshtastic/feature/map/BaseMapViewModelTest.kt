@@ -17,8 +17,12 @@
 package org.meshtastic.feature.map
 
 import app.cash.turbine.test
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -48,6 +52,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class BaseMapViewModelTest {
@@ -189,6 +194,25 @@ class BaseMapViewModelTest {
         nodeRepository.setNodes(testNodes)
 
         assertEquals(3, nodeRepository.nodeDBbyNum.value.size)
+    }
+
+    @Test
+    fun `an ambiguous waypoint submission is not retried or recorded as sent`() = runTest(testDispatcher) {
+        val attempted = mutableListOf<DataPacket>()
+        val submission = CompletableDeferred<Job>()
+        radioController.onSendMessage = { packet ->
+            attempted += packet
+            submission.complete(currentCoroutineContext().job)
+            error("submission uncertain")
+        }
+
+        viewModel.sendWaypoint(assertNotNull(waypointPacket(id = 17, expire = 0).waypoint))
+        // The send runs on the real IO dispatcher. Wait for its error handling, not just entry into the radio.
+        submission.await().join()
+
+        assertEquals(17, attempted.single().waypoint?.id)
+        assertTrue(radioController.sentPackets.isEmpty())
+        assertTrue(packetRepository.storedPackets.isEmpty())
     }
 
     @Test

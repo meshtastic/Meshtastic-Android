@@ -59,6 +59,7 @@ import org.meshtastic.sdk.QueueReceipt
 import org.meshtastic.sdk.RadioClient
 import org.meshtastic.sdk.SendFailure
 import org.meshtastic.sdk.SendOutcome
+import org.meshtastic.sdk.SendState
 import kotlin.random.Random
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -118,6 +119,22 @@ class PacketHandlerImpl(
         data class Reaction(val id: PersistedReactionId) : PersistedStatusTarget
     }
 
+    private sealed interface SendAdmission {
+        data object Admitted : SendAdmission
+
+        data object Refused : SendAdmission
+
+        data class Ambiguous(val detail: String? = null, val cause: Throwable? = null) : SendAdmission
+    }
+
+    private sealed interface Submission {
+        data class Started(val handle: PacedMessageHandle) : Submission
+
+        data class Ambiguous(val cause: Throwable? = null) : Submission
+
+        data object Refused : Submission
+    }
+
     private val timeoutMutex = Mutex()
     private val sendAckTimeoutJobs = mutableMapOf<PersistedStatusTarget, Job>()
 
@@ -144,6 +161,7 @@ class PacketHandlerImpl(
         if (!Data.ADAPTER.isWithinSizeLimit(data, Constants.DATA_PAYLOAD_LEN.value)) {
             rejectPermanentData(p, "Message too long: ${Data.ADAPTER.encodedSize(data)} bytes")
         }
+        val previousStatus = p.status
         p.status = MessageStatus.QUEUED
         val packet =
             try {
@@ -151,12 +169,29 @@ class PacketHandlerImpl(
             } catch (e: IllegalArgumentException) {
                 rejectPermanentData(p, e.message ?: "Unknown destination node")
             }
-        if (packet == null || !sendToRadio(packet, admittedSource)) {
+        if (packet == null) {
             p.status = MessageStatus.ERROR
             // Persistence owners treat a normal return as successful admission; throw so they can requeue or fail it.
             throw RadioRequestRejectedException("Data packet")
         }
-        p.time = nowMillis
+        when (val admission = sendForAdmission(packet, admittedSource)) {
+            SendAdmission.Admitted -> p.time = nowMillis
+
+            SendAdmission.Refused -> {
+                p.status = MessageStatus.ERROR
+                // Persistence owners treat a normal return as successful admission; throw so they can requeue or fail.
+                throw RadioRequestRejectedException("Data packet")
+            }
+
+            is SendAdmission.Ambiguous -> {
+                // A duplicate in-flight ID or unknown SDK failure may already own this packet on the radio. Keep the
+                // caller's pending state and throw a generic failure so existing ambiguous result paths reconcile it
+                // instead of treating it as a definite pre-admission refusal to roll back and retry.
+                p.status = previousStatus
+                val detail = admission.detail?.let { " ($it)" }.orEmpty()
+                throw IllegalStateException("Data packet admission is ambiguous$detail", admission.cause)
+            }
+        }
     }
 
     /** The wire form of [p] under its persisted ID, which the SDK's paced send takes as a built [MeshPacket]. */
@@ -208,11 +243,41 @@ class PacketHandlerImpl(
     }
 
     /** Queues [packet] and returns whether the SDK admitted it; a duplicate ID still in flight is refused. */
-    internal suspend fun sendToRadio(packet: MeshPacket, admittedSource: DatabaseSource? = null): Boolean {
-        if (packet.id == 0) return false
-        return safeCatching { submit(packet, admittedSource)?.awaitAdmission() == true }
-            .onFailure { Logger.w(it) { "SDK send submission failed for packet ${packet.id.toUInt()}" } }
-            .getOrDefault(false)
+    internal suspend fun sendToRadio(packet: MeshPacket, admittedSource: DatabaseSource? = null): Boolean =
+        sendForAdmission(packet, admittedSource) == SendAdmission.Admitted
+
+    @Suppress("ReturnCount")
+    private suspend fun sendForAdmission(packet: MeshPacket, admittedSource: DatabaseSource?): SendAdmission {
+        if (packet.id == 0) return SendAdmission.Refused
+        val submission = safeCatching { submit(packet, admittedSource) }
+        submission.exceptionOrNull()?.let {
+            Logger.w(it) { "SDK send submission failed for packet ${packet.id.toUInt()}" }
+        }
+        if (submission.isFailure) return SendAdmission.Ambiguous(cause = submission.exceptionOrNull())
+        return when (val outcome = submission.getOrThrow()) {
+            is Submission.Started -> awaitPacedAdmission(packet, outcome.handle)
+            Submission.Refused -> SendAdmission.Refused
+            is Submission.Ambiguous -> SendAdmission.Ambiguous(cause = outcome.cause)
+        }
+    }
+
+    private suspend fun awaitPacedAdmission(packet: MeshPacket, handle: PacedMessageHandle): SendAdmission {
+        val admission = safeCatching { handle.awaitAdmission() }
+        admission.exceptionOrNull()?.let {
+            Logger.w(it) { "SDK admission failed for packet ${packet.id.toUInt()}" }
+        }
+        return when {
+            admission.isFailure -> SendAdmission.Ambiguous(cause = admission.exceptionOrNull())
+            admission.getOrThrow() -> SendAdmission.Admitted
+            else -> {
+                val reason = (handle.message.state.value as? SendState.Failed)?.reason
+                when (reason) {
+                    SendFailure.Disconnected, SendFailure.QueueFull -> SendAdmission.Refused
+                    SendFailure.IdCollision -> SendAdmission.Ambiguous(detail = "IdCollision")
+                    else -> SendAdmission.Ambiguous(detail = reason?.toString())
+                }
+            }
+        }
     }
 
     private fun isSelected(database: MeshtasticDatabase): Boolean = databaseProvider.currentDb.value === database
@@ -221,19 +286,33 @@ class PacketHandlerImpl(
         radioInterfaceService.isSessionActive(session) || isSelected(database)
 
     @Suppress("ReturnCount")
-    private fun submit(packet: MeshPacket, admittedSource: DatabaseSource?): PacedMessageHandle? {
-        if (!scope.isActive) return null
+    private fun submit(packet: MeshPacket, admittedSource: DatabaseSource?): Submission {
+        if (!scope.isActive) return Submission.Refused
         // The session is read before the database so an admitted replacement session can only be paired with the
         // database published for it; a bound send then refuses when that database no longer carries the token the
         // caller acted under. sendPaced re-checks that session's admission at the submit itself.
-        val session = radioInterfaceService.activeSession.value ?: return null
+        val session = radioInterfaceService.activeSession.value ?: return Submission.Refused
         val database = databaseProvider.currentDb.value
-        if (admittedSource != null && database.source != admittedSource) return null
-        if (connectionStateProvider.connectionState.value != ConnectionState.Connected) return null
+        if (admittedSource != null && database.source != admittedSource) return Submission.Refused
+        if (connectionStateProvider.connectionState.value != ConnectionState.Connected) return Submission.Refused
 
-        val handle = radioInterfaceService.sendPaced(session, packet) ?: return null
+        val sent = safeCatching { radioInterfaceService.sendPaced(session, packet) }
+        sent.exceptionOrNull()?.let {
+            Logger.w(it) { "SDK send submission failed for packet ${packet.id.toUInt()}" }
+        }
+        if (sent.isFailure) return Submission.Ambiguous(cause = sent.exceptionOrNull())
+        val handle = sent.getOrNull()
+        if (handle == null) {
+            // A lost session before handoff is a definite refusal; a null with the session still active came from a
+            // swallowed handoff failure and stays ambiguous.
+            return if (radioInterfaceService.isSessionActive(session)) {
+                Submission.Ambiguous()
+            } else {
+                Submission.Refused
+            }
+        }
         scope.handledLaunch { projectSend(session, database, packet, handle) }
-        return handle
+        return Submission.Started(handle)
     }
 
     @Suppress("ReturnCount")

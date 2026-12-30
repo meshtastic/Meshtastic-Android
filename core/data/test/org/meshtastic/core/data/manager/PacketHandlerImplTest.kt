@@ -88,6 +88,67 @@ class PacketHandlerImplTest {
     }
 
     @Test
+    fun `a duplicate in-flight packet ID is ambiguous through sendData and the original dispatches once`() = runTest {
+        val fixture = fixture()
+        fixture.seedRow(101)
+        fixture.seedRow(102)
+
+        fixture.handler.sendData(dataPacket(101))
+        fixture.handler.sendData(dataPacket(102))
+        runCurrent()
+        assertEquals(listOf(101), fixture.sentTextIds())
+
+        val duplicate = dataPacket(102)
+        val failure = assertFailsWith<IllegalStateException> { fixture.handler.sendData(duplicate) }
+
+        assertFalse(failure is RadioRequestRejectedException)
+        assertEquals(MessageStatus.QUEUED, duplicate.status)
+        assertEquals(0L, duplicate.time)
+        assertEquals(listOf(101), fixture.sentTextIds())
+        assertEquals(0, fixture.applied(packet(102), MessageStatus.ENROUTE))
+
+        fixture.queueStatus(101, result = 0)
+        runCurrent()
+
+        assertEquals(listOf(101, 102), fixture.sentTextIds())
+        assertTrue(fixture.applied(packet(102), MessageStatus.ENROUTE) > 0)
+        assertEquals(0, fixture.applied(packet(102), MessageStatus.ERROR))
+        fixture.shutdown()
+    }
+
+    @Test
+    fun `an unknown send failure is ambiguous rather than a definite refusal`() = runTest {
+        val fixture = fixture(sendPacedOverride = { _, _ -> error("SDK submission failed") })
+        fixture.seedRow(921)
+        val packet = dataPacket(921)
+
+        val failure = assertFailsWith<IllegalStateException> { fixture.handler.sendData(packet) }
+
+        assertFalse(failure is RadioRequestRejectedException)
+        assertEquals(MessageStatus.QUEUED, packet.status)
+        assertEquals(0L, packet.time)
+        assertTrue(fixture.sentTextIds().isEmpty())
+        assertTrue(fixture.repository.applyOutgoingQueueStatusCalls.isEmpty())
+        fixture.shutdown()
+    }
+
+    @Test
+    fun `a null paced submission with an active session is ambiguous`() = runTest {
+        val fixture = fixture(sendPacedOverride = { _, _ -> null })
+        fixture.seedRow(922)
+        val packet = dataPacket(922)
+
+        val failure = assertFailsWith<IllegalStateException> { fixture.handler.sendData(packet) }
+
+        assertFalse(failure is RadioRequestRejectedException)
+        assertEquals(MessageStatus.QUEUED, packet.status)
+        assertEquals(0L, packet.time)
+        assertTrue(fixture.sentTextIds().isEmpty())
+        assertTrue(fixture.repository.applyOutgoingQueueStatusCalls.isEmpty())
+        fixture.shutdown()
+    }
+
+    @Test
     fun `firmware local delivery settles the durable row as delivered`() = runTest {
         val fixture = fixture()
         fixture.seedRow(301, LOCAL_NODE)
@@ -428,8 +489,9 @@ class PacketHandlerImplTest {
         fixture.radio.disconnect()
         val packet = DataPacket(to = NodeAddress.ID_BROADCAST, bytes = "x".encodeUtf8(), dataType = 1, time = 0)
 
-        assertFailsWith<RadioRequestRejectedException> { fixture.handler.sendData(packet) }
+        val failure = assertFailsWith<RadioRequestRejectedException> { fixture.handler.sendData(packet) }
 
+        assertFalse(failure.permanent)
         assertEquals(MessageStatus.ERROR, packet.status)
         assertEquals(0L, packet.time)
         fixture.shutdown()
@@ -453,7 +515,8 @@ class PacketHandlerImplTest {
         // current one. The send must refuse instead of riding the replacement database's radio session.
         fixture.databases.switchToNewDatabase()
 
-        assertFailsWith<RadioRequestRejectedException> { fixture.handler.sendData(packet, admitted) }
+        val failure = assertFailsWith<RadioRequestRejectedException> { fixture.handler.sendData(packet, admitted) }
+        assertFalse(failure.permanent)
         runCurrent()
 
         assertEquals(MessageStatus.ERROR, packet.status)
@@ -564,7 +627,9 @@ class PacketHandlerImplTest {
         fixture.shutdown()
     }
 
-    private suspend fun TestScope.fixture(): Fixture {
+    private suspend fun TestScope.fixture(
+        sendPacedOverride: ((RadioSessionContext, MeshPacket) -> PacedMessageHandle?)? = null,
+    ): Fixture {
         val transport =
             FakeRadioTransport(TransportIdentity("fake:outgoing"), autoHandshake = true, nodeNum = LOCAL_NODE)
         val client =
@@ -585,8 +650,14 @@ class PacketHandlerImplTest {
         val service = FakeServiceRepository().apply { setConnectionState(ConnectionState.Connected) }
         val radioService =
             object : RadioInterfaceService by radio {
-                override fun sendPaced(session: RadioSessionContext, packet: MeshPacket): PacedMessageHandle? =
-                    if (radio.isSessionActive(session)) client.sendPaced(packet) else null
+                override fun sendPaced(session: RadioSessionContext, packet: MeshPacket): PacedMessageHandle? {
+                    val overrideFn = sendPacedOverride
+                    return when {
+                        overrideFn != null -> overrideFn(session, packet)
+                        radio.isSessionActive(session) -> client.sendPaced(packet)
+                        else -> null
+                    }
+                }
             }
         val repository = FakePacketRepository()
         val databases = FakeDatabaseProvider()
@@ -660,6 +731,16 @@ class PacketHandlerImplTest {
         it.setMyNodeNum(LOCAL_NODE)
         it.putNode(Node(num = PEER, user = User.Builder().also { u -> u.public_key = PEER_KEY }.build()))
     }
+
+    private fun dataPacket(id: Int, destination: Int = PEER): DataPacket =
+        DataPacket(
+            to = NodeAddress.numToDefaultId(destination),
+            bytes = null,
+            dataType = PortNum.TEXT_MESSAGE_APP.value,
+            id = id,
+            status = MessageStatus.QUEUED,
+            time = 0,
+        )
 
     private fun packet(id: Int, destination: Int = PEER): MeshPacket = MeshPacket.Builder()
         .also {
