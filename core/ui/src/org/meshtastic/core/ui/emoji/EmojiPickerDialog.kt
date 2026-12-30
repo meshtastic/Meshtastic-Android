@@ -121,11 +121,7 @@ private const val CATEGORY_HEADER_KEY_PREFIX = "header_"
 private const val RECENTS_HEADER_KEY = "header_recents"
 private const val RECENTS_KEY_PREFIX = "recent_"
 private const val MAX_RECENTS = 30
-private const val DEFAULT_QUICK_REACTION_COUNT = 6
 private const val SEARCH_DEBOUNCE_MS = 150L
-
-/** Default quick-reaction emoji used when the user has no recents. */
-private val DEFAULT_QUICK_REACTIONS = listOf("👍", "❤️", "😂", "😮", "😢", "🙏")
 
 // ── Public API ─────────────────────────────────────────────────────────────────
 
@@ -209,34 +205,6 @@ fun EmojiPickerDialog(
             Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
                 LoadingIndicator()
             }
-        }
-    }
-}
-
-/**
- * Returns the user's top quick-reaction emoji from recents, falling back to defaults.
- *
- * Call sites (e.g. message long-press menus) can use this to populate a dynamic quick-reaction row sourced from the
- * user's actual usage patterns.
- */
-@Composable
-fun rememberQuickReactions(
-    count: Int = DEFAULT_QUICK_REACTION_COUNT,
-    viewModel: EmojiPickerViewModel = metroViewModel(),
-): List<String> {
-    val recents by
-        remember(viewModel.customEmojiFrequency) { derivedStateOf { parseRecents(viewModel.customEmojiFrequency) } }
-    return remember(recents) {
-        if (recents.size >= count) {
-            recents.take(count)
-        } else {
-            // Pad with defaults that aren't already in recents
-            val padded = recents.toMutableList()
-            for (default in DEFAULT_QUICK_REACTIONS) {
-                if (padded.size >= count) break
-                if (default !in padded) padded.add(default)
-            }
-            padded.take(count)
         }
     }
 }

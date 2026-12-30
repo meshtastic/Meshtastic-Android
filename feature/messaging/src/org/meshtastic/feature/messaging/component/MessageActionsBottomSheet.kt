@@ -288,6 +288,9 @@ private fun AckProofListItem(ackProofStatus: Int) {
 
 internal const val MAX_EMOJI_ROW_SIZE = 6
 
+/** The one-tap reactions offered before any emoji has been used. */
+internal val DEFAULT_QUICK_EMOJIS = listOf("👍", "👎", "😂", "🔥", "❤️", "😮")
+
 /**
  * Six one-tap reactions plus the full picker. [onMoreActions], when supplied, appends an overflow button — the inline
  * bar uses it to reach the actions sheet, which is where the row itself lives when opened the other way round.
