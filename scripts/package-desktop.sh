@@ -242,6 +242,8 @@ finish_deb() {
   # Emoji come from the system fonts, and Raspberry Pi OS ships no color emoji font. Notifications load libnotify at
   # run time, and the app runs without it.
   grep -q '^Recommends:' "$control" || sed -i '/^Depends:/a Recommends: fonts-noto-color-emoji, libnotify4' "$control"
+  # jpackage's postinst and prerm run xdg-desktop-menu, which fails when these are missing, as on a server.
+  install -d -m 755 "$dir/usr/share/applications" "$dir/usr/share/desktop-directories"
   dpkg-deb -b --root-owner-group "$dir" "$deb"
 }
 
