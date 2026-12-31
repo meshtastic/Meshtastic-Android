@@ -18,6 +18,7 @@ package org.meshtastic.feature.messaging.ui.contact
 
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -32,9 +33,12 @@ import org.meshtastic.core.model.MyNodeInfo
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.testing.node.FakeNodeRepository
 import org.meshtastic.core.testing.packet.FakePacketRepository
+import org.meshtastic.core.testing.prefs.FakeRadioPrefs
 import org.meshtastic.core.testing.radio.FakeRadioConfigRepository
 import org.meshtastic.core.testing.radio.FakeServiceRepository
 import org.meshtastic.core.ui.util.SnackbarManager
+import org.meshtastic.feature.messaging.image.ImageDraftStore
+import org.meshtastic.feature.messaging.image.NoImageDrafts
 import org.meshtastic.proto.Config
 import org.meshtastic.proto.User
 import kotlin.test.AfterTest
@@ -67,6 +71,7 @@ class ContactsViewModelTest {
                 snackbarManager = SnackbarManager(),
                 radioConfigRepository = radioConfigRepository,
                 connectionStateProvider = connectionStateProvider,
+                radioPrefs = FakeRadioPrefs(),
             )
     }
 
@@ -91,6 +96,7 @@ class ContactsViewModelTest {
                 SnackbarManager(),
                 radioConfigRepository,
                 connectionStateProvider,
+                FakeRadioPrefs(),
             )
 
         viewModel.unreadCountTotal.test {
@@ -135,6 +141,7 @@ class ContactsViewModelTest {
                 SnackbarManager(),
                 radioConfigRepository,
                 connectionStateProvider,
+                FakeRadioPrefs(),
             )
 
         viewModel.collapsedSections.test {
@@ -180,6 +187,7 @@ class ContactsViewModelTest {
                 SnackbarManager(),
                 radioConfigRepository,
                 connectionStateProvider,
+                FakeRadioPrefs(),
             )
 
         viewModel.contactList.test {
@@ -250,6 +258,7 @@ class ContactsViewModelTest {
                 SnackbarManager(),
                 radioConfigRepository,
                 connectionStateProvider,
+                FakeRadioPrefs(),
             )
 
         var result: Boolean? = null
@@ -294,4 +303,34 @@ class ContactsViewModelTest {
 
             assertFalse(dmContactIsUnmessageable(localIsLicensed = false, peerKey = key))
         }
+
+    @Test
+    fun `deleting conversations deletes their image drafts and no other`() = runTest(testDispatcher) {
+        val deleted = CompletableDeferred<Unit>()
+        val drafts =
+            object : ImageDraftStore by NoImageDrafts() {
+                val kept = mutableSetOf("x01/0!00000001", "x01/0!00000002", "x01/0!00000003")
+
+                override suspend fun delete(key: String) {
+                    kept -= key
+                    if (kept.size == 1) deleted.complete(Unit)
+                }
+            }
+        viewModel =
+            ContactsViewModel(
+                savedStateHandle = SavedStateHandle(),
+                nodeRepository = nodeRepository,
+                packetRepository = packetRepository,
+                snackbarManager = SnackbarManager(),
+                radioConfigRepository = radioConfigRepository,
+                connectionStateProvider = connectionStateProvider,
+                radioPrefs = FakeRadioPrefs().apply { setDevAddr("x01") },
+                imageDrafts = drafts,
+            )
+
+        viewModel.deleteContacts(listOf("0!00000001", "0!00000002"))
+        deleted.await()
+
+        assertEquals(setOf("x01/0!00000003"), drafts.kept.toSet())
+    }
 }

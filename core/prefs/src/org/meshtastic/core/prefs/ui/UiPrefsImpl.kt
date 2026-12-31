@@ -127,6 +127,14 @@ class UiPrefsImpl(private val dataStore: UiDataStore, dispatchers: CoroutineDisp
         scope.launch { dataStore.edit { it[KEY_SHOW_FULL_MESSAGE_TIMESTAMPS] = show } }
     }
 
+    // Eagerly: an editor reads it once, as it opens.
+    override val imageBrush: StateFlow<String> =
+        dataStore.data.map { it[KEY_IMAGE_BRUSH] ?: "" }.stateIn(scope, SharingStarted.Eagerly, "")
+
+    override fun setImageBrush(brush: String) {
+        scope.launch { dataStore.edit { it[KEY_IMAGE_BRUSH] = brush } }
+    }
+
     override val chartSeriesChoices: StateFlow<Map<String, Map<String, Boolean>>> =
         dataStore.data
             .map { prefs -> parseChartSeriesChoices(prefs[KEY_CHART_SERIES_CHOICES].orEmpty()) }
@@ -376,6 +384,7 @@ class UiPrefsImpl(private val dataStore: UiDataStore, dispatchers: CoroutineDisp
         val KEY_HAS_SHOWN_NOT_PAIRED_WARNING_PREF = booleanPrefsKey("has_shown_not_paired_warning")
         val KEY_SHOW_QUICK_CHAT_PREF = booleanPrefsKey("show-quick-chat")
         val KEY_SHOW_FULL_MESSAGE_TIMESTAMPS = booleanPrefsKey("show-full-message-timestamps")
+        private val KEY_IMAGE_BRUSH = stringPrefsKey("image-brush")
         val KEY_EVENT_THEME_ENABLED = booleanPrefsKey("event-theme-enabled")
         val KEY_RADIO_SETUP_OFFERED = stringSetPrefsKey("radio-setup-offered-nodes")
 

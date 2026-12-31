@@ -70,6 +70,9 @@ data class Capabilities(val firmwareVersion: String?, internal val forceEnableAl
      */
     val canPlayRingtone = atLeast(UNRELEASED)
 
+    /** Sending an im4 image as `PacketMedia`; gated to [UNRELEASED] until protobufs#1213 is in a release. */
+    val canSendImages = atLeast(UNRELEASED)
+
     /** Codec2 700C and 450 bitrates; gated to [UNRELEASED] until firmware#12522 ships the library that has them. */
     val supportsCodec2Modes700cAnd450 = atLeast(UNRELEASED)
 

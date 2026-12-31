@@ -49,9 +49,13 @@ import org.meshtastic.core.repository.ConnectionStateProvider
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.RadioConfigRepository
+import org.meshtastic.core.repository.RadioPrefs
 import org.meshtastic.core.ui.util.SnackbarManager
 import org.meshtastic.core.ui.viewmodel.safeLaunch
 import org.meshtastic.core.ui.viewmodel.stateInWhileSubscribed
+import org.meshtastic.feature.messaging.image.ImageDraftStore
+import org.meshtastic.feature.messaging.image.NoImageDrafts
+import org.meshtastic.feature.messaging.image.deleteDrafts
 import org.meshtastic.proto.ChannelSet
 import kotlin.collections.map as collectionsMap
 
@@ -63,6 +67,8 @@ class ContactsViewModel(
     private val snackbarManager: SnackbarManager,
     radioConfigRepository: RadioConfigRepository,
     connectionStateProvider: ConnectionStateProvider,
+    private val radioPrefs: RadioPrefs,
+    private val imageDrafts: ImageDraftStore = NoImageDrafts(),
 ) : ViewModel() {
     @AssistedFactory
     @ViewModelAssistedFactoryKey(ContactsViewModel::class)
@@ -206,8 +212,10 @@ class ContactsViewModel(
 
     fun getNode(userId: String?) = nodeRepository.getNode(userId ?: NodeAddress.ID_BROADCAST)
 
-    fun deleteContacts(contacts: List<String>) =
-        safeLaunch(context = ioDispatcher, tag = "deleteContacts") { packetRepository.deleteContacts(contacts) }
+    fun deleteContacts(contacts: List<String>) = safeLaunch(context = ioDispatcher, tag = "deleteContacts") {
+        packetRepository.deleteContacts(contacts)
+        imageDrafts.deleteDrafts(radioPrefs, contacts)
+    }
 
     fun markAllAsRead() =
         safeLaunch(context = ioDispatcher, tag = "markAllAsRead") { packetRepository.clearAllUnreadCounts() }

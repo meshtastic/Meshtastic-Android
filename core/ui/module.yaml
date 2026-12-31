@@ -36,6 +36,7 @@ dependencies:
   - $libs.compose.multiplatform.foundation
   - $libs.compose.multiplatform.ui.tooling.preview: exported
   - $libs.coil
+  - $libs.kim4: exported
   - $libs.jetbrains.markdown
   - $libs.kermit
   - $libs.kotlinx.serialization.json

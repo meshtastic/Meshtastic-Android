@@ -20,6 +20,9 @@ import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavBackStack
@@ -39,6 +42,9 @@ import org.meshtastic.core.ui.component.ScrollToTopEvent
 import org.meshtastic.core.ui.component.openAction
 import org.meshtastic.feature.messaging.QuickChatScreen
 import org.meshtastic.feature.messaging.QuickChatViewModel
+import org.meshtastic.feature.messaging.image.ImageComposeGateViewModel
+import org.meshtastic.feature.messaging.image.ImageComposeScreen
+import org.meshtastic.feature.messaging.image.ImageComposeViewModel
 import org.meshtastic.feature.messaging.ui.contact.AdaptiveContactsScreen
 import org.meshtastic.feature.messaging.ui.contact.ContactsViewModel
 import org.meshtastic.feature.messaging.ui.sharing.ShareScreen
@@ -64,6 +70,14 @@ fun EntryProviderScope<NavKey>.contactsGraph(
         val messageViewModel: org.meshtastic.feature.messaging.MessageViewModel =
             assistedMetroViewModel(key = "messages-$contactKey")
         messageViewModel.setContactKey(contactKey)
+        val imageGate = metroViewModel<ImageComposeGateViewModel>()
+        val canSendImages by imageGate.canSendImages.collectAsStateWithLifecycle()
+        val hasImageDraft by
+            remember(imageGate, contactKey) { imageGate.hasImageDraft(contactKey) }
+                .collectAsStateWithLifecycle(initialValue = false)
+        val openImageComposer: (Int?) -> Unit = { replyId ->
+            backStack.add(ContactsRoute.ImageCompose(contactKey, replyId))
+        }
 
         org.meshtastic.feature.messaging.MessageScreen(
             contactKey = contactKey,
@@ -75,7 +89,19 @@ fun EntryProviderScope<NavKey>.contactsGraph(
             navigateToFilterSettings = dropUnlessResumed { backStack.add(SettingsRoute.FilterSettings) },
             onNavigateBack = dropUnlessResumed { backStack.removeLastOrNull() },
             onOpenInPanel = panelOpener.openAction(PanelTarget.Chat(contactKey)),
+            onOpenImageComposer = openImageComposer.takeIf { canSendImages },
+            hasImageDraft = hasImageDraft,
         )
+    }
+
+    entry<ContactsRoute.ImageCompose> { args ->
+        val viewModel =
+            assistedMetroViewModel<ImageComposeViewModel, ImageComposeViewModel.Factory>(
+                key = "image-${args.contactKey}-${args.replyId}",
+            ) {
+                create(args.contactKey, args.replyId)
+            }
+        ImageComposeScreen(viewModel = viewModel, onClose = dropUnlessResumed { backStack.removeLastOrNull() })
     }
 
     entry<ContactsRoute.Share>(metadata = { ListDetailSceneStrategy.extraPane() }) { args ->

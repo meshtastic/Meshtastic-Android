@@ -38,6 +38,8 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -102,12 +104,16 @@ import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.util.getChannel
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.archived_channel_read_only
+import org.meshtastic.core.resources.image_compose_draft_waiting
+import org.meshtastic.core.resources.image_compose_open
 import org.meshtastic.core.resources.send
 import org.meshtastic.core.resources.transparent_mode_send_blocked
 import org.meshtastic.core.resources.type_a_message
 import org.meshtastic.core.resources.unknown_channel
 import org.meshtastic.core.ui.component.InlineStyle
+import org.meshtastic.core.ui.component.LabelTooltipIcon
 import org.meshtastic.core.ui.component.ShareContactDialog
+import org.meshtastic.core.ui.icon.AddPhotoAlternate
 import org.meshtastic.core.ui.icon.History
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Send
@@ -154,6 +160,9 @@ private val SEND_BUTTON_TOP_PADDING = 8.dp
  * @param navigateToFilterSettings Callback to navigate to the message filter settings screen.
  * @param onNavigateBack Callback to navigate back from this screen.
  * @param onOpenInPanel Opens this conversation beside the main window; null hides the action.
+ * @param onOpenImageComposer Opens the image composer for this conversation and the message being replied to; null
+ *   hides the button.
+ * @param hasImageDraft Marks that button while this conversation has an unsent image.
  */
 @Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
@@ -167,6 +176,8 @@ fun MessageScreen(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenInPanel: (() -> Unit)? = null,
+    onOpenImageComposer: ((replyId: Int?) -> Unit)? = null,
+    hasImageDraft: Boolean = false,
 ) {
     val coroutineScope = rememberCoroutineScope()
     val clipboardManager = LocalClipboard.current
@@ -518,6 +529,8 @@ fun MessageScreen(
                         isHomoglyphEncodingEnabled = homoglyphEncodingEnabled,
                         textFieldState = messageInputState,
                         mentionCandidates = mentionCandidates,
+                        onOpenImageComposer = onOpenImageComposer?.let { open -> { open(replyingToPacketId) } },
+                        hasImageDraft = hasImageDraft,
                         onSendMessage = {
                             val messageText = messageInputState.text.toString().trim { it.isWhitespace() }
                             if (messageText.isNotEmpty()) {
@@ -871,6 +884,8 @@ private fun ComposerNotice(icon: ImageVector, text: String, modifier: Modifier =
  * @param modifier The modifier for this composable.
  * @param maxByteSize The maximum allowed size of the message in bytes.
  * @param onSendMessage Callback invoked when the send button is pressed or send IME action is triggered.
+ * @param onOpenImageComposer Callback for the add image button, which is not shown when this is null.
+ * @param hasImageDraft Puts a dot on the add image button.
  */
 @Suppress("LongMethod", "CyclomaticComplexMethod") // Due to multiple parts of the OutlinedTextField
 @Composable
@@ -881,6 +896,8 @@ internal fun MessageInput(
     mentionCandidates: ImmutableMap<String, MentionCandidate>,
     modifier: Modifier = Modifier,
     maxByteSize: Int = MESSAGE_CHARACTER_LIMIT_BYTES,
+    onOpenImageComposer: (() -> Unit)? = null,
+    hasImageDraft: Boolean = false,
     onSendMessage: () -> Unit,
 ) {
     val currentTextRaw = textFieldState.text.toString()
@@ -960,6 +977,20 @@ internal fun MessageInput(
             MentionSuggestions(suggestions = suggestions, onPick = ::insertMention)
         }
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            // Beside the field, not inside it, so that D-pad focus reaches it on a TV.
+            if (onOpenImageComposer != null) {
+                IconButton(
+                    onClick = onOpenImageComposer,
+                    modifier = Modifier.padding(top = SEND_BUTTON_TOP_PADDING, start = 8.dp),
+                    enabled = isEnabled,
+                ) {
+                    val label =
+                        if (hasImageDraft) Res.string.image_compose_draft_waiting else Res.string.image_compose_open
+                    BadgedBox(badge = { if (hasImageDraft) Badge() }) {
+                        LabelTooltipIcon(MeshtasticIcons.AddPhotoAlternate, stringResource(label))
+                    }
+                }
+            }
             OutlinedTextField(
                 modifier =
                 Modifier.weight(1f)

@@ -161,6 +161,11 @@ interface UiPrefs {
 
     fun setShowFullMessageTimestamps(show: Boolean)
 
+    /** The image editor's last tool, color and width, in the editor's own encoding; empty before the first. */
+    val imageBrush: StateFlow<String>
+
+    fun setImageBrush(brush: String)
+
     /**
      * Whether to apply an event edition's ambient theme (accent wash + custom typeface) app-wide (opt-out; default on).
      */

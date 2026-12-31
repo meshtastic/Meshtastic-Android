@@ -155,6 +155,12 @@ class FakeUiPrefs : UiPrefs {
         showFullMessageTimestamps.value = show
     }
 
+    override val imageBrush = MutableStateFlow("")
+
+    override fun setImageBrush(brush: String) {
+        imageBrush.value = brush
+    }
+
     override val eventThemeEnabled = MutableStateFlow(true)
 
     override fun setEventThemeEnabled(enabled: Boolean) {
