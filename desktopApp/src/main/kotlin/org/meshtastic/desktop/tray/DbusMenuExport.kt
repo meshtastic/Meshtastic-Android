@@ -40,6 +40,7 @@ private const val EVENT_CLICKED = "clicked"
  * Every method runs on a dbus-java reader thread. [onItemClicked] is responsible for getting back to the UI thread;
  * nothing in this class touches Compose state directly.
  */
+@Suppress("TooManyFunctions") // The two D-Bus interfaces alone need twelve.
 internal class DbusMenuExport(
     private val objectPath: String,
     private val menuProvider: () -> List<TrayMenuItem>,
@@ -103,6 +104,17 @@ internal class DbusMenuExport(
         return true
     }
 
+    override fun EventGroup(events: List<DbusMenuEvent>): List<Int> {
+        val unknown = unknownIds(events.map { it.id })
+        events.forEach { Event(it.id, it.eventId, it.data, it.timestamp) }
+        return unknown
+    }
+
+    override fun AboutToShowGroup(ids: List<Int>): DbusMenuAboutToShowResult<List<Int>, List<Int>> {
+        val unknown = unknownIds(ids)
+        return DbusMenuAboutToShowResult(updatesNeeded = ids - unknown.toSet(), idErrors = unknown)
+    }
+
     @Suppress("UNCHECKED_CAST")
     override fun <A : Any?> Get(interfaceName: String, propertyName: String): A =
         (dbusMenuProperties()[propertyName] ?: Variant("")) as A
@@ -112,6 +124,11 @@ internal class DbusMenuExport(
     }
 
     override fun GetAll(interfaceName: String): Map<String, Variant<*>> = dbusMenuProperties()
+
+    private fun unknownIds(ids: List<Int>): List<Int> {
+        val items = currentItems()
+        return ids.filter { it != ROOT_ID && items.itemForDbusMenuId(it) == null }
+    }
 
     /** Reads the menu and bumps [revision] when it differs from the last observation. */
     private fun currentItems(): List<TrayMenuItem> {

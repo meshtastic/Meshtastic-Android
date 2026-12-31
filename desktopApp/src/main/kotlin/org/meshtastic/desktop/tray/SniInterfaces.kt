@@ -68,6 +68,14 @@ internal class DbusMenuNodeProperties(
     @field:Position(1) val properties: Map<String, Variant<*>>,
 ) : Struct()
 
+/** `(isvu)` — one entry of an `EventGroup` call, with the same fields as the arguments of `Event`. */
+internal class DbusMenuEvent(
+    @field:Position(0) val id: Int,
+    @field:Position(1) val eventId: String,
+    @field:Position(2) val data: Variant<*>,
+    @field:Position(3) val timestamp: UInt32,
+) : Struct()
+
 /**
  * The two out-arguments of `GetLayout`: a revision counter and the subtree.
  *
@@ -80,6 +88,12 @@ internal class DbusMenuNodeProperties(
  * `(u(ia{sv}av))`, and a host rejects that signature.
  */
 internal class DbusMenuLayout<A, B>(@field:Position(0) val revision: A, @field:Position(1) val root: B) : Tuple()
+
+/** The two out-arguments of `AboutToShowGroup`. A generic [Tuple] for the same reason as [DbusMenuLayout]. */
+internal class DbusMenuAboutToShowResult<A, B>(
+    @field:Position(0) val updatesNeeded: A,
+    @field:Position(1) val idErrors: B,
+) : Tuple()
 
 /** The registry every StatusNotifierItem announces itself to; owned by the panel (kded6 under Plasma). */
 @DBusInterfaceName("org.kde.StatusNotifierWatcher")
@@ -128,4 +142,12 @@ internal interface DbusMenu : DBusInterface {
     fun Event(id: Int, eventId: String, data: Variant<*>, timestamp: UInt32)
 
     fun AboutToShow(id: Int): Boolean
+
+    /**
+     * Returns the ids the menu does not have. libdbusmenu hosts (Cinnamon) send every click through this instead of
+     * [Event] when the menu's `Version` is 3 or higher.
+     */
+    fun EventGroup(events: List<DbusMenuEvent>): List<Int>
+
+    fun AboutToShowGroup(ids: List<Int>): DbusMenuAboutToShowResult<List<Int>, List<Int>>
 }
