@@ -2,7 +2,7 @@
 title: 訊息與頻道
 parent: 使用者指南
 nav_order: 3
-last_updated: 2026-12-22
+last_updated: 2026-12-30
 description: Send and receive messages, manage channels, configure encryption, search conversations, and use quick chat, reactions, and message actions.
 aliases:
   - 頻道
@@ -239,6 +239,7 @@ Type `@` while composing to mention a node — a picker suggests matching contac
 - 訊息回應顯示於訊息泡泡下方
 - 多位使用者可對同一則訊息作出回應
 - 可對自己或他人的訊息作出回應
+- Touch & hold a reaction badge to open the same bar
 - Tap a reaction badge to see who reacted. A received reaction names the node that relayed it, and the delivery details of your own reaction name the relay the same way a sent message does
 
 ![Emoji reaction badges displayed beneath a message](../../assets/screenshots/messages_reaction.png)

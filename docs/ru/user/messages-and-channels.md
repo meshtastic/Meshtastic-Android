@@ -2,7 +2,7 @@
 title: Сообщения и каналы
 parent: Руководство пользователя
 nav_order: 3
-last_updated: 2026-12-22
+last_updated: 2026-12-30
 description: Отправляйте и получайте сообщения, управляйте каналами, настраивайте шифрование, ищите по перепискам, а также используйте быстрый чат, реакции и действия с сообщениями.
 aliases:
   - channels
@@ -239,6 +239,7 @@ Formatting is carried as literal characters on the mesh, the same bytes the Appl
 - Реакции появляются под пузырьком сообщения
 - Несколько пользователей могут отреагировать на одно и то же сообщение
 - Реагируйте на свои сообщения или сообщения других
+- Touch & hold a reaction badge to open the same bar
 - Tap a reaction badge to see who reacted. A received reaction names the node that relayed it, and the delivery details of your own reaction name the relay the same way a sent message does
 
 ![Значки реакций-эмодзи, отображаемые под сообщением](../../assets/screenshots/messages_reaction.png)

@@ -2,7 +2,7 @@
 title: Съобщения & Канали
 parent: Ръководство за потребители
 nav_order: 3
-last_updated: 2026-12-22
+last_updated: 2026-12-30
 description: Send and receive messages, manage channels, configure encryption, search conversations, and use quick chat, reactions, and message actions.
 aliases:
   - канали
@@ -239,6 +239,7 @@ React to messages with emoji:
 - Reactions appear below the message bubble
 - Multiple users can react to the same message
 - React to your own messages or others' messages
+- Touch & hold a reaction badge to open the same bar
 - Tap a reaction badge to see who reacted. A received reaction names the node that relayed it, and the delivery details of your own reaction name the relay the same way a sent message does
 
 ![Emoji reaction badges displayed beneath a message](../../assets/screenshots/messages_reaction.png)
