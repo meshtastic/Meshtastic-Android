@@ -41,7 +41,7 @@ runs:
     - shell: bash
       run: rm -rf build/artifacts/CompiledWebArtifact/*/kotlin-ic-data
 
-    # The restored build/ holds the npm lockfiles of the run that saved it. On CI pnpm refuses one that no longer
-    # matches, so every job would fail once a klib's npm packages change.
+    # The restored npm installs carry the lockfiles of the run that saved them. Once a klib's npm packages change, pnpm
+    # refuses such a lockfile, or keeps its old versions where a range still allows them.
     - shell: bash
-      run: echo "pnpm_config_frozen_lockfile=false" >> "$GITHUB_ENV"
+      run: rm -rf build/tasks/*_npmInstall*

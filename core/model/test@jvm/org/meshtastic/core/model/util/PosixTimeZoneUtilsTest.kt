@@ -16,7 +16,7 @@
  */
 package org.meshtastic.core.model.util
 
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -60,6 +60,6 @@ class PosixTimeZoneUtilsTest {
 
     @Test
     fun `the kotlinx time zone overload matches the java one`() {
-        assertEquals(posix("America/New_York"), TimeZone.of("America/New_York").toPosixString())
+        assertEquals(posix("America/New_York"), TimeZoneContext.System.get("America/New_York").toPosixString())
     }
 }

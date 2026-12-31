@@ -17,6 +17,7 @@
 package org.meshtastic.core.model.widget
 
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.util.AirQualityIndex
@@ -57,7 +58,11 @@ fun telemetrySnapshot(node: Node, log: TelemetryLog): TelemetrySnapshot {
  * The EPA NowCast AQI as of [now] from [history]'s PM2.5 readings, or null without enough recent hours for one. It is
  * worked out from the log rather than sent, so it lapses on its own when the readings stop.
  */
-fun nowCastAqi(history: List<Telemetry>, now: Long, timeZone: TimeZone = TimeZone.currentSystemDefault()): Int? {
+fun nowCastAqi(
+    history: List<Telemetry>,
+    now: Long,
+    timeZone: TimeZone = TimeZoneContext.System.currentTimeZone(),
+): Int? {
     val readings = history.mapNotNull { row ->
         row.air_quality_metrics?.pm25_standard?.let { row.time.toLong() to it.toDouble() }
     }
@@ -69,7 +74,11 @@ fun nowCastAqi(history: List<Telemetry>, now: Long, timeZone: TimeZone = TimeZon
  * when there is no AQI to lapse. The rule counts readings by clock hour, so it can only flip as a clock hour starts,
  * and once [NOWCAST_RECENT_HOURS] have passed every recent hour is empty.
  */
-fun aqiLapse(history: List<Telemetry>, now: Long, timeZone: TimeZone = TimeZone.currentSystemDefault()): Long? {
+fun aqiLapse(
+    history: List<Telemetry>,
+    now: Long,
+    timeZone: TimeZone = TimeZoneContext.System.currentTimeZone(),
+): Long? {
     if (nowCastAqi(history, now, timeZone) == null) return null
     val hour = AirQualityIndex.clockHourStart(now, timeZone)
     return (1..NOWCAST_RECENT_HOURS)

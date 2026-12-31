@@ -19,7 +19,7 @@ package org.meshtastic.feature.settings.component
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.format
 import kotlinx.datetime.format.char
 import kotlinx.datetime.toLocalDateTime
@@ -47,8 +47,9 @@ private val EXPORT_TIMESTAMP_FORMAT = LocalDateTime.Format {
 }
 
 /** The local time stamped into export file names. */
-internal fun exportTimestamp(): String =
-    fromEpochMilliseconds(nowMillis).toLocalDateTime(TimeZone.currentSystemDefault()).format(EXPORT_TIMESTAMP_FORMAT)
+internal fun exportTimestamp(): String = fromEpochMilliseconds(nowMillis)
+    .toLocalDateTime(TimeZoneContext.System.currentTimeZone())
+    .format(EXPORT_TIMESTAMP_FORMAT)
 
 /** Range Test CSV, all-packet CSV and node database exports, through the platform's save dialog. */
 @Composable

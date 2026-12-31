@@ -17,6 +17,7 @@
 package org.meshtastic.core.common.util
 
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -43,7 +44,7 @@ val nowSeconds: Long
 
 /** Accessor for the system default time zone. */
 val systemTimeZone: TimeZone
-    get() = TimeZone.currentSystemDefault()
+    get() = TimeZoneContext.System.currentTimeZone()
 
 /** Clamps a seconds-since-epoch timestamp so it never exceeds the current wall-clock time. */
 fun clampTimestampToNow(epochSeconds: Int): Int = minOf(epochSeconds, nowSeconds.toInt())

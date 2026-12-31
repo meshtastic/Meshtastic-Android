@@ -17,6 +17,7 @@
 package org.meshtastic.core.database
 
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import okio.BufferedSource
 import okio.Path
@@ -65,7 +66,11 @@ object DatabaseBackup {
      * Name for a backup of the database belonging to [deviceId], dated from [now]. A device id that is not the hex form
      * current ingestion produces is replaced by a fixed word so the name never carries arbitrary characters.
      */
-    fun fileName(deviceId: String?, now: Instant, timeZone: TimeZone = TimeZone.currentSystemDefault()): String {
+    fun fileName(
+        deviceId: String?,
+        now: Instant,
+        timeZone: TimeZone = TimeZoneContext.System.currentTimeZone(),
+    ): String {
         val id = validDeviceIdOrNull(deviceId)?.lowercase() ?: UNKNOWN_DEVICE
         val date = now.toLocalDateTime(timeZone).date
         val month = date.month.ordinal + 1

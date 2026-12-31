@@ -22,7 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.format
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
@@ -97,7 +97,7 @@ fun rememberDeviceProfileTransfer(viewModel: RadioConfigViewModel): DeviceProfil
 }
 
 private fun today(): String = fromEpochMilliseconds(nowMillis)
-    .toLocalDateTime(TimeZone.currentSystemDefault())
+    .toLocalDateTime(TimeZoneContext.System.currentTimeZone())
     .format(
         LocalDateTime.Format {
             year()

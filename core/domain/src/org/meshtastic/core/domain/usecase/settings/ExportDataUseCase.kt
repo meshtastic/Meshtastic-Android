@@ -20,6 +20,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import okio.BufferedSink
 import org.meshtastic.core.common.util.csvCell
@@ -90,7 +91,7 @@ open class ExportDataUseCase(
                     (filterPortnum == null || (proto.decoded?.portnum?.value ?: 0) == filterPortnum) &&
                     rxSnrOrNull != null
                 ) {
-                    val timeZone = TimeZone.currentSystemDefault()
+                    val timeZone = TimeZoneContext.System.currentTimeZone()
                     val rxDateTime =
                         localDateTime(packet.received_date, timeZone).split(' ').joinToString(",") { csvCell(it) }
                     val rxFrom = proto.from.toUInt()
