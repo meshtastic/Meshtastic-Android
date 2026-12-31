@@ -2377,6 +2377,89 @@ abstract class CommonPacketRepositoryTest {
         }
 
     @Test
+    fun `a conflated return reads the current filter before its first page while the old read is gated`() =
+        runTest(testDispatcher) {
+            val contact = "0^all"
+            repository.savePacket(0, contact, textPacket(id = 1, text = "a normal"), 1L)
+            repository.savePacket(0, contact, textPacket(id = 2, text = "a filtered"), 2L, filtered = true)
+            val dbA = dbProvider.currentDb.value
+            val dbB = getInMemoryDatabaseBuilder().build()
+            dbProvider.switchTo(dbB)
+            repository.savePacket(0, contact, textPacket(id = 3, text = "b normal"), 1L)
+            dbProvider.switchTo(dbA)
+
+            var emitted = 0
+            val firstValueDelivered = CompletableDeferred<Unit>()
+            val releaseOldRead = CompletableDeferred<Unit>()
+            val observeCalls = atomic(0)
+            val provider =
+                object : DatabaseProvider by dbProvider {
+                    override fun <T> observeCurrentDb(name: String?, query: (MeshtasticDatabase) -> Flow<T>): Flow<T> =
+                        flow {
+                            observeCalls.incrementAndGet()
+                            emitAll(
+                                query(dbA).transform { value ->
+                                    emit(value)
+                                    if (emitted++ == 0) {
+                                        firstValueDelivered.complete(Unit)
+                                        releaseOldRead.await()
+                                    }
+                                },
+                            )
+                        }
+                }
+            repository = PacketRepositoryImpl(provider, dispatchers)
+
+            val cachingJob = Job()
+            val cachingScope = CoroutineScope(testDispatcher + cachingJob)
+            val presenter = RecordingPresenter()
+            val collector = launchPagedCollector(contact, showFiltered = false, cachingScope, presenter)
+
+            try {
+                presenter.awaitPresentedContent(listOf("a normal"))
+                withContext(Dispatchers.Default) {
+                    withTimeout(5_000L) { firstValueDelivered.await() }
+                }
+
+                presenter.clearRecordedPages()
+                dbProvider.switchTo(dbB)
+                presenter.awaitPresentedContent(emptyList())
+
+                // Commit the filter change while the observation's old, conflated read stays gated, so its
+                // update cannot arrive before the return to A. The returning visit must start its own inner
+                // settings read instead of accepting the retained filter.
+                dbA.packetDao()
+                    .upsertContactSettings(listOf(ContactSettings(contact_key = contact, filteringDisabled = true)))
+
+                presenter.clearRecordedPages()
+                dbProvider.switchTo(dbA)
+                presenter.awaitPresentedContent(listOf("a filtered", "a normal"))
+                assertFalse(
+                    presenter.events.value.any { page -> page.map { it.text } == listOf("a normal") },
+                    "the returning generation must not create its first pager from the retained filter",
+                )
+
+                repository.savePacket(0, contact, textPacket(id = 4, text = "a live"), 3L)
+                presenter.awaitPresentedContent(listOf("a live", "a filtered", "a normal"))
+                assertEquals(1, observeCalls.value, "the returning visit shares the request's one observation")
+                assertFalse(
+                    releaseOldRead.isCompleted,
+                    "the old read stays gated while the fresh visit serves live data",
+                )
+
+                releaseOldRead.complete(Unit)
+                collector.cancelAndJoin()
+                cachingJob.cancelAndJoin()
+            } finally {
+                releaseOldRead.complete(Unit)
+                collector.cancel()
+                cachingJob.cancel()
+                dbB.close()
+                dbProvider.switchTo(dbA)
+            }
+        }
+
+    @Test
     fun `showFiltered pages live without a readable settings flow`() = runTest(testDispatcher) {
         val contact = "0^all"
         repository.savePacket(0, contact, textPacket(id = 1, text = "a normal"), 1L)

@@ -40,6 +40,8 @@ class SingleDatabaseProvider : DatabaseProvider {
 
     override val currentDb: StateFlow<MeshtasticDatabase> by lazy { MutableStateFlow(database) }
 
+    override val currentDbRevision: StateFlow<Long> = MutableStateFlow(0L)
+
     override fun <T> observeCurrentDb(name: String?, query: (MeshtasticDatabase) -> Flow<T>): Flow<T> = query(database)
 
     override suspend fun <T> withReadDb(block: suspend (MeshtasticDatabase) -> T): T = block(database)

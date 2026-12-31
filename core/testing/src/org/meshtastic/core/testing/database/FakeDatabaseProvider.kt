@@ -38,6 +38,8 @@ class FakeDatabaseProvider :
     @Volatile private var db: MeshtasticDatabase = getInMemoryDatabaseBuilder().build()
     private val _currentDb = MutableStateFlow(db)
     override val currentDb: StateFlow<MeshtasticDatabase> = _currentDb
+    private val _currentDbRevision = MutableStateFlow(0L)
+    override val currentDbRevision: StateFlow<Long> = _currentDbRevision
 
     private val retirementLock = SynchronizedObject()
     private val liveStorageIdentities = mutableSetOf(db.storageIdentity)
@@ -61,6 +63,13 @@ class FakeDatabaseProvider :
         synchronized(retirementLock) { liveStorageIdentities += database.storageIdentity }
     }
 
+    private fun publishCurrentDb(database: MeshtasticDatabase) {
+        if (_currentDb.value !== database) {
+            _currentDb.value = database
+            _currentDbRevision.update { it + 1 }
+        }
+    }
+
     override fun isStorageIdentityLive(storageIdentity: String): Boolean =
         synchronized(retirementLock) { storageIdentity in liveStorageIdentities }
 
@@ -74,7 +83,7 @@ class FakeDatabaseProvider :
     fun switchTo(database: MeshtasticDatabase) {
         trackStorage(database)
         db = database
-        _currentDb.value = database
+        publishCurrentDb(database)
     }
 
     /**
@@ -96,7 +105,7 @@ class FakeDatabaseProvider :
         val next = getInMemoryDatabaseBuilder().build()
         trackStorage(next)
         db = next
-        _currentDb.value = next
+        publishCurrentDb(next)
         previous.close()
     }
 

@@ -406,6 +406,17 @@ open class DatabaseManager(private val datastore: DatabaseDataStore, private val
     override val currentDb: StateFlow<MeshtasticDatabase>
         get() = _currentDb
 
+    private val _currentDbRevision = MutableStateFlow(0L)
+    override val currentDbRevision: StateFlow<Long> = _currentDbRevision
+
+    /** Publishes [database] and advances the publication revision only when the active value actually changes. */
+    private fun publishCurrentDb(database: MeshtasticDatabase) {
+        if (_currentDb.value !== database) {
+            _currentDb.value = database
+            _currentDbRevision.update { it + 1 }
+        }
+    }
+
     /**
      * Re-latches long-lived DAO flows on database switches and recovers the active Room pool when a latch stalls
      * ([DbFlowStalledException]). A failed query is never replayed on the same pool; publishing the replacement causes
@@ -476,6 +487,19 @@ open class DatabaseManager(private val datastore: DatabaseDataStore, private val
             // reported it and marked the file to move aside on its next open (markCorruptForNextOpen).
             if (failure is CancellationException || !isDbCorruptException(failure)) throw failure
         }
+
+    /**
+     * Arms only the first-emission watchdog for a nested latch; the enclosing [observeCurrentDb] collector catches the
+     * resulting [DbFlowStalledException] and owns pool recovery and the shared consecutive-recovery budget.
+     */
+    override fun <T> observeFirstEmissionOn(
+        database: MeshtasticDatabase,
+        name: String?,
+        query: (MeshtasticDatabase) -> Flow<T>,
+    ): Flow<T> = query(database).requireFirstEmissionWithin(
+        FLOW_FIRST_EMISSION_TIMEOUT_MS,
+        CoroutineName(name ?: callerOf(query)),
+    ) {}
 
     /**
      * Fails the flow with [DbFlowStalledException] if the first value does not arrive within [timeoutMs].
@@ -971,7 +995,7 @@ open class DatabaseManager(private val datastore: DatabaseDataStore, private val
                 // the new value is emitted. Closing the old pool first would race with those
                 // collectors, causing "Connection pool is closed" crashes.
                 writerTrackerMutex.withLock {
-                    _currentDb.value = db
+                    publishCurrentDb(db)
                     currentDbName = dbName
                     completeReadySwitchLocked(switchGeneration, address)
                     readyFinished = true
@@ -1134,7 +1158,7 @@ open class DatabaseManager(private val datastore: DatabaseDataStore, private val
                                         false
                                     } else {
                                         writerGate = null
-                                        _currentDb.value = canonicalDb
+                                        publishCurrentDb(canonicalDb)
                                         currentDbName = canonicalName
                                         true
                                     }
@@ -1465,7 +1489,7 @@ open class DatabaseManager(private val datastore: DatabaseDataStore, private val
             if (expectedDbName == DatabaseConstants.DEFAULT_DB_NAME) {
                 synchronized(initializationLock) { initializedDefaultDb = reopened }
             }
-            _currentDb.value = reopened
+            publishCurrentDb(reopened)
             recordRecovery(origin)
             if (detachedDatabases.none { it.database === expectedDb }) {
                 detachedDatabases.add(NamedDatabase(expectedDbName, expectedDb))
