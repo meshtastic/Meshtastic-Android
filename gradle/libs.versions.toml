@@ -84,7 +84,7 @@ mcp-kotlin-sdk = "0.16.0"
 # Other
 aboutlibraries = "15.3.0"
 coil = "3.7.0"
-dd-sdk-android = "3.17.0"
+dd-sdk-android = "3.18.0"
 devtools-ksp = "2.3.16"
 markdown = "0.7.18"
 markdownRenderer = "0.46.0"
