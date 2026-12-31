@@ -25,7 +25,7 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.parseOrNull
 import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.DrawableResource
@@ -135,7 +135,9 @@ fun EventBrandingIcon(
  */
 fun EventFirmwareEdition.hasEnded(): Boolean {
     val end = eventEnd?.let { LocalDate.parseOrNull(it) } ?: return false
-    val zone = timeZone?.let { runCatching { TimeZone.of(it) }.getOrNull() } ?: TimeZone.currentSystemDefault()
+    val zone =
+        timeZone?.let { runCatching { TimeZoneContext.System.get(it) }.getOrNull() }
+            ?: TimeZoneContext.System.currentTimeZone()
     return Clock.System.todayIn(zone) > end
 }
 

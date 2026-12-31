@@ -48,7 +48,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.update
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import okio.BufferedSink
 import okio.ByteString.Companion.decodeBase64
@@ -442,7 +442,9 @@ open class MetricsViewModel(
         export(uri, tag = "exportCsv") { sink ->
             sink.writeUtf8(header)
             rows.forEach { item ->
-                val dt = Instant.fromEpochSeconds(epochSeconds(item)).toLocalDateTime(TimeZone.currentSystemDefault())
+                val dt =
+                    Instant.fromEpochSeconds(epochSeconds(item))
+                        .toLocalDateTime(TimeZoneContext.System.currentTimeZone())
                 sink.writeUtf8("${csvRow(dt.date, dt.time)},${rowMapper(item)}\n")
             }
         }

@@ -36,7 +36,7 @@ metro = "1.6.1"
 # Kotlin
 kotlin = "2.5.0"
 kotlinx-coroutines-android = "1.11.0"
-kotlinx-datetime = "0.8.0-0.6.x-compat"
+kotlinx-datetime = "0.9.1-0.6.x-compat"
 kotlinx-serialization = "1.13.0"
 kotest = "6.3.0"
 konsist = "0.18.1"
@@ -64,9 +64,9 @@ jetbrains-adaptive = "1.4.0-alpha01"
 # 2.8.0–2.8.1). KML is now read by the app's own xmlutil-based converter and that parser is unused, so
 # the pairing — and the canary test that guarded it — is gone. 7.0.0 is load-bearing again: the map's
 # cluster bubbles use DefaultClusterRenderer.showExactCount, which arrived with it.
-android-maps-utils = "8.0.0"
+android-maps-utils = "8.1.0"
 maplibre-compose = "0.22.0"
-maps-compose = "10.0.0"
+maps-compose = "10.1.0"
 
 # ML Kit
 mlkit-barcode-scanning = "17.3.0"
@@ -79,16 +79,16 @@ camerax = "1.7.0"
 
 # Networking
 ktor = "3.6.3"
-mcp-kotlin-sdk = "0.16.0"
+mcp-kotlin-sdk = "0.17.1"
 
 # Other
 aboutlibraries = "15.3.0"
 coil = "3.7.0"
-dd-sdk-android = "3.17.0"
+dd-sdk-android = "3.18.0"
 devtools-ksp = "2.3.16"
 markdown = "0.7.18"
-markdownRenderer = "0.46.0"
-okio = "3.18.2"
+markdownRenderer = "0.47.0"
+okio = "3.19.0"
 bouncycastle = "1.87"
 uri-kmp = "0.0.21"
 sceneview = "4.88.0"

@@ -16,7 +16,7 @@
  */
 package org.meshtastic.core.database
 
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Instant
@@ -28,7 +28,7 @@ class DatabaseBackupTimeZoneTest {
         val now = Instant.parse("2026-12-31T23:30:00Z")
         assertEquals(
             "meshtastic_backup_device_2027-01-01.db",
-            DatabaseBackup.fileName(null, now, TimeZone.of("Pacific/Auckland")),
+            DatabaseBackup.fileName(null, now, TimeZoneContext.System.get("Pacific/Auckland")),
         )
     }
 }

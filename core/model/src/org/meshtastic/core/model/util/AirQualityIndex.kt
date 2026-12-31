@@ -19,6 +19,7 @@
 package org.meshtastic.core.model.util
 
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.offsetAt
 import kotlin.math.pow
 import kotlin.time.Instant
@@ -43,7 +44,7 @@ object AirQualityIndex {
     private const val HOUR = TimeConstants.SECONDS_PER_HOUR.toLong()
 
     /** The start of the clock hour in [timeZone] holding [epochSeconds], the hours EPA averages readings over. */
-    fun clockHourStart(epochSeconds: Long, timeZone: TimeZone = TimeZone.currentSystemDefault()): Long {
+    fun clockHourStart(epochSeconds: Long, timeZone: TimeZone = TimeZoneContext.System.currentTimeZone()): Long {
         val offset = timeZone.offsetAt(Instant.fromEpochSeconds(epochSeconds)).totalSeconds
         return epochSeconds - (epochSeconds + offset).mod(HOUR)
     }
@@ -58,7 +59,7 @@ object AirQualityIndex {
     fun computeNowCastPm25(
         readings: List<Pair<Long, Double>>,
         nowEpochSeconds: Long,
-        timeZone: TimeZone = TimeZone.currentSystemDefault(),
+        timeZone: TimeZone = TimeZoneContext.System.currentTimeZone(),
     ): Double? {
         val sums = DoubleArray(NOWCAST_WINDOW_HOURS)
         val counts = IntArray(NOWCAST_WINDOW_HOURS)
@@ -103,7 +104,7 @@ object AirQualityIndex {
      */
     fun nowCastAqiSeries(
         readings: List<Pair<Long, Double>>,
-        timeZone: TimeZone = TimeZone.currentSystemDefault(),
+        timeZone: TimeZone = TimeZoneContext.System.currentTimeZone(),
     ): List<Int?> {
         var start = 0
         return readings.mapIndexed { index, (time, _) ->
