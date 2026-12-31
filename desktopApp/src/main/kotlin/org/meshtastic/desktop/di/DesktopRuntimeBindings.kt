@@ -34,7 +34,7 @@ import org.meshtastic.desktop.notification.DesktopOS
 import org.meshtastic.desktop.notification.LinuxNotificationSender
 import org.meshtastic.desktop.notification.MacOSNotificationSender
 import org.meshtastic.desktop.notification.NativeNotificationSender
-import org.meshtastic.desktop.notification.WindowsNotificationSender
+import org.meshtastic.desktop.notification.TrayNotificationSender
 
 /**
  * Desktop runtime wiring: the radio stack, notifications and networking the JVM host owns.
@@ -56,7 +56,7 @@ object DesktopRuntimeBindings {
     fun provideNativeNotificationSender(): NativeNotificationSender = when (DesktopOS.current()) {
         DesktopOS.Linux -> LinuxNotificationSender()
         DesktopOS.MacOS -> MacOSNotificationSender()
-        DesktopOS.Windows -> WindowsNotificationSender()
+        DesktopOS.Windows -> TrayNotificationSender
     }
 
     /** The dock badge for the unread count; see [UnreadBadgeSync][org.meshtastic.core.service.UnreadBadgeSync]. */
