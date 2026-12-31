@@ -23,8 +23,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -226,7 +227,8 @@ private fun ColumnScope.EnterNumberStep(
     onSubmitNumber: (KeyVerificationState.EnterNumber, Int) -> Unit,
     onClose: () -> Unit,
 ) {
-    var digits by rememberSaveable(step.nonce) { mutableStateOf("") }
+    val field = rememberSaveable(step.nonce, saver = TextFieldState.Saver) { TextFieldState() }
+    val digits = field.text.toString()
     var sent by rememberSaveable(step.nonce) { mutableStateOf("") }
     val checking = step.check == NumberCheck.Checking
     val wrong = step.check == NumberCheck.Wrong && digits == sent
@@ -241,8 +243,7 @@ private fun ColumnScope.EnterNumberStep(
     StepHeader(stringResource(Res.string.key_verification_enter_title, name), state)
     Text(stringResource(Res.string.key_verification_enter_details, name))
     OutlinedTextField(
-        value = digits,
-        onValueChange = { typed -> securityNumberDigits(typed)?.let { digits = it } },
+        state = field,
         modifier = Modifier.fillMaxWidth().testTag(KEY_VERIFICATION_NUMBER_FIELD_TAG),
         enabled = !checking,
         label = { Text(stringResource(Res.string.key_verification_number_label)) },
@@ -256,10 +257,11 @@ private fun ColumnScope.EnterNumberStep(
             fontFamily = LocalMonospaceFontFamily.current,
             textDirection = TextDirection.Ltr,
         ),
-        visualTransformation = GroupedDigits,
+        inputTransformation = SecurityNumberInput,
+        outputTransformation = GroupedDigits,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { submit() }),
-        singleLine = true,
+        onKeyboardAction = { submit() },
+        lineLimits = TextFieldLineLimits.SingleLine,
     )
     PrimaryButton(Res.string.key_verification_continue, enabled = ready, onClick = submit)
     CancelButton(onClose)

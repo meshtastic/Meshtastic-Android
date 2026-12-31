@@ -31,6 +31,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.text.AnnotatedString
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.core.ui.viewmodel.KeyVerificationUiState
 import org.meshtastic.sdk.KeyVerificationPeer
@@ -103,11 +104,22 @@ class KeyVerificationContentUiTest {
 
     // meshtastic/web#1369: a public key pasted into the number box.
     @Test
-    fun `a pasted key leaves the number empty and a spaced number is taken`() {
-        assertEquals(null, securityNumberDigits("4Xt3nQ0m9f1Zb7c2"))
-        assertEquals(null, securityNumberDigits("4Xt3"))
-        assertEquals("017387", securityNumberDigits("017 387"))
+    fun `a pasted key leaves the number empty and a spaced number is taken`() = runComposeUiTest {
+        show(KeyVerificationState.EnterNumber(peer, NumberCheck.None, nonce = 1))
+        val field = onNodeWithTag(KEY_VERIFICATION_NUMBER_FIELD_TAG)
+
+        field.performTextInput("4Xt3nQ0m9f1Zb7c2")
+        field.performTextInput("4Xt3")
+        field.assert(shows(""))
+
+        field.performTextInput("017 387")
+        field.assert(shows("017 387"))
+        onNodeWithTag(KEY_VERIFICATION_CONFIRM_TAG).performClick()
+        assertEquals(listOf(17_387), numbers)
     }
+
+    private fun shows(text: String) =
+        SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString(text))
 
     // generateVerificationCode maps each hash byte with (hash >> 2) + 48.
     @Test

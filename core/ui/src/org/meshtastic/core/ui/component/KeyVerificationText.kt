@@ -16,11 +16,10 @@
  */
 package org.meshtastic.core.ui.component
 
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.insert
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
@@ -140,17 +139,16 @@ internal val CODE_SYMBOLS: Map<Char, StringResource> =
         '`' to Res.string.key_verification_symbol_backtick,
     )
 
-/** Shows the number in two groups of three, the way the other screen does. */
-internal object GroupedDigits : VisualTransformation {
-    override fun filter(text: AnnotatedString): TransformedText {
-        val split = text.length > NUMBER_GROUP
-        val shown = if (split) "${text.substring(0, NUMBER_GROUP)} ${text.substring(NUMBER_GROUP)}" else text.text
-        val mapping =
-            object : OffsetMapping {
-                override fun originalToTransformed(offset: Int) = if (offset > NUMBER_GROUP) offset + 1 else offset
-
-                override fun transformedToOriginal(offset: Int) = if (offset > NUMBER_GROUP) offset - 1 else offset
-            }
-        return TransformedText(AnnotatedString(shown), mapping)
+/** Keeps the field to the number's digits, and refuses anything that isn't one. */
+internal val SecurityNumberInput = InputTransformation {
+    val typed = asCharSequence().toString()
+    val digits = securityNumberDigits(typed)
+    if (digits == null) {
+        revertAllChanges()
+    } else if (digits != typed) {
+        replace(0, length, digits)
     }
 }
+
+/** Shows the number in two groups of three, the way the other screen does. */
+internal val GroupedDigits = OutputTransformation { if (length > NUMBER_GROUP) insert(NUMBER_GROUP, " ") }
