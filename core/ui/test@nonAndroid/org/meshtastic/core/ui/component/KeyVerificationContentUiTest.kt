@@ -25,9 +25,11 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -88,6 +90,21 @@ class KeyVerificationContentUiTest {
         field.performTextReplacement("654321")
 
         field.assert(!hasError())
+    }
+
+    @Test
+    fun `the number can be corrected by typing on after a refusal`() = runComposeUiTest {
+        var step by mutableStateOf(KeyVerificationState.EnterNumber(peer, NumberCheck.None, nonce = 1))
+        show { step }
+        val field = onNodeWithTag(KEY_VERIFICATION_NUMBER_FIELD_TAG)
+        field.performTextInput("123456")
+        field.performImeAction()
+
+        step = step.copy(check = NumberCheck.Checking)
+        waitForIdle()
+        step = step.copy(check = NumberCheck.Wrong)
+
+        field.assertIsFocused()
     }
 
     private fun hasError() = SemanticsMatcher.keyIsDefined(SemanticsProperties.Error)

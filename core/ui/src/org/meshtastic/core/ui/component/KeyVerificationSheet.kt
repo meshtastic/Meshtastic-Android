@@ -245,7 +245,8 @@ private fun ColumnScope.EnterNumberStep(
     OutlinedTextField(
         state = field,
         modifier = Modifier.fillMaxWidth().testTag(KEY_VERIFICATION_NUMBER_FIELD_TAG),
-        enabled = !checking,
+        // Read-only, not disabled: disabling drops the focus and the keyboard with it.
+        readOnly = checking,
         label = { Text(stringResource(Res.string.key_verification_number_label)) },
         supportingText = {
             val hint = if (wrong) Res.string.key_verification_number_wrong else Res.string.key_verification_number_hint
