@@ -16,9 +16,14 @@
  */
 package org.meshtastic.app
 
+import android.app.PendingIntent
+import android.app.TaskStackBuilder
+import android.content.Context
 import android.content.Intent
 import android.hardware.usb.UsbManager
 import android.nfc.NfcAdapter
+import androidx.core.net.toUri
+import org.meshtastic.core.common.util.PendingIntents
 import org.meshtastic.core.navigation.shareMessageDeepLink
 
 /** The parts of a launch [Intent] that decide where it goes, as plain values. */
@@ -95,7 +100,7 @@ internal fun browserUrl(action: String?, data: String?, targetsApp: Boolean): St
     action == Intent.ACTION_VIEW && !targetsApp && (scheme == "http" || scheme == "https")
 }
 
-/** What the share callback [Intent] carries; the activity turns it into a real `PendingIntent`. */
+/** What the share callback [Intent] carries; [createShareIntent] turns it into a real [PendingIntent]. */
 internal data class ShareCallbackSpec(val action: String, val data: String, val flags: Int)
 
 internal fun shareCallbackSpec(message: String) = ShareCallbackSpec(
@@ -103,3 +108,14 @@ internal fun shareCallbackSpec(message: String) = ShareCallbackSpec(
     data = shareMessageDeepLink(message).toString(),
     flags = Intent.FLAG_ACTIVITY_SINGLE_TOP,
 )
+
+internal fun Context.createShareIntent(message: String): PendingIntent {
+    val spec = shareCallbackSpec(message)
+    val startActivityIntent =
+        Intent(spec.action, spec.data.toUri(), this, MainActivity::class.java).apply { flags = spec.flags }
+
+    return TaskStackBuilder.create(this).run {
+        addNextIntentWithParentStack(startActivityIntent)
+        PendingIntents.taskStack(this, 0)
+    }
+}
