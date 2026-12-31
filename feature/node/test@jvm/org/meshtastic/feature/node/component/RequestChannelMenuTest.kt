@@ -128,11 +128,13 @@ class RequestChannelMenuTest {
 
         button.performTouchInput { longClick() }
         onNode(hasText(getString(Res.string.request_on_channel))).assertIsDisplayed()
-        onNode(hasText("1: Ops")).assertIsDisplayed()
-        onNode(hasText("2: Backup")).assertIsDisplayed()
-        onAllNodes(hasText("0:", substring = true)).assertCountEquals(0)
+        onNode(hasText("Ops")).assertIsDisplayed()
+        onNode(hasText("Backup")).assertIsDisplayed()
+        onNode(hasContentDescription("1: Ops")).assertIsDisplayed()
+        onNode(hasContentDescription("2: Backup")).assertIsDisplayed()
+        onAllNodes(hasContentDescription("0:", substring = true)).assertCountEquals(0)
 
-        onNode(hasText("2: Backup")).performClick()
+        onNode(hasText("Backup")).performClick()
         assertEquals(listOf(2), selectedChannels)
         assertEquals(1, defaultClicks)
     }
@@ -157,7 +159,7 @@ class RequestChannelMenuTest {
         onNode(hasContentDescription(getString(Res.string.request_traceroute), substring = true)).performTouchInput {
             longClick()
         }
-        onAllNodes(hasText("1: Ops")).assertCountEquals(0)
+        onAllNodes(hasText("Ops")).assertCountEquals(0)
         assertEquals(0, defaultClicks)
         assertEquals(emptyList(), selectedChannels)
     }
@@ -191,7 +193,7 @@ class RequestChannelMenuTest {
         onNode(hasContentDescription("User Info", substring = true) and hasClickAction()).performTouchInput {
             longClick()
         }
-        onNode(hasText("1: Ops")).performClick()
+        onNode(hasText("Ops")).performClick()
 
         assertEquals<List<NodeDetailAction>>(
             listOf(NodeDetailAction.HandleNodeMenuAction(NodeMenuAction.RequestUserInfo(remoteNode, channelIndex = 1))),
@@ -225,7 +227,7 @@ class RequestChannelMenuTest {
         assertEquals(1, defaultClicks)
 
         button.performTouchInput { longClick() }
-        onNode(hasText("1: Ops")).performClick()
+        onNode(hasText("Ops")).performClick()
         assertEquals(listOf(1), selectedChannels)
     }
 }

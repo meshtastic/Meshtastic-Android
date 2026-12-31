@@ -60,15 +60,27 @@ import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.request_channel_option
 import org.meshtastic.core.resources.request_on_channel
 import org.meshtastic.core.ui.icon.Channel
+import org.meshtastic.core.ui.icon.Counter0
+import org.meshtastic.core.ui.icon.Counter1
+import org.meshtastic.core.ui.icon.Counter2
+import org.meshtastic.core.ui.icon.Counter3
+import org.meshtastic.core.ui.icon.Counter4
+import org.meshtastic.core.ui.icon.Counter5
+import org.meshtastic.core.ui.icon.Counter6
+import org.meshtastic.core.ui.icon.Counter7
+import org.meshtastic.core.ui.icon.Counter8
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.feature.node.model.SecondaryChannel
 
@@ -107,11 +119,11 @@ internal fun RequestChannelDropdownMenu(
         )
         DropdownMenuGroup(shapes = MenuDefaults.groupShapes()) {
             secondaryChannels.forEach { channel ->
+                val itemDescription = stringResource(Res.string.request_channel_option, channel.index, channel.name)
                 DropdownMenuItem(
-                    leadingIcon = { Icon(imageVector = MeshtasticIcons.Channel, contentDescription = null) },
-                    text = {
-                        Text(text = stringResource(Res.string.request_channel_option, channel.index, channel.name))
-                    },
+                    modifier = Modifier.semantics { contentDescription = itemDescription },
+                    leadingIcon = { Icon(imageVector = channelIndexIcon(channel.index), contentDescription = null) },
+                    text = { Text(text = channel.name) },
                     onClick = {
                         onSelectChannel(channel.index)
                         onDismiss()
@@ -120,4 +132,19 @@ internal fun RequestChannelDropdownMenu(
             }
         }
     }
+}
+
+@Composable
+@Suppress("MagicNumber")
+private fun channelIndexIcon(index: Int): ImageVector = when (index) {
+    0 -> MeshtasticIcons.Counter0
+    1 -> MeshtasticIcons.Counter1
+    2 -> MeshtasticIcons.Counter2
+    3 -> MeshtasticIcons.Counter3
+    4 -> MeshtasticIcons.Counter4
+    5 -> MeshtasticIcons.Counter5
+    6 -> MeshtasticIcons.Counter6
+    7 -> MeshtasticIcons.Counter7
+    8 -> MeshtasticIcons.Counter8
+    else -> MeshtasticIcons.Channel
 }
