@@ -20,12 +20,16 @@ import org.meshtastic.core.repository.MeshWorkerManager
 import org.meshtastic.core.repository.PersistedPacketId
 
 class FakeMeshWorkerManager : MeshWorkerManager {
+    /** Every [enqueueSendMessage] invocation before admission, including refused null or blank tokens. */
+    val sendMessageRequests = mutableListOf<Pair<PersistedPacketId, String?>>()
+
     val enqueuedSendMessages = mutableListOf<PersistedPacketId>()
 
     /** The owner binding aligned with [enqueuedSendMessages], in call order. */
     val enqueuedSendOwners = mutableListOf<String?>()
 
     override fun enqueueSendMessage(persistedId: PersistedPacketId, ownerToken: String?) {
+        sendMessageRequests += persistedId to ownerToken
         // Mirrors the real schedulers' admission: a blank token is no owning storage binding and schedules nothing.
         if (ownerToken.isNullOrBlank()) return
         enqueuedSendMessages += persistedId

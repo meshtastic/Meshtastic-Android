@@ -16,6 +16,7 @@
  */
 package org.meshtastic.core.service
 
+import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
@@ -23,6 +24,7 @@ import androidx.work.workDataOf
 import co.touchlab.kermit.Logger
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.repository.MeshWorkerManager
 import org.meshtastic.core.repository.PersistedPacketId
@@ -55,7 +57,20 @@ fun sendMessageWorkSpec(persistedId: PersistedPacketId, ownerToken: String? = nu
 
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class AndroidMeshWorkerManager(private val workManager: WorkManager) : MeshWorkerManager {
+class AndroidMeshWorkerManager
+internal constructor(
+    private val schedule: (uniqueName: String, existingWorkPolicy: ExistingWorkPolicy, inputData: Data) -> Unit,
+) : MeshWorkerManager {
+    @Inject
+    constructor(
+        workManager: WorkManager,
+    ) : this(
+        schedule = { uniqueName, existingWorkPolicy, inputData ->
+            val workRequest = OneTimeWorkRequestBuilder<SendMessageWorker>().setInputData(inputData).build()
+            workManager.enqueueUniqueWork(uniqueName, existingWorkPolicy, workRequest)
+        },
+    )
+
     override fun enqueueSendMessage(persistedId: PersistedPacketId, ownerToken: String?) {
         // Every enqueue through this manager is new work and must carry its owning storage binding. Only jobs
         // persisted by older app versions lack the token; they reach SendQueuedMessage as a null token directly.
@@ -71,7 +86,6 @@ class AndroidMeshWorkerManager(private val workManager: WorkManager) : MeshWorke
                 spec.ownerToken?.let { add(SendMessageWorker.KEY_OWNER_TOKEN to it) }
             }
                 .toTypedArray()
-        val workRequest = OneTimeWorkRequestBuilder<SendMessageWorker>().setInputData(workDataOf(*input)).build()
-        workManager.enqueueUniqueWork(spec.uniqueName, spec.existingWorkPolicy, workRequest)
+        schedule(spec.uniqueName, spec.existingWorkPolicy, workDataOf(*input))
     }
 }
