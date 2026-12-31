@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Replaces jpackage's os-condition.wxf (scripts/package-desktop.sh): the same Windows version check, plus the app ID
+  Windows needs before it shows the app's toasts. jpackage's feature already installs this component group.
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <Condition Message="!(loc.OsConditionMessage)">
+      <![CDATA[Installed OR (VersionNT >= $(var.JpExecutableOSVersion))]]>
+    </Condition>
+    <ComponentGroup Id="FragmentOsCondition">
+      <Component Id="ToastAppId" Directory="INSTALLDIR" Guid="{6807C313-7C62-4871-B20D-E929D4DF0268}">
+        <RegistryKey Root="HKMU" Key="Software\Classes\AppUserModelId\org.meshtastic.MeshtasticDesktop">
+          <RegistryValue Name="DisplayName" Type="string" Value="Meshtastic Desktop" KeyPath="yes" />
+          <RegistryValue Name="IconUri" Type="string" Value="[INSTALLDIR]app\toast-icon.png" />
+        </RegistryKey>
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+</Wix>

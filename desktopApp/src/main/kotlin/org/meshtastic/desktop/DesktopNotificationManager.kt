@@ -37,8 +37,8 @@ import androidx.compose.ui.window.Notification as ComposeNotification
  * Desktop notification manager that dispatches domain [Notification] objects to native OS notifications.
  *
  * Uses platform-specific [NativeNotificationSender] implementations (libnotify on Linux, `UNUserNotificationCenter` on
- * macOS) for proper native look-and-feel. Uses Compose Desktop tray notifications (via [fallbackNotifications]) on
- * Windows, and when the native sender is unavailable or fails.
+ * macOS, toasts on Windows) for proper native look-and-feel. Uses Compose Desktop tray notifications (via
+ * [fallbackNotifications]) when the native sender is unavailable or fails.
  *
  * Native sends run on [Dispatchers.IO] within the suspending [dispatch] call, so the returned Boolean reflects the
  * resolved outcome (native success, or acceptance by the tray fallback) rather than an optimistic guess.
@@ -59,8 +59,8 @@ class DesktopNotificationManager(
     private val _fallbackNotifications = MutableSharedFlow<ComposeNotification>(extraBufferCapacity = 10)
 
     /**
-     * Fallback flow of Compose [ComposeNotification] objects, emitted whenever the native sender does not deliver,
-     * which on Windows is always. Collected by the tray composable in Main.kt.
+     * Fallback flow of Compose [ComposeNotification] objects, emitted whenever the native sender does not deliver.
+     * Collected by the tray composable in Main.kt.
      */
     val fallbackNotifications: SharedFlow<ComposeNotification> = _fallbackNotifications.asSharedFlow()
 
