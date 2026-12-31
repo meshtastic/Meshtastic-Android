@@ -62,6 +62,7 @@ import org.meshtastic.core.model.isMessageStatusRetryable
 import org.meshtastic.core.model.util.getShortDateTime
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.ack_relayed_by
+import org.meshtastic.core.resources.action_react_with_emoji
 import org.meshtastic.core.resources.react
 import org.meshtastic.core.resources.relayed_by
 import org.meshtastic.core.resources.security_signed_verified
@@ -87,7 +88,8 @@ internal fun ReactionItem(
     status: MessageStatus = MessageStatus.UNKNOWN,
     isWarning: Boolean = false,
     onClick: () -> Unit = {},
-    onLongClick: () -> Unit = {},
+    onLongClickLabel: String? = null,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val isSending = status == MessageStatus.QUEUED || status == MessageStatus.ENROUTE
     val isError = status == MessageStatus.ERROR
@@ -97,7 +99,7 @@ internal fun ReactionItem(
         modifier
             // Clickable wraps the M3 touch-target expansion, so the hit area meets the 44dp
             // minimum while the drawn pill stays compact.
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .combinedClickable(onClick = onClick, onLongClickLabel = onLongClickLabel, onLongClick = onLongClick)
             .minimumInteractiveComponentSize()
             .then(if (isSending) Modifier.graphicsLayer(alpha = 0.5f) else Modifier),
         color =
@@ -144,8 +146,11 @@ internal fun ReactionRow(
     canReact: Boolean = true,
     onSendReaction: (String) -> Unit = {},
     onShowReactions: () -> Unit = {},
+    /** Offers emoji to pick from. A press on a badge must not send, because a reaction cannot be taken back. */
+    onReact: () -> Unit = {},
 ) {
     val emojiGroups = reactions.groupBy { it.emoji }
+    val reactLabel = stringResource(Res.string.action_react_with_emoji)
 
     AnimatedVisibility(emojiGroups.isNotEmpty(), modifier = modifier) {
         LazyRow(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -158,8 +163,9 @@ internal fun ReactionRow(
                     emojiCount = reactions.size,
                     status = localReaction?.status ?: MessageStatus.RECEIVED,
                     isWarning = localReaction != null && isAckProofForged(localReaction.ackProofStatus),
-                    onClick = { if (canReact) onSendReaction(emoji) },
-                    onLongClick = onShowReactions,
+                    onClick = onShowReactions,
+                    onLongClickLabel = if (canReact) reactLabel else null,
+                    onLongClick = if (canReact) onReact else null,
                 )
             }
             if (canReact) {
