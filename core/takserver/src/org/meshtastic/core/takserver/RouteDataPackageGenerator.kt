@@ -14,68 +14,80 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-@file:Suppress("ReturnCount")
-
 package org.meshtastic.core.takserver
 
+import okio.ByteString.Companion.encodeUtf8
+import org.meshtastic.tak.TakPacketV2Data
+
 /**
- * Converts route CoT XML (b-m-r) into ATAK-importable KML data packages.
+ * Builds an ATAK-importable data package from a route received over the mesh.
  *
- * ATAK silently ignores route CoT events received over TCP streaming connections — it only accepts routes from KML/GPX
- * file import, TAK Server mission sync, or data packages auto-imported from the monitored directory
- * `/sdcard/atak/tools/datapackage/`. This generator bridges the gap by extracting waypoints from the SDK-reconstructed
- * route XML and packaging them as a KML LineString inside a MissionPackageManifest v2 zip.
+ * ATAK ignores route CoT events (b-m-r) on a TCP streaming connection, so a route reaches it only as a file the user
+ * imports: a MissionPackageManifest v2 zip holding the route as a KML LineString.
+ *
+ * The package is built from the decoded packet, never from CoT XML. Its coordinates are the packet's integers, its
+ * names are constants or hashes, and the only sender text in it is the route name.
  */
-object RouteDataPackageGenerator {
+internal object RouteDataPackageGenerator {
 
-    private val EVENT_UID_RE = Regex("""<event\s[^>]*\buid="([^"]*)"""")
-    private val CONTACT_CALLSIGN_RE = Regex("""<contact\s[^>]*\bcallsign="([^"]*)"""")
-    private val LINK_POINT_RE = Regex("""<link\s[^>]*\bpoint="([^"]*)"[^>]*/>""")
+    const val KML_ENTRY_NAME = "route.kml"
+    const val MANIFEST_ENTRY_NAME = "manifest.xml"
 
-    data class RouteKmlResult(val kml: String, val routeUid: String, val routeName: String)
+    /** The SDK's limit for a route sent over several frames. */
+    const val MAX_WAYPOINTS = 64
+
+    private const val MIN_WAYPOINTS = 2
+    private const val ROUTE_COT_TYPE = "b-m-r"
+    private const val DEFAULT_ROUTE_NAME = "Mesh Route"
+    private const val INCOMPLETE_SUFFIX = " (incomplete)"
+    private const val MAX_NAME_LENGTH = 64
+    private const val MAX_FILE_STEM_LENGTH = 64
+    private const val FILE_HASH_LENGTH = 8
+    private const val MANIFEST_HASH_LENGTH = 32
+    private const val E7 = 10_000_000L
+    private const val E7_DIGITS = 7
+    private const val MAX_LATITUDE_E7 = 90 * E7
+    private const val MAX_LONGITUDE_E7 = 180 * E7
+    private const val NONCHARACTER_FFFE = 0xFFFE
+    private val UNSAFE_FILE_NAME_CHARS = Regex("[^a-zA-Z0-9._-]")
+
+    data class RoutePackage(val fileName: String, val kml: String, val manifest: String)
 
     /**
-     * Extract waypoints from route CoT XML and generate a KML LineString. Returns null if fewer than 2 waypoints are
-     * found.
+     * Returns null unless [packet] is a route with 2 to [MAX_WAYPOINTS] waypoints that are all on the globe. One bad
+     * waypoint refuses the whole route: leaving it out would join its neighbors with a leg nobody planned.
      */
-    fun generateKml(routeXml: String): RouteKmlResult? {
-        val uid = EVENT_UID_RE.find(routeXml)?.groupValues?.getOrNull(1) ?: return null
-        val name = CONTACT_CALLSIGN_RE.find(routeXml)?.groupValues?.getOrNull(1) ?: "Mesh Route"
+    fun buildPackage(packet: TakPacketV2Data): RoutePackage? {
+        val route = packet.payload as? TakPacketV2Data.Payload.Route
+        val links = route?.links.orEmpty()
+        val usable =
+            packet.cotTypeString() == ROUTE_COT_TYPE &&
+                links.size in MIN_WAYPOINTS..MAX_WAYPOINTS &&
+                links.all { it.isOnGlobe() }
+        return if (route != null && usable) assemble(packet, route) else null
+    }
 
-        // Extract all waypoint coordinates from <link ... point="lat,lon,hae" .../> elements
-        val waypoints =
-            LINK_POINT_RE.findAll(routeXml)
-                .mapNotNull { match ->
-                    val point = match.groupValues[1] // "lat,lon,hae" or "lat,lon"
-                    val parts = point.split(",").map { it.trim() }
-                    if (parts.size >= 2) {
-                        val lat = parts[0]
-                        val lon = parts[1]
-                        val hae = parts.getOrElse(2) { "0" }
-                        // KML coordinate order is lon,lat,hae (opposite of CoT's lat,lon,hae)
-                        "$lon,$lat,$hae"
-                    } else {
-                        null
-                    }
-                }
-                .toList()
-
-        if (waypoints.size < 2) return null
+    private fun assemble(packet: TakPacketV2Data, route: TakPacketV2Data.Payload.Route): RoutePackage {
+        val name = routeName(packet.callsign, route.truncated).xmlEscaped()
+        val uidHash = packet.uid.encodeUtf8().sha256().hex()
+        val fileStem =
+            packet.uid.replace(UNSAFE_FILE_NAME_CHARS, "_").trim('.').take(MAX_FILE_STEM_LENGTH).ifEmpty { "route" }
 
         val kml = buildString {
             appendLine("""<?xml version="1.0" encoding="UTF-8"?>""")
             appendLine("""<kml xmlns="http://www.opengis.net/kml/2.2">""")
             appendLine("  <Document>")
-            appendLine("    <name>${name.xmlEscaped()}</name>")
+            appendLine("    <name>$name</name>")
             appendLine("    <Placemark>")
-            appendLine("      <name>${name.xmlEscaped()}</name>")
+            appendLine("      <name>$name</name>")
             appendLine("      <Style>")
             appendLine("        <LineStyle><color>ff0000ff</color><width>3</width></LineStyle>")
             appendLine("      </Style>")
             appendLine("      <LineString>")
             appendLine("        <coordinates>")
-            for (coord in waypoints) {
-                appendLine("          $coord")
+            for (link in route.links) {
+                // KML order is lon,lat,hae, the reverse of CoT's lat,lon,hae.
+                appendLine("          ${degrees(link.lonI)},${degrees(link.latI)},0")
             }
             appendLine("        </coordinates>")
             appendLine("      </LineString>")
@@ -84,36 +96,54 @@ object RouteDataPackageGenerator {
             append("</kml>")
         }
 
-        return RouteKmlResult(kml = kml, routeUid = uid, routeName = name)
-    }
-
-    /**
-     * Generate a complete ATAK data package (zip) containing the route as KML. Returns (fileName, zipBytes) or null if
-     * the route XML can't be parsed.
-     */
-    fun generateDataPackage(routeXml: String): Pair<String, ByteArray>? {
-        val result = generateKml(routeXml) ?: return null
-        val kmlFileName = "${result.routeUid}.kml"
-        val zipFileName = "${result.routeUid}.zip"
-
         val manifest = buildString {
             appendLine("""<MissionPackageManifest version="2">""")
             appendLine("  <Configuration>")
-            appendLine("""    <Parameter name="uid" value="Meshtastic Route.${result.routeUid}"/>""")
-            appendLine("""    <Parameter name="name" value="${result.routeName.xmlEscaped()}"/>""")
+            val manifestUid = uidHash.take(MANIFEST_HASH_LENGTH)
+            appendLine("""    <Parameter name="uid" value="Meshtastic Route.$manifestUid"/>""")
+            appendLine("""    <Parameter name="name" value="$name"/>""")
             appendLine("""    <Parameter name="onReceiveDelete" value="true"/>""")
             appendLine("  </Configuration>")
             appendLine("  <Contents>")
-            appendLine("""    <Content ignore="false" zipEntry="$kmlFileName"/>""")
+            appendLine("""    <Content ignore="false" zipEntry="$KML_ENTRY_NAME"/>""")
             appendLine("  </Contents>")
             append("</MissionPackageManifest>")
         }
 
+        return RoutePackage("$fileStem-${uidHash.take(FILE_HASH_LENGTH)}.zip", kml, manifest)
+    }
+
+    /** Returns the package's file name and zip bytes, or null when [buildPackage] refuses the packet. */
+    fun generateDataPackage(packet: TakPacketV2Data): Pair<String, ByteArray>? {
+        val pkg = buildPackage(packet) ?: return null
         val zipBytes =
             ZipArchiver.createZip(
-                mapOf(kmlFileName to result.kml.encodeToByteArray(), "manifest.xml" to manifest.encodeToByteArray()),
+                mapOf(
+                    KML_ENTRY_NAME to pkg.kml.encodeToByteArray(),
+                    MANIFEST_ENTRY_NAME to pkg.manifest.encodeToByteArray(),
+                ),
             )
+        return pkg.fileName to zipBytes
+    }
 
-        return zipFileName to zipBytes
+    private fun TakPacketV2Data.Payload.Route.Link.isOnGlobe(): Boolean =
+        latI in -MAX_LATITUDE_E7..MAX_LATITUDE_E7 && lonI in -MAX_LONGITUDE_E7..MAX_LONGITUDE_E7
+
+    private fun routeName(callsign: String, truncated: Boolean): String {
+        val clean =
+            callsign
+                .filterNot { it.isISOControl() || it.code >= NONCHARACTER_FFFE }
+                .trim()
+                .take(MAX_NAME_LENGTH)
+                .dropLastWhile { it.isHighSurrogate() }
+                .ifEmpty { DEFAULT_ROUTE_NAME }
+        return if (truncated) clean + INCOMPLETE_SUFFIX else clean
+    }
+
+    /** Fixed-point degrees: no locale, and no exponent form for values near zero. */
+    private fun degrees(e7: Int): String {
+        val magnitude = if (e7 < 0) -e7.toLong() else e7.toLong()
+        val sign = if (e7 < 0) "-" else ""
+        return "$sign${magnitude / E7}.${(magnitude % E7).toString().padStart(E7_DIGITS, '0')}"
     }
 }
