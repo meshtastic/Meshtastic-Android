@@ -63,14 +63,7 @@ internal actual object ZipArchiver {
             // Write each entry as a file in the temp directory
             for ((name, data) in entries) {
                 requireSafeZipEntryName(name)
-                val fileUrl = NSURL.fileURLWithPath(tempDir + name)
-                val nsData = data.usePinned { pinned ->
-                    NSData.create(bytes = pinned.addressOf(0), length = data.size.toULong())
-                }
-                val written = nsData.writeToURL(fileUrl, atomically = true)
-                if (!written) {
-                    error("Failed to write entry '$name' to temp directory")
-                }
+                writeEntry(fileManager, tempDir + name, name, data)
             }
 
             // Use NSFileCoordinator to create a zip from the directory
@@ -110,6 +103,23 @@ internal actual object ZipArchiver {
             return zipData ?: error("Failed to create zip archive")
         } finally {
             fileManager.removeItemAtPath(tempDir, null)
+        }
+    }
+
+    private fun writeEntry(fileManager: NSFileManager, path: String, name: String, data: ByteArray) {
+        val folderMade =
+            fileManager.createDirectoryAtPath(
+                path = path.substringBeforeLast('/'),
+                withIntermediateDirectories = true,
+                attributes = null,
+                error = null,
+            )
+        if (!folderMade) error("Failed to create the folder for entry '$name'")
+        val nsData = data.usePinned { pinned ->
+            NSData.create(bytes = pinned.addressOf(0), length = data.size.toULong())
+        }
+        if (!nsData.writeToURL(NSURL.fileURLWithPath(path), atomically = true)) {
+            error("Failed to write entry '$name' to temp directory")
         }
     }
 }
