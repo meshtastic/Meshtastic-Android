@@ -98,7 +98,8 @@ class FakeDatabaseProvider :
 
     /**
      * Simulates the active-DB switch that happens when the app selects a different device — the new DB has no rows, so
-     * any cache that lived only in the previous DB is gone. Closes the prior DB to free its resources.
+     * any cache that lived only in the previous DB is gone. Closes the prior DB to free its resources and retires its
+     * storage identity once that close succeeds.
      */
     fun switchToNewDatabase() {
         val previous = db
@@ -107,6 +108,7 @@ class FakeDatabaseProvider :
         db = next
         publishCurrentDb(next)
         previous.close()
+        retireStorage(previous.storageIdentity)
     }
 
     fun close() {

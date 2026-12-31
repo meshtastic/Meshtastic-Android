@@ -59,6 +59,7 @@ import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.Reaction
 import org.meshtastic.core.repository.DatabaseOwner
+import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.PersistedQueuedPacket
 import org.meshtastic.core.repository.QueuedClaim
@@ -68,6 +69,7 @@ import org.meshtastic.core.service.InProcessMessageQueue
 import org.meshtastic.core.testing.database.FakeDatabaseProvider
 import org.meshtastic.core.testing.paging.PagingDataTestPresenter
 import org.meshtastic.core.testing.radio.FakeRadioController
+import org.meshtastic.core.testing.support.CapturingLogWriter
 import org.meshtastic.proto.Data
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum
@@ -2723,6 +2725,47 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
     }
 
     @Test
+    fun `a failed settlement warning omits the local node number and exception text`() = runTest(testDispatcher) {
+        val contact = "0^all"
+        val localNode = 987_654
+        dbProvider.currentDb.value
+            .nodeInfoDao()
+            .setMyNodeInfo(
+                MyNodeEntity(
+                    myNodeNum = localNode,
+                    model = null,
+                    firmwareVersion = null,
+                    minAppVersion = 1,
+                    hasWifi = false,
+                ),
+            )
+        val provider = AdmissionThrowingProvider(dbProvider)
+        val throwingRepository =
+            PacketRepositoryImpl(
+                provider,
+                CoroutineDispatchers(io = testDispatcher, main = testDispatcher, default = testDispatcher),
+            )
+        val saved = throwingRepository.saveQueuedPacket(localNode, contact, queuedPacket(1, "unsent in A"), 1L)
+        val claim = assertIs<QueuedClaim.Claimed>(throwingRepository.claimQueuedPacket(saved.id, saved.ownerToken))
+        val logs = CapturingLogWriter.install()
+        try {
+            provider.failure = IllegalStateException("sensitive settlement detail for $localNode")
+            assertEquals(
+                QueuedSettlementOutcome.Deferred,
+                throwingRepository.rollbackEnroutePacket(claim, refusedBeforeSend = true),
+            )
+            val warning = logs.messages().single { "Queued send rollback for row ${saved.id.uuid} " in it }
+            assertTrue("IllegalStateException" in warning, "the warning keeps the exception type")
+            assertFalse("$localNode" in warning, "the warning must not expose the local node number")
+            assertFalse("sensitive settlement detail" in warning, "the warning must not expose exception text")
+            assertFalse("on node" in warning)
+        } finally {
+            CapturingLogWriter.uninstall()
+            provider.failure = null
+        }
+    }
+
+    @Test
     fun `a resend propagates write admission failure without changing the row`() = runTest(testDispatcher) {
         val contact = "0^all"
         val dbA = dbProvider.currentDb.value
@@ -2926,6 +2969,206 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
             dbA.packetDao().getPacketByPersistedId(0, saved.id.uuid)?.data?.status,
         )
     }
+
+    @Test
+    fun `a cancellation wrapped in the settlement write propagates and defers its failure once`() =
+        runTest(testDispatcher) {
+            val contact = "0^all"
+            val driver = FailingSiblingReadDriver(BundledSQLiteDriver())
+            val database =
+                Room.inMemoryDatabaseBuilder<MeshtasticDatabase>(
+                    factory = { MeshtasticDatabaseConstructor.initialize() },
+                )
+                    .configureCommon()
+                    .setDriver(driver)
+                    .build()
+            val initial = dbProvider.currentDb.value
+            dbProvider.switchTo(database)
+            try {
+                val saved = repository.saveQueuedPacket(0, contact, queuedPacket(1, "failing in flight"), 1L)
+                val claim = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(saved.id, saved.ownerToken))
+
+                // The injected failure fires inside the pool-locked settlement write, where a wrapped cancellation
+                // must propagate for recording instead of being swallowed as an ordinary write failure.
+                driver.siblingFailure =
+                    IllegalStateException("failure write was cancelled", CancellationException("wrapped"))
+                driver.failSiblingRead = true
+                assertFailsWith<CancellationException> {
+                    repository.markQueuedPacketFailed(claim)
+                }
+                assertEquals(
+                    MessageStatus.ENROUTE,
+                    database.packetDao().getPacketByPersistedId(0, saved.id.uuid)?.data?.status,
+                    "the cancelled failure write must roll back the enroute-to-error transition",
+                )
+                assertTrue(
+                    repository.awaitQueuedSendRecovery(saved.id, saved.ownerToken),
+                    "the deferred failure is recorded once as the cancellation propagates",
+                )
+
+                driver.failSiblingRead = false
+                assertTrue(repository.getEnroutePackets().isEmpty(), "enumeration applies the deferred failure once")
+                assertEquals(
+                    MessageStatus.ERROR,
+                    database.packetDao().getPacketByPersistedId(0, saved.id.uuid)?.data?.status,
+                )
+                assertIs<QueuedClaim.AlreadyHandled>(repository.claimQueuedPacket(saved.id, saved.ownerToken))
+            } finally {
+                dbProvider.switchTo(initial)
+                database.close()
+            }
+        }
+
+    @Test
+    fun `enroute enumeration applying a deferred requeue leaves the row retryable for its waiter`() =
+        runTest(testDispatcher) {
+            val contact = "0^all"
+            val dbA = dbProvider.currentDb.value
+            val dbB = getInMemoryDatabaseBuilder().build()
+            try {
+                val saved = repository.saveQueuedPacket(0, contact, queuedPacket(1, "unsent in A"), 1L)
+                val claim = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(saved.id, saved.ownerToken))
+                assertFalse(
+                    repository.awaitQueuedSendRecovery(saved.id, saved.ownerToken),
+                    "an active ambiguous claim is not retryable queued work",
+                )
+                dbProvider.switchTo(dbB)
+                assertEquals(
+                    QueuedSettlementOutcome.Deferred,
+                    repository.rollbackEnroutePacket(claim, refusedBeforeSend = true),
+                )
+                dbProvider.switchTo(dbA)
+                assertTrue(repository.getEnroutePackets().isEmpty(), "enumeration applies the deferred requeue first")
+                assertEquals(
+                    MessageStatus.QUEUED,
+                    dbA.packetDao().getPacketByPersistedId(0, saved.id.uuid)?.data?.status,
+                )
+                assertTrue(
+                    repository.awaitQueuedSendRecovery(saved.id, saved.ownerToken),
+                    "recovery already requeued the row, so the waiter must re-enter the claim path",
+                )
+                assertFalse(
+                    repository.awaitQueuedSendRecovery(saved.id, "foreign-owner"),
+                    "another storage cannot take the recovered row",
+                )
+                val reclaimed = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(saved.id, saved.ownerToken))
+                assertEquals(dbA.source, reclaimed.source)
+                assertEquals("unsent in A", reclaimed.packet.text)
+                assertEquals(reclaimed.attemptToken, repository.getActiveAttemptToken(saved.id))
+                assertFalse(
+                    repository.awaitQueuedSendRecovery(saved.id, saved.ownerToken),
+                    "an active replacement claim is not retryable work for the old waiter",
+                )
+                repository.updateMessageStatus(saved.id, MessageStatus.DELIVERED)
+                assertEquals(
+                    MessageStatus.DELIVERED,
+                    dbA.packetDao().getPacketByPersistedId(0, saved.id.uuid)?.data?.status,
+                )
+                assertFalse(
+                    repository.awaitQueuedSendRecovery(saved.id, saved.ownerToken),
+                    "a completed row settles without another retry",
+                )
+                assertIs<QueuedClaim.AlreadyHandled>(repository.claimQueuedPacket(saved.id, saved.ownerToken))
+                assertFalse(
+                    repository.awaitQueuedSendRecovery(PersistedPacketId(0, saved.id.uuid + 100), saved.ownerToken),
+                    "empty work does not retry",
+                )
+            } finally {
+                closeAll(dbProvider, dbA, dbB)
+            }
+        }
+
+    @Test
+    fun `a deferred failure applied by enroute enumeration does not resume the recovery waiter`() =
+        runTest(testDispatcher) {
+            val contact = "0^all"
+            val dbA = dbProvider.currentDb.value
+            val dbB = getInMemoryDatabaseBuilder().build()
+            try {
+                val saved = repository.saveQueuedPacket(0, contact, queuedPacket(1, "unsent in A"), 1L)
+                val claim = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(saved.id, saved.ownerToken))
+                dbProvider.switchTo(dbB)
+                assertEquals(QueuedSettlementOutcome.Deferred, repository.markQueuedPacketFailed(claim))
+                dbProvider.switchTo(dbA)
+                assertTrue(repository.getEnroutePackets().isEmpty(), "enumeration applies the deferred failure")
+                assertEquals(
+                    MessageStatus.ERROR,
+                    dbA.packetDao().getPacketByPersistedId(0, saved.id.uuid)?.data?.status,
+                )
+                assertFalse(
+                    repository.awaitQueuedSendRecovery(saved.id, saved.ownerToken),
+                    "a failed settlement never resumes the sender",
+                )
+                assertIs<QueuedClaim.AlreadyHandled>(repository.claimQueuedPacket(saved.id, saved.ownerToken))
+            } finally {
+                closeAll(dbProvider, dbA, dbB)
+            }
+        }
+
+    @Test
+    fun `an in-process sender reclaims a row requeued by enroute enumeration before its wait`() =
+        runTest(testDispatcher) {
+            val contact = "0^all"
+            val dbA = dbProvider.currentDb.value
+            val dbB = getInMemoryDatabaseBuilder().build()
+            val deferredRecorded = CompletableDeferred<Unit>()
+            val provider =
+                object : DatabaseProvider by dbProvider {
+                    override suspend fun <T> withDb(block: suspend (MeshtasticDatabase) -> T): T? {
+                        val wasRefusalDatabase = dbProvider.currentDb.value === dbB
+                        val result = dbProvider.withDb(block)
+                        if (wasRefusalDatabase) deferredRecorded.complete(Unit)
+                        return result
+                    }
+                }
+            val integrationDispatchers =
+                CoroutineDispatchers(
+                    main = UnconfinedTestDispatcher(testScheduler),
+                    io = UnconfinedTestDispatcher(testScheduler),
+                    default = UnconfinedTestDispatcher(testScheduler),
+                )
+            val integrationRepository = PacketRepositoryImpl(provider, integrationDispatchers)
+            val queued = queuedPacket(1, "unsent in A")
+            val radio = FakeRadioController().apply { setConnectionState(ConnectionState.Connected) }
+            var deferOnce = true
+            radio.onSendMessage = {
+                if (deferOnce) {
+                    deferOnce = false
+                    dbProvider.switchTo(dbB)
+                    throw RadioRequestRejectedException("Data packet")
+                }
+            }
+            val repositoryForQueue =
+                object : PacketRepository by integrationRepository {
+                    override suspend fun awaitQueuedSendRecovery(id: PersistedPacketId, ownerToken: String): Boolean {
+                        dbProvider.switchTo(dbA)
+                        integrationRepository.getEnroutePackets()
+                        return integrationRepository.awaitQueuedSendRecovery(id, ownerToken)
+                    }
+                }
+            val queue = InProcessMessageQueue(repositoryForQueue, radio, integrationDispatchers)
+            try {
+                val saved = integrationRepository.saveQueuedPacket(0, contact, queued, 1L)
+                queue.enqueue(saved.id, saved.ownerToken)
+                withContext(Dispatchers.Default) {
+                    withTimeout(5_000) { deferredRecorded.await() }
+                    withTimeout(5_000) {
+                        while (radio.sentAdmittedSources.isEmpty()) delay(10)
+                    }
+                }
+
+                assertEquals(1, radio.sentPackets.size)
+                assertEquals(listOf(1), radio.sentPackets.map { it.id })
+                assertEquals(listOf("unsent in A"), radio.sentPackets.map { it.text.orEmpty() })
+                assertEquals(listOf<DatabaseSource?>(dbA.source), radio.sentAdmittedSources)
+                assertEquals(
+                    MessageStatus.ENROUTE,
+                    dbA.packetDao().getPacketByPersistedId(0, saved.id.uuid)?.data?.status,
+                )
+            } finally {
+                closeAll(dbProvider, dbA, dbB)
+            }
+        }
 
     @Test
     fun `a deferred pre-send refusal recovers on its owning Room storage and schedules only that row`() =
@@ -3382,6 +3625,63 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
         }
 
     @Test
+    fun `replacing the in-memory database retires its queued recovery while a retained switch keeps it live`() =
+        runTest(testDispatcher) {
+            val contact = "0^all"
+            val dbA = dbProvider.currentDb.value
+            val dbB = getInMemoryDatabaseBuilder().build()
+            var replacement: MeshtasticDatabase? = null
+            try {
+                val savedA = repository.saveQueuedPacket(0, contact, queuedPacket(1, "unsent in A"), 1L)
+                val claimA = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(savedA.id, savedA.ownerToken))
+                dbProvider.switchTo(dbB)
+                assertEquals(
+                    QueuedSettlementOutcome.Deferred,
+                    repository.rollbackEnroutePacket(claimA, refusedBeforeSend = true),
+                )
+                dbProvider.switchTo(dbA)
+                dbProvider.switchToNewDatabase()
+                val dbC = dbProvider.currentDb.value.also { replacement = it }
+
+                // Bounded in real time on a live dispatcher, like this file's other cross-context awaits: the
+                // retirement decision is in-memory state that settles on the first observation, while a virtual
+                // withTimeout would race the virtual clock's idle jump against the await's own start.
+                val recovered =
+                    withContext(Dispatchers.Default) {
+                        withTimeout(5_000L) { repository.awaitQueuedSendRecovery(savedA.id, savedA.ownerToken) }
+                    }
+                assertFalse(recovered, "replacing the database retires its deferred obligation")
+                assertEquals(
+                    QueuedSettlementOutcome.Rejected,
+                    repository.rollbackEnroutePacket(claimA, refusedBeforeSend = true),
+                )
+                assertIs<QueuedClaim.Unavailable>(repository.claimQueuedPacket(savedA.id, savedA.ownerToken))
+
+                val savedC = repository.saveQueuedPacket(0, contact, queuedPacket(2, "queued in C"), 2L)
+                val claimC = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(savedC.id, savedC.ownerToken))
+                dbProvider.switchTo(dbB)
+                assertEquals(
+                    QueuedSettlementOutcome.Deferred,
+                    repository.rollbackEnroutePacket(claimC, refusedBeforeSend = true),
+                )
+                dbProvider.switchTo(dbC)
+                assertEquals(listOf(savedC.id), repository.getQueuedPackets().map { it.id })
+                assertEquals(
+                    MessageStatus.QUEUED,
+                    dbC.packetDao().getPacketByPersistedId(0, savedC.id.uuid)?.data?.status,
+                )
+                val reclaimed =
+                    assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(savedC.id, savedC.ownerToken))
+                assertEquals(dbC.source, reclaimed.source)
+            } finally {
+                val current = dbProvider.currentDb.value
+                val restore = replacement ?: if (current === dbA || current === dbB) dbA else current
+                if (current !== restore) dbProvider.switchTo(restore)
+                dbB.close()
+            }
+        }
+
+    @Test
     fun `retiring a storage releases its deferred sender and prunes its claim and recovery`() =
         runTest(testDispatcher) {
             val contact = "0^all"
@@ -3797,6 +4097,9 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
     private class FailingSiblingReadDriver(private val delegate: SQLiteDriver) : SQLiteDriver {
         var failSiblingRead = false
 
+        /** Replaces the plain failure with one carrying a cancellation cause, like a cancelled callback would. */
+        var siblingFailure: Exception? = null
+
         override fun open(fileName: String): SQLiteConnection {
             val connection = delegate.open(fileName)
             return object : SQLiteConnection by connection {
@@ -3808,7 +4111,7 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
                         override fun step(): Boolean {
                             if (failSiblingRead && "FROM packet" in sql && "packet_id = ?" in sql) {
                                 failSiblingRead = false
-                                error("injected queued-sibling read failure")
+                                throw siblingFailure ?: error("injected queued-sibling read failure")
                             }
                             return statement.step()
                         }

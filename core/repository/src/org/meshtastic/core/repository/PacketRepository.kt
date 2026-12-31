@@ -369,8 +369,9 @@ interface PacketRepository {
 
     /**
      * Suspends while [id] has a deferred settlement bound to [ownerToken] and that owning storage is not current.
-     * Returns true once the owning storage is current and the deferred attempt can be claimed; returns false when
-     * another path already settled the obligation. Holds no database lock while waiting.
+     * Returns true once the owning storage is current and the deferred attempt can be claimed, including when another
+     * path already applied its requeue and registered the row for that owner; returns false when the obligation settled
+     * without retryable queued work for that owner. Holds no database lock while waiting.
      */
     suspend fun awaitQueuedSendRecovery(id: PersistedPacketId, ownerToken: String): Boolean
 

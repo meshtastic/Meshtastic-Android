@@ -18,6 +18,7 @@ package org.meshtastic.core.data.repository
 
 import androidx.room3.immediateTransaction
 import androidx.room3.useWriterConnection
+import co.touchlab.kermit.Logger
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
@@ -144,16 +145,21 @@ internal class QueuedSendSettlement(
     }
 
     /**
-     * Runs one settled write against the admitted database pool. Admission, callback, and started-call timeout failures
-     * retain the typed recovery obligation; cancellation records it and still propagates.
+     * Runs one settled write against the admitted database pool, converting every failed settlement write into
+     * [onFailure]'s typed outcome instead of an exception. A failed write logs once at warning level with its
+     * [operation], the claim's row UUID, and the failure type — never the exception message, attempt token, node
+     * number, or payload — while the deferred or rejected obligation is recorded exactly once. Cancellation records the
+     * obligation and still propagates, including when it arrives wrapped in the failure.
      */
-    @Suppress("TooGenericExceptionCaught", "SwallowedException")
+    @Suppress("TooGenericExceptionCaught")
     private suspend fun runSettlement(
+        claim: QueuedClaim.Claimed,
+        operation: String,
         onFailure: () -> QueuedSettlementOutcome,
         block: suspend (MeshtasticDatabase) -> QueuedSettlementOutcome,
     ): QueuedSettlementOutcome = try {
         dbManager.withDb { database ->
-            withDatabaseLock(database) { runLockedSettlement(database, onFailure, block) }
+            withDatabaseLock(database) { runLockedSettlement(database, claim, operation, onFailure, block) }
         } ?: onFailure()
     } catch (cancellation: CancellationException) {
         onFailure()
@@ -161,23 +167,38 @@ internal class QueuedSendSettlement(
     } catch (failure: Exception) {
         val outcome = onFailure()
         failure.cancellationCauseOrNull()?.let { throw it }
+        logSettlementFailure(claim, operation, failure)
         outcome
     }
 
     private fun Throwable.cancellationCauseOrNull(): CancellationException? =
         generateSequence(this) { it.cause }.filterIsInstance<CancellationException>().firstOrNull()
 
-    @Suppress("TooGenericExceptionCaught", "SwallowedException")
+    /** Surfaces one failed settlement write by operation and row UUID, never tokens, node numbers, or payload text. */
+    private fun logSettlementFailure(claim: QueuedClaim.Claimed, operation: String, failure: Exception) {
+        Logger.w {
+            "Queued send $operation for row ${claim.id.uuid} " +
+                "settled without its database write after ${failure::class.simpleName}"
+        }
+    }
+
+    @Suppress("TooGenericExceptionCaught")
     private suspend fun runLockedSettlement(
         database: MeshtasticDatabase,
+        claim: QueuedClaim.Claimed,
+        operation: String,
         onFailure: () -> QueuedSettlementOutcome,
         block: suspend (MeshtasticDatabase) -> QueuedSettlementOutcome,
     ): QueuedSettlementOutcome = try {
         block(database)
     } catch (cancellation: CancellationException) {
-        onFailure()
+        // Recorded once by runSettlement as the cancellation propagates out of the pool lock.
         throw cancellation
-    } catch (_: Exception) {
+    } catch (failure: Exception) {
+        // A cancellation wrapped in the write's failure propagates for runSettlement to record once; it is
+        // never logged or settled inside the pool lock.
+        failure.cancellationCauseOrNull()?.let { throw it }
+        logSettlementFailure(claim, operation, failure)
         onFailure()
     }
 
@@ -527,7 +548,11 @@ internal class QueuedSendSettlement(
         ) {
             return QueuedSettlementOutcome.Rejected
         }
-        return runSettlement(onFailure = { deferRollback(claim) }) { database ->
+        return runSettlement(
+            claim = claim,
+            operation = "rollback",
+            onFailure = { deferRollback(claim) },
+        ) { database ->
             settleRollback(database, claim)
         }
     }
@@ -597,7 +622,11 @@ internal class QueuedSendSettlement(
         if (!ownership.isCurrentAttempt(claim.id, claim.owner, claim.packet.id, claim.attemptToken)) {
             return QueuedSettlementOutcome.Rejected
         }
-        return runSettlement(onFailure = { deferFailure(claim) }) { database ->
+        return runSettlement(
+            claim = claim,
+            operation = "failure",
+            onFailure = { deferFailure(claim) },
+        ) { database ->
             settleFailure(database, claim)
         }
     }

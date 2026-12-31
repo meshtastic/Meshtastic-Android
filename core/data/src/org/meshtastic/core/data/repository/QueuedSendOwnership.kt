@@ -620,8 +620,11 @@ internal class QueuedSendOwnership(private val dbManager: DatabaseProvider) {
 
     /**
      * Suspends while [id] still owes a deferred settlement to the storage identified by [ownerToken] and that storage
-     * is not current. Returns true when the owning storage is current and the pending attempt can be claimed, or false
-     * when another path settled the obligation first.
+     * is not current, or while a recovered queued row for that storage is waiting for that storage to be current.
+     * Returns true when the owning storage is current and the pending attempt can be claimed, or when recovery already
+     * restored the exact row as owner-registered queued work for that storage so the sender re-enters the owner-bound
+     * claim path instead of treating the absent obligation as terminal. Completed, failed, foreign, retired, currently
+     * claimed, and empty rows settle without a retry.
      */
     suspend fun awaitRecoveryOwner(id: PersistedPacketId, ownerToken: String): Boolean {
         val retirementRevision = retirementSource?.storageRetirementRevision ?: flowOf(0L)
@@ -632,10 +635,21 @@ internal class QueuedSendOwnership(private val dbManager: DatabaseProvider) {
                     state.pendingRecoveries.keys.any { key ->
                         key.id == id && key.owner.opaqueToken() == ownerToken && state.matchesActive(key)
                     }
+                val queuedOwner =
+                    state.packetOwners[id]?.takeIf { binding ->
+                        binding.owner.opaqueToken() == ownerToken &&
+                            isOwnerLive(binding.owner) &&
+                            state.activeClaims[ActiveClaimKey(id, binding.owner)] == null
+                    }
                 when {
-                    !pending -> RecoveryWait.Settled
-                    database.queuedOwner.opaqueToken() == ownerToken -> RecoveryWait.Ready
-                    else -> RecoveryWait.Waiting
+                    pending || queuedOwner != null ->
+                        if (database.queuedOwner.opaqueToken() == ownerToken) {
+                            RecoveryWait.Ready
+                        } else {
+                            RecoveryWait.Waiting
+                        }
+
+                    else -> RecoveryWait.Settled
                 }
             }
                 .first { it != RecoveryWait.Waiting }
