@@ -36,7 +36,7 @@ metro = "1.6.1"
 # Kotlin
 kotlin = "2.5.0"
 kotlinx-coroutines-android = "1.11.0"
-kotlinx-datetime = "0.8.0-0.6.x-compat"
+kotlinx-datetime = "0.9.1-0.6.x-compat"
 kotlinx-serialization = "1.13.0"
 kotest = "6.3.0"
 konsist = "0.18.1"
