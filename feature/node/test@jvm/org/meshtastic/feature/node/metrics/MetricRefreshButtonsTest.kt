@@ -23,7 +23,11 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import org.jetbrains.compose.resources.StringResource
 import org.meshtastic.core.resources.Res
@@ -80,16 +84,24 @@ class MetricRefreshButtonsTest {
     @Test
     fun `position button keeps its name with secondary channels`() = runComposeUiTest {
         val channels = listOf(SecondaryChannel(index = 1, name = "Ops"))
-        assertButtonNamed(Res.string.request_position) {
-            RequestPositionButton(onClick = {}, secondaryChannels = channels)
-        }
+        setContent { AppTheme { RequestPositionButton(onClick = {}, secondaryChannels = channels) } }
+        val button = onNode(hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick))
+        button.assertContentDescriptionEquals(getString(Res.string.request_position))
+        button.performTouchInput { longClick() }
+        onNode(hasText("Ops")).assertIsDisplayed()
     }
 
     @Test
     fun `traceroute button keeps its name with secondary channels`() = runComposeUiTest {
         val channels = listOf(SecondaryChannel(index = 1, name = "Ops"))
-        assertButtonNamed(Res.string.request_traceroute) {
-            RequestTracerouteButton(onClick = {}, cooldownTimestamp = null, secondaryChannels = channels)
+        setContent {
+            AppTheme {
+                RequestTracerouteButton(onClick = {}, cooldownTimestamp = null, secondaryChannels = channels)
+            }
         }
+        val button = onNode(hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick))
+        button.assertContentDescriptionEquals(getString(Res.string.request_traceroute))
+        button.performTouchInput { longClick() }
+        onNode(hasText("Ops")).assertIsDisplayed()
     }
 }

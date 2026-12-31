@@ -50,6 +50,7 @@
  */
 package org.meshtastic.feature.node.domain.usecase
 
+import app.cash.turbine.test
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import okio.ByteString.Companion.toByteString
@@ -146,6 +147,57 @@ class SecondaryChannelsUseCaseTest {
 
         assertEquals(expected, state.secondaryChannels)
         assertEquals(expected, state.metricsState.secondaryChannels)
+    }
+
+    @Test
+    fun `disabling a secondary channel updates secondaryChannels live`() = runTest {
+        val initial =
+            ChannelSet.Builder()
+                .also { wb ->
+                    wb.settings =
+                        listOf(
+                            channelSettings(name = "Primary", psk = byteArrayOf(1)),
+                            channelSettings(name = "Ops", psk = byteArrayOf(2)),
+                            channelSettings(name = "Backup", psk = byteArrayOf(3)),
+                        )
+                }
+                .build()
+        radioConfigRepository.setChannelSet(initial)
+
+        useCase(NODE_X).test {
+            var current = awaitItem()
+            while (current.secondaryChannels.size != 2) {
+                current = awaitItem()
+            }
+            assertEquals(
+                listOf(SecondaryChannel(index = 1, name = "Ops"), SecondaryChannel(index = 2, name = "Backup")),
+                current.secondaryChannels,
+            )
+
+            // Disable slot 1 by replacing it with a blank placeholder.
+            radioConfigRepository.setChannelSet(
+                initial
+                    .newBuilder()
+                    .also { wb ->
+                        wb.settings =
+                            listOf(
+                                channelSettings(name = "Primary", psk = byteArrayOf(1)),
+                                channelSettings(),
+                                channelSettings(name = "Backup", psk = byteArrayOf(3)),
+                            )
+                    }
+                    .build(),
+            )
+
+            var updated = awaitItem()
+            while (updated.secondaryChannels.size != 1) {
+                updated = awaitItem()
+            }
+            val expected = listOf(SecondaryChannel(index = 2, name = "Backup"))
+            assertEquals(expected, updated.secondaryChannels)
+            assertEquals(expected, updated.metricsState.secondaryChannels)
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     private companion object {

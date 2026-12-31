@@ -63,7 +63,9 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import org.meshtastic.core.common.util.MeasurementSystem
@@ -75,6 +77,7 @@ import org.meshtastic.core.resources.getString
 import org.meshtastic.core.resources.request_on_channel
 import org.meshtastic.core.resources.request_position
 import org.meshtastic.core.resources.request_traceroute
+import org.meshtastic.core.resources.userinfo
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.feature.node.compass.CompassUiState
 import org.meshtastic.feature.node.metrics.RequestPositionButton
@@ -140,6 +143,52 @@ class RequestChannelMenuTest {
     }
 
     @Test
+    fun `position refresh button opens channel menu on right click`() = runComposeUiTest {
+        var defaultClicks = 0
+        val selectedChannels = mutableListOf<Int>()
+
+        setContent {
+            AppTheme {
+                RequestPositionButton(
+                    onClick = { defaultClicks++ },
+                    secondaryChannels = testChannels,
+                    onSelectChannel = { selectedChannels += it },
+                )
+            }
+        }
+
+        val button = onNode(hasContentDescription(getString(Res.string.request_position)))
+        button.performMouseInput { rightClick() }
+        onNode(hasText("Backup")).assertIsDisplayed().performClick()
+
+        assertEquals(listOf(2), selectedChannels)
+        assertEquals(0, defaultClicks)
+    }
+
+    @Test
+    fun `traceroute refresh button opens channel menu when not cooling down`() = runComposeUiTest {
+        var defaultClicks = 0
+        val selectedChannels = mutableListOf<Int>()
+
+        setContent {
+            AppTheme {
+                RequestTracerouteButton(
+                    onClick = { defaultClicks++ },
+                    cooldownTimestamp = null,
+                    secondaryChannels = testChannels,
+                    onSelectChannel = { selectedChannels += it },
+                )
+            }
+        }
+
+        onNode(hasContentDescription(getString(Res.string.request_traceroute))).performTouchInput { longClick() }
+        onNode(hasText("Ops")).assertIsDisplayed().performClick()
+
+        assertEquals(listOf(1), selectedChannels)
+        assertEquals(0, defaultClicks)
+    }
+
+    @Test
     fun `traceroute refresh button suppresses menu and tap during cooldown`() = runComposeUiTest {
         var defaultClicks = 0
         val selectedChannels = mutableListOf<Int>()
@@ -156,8 +205,32 @@ class RequestChannelMenuTest {
         }
 
         onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)).assertCountEquals(0)
-        onNode(hasContentDescription(getString(Res.string.request_traceroute), substring = true)).performTouchInput {
-            longClick()
+        val button = onNode(hasContentDescription(getString(Res.string.request_traceroute), substring = true))
+        button.performClick()
+        button.performTouchInput { longClick() }
+        onAllNodes(hasText("Ops")).assertCountEquals(0)
+        assertEquals(0, defaultClicks)
+        assertEquals(emptyList(), selectedChannels)
+    }
+
+    @Test
+    fun `traceroute refresh button ignores right click during cooldown`() = runComposeUiTest {
+        var defaultClicks = 0
+        val selectedChannels = mutableListOf<Int>()
+
+        setContent {
+            AppTheme {
+                RequestTracerouteButton(
+                    onClick = { defaultClicks++ },
+                    cooldownTimestamp = nowMillis,
+                    secondaryChannels = testChannels,
+                    onSelectChannel = { selectedChannels += it },
+                )
+            }
+        }
+
+        onNode(hasContentDescription(getString(Res.string.request_traceroute), substring = true)).performMouseInput {
+            rightClick()
         }
         onAllNodes(hasText("Ops")).assertCountEquals(0)
         assertEquals(0, defaultClicks)
@@ -190,7 +263,8 @@ class RequestChannelMenuTest {
         onAllNodes(hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick))
             .assertCountEquals(3)
 
-        onNode(hasContentDescription("User Info", substring = true) and hasClickAction()).performTouchInput {
+        val userInfoLabel = getString(Res.string.userinfo)
+        onNode(hasContentDescription(userInfoLabel, substring = true) and hasClickAction()).performTouchInput {
             longClick()
         }
         onNode(hasText("Ops")).performClick()
@@ -229,5 +303,31 @@ class RequestChannelMenuTest {
         button.performTouchInput { longClick() }
         onNode(hasText("Ops")).performClick()
         assertEquals(listOf(1), selectedChannels)
+    }
+
+    @Test
+    fun `compass exchange position button suppresses channel menu without secondary channels`() = runComposeUiTest {
+        var defaultClicks = 0
+
+        setContent {
+            AppTheme {
+                Box(modifier = Modifier.width(400.dp)) {
+                    CompassSheetContent(
+                        uiState = CompassUiState(targetName = "Alice", lastUpdateAgeSeconds = 120L),
+                        onRequestLocationPermission = {},
+                        onOpenLocationSettings = {},
+                        onRequestPosition = { defaultClicks++ },
+                        secondaryChannels = emptyList(),
+                    )
+                }
+            }
+        }
+
+        onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)).assertCountEquals(0)
+        val button = onNode(hasText(getString(Res.string.exchange_position)) and hasClickAction())
+        button.performClick()
+        assertEquals(1, defaultClicks)
+        button.performTouchInput { longClick() }
+        onAllNodes(hasText("Ops")).assertCountEquals(0)
     }
 }
