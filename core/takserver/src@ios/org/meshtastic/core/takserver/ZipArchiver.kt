@@ -62,7 +62,7 @@ internal actual object ZipArchiver {
         try {
             // Write each entry as a file in the temp directory
             for ((name, data) in entries) {
-                requirePlainZipEntryName(name)
+                requireSafeZipEntryName(name)
                 val fileUrl = NSURL.fileURLWithPath(tempDir + name)
                 val nsData = data.usePinned { pinned ->
                     NSData.create(bytes = pinned.addressOf(0), length = data.size.toULong())
