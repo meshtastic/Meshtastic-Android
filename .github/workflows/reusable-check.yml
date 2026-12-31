@@ -540,7 +540,10 @@ jobs:
 
       # Every module's wasmJs tests but web-tests' core ones, and none for webApp and appShell, which have no tests but
       # would still link a browser test executable each (six minutes for webApp). Fails on ERROR lines as web-tests does.
+      # The Toolchain links one module per processor at up to 3 GB each: four at once overrun the runner's 16 GB.
       - name: Tests (wasmJs)
+        env:
+          KOTLIN_CLI_JAVA_OPTIONS: -XX:ActiveProcessorCount=2
         run: |
           MODULES="${WASM_CORE_MODULES//-m /--exclude-module } --exclude-module webApp --exclude-module appShell"
           set -o pipefail
