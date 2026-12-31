@@ -2,7 +2,7 @@
 title: Sõnumid ja kanalid
 parent: Kasutusjuhend
 nav_order: 3
-last_updated: 2026-12-22
+last_updated: 2026-12-30
 description: Saada ja võta vastu sõnumeid, halda kanaleid, konfigureeri krüpteerimist ning kasuta kiirvestlust, reaktsioone ja sõnumitoiminguid.
 aliases:
   - kanalid
@@ -239,6 +239,7 @@ React to messages with emoji:
 - Reaktsioonid kuvatakse sõnumimulli all
 - Mitu kasutajat saavad samale sõnumile reageerida
 - Reageeri oma või teiste sõnumitele
+- Touch & hold a reaction badge to open the same bar
 - Tap a reaction badge to see who reacted. A received reaction names the node that relayed it, and the delivery details of your own reaction name the relay the same way a sent message does
 
 ![Emotikonide reaktsioonimärgid kuvatakse sõnumi all](../../assets/screenshots/messages_reaction.png)

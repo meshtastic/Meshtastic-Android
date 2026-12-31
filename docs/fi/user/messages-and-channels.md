@@ -2,7 +2,7 @@
 title: Viestit ja kanavat
 parent: Käyttöopas
 nav_order: 3
-last_updated: 2026-12-22
+last_updated: 2026-12-30
 description: Lähetä ja vastaanota viestejä, hallitse kanavia, määritä salaus, hae keskusteluja sekä käytä pikachatia, reaktioita ja viestitoimintoja.
 aliases:
   - kanavat
@@ -229,6 +229,7 @@ Reagoi viesteihin emojeilla:
 - Reaktiot näkyvät viestin alapuolella
 - Useampi käyttäjä voi reagoida samaan viestiin
 - Voit reagoida omiin ja muiden viesteihin
+- Touch & hold a reaction badge to open the same bar
 - Tap a reaction badge to see who reacted. A received reaction names the node that relayed it, and the delivery details of your own reaction name the relay the same way a sent message does
 
 ![Emoji-reaktiot viestin alla](../../assets/screenshots/messages_reaction.png)
