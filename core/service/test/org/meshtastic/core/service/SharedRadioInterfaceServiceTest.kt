@@ -17,12 +17,14 @@
 package org.meshtastic.core.service
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -51,6 +53,7 @@ import org.meshtastic.core.model.MeshActivity
 import org.meshtastic.core.network.repository.SerialDevicePresence
 import org.meshtastic.core.repository.CarriedGattCacheRefresh
 import org.meshtastic.core.repository.LinkAdmissionState
+import org.meshtastic.core.repository.RadioLinks
 import org.meshtastic.core.repository.RadioPrefs
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.TransportDisconnectReason
@@ -72,6 +75,7 @@ import org.meshtastic.sdk.ConfigPhase
 import org.meshtastic.sdk.ConnectionState
 import org.meshtastic.sdk.HandshakeProgress
 import org.meshtastic.sdk.MeshtasticException
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -123,6 +127,7 @@ class SharedRadioInterfaceServiceTest {
         address: String? = BLE,
         prefs: RadioPrefs = radioPrefs,
         bluetooth: BluetoothRepository = bluetoothRepository,
+        links: RadioLinks = this.links,
         dispatchers: CoroutineDispatchers = this.dispatchers,
     ): SharedRadioInterfaceService {
         val analytics = FakePlatformAnalytics()
@@ -985,6 +990,117 @@ class SharedRadioInterfaceServiceTest {
     }
 
     @Test
+    fun `a queued adapter loss after the live return leaves the failed state unheld`() = runTest(testDispatcher) {
+        val gated = GatedDispatcher()
+        Dispatchers.setMain(gated)
+        try {
+            val base = FakeBluetoothRepository().apply { setBluetoothEnabled(true) }
+            val delayed = BufferedAvailabilityBluetoothRepository(base)
+            val connectionStates = mutableListOf<ConnectionState>()
+            val pendingReports = mutableListOf<Boolean>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                serviceRepository.connectionState.collect { connectionStates += it }
+            }
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                serviceRepository.connectPending.collect { pendingReports += it }
+            }
+            links.unopenable += BLE
+            val service = service(bluetooth = delayed)
+            service.connect()
+
+            assertIs<ConnectionState.Failed>(serviceRepository.connectionState.value)
+            assertTrue(links.opened.isEmpty())
+            assertFalse(serviceRepository.connectPending.value)
+            val failedCount = connectionStates.size
+
+            // Hold the observer's launched loss while the adapter turns off and comes back live. The
+            // queued loss section re-reads the live adapter when it runs, so the delayed off is stale.
+            gated.hold = true
+            delayed.queue(false)
+            delayed.deliver()
+            gated.resumeOne()
+
+            assertEquals(1, gated.queuedTasks, "the loss callback enqueues its link section")
+            delayed.setLiveEnabled(true)
+            val readsBeforeLoss = base.adapterEnabledReads
+            gated.resumeOne()
+            val readsAfterLoss = base.adapterEnabledReads
+            gated.hold = false
+            gated.drain()
+
+            assertEquals(
+                readsBeforeLoss + 2,
+                readsAfterLoss,
+                "the queued loss re-read the live adapter in its section and its exit report",
+            )
+            assertIs<ConnectionState.Failed>(
+                serviceRepository.connectionState.value,
+                "the live return leaves the failed state in place",
+            )
+            assertFalse(
+                serviceRepository.connectPending.value,
+                "the returned adapter publishes no held report while the failure stands",
+            )
+            assertTrue(
+                connectionStates.drop(failedCount).none { it is ConnectionState.Disconnected },
+                "the queued loss never publishes a transient Disconnected",
+            )
+            assertTrue(pendingReports.none { it }, "the returned adapter never reports a held connect")
+
+            links.unopenable.clear()
+            delayed.queue(true)
+            delayed.deliver()
+            gated.drain()
+
+            assertEquals(1, links.opened.size, "the later return opens exactly one link")
+            assertEquals(1, links.opened.single().connects)
+            assertEquals(ConnectionState.Connecting(attempt = 1), serviceRepository.connectionState.value)
+            assertFalse(serviceRepository.connectPending.value, "the opened link ends the hold")
+        } finally {
+            gated.hold = false
+            gated.drain()
+            Dispatchers.setMain(testDispatcher)
+        }
+    }
+
+    @Test
+    fun `a throwing link section under maintenance reports the held connect until release`() = runTest(testDispatcher) {
+        val lease = radioOperationLock.acquire(RadioOperation.FirmwareMaintenance)
+        var failAddressCheck = false
+        val failingLinks =
+            object : RadioLinks by links {
+                override fun isAddressValid(address: String?): Boolean {
+                    if (failAddressCheck) {
+                        failAddressCheck = false
+                        throw IllegalStateException("address admission failed")
+                    }
+                    return links.isAddressValid(address)
+                }
+            }
+        val service = service(links = failingLinks)
+        service.connect()
+        service.disconnect()
+        assertFalse(serviceRepository.connectPending.value, "the stopped connect publishes no hold")
+
+        failAddressCheck = true
+        assertFailsWith<IllegalStateException> { service.connectSelected(BLE) }
+
+        assertTrue(
+            serviceRepository.connectPending.value,
+            "the throwing section still publishes the live maintenance hold",
+        )
+        assertTrue(links.opened.isEmpty(), "the failing address check opened no link")
+
+        radioOperationLock.release(lease)
+        runCurrent()
+
+        assertEquals(1, links.opened.size, "releasing maintenance opens the requested link")
+        assertEquals(1, links.opened.single().connects)
+        assertEquals(ConnectionState.Connecting(attempt = 1), serviceRepository.connectionState.value)
+        assertFalse(serviceRepository.connectPending.value, "the opened link ends the hold")
+    }
+
+    @Test
     fun `switching radios ends a hold instead of carrying it to the new radio`() = runTest(testDispatcher) {
         bluetoothRepository.setBluetoothEnabled(false)
         val service = service()
@@ -1352,34 +1468,98 @@ class SharedRadioInterfaceServiceTest {
         val service = service()
         service.connect()
         val closed = links.opened.single()
-        val gate = CompletableDeferred<Unit>()
-        closed.disconnectGate = gate
+        val heldGate = CompletableDeferred<Unit>()
+        val replacementGate = CompletableDeferred<Unit>()
+        closed.disconnectGate = heldGate
         runCurrent()
 
-        // An operation taking the port waits on the client's disconnect, so the supervisor's mutex is held
-        // while the callback chain parks behind it. A first off and on queue the restore there; a second one
-        // races past while it waits. Each delivery re-reads the active link when it runs, and the queued
-        // return observed the original closing link, so it acts on nothing: the replacement the first
-        // return opened stays alone.
+        // An operation taking the port waits on the client's disconnect, so the supervisor's mutex is held while
+        // the callback chain parks behind it, and adapter readings published there queue their returns behind the
+        // mutex. Each queued return re-reads the adapter only once it holds the lock: released with the adapter
+        // off, both returns wait, and the next on is the delivery that opens the replacement. The return queued
+        // after that observed the predecessor, so it only nudges the parked replacement and never closes or
+        // restarts it.
         try {
             val lease = radioOperationLock.acquire(RadioOperation.FirmwareMaintenance)
             bluetoothRepository.setBluetoothEnabled(false)
             bluetoothRepository.setBluetoothEnabled(true)
             bluetoothRepository.setBluetoothEnabled(false)
             bluetoothRepository.setBluetoothEnabled(true)
+            bluetoothRepository.setBluetoothEnabled(false)
+
+            // Maintenance stays leased through the release, so each exiting section short-circuits its hold
+            // report before reading the adapter. The delta is the two queued returns' own locked re-checks and
+            // nothing else: a return that read before the lock or skipped its check leaves the delta short.
+            val readsBeforeRelease = bluetoothRepository.adapterEnabledReads
+            heldGate.complete(Unit)
+            assertEquals(
+                2,
+                bluetoothRepository.adapterEnabledReads - readsBeforeRelease,
+                "both queued returns re-read the adapter once the mutex freed",
+            )
+            assertTrue(closed.closed)
+            assertEquals(
+                1,
+                links.opened.size,
+                "both returns wait while the locked re-read finds the adapter off",
+            )
 
             radioOperationLock.release(lease)
-        } finally {
-            gate.complete(Unit)
-        }
+            bluetoothRepository.setBluetoothEnabled(true)
+            assertEquals(2, links.opened.size, "the next on is the delivery that opens the replacement")
+            val replacement = links.opened.last()
+            assertEquals(1, replacement.connects)
 
-        assertTrue(closed.closed)
-        assertEquals(
-            2,
-            links.opened.size,
-            "a return opens the replacement; a later stale return leaves it alone",
-        )
-        assertEquals(1, links.opened.last().connects)
+            replacement.disconnectGate = replacementGate
+            val secondLease = radioOperationLock.acquire(RadioOperation.FirmwareMaintenance)
+            bluetoothRepository.setBluetoothEnabled(false)
+            bluetoothRepository.setBluetoothEnabled(true)
+            bluetoothRepository.setBluetoothEnabled(false)
+            bluetoothRepository.setBluetoothEnabled(true)
+            radioOperationLock.release(secondLease)
+            replacementGate.complete(Unit)
+
+            assertEquals(
+                3,
+                links.opened.size,
+                "a return opens the next replacement; a later stale return leaves it alone",
+            )
+            val third = links.opened.last()
+            assertEquals(1, third.connects)
+            assertEquals(1, third.retries, "the stale return nudges the parked replacement exactly once")
+            assertFalse(third.closed, "the stale return neither closes nor restarts the replacement")
+        } finally {
+            heldGate.complete(Unit)
+            replacementGate.complete(Unit)
+        }
+    }
+
+    @Test
+    fun `a stale return does not wake a settled replacement link`() = runTest(testDispatcher) {
+        // The stale routing nudge only reaches a link parked in its own connect; a replacement that finished
+        // connecting stays untouched, retries included.
+        val delayed =
+            BufferedAvailabilityBluetoothRepository(FakeBluetoothRepository().apply { setBluetoothEnabled(true) })
+        links.retryEndsBackoff = false
+        val service = service(bluetooth = delayed)
+        service.connect()
+        val first = links.opened.single()
+        delayed.queue(false)
+        delayed.queue(true)
+        service.setDeviceAddress(BLE)
+        val replacement = links.opened.last()
+        assertTrue(first.closed)
+        assertEquals(2, links.opened.size)
+        val retriesBefore = replacement.retries
+        val connectsBefore = replacement.connects
+        replacement.connection.value = ConnectionState.Connected
+
+        delayed.deliver()
+
+        assertEquals(2, links.opened.size, "the stale return neither closes nor restarts the settled link")
+        assertFalse(replacement.closed)
+        assertEquals(connectsBefore, replacement.connects)
+        assertEquals(retriesBefore, replacement.retries, "a settled replacement gets no nudge from a stale return")
     }
 
     @Test
@@ -2792,6 +2972,30 @@ class SharedRadioInterfaceServiceTest {
         prefs.devAddr.value = "xAA:AA:AA:AA:AA:AA"
 
         assertEquals("xAA:AA:AA:AA:AA:AA", service.currentDeviceAddressFlow.value)
+    }
+
+    /** Runs dispatched work inline while open and holds it in a manual queue while [hold] is enabled. */
+    private class GatedDispatcher : CoroutineDispatcher() {
+        var hold = false
+        private val queued = ArrayDeque<Runnable>()
+
+        val queuedTasks: Int
+            get() = queued.size
+
+        override fun isDispatchNeeded(context: CoroutineContext): Boolean = hold
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            if (hold) queued.addLast(block) else block.run()
+        }
+
+        fun resumeOne() {
+            check(queued.isNotEmpty()) { "no dispatched work is held" }
+            queued.removeFirst().run()
+        }
+
+        fun drain() {
+            while (queued.isNotEmpty()) queued.removeFirst().run()
+        }
     }
 
     /** A Bluetooth repository whose adapter readings can be queued and delivered after a newer link opens. */
