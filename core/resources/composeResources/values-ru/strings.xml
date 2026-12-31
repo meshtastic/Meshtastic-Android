@@ -1693,8 +1693,6 @@
     <string name="nodes_empty_searching_hint">Ближайшие узлы будут появляться здесь по мере их обнаружения.</string>
     <string name="nodes_empty_searching_title">Поиск узлоов</string>
     <string name="nodes_queued_for_deletion">%1$d нод в очереди для удаления:</string>
-    <string name="nodes_unheard_banner">%1$d нод не слышно твоих текущих настройках LoRa</string>
-    <string name="nodes_unheard_banner_one">1 нода не слышна на твоих текущих настройках LoRa</string>
     <string name="nodes_unheard_keep">Оставить</string>
     <string name="nodes_unheard_remove">Удалить</string>
     <string name="noise_floor">Уровень шума</string>
@@ -1986,12 +1984,6 @@
     <string name="remove_ignored">Удалить из игнорируемых</string>
     <string name="remove_layer">Удалить слой</string>
     <string name="remove_node_text">Эта нода будет удалена из вашего списка, пока ваша нода снова не получит данные от неё.</string>
-    <plurals name="remove_nodes_text">
-        <item quantity="one">%1$d нода будет удалена из твоего списка до тех пор, пока твоя нода снова не получит от неё данные.</item>
-        <item quantity="few">%1$d ноды будут удалены из твоего списка до тех пор, пока твоя нода снова не получит от них данные.</item>
-        <item quantity="many">%1$d нод будут удалены из твоего списка до тех пор, пока твоя нода снова не получит от них данные.</item>
-        <item quantity="other">%1$d ноды будут удалены из твоего списка до тех пор, пока твоя нода снова не получит от них данные.</item>
-    </plurals>
     <string name="replace">Заменить</string>
     <string name="reply">Ответить</string>
     <string name="replying_to">Ответить %1$s</string>
