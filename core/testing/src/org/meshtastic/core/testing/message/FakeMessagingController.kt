@@ -19,6 +19,7 @@ package org.meshtastic.core.testing.message
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.repository.MessagingController
+import org.meshtastic.core.repository.QueuedClaim
 import org.meshtastic.proto.RemoteShell
 import org.meshtastic.proto.SharedContact
 
@@ -29,6 +30,7 @@ class FakeMessagingController : MessagingController {
     data class Shell(val destNum: Int, val frame: RemoteShell)
 
     val sentMessages = mutableListOf<DataPacket>()
+    val sentQueuedClaims = mutableListOf<QueuedClaim.Claimed>()
     val reactions = mutableListOf<Reaction>()
     val importedContacts = mutableListOf<SharedContact>()
     val sharedContactNums = mutableListOf<Int>()
@@ -40,8 +42,13 @@ class FakeMessagingController : MessagingController {
     /** What [newRemoteShellSessionId] answers. */
     var remoteShellSessionId: Int? = null
 
-    override suspend fun sendMessage(packet: DataPacket, admittedSource: DatabaseSource?) {
+    override suspend fun sendMessage(packet: DataPacket) {
         sentMessages += packet
+    }
+
+    override suspend fun sendQueuedMessage(claim: QueuedClaim.Claimed) {
+        sentQueuedClaims += claim
+        sentMessages += claim.packet
     }
 
     override suspend fun sendReaction(emoji: String, replyId: Int, contactKey: String, source: DatabaseSource?) {

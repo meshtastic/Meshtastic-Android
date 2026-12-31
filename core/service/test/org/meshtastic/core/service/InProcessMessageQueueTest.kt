@@ -18,9 +18,12 @@ package org.meshtastic.core.service
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
@@ -32,6 +35,7 @@ import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.MessageStatus
+import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.PersistedQueuedPacket
 import org.meshtastic.core.repository.QueuedClaim
@@ -40,8 +44,10 @@ import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.testing.packet.FakePacketRepository
 import org.meshtastic.core.testing.radio.FakeRadioController
 import org.meshtastic.sdk.ConnectionState
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -161,6 +167,99 @@ class InProcessMessageQueueTest {
             repository.rollbackEnroutePacketCalls.size,
         )
         assertEquals(MessageStatus.QUEUED, repository.getPacketByPersistedId(saved.id)?.status)
+    }
+
+    @Test
+    fun `enumeration applying a deferred requeue requeues the waiting send for its owner`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val repository = FakePacketRepository()
+        val claimedSource = DatabaseSource()
+        repository.publishMessageSource(claimedSource)
+        val packet = queuedPacket()
+        val saved = repository.saveQueued(packet, receivedTime = 1L)
+        val replacement = DatabaseSource()
+        val radio = connectedRadio()
+        var refusedOnce = false
+        radio.onSendMessage = {
+            if (!refusedOnce) {
+                refusedOnce = true
+                // The owning storage stops being current before the refusal settles, so the rollback defers.
+                repository.publishMessageSource(replacement)
+                throw RadioRequestRejectedException("Data packet")
+            }
+        }
+
+        queue(repository, radio, dispatcher).enqueue(saved.id, saved.ownerToken)
+        advanceUntilIdle()
+
+        // The refusal settled deferred: the row stays ENROUTE and the send waits on its owning storage.
+        assertEquals(emptyList(), radio.sentPackets)
+        assertEquals(listOf(saved.id), repository.rollbackEnroutePacketCalls)
+        assertEquals(MessageStatus.ENROUTE, repository.getPacketByPersistedId(saved.id)?.status)
+
+        // The owning storage returns and enumeration applies the deferred rollback before the waiting send
+        // re-evaluates, the way the reconnect requeue-all runs. The row is owner-registered queued work again.
+        repository.publishMessageSource(claimedSource)
+        assertEquals(listOf(saved.id), repository.getQueuedPackets().map { it.id })
+        assertTrue(
+            repository.awaitQueuedSendRecovery(saved.id, saved.ownerToken),
+            "a restored owner-registered row stays retryable for its waiting sender",
+        )
+        assertFalse(
+            repository.awaitQueuedSendRecovery(saved.id, "foreign-owner"),
+            "another storage cannot take the recovered row",
+        )
+        advanceUntilIdle()
+
+        // The waiting send wakes onto the restored row and delivers it exactly once.
+        assertEquals(listOf(packet), radio.sentPackets)
+        assertEquals(listOf(saved.id, saved.id), repository.claimQueuedPacketCalls)
+        assertEquals(listOf(saved.id), repository.rollbackEnroutePacketCalls)
+        assertEquals(MessageStatus.ENROUTE, repository.getPacketByPersistedId(saved.id)?.status)
+        assertFalse(
+            repository.awaitQueuedSendRecovery(saved.id, saved.ownerToken),
+            "the delivered send's active claim is not retryable work",
+        )
+    }
+
+    @Test
+    fun `enumeration applying a deferred failure settles the waiting send without resending`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val repository = FakePacketRepository()
+        val claimedSource = DatabaseSource()
+        repository.publishMessageSource(claimedSource)
+        val saved = repository.saveQueued(queuedPacket(), receivedTime = 1L)
+        val replacement = DatabaseSource()
+        val radio = connectedRadio()
+        var refusedOnce = false
+        radio.onSendMessage = {
+            if (!refusedOnce) {
+                refusedOnce = true
+                // The owning storage stops being current before the definite refusal settles, so the failure defers.
+                repository.publishMessageSource(replacement)
+                throw RadioRequestRejectedException("Message too long", permanent = true)
+            }
+        }
+
+        queue(repository, radio, dispatcher).enqueue(saved.id, saved.ownerToken)
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), radio.sentPackets)
+        assertEquals(listOf(saved.id), repository.claimQueuedPacketCalls)
+        assertEquals(MessageStatus.ENROUTE, repository.getPacketByPersistedId(saved.id)?.status)
+
+        // Enumeration applies the deferred failure first: the row is settled, so the waiter must not retry it.
+        repository.publishMessageSource(claimedSource)
+        assertEquals(emptyList(), repository.getQueuedPackets().map { it.id })
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), radio.sentPackets)
+        assertEquals(listOf(saved.id), repository.claimQueuedPacketCalls)
+        assertEquals(MessageStatus.ERROR, repository.getPacketByPersistedId(saved.id)?.status)
+        assertFalse(
+            repository.awaitQueuedSendRecovery(saved.id, saved.ownerToken),
+            "a failed settlement never resumes the sender",
+        )
     }
 
     @Test
@@ -391,6 +490,53 @@ class InProcessMessageQueueTest {
     }
 
     @Test
+    fun `cancellation while a committed claim returns rolls that claim back non-cancellably`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        var sendJob: Job? = null
+        val ioDispatcher =
+            object : CoroutineDispatcher() {
+                override fun dispatch(context: CoroutineContext, block: Runnable) {
+                    sendJob = context[Job]
+                    dispatcher.dispatch(context, block)
+                }
+            }
+        val delegate = FakePacketRepository()
+        val saved = delegate.saveQueued(queuedPacket(), receivedTime = 1L)
+        val claimCommitted = CompletableDeferred<Unit>()
+        val releaseClaim = CompletableDeferred<Unit>()
+        val repository =
+            object : PacketRepository by delegate {
+                override suspend fun claimQueuedPacket(id: PersistedPacketId, expectedOwner: String?): QueuedClaim {
+                    val claim = delegate.claimQueuedPacket(id, expectedOwner)
+                    claimCommitted.complete(Unit)
+                    releaseClaim.await()
+                    currentCoroutineContext().ensureActive()
+                    return claim
+                }
+            }
+        val radio = connectedRadio()
+        val queue =
+            InProcessMessageQueue(
+                packetRepository = repository,
+                radioController = radio,
+                dispatchers = CoroutineDispatchers(main = dispatcher, io = ioDispatcher, default = dispatcher),
+            )
+
+        queue.enqueue(saved.id, saved.ownerToken)
+        runCurrent()
+        assertTrue(claimCommitted.isCompleted)
+        val job = checkNotNull(sendJob)
+        job.cancel()
+        releaseClaim.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), radio.sentPackets)
+        assertEquals(listOf(saved.id), delegate.claimQueuedPacketCalls)
+        assertEquals(listOf(saved.id), delegate.rollbackEnroutePacketCalls)
+        assertEquals(MessageStatus.QUEUED, delegate.getPacketByPersistedId(saved.id)?.status)
+    }
+
+    @Test
     fun `cancellation after the send starts leaves the row enroute without rolling back`() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val repository = FakePacketRepository()
@@ -508,6 +654,38 @@ class InProcessMessageQueueTest {
 
         assertEquals(listOf(7), radio.sentPackets.map { it.id })
         assertEquals(listOf(source), radio.sentAdmittedSources)
+        val sentClaim = radio.sentQueuedClaims.single()
+        assertEquals(id, sentClaim.id)
+        assertEquals(source, sentClaim.source)
+        assertTrue(sentClaim.attemptToken != 0L)
+    }
+
+    @Test
+    fun `a stale claim refusal ends without rollback retry or failure`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val repository = FakePacketRepository()
+        val source = repository.currentMessageSource.first()
+        var replacementToken = 0L
+        val saved = repository.saveQueued(queuedPacket(), receivedTime = 1L)
+        val radio =
+            connectedRadio().apply {
+                rejectOnSend = true
+                onSendMessage = {
+                    val origin = checkNotNull(repository.resendMessage(saved.id.uuid, packetId = 8, source = source))
+                    val replacement =
+                        assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(origin.id, origin.ownerToken))
+                    replacementToken = replacement.attemptToken
+                }
+            }
+
+        queue(repository, radio, dispatcher).enqueue(saved.id, saved.ownerToken)
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), radio.sentPackets)
+        assertEquals(listOf(saved.id, saved.id), repository.claimQueuedPacketCalls)
+        assertEquals(listOf(saved.id), repository.rollbackEnroutePacketCalls)
+        assertEquals(MessageStatus.ENROUTE, repository.getPacketByPersistedId(saved.id)?.status)
+        assertEquals(replacementToken, repository.getActiveAttemptToken(saved.id))
     }
 
     @Test

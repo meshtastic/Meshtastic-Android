@@ -119,6 +119,8 @@ class InProcessMessageQueue(
     )
     private suspend fun attemptSend(persistedId: PersistedPacketId, ownerToken: String): SendAttempt {
         val outcome = awaitClaim(persistedId, ownerToken) ?: return SendAttempt.Done
+        // A committed claim reaches the send path's cancellation rollback; every other outcome has nothing to restore.
+        if (outcome !is QueuedClaim.Claimed) currentCoroutineContext().ensureActive()
         val claim =
             when (outcome) {
                 QueuedClaim.Deferred -> return SendAttempt.Deferred
@@ -134,7 +136,7 @@ class InProcessMessageQueue(
         return try {
             currentCoroutineContext().ensureActive()
             sendStarted = true
-            radioController.sendMessage(claim.packet, claim.source)
+            radioController.sendQueuedMessage(claim)
             SendAttempt.Done
         } catch (e: RadioRequestRejectedException) {
             // A definite refusal is settled source-bounded through the claim, even if cancellation is also pending.
@@ -178,7 +180,13 @@ class InProcessMessageQueue(
                 it !is ConnectionState.Connecting && it !is ConnectionState.Configuring
             }
         currentCoroutineContext().ensureActive()
-        return if (connected == ConnectionState.Connected) claimQueued(persistedId, ownerToken) else null
+        return if (connected == ConnectionState.Connected) {
+            // Keep claim acquisition non-cancellable like the background worker so a claim committed ENROUTE is
+            // delivered to the cancellation rollback above instead of being lost at the caller's resume boundary.
+            withContext(NonCancellable) { claimQueued(persistedId, ownerToken) }
+        } else {
+            null
+        }
     }
 
     private suspend fun claimQueued(persistedId: PersistedPacketId, ownerToken: String): QueuedClaim {

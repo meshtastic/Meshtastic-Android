@@ -30,8 +30,18 @@ import org.meshtastic.proto.SharedContact
  */
 interface MessagingController {
 
-    /** Sends a data packet to the mesh. [admittedSource] binds the send to the database the row was claimed from. */
-    suspend fun sendMessage(packet: DataPacket, admittedSource: DatabaseSource? = null)
+    /**
+     * Sends an unbound data packet to the mesh. The send is not tied to a queued row, so local history is recorded for
+     * it; queued rows submit through [sendQueuedMessage] with their claim.
+     */
+    suspend fun sendMessage(packet: DataPacket)
+
+    /**
+     * Sends the packet owned by [claim], a queued-row claim from the packet store. The packet handler validates the
+     * original claim at the radio submission boundary, so a settled or superseded attempt refuses without transmitting
+     * or settling its replacement. No local history is inserted because the claimed row already exists.
+     */
+    suspend fun sendQueuedMessage(claim: QueuedClaim.Claimed)
 
     /**
      * Sends an emoji reaction to a message. [source] is the token of the database that supplied the reacted row: a null

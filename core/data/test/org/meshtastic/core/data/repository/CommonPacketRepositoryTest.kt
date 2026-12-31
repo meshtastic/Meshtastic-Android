@@ -30,6 +30,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
@@ -66,6 +67,7 @@ import org.meshtastic.core.database.entity.MyNodeEntity
 import org.meshtastic.core.database.getInMemoryDatabaseBuilder
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.DraftClear
 import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.MessageStatus
@@ -218,6 +220,109 @@ abstract class CommonPacketRepositoryTest {
         assertEquals(MessageStatus.QUEUED, firstClaim.packet.status, "first caller owns the send")
         assertIs<QueuedClaim.AlreadyHandled>(repository.claimQueuedPacket(id), "later caller must not send again")
         assertEquals(MessageStatus.ENROUTE, repository.getPacketByPersistedId(id)?.status)
+    }
+
+    @Test
+    fun `isCurrentQueuedClaim requires the active row owner packet id and token`() = runTest(testDispatcher) {
+        val queued =
+            DataPacket(
+                to = "!aaaa0001",
+                bytes = "claim identity".encodeToByteArray().toByteString(),
+                dataType = PortNum.TEXT_MESSAGE_APP.value,
+                id = 82,
+                status = MessageStatus.QUEUED,
+            )
+        val source = dbProvider.currentDb.value.source
+        val saved = repository.saveQueuedPacket(0, "0!aaaa0001", queued, 1L)
+        val claim = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(saved.id, saved.ownerToken))
+
+        assertTrue(repository.isCurrentQueuedClaim(claim))
+        assertFalse(repository.isCurrentQueuedClaim(claim.copy(owner = DatabaseOwner("another-storage"))))
+        assertFalse(
+            repository.isCurrentQueuedClaim(claim.copy(persisted = claim.persisted.copy(attemptToken = 0L))),
+        )
+        assertFalse(
+            repository.isCurrentQueuedClaim(
+                claim.copy(persisted = claim.persisted.copy(packet = claim.packet.copy(id = 83))),
+            ),
+        )
+        assertFalse(
+            repository.isCurrentQueuedClaim(
+                claim.copy(persisted = claim.persisted.copy(attemptToken = claim.attemptToken + 1)),
+            ),
+        )
+        assertFalse(repository.isCurrentQueuedClaim(claim.copy(persisted = claim.persisted.copy(source = null))))
+        assertFalse(
+            repository.isCurrentQueuedClaim(
+                claim.copy(persisted = claim.persisted.copy(source = DatabaseSource())),
+            ),
+        )
+
+        // Requeue and reclaim supersede the original tuple even when the packet id is reused.
+        val origin = assertNotNull(repository.resendMessage(saved.id.uuid, packetId = queued.id, source = source))
+        assertEquals(
+            QueuedSettlementOutcome.Rejected,
+            repository.rollbackEnroutePacket(claim, refusedBeforeSend = true),
+        )
+        assertFalse(repository.isCurrentQueuedClaim(claim))
+        val replacement = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(origin.id, origin.ownerToken))
+        assertNotEquals(claim.attemptToken, replacement.attemptToken)
+        assertTrue(repository.isCurrentQueuedClaim(replacement))
+        assertFalse(repository.isCurrentQueuedClaim(claim))
+    }
+
+    @Test
+    fun `withCurrentQueuedClaim runs only for the current database active claim`() = runTest(testDispatcher) {
+        val queued =
+            DataPacket(
+                to = "!aaaa0001",
+                bytes = "claim guard".encodeToByteArray().toByteString(),
+                dataType = PortNum.TEXT_MESSAGE_APP.value,
+                id = 84,
+                status = MessageStatus.QUEUED,
+            )
+        val source = dbProvider.currentDb.value.source
+        val saved = repository.saveQueuedPacket(0, "0!aaaa0001", queued, 1L)
+        val claim = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(saved.id, saved.ownerToken))
+        var calls = 0
+        fun countCall(): Int {
+            calls += 1
+            return calls
+        }
+
+        assertEquals(1, repository.withCurrentQueuedClaim(claim) { countCall() })
+        val staleClaims =
+            listOf(
+                claim.copy(owner = DatabaseOwner("another-storage")),
+                claim.copy(persisted = claim.persisted.copy(attemptToken = 0L)),
+                claim.copy(persisted = claim.persisted.copy(attemptToken = claim.attemptToken + 1)),
+                claim.copy(persisted = claim.persisted.copy(packet = claim.packet.copy(id = 85))),
+                claim.copy(persisted = claim.persisted.copy(packet = claim.packet.copy(id = 0))),
+                claim.copy(persisted = claim.persisted.copy(source = null)),
+                claim.copy(persisted = claim.persisted.copy(source = DatabaseSource())),
+            )
+        for (stale in staleClaims) {
+            assertNull(repository.withCurrentQueuedClaim(stale) { countCall() })
+        }
+        assertEquals(1, calls)
+
+        // Requeue and reclaim supersede the original tuple even when the packet id is reused.
+        val origin = assertNotNull(repository.resendMessage(saved.id.uuid, packetId = queued.id, source = source))
+        assertNull(repository.withCurrentQueuedClaim(claim) { countCall() })
+        val replacement = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(origin.id, origin.ownerToken))
+        assertNotEquals(claim.attemptToken, replacement.attemptToken)
+        assertNull(repository.withCurrentQueuedClaim(claim) { countCall() })
+        assertEquals(2, repository.withCurrentQueuedClaim(replacement) { countCall() })
+
+        // A resend with a new packet id also retires the prior claim in the same owning storage.
+        val newOrigin = assertNotNull(repository.resendMessage(saved.id.uuid, packetId = 85, source = source))
+        assertNull(repository.withCurrentQueuedClaim(replacement) { countCall() })
+        val newReplacement =
+            assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(newOrigin.id, newOrigin.ownerToken))
+        assertNotEquals(replacement.attemptToken, newReplacement.attemptToken)
+        assertNull(repository.withCurrentQueuedClaim(replacement) { countCall() })
+        assertEquals(3, repository.withCurrentQueuedClaim(newReplacement) { countCall() })
+        assertEquals(3, calls)
     }
 
     @Test
@@ -801,6 +906,7 @@ abstract class CommonPacketRepositoryTest {
                 }
             val gatedRepository = PacketRepositoryImpl(gatedProvider, dispatchers)
             val packet = textPacket(id = 1, text = "submitted draft").copy(status = MessageStatus.QUEUED)
+            val clear = DraftClear("submitted draft")
             val cancellationObserved = CompletableDeferred<Unit>()
             armed.value = true
             val admission = launch {
@@ -811,6 +917,7 @@ abstract class CommonPacketRepositoryTest {
                         packet,
                         1L,
                         source = tokenA,
+                        clearDraftMatching = clear,
                     )
                     // Returning from the non-cancellable write on the same dispatcher resumes the caller with its
                     // result rather than throwing; cancellation is observed at the first real checkpoint.
@@ -822,6 +929,14 @@ abstract class CommonPacketRepositoryTest {
                 throw AssertionError("the cancelled caller must observe cancellation at its checkpoint")
             }
             admitted.await()
+            assertTrue(
+                clear.saveStarted,
+                "the committed save marks its token at the boundary, before the commit settles",
+            )
+            assertTrue(
+                clear.saveCommitted,
+                "the committed transaction records its positive persisted result inside the write",
+            )
             // Committed and paused; cancel the caller before it can act on the result.
             admission.cancel()
             release.complete(Unit)
@@ -850,6 +965,48 @@ abstract class CommonPacketRepositoryTest {
             assertEquals("submitted draft", fresh.getPacketByPersistedId(queued.id)?.text)
             assertEquals("", fresh.getDraft(contact, tokenA), "the admitted clear survives caller cancellation")
         }
+
+    @Test
+    fun `a caller cancelled before its preflight return commits no admitted save`() = runTest(testDispatcher) {
+        val contact = "0^all"
+        val tokenA = repository.activeSource()
+        repository.setDraft(contact, "kept draft", tokenA)
+        val packet = textPacket(id = 1, text = "cancelled send").copy(status = MessageStatus.QUEUED)
+        val preflight = CompletableDeferred<Unit>()
+        val clear = DraftClear("kept draft")
+        val caller =
+            launch(start = CoroutineStart.UNDISPATCHED) {
+                // The caller parks in its last preflight read the way a non-cooperative read returns: the job is
+                // cancelled while parked, the read still completes with its expected result, and no checkpoint runs
+                // between that return and the durable write — so the save itself must refuse a dead caller instead
+                // of committing a send that can never schedule.
+                withContext(NonCancellable) { preflight.await() }
+                repository.saveQueuedPacketAdmitted(
+                    0,
+                    contact,
+                    packet,
+                    1L,
+                    source = tokenA,
+                    clearDraftMatching = clear,
+                )
+                throw AssertionError("the already cancelled caller must not commit its admitted save")
+            }
+        caller.cancel()
+        preflight.complete(Unit)
+        caller.join()
+
+        assertTrue(caller.isCancelled, "the durable entry refuses a dead caller with its own cancellation")
+        assertFalse(
+            clear.saveStarted,
+            "the entry refusal leaves the token unmarked, so the send's caller may re-arm its draft",
+        )
+        assertFalse(
+            clear.saveCommitted,
+            "an entry refusal that commits no save records no persisted result",
+        )
+        assertTrue(repository.getQueuedPackets().isEmpty(), "the cancelled save persists no queued row")
+        assertEquals("kept draft", repository.getDraft(contact, tokenA), "the cancelled save clears no draft")
+    }
 
     @Test
     fun `getMessagesFromPaged follows the active database across a device switch`() = runTest(testDispatcher) {

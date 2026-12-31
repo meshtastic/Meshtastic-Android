@@ -28,6 +28,8 @@ import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.Reaction
+import org.meshtastic.core.repository.OutgoingQueueStatusResult
+import org.meshtastic.core.repository.OutgoingReactionQueueStatusResult
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.PersistedPacket
 import org.meshtastic.core.repository.PersistedPacketId
@@ -35,6 +37,7 @@ import org.meshtastic.core.repository.PersistedQueuedPacket
 import org.meshtastic.core.repository.PersistedReaction
 import org.meshtastic.core.repository.PersistedReactionId
 import org.meshtastic.core.repository.QueuedClaim
+import org.meshtastic.core.repository.QueuedSendAttempt
 import org.meshtastic.core.repository.QueuedSettlementOutcome
 import org.meshtastic.core.repository.UnreadAnchor
 import org.meshtastic.proto.MeshPacket
@@ -102,6 +105,11 @@ internal class ScriptedPacketRepository : PacketRepository {
     override suspend fun getEnroutePackets(): List<PersistedPacket> = error("not used")
 
     override suspend fun getActiveAttemptToken(id: PersistedPacketId): Long? = error("not used")
+
+    override suspend fun isCurrentQueuedClaim(claim: QueuedClaim.Claimed): Boolean = error("not used")
+
+    override suspend fun <T : Any> withCurrentQueuedClaim(claim: QueuedClaim.Claimed, block: () -> T): T? =
+        error("not used")
 
     override suspend fun getEnrouteReactions(): List<PersistedReaction> = error("not used")
 
@@ -180,14 +188,17 @@ internal class ScriptedPacketRepository : PacketRepository {
     override suspend fun applyOutgoingQueueStatus(
         packet: MeshPacket,
         status: MessageStatus,
+        source: DatabaseSource,
         routingError: Int?,
-    ): PersistedPacket? = error("not used")
+        expectedAttempt: QueuedSendAttempt?,
+    ): OutgoingQueueStatusResult = error("not used")
 
     override suspend fun applyOutgoingReactionQueueStatus(
         packetId: Int,
         status: MessageStatus,
+        source: DatabaseSource,
         routingError: Int?,
-    ): PersistedReaction? = error("not used")
+    ): OutgoingReactionQueueStatusResult = error("not used")
 
     override suspend fun updateMessageId(d: DataPacket, id: Int) = error("not used")
 

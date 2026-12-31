@@ -35,6 +35,7 @@ import org.meshtastic.core.repository.AdminEditScope
 import org.meshtastic.core.repository.EditSettingsTransactionException
 import org.meshtastic.core.repository.FirmwareUpdateAuthorization
 import org.meshtastic.core.repository.NodeRequest
+import org.meshtastic.core.repository.QueuedClaim
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.repository.RadioOwnership
 import org.meshtastic.core.repository.RadioRequestRejectedException
@@ -89,9 +90,12 @@ class FakeRadioController :
 
     val sentPackets = mutableListOf<DataPacket>()
 
+    /** Every queued claim passed to [sendQueuedMessage], in order. */
+    val sentQueuedClaims = mutableListOf<QueuedClaim.Claimed>()
+
     private val sentAdmittedSourceLog = mutableStateFlow<List<DatabaseSource?>>(emptyList())
 
-    /** The admitted database token each [sendMessage] carried, aligned with [sentPackets]. */
+    /** The admitted database token each send carried, aligned with [sentPackets]. */
     val sentAdmittedSources: List<DatabaseSource?>
         get() = sentAdmittedSourceLog.value
 
@@ -379,6 +383,7 @@ class FakeRadioController :
         registerResetAction {
             connectionState.value = ConnectionState.Disconnected
             sentPackets.clear()
+            sentQueuedClaims.clear()
             sentAdmittedSourceLog.value = emptyList()
             favoritedNodes.clear()
             sentSharedContacts.clear()
@@ -447,12 +452,26 @@ class FakeRadioController :
         }
     }
 
-    override suspend fun sendMessage(packet: DataPacket, admittedSource: DatabaseSource?) {
+    override suspend fun sendMessage(packet: DataPacket) {
+        prepareSend(packet)
+        recordSent(packet, source = null)
+    }
+
+    override suspend fun sendQueuedMessage(claim: QueuedClaim.Claimed) {
+        prepareSend(claim.packet)
+        sentQueuedClaims.add(claim)
+        recordSent(claim.packet, claim.source)
+    }
+
+    private suspend fun prepareSend(packet: DataPacket) {
         onSendMessage(packet)
         if (throwOnSend) error("Fake send failure")
         if (rejectOnSend) throw RadioRequestRejectedException("Data packet")
+    }
+
+    private fun recordSent(packet: DataPacket, source: DatabaseSource?) {
         sentPackets.add(packet)
-        sentAdmittedSourceLog.update { it + admittedSource }
+        sentAdmittedSourceLog.update { it + source }
     }
 
     override fun clearClientNotification() {

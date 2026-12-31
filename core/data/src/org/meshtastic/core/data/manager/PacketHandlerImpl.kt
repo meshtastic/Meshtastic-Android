@@ -46,10 +46,14 @@ import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.util.isWithinSizeLimit
 import org.meshtastic.core.repository.ConnectionStateProvider
 import org.meshtastic.core.repository.NodeManager
+import org.meshtastic.core.repository.OutgoingQueueStatusResult
+import org.meshtastic.core.repository.OutgoingReactionQueueStatusResult
 import org.meshtastic.core.repository.PacketHandler
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.PersistedReactionId
+import org.meshtastic.core.repository.QueuedClaim
+import org.meshtastic.core.repository.QueuedSendAttempt
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.RadioSessionContext
@@ -143,10 +147,16 @@ class PacketHandlerImpl(
         val database: MeshtasticDatabase,
         val target: PersistedStatusTarget.DataPacket? = null,
         val attemptToken: Long? = null,
-    ) {
-        /** A claimed send can only arm its guarded timeout when both the row identity and token are current. */
-        val hasTimeoutIdentity: Boolean
-            get() = target != null && attemptToken != null
+        /** Present only for a queued claim: fences its SDK projection to the original claim attempt. */
+        val queuedAttempt: QueuedSendAttempt? = null,
+    )
+
+    private sealed interface QueueStatusProjection {
+        data class Applied(val target: PersistedStatusTarget) : QueueStatusProjection
+
+        data object Stale : QueueStatusProjection
+
+        data object Unresolved : QueueStatusProjection
     }
 
     private sealed interface Submission {
@@ -177,9 +187,25 @@ class PacketHandlerImpl(
         throw RadioRequestRejectedException(reason, permanent = true)
     }
 
-    @Suppress("ThrowsCount") // Each branch names its distinct admission failure with one throw.
     override suspend fun sendData(p: DataPacket, admittedSource: DatabaseSource?) {
-        if (p.id == 0) p.id = generatePacketId()
+        sendDataPacket(p, admittedSource, queuedClaim = null)
+    }
+
+    override suspend fun sendQueuedData(claim: QueuedClaim.Claimed) {
+        if (claim.source == null || claim.attemptToken == 0L || claim.packet.id == 0) {
+            claim.packet.status = MessageStatus.ERROR
+            throw RadioRequestRejectedException("Queued send claim")
+        }
+        sendDataPacket(claim.packet, claim.source, queuedClaim = claim)
+    }
+
+    @Suppress("ThrowsCount") // Each branch names its distinct admission failure with one throw.
+    private suspend fun sendDataPacket(
+        p: DataPacket,
+        admittedSource: DatabaseSource?,
+        queuedClaim: QueuedClaim.Claimed?,
+    ) {
+        if (queuedClaim == null && p.id == 0) p.id = generatePacketId()
         if (p.dataType == 0) rejectPermanentData(p, "Port numbers must be non-zero!")
         val data =
             Data.Builder()
@@ -207,7 +233,13 @@ class PacketHandlerImpl(
             throw RadioRequestRejectedException("Data packet")
         }
         try {
-            when (val admission = sendForAdmission(packet, admittedSource, p)) {
+            val admission =
+                if (queuedClaim != null) {
+                    sendQueuedForAdmission(packet, queuedClaim)
+                } else {
+                    sendForAdmission(packet, admittedSource, p)
+                }
+            when (admission) {
                 SendAdmission.Admitted -> p.time = nowMillis
 
                 SendAdmission.Refused -> {
@@ -222,7 +254,11 @@ class PacketHandlerImpl(
                     // the caller's pending state and throw a generic failure so existing ambiguous result paths
                     // reconcile it instead of treating it as a definite pre-admission refusal to roll back and retry.
                     p.status = previousStatus
-                    withContext(NonCancellable) { armAmbiguousTimeout(admission.attempt, packet.id) }
+                    withContext(NonCancellable) {
+                        if (queuedClaim == null || isQueuedClaimCurrent(queuedClaim)) {
+                            armAmbiguousTimeout(admission.attempt, packet.id)
+                        }
+                    }
                     currentCoroutineContext().ensureActive()
                     val detail = admission.detail?.let { " ($it)" }.orEmpty()
                     throw IllegalStateException("Data packet admission is ambiguous$detail", admission.cause)
@@ -297,16 +333,14 @@ class PacketHandlerImpl(
         var attempt: AttemptCapture? = null
         return try {
             if (data != null && data.status == MessageStatus.QUEUED && packet.isPersistedData()) {
-                // A non-null source also reaches reaction sends, which carry no persisted data timeout identity of
-                // their own; only a persisted data packet bound to its source is a queued-row claim that must resolve
-                // one before submission.
-                val claimed = admittedSource != null
-                // The claim identity is read before the SDK admission wait, while the captured source is still the
-                // current one, so a later database switch or replacement claim cannot retarget the timeout.
+                // A persisted data packet bound to a database source is a queued-row send and must arrive through
+                // sendQueuedData with its original claim; without that immutable identity it cannot be validated, so
+                // refuse rather than falling back to an unverified row lookup.
+                if (admittedSource != null) return SendAdmission.Refused
+                // A direct unbound data send resolves a best-effort timeout identity; no claim token is captured.
                 val resolved = withContext(NonCancellable) { resolveAttempt(gate, packet, data) }
                 attempt = resolved
-                if (!isGateCurrent(gate, admittedSource)) return SendAdmission.Refused
-                if (claimed && (resolved == null || !resolved.hasTimeoutIdentity)) return SendAdmission.Refused
+                if (!isGateCurrent(gate, null)) return SendAdmission.Refused
                 currentCoroutineContext().ensureActive()
             } else if (!isGateCurrent(gate, admittedSource)) {
                 return SendAdmission.Refused
@@ -325,8 +359,57 @@ class PacketHandlerImpl(
         }
     }
 
-    // A failed resolution drops the timeout capture for direct sends; a claimed send refuses before submission when
-    // its timeout identity or attempt token cannot be resolved.
+    @Suppress("ReturnCount", "TooGenericExceptionCaught") // Submission and admission failures stay ambiguous.
+    private suspend fun sendQueuedForAdmission(packet: MeshPacket, claim: QueuedClaim.Claimed): SendAdmission {
+        val source = claim.source ?: return SendAdmission.Refused
+        if (packet.id != claim.packet.id || claim.attemptToken == 0L) return SendAdmission.Refused
+        val gate = admissionGate(source) ?: return SendAdmission.Refused
+        // Capture the original claim's immutable identity directly: re-resolving the row or reading whatever claim
+        // now owns it could retarget this attempt onto a replacement claim after a suspension.
+        val attempt =
+            AttemptCapture(
+                session = gate.session,
+                database = gate.database,
+                target = PersistedStatusTarget.DataPacket(claim.id),
+                attemptToken = claim.attemptToken,
+                queuedAttempt = QueuedSendAttempt(claim.id, packet.id, claim.attemptToken),
+            )
+        val context = currentCoroutineContext()
+        return try {
+            // Validation and the synchronous SDK submit share the pool's admission lock, so a requeue, reclaim, or
+            // settlement cannot retire the claim between the final check and the submit. The lock is released before
+            // admission waiting or result projection.
+            val submission =
+                withCurrentQueuedClaimOrNull(claim) {
+                    if (!isGateCurrent(gate, source)) return@withCurrentQueuedClaimOrNull Submission.Refused
+                    context.ensureActive()
+                    submitPaced(packet, gate)
+                } ?: return SendAdmission.Refused
+            when (submission) {
+                is Submission.Started -> {
+                    launchProjection(gate, packet, submission.handle, attempt)
+                    awaitPacedAdmission(packet, submission.handle, attempt)
+                }
+
+                Submission.Refused -> SendAdmission.Refused
+
+                is Submission.Ambiguous -> SendAdmission.Ambiguous(attempt, cause = submission.cause)
+            }
+        } catch (e: CancellationException) {
+            withContext(NonCancellable) {
+                // Only a still-current claim still owns the row's pending send; a replaced claim must not arm even a
+                // token-fenced timer for its successor.
+                if (isQueuedClaimCurrent(claim)) armAmbiguousTimeout(attempt, packet.id)
+            }
+            throw e
+        } catch (e: Exception) {
+            Logger.w(e) { "SDK send submission failed for packet ${packet.id.toUInt()}" }
+            SendAdmission.Ambiguous(attempt, cause = e)
+        }
+    }
+
+    // A failed resolution drops the timeout capture for a direct unbound send; queued claims carry their timeout
+    // identity with the claim instead of resolving it from the row.
     @Suppress("ReturnCount", "TooGenericExceptionCaught", "SuspendFunSwallowedCancellation")
     private suspend fun resolveAttempt(gate: AdmissionGate, packet: MeshPacket, data: DataPacket): AttemptCapture? {
         val resolved =
@@ -371,6 +454,26 @@ class PacketHandlerImpl(
             target = PersistedStatusTarget.DataPacket(match.id),
             attemptToken = match.attemptToken,
         )
+    }
+
+    @Suppress("TooGenericExceptionCaught", "SuspendFunSwallowedCancellation")
+    private suspend fun isQueuedClaimCurrent(claim: QueuedClaim.Claimed): Boolean = try {
+        packetRepository.value.isCurrentQueuedClaim(claim)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Logger.w(e) { "Unable to validate queued claim for packet ${claim.packet.id.toUInt()}" }
+        false
+    }
+
+    @Suppress("TooGenericExceptionCaught", "SuspendFunSwallowedCancellation")
+    private suspend fun <T : Any> withCurrentQueuedClaimOrNull(claim: QueuedClaim.Claimed, block: () -> T): T? = try {
+        packetRepository.value.withCurrentQueuedClaim(claim, block)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Logger.w(e) { "Unable to validate queued claim for packet ${claim.packet.id.toUInt()}" }
+        null
     }
 
     private fun isResolutionCurrent(gate: AdmissionGate): Boolean =
@@ -470,7 +573,7 @@ class PacketHandlerImpl(
             connectionStateProvider.connectionState.value == ConnectionState.Connected
 
     @Suppress("TooGenericExceptionCaught") // An SDK submission failure is ambiguous, never a definite refusal.
-    private fun submit(packet: MeshPacket, gate: AdmissionGate, attempt: AttemptCapture?): Submission =
+    private fun submitPaced(packet: MeshPacket, gate: AdmissionGate): Submission =
         try {
             val sent = radioInterfaceService.sendPaced(gate.session, packet)
             when (sent) {
@@ -484,17 +587,32 @@ class PacketHandlerImpl(
                         Submission.Refused
                     }
 
-                else -> {
-                    val handle = sent
-                    scope.handledLaunch { projectSend(gate.session, gate.database, packet, handle, attempt) }
-                    Submission.Started(handle)
-                }
+                else -> Submission.Started(sent)
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Logger.w(e) { "SDK send submission failed for packet ${packet.id.toUInt()}" }
             Submission.Ambiguous(cause = e)
+        }
+
+    private fun launchProjection(
+        gate: AdmissionGate,
+        packet: MeshPacket,
+        handle: PacedMessageHandle,
+        attempt: AttemptCapture?,
+    ) {
+        scope.handledLaunch { projectSend(gate.session, gate.database, packet, handle, attempt) }
+    }
+
+    private fun submit(packet: MeshPacket, gate: AdmissionGate, attempt: AttemptCapture?): Submission =
+        when (val outcome = submitPaced(packet, gate)) {
+            is Submission.Started -> {
+                launchProjection(gate, packet, outcome.handle, attempt)
+                outcome
+            }
+
+            else -> outcome
         }
 
     @Suppress("ReturnCount")
@@ -507,10 +625,17 @@ class PacketHandlerImpl(
     ) {
         if (!handle.awaitAdmission()) return
         if (!handle.awaitDispatch()) {
-            projectStatus(session, database, packet, MessageStatus.ERROR, handle.failureCause(LocalSendError.NOT_SENT))
+            projectStatus(
+                session,
+                database,
+                packet,
+                MessageStatus.ERROR,
+                handle.failureCause(LocalSendError.NOT_SENT),
+                attempt,
+            )
             return
         }
-        val target = projectStatus(session, database, packet, MessageStatus.ENROUTE)
+        val target = projectStatus(session, database, packet, MessageStatus.ENROUTE, attempt = attempt)
         val attemptToken = target?.let { attemptTokenFor(it, attempt) }
         target?.let { recordAttempt(database, it) }
 
@@ -518,12 +643,12 @@ class PacketHandlerImpl(
         when (receipt) {
             QueueReceipt.Rejected -> {
                 val cause = handle.failureCause(LocalSendError.RADIO_REJECTED)
-                projectStatus(session, database, packet, MessageStatus.ERROR, cause)
+                projectStatus(session, database, packet, MessageStatus.ERROR, cause, attempt)
                 return
             }
 
             QueueReceipt.LocalDelivery -> {
-                projectStatus(session, database, packet, MessageStatus.DELIVERED)
+                projectStatus(session, database, packet, MessageStatus.DELIVERED, attempt = attempt)
                 return
             }
 
@@ -533,7 +658,7 @@ class PacketHandlerImpl(
             QueueReceipt.Unconfirmed,
             -> Unit
         }
-        settleAfterSend(session, database, packet, handle, receipt, target, attemptToken)
+        settleAfterSend(session, database, packet, handle, receipt, target, attemptToken, attempt)
     }
 
     // The SDK ends the ACK wait at SEND_ACK_TIMEOUT; routing NAKs and ACKs settle the row elsewhere.
@@ -545,6 +670,7 @@ class PacketHandlerImpl(
         receipt: QueueReceipt,
         target: PersistedStatusTarget?,
         attemptToken: Long?,
+        attempt: AttemptCapture?,
     ) {
         when (val reason = (handle.message.await() as? SendOutcome.Failure)?.reason) {
             SendFailure.AckTimeout ->
@@ -554,7 +680,14 @@ class PacketHandlerImpl(
 
             SendFailure.Disconnected ->
                 if (receipt == QueueReceipt.Unconfirmed) {
-                    projectStatus(session, database, packet, MessageStatus.ERROR, LocalSendError.CONNECTION_LOST)
+                    projectStatus(
+                        session,
+                        database,
+                        packet,
+                        MessageStatus.ERROR,
+                        LocalSendError.CONNECTION_LOST,
+                        attempt,
+                    )
                 } else {
                     target?.let {
                         scheduleSendAckTimeout(session, database, it, packet.id, attemptToken = attemptToken)
@@ -562,7 +695,14 @@ class PacketHandlerImpl(
                 }
 
             is SendFailure.QueueRejected ->
-                projectStatus(session, database, packet, MessageStatus.ERROR, reason.storedRoutingError())
+                projectStatus(
+                    session,
+                    database,
+                    packet,
+                    MessageStatus.ERROR,
+                    reason.storedRoutingError(),
+                    attempt,
+                )
 
             else -> Unit
         }
@@ -589,14 +729,27 @@ class PacketHandlerImpl(
         packet: MeshPacket,
         status: MessageStatus,
         routingError: Int? = null,
+        attempt: AttemptCapture? = null,
     ): PersistedStatusTarget? {
         val persistence = packet.statusPersistence() ?: return null
         val target = PacketStatusTarget(packet, persistence)
+        val expectedAttempt =
+            attempt?.queuedAttempt?.takeIf { attempt.target == PersistedStatusTarget.DataPacket(it.id) }
+        val source = database.source
         return withTimeoutOrNull(PERSISTED_STATUS_WAIT) {
             var applied: PersistedStatusTarget? = null
-            while (mayWrite(session, database) && applied == null) {
-                applied = applyQueueStatus(target, status, routingError)
-                if (applied == null) delay(PERSISTED_STATUS_RETRY_DELAY)
+            var settled = false
+            while (!settled && mayWrite(session, database) && applied == null) {
+                when (val projection = applyQueueStatus(source, target, status, routingError, expectedAttempt)) {
+                    is QueueStatusProjection.Applied -> {
+                        applied = projection.target
+                        settled = true
+                    }
+
+                    QueueStatusProjection.Stale -> settled = true
+
+                    QueueStatusProjection.Unresolved -> delay(PERSISTED_STATUS_RETRY_DELAY)
+                }
             }
             applied
         }
@@ -731,18 +884,49 @@ class PacketHandlerImpl(
     }
 
     private suspend fun applyQueueStatus(
+        source: DatabaseSource,
         target: PacketStatusTarget,
         status: MessageStatus,
         routingError: Int?,
-    ): PersistedStatusTarget? = when (target.persistence) {
+        expectedAttempt: QueuedSendAttempt?,
+    ): QueueStatusProjection = when (target.persistence) {
         StatusPersistence.DATA_PACKET ->
-            packetRepository.value.applyOutgoingQueueStatus(target.packet, status, routingError)?.let {
-                PersistedStatusTarget.DataPacket(it.id)
+            when (
+                val result =
+                    packetRepository.value.applyOutgoingQueueStatus(
+                        target.packet,
+                        status,
+                        source,
+                        routingError,
+                        expectedAttempt,
+                    )
+            ) {
+                is OutgoingQueueStatusResult.Resolved ->
+                    QueueStatusProjection.Applied(PersistedStatusTarget.DataPacket(result.packet.id))
+
+                OutgoingQueueStatusResult.StaleAttempt,
+                OutgoingQueueStatusResult.ForeignStorage,
+                -> QueueStatusProjection.Stale
+
+                OutgoingQueueStatusResult.Unresolved -> QueueStatusProjection.Unresolved
             }
 
         StatusPersistence.REACTION ->
-            packetRepository.value.applyOutgoingReactionQueueStatus(target.packet.id, status, routingError)?.let {
-                PersistedStatusTarget.Reaction(it.id)
+            when (
+                val result =
+                    packetRepository.value.applyOutgoingReactionQueueStatus(
+                        target.packet.id,
+                        status,
+                        source,
+                        routingError,
+                    )
+            ) {
+                is OutgoingReactionQueueStatusResult.Resolved ->
+                    QueueStatusProjection.Applied(PersistedStatusTarget.Reaction(result.reaction.id))
+
+                OutgoingReactionQueueStatusResult.ForeignStorage -> QueueStatusProjection.Stale
+
+                OutgoingReactionQueueStatusResult.Unresolved -> QueueStatusProjection.Unresolved
             }
     }
 

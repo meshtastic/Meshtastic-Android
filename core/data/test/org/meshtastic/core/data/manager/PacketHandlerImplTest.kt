@@ -36,6 +36,7 @@ import org.meshtastic.core.model.LocalSendError
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
+import org.meshtastic.core.repository.DatabaseOwner
 import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.PersistedPacket
@@ -181,7 +182,7 @@ class PacketHandlerImplTest {
         val fixture = fixture(sendPacedOverride = { _, _ -> error("SDK submission failed") })
         val claim = claimedRow(fixture, 923)
 
-        val failure = assertFailsWith<IllegalStateException> { fixture.handler.sendData(claim.packet, claim.source) }
+        val failure = assertFailsWith<IllegalStateException> { fixture.handler.sendQueuedData(claim) }
 
         assertFalse(failure is RadioRequestRejectedException)
         assertEquals(MessageStatus.QUEUED, claim.packet.status)
@@ -203,7 +204,7 @@ class PacketHandlerImplTest {
         val fixture = fixture(sendPacedOverride = { _, _ -> null })
         val claim = claimedRow(fixture, 924)
 
-        val failure = assertFailsWith<IllegalStateException> { fixture.handler.sendData(claim.packet, claim.source) }
+        val failure = assertFailsWith<IllegalStateException> { fixture.handler.sendQueuedData(claim) }
 
         assertFalse(failure is RadioRequestRejectedException)
         assertEquals(MessageStatus.QUEUED, claim.packet.status)
@@ -227,7 +228,7 @@ class PacketHandlerImplTest {
             )
         val claim = claimedRow(fixture, 925)
 
-        val failure = assertFailsWith<CancellationException> { fixture.handler.sendData(claim.packet, claim.source) }
+        val failure = assertFailsWith<CancellationException> { fixture.handler.sendQueuedData(claim) }
 
         assertEquals("SDK submission cancelled", failure.message)
         assertEquals(MessageStatus.QUEUED, claim.packet.status)
@@ -252,7 +253,7 @@ class PacketHandlerImplTest {
         runCurrent()
         val claim = claimedRow(fixture, 102)
 
-        val failure = assertFailsWith<IllegalStateException> { fixture.handler.sendData(claim.packet, claim.source) }
+        val failure = assertFailsWith<IllegalStateException> { fixture.handler.sendQueuedData(claim) }
 
         assertFalse(failure is RadioRequestRejectedException)
         assertTrue(failure.message.orEmpty().contains("IdCollision"))
@@ -280,7 +281,7 @@ class PacketHandlerImplTest {
         fixture.handler.rearmSendAckTimeouts()
         runCurrent()
 
-        assertFailsWith<IllegalStateException> { fixture.handler.sendData(claim.packet, claim.source) }
+        assertFailsWith<IllegalStateException> { fixture.handler.sendQueuedData(claim) }
 
         advanceTimeBy(PacketHandlerImpl.REARM_GRACE - 1.milliseconds)
         runCurrent()
@@ -295,7 +296,7 @@ class PacketHandlerImplTest {
     fun `a delivered row before an ambiguous deadline keeps its settlement`() = runTest {
         val fixture = fixture(sendPacedOverride = { _, _ -> error("SDK submission failed") })
         val claim = claimedRow(fixture, 927)
-        assertFailsWith<IllegalStateException> { fixture.handler.sendData(claim.packet, claim.source) }
+        assertFailsWith<IllegalStateException> { fixture.handler.sendQueuedData(claim) }
 
         fixture.repository.updateMessageStatus(claim.id, MessageStatus.DELIVERED)
         advanceTimeBy(PacketHandlerImpl.SEND_ACK_TIMEOUT)
@@ -310,7 +311,7 @@ class PacketHandlerImplTest {
     fun `a stale ambiguous deadline never times out a newer claim for the same row and packet ID`() = runTest {
         val fixture = fixture(sendPacedOverride = { _, _ -> error("SDK submission failed") })
         val claim = claimedRow(fixture, 928)
-        assertFailsWith<IllegalStateException> { fixture.handler.sendData(claim.packet, claim.source) }
+        assertFailsWith<IllegalStateException> { fixture.handler.sendQueuedData(claim) }
         assertEquals(
             QueuedSettlementOutcome.Applied,
             fixture.repository.rollbackEnroutePacket(claim, refusedBeforeSend = true),
@@ -335,7 +336,7 @@ class PacketHandlerImplTest {
     fun `a stale ambiguous deadline never times out a replacement storage claim with the same IDs`() = runTest {
         val fixture = fixture(sendPacedOverride = { _, _ -> error("SDK submission failed") })
         val claim = claimedRow(fixture, 929)
-        assertFailsWith<IllegalStateException> { fixture.handler.sendData(claim.packet, claim.source) }
+        assertFailsWith<IllegalStateException> { fixture.handler.sendQueuedData(claim) }
 
         fixture.databases.switchToNewDatabase()
         val replacementSource = fixture.databases.currentDb.value.source
@@ -356,6 +357,48 @@ class PacketHandlerImplTest {
     }
 
     @Test
+    fun `a superseded claim cannot submit after its own settlement`() = runTest {
+        val fake = FakePacketRepository()
+        val scripted = ScriptedPacketRepository(fake)
+        val fixture = fixture(repository = fake, handlerRepository = scripted)
+        val claimA = claimedRow(fixture, 972)
+        val captured = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        var firstCheck = true
+        scripted.beforeCurrentClaim = { claim ->
+            if (claim == claimA && firstCheck) {
+                firstCheck = false
+                captured.complete(Unit)
+                release.await()
+            }
+        }
+        val sendA = async {
+            assertFailsWith<RadioRequestRejectedException> { fixture.handler.sendQueuedData(claimA) }
+        }
+        runCurrent()
+        assertTrue(captured.isCompleted)
+        assertTrue(fixture.sendPacedIds.isEmpty())
+
+        // Claim A settles and a replacement claim takes the row while A's send is waiting to validate it.
+        assertEquals(
+            QueuedSettlementOutcome.Applied,
+            fixture.repository.rollbackEnroutePacket(claimA, refusedBeforeSend = true),
+        )
+        val claimB =
+            assertIs<QueuedClaim.Claimed>(fixture.repository.claimQueuedPacket(claimA.id, claimA.owner.opaqueToken()))
+        assertNotEquals(claimA.attemptToken, claimB.attemptToken)
+
+        release.complete(Unit)
+        val failure = assertIs<RadioRequestRejectedException>(sendA.await())
+        assertFalse(failure.permanent)
+        assertTrue(fixture.sendPacedIds.isEmpty())
+        assertTrue(fixture.sentTextIds().isEmpty())
+        assertEquals(MessageStatus.ENROUTE, fixture.repository.getPacketByPersistedId(claimB.id)?.status)
+        assertEquals(claimB.attemptToken, fixture.repository.getActiveAttemptToken(claimB.id))
+        fixture.shutdown()
+    }
+
+    @Test
     fun `a delayed ambiguous capture keeps a replacement attempt deadline for the same row`() = runTest {
         val fake = FakePacketRepository()
         val scripted = ScriptedPacketRepository(fake)
@@ -368,20 +411,16 @@ class PacketHandlerImplTest {
         val claimA = claimedRow(fixture, 961)
         val captured = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
-        var firstTokenRead = true
-        scripted.attemptToken = { id ->
-            if (firstTokenRead) {
-                firstTokenRead = false
-                val staleToken = fake.getActiveAttemptToken(id)
+        var firstCheck = true
+        scripted.beforeCurrentClaim = { claim ->
+            if (claim == claimA && firstCheck) {
+                firstCheck = false
                 captured.complete(Unit)
                 release.await()
-                staleToken
-            } else {
-                fake.getActiveAttemptToken(id)
             }
         }
         val sendA = async {
-            assertFailsWith<IllegalStateException> { fixture.handler.sendData(claimA.packet, claimA.source) }
+            assertFailsWith<RadioRequestRejectedException> { fixture.handler.sendQueuedData(claimA) }
         }
         runCurrent()
         assertTrue(captured.isCompleted)
@@ -394,11 +433,12 @@ class PacketHandlerImplTest {
         val claimB =
             assertIs<QueuedClaim.Claimed>(fixture.repository.claimQueuedPacket(claimA.id, claimA.owner.opaqueToken()))
         assertNotEquals(claimA.attemptToken, claimB.attemptToken)
-        assertFailsWith<IllegalStateException> { fixture.handler.sendData(claimB.packet, claimB.source) }
+        assertFailsWith<IllegalStateException> { fixture.handler.sendQueuedData(claimB) }
 
         release.complete(Unit)
         runCurrent()
-        assertIs<IllegalStateException>(sendA.await())
+        assertIs<RadioRequestRejectedException>(sendA.await())
+        assertEquals(listOf(961), fixture.sendPacedIds)
         assertEquals(MessageStatus.ENROUTE, fixture.repository.getPacketByPersistedId(claimB.id)?.status)
 
         advanceTimeBy(PacketHandlerImpl.SEND_ACK_TIMEOUT - 1.milliseconds)
@@ -428,20 +468,16 @@ class PacketHandlerImplTest {
         assertNotEquals(firstDatabase.storageIdentity, secondDatabase.storageIdentity)
         val captured = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
-        var firstTokenRead = true
-        scripted.attemptToken = { id ->
-            if (firstTokenRead) {
-                firstTokenRead = false
-                val staleToken = fake.getActiveAttemptToken(id)
+        var firstCheck = true
+        scripted.beforeCurrentClaim = { claim ->
+            if (claim == claimA && firstCheck) {
+                firstCheck = false
                 captured.complete(Unit)
                 release.await()
-                staleToken
-            } else {
-                fake.getActiveAttemptToken(id)
             }
         }
         val sendA = async {
-            assertFailsWith<IllegalStateException> { fixture.handler.sendData(claimA.packet, claimA.source) }
+            assertFailsWith<RadioRequestRejectedException> { fixture.handler.sendQueuedData(claimA) }
         }
         runCurrent()
         assertTrue(captured.isCompleted)
@@ -454,12 +490,13 @@ class PacketHandlerImplTest {
         assertNotEquals(claimA.owner.opaqueToken(), queued.ownerToken)
         val claimB = assertIs<QueuedClaim.Claimed>(fixture.repository.claimQueuedPacket(claimA.id, queued.ownerToken))
         assertNotEquals(claimA.attemptToken, claimB.attemptToken)
-        assertFailsWith<IllegalStateException> { fixture.handler.sendData(claimB.packet, claimB.source) }
+        assertFailsWith<IllegalStateException> { fixture.handler.sendQueuedData(claimB) }
 
         fixture.databases.switchTo(firstDatabase)
         release.complete(Unit)
         runCurrent()
-        assertIs<IllegalStateException>(sendA.await())
+        assertIs<RadioRequestRejectedException>(sendA.await())
+        assertEquals(listOf(962), fixture.sendPacedIds)
         assertEquals(MessageStatus.ENROUTE, fixture.repository.getPacketByPersistedId(claimB.id)?.status)
 
         advanceTimeBy(PacketHandlerImpl.SEND_ACK_TIMEOUT - 1.milliseconds)
@@ -480,8 +517,7 @@ class PacketHandlerImplTest {
         val claim = claimedRow(fixture, 930)
         fixture.radio.disconnect()
 
-        val failure =
-            assertFailsWith<RadioRequestRejectedException> { fixture.handler.sendData(claim.packet, claim.source) }
+        val failure = assertFailsWith<RadioRequestRejectedException> { fixture.handler.sendQueuedData(claim) }
 
         assertFalse(failure.permanent)
         assertEquals(MessageStatus.ERROR, claim.packet.status)
@@ -1064,22 +1100,25 @@ class PacketHandlerImplTest {
     }
 
     @Test
-    fun `cancelling a claimed send while its timeout identity resolves arms the guarded deadline`() = runTest {
+    fun `cancelling a claimed send while its claim validation resolves arms the guarded deadline`() = runTest {
         val fake = FakePacketRepository()
         val scripted = ScriptedPacketRepository(fake)
         val fixture = fixture(repository = fake, handlerRepository = scripted)
         val claim = claimedRow(fixture, 971)
         val resolving = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
-        scripted.resolveOutgoing = { packet ->
-            resolving.complete(Unit)
-            release.await()
-            fake.resolveOutgoingPacket(packet)
+        var firstCheck = true
+        scripted.beforeCurrentClaim = { _ ->
+            if (firstCheck) {
+                firstCheck = false
+                resolving.complete(Unit)
+                release.await()
+            }
         }
         var thrown: Throwable? = null
         val send = launch {
             try {
-                fixture.handler.sendData(claim.packet, claim.source)
+                fixture.handler.sendQueuedData(claim)
             } catch (e: Throwable) {
                 thrown = e
                 throw e
@@ -1107,86 +1146,146 @@ class PacketHandlerImplTest {
     }
 
     @Test
-    fun `cancelling a claimed send with an invalid timeout identity refuses for caller rollback`() = runTest {
+    fun `cancelling a superseded claim does not arm a deadline for its replacement`() = runTest {
         val fake = FakePacketRepository()
         val scripted = ScriptedPacketRepository(fake)
         val fixture = fixture(repository = fake, handlerRepository = scripted)
-        val claim = claimedRow(fixture, 972)
+        val claimA = claimedRow(fixture, 974)
         val resolving = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
-        scripted.resolveOutgoing = {
-            resolving.complete(Unit)
-            release.await()
-            null
+        var firstCheck = true
+        scripted.beforeCurrentClaim = { current ->
+            if (current == claimA && firstCheck) {
+                firstCheck = false
+                resolving.complete(Unit)
+                release.await()
+            }
         }
-        scripted.enroute = { emptyList() }
         var thrown: Throwable? = null
-        // The refusal is recorded, not rethrown: a non-cancellation exception out of this cancelled child would be
-        // reported as the test's own failure instead of the observed send outcome.
         val send = launch {
             try {
-                fixture.handler.sendData(claim.packet, claim.source)
+                fixture.handler.sendQueuedData(claimA)
             } catch (e: Throwable) {
                 thrown = e
+                throw e
             }
         }
         runCurrent()
         assertTrue(resolving.isCompleted)
+        assertEquals(
+            QueuedSettlementOutcome.Applied,
+            fixture.repository.rollbackEnroutePacket(claimA, refusedBeforeSend = true),
+        )
+        val claimB =
+            assertIs<QueuedClaim.Claimed>(fixture.repository.claimQueuedPacket(claimA.id, claimA.owner.opaqueToken()))
+        assertNotEquals(claimA.attemptToken, claimB.attemptToken)
         send.cancel()
         release.complete(Unit)
         runCurrent()
         send.join()
 
-        val refusal = assertIs<RadioRequestRejectedException>(thrown)
-        assertFalse(refusal.permanent)
-        assertEquals(MessageStatus.ENROUTE, fixture.repository.getPacketByPersistedId(claim.id)?.status)
-        assertEquals(
-            QueuedSettlementOutcome.Applied,
-            fixture.repository.rollbackEnroutePacket(claim, refusedBeforeSend = true),
-        )
-        assertEquals(MessageStatus.QUEUED, fixture.repository.getPacketByPersistedId(claim.id)?.status)
+        assertIs<CancellationException>(thrown)
+        assertTrue(fixture.sendPacedIds.isEmpty())
+        assertEquals(MessageStatus.ENROUTE, fixture.repository.getPacketByPersistedId(claimB.id)?.status)
         advanceTimeBy(PacketHandlerImpl.SEND_ACK_TIMEOUT)
         runCurrent()
-        assertEquals(MessageStatus.QUEUED, fixture.repository.getPacketByPersistedId(claim.id)?.status)
-        assertTrue(fixture.sendPacedIds.isEmpty())
+        assertEquals(MessageStatus.ENROUTE, fixture.repository.getPacketByPersistedId(claimB.id)?.status)
+        assertEquals(claimB.attemptToken, fixture.repository.getActiveAttemptToken(claimB.id))
         fixture.shutdown()
     }
 
     @Test
-    fun `a claimed send refuses before submit when its persisted timeout identity is missing`() = runTest {
-        val fake = FakePacketRepository()
-        val scripted = ScriptedPacketRepository(fake)
-        val fixture = fixture(repository = fake, handlerRepository = scripted)
-        scripted.resolveOutgoing = { null }
-        scripted.enroute = { emptyList() }
-        val claim = claimedRow(fixture, 941)
+    fun `a claimed send with a zero attempt token refuses before submit without arming a timeout`() = runTest {
+        val fixture = fixture()
+        val claim = claimedRow(fixture, 972)
+        val invalid = claim.copy(persisted = claim.persisted.copy(attemptToken = 0L))
 
-        val failure =
-            assertFailsWith<RadioRequestRejectedException> { fixture.handler.sendData(claim.packet, claim.source) }
+        val refusal = assertFailsWith<RadioRequestRejectedException> { fixture.handler.sendQueuedData(invalid) }
+
+        assertFalse(refusal.permanent)
+        assertEquals(MessageStatus.ERROR, invalid.packet.status)
+        assertTrue(fixture.sendPacedIds.isEmpty())
+        assertTrue(fixture.repository.applyOutgoingQueueStatusCalls.isEmpty())
+        assertEquals(MessageStatus.ENROUTE, fixture.repository.getPacketByPersistedId(claim.id)?.status)
+        assertEquals(claim.attemptToken, fixture.repository.getActiveAttemptToken(claim.id))
+        advanceTimeBy(PacketHandlerImpl.SEND_ACK_TIMEOUT)
+        runCurrent()
+        assertEquals(MessageStatus.ENROUTE, fixture.repository.getPacketByPersistedId(claim.id)?.status)
+        fixture.shutdown()
+    }
+
+    @Test
+    fun `a claimed send with a missing source refuses before submit`() = runTest {
+        val fixture = fixture()
+        val claim = claimedRow(fixture, 941)
+        val invalid = claim.copy(persisted = claim.persisted.copy(source = null))
+
+        val failure = assertFailsWith<RadioRequestRejectedException> { fixture.handler.sendQueuedData(invalid) }
 
         assertFalse(failure.permanent)
-        assertEquals(MessageStatus.ERROR, claim.packet.status)
+        assertEquals(MessageStatus.ERROR, invalid.packet.status)
         assertTrue(fixture.sendPacedIds.isEmpty())
         assertTrue(fixture.sentTextIds().isEmpty())
         assertTrue(fixture.repository.applyOutgoingQueueStatusCalls.isEmpty())
-        assertEquals(
-            QueuedSettlementOutcome.Applied,
-            fixture.repository.rollbackEnroutePacket(claim, refusedBeforeSend = true),
-        )
-        assertEquals(MessageStatus.QUEUED, fixture.repository.getPacketByPersistedId(claim.id)?.status)
+        assertEquals(MessageStatus.ENROUTE, fixture.repository.getPacketByPersistedId(claim.id)?.status)
         fixture.shutdown()
     }
 
     @Test
-    fun `a claimed send refuses before submit when target lookup throws`() = runTest {
-        val fake = FakePacketRepository()
-        val scripted = ScriptedPacketRepository(fake)
-        val fixture = fixture(repository = fake, handlerRepository = scripted)
-        scripted.resolveOutgoing = { error("target lookup failed") }
+    fun `a claimed send refuses before submit when its claim identity is not the active attempt`() = runTest {
+        val fixture = fixture()
         val claim = claimedRow(fixture, 942)
+        val variants =
+            listOf(
+                "wrong owner" to claim.copy(owner = DatabaseOwner("another-storage")),
+                "wrong token" to
+                    claim.copy(
+                        persisted =
+                        claim.persisted.copy(
+                            packet = claim.packet.copy(),
+                            attemptToken = claim.attemptToken + 1,
+                        ),
+                    ),
+                "wrong packet id" to
+                    claim.copy(
+                        persisted =
+                        claim.persisted.copy(
+                            packet = claim.packet.copy(id = 999),
+                            attemptToken = claim.attemptToken,
+                        ),
+                    ),
+                "wrong source" to
+                    claim.copy(
+                        persisted =
+                        claim.persisted.copy(
+                            packet = claim.packet.copy(),
+                            source = DatabaseSource(),
+                            attemptToken = claim.attemptToken,
+                        ),
+                    ),
+            )
+        for ((label, forged) in variants) {
+            val failure =
+                assertFailsWith<RadioRequestRejectedException>(label) { fixture.handler.sendQueuedData(forged) }
+            assertFalse(failure.permanent, label)
+            assertTrue(fixture.sendPacedIds.isEmpty(), label)
+            assertTrue(fixture.sentTextIds().isEmpty(), label)
+            assertTrue(fixture.repository.applyOutgoingQueueStatusCalls.isEmpty(), label)
+        }
+        assertEquals(MessageStatus.ENROUTE, fixture.repository.getPacketByPersistedId(claim.id)?.status)
+        assertEquals(claim.attemptToken, fixture.repository.getActiveAttemptToken(claim.id))
+        fixture.shutdown()
+    }
 
-        val failure =
-            assertFailsWith<RadioRequestRejectedException> { fixture.handler.sendData(claim.packet, claim.source) }
+    @Test
+    fun `a claimed send refuses before submit when claim validation throws`() = runTest {
+        val fake = FakePacketRepository()
+        val scripted = ScriptedPacketRepository(fake)
+        val fixture = fixture(repository = fake, handlerRepository = scripted)
+        scripted.beforeCurrentClaim = { error("claim validation failed") }
+        val claim = claimedRow(fixture, 945)
+
+        val failure = assertFailsWith<RadioRequestRejectedException> { fixture.handler.sendQueuedData(claim) }
 
         assertFalse(failure.permanent)
         assertTrue(fixture.sendPacedIds.isEmpty())
@@ -1196,74 +1295,38 @@ class PacketHandlerImplTest {
     }
 
     @Test
-    fun `a claimed send refuses before submit when fallback enroute lookup throws`() = runTest {
+    fun `a claimed send submits without re-resolving its timeout identity`() = runTest {
         val fake = FakePacketRepository()
         val scripted = ScriptedPacketRepository(fake)
         val fixture = fixture(repository = fake, handlerRepository = scripted)
-        scripted.resolveOutgoing = { null }
-        scripted.enroute = { error("enroute lookup failed") }
-        val claim = claimedRow(fixture, 943)
-
-        val failure =
-            assertFailsWith<RadioRequestRejectedException> { fixture.handler.sendData(claim.packet, claim.source) }
-
-        assertFalse(failure.permanent)
-        assertTrue(fixture.sendPacedIds.isEmpty())
-        assertTrue(fixture.sentTextIds().isEmpty())
-        assertEquals(MessageStatus.ENROUTE, fixture.repository.getPacketByPersistedId(claim.id)?.status)
-        fixture.shutdown()
-    }
-
-    @Test
-    fun `a claimed send refuses before submit when attempt token lookup throws`() = runTest {
-        val fake = FakePacketRepository()
-        val scripted = ScriptedPacketRepository(fake)
-        val fixture = fixture(repository = fake, handlerRepository = scripted)
-        scripted.attemptToken = { error("attempt token lookup failed") }
+        scripted.resolveOutgoing = { error("claimed send must not resolve the row") }
+        scripted.enroute = { error("claimed send must not read enroute rows") }
+        scripted.attemptToken = { error("claimed send must not read the current attempt token") }
         val claim = claimedRow(fixture, 944)
 
-        val failure =
-            assertFailsWith<RadioRequestRejectedException> { fixture.handler.sendData(claim.packet, claim.source) }
+        fixture.handler.sendQueuedData(claim)
+        runCurrent()
 
-        assertFalse(failure.permanent)
-        assertTrue(fixture.sendPacedIds.isEmpty())
-        assertTrue(fixture.sentTextIds().isEmpty())
-        assertEquals(MessageStatus.ENROUTE, fixture.repository.getPacketByPersistedId(claim.id)?.status)
+        assertEquals(listOf(944), fixture.sentTextIds())
+        assertEquals(listOf(944), fixture.sendPacedIds)
         fixture.shutdown()
     }
 
     @Test
-    fun `a claimed send refuses before submit when its attempt token is missing or zero`() = runTest {
-        for (token in listOf<Long?>(null, 0L)) {
-            val fake = FakePacketRepository()
-            val scripted = ScriptedPacketRepository(fake)
-            val fixture = fixture(repository = fake, handlerRepository = scripted)
-            scripted.attemptToken = { token }
-            val claim = claimedRow(fixture, 945)
-
-            val failure =
-                assertFailsWith<RadioRequestRejectedException> { fixture.handler.sendData(claim.packet, claim.source) }
-
-            assertFalse(failure.permanent)
-            assertTrue(fixture.sendPacedIds.isEmpty())
-            assertTrue(fixture.sentTextIds().isEmpty())
-            fixture.shutdown()
-        }
-    }
-
-    @Test
-    fun `a claimed send refuses before submit when the database changes during lookup`() = runTest {
+    fun `a claimed send refuses before submit when the database changes during validation`() = runTest {
         val fake = FakePacketRepository()
         val scripted = ScriptedPacketRepository(fake)
         val fixture = fixture(repository = fake, handlerRepository = scripted)
         val claim = claimedRow(fixture, 946)
-        scripted.resolveOutgoing = { packet ->
-            fixture.databases.switchToNewDatabase()
-            fake.resolveOutgoingPacket(packet)
+        var firstCheck = true
+        scripted.beforeCurrentClaim = { _ ->
+            if (firstCheck) {
+                firstCheck = false
+                fixture.databases.switchToNewDatabase()
+            }
         }
 
-        val failure =
-            assertFailsWith<RadioRequestRejectedException> { fixture.handler.sendData(claim.packet, claim.source) }
+        val failure = assertFailsWith<RadioRequestRejectedException> { fixture.handler.sendQueuedData(claim) }
 
         assertFalse(failure.permanent)
         assertTrue(fixture.sendPacedIds.isEmpty())
@@ -1272,18 +1335,20 @@ class PacketHandlerImplTest {
     }
 
     @Test
-    fun `a claimed send refuses before submit when the session changes during lookup`() = runTest {
+    fun `a claimed send refuses before submit when the session changes during validation`() = runTest {
         val fake = FakePacketRepository()
         val scripted = ScriptedPacketRepository(fake)
         val fixture = fixture(repository = fake, handlerRepository = scripted)
         val claim = claimedRow(fixture, 947)
-        scripted.resolveOutgoing = { packet ->
-            fixture.radio.disconnect()
-            fake.resolveOutgoingPacket(packet)
+        var firstCheck = true
+        scripted.beforeCurrentClaim = { _ ->
+            if (firstCheck) {
+                firstCheck = false
+                fixture.radio.disconnect()
+            }
         }
 
-        val failure =
-            assertFailsWith<RadioRequestRejectedException> { fixture.handler.sendData(claim.packet, claim.source) }
+        val failure = assertFailsWith<RadioRequestRejectedException> { fixture.handler.sendQueuedData(claim) }
 
         assertFalse(failure.permanent)
         assertTrue(fixture.sendPacedIds.isEmpty())
@@ -1309,43 +1374,59 @@ class PacketHandlerImplTest {
     }
 
     @Test
-    fun `a claimed send with a resolved timeout identity transmits`() = runTest {
+    fun `a current claim transmits exactly once`() = runTest {
         val fixture = fixture()
         val claim = claimedRow(fixture, 949)
 
-        fixture.handler.sendData(claim.packet, claim.source)
+        fixture.handler.sendQueuedData(claim)
         runCurrent()
 
         assertEquals(listOf(949), fixture.sentTextIds())
         assertEquals(listOf(949), fixture.sendPacedIds)
+        assertEquals(MessageStatus.ENROUTE, fixture.repository.getPacketByPersistedId(claim.id)?.status)
         fixture.shutdown()
     }
 
     @Test
-    fun `a claimed send resolves its timeout identity through the enroute fallback`() = runTest {
-        val fake = FakePacketRepository()
-        val scripted = ScriptedPacketRepository(fake)
-        val fixture =
-            fixture(
-                sendPacedOverride = { _, _ -> error("SDK submission failed") },
-                repository = fake,
-                handlerRepository = scripted,
-            )
-        val claim = claimedRow(fixture, 950)
-        scripted.resolveOutgoing = { null }
+    fun `a claim superseded before entry refuses without touching the replacement`() = runTest {
+        val fixture = fixture()
+        val claimA = claimedRow(fixture, 973)
+        assertEquals(
+            QueuedSettlementOutcome.Applied,
+            fixture.repository.rollbackEnroutePacket(claimA, refusedBeforeSend = true),
+        )
+        val claimB =
+            assertIs<QueuedClaim.Claimed>(fixture.repository.claimQueuedPacket(claimA.id, claimA.owner.opaqueToken()))
+        assertNotEquals(claimA.attemptToken, claimB.attemptToken)
 
-        val failure = assertFailsWith<IllegalStateException> { fixture.handler.sendData(claim.packet, claim.source) }
+        val failure = assertFailsWith<RadioRequestRejectedException> { fixture.handler.sendQueuedData(claimA) }
 
-        assertFalse(failure is RadioRequestRejectedException)
-        assertEquals(MessageStatus.ENROUTE, fixture.repository.getPacketByPersistedId(claim.id)?.status)
+        assertFalse(failure.permanent)
+        assertTrue(fixture.sendPacedIds.isEmpty())
         assertTrue(fixture.sentTextIds().isEmpty())
+        assertEquals(MessageStatus.ENROUTE, fixture.repository.getPacketByPersistedId(claimB.id)?.status)
+        assertEquals(claimB.attemptToken, fixture.repository.getActiveAttemptToken(claimB.id))
 
-        advanceTimeBy(PacketHandlerImpl.SEND_ACK_TIMEOUT - 1.milliseconds)
+        fixture.handler.sendQueuedData(claimB)
         runCurrent()
-        assertEquals(MessageStatus.ENROUTE, fixture.repository.getPacketByPersistedId(claim.id)?.status)
-        advanceTimeBy(2.milliseconds)
-        runCurrent()
-        assertTrue(fixture.timedOut(claim.id, Routing.Error.TIMEOUT.value))
+        assertEquals(listOf(973), fixture.sendPacedIds)
+        assertEquals(listOf(973), fixture.sentTextIds())
+        fixture.shutdown()
+    }
+
+    @Test
+    fun `a persisted data send bound to a source without its claim refuses before submit`() = runTest {
+        val fixture = fixture()
+        val source = fixture.databases.currentDb.value.source
+        fixture.repository.publishMessageSource(source)
+        val packet = dataPacket(906)
+
+        val failure = assertFailsWith<RadioRequestRejectedException> { fixture.handler.sendData(packet, source) }
+
+        assertFalse(failure.permanent)
+        assertEquals(MessageStatus.ERROR, packet.status)
+        assertTrue(fixture.sendPacedIds.isEmpty())
+        assertTrue(fixture.sentTextIds().isEmpty())
         fixture.shutdown()
     }
 
@@ -1445,11 +1526,18 @@ class PacketHandlerImplTest {
 
         var attemptToken: suspend (PersistedPacketId) -> Long? = { delegate.getActiveAttemptToken(it) }
 
+        var beforeCurrentClaim: suspend (QueuedClaim.Claimed) -> Unit = {}
+
         override suspend fun resolveOutgoingPacket(packet: MeshPacket): PersistedPacket? = resolveOutgoing(packet)
 
         override suspend fun getEnroutePackets(): List<PersistedPacket> = enroute()
 
         override suspend fun getActiveAttemptToken(id: PersistedPacketId): Long? = attemptToken(id)
+
+        override suspend fun <T : Any> withCurrentQueuedClaim(claim: QueuedClaim.Claimed, block: () -> T): T? {
+            beforeCurrentClaim(claim)
+            return delegate.withCurrentQueuedClaim(claim, block)
+        }
     }
 
     private class Fixture(

@@ -36,12 +36,21 @@ interface PacketHandler {
      * [RadioRequestRejectedException] is thrown so the persistence owner can requeue or fail its durable record instead
      * of treating a normal return as successful admission.
      *
-     * A non-null [admittedSource] binds the send to one database generation: the token is compared against the database
-     * current at the radio submit, and a mismatch refuses the send the same way without transmitting, so a row admitted
-     * under one database can never go out through a replacement database's session. Null leaves the send unbound, which
-     * is the shape for sends carrying no database-row identity of their own.
+     * A non-null [admittedSource] binds a non-queued send, such as a reaction, to one database generation: the token is
+     * compared against the database current at the radio submit, and a mismatch refuses the send the same way without
+     * transmitting. A persisted data packet bound to [admittedSource] without its queued claim is refused rather than
+     * admitted unverified; queued sends submit through [sendQueuedData] with their original claim.
      */
     suspend fun sendData(p: DataPacket, admittedSource: DatabaseSource? = null)
+
+    /**
+     * Sends the packet owned by [claim], a queued-row claim from the packet store. The claim's immutable row identity,
+     * storage owner, attempt packet ID, and nonzero attempt token are rechecked against the active queued-send claim at
+     * the radio submission boundary, so a settled or superseded attempt refuses with [RadioRequestRejectedException]
+     * without transmitting, arming a timeout for, or settling a replacement claim. The original claim identity also
+     * drives timeout arming and status projection for the admitted packet.
+     */
+    suspend fun sendQueuedData(claim: QueuedClaim.Claimed)
 
     /**
      * Re-arms the send-ACK timeout for every persisted packet still awaiting its routing ACK/NAK, so sends orphaned by

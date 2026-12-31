@@ -68,6 +68,8 @@ class SendQueuedMessageTest {
         var holdClaimReturn: CompletableDeferred<Unit>? = null
 
         val owner = DatabaseOwner("storage-1")
+        var source = DatabaseSource()
+        private var nextAttemptToken = 1L
 
         fun enqueue(row: PersistedPacket, status: MessageStatus? = row.packet.status) {
             queued[row.id] = row
@@ -120,7 +122,10 @@ class SendQueuedMessageTest {
             val status = statuses.getOrPut(row.id) { row.packet.status ?: MessageStatus.UNKNOWN }
             if (status != MessageStatus.QUEUED) return QueuedClaim.AlreadyHandled
             statuses[row.id] = MessageStatus.ENROUTE
-            return QueuedClaim.Claimed(row, owner)
+            return QueuedClaim.Claimed(
+                persisted = row.copy(source = source, attemptToken = nextAttemptToken++),
+                owner = owner,
+            )
         }
 
         override suspend fun rollbackEnroutePacket(
@@ -154,7 +159,7 @@ class SendQueuedMessageTest {
         }
     }
 
-    private fun queued(text: String, to: String = "dest", id: Int = 0) = DataPacket(
+    private fun queued(text: String, to: String = "dest", id: Int = 1) = DataPacket(
         to = to,
         bytes = text.encodeToByteArray().toByteString(),
         dataType = 1,
@@ -162,8 +167,17 @@ class SendQueuedMessageTest {
         status = MessageStatus.QUEUED,
     )
 
+    private fun assertClaim(expected: PersistedPacket, actual: QueuedClaim.Claimed) {
+        assertEquals(expected.id, actual.id)
+        assertEquals(expected.packet, actual.packet)
+        assertEquals(claims.owner, actual.owner)
+        assertEquals(claims.source, actual.source)
+        assertTrue(actual.packet.id != 0)
+        assertTrue(actual.attemptToken != 0L)
+    }
+
     @Test
-    fun `a queued packet is sent and the job succeeds`() = runTest {
+    fun `a legacy job without a stored token sends the source-bound claim it acquired`() = runTest {
         val packetId = PersistedPacketId(myNodeNum = 123, uuid = 12345L)
         val packet = queued("Hello")
         claims.enqueue(PersistedPacket(packetId, packet))
@@ -172,24 +186,31 @@ class SendQueuedMessageTest {
 
         assertEquals(WorkOutcome.Success, outcome)
         assertEquals(listOf(packet), radioController.sentPackets)
-        // A legacy job without a stored token keeps the unbound claim path.
-        assertEquals(listOf(null), radioController.sentAdmittedSources)
+        assertClaim(PersistedPacket(packetId, packet), radioController.sentQueuedClaims.single())
+        assertEquals(listOf(claims.source), radioController.sentAdmittedSources)
+        assertEquals(listOf(claims.source), radioController.sentQueuedClaims.map { it.source })
+        assertEquals(listOf<String?>(null), claims.claimedOwners)
         assertEquals(listOf(packetId), claims.claimed)
         assertEquals(emptyList(), claims.rolledBack)
         assertEquals(emptyList(), claims.rollbackRefusals)
     }
 
     @Test
-    fun `a claimed row sends under the database token it was claimed from`() = runTest {
-        val packetId = PersistedPacketId(myNodeNum = 123, uuid = 12345L)
-        val source = DatabaseSource()
-        claims.enqueue(PersistedPacket(packetId, queued("Hello"), source))
+    fun `a stale claim refusal maps its rejected rollback to success without retry`() = runTest {
+        val packetId = PersistedPacketId(myNodeNum = 123, uuid = 12346L)
+        val row = PersistedPacket(packetId, queued("Hello"))
+        claims.enqueue(row)
+        radioController.rejectOnSend = true
+        claims.failureOutcome = QueuedSettlementOutcome.Rejected
 
         val outcome = sender.run(packetId.uuid, packetId.myNodeNum, 0)
 
         assertEquals(WorkOutcome.Success, outcome)
-        assertEquals(listOf(packetId), claims.claimed)
-        assertEquals(listOf(source), radioController.sentAdmittedSources)
+        assertEquals(emptyList(), radioController.sentPackets)
+        assertClaim(row, claims.rolledBack.single())
+        assertEquals(listOf(true), claims.rollbackRefusals)
+        assertEquals(emptyList(), claims.failed)
+        assertEquals(MessageStatus.ENROUTE, claims.status(packetId))
     }
 
     @Test
@@ -346,7 +367,7 @@ class SendQueuedMessageTest {
 
         assertEquals(WorkOutcome.Retry, outcome)
         assertEquals(emptyList(), radioController.sentPackets)
-        assertEquals(listOf(QueuedClaim.Claimed(row, claims.owner)), claims.rolledBack)
+        assertClaim(row, claims.rolledBack.single())
         assertEquals(listOf(true), claims.rollbackRefusals)
         assertEquals(MessageStatus.ENROUTE, claims.status(packetId))
     }
@@ -365,7 +386,7 @@ class SendQueuedMessageTest {
 
         assertEquals(WorkOutcome.Retry, outcome)
         assertEquals(emptyList(), radioController.sentPackets)
-        assertEquals(listOf(QueuedClaim.Claimed(row, claims.owner)), claims.failed)
+        assertClaim(row, claims.failed.single())
         assertEquals(emptyList(), claims.rolledBack)
         assertEquals(MessageStatus.ENROUTE, claims.status(packetId))
     }
@@ -416,7 +437,8 @@ class SendQueuedMessageTest {
         val packetId = PersistedPacketId(myNodeNum = 123, uuid = 12345L)
         // The row was claimed under a source the radio submit must re-see: the rollback carries exactly it.
         val claimedSource = DatabaseSource()
-        val row = PersistedPacket(packetId, queued("Hello"), claimedSource)
+        claims.source = claimedSource
+        val row = PersistedPacket(packetId, queued("Hello"))
         claims.enqueue(row)
         radioController.rejectOnSend = true
 
@@ -424,7 +446,8 @@ class SendQueuedMessageTest {
 
         assertEquals(WorkOutcome.Retry, outcome)
         assertEquals(emptyList(), radioController.sentPackets)
-        assertEquals(listOf(QueuedClaim.Claimed(row, claims.owner)), claims.rolledBack)
+        assertClaim(row, claims.rolledBack.single())
+        assertEquals(claimedSource, claims.rolledBack.single().source)
         assertEquals(listOf(true), claims.rollbackRefusals)
         assertEquals(MessageStatus.QUEUED, claims.status(packetId))
     }
@@ -542,7 +565,7 @@ class SendQueuedMessageTest {
 
         assertTrue(job.isCancelled)
         assertEquals(emptyList(), radioController.sentPackets)
-        assertEquals(listOf(QueuedClaim.Claimed(row, claims.owner)), claims.rolledBack)
+        assertClaim(row, claims.rolledBack.single())
         assertEquals(listOf(true), claims.rollbackRefusals)
         assertEquals(MessageStatus.QUEUED, claims.status(packetId))
     }
@@ -559,7 +582,7 @@ class SendQueuedMessageTest {
         val outcome = sender.run(packetId.uuid, packetId.myNodeNum, 0)
 
         assertEquals(WorkOutcome.Failure, outcome)
-        assertEquals(listOf(QueuedClaim.Claimed(row, claims.owner)), claims.failed)
+        assertClaim(row, claims.failed.single())
         assertEquals(emptyList(), claims.rolledBack)
         assertEquals(emptyList(), claims.rollbackRefusals)
         assertEquals(MessageStatus.ERROR, claims.status(packetId))
@@ -603,7 +626,7 @@ class SendQueuedMessageTest {
         assertEquals(emptyList(), radioController.sentPackets)
         assertEquals(1, claims.getQueuedPacketsCalls)
         assertEquals(listOf(packetId, packetId), claims.claimed)
-        assertEquals(listOf(QueuedClaim.Claimed(row, claims.owner)), claims.rolledBack)
+        assertClaim(row, claims.rolledBack.single())
         assertEquals(listOf(true), claims.rollbackRefusals)
         assertEquals(MessageStatus.QUEUED, claims.status(packetId))
     }
@@ -636,7 +659,8 @@ class SendQueuedMessageTest {
     fun `a confirmed refusal settles source bound while cancellation propagates`() = runTest {
         val packetId = PersistedPacketId(myNodeNum = 123, uuid = 6L)
         val claimedSource = DatabaseSource()
-        val row = PersistedPacket(packetId, queued("Hello"), claimedSource)
+        claims.source = claimedSource
+        val row = PersistedPacket(packetId, queued("Hello"))
         claims.enqueue(row)
         radioController.onSendMessage = {
             currentCoroutineContext()[Job]?.cancel()
@@ -648,7 +672,8 @@ class SendQueuedMessageTest {
 
         assertTrue(job.isCancelled)
         assertEquals(emptyList(), radioController.sentPackets)
-        assertEquals(listOf(QueuedClaim.Claimed(row, claims.owner)), claims.rolledBack)
+        assertClaim(row, claims.rolledBack.single())
+        assertEquals(claimedSource, claims.rolledBack.single().source)
         assertEquals(listOf(true), claims.rollbackRefusals)
         assertEquals(MessageStatus.QUEUED, claims.status(packetId))
     }
@@ -657,7 +682,8 @@ class SendQueuedMessageTest {
     fun `a confirmed permanent refusal settles while cancellation propagates`() = runTest {
         val packetId = PersistedPacketId(myNodeNum = 123, uuid = 7L)
         val claimedSource = DatabaseSource()
-        val row = PersistedPacket(packetId, queued("too long"), claimedSource)
+        claims.source = claimedSource
+        val row = PersistedPacket(packetId, queued("too long"))
         claims.enqueue(row)
         radioController.onSendMessage = {
             currentCoroutineContext()[Job]?.cancel()
@@ -668,7 +694,8 @@ class SendQueuedMessageTest {
         job.join()
 
         assertTrue(job.isCancelled)
-        assertEquals(listOf(QueuedClaim.Claimed(row, claims.owner)), claims.failed)
+        assertClaim(row, claims.failed.single())
+        assertEquals(claimedSource, claims.failed.single().source)
         assertEquals(emptyList(), claims.rolledBack)
         assertEquals(MessageStatus.ERROR, claims.status(packetId))
     }

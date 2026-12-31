@@ -35,6 +35,7 @@ import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.PacketHandler
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.PlatformAnalytics
+import org.meshtastic.core.repository.QueuedClaim
 import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.proto.PortNum
 import org.meshtastic.proto.RemoteShell
@@ -64,14 +65,21 @@ internal class MessagingControllerImpl(
     private val myNodeNum: Int
         get() = nodeManager.myNodeNum.value ?: 0
 
-    override suspend fun sendMessage(packet: DataPacket, admittedSource: DatabaseSource?) {
-        packetHandler.sendData(packet, admittedSource)
-        // A non-null admittedSource names a queued row persisted before the queue claimed it, so its history exists.
-        // The unbound rememberDataPacket launches work accepted by whichever database is current when it runs, which
-        // can insert this row into a replacement database after a switch.
-        if (admittedSource == null) {
-            dataHandler.value.rememberDataPacket(packet, myNodeNum, false)
-        }
+    override suspend fun sendMessage(packet: DataPacket) {
+        packetHandler.sendData(packet)
+        dataHandler.value.rememberDataPacket(packet, myNodeNum, false)
+        trackSentData(packet)
+    }
+
+    override suspend fun sendQueuedMessage(claim: QueuedClaim.Claimed) {
+        packetHandler.sendQueuedData(claim)
+        // A claimed row is already persisted in its owning database; never insert unscoped history for it. The
+        // unbound rememberDataPacket launches work accepted by whichever database is current when it runs, which can
+        // insert into a replacement database after a switch.
+        trackSentData(claim.packet)
+    }
+
+    private fun trackSentData(packet: DataPacket) {
         val bytes = packet.bytes ?: ByteString.EMPTY
         analytics.track("data_send", DataPair("num_bytes", bytes.size), DataPair("type", packet.dataType))
         // Text messages report their own action from SendMessageUseCase, where the user acted; this path runs on

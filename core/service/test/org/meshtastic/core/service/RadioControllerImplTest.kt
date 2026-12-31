@@ -52,9 +52,13 @@ import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.Position
 import org.meshtastic.core.network.repository.SerialDevicePresence
 import org.meshtastic.core.repository.ConnectionIdentity
+import org.meshtastic.core.repository.DatabaseOwner
 import org.meshtastic.core.repository.EditSettingsTransactionException
 import org.meshtastic.core.repository.LinkAdmissionState
 import org.meshtastic.core.repository.LocalNodeUnavailableException
+import org.meshtastic.core.repository.PersistedPacket
+import org.meshtastic.core.repository.PersistedPacketId
+import org.meshtastic.core.repository.QueuedClaim
 import org.meshtastic.core.repository.REMOTE_READ_TIMEOUT
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioRequestRejectedException
@@ -522,18 +526,24 @@ class RadioControllerImplTest {
     }
 
     @Test
-    fun sourceBoundSendSkipsUnboundHistoryPersistenceAndKeepsAnalytics() = runTest {
+    fun queuedClaimSendSkipsUnboundHistoryPersistenceAndKeepsAnalytics() = runTest {
         val controller = createController(scope = backgroundScope, myNodeNum = 456)
         val packet = DataPacket(to = NodeAddress.ID_BROADCAST, channel = 1, text = "queued")
         val source = packetRepository.activeSource()
+        val claim =
+            QueuedClaim.Claimed(
+                persisted = PersistedPacket(PersistedPacketId(456, 42L), packet, source, attemptToken = 7L),
+                owner = DatabaseOwner("storage-1"),
+            )
 
-        controller.sendMessage(packet, source)
+        controller.sendQueuedMessage(claim)
 
+        assertEquals(listOf(claim), packetHandler.sentQueuedClaims)
         assertEquals(listOf(packet), packetHandler.sentPackets)
         assertEquals(listOf(source), packetHandler.sentAdmittedSources)
         assertTrue(
             dataHandler.rememberedPackets.isEmpty(),
-            "a source-bound queued send must not write history through the unbound path",
+            "a queued claim send must not write history through the unbound path",
         )
         assertEquals(listOf("data_send"), analytics.events.map { it.first })
     }

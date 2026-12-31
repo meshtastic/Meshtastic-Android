@@ -38,9 +38,19 @@ import org.meshtastic.core.repository.PersistedPacket
 import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.PersistedQueuedPacket
 import org.meshtastic.core.repository.QueuedClaim
+import org.meshtastic.core.repository.QueuedSendAttempt
 import org.meshtastic.core.repository.QueuedSettlementOutcome
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.core.database.entity.Packet as RoomPacket
+
+/** Outcome of applying a queue-stage status through one repository settlement path. */
+internal sealed interface QueuedStatusOutcome {
+    data class Resolved(val stored: RoomPacket) : QueuedStatusOutcome
+
+    data object Stale : QueuedStatusOutcome
+
+    data object Unresolved : QueuedStatusOutcome
+}
 
 /**
  * Queued-send lifecycle against one repository's [QueuedSendOwnership] registry: enumeration, claims, timeout
@@ -63,7 +73,12 @@ internal class QueuedSendSettlement(
     private val lockGuard = SynchronizedObject()
     private val databaseLocks = mutableMapOf<MeshtasticDatabase, PoolLock>()
 
-    private suspend fun <T> withDatabaseLock(database: MeshtasticDatabase, block: suspend () -> T): T {
+    /**
+     * Runs [block] serialized on [database]'s pool admission lock. Claim validation and synchronous submit, queue
+     * settlements and resends, and row-retiring deletions share this lock so none interleave on the same pool; work
+     * against another database pool uses its own lock.
+     */
+    internal suspend fun <T> withDatabaseLock(database: MeshtasticDatabase, block: suspend () -> T): T {
         val poolLock =
             synchronized(lockGuard) {
                 val current = dbManager.currentDb.value
@@ -213,7 +228,29 @@ internal class QueuedSendSettlement(
         val stored: RoomPacket?,
         val attempt: QueuedAttemptIdentity?,
         val retirement: List<PersistedPacketId>?,
+        val stale: Boolean = false,
     )
+
+    /**
+     * Runs non-suspending [block] while [claim] still owns the active queued-send attempt in [database]'s storage and
+     * [database] is still the published current database, serialized on that pool's admission lock. A requeue, reclaim,
+     * or settlement on the same pool therefore cannot interleave between the validation and the synchronous submit in
+     * [block]. Returns [block]'s result, or null when any identity component is stale.
+     */
+    suspend fun <T : Any> withCurrentQueuedClaim(
+        database: MeshtasticDatabase,
+        claim: QueuedClaim.Claimed,
+        block: () -> T,
+    ): T? = withDatabaseLock(database) {
+        if (dbManager.currentDb.value !== database || claim.source == null || database.source != claim.source) {
+            return@withDatabaseLock null
+        }
+        if (database.queuedOwner != claim.owner || claim.packet.id == 0) return@withDatabaseLock null
+        if (!ownership.isCurrentAttempt(claim.id, claim.owner, claim.packet.id, claim.attemptToken)) {
+            return@withDatabaseLock null
+        }
+        block()
+    }
 
     /** Enumerates QUEUED rows of [database], settling recoveries first and recording the rows it read. */
     suspend fun queuedPackets(database: MeshtasticDatabase): List<PersistedQueuedPacket> = withDatabaseLock(database) {
@@ -843,7 +880,10 @@ internal class QueuedSendSettlement(
             FencedResult.Superseded -> null
 
             is FencedResult.Applied -> {
-                val (stored, attempt, retirement) = result.value
+                val application = result.value
+                val stored = application.stored
+                val attempt = application.attempt
+                val retirement = application.retirement
                 if (stored != null && attempt != null) {
                     val id = PersistedPacketId(stored.myNodeNum, stored.uuid)
                     if (retirement != null) {
@@ -865,57 +905,102 @@ internal class QueuedSendSettlement(
         }
     }
 
-    /** Admits an outgoing queue-status write and retires the row's exact captured attempt ownership when it lands. */
+    /**
+     * Admits an outgoing queue-status write against the exact active queued attempt when [expectedAttempt] is given,
+     * otherwise against the row's current captured attempt, and retires only the written row's exact attempt after the
+     * transaction lands. A stale expected attempt writes nothing and clears nothing, even when its row and packet ID
+     * were reused by a replacement claim.
+     */
     suspend fun applyOutgoingQueueStatus(
         database: MeshtasticDatabase,
         packet: MeshPacket,
         status: MessageStatus,
         routingError: Int?,
-    ): RoomPacket? = withDatabaseLock(database) {
+        expectedAttempt: QueuedSendAttempt? = null,
+    ): QueuedStatusOutcome = withDatabaseLock(database) {
+        val owner = database.queuedOwner
         when (
             val result = database.fencedWrite { dao ->
-                val candidate = dao.resolveOutgoingPacket(packet)
-                if (candidate == null) {
-                    OutgoingStatusApplication(null, null, null)
-                } else {
-                    val id = PersistedPacketId(candidate.myNodeNum, candidate.uuid)
-                    val attempt = ownership.captureAttempt(id, database.queuedOwner, candidate.data.id)
-                    if (shouldApplyOutgoingQueueStatus(candidate.data.status, status)) {
-                        dao.update(
-                            candidate.copy(
-                                data = candidate.data.copy(status = status),
-                                routingError = routingError ?: candidate.routingError,
-                            ),
-                        )
-                    }
-                    val retirement = ownership.retirementSiblingsIfRetire(dao, id, candidate.data.id)
-                    OutgoingStatusApplication(candidate, attempt, retirement)
-                }
+                resolveOutgoingQueueStatus(dao, owner, packet, status, routingError, expectedAttempt)
             }
         ) {
-            FencedResult.Superseded -> null
+            FencedResult.Superseded -> QueuedStatusOutcome.Unresolved
+            is FencedResult.Applied -> settleOutgoingQueueStatus(database, result.value, status)
+        }
+    }
 
-            is FencedResult.Applied -> {
-                val (stored, attempt, retirement) = result.value
-                if (stored != null && attempt != null) {
-                    val id = PersistedPacketId(stored.myNodeNum, stored.uuid)
-                    if (retirement != null) {
-                        retireBindingsIfCurrent(
-                            database,
-                            id,
-                            stored.data.id,
-                            attempt.owner,
-                            retirement,
-                            attempt.attemptToken,
-                        )
-                    }
-                    if (status != MessageStatus.ENROUTE) {
-                        ownership.clearAttemptClaimState(id, attempt.owner, attempt.packetId, attempt.attemptToken)
-                    }
-                }
-                stored
+    @Suppress("ReturnCount") // Missing or mismatched row, stale attempt, and applied write are distinct outcomes.
+    private suspend fun resolveOutgoingQueueStatus(
+        dao: PacketDao,
+        owner: DatabaseOwner,
+        packet: MeshPacket,
+        status: MessageStatus,
+        routingError: Int?,
+        expectedAttempt: QueuedSendAttempt?,
+    ): OutgoingStatusApplication {
+        if (
+            expectedAttempt != null &&
+            !ownership.isCurrentAttempt(
+                expectedAttempt.id,
+                owner,
+                expectedAttempt.packetId,
+                expectedAttempt.attemptToken,
+            )
+        ) {
+            return OutgoingStatusApplication(null, null, null, stale = true)
+        }
+        val candidate = dao.resolveOutgoingPacket(packet) ?: return OutgoingStatusApplication(null, null, null)
+        val matchesExpected = expectedAttempt?.let { matchesAttempt(candidate, it) } ?: true
+        if (!matchesExpected) return OutgoingStatusApplication(null, null, null)
+        val id = PersistedPacketId(candidate.myNodeNum, candidate.uuid)
+        val attempt =
+            expectedAttempt?.let {
+                QueuedAttemptIdentity(it.id, owner, it.packetId, it.attemptToken)
+            } ?: ownership.captureAttempt(id, owner, candidate.data.id)
+        if (shouldApplyOutgoingQueueStatus(candidate.data.status, status)) {
+            dao.update(
+                candidate.copy(
+                    data = candidate.data.copy(status = status),
+                    routingError = routingError ?: candidate.routingError,
+                ),
+            )
+        }
+        val retirement = ownership.retirementSiblingsIfRetire(dao, id, candidate.data.id)
+        return OutgoingStatusApplication(candidate, attempt, retirement)
+    }
+
+    private fun matchesAttempt(candidate: RoomPacket, expectedAttempt: QueuedSendAttempt): Boolean =
+        candidate.myNodeNum == expectedAttempt.id.myNodeNum &&
+            candidate.uuid == expectedAttempt.id.uuid &&
+            candidate.packetId == expectedAttempt.packetId &&
+            candidate.data.id == expectedAttempt.packetId
+
+    @Suppress("ReturnCount") // Stale, unresolved, and resolved write outcomes map directly to the public result.
+    private fun settleOutgoingQueueStatus(
+        database: MeshtasticDatabase,
+        application: OutgoingStatusApplication,
+        status: MessageStatus,
+    ): QueuedStatusOutcome {
+        if (application.stale) return QueuedStatusOutcome.Stale
+        val stored = application.stored ?: return QueuedStatusOutcome.Unresolved
+        val attempt = application.attempt
+        if (attempt != null) {
+            val id = PersistedPacketId(stored.myNodeNum, stored.uuid)
+            application.retirement?.let { retirement ->
+                retireBindingsIfCurrent(
+                    database,
+                    id,
+                    stored.data.id,
+                    attempt.owner,
+                    retirement,
+                    attempt.attemptToken,
+                )
+            }
+            if (status != MessageStatus.ENROUTE) {
+                ownership.clearAttemptClaimState(id, attempt.owner, attempt.packetId, attempt.attemptToken)
             }
         }
+        return QueuedStatusOutcome.Resolved(stored)
     }
 
     /**

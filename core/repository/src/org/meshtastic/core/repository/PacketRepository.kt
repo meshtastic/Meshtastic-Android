@@ -125,6 +125,36 @@ data class PersistedPacket(
     val attemptToken: Long = 0L,
 )
 
+/** Immutable identity of one active queued-send attempt whose queue-stage projection may write its persisted row. */
+data class QueuedSendAttempt(val id: PersistedPacketId, val packetId: Int, val attemptToken: Long)
+
+/** Outcome of resolving and conditionally applying an outgoing queue-stage status. */
+sealed interface OutgoingQueueStatusResult {
+    /** The row resolved; [packet] is the stored row as read before any status update. */
+    data class Resolved(val packet: PersistedPacket) : OutgoingQueueStatusResult
+
+    /** The expected queued attempt was superseded; nothing was written, retired, or cleared. */
+    data object StaleAttempt : OutgoingQueueStatusResult
+
+    /** The admitted database is not the originating storage; nothing was written, retired, or cleared. */
+    data object ForeignStorage : OutgoingQueueStatusResult
+
+    /** The row is not persisted yet or its outgoing mesh identity is ambiguous. */
+    data object Unresolved : OutgoingQueueStatusResult
+}
+
+/** Outcome of resolving and conditionally applying an outgoing reaction queue-stage status. */
+sealed interface OutgoingReactionQueueStatusResult {
+    /** The reaction resolved; [reaction] is the stored row as read before any status update. */
+    data class Resolved(val reaction: PersistedReaction) : OutgoingReactionQueueStatusResult
+
+    /** The admitted database is not the originating storage; nothing was written. */
+    data object ForeignStorage : OutgoingReactionQueueStatusResult
+
+    /** No non-received reaction row carries the packet ID, or it matches more than one such row. */
+    data object Unresolved : OutgoingReactionQueueStatusResult
+}
+
 /** Stable identity of one persisted reaction row within its owning node database. */
 data class PersistedReactionId(val myNodeNum: Int, val replyId: Int, val userId: String, val emoji: String)
 
@@ -211,6 +241,23 @@ interface PacketRepository {
      * is registered there. Callers arm timeouts with this token so a stale timer cannot settle a replacement claim.
      */
     suspend fun getActiveAttemptToken(id: PersistedPacketId): Long?
+
+    /**
+     * Whether [claim] still names the active queued-send attempt in its owning storage: the registered active claim
+     * must carry the same row identity, storage owner, attempt packet ID, and nonzero attempt token, and the claim's
+     * source must still name the current database handle. A settled, superseded, or foreign-storage claim is false.
+     */
+    suspend fun isCurrentQueuedClaim(claim: QueuedClaim.Claimed): Boolean
+
+    /**
+     * Runs the non-suspending [block] only while [claim] still names the active queued-send attempt in the current
+     * database storage: the same handle token, storage owner, row identity, attempt packet ID, and nonzero attempt
+     * token must still own the row. Validation and [block] run under the same per-pool admission lock as claim, resend,
+     * and settlement, so a requeue or settlement cannot interleave between the check and a synchronous radio submit.
+     * The lock is held only across [block], which must not suspend or perform database I/O. Returns [block]'s result,
+     * or null when the claim is not current.
+     */
+    suspend fun <T : Any> withCurrentQueuedClaim(claim: QueuedClaim.Claimed, block: () -> T): T?
 
     /** Returns all sent reactions still awaiting a routing ACK/NAK, including stable persisted-row identities. */
     suspend fun getEnrouteReactions(): List<PersistedReaction>
@@ -390,24 +437,36 @@ interface PacketRepository {
 
     /**
      * Atomically resolves and conditionally applies a queue-stage packet status, returning the pre-update row. Returns
-     * null when the row is not persisted yet or when the mesh identity matches more than one row. A non-null
-     * [routingError] is stored with the status when the status applies.
+     * [OutgoingQueueStatusResult.Unresolved] when the row is not persisted yet or when the mesh identity matches more
+     * than one row. A non-null [routingError] is stored with the status when the status applies.
+     *
+     * When [expectedAttempt] is supplied, only that exact active queued-send attempt may write: if the row, packet ID,
+     * or attempt token was superseded (for example by a requeue and reclaim that reused the row and packet ID), the
+     * call changes no row and clears no claim, returning [OutgoingQueueStatusResult.StaleAttempt].
+     *
+     * [source] is the token of the database the projection originated on. The write applies only while the admitted
+     * database shares its backing storage incarnation ([DatabaseSource.sameStorageKey]), otherwise the call returns
+     * [OutgoingQueueStatusResult.ForeignStorage] without changing a row or claim.
      */
     suspend fun applyOutgoingQueueStatus(
         packet: MeshPacket,
         status: MessageStatus,
+        source: DatabaseSource,
         routingError: Int? = null,
-    ): PersistedPacket?
+        expectedAttempt: QueuedSendAttempt? = null,
+    ): OutgoingQueueStatusResult
 
     /**
-     * Atomic reaction equivalent of [applyOutgoingQueueStatus]. Returns null when no non-received reaction row carries
-     * [packetId] or when [packetId] matches more than one such row.
+     * Atomic reaction equivalent of [applyOutgoingQueueStatus], with the same originating-storage admission. Returns
+     * [OutgoingReactionQueueStatusResult.Unresolved] when no non-received reaction row carries [packetId] or when
+     * [packetId] matches more than one such row.
      */
     suspend fun applyOutgoingReactionQueueStatus(
         packetId: Int,
         status: MessageStatus,
+        source: DatabaseSource,
         routingError: Int? = null,
-    ): PersistedReaction?
+    ): OutgoingReactionQueueStatusResult
 
     /** Updates the identifier of a persisted packet. */
     suspend fun updateMessageId(d: DataPacket, id: Int)

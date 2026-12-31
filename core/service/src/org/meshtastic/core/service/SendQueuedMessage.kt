@@ -90,7 +90,7 @@ class SendQueuedMessage(private val claims: QueuedPacketClaims, private val radi
         return try {
             currentCoroutineContext().ensureActive()
             sendStarted = true
-            radioController.sendMessage(claim.packet, claim.source)
+            radioController.sendQueuedMessage(claim)
             WorkOutcome.Success
         } catch (e: RadioRequestRejectedException) {
             // A definite refusal is settled source-bounded through the claim, even if cancellation is also pending.

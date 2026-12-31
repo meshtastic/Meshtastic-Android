@@ -72,12 +72,15 @@ import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.Reaction
+import org.meshtastic.core.repository.OutgoingQueueStatusResult
+import org.meshtastic.core.repository.OutgoingReactionQueueStatusResult
 import org.meshtastic.core.repository.PersistedPacket
 import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.PersistedQueuedPacket
 import org.meshtastic.core.repository.PersistedReaction
 import org.meshtastic.core.repository.PersistedReactionId
 import org.meshtastic.core.repository.QueuedClaim
+import org.meshtastic.core.repository.QueuedSendAttempt
 import org.meshtastic.core.repository.QueuedSettlementOutcome
 import org.meshtastic.core.repository.UnreadAnchor
 import org.meshtastic.proto.MeshPacket
@@ -210,6 +213,23 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
 
     override suspend fun getActiveAttemptToken(id: PersistedPacketId): Long? =
         queuedOwnership.activeClaimToken(id, dbManager.currentDb.value.queuedOwner)
+
+    override suspend fun isCurrentQueuedClaim(claim: QueuedClaim.Claimed): Boolean {
+        val database = dbManager.currentDb.value
+        return claim.source != null &&
+            database.source == claim.source &&
+            database.queuedOwner == claim.owner &&
+            queuedOwnership.isCurrentAttempt(claim.id, claim.owner, claim.packet.id, claim.attemptToken)
+    }
+
+    override suspend fun <T : Any> withCurrentQueuedClaim(claim: QueuedClaim.Claimed, block: () -> T): T? {
+        val database = dbManager.currentDb.value
+        return if (claim.source == null || database.source != claim.source || database.queuedOwner != claim.owner) {
+            null
+        } else {
+            queuedSettlement.withCurrentQueuedClaim(database, claim, block)
+        }
+    }
 
     override suspend fun getEnrouteReactions(): List<PersistedReaction> = dbManager.withReadDb { db ->
         db.packetDao().getReactionsByStatus(MessageStatus.ENROUTE).map { entity ->
@@ -909,28 +929,58 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
     override suspend fun applyOutgoingQueueStatus(
         packet: MeshPacket,
         status: MessageStatus,
+        source: DatabaseSource,
         routingError: Int?,
-    ): PersistedPacket? = withContext(dispatchers.io + NonCancellable) {
-        dbManager
-            .withDb { database ->
-                queuedSettlement.applyOutgoingQueueStatus(database, packet, status, routingError)
+        expectedAttempt: QueuedSendAttempt?,
+    ): OutgoingQueueStatusResult = withContext(dispatchers.io + NonCancellable) {
+        dbManager.withDb { database ->
+            if (database.source.sameStorageKey != source.sameStorageKey) {
+                return@withDb OutgoingQueueStatusResult.ForeignStorage
             }
-            ?.let { stored -> PersistedPacket(PersistedPacketId(stored.myNodeNum, stored.uuid), stored.data) }
+            when (
+                val outcome =
+                    queuedSettlement.applyOutgoingQueueStatus(
+                        database,
+                        packet,
+                        status,
+                        routingError,
+                        expectedAttempt,
+                    )
+            ) {
+                is QueuedStatusOutcome.Resolved ->
+                    OutgoingQueueStatusResult.Resolved(
+                        PersistedPacket(
+                            PersistedPacketId(outcome.stored.myNodeNum, outcome.stored.uuid),
+                            outcome.stored.data,
+                        ),
+                    )
+
+                QueuedStatusOutcome.Stale -> OutgoingQueueStatusResult.StaleAttempt
+
+                QueuedStatusOutcome.Unresolved -> OutgoingQueueStatusResult.Unresolved
+            }
+        } ?: OutgoingQueueStatusResult.Unresolved
     }
 
     override suspend fun applyOutgoingReactionQueueStatus(
         packetId: Int,
         status: MessageStatus,
+        source: DatabaseSource,
         routingError: Int?,
-    ): PersistedReaction? = withContext(dispatchers.io + NonCancellable) {
-        dbManager
-            .withDb { it.packetDao().applyOutgoingReactionQueueStatus(packetId, status, routingError) }
-            ?.let { entity ->
-                PersistedReaction(
-                    id = PersistedReactionId(entity.myNodeNum, entity.replyId, entity.userId, entity.emoji),
-                    reaction = entity.toReaction { null },
-                )
+    ): OutgoingReactionQueueStatusResult = withContext(dispatchers.io + NonCancellable) {
+        dbManager.withDb { database ->
+            if (database.source.sameStorageKey != source.sameStorageKey) {
+                return@withDb OutgoingReactionQueueStatusResult.ForeignStorage
             }
+            database.packetDao().applyOutgoingReactionQueueStatus(packetId, status, routingError)?.let { entity ->
+                OutgoingReactionQueueStatusResult.Resolved(
+                    PersistedReaction(
+                        id = PersistedReactionId(entity.myNodeNum, entity.replyId, entity.userId, entity.emoji),
+                        reaction = entity.toReaction { null },
+                    ),
+                )
+            } ?: OutgoingReactionQueueStatusResult.Unresolved
+        } ?: OutgoingReactionQueueStatusResult.Unresolved
     }
 
     override suspend fun updateMessageId(d: DataPacket, id: Int) {
@@ -1091,9 +1141,11 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
             // database that supplied the rows can never delete another database's rows reusing the same uuid.
             dbManager.withDb { database ->
                 if (database.source == source) {
-                    database.packetDao().deleteMessagesAtomic(uuidList)
-                    val deleted = uuidList.toSet()
-                    queuedOwnership.forgetOwnedRows(database.queuedOwner) { it.uuid in deleted }
+                    queuedSettlement.withDatabaseLock(database) {
+                        database.packetDao().deleteMessagesAtomic(uuidList)
+                        val deleted = uuidList.toSet()
+                        queuedOwnership.forgetOwnedRows(database.queuedOwner) { it.uuid in deleted }
+                    }
                 }
             }
         }
@@ -1108,10 +1160,12 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
         if (contactList.isEmpty()) return
         withContext(dispatchers.io) {
             dbManager.withDb { database ->
-                val deletedRows = database.packetDao().deleteContacts(contactList)
-                if (deletedRows.isNotEmpty()) {
-                    val deletedIds = deletedRows.map { PersistedPacketId(it.myNodeNum, it.uuid) }.toSet()
-                    queuedOwnership.forgetOwnedRows(database.queuedOwner) { it in deletedIds }
+                queuedSettlement.withDatabaseLock(database) {
+                    val deletedRows = database.packetDao().deleteContacts(contactList)
+                    if (deletedRows.isNotEmpty()) {
+                        val deletedIds = deletedRows.map { PersistedPacketId(it.myNodeNum, it.uuid) }.toSet()
+                        queuedOwnership.forgetOwnedRows(database.queuedOwner) { it in deletedIds }
+                    }
                 }
             }
         }
@@ -1124,9 +1178,11 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
     suspend fun delete(packet: RoomPacket) {
         withContext(dispatchers.io) {
             dbManager.withDb { database ->
-                database.packetDao().delete(packet)
-                val id = PersistedPacketId(packet.myNodeNum, packet.uuid)
-                queuedOwnership.forgetOwnedRows(database.queuedOwner) { it == id }
+                queuedSettlement.withDatabaseLock(database) {
+                    database.packetDao().delete(packet)
+                    val id = PersistedPacketId(packet.myNodeNum, packet.uuid)
+                    queuedOwnership.forgetOwnedRows(database.queuedOwner) { it == id }
+                }
             }
         }
     }
@@ -1200,8 +1256,10 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
     override suspend fun clearPacketDB() {
         withContext(dispatchers.io) {
             dbManager.withDb { database ->
-                database.packetDao().deleteAll()
-                queuedOwnership.forgetOwnedRows(database.queuedOwner) { true }
+                queuedSettlement.withDatabaseLock(database) {
+                    database.packetDao().deleteAll()
+                    queuedOwnership.forgetOwnedRows(database.queuedOwner) { true }
+                }
             }
         }
     }
