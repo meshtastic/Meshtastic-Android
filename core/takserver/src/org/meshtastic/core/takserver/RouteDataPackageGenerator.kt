@@ -135,6 +135,7 @@ internal object RouteDataPackageGenerator {
                 .filterNot { it.isISOControl() || it.code >= NONCHARACTER_FFFE }
                 .trim()
                 .take(MAX_NAME_LENGTH)
+                .dropLastWhile { it.isHighSurrogate() }
                 .ifEmpty { DEFAULT_ROUTE_NAME }
         return if (truncated) clean + INCOMPLETE_SUFFIX else clean
     }

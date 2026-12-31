@@ -134,6 +134,14 @@ class RouteDataPackageGeneratorTest {
     }
 
     @Test
+    fun `cutting a long route name never leaves half a character`() {
+        val twoUnitCharacter = String(charArrayOf(Char(0xD83D), Char(0xDE00)))
+        val pkg = packageOf(routePacket(callsign = "x".repeat(63) + twoUnitCharacter))
+
+        assertContains(pkg.kml, "<name>${"x".repeat(63)}</name>")
+    }
+
+    @Test
     fun `a route the sender shortened says so in its name`() {
         val pkg = packageOf(routePacket(truncated = true))
 
