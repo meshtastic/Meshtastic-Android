@@ -25,6 +25,7 @@ internal actual object ZipArchiver {
         val baos = ByteArrayOutputStream()
         ZipOutputStream(baos).use { zos ->
             for ((name, data) in entries) {
+                requirePlainZipEntryName(name)
                 zos.putNextEntry(ZipEntry(name))
                 zos.write(data)
                 zos.closeEntry()

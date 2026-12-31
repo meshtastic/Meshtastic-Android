@@ -41,6 +41,7 @@ import org.meshtastic.core.takserver.TAKPacketV2Conversion.toTAKPacketV2
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum
 import org.meshtastic.proto.TAKPacket
+import org.meshtastic.tak.TakPacketV2Data
 import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
@@ -389,7 +390,8 @@ class TAKMeshIntegration(
             // shape detail elements (vertices, colors, stroke weight) that the
             // app's own CoTXmlParser would strip. Forward the SDK-generated XML
             // directly to TAK clients without re-parsing.
-            val rawXml = TakV2Compressor.decompressToXml(wirePayload)
+            val packet = TakV2Compressor.decompressToSdkData(wirePayload)
+            val rawXml = TakV2Compressor.toXml(packet)
             // Normalize for the TAK TCP stream — drop the <?xml ...?> prologue
             // and collapse inter-tag whitespace so ATAK's streaming parser sees
             // bare <event>...</event> on a single line. Centralized in the SDK.
@@ -397,23 +399,26 @@ class TAKMeshIntegration(
             // Logger.d { "RAW CoT IN (mesh): $xml" }
             // Routes: ATAK ignores b-m-r CoT events over TCP streaming.
             // Convert to a KML data package and save it to Downloads for import into ATAK.
-            if (xml.contains("""type="b-m-r"""")) {
-                try {
-                    val pkg = RouteDataPackageGenerator.generateDataPackage(xml)
-                    if (pkg != null) {
-                        val (fileName, zipBytes) = pkg
-                        AtakFileWriter.writeToImportDir(fileName, zipBytes)
-                    } else {
-                        Logger.w { "Route data package generation failed — not enough waypoints?" }
-                    }
-                } catch (e2: Exception) {
-                    Logger.w(e2) { "Route data package write failed: ${e2.message}" }
-                }
-            }
+            if (packet.payload is TakPacketV2Data.Payload.Route) saveRoutePackage(packet)
             takServerManager.broadcastRawXml(xml)
             Logger.d { "V2 → TAK clients (raw XML)" }
         } catch (e: Exception) {
             Logger.w(e) { "Failed to handle V2 packet: ${e.message}" }
+        }
+    }
+
+    private fun saveRoutePackage(packet: TakPacketV2Data) {
+        try {
+            val pkg = RouteDataPackageGenerator.generateDataPackage(packet)
+            if (pkg != null) {
+                val (fileName, zipBytes) = pkg
+                AtakFileWriter.writeToImportDir(fileName, zipBytes)
+            } else {
+                // No uid or name: both are sender text.
+                Logger.w { "Route data package refused: not a usable route" }
+            }
+        } catch (e: Exception) {
+            Logger.w { "Route data package write failed: ${e::class.simpleName}" }
         }
     }
 

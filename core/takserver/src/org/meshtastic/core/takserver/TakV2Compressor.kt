@@ -80,12 +80,15 @@ internal object TakV2Compressor {
      */
     fun decompress(wirePayload: ByteArray): TAKPacketV2 = sdkDataToWire(sdkCompressor.decompress(wirePayload))
 
+    /** Decompress a V2 wire payload to the SDK's typed packet. */
+    fun decompressToSdkData(wirePayload: ByteArray): TakPacketV2Data = sdkCompressor.decompress(wirePayload)
+
     /**
-     * Decompress a V2 wire payload and reconstruct CoT XML via the SDK's [CotXmlBuilder]. This handles ALL payload
-     * types (DrawnShape, Marker, Route, etc.) without going through the Wire proto intermediate, avoiding the gap where
-     * `toCoTMessage()` only handles PLI/GeoChat.
+     * Reconstruct CoT XML via the SDK's [CotXmlBuilder]. This handles ALL payload types (DrawnShape, Marker, Route,
+     * etc.) without going through the Wire proto intermediate, avoiding the gap where `toCoTMessage()` only handles
+     * PLI/GeoChat.
      */
-    fun decompressToXml(wirePayload: ByteArray): String = CotXmlBuilder().build(sdkCompressor.decompress(wirePayload))
+    fun toXml(packet: TakPacketV2Data): String = CotXmlBuilder().build(packet)
 
     /** Convert Wire-generated TAKPacketV2 → SDK's TakPacketV2Data. */
     private fun wireToSdkData(packet: TAKPacketV2): TakPacketV2Data {
