@@ -74,12 +74,17 @@ class InProcessMessageQueue(
     private enum class SendAttempt {
         Done,
         RefusedRestored,
+
+        /** A definite refusal whose settlement is deferred; it still consumes the refusal bound. */
+        RefusedDeferred,
         Deferred,
     }
 
-    // A definite pre-send refusal restores its claim non-cancellably and retries within a fixed bound. A deferred
-    // settlement waits for its owning storage to become current and retries the claim, never treating the wake as
-    // already handled. An ambiguous send result leaves the row ENROUTE and never resends.
+    // A definite pre-send refusal restores its claim non-cancellably and retries within a fixed bound; a refusal whose
+    // settlement is deferred still consumed that bound, so recovery cannot retry past it. A claim that only reports an
+    // existing deferred settlement waits for its owning storage to become current and retries without charging the
+    // bound, never treating the wake as already handled. An ambiguous send result leaves the row ENROUTE and never
+    // resends.
     @Suppress("ReturnCount") // Terminates on completion, cancellation, or the bounded refusal limit.
     private suspend fun send(persistedId: PersistedPacketId, ownerToken: String) {
         if (persistedId.uuid <= 0L) return
@@ -89,6 +94,12 @@ class InProcessMessageQueue(
                 SendAttempt.Done -> return
 
                 SendAttempt.Deferred -> {
+                    if (!packetRepository.awaitQueuedSendRecovery(persistedId, ownerToken)) return
+                }
+
+                SendAttempt.RefusedDeferred -> {
+                    if (attempts >= MAX_DEFINITIVE_REFUSAL_ATTEMPTS) return
+                    attempts += 1
                     if (!packetRepository.awaitQueuedSendRecovery(persistedId, ownerToken)) return
                 }
 
@@ -130,7 +141,7 @@ class InProcessMessageQueue(
             if (e.permanent) {
                 val settled = withContext(NonCancellable) { packetRepository.markQueuedPacketFailed(claim) }
                 currentCoroutineContext().ensureActive()
-                if (settled == QueuedSettlementOutcome.Deferred) SendAttempt.Deferred else SendAttempt.Done
+                if (settled == QueuedSettlementOutcome.Deferred) SendAttempt.RefusedDeferred else SendAttempt.Done
             } else {
                 Logger.w(e) { "Send refused for packet ${claim.packet.id}, re-queuing" }
                 val settled =
@@ -140,7 +151,7 @@ class InProcessMessageQueue(
                 currentCoroutineContext().ensureActive()
                 when (settled) {
                     QueuedSettlementOutcome.Applied -> SendAttempt.RefusedRestored
-                    QueuedSettlementOutcome.Deferred -> SendAttempt.Deferred
+                    QueuedSettlementOutcome.Deferred -> SendAttempt.RefusedDeferred
                     QueuedSettlementOutcome.Rejected -> SendAttempt.Done
                 }
             }

@@ -125,6 +125,45 @@ class InProcessMessageQueueTest {
     }
 
     @Test
+    fun `a refusal settled through deferred recovery still consumes the attempt bound`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val repository = FakePacketRepository()
+        val claimedSource = DatabaseSource()
+        repository.publishMessageSource(claimedSource)
+        val saved = repository.saveQueued(queuedPacket(), receivedTime = 1L)
+        val replacement = DatabaseSource()
+        val radio = connectedRadio()
+        var sends = 0
+        radio.onSendMessage = {
+            sends += 1
+            if (sends == 1) {
+                // The owning storage stops being current before its refusal settles, so the rollback defers.
+                repository.publishMessageSource(replacement)
+            }
+            throw RadioRequestRejectedException("Data packet")
+        }
+
+        queue(repository, radio, dispatcher).enqueue(saved.id, saved.ownerToken)
+        advanceUntilIdle()
+
+        // Attempt one is waiting on its deferred settlement, not on a refused-restore retry.
+        assertEquals(1, sends)
+        assertEquals(listOf(saved.id), repository.rollbackEnroutePacketCalls)
+        assertEquals(MessageStatus.ENROUTE, repository.getPacketByPersistedId(saved.id)?.status)
+
+        repository.publishMessageSource(claimedSource)
+        advanceUntilIdle()
+
+        // Every send, including the one whose refusal settled deferred, counts against the bound.
+        assertEquals(InProcessMessageQueue.MAX_DEFINITIVE_REFUSAL_ATTEMPTS, sends)
+        assertEquals(
+            InProcessMessageQueue.MAX_DEFINITIVE_REFUSAL_ATTEMPTS,
+            repository.rollbackEnroutePacketCalls.size,
+        )
+        assertEquals(MessageStatus.QUEUED, repository.getPacketByPersistedId(saved.id)?.status)
+    }
+
+    @Test
     fun `a permanent pre-submit rejection fails the row without rollback or retry`() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val repository = FakePacketRepository()
