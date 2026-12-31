@@ -70,6 +70,8 @@ data class MetricsState(
     val airQualityMetrics: List<Telemetry> = emptyList(),
     /** The PlatformIO environment reported by the device (if known). */
     val reportedTarget: String? = null,
+    /** Enabled secondary channels (index 1..7) available for channel-encrypted node requests. */
+    val secondaryChannels: List<SecondaryChannel> = emptyList(),
 ) {
     fun hasDeviceMetrics() = deviceMetrics.isNotEmpty()
 

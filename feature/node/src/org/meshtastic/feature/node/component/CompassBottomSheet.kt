@@ -17,15 +17,19 @@
 package org.meshtastic.feature.node.component
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -33,8 +37,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -46,6 +55,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -71,6 +81,7 @@ import org.meshtastic.core.resources.exchange_position
 import org.meshtastic.core.resources.formatDuration
 import org.meshtastic.core.resources.last_position_update
 import org.meshtastic.core.resources.mesh_hud_find_node
+import org.meshtastic.core.resources.request_on_channel
 import org.meshtastic.core.ui.component.ElevationInfo
 import org.meshtastic.core.ui.icon.CenterFocusStrong
 import org.meshtastic.core.ui.icon.ErrorOutline
@@ -79,6 +90,7 @@ import org.meshtastic.core.ui.icon.MyLocation
 import org.meshtastic.core.ui.theme.primaryText
 import org.meshtastic.feature.node.compass.CompassUiState
 import org.meshtastic.feature.node.compass.CompassWarning
+import org.meshtastic.feature.node.model.SecondaryChannel
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -95,6 +107,8 @@ fun CompassSheetContent(
     modifier: Modifier = Modifier,
     /** Null hides the mesh view button, for platforms with no camera. */
     onOpenMeshHud: (() -> Unit)? = null,
+    secondaryChannels: List<SecondaryChannel> = emptyList(),
+    onRequestPositionOnChannel: (Int) -> Unit = {},
 ) {
     val haptics = LocalHapticFeedback.current
 
@@ -164,11 +178,11 @@ fun CompassSheetContent(
                 style = MaterialTheme.typography.bodyMedium,
             )
             // Quick way to re-request a fresh fix without leaving the compass sheet
-            Button(onClick = onRequestPosition, modifier = Modifier.fillMaxWidth()) {
-                Icon(imageVector = MeshtasticIcons.MyLocation, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(text = stringResource(Res.string.exchange_position))
-            }
+            ExchangePositionButton(
+                onRequestPosition = onRequestPosition,
+                secondaryChannels = secondaryChannels,
+                onRequestPositionOnChannel = onRequestPositionOnChannel,
+            )
         }
 
         onOpenMeshHud?.let { onClick ->
@@ -186,6 +200,58 @@ fun CompassSheetContent(
                 onOpenLocationSettings = onOpenLocationSettings,
             )
         }
+    }
+}
+
+@Composable
+private fun ExchangePositionButton(
+    onRequestPosition: () -> Unit,
+    secondaryChannels: List<SecondaryChannel>,
+    onRequestPositionOnChannel: (Int) -> Unit,
+) {
+    if (secondaryChannels.isEmpty()) {
+        Button(onClick = onRequestPosition, modifier = Modifier.fillMaxWidth()) {
+            Icon(imageVector = MeshtasticIcons.MyLocation, contentDescription = null)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(text = stringResource(Res.string.exchange_position))
+        }
+        return
+    }
+    var expanded by remember { mutableStateOf(false) }
+    val longClickLabel = stringResource(Res.string.request_on_channel)
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Surface(
+            shape = ButtonDefaults.shape,
+            color = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            modifier =
+            Modifier.fillMaxWidth()
+                .defaultMinSize(minHeight = 48.dp)
+                .clip(ButtonDefaults.shape)
+                .combinedClickable(
+                    role = Role.Button,
+                    onClick = onRequestPosition,
+                    onLongClick = { expanded = true },
+                    onLongClickLabel = longClickLabel,
+                )
+                .onSecondaryClick(enabled = true) { expanded = true },
+        ) {
+            Row(
+                modifier = Modifier.padding(ButtonDefaults.ContentPadding),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(imageVector = MeshtasticIcons.MyLocation, contentDescription = null)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(text = stringResource(Res.string.exchange_position), style = MaterialTheme.typography.labelLarge)
+            }
+        }
+        RequestChannelDropdownMenu(
+            expanded = expanded,
+            secondaryChannels = secondaryChannels,
+            onSelectChannel = onRequestPositionOnChannel,
+            onDismiss = { expanded = false },
+        )
     }
 }
 

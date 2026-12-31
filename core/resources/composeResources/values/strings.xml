@@ -2196,6 +2196,8 @@
     <!-- REQUEST -->
     <string name="request">Request</string>
     <string name="request_air_quality_metrics">Air-Quality Metrics</string>
+    <string name="request_channel_option">%1$d: %2$s</string>
+    <string name="request_channel_tooltip_hint">%1$s (hold or right-click for channel)</string>
     <string name="request_device_metrics">Device Metrics</string>
     <string name="request_environment_metrics">Environment Metrics</string>
     <string name="request_failed_from">%1$s from %2$s failed: %3$s</string>
@@ -2203,6 +2205,7 @@
     <string name="request_local_stats">Local Stats</string>
     <string name="request_metadata">Metadata</string>
     <string name="request_neighbor_info">Request Neighbor Info</string>
+    <string name="request_on_channel">Request on channel</string>
     <string name="request_pax_metrics">Pax Metrics</string>
     <string name="request_position">Request Position</string>
     <string name="request_power_metrics">Power Metrics</string>
@@ -2210,6 +2213,7 @@
     <string name="request_traceroute">Request Traceroute</string>
     <string name="request_user_info">Request User Info</string>
     <string name="requesting_from">Requesting %1$s from %2$s</string>
+    <string name="requesting_from_on_channel">Requesting %1$s from %2$s on channel %3$d</string>
     <string name="requesting_neighbor_info_from">Requesting neighbor info from %1$s. It only answers if its Neighbor Info module is enabled.</string>
     <string name="resend">Resend</string>
     <string name="reset">Reset</string>

@@ -62,6 +62,7 @@ import org.meshtastic.core.ui.icon.VolumeOff
 import org.meshtastic.core.ui.icon.VolumeUp
 import org.meshtastic.feature.node.model.LogsType
 import org.meshtastic.feature.node.model.NodeDetailAction
+import org.meshtastic.feature.node.model.SecondaryChannel
 import org.meshtastic.proto.Telemetry
 
 @Composable
@@ -80,6 +81,7 @@ fun DeviceActions(
     airQualityHistory: List<Telemetry> = emptyList(),
     trackedInLiveUpdate: Boolean? = null,
     canRequestNeighborInfo: Boolean = false,
+    secondaryChannels: List<SecondaryChannel> = emptyList(),
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         SectionCard(title = Res.string.actions) {
@@ -114,6 +116,7 @@ fun DeviceActions(
             isLocal = isLocal,
             airQualityHistory = airQualityHistory,
             canRequestNeighborInfo = canRequestNeighborInfo,
+            secondaryChannels = secondaryChannels,
         )
     }
 }

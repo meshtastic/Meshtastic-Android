@@ -448,6 +448,39 @@ class QueryControllerImplTest {
         fixture.client.disconnect()
     }
 
+    @Test
+    fun `a position request with explicit secondary channel sends on that channel`() = runTest {
+        val fixture = fixture()
+
+        fixture.controller.requestPosition(PEER, Position(0.0, 0.0, 0), channelIndex = 2)
+        runCurrent()
+
+        assertEquals(2, fixture.sent(PortNum.POSITION_APP).channel)
+        fixture.client.disconnect()
+    }
+
+    @Test
+    fun `a user-info request with explicit secondary channel sends on that channel`() = runTest {
+        val fixture = fixture()
+
+        fixture.controller.requestUserInfo(PEER, channelIndex = 3)
+        runCurrent()
+
+        assertEquals(3, fixture.sent(PortNum.NODEINFO_APP).channel)
+        fixture.client.disconnect()
+    }
+
+    @Test
+    fun `a traceroute with explicit secondary channel sends on that channel`() = runTest {
+        val fixture = fixture()
+
+        fixture.controller.requestTraceroute(PEER, channelIndex = 1)
+        runCurrent()
+
+        assertEquals(1, fixture.sent(PortNum.TRACEROUTE_APP).channel)
+        fixture.client.disconnect()
+    }
+
     private companion object {
         /** Past both the SDK's default RPC timeout and `REMOTE_READ_TIMEOUT`. */
         const val RPC_DEADLINE_MS = 151_000L

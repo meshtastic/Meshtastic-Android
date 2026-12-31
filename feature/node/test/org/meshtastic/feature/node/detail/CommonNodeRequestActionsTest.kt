@@ -31,6 +31,8 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.request_failed_from
 import org.meshtastic.core.resources.request_metadata
+import org.meshtastic.core.resources.requesting_from
+import org.meshtastic.core.resources.requesting_from_on_channel
 import org.meshtastic.core.resources.user_info
 import org.meshtastic.core.testing.platform.FakePlatformAnalytics
 import org.meshtastic.core.testing.radio.FakeRadioController
@@ -224,5 +226,46 @@ class CommonNodeRequestActionsTest {
 
         assertNotNull(sending.lastTracerouteTime.value)
         assertEquals(2, radioController.tracerouteRequestCount())
+    }
+
+    @Test
+    fun `explicit secondary channel is forwarded and uses channel feedback`() = runTest {
+        radioController.onNodeRequest = { answered() }
+        val resolved = mutableListOf<UiText>()
+        val actions = actions {
+            resolved += it
+            ""
+        }
+
+        actions.requestUserInfo(destNum = 1234, longName = "Alice", channelIndex = 2)
+        actions.requestPosition(destNum = 1234, longName = "Alice", channelIndex = 3)
+        actions.requestTraceroute(destNum = 1234, longName = "Alice", channelIndex = 1)
+
+        assertEquals(2, radioController.nodeRequests[0].channelIndex)
+        assertEquals(3, radioController.nodeRequests[1].channelIndex)
+        assertEquals(1, radioController.nodeRequests[2].channelIndex)
+        val feedback =
+            resolved.filterIsInstance<UiText.Resource>().filter { it.res == Res.string.requesting_from_on_channel }
+        assertEquals(3, feedback.size)
+        assertEquals(2, feedback[0].args[2])
+        assertEquals(3, feedback[1].args[2])
+        assertEquals(1, feedback[2].args[2])
+    }
+
+    @Test
+    fun `default null channel keeps standard feedback`() = runTest {
+        radioController.onNodeRequest = { answered() }
+        val resolved = mutableListOf<UiText>()
+        val actions = actions {
+            resolved += it
+            ""
+        }
+
+        actions.requestUserInfo(destNum = 1234, longName = "Alice")
+        actions.requestPosition(destNum = 1234, longName = "Alice")
+        actions.requestTraceroute(destNum = 1234, longName = "Alice")
+
+        assertTrue(radioController.nodeRequests.all { it.channelIndex == null })
+        assertEquals(3, resolved.filterIsInstance<UiText.Resource>().count { it.res == Res.string.requesting_from })
     }
 }

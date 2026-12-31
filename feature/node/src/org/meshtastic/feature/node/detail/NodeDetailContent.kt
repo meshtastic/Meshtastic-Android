@@ -143,6 +143,7 @@ fun NodeDetailList(
                 hasConversation = uiState.hasConversation,
                 airQualityHistory = uiState.metricsState.airQualityMetrics,
                 trackedInLiveUpdate = trackedInLiveUpdate,
+                secondaryChannels = uiState.secondaryChannels,
             )
         }
         item { DisplayNameSection(node = node, onSaveDisplayName = onSaveDisplayName) }

@@ -60,6 +60,8 @@ import org.meshtastic.feature.node.metrics.observedTracerouteResponses
 import org.meshtastic.feature.node.metrics.tracedByTracerouteRequests
 import org.meshtastic.feature.node.model.LogsType
 import org.meshtastic.feature.node.model.MetricsState
+import org.meshtastic.feature.node.model.enabledSecondaryChannels
+import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.DeviceProfile
 import org.meshtastic.proto.FirmwareEdition
 import org.meshtastic.proto.MeshPacket
@@ -135,8 +137,9 @@ class CommonGetNodeDetailsUseCase(
                 nodeRepository.ourNodeInfo,
                 nodeRepository.myNodeInfo,
                 radioConfigRepository.deviceProfileFlow.onStart { emit(DeviceProfile.Builder().build()) },
-            ) { ourNode, myInfo, profile ->
-                IdentityGroup(ourNode, myInfo, profile)
+                radioConfigRepository.channelSetFlow.onStart { emit(ChannelSet.Builder().build()) },
+            ) { ourNode, myInfo, profile, channelSet ->
+                IdentityGroup(ourNode, myInfo, profile, channelSet)
             }
 
         // 3. Device Hardware (+ msh.to links, 3D model) — non-blocking Flow derived from stable (hwModel, pioEnv) key.
@@ -240,6 +243,7 @@ class CommonGetNodeDetailsUseCase(
             @Suppress("UNCHECKED_CAST")
             val localeUnits = args[LOCALE_UNITS_INDEX] as Pair<MeasurementSystem, TemperatureUnit>
             val (displayUnits, temperatureUnit) = localeUnits
+            val secondaryChannels = identity.channelSet.enabledSecondaryChannels()
 
             val metricsState =
                 MetricsState(
@@ -249,6 +253,7 @@ class CommonGetNodeDetailsUseCase(
                     deviceLinks = deviceLinks,
                     hasDeviceModel = hasDeviceModel,
                     reportedTarget = pioEnv,
+                    secondaryChannels = secondaryChannels,
                     isManaged = identity.profile.config?.security?.is_managed ?: false,
                     canRequestNeighborInfo = identity.profile.module_config?.neighbor_info?.enabled == true,
                     isFahrenheit = temperatureUnit == TemperatureUnit.FAHRENHEIT,
@@ -307,6 +312,7 @@ class CommonGetNodeDetailsUseCase(
                 availableLogs = availableLogs,
                 lastTracerouteTime = metadata.trTime,
                 lastRequestNeighborsTime = metadata.niTime,
+                secondaryChannels = secondaryChannels,
             )
         }
     }
@@ -325,7 +331,12 @@ class CommonGetNodeDetailsUseCase(
         val trInbound: List<MeshLog>,
     )
 
-    private data class IdentityGroup(val ourNode: Node?, val myInfo: MyNodeInfo?, val profile: DeviceProfile)
+    private data class IdentityGroup(
+        val ourNode: Node?,
+        val myInfo: MyNodeInfo?,
+        val profile: DeviceProfile,
+        val channelSet: ChannelSet,
+    )
 
     private data class EditionGroup(val edition: FirmwareEdition, val displayName: String)
 

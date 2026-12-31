@@ -192,7 +192,12 @@ class FakeRadioController :
     var sendSharedContactFailure: Exception? = null
 
     /** One node-addressed request as it reached the controller; [detail] carries the position or telemetry type. */
-    data class NodeRequestCall(val kind: String, val destNum: Int, val detail: Any? = null)
+    data class NodeRequestCall(
+        val kind: String,
+        val destNum: Int,
+        val detail: Any? = null,
+        val channelIndex: Int? = null,
+    )
 
     /** Every node-addressed request: metadata, position, user info, traceroute, telemetry, neighbor info. */
     val nodeRequests = mutableListOf<NodeRequestCall>()
@@ -453,11 +458,19 @@ class FakeRadioController :
 
     override suspend fun refreshMetadata(destNum: Int): NodeRequest = nodeRequest("refreshMetadata", destNum)
 
-    private fun recordNodeRequest(kind: String, destNum: Int, detail: Any? = null): NodeRequestCall =
-        NodeRequestCall(kind, destNum, detail).also { nodeRequests += it }
+    private fun recordNodeRequest(
+        kind: String,
+        destNum: Int,
+        detail: Any? = null,
+        channelIndex: Int? = null,
+    ): NodeRequestCall = NodeRequestCall(kind, destNum, detail, channelIndex).also { nodeRequests += it }
 
-    private suspend fun nodeRequest(kind: String, destNum: Int, detail: Any? = null): NodeRequest =
-        onNodeRequest(recordNodeRequest(kind, destNum, detail))
+    private suspend fun nodeRequest(
+        kind: String,
+        destNum: Int,
+        detail: Any? = null,
+        channelIndex: Int? = null,
+    ): NodeRequest = onNodeRequest(recordNodeRequest(kind, destNum, detail, channelIndex))
 
     override fun newRemoteShellSessionId(): Int? = null
 
@@ -727,12 +740,14 @@ class FakeRadioController :
         removeByNodenumFailure?.let { throw it }
     }
 
-    override suspend fun requestPosition(destNum: Int, currentPosition: Position): NodeRequest =
-        nodeRequest("requestPosition", destNum, currentPosition)
+    override suspend fun requestPosition(destNum: Int, currentPosition: Position, channelIndex: Int?): NodeRequest =
+        nodeRequest("requestPosition", destNum, currentPosition, channelIndex)
 
-    override suspend fun requestUserInfo(destNum: Int): NodeRequest = nodeRequest("requestUserInfo", destNum)
+    override suspend fun requestUserInfo(destNum: Int, channelIndex: Int?): NodeRequest =
+        nodeRequest("requestUserInfo", destNum, channelIndex = channelIndex)
 
-    override suspend fun requestTraceroute(destNum: Int): NodeRequest = nodeRequest("requestTraceroute", destNum)
+    override suspend fun requestTraceroute(destNum: Int, channelIndex: Int?): NodeRequest =
+        nodeRequest("requestTraceroute", destNum, channelIndex = channelIndex)
 
     override suspend fun requestTelemetry(destNum: Int, type: TelemetryType): NodeRequest =
         nodeRequest("requestTelemetry", destNum, type)
