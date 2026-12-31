@@ -240,23 +240,37 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
         }
     }
 
-    // A null from withDb means no database was available, so nothing was timed out.
+    // A null from withDb means no database was available, so nothing was timed out. Each timeout checks the admitted
+    // database's own source, so a switch after the caller's checks cannot redirect the write to a replacement storage;
+    // sameStorageKey admits a reopened pool over the same backing storage incarnation.
     override suspend fun timeOutEnroutePacket(
         id: PersistedPacketId,
         packetId: Int,
         routingError: Int,
+        armedSource: DatabaseSource,
         expectedAttemptToken: Long?,
     ): Boolean = withContext(dispatchers.io + NonCancellable) {
-        dbManager.withDb {
-            queuedSettlement.timeOutEnroutePacket(it, id, packetId, routingError, expectedAttemptToken)
+        dbManager.withDb { database ->
+            if (database.source.sameStorageKey != armedSource.sameStorageKey) {
+                false
+            } else {
+                queuedSettlement.timeOutEnroutePacket(database, id, packetId, routingError, expectedAttemptToken)
+            }
         } ?: false
     }
 
-    // A null from withDb means no database was available, so nothing was timed out.
-    override suspend fun timeOutEnrouteReaction(id: PersistedReactionId, packetId: Int, routingError: Int): Boolean =
-        withContext(dispatchers.io + NonCancellable) {
-            dbManager.withDb {
-                it.packetDao()
+    override suspend fun timeOutEnrouteReaction(
+        id: PersistedReactionId,
+        packetId: Int,
+        routingError: Int,
+        armedSource: DatabaseSource,
+    ): Boolean = withContext(dispatchers.io + NonCancellable) {
+        dbManager.withDb { database ->
+            if (database.source.sameStorageKey != armedSource.sameStorageKey) {
+                false
+            } else {
+                database
+                    .packetDao()
                     .timeOutEnrouteReaction(
                         myNodeNum = id.myNodeNum,
                         replyId = id.replyId,
@@ -265,8 +279,9 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
                         packetId = packetId,
                         routingError = routingError,
                     )
-            } ?: false
-        }
+            }
+        } ?: false
+    }
 
     private suspend fun insertRoomPacketWithDatabase(packet: RoomPacket): Pair<Long, MeshtasticDatabase> =
         withContext(dispatchers.io + NonCancellable) {

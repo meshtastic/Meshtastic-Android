@@ -27,11 +27,12 @@ import kotlin.uuid.Uuid
  * and delete actions are admitted only against that token. The token is deliberately not persistable or saveable,
  * carries no reference to the database it stands for, and is never a value to display or store.
  *
- * [sameStorageKey] is a separate opaque grouping key used only for pending composer state that may follow a legitimate
- * pool reopen of the same backing storage incarnation. Reopened pools mint a fresh [DatabaseSource] so row and
- * row-target admission stays reference-bound to the current handle, while deriving the same [sameStorageKey] from the
- * storage identity. Standalone sources (the zero-argument constructor) get a fresh key unrelated to every other
- * standalone source. The key is not a row identity and is never persisted, displayed, or logged.
+ * [sameStorageKey] is a separate opaque grouping key that may follow a legitimate pool reopen of the same backing
+ * storage incarnation: pending composer state and timeout writes armed on one pool stay bound to that storage. Reopened
+ * pools mint a fresh [DatabaseSource] so row and row-target admission stays reference-bound to the current handle,
+ * while deriving the same [sameStorageKey] from the storage identity. Standalone sources (the zero-argument
+ * constructor) get a fresh key unrelated to every other standalone source. The key is not a row identity and is never
+ * persisted, displayed, or logged.
  */
 class DatabaseSource(
     /** Opaque key shared only by loaded instances over the same backing storage incarnation; never a file name. */

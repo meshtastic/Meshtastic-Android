@@ -916,13 +916,15 @@ class FakePacketRepository :
         .filter { it.reaction.status == MessageStatus.ENROUTE }
         .map { PersistedReaction(it.id, it.reaction) }
 
-    @Suppress("ReturnCount") // Guard rejects pending or stale attempts before the timeout write.
+    @Suppress("ReturnCount") // Guard rejects foreign storage, pending recovery, or stale attempts before the write.
     override suspend fun timeOutEnroutePacket(
         id: PersistedPacketId,
         packetId: Int,
         routingError: Int,
+        armedSource: DatabaseSource,
         expectedAttemptToken: Long?,
     ): Boolean {
+        if (armedSource.sameStorageKey != messageSourceState.value.sameStorageKey) return false
         val owner = currentQueuedOwner()
         if (pendingRecoveryFor(id, owner) != null) return false
         val expectedToken = expectedAttemptToken?.takeIf { it != 0L }
@@ -939,9 +941,20 @@ class FakePacketRepository :
         return true
     }
 
-    override suspend fun timeOutEnrouteReaction(id: PersistedReactionId, packetId: Int, routingError: Int): Boolean {
+    override suspend fun timeOutEnrouteReaction(
+        id: PersistedReactionId,
+        packetId: Int,
+        routingError: Int,
+        armedSource: DatabaseSource,
+    ): Boolean {
         val row = reactions.value.firstOrNull { it.id == id }
-        if (row?.reaction?.status != MessageStatus.ENROUTE || row.reaction.packetId != packetId) return false
+        if (
+            armedSource.sameStorageKey != messageSourceState.value.sameStorageKey ||
+            row?.reaction?.status != MessageStatus.ENROUTE ||
+            row.reaction.packetId != packetId
+        ) {
+            return false
+        }
         reactions.update { list ->
             list.map {
                 if (it.id == id) {

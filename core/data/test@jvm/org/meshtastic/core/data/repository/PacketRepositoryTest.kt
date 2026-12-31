@@ -51,6 +51,7 @@ import org.meshtastic.core.database.MeshtasticDatabase.Companion.configureCommon
 import org.meshtastic.core.database.MeshtasticDatabaseConstructor
 import org.meshtastic.core.database.entity.MyNodeEntity
 import org.meshtastic.core.database.entity.Packet
+import org.meshtastic.core.database.entity.ReactionEntity
 import org.meshtastic.core.database.getInMemoryDatabaseBuilder
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.DataPacket
@@ -66,6 +67,7 @@ import org.meshtastic.core.repository.OutgoingReactionQueueStatusResult
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.PersistedQueuedPacket
+import org.meshtastic.core.repository.PersistedReactionId
 import org.meshtastic.core.repository.QueuedClaim
 import org.meshtastic.core.repository.QueuedSendAttempt
 import org.meshtastic.core.repository.QueuedSettlementOutcome
@@ -1797,7 +1799,9 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
             )
 
             dbProvider.switchTo(dbA)
-            assertFalse(repository.timeOutEnroutePacket(row, packetId = 1, routingError = 7))
+            assertFalse(
+                repository.timeOutEnroutePacket(row, packetId = 1, routingError = 7, armedSource = dbA.source),
+            )
             assertEquals(
                 MessageStatus.ENROUTE,
                 dbA.packetDao().getPacketByPersistedId(0, row.uuid)?.data?.status,
@@ -3448,6 +3452,7 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
                         saved.id,
                         packetId = 1,
                         routingError = 7,
+                        armedSource = dbA.source,
                         expectedAttemptToken = first.attemptToken,
                     ),
                 )
@@ -3524,10 +3529,18 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
                     savedA.id,
                     packetId = 1,
                     routingError = 7,
+                    armedSource = dbA.source,
                     expectedAttemptToken = claimA.attemptToken,
                 ),
             )
-            assertFalse(repository.timeOutEnroutePacket(savedA.id, packetId = 1, routingError = 7))
+            assertFalse(
+                repository.timeOutEnroutePacket(
+                    savedA.id,
+                    packetId = 1,
+                    routingError = 7,
+                    armedSource = dbA.source,
+                ),
+            )
             assertEquals(
                 MessageStatus.ENROUTE,
                 dbB.packetDao().getPacketByPersistedId(0, savedA.id.uuid)?.data?.status,
@@ -3607,10 +3620,18 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
                     savedA.id,
                     packetId = 1,
                     routingError = 7,
+                    armedSource = dbB.source,
                     expectedAttemptToken = claimA.attemptToken,
                 ),
             )
-            assertFalse(repository.timeOutEnroutePacket(savedA.id, packetId = 1, routingError = 7))
+            assertFalse(
+                repository.timeOutEnroutePacket(
+                    savedA.id,
+                    packetId = 1,
+                    routingError = 7,
+                    armedSource = dbB.source,
+                ),
+            )
             assertEquals(
                 MessageStatus.ENROUTE,
                 dbB.packetDao().getPacketByPersistedId(0, savedA.id.uuid)?.data?.status,
@@ -3672,7 +3693,13 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
                 assertEquals(0L, repository.getEnroutePackets().single().attemptToken)
 
                 assertTrue(
-                    repository.timeOutEnroutePacket(rowB, packetId = 1, routingError = 7, expectedAttemptToken = 0L),
+                    repository.timeOutEnroutePacket(
+                        rowB,
+                        packetId = 1,
+                        routingError = 7,
+                        armedSource = dbB.source,
+                        expectedAttemptToken = 0L,
+                    ),
                     "A's live claim must not suppress B's tokenless timeout",
                 )
                 assertEquals(
@@ -3712,12 +3739,20 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
                     assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(queuedB.id, queuedB.ownerToken))
                 assertNotEquals(firstB.attemptToken, secondB.attemptToken)
 
-                assertFalse(repository.timeOutEnroutePacket(savedB.id, packetId = 1, routingError = 7))
                 assertFalse(
                     repository.timeOutEnroutePacket(
                         savedB.id,
                         packetId = 1,
                         routingError = 7,
+                        armedSource = dbB.source,
+                    ),
+                )
+                assertFalse(
+                    repository.timeOutEnroutePacket(
+                        savedB.id,
+                        packetId = 1,
+                        routingError = 7,
+                        armedSource = dbB.source,
                         expectedAttemptToken = firstB.attemptToken,
                     ),
                 )
@@ -3726,6 +3761,7 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
                         savedB.id,
                         packetId = 1,
                         routingError = 7,
+                        armedSource = dbB.source,
                         expectedAttemptToken = claimA.attemptToken,
                     ),
                 )
@@ -3738,6 +3774,7 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
                         savedB.id,
                         packetId = 1,
                         routingError = 9,
+                        armedSource = dbB.source,
                         expectedAttemptToken = secondB.attemptToken,
                     ),
                 )
@@ -3763,7 +3800,9 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
             val saved = repository.saveQueuedPacket(0, contact, queuedPacket(1, "claimed"), 1L)
             val claim = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(saved.id, saved.ownerToken))
 
-            assertFalse(repository.timeOutEnroutePacket(saved.id, packetId = 1, routingError = 7))
+            assertFalse(
+                repository.timeOutEnroutePacket(saved.id, packetId = 1, routingError = 7, armedSource = dbA.source),
+            )
             assertEquals(
                 MessageStatus.ENROUTE,
                 dbA.packetDao().getPacketByPersistedId(0, saved.id.uuid)?.data?.status,
@@ -3773,6 +3812,213 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
                 QueuedSettlementOutcome.Applied,
                 repository.rollbackEnroutePacket(claim, refusedBeforeSend = true),
             )
+        }
+
+    @Test
+    fun `a timeout armed on one storage cannot settle another storage's colliding enroute row`() =
+        runTest(testDispatcher) {
+            val contact = "0^all"
+            val dbA = dbProvider.currentDb.value
+            val dbB = getInMemoryDatabaseBuilder().build()
+            val admitted = mutableListOf<MeshtasticDatabase>()
+            val switchingRepository = switchingAdmissionRepository(dbB, admitted)
+            try {
+                val row =
+                    seedRow(
+                        dbA,
+                        contact,
+                        uuid = 1L,
+                        text = "enroute in A",
+                        status = MessageStatus.ENROUTE,
+                        packetId = 1,
+                    )
+                assertEquals(
+                    row,
+                    seedRow(
+                        dbB,
+                        contact,
+                        uuid = row.uuid,
+                        text = "enroute in B",
+                        status = MessageStatus.ENROUTE,
+                        packetId = 1,
+                    ),
+                    "both storages hold the same colliding row identity",
+                )
+                assertNotEquals(
+                    dbA.source.sameStorageKey,
+                    dbB.source.sameStorageKey,
+                    "B is a fresh storage incarnation",
+                )
+
+                assertFalse(
+                    switchingRepository.timeOutEnroutePacket(
+                        row,
+                        packetId = 1,
+                        routingError = 7,
+                        armedSource = dbA.source,
+                    ),
+                    "a timeout armed on A's storage must not settle through B's admission",
+                )
+                assertEquals(listOf(dbB), admitted, "the refused timeout was admitted on B, where the guard fired")
+                assertEquals(
+                    MessageStatus.ENROUTE,
+                    dbB.packetDao().getPacketByPersistedId(0, row.uuid)?.data?.status,
+                    "B's colliding row keeps its routing status",
+                )
+                assertEquals(
+                    -1,
+                    dbB.packetDao().getPacketByPersistedId(0, row.uuid)?.routingError,
+                    "B's colliding row keeps its routing error",
+                )
+                assertEquals(
+                    MessageStatus.ENROUTE,
+                    dbA.packetDao().getPacketByPersistedId(0, row.uuid)?.data?.status,
+                    "the armed row itself stays enroute",
+                )
+            } finally {
+                dbProvider.switchTo(dbA)
+                dbB.close()
+            }
+        }
+
+    @Test
+    fun `a timeout armed on one storage still settles a same-storage reopen's colliding row`() =
+        runTest(testDispatcher) {
+            val contact = "0^all"
+            val dbA = dbProvider.currentDb.value
+            val reopened = getInMemoryDatabaseBuilder().build()
+            try {
+                // A legitimate reopen of the same backing storage mints a fresh token but keeps the storage key.
+                reopened.storageIdentity = dbA.storageIdentity
+                val armedSource = dbA.source
+                assertNotEquals(armedSource, reopened.source, "a reopen mints its own token")
+                assertEquals(armedSource.sameStorageKey, reopened.source.sameStorageKey, "the reopen keeps the key")
+
+                val row =
+                    seedRow(
+                        dbA,
+                        contact,
+                        uuid = 1L,
+                        text = "enroute in A",
+                        status = MessageStatus.ENROUTE,
+                        packetId = 1,
+                    )
+                assertEquals(
+                    row,
+                    seedRow(
+                        reopened,
+                        contact,
+                        uuid = row.uuid,
+                        text = "enroute on reopen",
+                        status = MessageStatus.ENROUTE,
+                        packetId = 1,
+                    ),
+                )
+
+                dbProvider.switchTo(reopened)
+                assertTrue(
+                    repository.timeOutEnroutePacket(row, packetId = 1, routingError = 9, armedSource = armedSource),
+                    "the same-storage reopen admits the armed timeout",
+                )
+                val settled = reopened.packetDao().getPacketByPersistedId(0, row.uuid)
+                assertEquals(
+                    MessageStatus.ERROR,
+                    settled?.data?.status,
+                    "the write lands on the admitted reopen's colliding row",
+                )
+                assertEquals(9, settled?.routingError)
+                assertEquals(
+                    MessageStatus.ENROUTE,
+                    dbA.packetDao().getPacketByPersistedId(0, row.uuid)?.data?.status,
+                    "the armed storage's own row is untouched",
+                )
+            } finally {
+                dbProvider.switchTo(dbA)
+                reopened.close()
+            }
+        }
+
+    @Test
+    fun `a reaction timeout armed on one storage cannot settle another storage's colliding enroute row`() =
+        runTest(testDispatcher) {
+            val dbA = dbProvider.currentDb.value
+            val dbB = getInMemoryDatabaseBuilder().build()
+            val admitted = mutableListOf<MeshtasticDatabase>()
+            val switchingRepository = switchingAdmissionRepository(dbB, admitted)
+            try {
+                val id = seedEnrouteReaction(dbA)
+                assertEquals(
+                    id,
+                    seedEnrouteReaction(dbB),
+                    "both storages hold the same colliding reaction row",
+                )
+                assertNotEquals(
+                    dbA.source.sameStorageKey,
+                    dbB.source.sameStorageKey,
+                    "B is a fresh storage incarnation",
+                )
+
+                assertFalse(
+                    switchingRepository.timeOutEnrouteReaction(
+                        id,
+                        packetId = LOCAL_REACTION_PACKET_ID,
+                        routingError = 7,
+                        armedSource = dbA.source,
+                    ),
+                    "a timeout armed on A's storage must not settle through B's admission",
+                )
+                assertEquals(listOf(dbB), admitted, "the refused timeout was admitted on B, where the guard fired")
+                val rowB = dbB.packetDao().findReactionsWithId(LOCAL_REACTION_PACKET_ID).single()
+                assertEquals(MessageStatus.ENROUTE, rowB.status, "B's colliding reaction keeps its routing status")
+                assertEquals(0, rowB.routingError, "B's colliding reaction keeps its routing error")
+                val rowA = dbA.packetDao().findReactionsWithId(LOCAL_REACTION_PACKET_ID).single()
+                assertEquals(MessageStatus.ENROUTE, rowA.status, "the armed reaction itself stays enroute")
+            } finally {
+                dbProvider.switchTo(dbA)
+                dbB.close()
+            }
+        }
+
+    @Test
+    fun `a reaction timeout armed on one storage still settles a same-storage reopen's colliding row`() =
+        runTest(testDispatcher) {
+            val dbA = dbProvider.currentDb.value
+            val reopened = getInMemoryDatabaseBuilder().build()
+            try {
+                reopened.storageIdentity = dbA.storageIdentity
+                val armedSource = dbA.source
+                assertNotEquals(armedSource, reopened.source, "a reopen mints its own token")
+                assertEquals(armedSource.sameStorageKey, reopened.source.sameStorageKey, "the reopen keeps the key")
+
+                val id = seedEnrouteReaction(dbA)
+                assertEquals(id, seedEnrouteReaction(reopened))
+
+                dbProvider.switchTo(reopened)
+                assertTrue(
+                    repository.timeOutEnrouteReaction(
+                        id,
+                        packetId = LOCAL_REACTION_PACKET_ID,
+                        routingError = 9,
+                        armedSource = armedSource,
+                    ),
+                    "the same-storage reopen admits the armed reaction timeout",
+                )
+                val settled = reopened.packetDao().findReactionsWithId(LOCAL_REACTION_PACKET_ID).single()
+                assertEquals(
+                    MessageStatus.ERROR,
+                    settled.status,
+                    "the write lands on the admitted reopen's colliding row",
+                )
+                assertEquals(9, settled.routingError)
+                assertEquals(
+                    MessageStatus.ENROUTE,
+                    dbA.packetDao().findReactionsWithId(LOCAL_REACTION_PACKET_ID).single().status,
+                    "the armed storage's own reaction row is untouched",
+                )
+            } finally {
+                dbProvider.switchTo(dbA)
+                reopened.close()
+            }
         }
 
     @Test
@@ -3998,10 +4244,18 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
                         savedA.id,
                         packetId = 1,
                         routingError = 7,
+                        armedSource = recreated.source,
                         expectedAttemptToken = claimA.attemptToken,
                     ),
                 )
-                assertFalse(repository.timeOutEnroutePacket(savedA.id, packetId = 1, routingError = 7))
+                assertFalse(
+                    repository.timeOutEnroutePacket(
+                        savedA.id,
+                        packetId = 1,
+                        routingError = 7,
+                        armedSource = recreated.source,
+                    ),
+                )
                 assertEquals(replacement.attemptToken, repository.getActiveAttemptToken(savedA.id))
                 assertEquals(
                     MessageStatus.ENROUTE,
@@ -4013,6 +4267,7 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
                         savedA.id,
                         packetId = 1,
                         routingError = 9,
+                        armedSource = recreated.source,
                         expectedAttemptToken = replacement.attemptToken,
                     ),
                 )
@@ -4121,7 +4376,9 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
                 status = MessageStatus.ENROUTE,
                 packetId = 2,
             )
-        assertFalse(repository.timeOutEnroutePacket(enroute, packetId = 2, routingError = 7))
+        assertFalse(
+            repository.timeOutEnroutePacket(enroute, packetId = 2, routingError = 7, armedSource = db.source),
+        )
         assertEquals(
             MessageStatus.ENROUTE,
             db.packetDao().getPacketByPersistedId(0, enroute.uuid)?.data?.status,
@@ -4170,6 +4427,55 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
                 ),
             )
         return PersistedPacketId(myNodeNum = 0, uuid = uuid)
+    }
+
+    /**
+     * Overrides write admission to publish [target] just before the provider admits the callback, so a timeout armed on
+     * another storage is admitted on [target]'s own colliding row, as after a device switch the timer never saw.
+     */
+    private fun switchingAdmissionRepository(
+        target: MeshtasticDatabase,
+        admitted: MutableList<MeshtasticDatabase>,
+    ): PacketRepositoryImpl = PacketRepositoryImpl(
+        object : DatabaseProvider by dbProvider {
+            override suspend fun <T> withDb(block: suspend (MeshtasticDatabase) -> T): T? {
+                dbProvider.switchTo(target)
+                return dbProvider.withDb { database ->
+                    admitted += database
+                    block(database)
+                }
+            }
+        },
+        CoroutineDispatchers(io = testDispatcher, main = testDispatcher, default = testDispatcher),
+    )
+
+    /** Inserts a still-enroute reaction row directly, without a claim, and returns its stable persisted identity. */
+    private suspend fun seedEnrouteReaction(
+        db: MeshtasticDatabase,
+        packetId: Int = LOCAL_REACTION_PACKET_ID,
+    ): PersistedReactionId {
+        val reaction = ourReaction().copy(packetId = packetId, status = MessageStatus.ENROUTE)
+        db.packetDao()
+            .insert(
+                ReactionEntity(
+                    myNodeNum = 0,
+                    replyId = reaction.replyId,
+                    userId = reaction.user.id,
+                    emoji = reaction.emoji,
+                    timestamp = reaction.timestamp,
+                    snr = reaction.snr,
+                    rssi = reaction.rssi,
+                    hopsAway = reaction.hopsAway,
+                    packetId = reaction.packetId,
+                    status = reaction.status,
+                ),
+            )
+        return PersistedReactionId(
+            myNodeNum = 0,
+            replyId = reaction.replyId,
+            userId = reaction.user.id,
+            emoji = reaction.emoji,
+        )
     }
 
     /** Opens a real file-backed Room pool, stamped like production [DatabaseManager] does for its backing file. */
@@ -4840,12 +5146,15 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
         assertNotEquals(first.attemptToken, second.attemptToken)
         assertEquals(1, second.packet.id, "the replacement reuses the mesh packet ID")
 
-        assertFalse(repository.timeOutEnroutePacket(saved.id, packetId = 1, routingError = 7))
+        assertFalse(
+            repository.timeOutEnroutePacket(saved.id, packetId = 1, routingError = 7, armedSource = db.source),
+        )
         assertFalse(
             repository.timeOutEnroutePacket(
                 saved.id,
                 packetId = 1,
                 routingError = 7,
+                armedSource = db.source,
                 expectedAttemptToken = first.attemptToken,
             ),
         )
@@ -4864,6 +5173,7 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
                 saved.id,
                 packetId = 1,
                 routingError = 7,
+                armedSource = db.source,
                 expectedAttemptToken = second.attemptToken,
             ),
         )

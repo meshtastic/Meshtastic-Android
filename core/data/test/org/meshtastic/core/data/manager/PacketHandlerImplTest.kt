@@ -30,17 +30,22 @@ import okio.ByteString.Companion.encodeUtf8
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.common.util.appClock
+import org.meshtastic.core.database.MeshtasticDatabase
 import org.meshtastic.core.database.getInMemoryDatabaseBuilder
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.LocalSendError
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
+import org.meshtastic.core.model.Reaction
 import org.meshtastic.core.repository.DatabaseOwner
 import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.PersistedPacket
 import org.meshtastic.core.repository.PersistedPacketId
+import org.meshtastic.core.repository.PersistedReaction
+import org.meshtastic.core.repository.PersistedReactionId
 import org.meshtastic.core.repository.QueuedClaim
 import org.meshtastic.core.repository.QueuedSettlementOutcome
 import org.meshtastic.core.repository.RadioInterfaceService
@@ -188,6 +193,13 @@ class PacketHandlerImplTest {
         assertEquals(MessageStatus.QUEUED, claim.packet.status)
         assertEquals(MessageStatus.ENROUTE, fixture.repository.getPacketByPersistedId(claim.id)?.status)
         assertTrue(fixture.sentTextIds().isEmpty())
+        // The throw keeps the accepted claim's evidence: the row stays ENROUTE with its attempt token active, so
+        // re-arm and settlement still enumerate the claim the send accepted.
+        assertEquals(claim.attemptToken, fixture.repository.getActiveAttemptToken(claim.id))
+        assertEquals(
+            listOf(claim.attemptToken),
+            fixture.repository.getEnroutePackets().filter { it.id == claim.id }.map { it.attemptToken },
+        )
 
         advanceTimeBy(PacketHandlerImpl.SEND_ACK_TIMEOUT - 1.milliseconds)
         runCurrent()
@@ -618,19 +630,621 @@ class PacketHandlerImplTest {
     }
 
     @Test
-    fun `a timeout still writes when the database instance is republished while the session is active`() = runTest {
-        // Regression: a database-only fence drops this write on association merge or wedge reopen; main wrote it.
+    fun `a timeout still writes when its storage reopens as a new pool while the session is active`() = runTest {
+        // Regression: a database-instance fence drops this write on association merge or wedge reopen; a storage
+        // identity fence keeps it, because a reopened pool over the same storage is the same backing storage.
         val fixture = fixture()
-        fixture.seedRow(721)
-        assertTrue(fixture.handler.sendToRadio(packet(721)))
+        val opened = fixture.databases.currentDb.value
+        val reopened = getInMemoryDatabaseBuilder().build().also { it.storageIdentity = opened.storageIdentity }
+        try {
+            fixture.seedRow(721)
+            assertTrue(fixture.handler.sendToRadio(packet(721)))
+            runCurrent()
+            fixture.queueStatus(721, result = 0)
+            runCurrent()
+            fixture.databases.switchTo(reopened)
+            advanceTimeBy(PacketHandlerImpl.SEND_ACK_TIMEOUT)
+            runCurrent()
+            assertTrue(fixture.timedOut(fixture.persistedId(721), Routing.Error.TIMEOUT.value))
+        } finally {
+            fixture.shutdown()
+            if (fixture.databases.currentDb.value === opened) reopened.close() else opened.close()
+        }
+    }
+
+    @Test
+    fun `a tokenless timeout does not write into a replacement storage while the session stays active`() = runTest {
+        // Regression: storage-specific timer keys keep the earlier storage's timer armed after a switch; a tokenless
+        // write through the provider would fail the replacement storage's colliding unclaimed ENROUTE row.
+        val fixture = fixture()
+        fixture.seedRow(731)
+        assertTrue(fixture.handler.sendToRadio(packet(731)))
         runCurrent()
-        fixture.queueStatus(721, result = 0)
+        fixture.queueStatus(731, result = 0)
         runCurrent()
         fixture.databases.switchToNewDatabase()
         advanceTimeBy(PacketHandlerImpl.SEND_ACK_TIMEOUT)
         runCurrent()
-        assertTrue(fixture.timedOut(fixture.persistedId(721), Routing.Error.TIMEOUT.value))
+        assertFalse(fixture.timedOut(fixture.persistedId(731), Routing.Error.TIMEOUT.value))
         fixture.shutdown()
+    }
+
+    @Test
+    fun `a re-armed tokenless timeout does not write into a replacement storage while the session stays active`() =
+        runTest {
+            val start = Instant.fromEpochMilliseconds(EPOCH_MILLIS)
+            appClock =
+                object : Clock {
+                    override fun now() = start + testScheduler.currentTime.milliseconds
+                }
+            try {
+                val databases = FakeDatabaseProvider()
+                val storageA = databases.currentDb.value
+                val fakeA = FakePacketRepository()
+                val fakeB = FakePacketRepository()
+                val stores = mutableMapOf(storageA.storageIdentity to fakeA)
+                val routed =
+                    StorageScopedPacketRepository(
+                        currentStorageIdentity = { databases.currentDb.value.storageIdentity },
+                        stores = stores,
+                        delegate = fakeA,
+                    )
+                val fixture = fixture(repository = fakeA, handlerRepository = routed, databases = databases)
+                val contactKey = "0" + NodeAddress.numToDefaultId(PEER)
+                val rowTime = start.toEpochMilliseconds() + testScheduler.currentTime
+                val id = PersistedPacketId(myNodeNum = LOCAL_NODE, uuid = 761L)
+                fakeA.seedPacket(
+                    id,
+                    contactKey = contactKey,
+                    packet =
+                    DataPacket(
+                        to = NodeAddress.numToDefaultId(PEER),
+                        bytes = null,
+                        dataType = PortNum.TEXT_MESSAGE_APP.value,
+                        id = 761,
+                        status = MessageStatus.ENROUTE,
+                        time = rowTime,
+                    ),
+                    receivedTime = rowTime,
+                )
+                val session = requireNotNull(fixture.radio.activeSession.value)
+                val armedAt = testScheduler.currentTime
+
+                fixture.handler.rearmSendAckTimeouts()
+                runCurrent()
+                assertEquals(listOf(listOf(0L)), routed.enrouteRequests.map { rows -> rows.map { it.attemptToken } })
+                assertEquals(MessageStatus.ENROUTE, fakeA.getPacketByPersistedId(id)?.status)
+
+                fixture.databases.switchToNewDatabase()
+                val storageB = fixture.databases.currentDb.value
+                assertNotEquals(storageA.storageIdentity, storageB.storageIdentity)
+                fakeB.publishMessageSource(storageB.source)
+                stores[storageB.storageIdentity] = fakeB
+                fakeB.seedPacket(
+                    id,
+                    contactKey = contactKey,
+                    packet =
+                    DataPacket(
+                        to = NodeAddress.numToDefaultId(PEER),
+                        bytes = null,
+                        dataType = PortNum.TEXT_MESSAGE_APP.value,
+                        id = 761,
+                        status = MessageStatus.ENROUTE,
+                        time = rowTime,
+                    ),
+                    receivedTime = rowTime,
+                )
+                assertTrue(fixture.radio.isSessionActive(session))
+                assertTrue(routed.timeoutCalls.isEmpty())
+
+                advanceTimeBy(PacketHandlerImpl.SEND_ACK_TIMEOUT - 1.milliseconds)
+                runCurrent()
+                assertTrue(routed.timeoutCalls.isEmpty())
+
+                advanceTimeBy(2.milliseconds)
+                runCurrent()
+                assertTrue(
+                    testScheduler.currentTime - armedAt > PacketHandlerImpl.SEND_ACK_TIMEOUT.inWholeMilliseconds,
+                )
+                assertTrue(routed.timeoutCalls.isEmpty())
+                assertEquals(MessageStatus.ENROUTE, fakeB.getPacketByPersistedId(id)?.status)
+                assertEquals(MessageStatus.ENROUTE, fakeA.getPacketByPersistedId(id)?.status)
+                storageA.close()
+                fixture.shutdown()
+            } finally {
+                appClock = Clock.System
+            }
+        }
+
+    @Test
+    fun `a re-armed tokenless timeout still fires on a same-storage reopen and passes a null token`() = runTest {
+        val start = Instant.fromEpochMilliseconds(EPOCH_MILLIS)
+        appClock =
+            object : Clock {
+                override fun now() = start + testScheduler.currentTime.milliseconds
+            }
+        try {
+            val databases = FakeDatabaseProvider()
+            val storage = databases.currentDb.value
+            val fake = FakePacketRepository()
+            val routed =
+                StorageScopedPacketRepository(
+                    currentStorageIdentity = { databases.currentDb.value.storageIdentity },
+                    stores = mutableMapOf(storage.storageIdentity to fake),
+                    delegate = fake,
+                )
+            val fixture = fixture(repository = fake, handlerRepository = routed, databases = databases)
+            val contactKey = "0" + NodeAddress.numToDefaultId(PEER)
+            val rowTime = start.toEpochMilliseconds() + testScheduler.currentTime
+            val unclaimedId = PersistedPacketId(myNodeNum = LOCAL_NODE, uuid = 771L)
+            fake.seedPacket(
+                unclaimedId,
+                contactKey = contactKey,
+                packet =
+                DataPacket(
+                    to = NodeAddress.numToDefaultId(PEER),
+                    bytes = null,
+                    dataType = PortNum.TEXT_MESSAGE_APP.value,
+                    id = 771,
+                    status = MessageStatus.ENROUTE,
+                    time = rowTime,
+                ),
+                receivedTime = rowTime,
+            )
+            val queued =
+                fake.saveQueuedPacket(
+                    myNodeNum = LOCAL_NODE,
+                    contactKey = contactKey,
+                    packet =
+                    DataPacket(
+                        to = NodeAddress.numToDefaultId(PEER),
+                        bytes = null,
+                        dataType = PortNum.TEXT_MESSAGE_APP.value,
+                        id = 772,
+                        status = MessageStatus.QUEUED,
+                        time = rowTime,
+                    ),
+                    receivedTime = rowTime,
+                )
+            val claim = assertIs<QueuedClaim.Claimed>(fake.claimQueuedPacket(queued.id, queued.ownerToken))
+            val armedAt = testScheduler.currentTime
+
+            fixture.handler.rearmSendAckTimeouts()
+            runCurrent()
+            assertEquals(
+                listOf(listOf(0L, claim.attemptToken)),
+                routed.enrouteRequests.map { rows -> rows.map { it.attemptToken } },
+            )
+            val reopened = getInMemoryDatabaseBuilder().build().also { it.storageIdentity = storage.storageIdentity }
+            assertNotEquals(storage, reopened)
+            assertEquals(storage.storageIdentity, reopened.storageIdentity)
+            fixture.databases.switchTo(reopened)
+
+            advanceTimeBy(PacketHandlerImpl.SEND_ACK_TIMEOUT - 1.milliseconds)
+            runCurrent()
+            assertTrue(routed.timeoutCalls.isEmpty())
+            assertEquals(MessageStatus.ENROUTE, fake.getPacketByPersistedId(unclaimedId)?.status)
+            assertEquals(MessageStatus.ENROUTE, fake.getPacketByPersistedId(claim.id)?.status)
+
+            advanceTimeBy(2.milliseconds)
+            runCurrent()
+            assertTrue(
+                testScheduler.currentTime - armedAt > PacketHandlerImpl.SEND_ACK_TIMEOUT.inWholeMilliseconds,
+            )
+            assertEquals(2, routed.timeoutCalls.size)
+            assertTrue(routed.timeoutCalls.all { it.storageIdentity == storage.storageIdentity })
+            assertTrue(routed.timeoutCalls.all { it.armedSource === storage.source })
+            assertTrue(routed.timeoutCalls.all { it.armedSource.sameStorageKey == reopened.source.sameStorageKey })
+            assertNull(routed.timeoutCalls.single { it.id == unclaimedId }.expectedAttemptToken)
+            assertEquals(claim.attemptToken, routed.timeoutCalls.single { it.id == claim.id }.expectedAttemptToken)
+            assertTrue(fixture.timedOut(unclaimedId, Routing.Error.TIMEOUT.value))
+            assertTrue(fixture.timedOut(claim.id, Routing.Error.TIMEOUT.value))
+            assertNull(fake.getActiveAttemptToken(claim.id))
+            storage.close()
+            fixture.shutdown()
+        } finally {
+            appClock = Clock.System
+        }
+    }
+
+    @Test
+    fun `re-armed deadlines fire after disconnect and a same-storage pool reopen`() = runTest {
+        val start = Instant.fromEpochMilliseconds(EPOCH_MILLIS)
+        appClock =
+            object : Clock {
+                override fun now() = start + testScheduler.currentTime.milliseconds
+            }
+        try {
+            val databases = FakeDatabaseProvider()
+            val opened = databases.currentDb.value
+            val fake = FakePacketRepository()
+            val routed =
+                StorageScopedPacketRepository(
+                    currentStorageIdentity = { databases.currentDb.value.storageIdentity },
+                    stores = mutableMapOf(opened.storageIdentity to fake),
+                    delegate = fake,
+                )
+            val fixture = fixture(repository = fake, handlerRepository = routed, databases = databases)
+            val rowTime = start.toEpochMilliseconds() + testScheduler.currentTime
+            val targets = seedDeadlineTargets(fake, rowTime)
+            val session = requireNotNull(fixture.radio.activeSession.value)
+            val reopened = getInMemoryDatabaseBuilder().build().also { it.storageIdentity = opened.storageIdentity }
+            try {
+                fixture.handler.rearmSendAckTimeouts()
+                runCurrent()
+                assertEquals(
+                    listOf(listOf(0L, targets.claim.attemptToken)),
+                    routed.enrouteRequests.map { rows -> rows.map { it.attemptToken } },
+                )
+                assertEquals(1, routed.reactionRequests.size)
+
+                fixture.radio.disconnect()
+                fixture.client.disconnect()
+                runCurrent()
+                assertFalse(fixture.radio.isSessionActive(session))
+                assertNotEquals(opened, reopened)
+                assertEquals(opened.storageIdentity, reopened.storageIdentity)
+                fixture.databases.switchTo(reopened)
+
+                advanceTimeBy(PacketHandlerImpl.SEND_ACK_TIMEOUT - 1.milliseconds)
+                runCurrent()
+                assertTrue(routed.timeoutCalls.isEmpty())
+                assertTrue(routed.reactionTimeoutCalls.isEmpty())
+                assertEquals(MessageStatus.ENROUTE, fake.getPacketByPersistedId(targets.unclaimed)?.status)
+                assertEquals(MessageStatus.ENROUTE, fake.getPacketByPersistedId(targets.claim.id)?.status)
+                assertEquals(MessageStatus.ENROUTE, fake.getReactionByPacketId(targets.reactionPacketId)?.status)
+
+                advanceTimeBy(2.milliseconds)
+                runCurrent()
+                assertEquals(2, routed.timeoutCalls.size)
+                assertEquals(1, routed.reactionTimeoutCalls.size)
+                assertTrue(routed.timeoutCalls.all { it.storageIdentity == opened.storageIdentity })
+                assertTrue(routed.timeoutCalls.all { it.armedSource === opened.source })
+                assertNull(routed.timeoutCalls.single { it.id == targets.unclaimed }.expectedAttemptToken)
+                assertEquals(
+                    targets.claim.attemptToken,
+                    routed.timeoutCalls.single { it.id == targets.claim.id }.expectedAttemptToken,
+                )
+                assertEquals(targets.reactionPacketId, routed.reactionTimeoutCalls.single().packetId)
+                assertTrue(routed.reactionTimeoutCalls.single().armedSource === opened.source)
+                assertTrue(fixture.timedOut(targets.unclaimed, Routing.Error.TIMEOUT.value))
+                assertTrue(fixture.timedOut(targets.claim.id, Routing.Error.TIMEOUT.value))
+                assertEquals(MessageStatus.ERROR, fake.getReactionByPacketId(targets.reactionPacketId)?.status)
+                assertEquals(
+                    Routing.Error.TIMEOUT.value,
+                    fake.getReactionByPacketId(targets.reactionPacketId)?.routingError,
+                )
+                assertNull(fake.getActiveAttemptToken(targets.claim.id))
+            } finally {
+                fixture.shutdown()
+                if (fixture.databases.currentDb.value === opened) reopened.close() else opened.close()
+            }
+        } finally {
+            appClock = Clock.System
+        }
+    }
+
+    @Test
+    fun `deadlines after disconnect do not write into a replacement storage`() = runTest {
+        val start = Instant.fromEpochMilliseconds(EPOCH_MILLIS)
+        appClock =
+            object : Clock {
+                override fun now() = start + testScheduler.currentTime.milliseconds
+            }
+        try {
+            val databases = FakeDatabaseProvider()
+            val storageA = databases.currentDb.value
+            val fakeA = FakePacketRepository()
+            val fakeB = FakePacketRepository()
+            val stores = mutableMapOf(storageA.storageIdentity to fakeA)
+            val routed =
+                StorageScopedPacketRepository(
+                    currentStorageIdentity = { databases.currentDb.value.storageIdentity },
+                    stores = stores,
+                    delegate = fakeA,
+                )
+            val fixture = fixture(repository = fakeA, handlerRepository = routed, databases = databases)
+            val rowTime = start.toEpochMilliseconds() + testScheduler.currentTime
+            val targets = seedDeadlineTargets(fakeA, rowTime)
+            try {
+                fixture.handler.rearmSendAckTimeouts()
+                runCurrent()
+                assertEquals(2, routed.enrouteRequests.single().size)
+                assertEquals(1, routed.reactionRequests.size)
+
+                fixture.radio.disconnect()
+                fixture.client.disconnect()
+                runCurrent()
+                fixture.databases.switchToNewDatabase()
+                val storageB = fixture.databases.currentDb.value
+                assertNotEquals(storageA.storageIdentity, storageB.storageIdentity)
+                fakeB.publishMessageSource(storageB.source)
+                stores[storageB.storageIdentity] = fakeB
+                val replacement = seedDeadlineTargets(fakeB, rowTime)
+
+                advanceTimeBy(PacketHandlerImpl.SEND_ACK_TIMEOUT)
+                runCurrent()
+                assertTrue(routed.timeoutCalls.isEmpty())
+                assertTrue(routed.reactionTimeoutCalls.isEmpty())
+                assertEquals(MessageStatus.ENROUTE, fakeB.getPacketByPersistedId(replacement.unclaimed)?.status)
+                assertEquals(MessageStatus.ENROUTE, fakeB.getPacketByPersistedId(replacement.claim.id)?.status)
+                assertEquals(
+                    MessageStatus.ENROUTE,
+                    fakeB.getReactionByPacketId(replacement.reactionPacketId)?.status,
+                )
+                assertEquals(MessageStatus.ENROUTE, fakeA.getPacketByPersistedId(targets.unclaimed)?.status)
+                assertEquals(MessageStatus.ENROUTE, fakeA.getPacketByPersistedId(targets.claim.id)?.status)
+                assertEquals(
+                    MessageStatus.ENROUTE,
+                    fakeA.getReactionByPacketId(targets.reactionPacketId)?.status,
+                )
+            } finally {
+                fixture.shutdown()
+            }
+        } finally {
+            appClock = Clock.System
+        }
+    }
+
+    @Test
+    fun `a re-arm pass superseded mid-read restarts and arms replacement rows against their own storage`() = runTest {
+        val start = Instant.fromEpochMilliseconds(EPOCH_MILLIS)
+        appClock =
+            object : Clock {
+                override fun now() = start + testScheduler.currentTime.milliseconds
+            }
+        try {
+            val databases = FakeDatabaseProvider()
+            val storageA = databases.currentDb.value
+            val fakeA = FakePacketRepository()
+            val fakeB = FakePacketRepository()
+            val stores = mutableMapOf(storageA.storageIdentity to fakeA)
+            val routed =
+                StorageScopedPacketRepository(
+                    currentStorageIdentity = { databases.currentDb.value.storageIdentity },
+                    stores = stores,
+                    delegate = fakeA,
+                )
+            val fixture = fixture(repository = fakeA, handlerRepository = routed, databases = databases)
+            val contactKey = "0" + NodeAddress.numToDefaultId(PEER)
+            val rowTime = start.toEpochMilliseconds() + testScheduler.currentTime
+            val id = PersistedPacketId(myNodeNum = LOCAL_NODE, uuid = 781L)
+            fakeA.seedPacket(
+                id,
+                contactKey = contactKey,
+                packet =
+                DataPacket(
+                    to = NodeAddress.numToDefaultId(PEER),
+                    bytes = null,
+                    dataType = PortNum.TEXT_MESSAGE_APP.value,
+                    id = 781,
+                    status = MessageStatus.ENROUTE,
+                    time = rowTime,
+                ),
+                receivedTime = rowTime,
+            )
+            val replacementDatabases = mutableListOf<MeshtasticDatabase>()
+            val replacementSources = mutableListOf<DatabaseSource>()
+            // The replacement is admitted while the packet enumeration is still in flight, so the rows this pass
+            // holds were read from storage A after storage B was already published. The switch fires once: a restart
+            // pass must re-read the live publication coherently, not switch again.
+            routed.onEnrouteRead = onEnrouteRead@{
+                if (replacementDatabases.isNotEmpty()) return@onEnrouteRead
+                databases.switchToNewDatabase()
+                val storageB = databases.currentDb.value
+                replacementDatabases += storageB
+                replacementSources += storageB.source
+                fakeB.publishMessageSource(storageB.source)
+                stores[storageB.storageIdentity] = fakeB
+                fakeB.seedPacket(
+                    id,
+                    contactKey = contactKey,
+                    packet =
+                    DataPacket(
+                        to = NodeAddress.numToDefaultId(PEER),
+                        bytes = null,
+                        dataType = PortNum.TEXT_MESSAGE_APP.value,
+                        id = 781,
+                        status = MessageStatus.ENROUTE,
+                        time = rowTime,
+                    ),
+                    receivedTime = rowTime,
+                )
+            }
+            val armedAt = testScheduler.currentTime
+
+            fixture.handler.rearmSendAckTimeouts()
+            runCurrent()
+            // The torn pass armed nothing.
+            assertTrue(routed.timeoutCalls.isEmpty())
+            assertTrue(routed.reactionTimeoutCalls.isEmpty())
+
+            advanceTimeBy(PacketHandlerImpl.REARM_RESTART_PAUSE)
+            runCurrent()
+            // The restart re-read the live publication: one torn pass, one coherent pass.
+            assertEquals(2, routed.enrouteRequests.size)
+            assertEquals(
+                listOf(listOf(0L), listOf(0L)),
+                routed.enrouteRequests.map { rows -> rows.map { it.attemptToken } },
+            )
+            advanceTimeBy(PacketHandlerImpl.SEND_ACK_TIMEOUT - PacketHandlerImpl.REARM_RESTART_PAUSE - 1.milliseconds)
+            runCurrent()
+            assertTrue(routed.timeoutCalls.isEmpty())
+            assertEquals(MessageStatus.ENROUTE, fakeA.getPacketByPersistedId(id)?.status)
+
+            advanceTimeBy(2.milliseconds)
+            runCurrent()
+            assertTrue(testScheduler.currentTime - armedAt > PacketHandlerImpl.SEND_ACK_TIMEOUT.inWholeMilliseconds)
+            val storageB = replacementDatabases.single()
+            assertEquals(storageB.storageIdentity, routed.timeoutCalls.single().storageIdentity)
+            assertTrue(routed.timeoutCalls.single().armedSource === replacementSources.single())
+            assertNull(routed.timeoutCalls.single().expectedAttemptToken)
+            assertEquals(MessageStatus.ERROR, fakeB.getPacketByPersistedId(id)?.status)
+            assertEquals(Routing.Error.TIMEOUT.value, fakeB.storedRoutingError(id))
+            assertEquals(MessageStatus.ENROUTE, fakeA.getPacketByPersistedId(id)?.status)
+            storageA.close()
+            fixture.shutdown()
+        } finally {
+            appClock = Clock.System
+        }
+    }
+
+    @Test
+    fun `a re-arm pass superseded during the reaction read restarts and arms the replacement reaction`() = runTest {
+        val start = Instant.fromEpochMilliseconds(EPOCH_MILLIS)
+        appClock =
+            object : Clock {
+                override fun now() = start + testScheduler.currentTime.milliseconds
+            }
+        try {
+            val databases = FakeDatabaseProvider()
+            val storageA = databases.currentDb.value
+            val fakeA = FakePacketRepository()
+            val fakeB = FakePacketRepository()
+            val stores = mutableMapOf(storageA.storageIdentity to fakeA)
+            val routed =
+                StorageScopedPacketRepository(
+                    currentStorageIdentity = { databases.currentDb.value.storageIdentity },
+                    stores = stores,
+                    delegate = fakeA,
+                )
+            val fixture = fixture(repository = fakeA, handlerRepository = routed, databases = databases)
+            val rowTime = start.toEpochMilliseconds() + testScheduler.currentTime
+            val enrouteReaction =
+                Reaction(
+                    replyId = 82,
+                    user = User.Builder().also { u -> u.id = NodeAddress.numToDefaultId(PEER) }.build(),
+                    emoji = "👍",
+                    timestamp = rowTime,
+                    snr = null,
+                    rssi = null,
+                    hopsAway = 0,
+                    packetId = 782,
+                    status = MessageStatus.ENROUTE,
+                )
+            fakeA.seedReaction(enrouteReaction)
+            val replacementDatabases = mutableListOf<MeshtasticDatabase>()
+            val replacementSources = mutableListOf<DatabaseSource>()
+            // The switch lands while the reaction enumeration is in flight, so the pass holds storage A's row after
+            // storage B was already published. The switch fires once: a restart pass must re-read the live
+            // publication coherently, not switch again.
+            routed.onEnrouteReactionRead = onEnrouteReactionRead@{
+                if (replacementDatabases.isNotEmpty()) return@onEnrouteReactionRead
+                databases.switchToNewDatabase()
+                val storageB = databases.currentDb.value
+                replacementDatabases += storageB
+                replacementSources += storageB.source
+                fakeB.publishMessageSource(storageB.source)
+                stores[storageB.storageIdentity] = fakeB
+                fakeB.seedReaction(enrouteReaction)
+            }
+            val armedAt = testScheduler.currentTime
+
+            fixture.handler.rearmSendAckTimeouts()
+            runCurrent()
+            // The torn pass armed nothing.
+            assertTrue(routed.timeoutCalls.isEmpty())
+            assertTrue(routed.reactionTimeoutCalls.isEmpty())
+
+            advanceTimeBy(PacketHandlerImpl.REARM_RESTART_PAUSE)
+            runCurrent()
+            // The restart re-read the live publication: one torn pass, one coherent pass.
+            assertEquals(2, routed.enrouteRequests.size)
+            assertTrue(routed.enrouteRequests.all { it.isEmpty() })
+            assertEquals(2, routed.reactionRequests.size)
+            advanceTimeBy(PacketHandlerImpl.SEND_ACK_TIMEOUT - PacketHandlerImpl.REARM_RESTART_PAUSE - 1.milliseconds)
+            runCurrent()
+            assertTrue(routed.reactionTimeoutCalls.isEmpty())
+            assertEquals(MessageStatus.ENROUTE, fakeA.getReactionByPacketId(782)?.status)
+
+            advanceTimeBy(2.milliseconds)
+            runCurrent()
+            assertTrue(testScheduler.currentTime - armedAt > PacketHandlerImpl.SEND_ACK_TIMEOUT.inWholeMilliseconds)
+            val storageB = replacementDatabases.single()
+            assertEquals(storageB.storageIdentity, routed.reactionTimeoutCalls.single().storageIdentity)
+            assertTrue(routed.reactionTimeoutCalls.single().armedSource === replacementSources.single())
+            assertEquals(782, routed.reactionTimeoutCalls.single().packetId)
+            assertEquals(MessageStatus.ERROR, fakeB.getReactionByPacketId(782)?.status)
+            assertEquals(Routing.Error.TIMEOUT.value, fakeB.getReactionByPacketId(782)?.routingError)
+            assertEquals(MessageStatus.ENROUTE, fakeA.getReactionByPacketId(782)?.status)
+            storageA.close()
+            fixture.shutdown()
+        } finally {
+            appClock = Clock.System
+        }
+    }
+
+    @Test
+    fun `a re-arm pass superseded by a same-storage reopen restarts and still arms the reopened pool`() = runTest {
+        val start = Instant.fromEpochMilliseconds(EPOCH_MILLIS)
+        appClock =
+            object : Clock {
+                override fun now() = start + testScheduler.currentTime.milliseconds
+            }
+        try {
+            val databases = FakeDatabaseProvider()
+            val storage = databases.currentDb.value
+            val fake = FakePacketRepository()
+            val routed =
+                StorageScopedPacketRepository(
+                    currentStorageIdentity = { databases.currentDb.value.storageIdentity },
+                    stores = mutableMapOf(storage.storageIdentity to fake),
+                    delegate = fake,
+                )
+            val fixture = fixture(repository = fake, handlerRepository = routed, databases = databases)
+            val contactKey = "0" + NodeAddress.numToDefaultId(PEER)
+            val rowTime = start.toEpochMilliseconds() + testScheduler.currentTime
+            val id = PersistedPacketId(myNodeNum = LOCAL_NODE, uuid = 791L)
+            fake.seedPacket(
+                id,
+                contactKey = contactKey,
+                packet =
+                DataPacket(
+                    to = NodeAddress.numToDefaultId(PEER),
+                    bytes = null,
+                    dataType = PortNum.TEXT_MESSAGE_APP.value,
+                    id = 791,
+                    status = MessageStatus.ENROUTE,
+                    time = rowTime,
+                ),
+                receivedTime = rowTime,
+            )
+            val reopened = getInMemoryDatabaseBuilder().build().also { it.storageIdentity = storage.storageIdentity }
+            assertNotEquals(storage, reopened)
+            assertEquals(storage.storageIdentity, reopened.storageIdentity)
+            // The reopen lands mid-read: same storage, different pool and publication revision, so the pass must
+            // restart rather than arm the superseded handle.
+            routed.onEnrouteRead = { databases.switchTo(reopened) }
+            val armedAt = testScheduler.currentTime
+
+            fixture.handler.rearmSendAckTimeouts()
+            runCurrent()
+            // The torn pass armed nothing.
+            assertTrue(routed.timeoutCalls.isEmpty())
+
+            advanceTimeBy(PacketHandlerImpl.REARM_RESTART_PAUSE)
+            runCurrent()
+            // The restart re-read the live publication: one torn pass, one coherent pass.
+            assertEquals(2, routed.enrouteRequests.size)
+            advanceTimeBy(PacketHandlerImpl.SEND_ACK_TIMEOUT - PacketHandlerImpl.REARM_RESTART_PAUSE - 1.milliseconds)
+            runCurrent()
+            assertTrue(routed.timeoutCalls.isEmpty())
+
+            advanceTimeBy(2.milliseconds)
+            runCurrent()
+            assertTrue(testScheduler.currentTime - armedAt > PacketHandlerImpl.SEND_ACK_TIMEOUT.inWholeMilliseconds)
+            assertEquals(1, routed.timeoutCalls.size)
+            assertEquals(storage.storageIdentity, routed.timeoutCalls.single().storageIdentity)
+            assertTrue(routed.timeoutCalls.single().armedSource === reopened.source)
+            assertTrue(routed.timeoutCalls.single().armedSource.sameStorageKey == storage.source.sameStorageKey)
+            assertNull(routed.timeoutCalls.single().expectedAttemptToken)
+            assertTrue(fixture.timedOut(id, Routing.Error.TIMEOUT.value))
+            reopened.close()
+            storage.close()
+            fixture.shutdown()
+        } finally {
+            appClock = Clock.System
+        }
     }
 
     @Test
@@ -1457,6 +2071,61 @@ class PacketHandlerImplTest {
         fixture.shutdown()
     }
 
+    private data class DeadlineTargets(
+        val unclaimed: PersistedPacketId,
+        val claim: QueuedClaim.Claimed,
+        val reactionPacketId: Int,
+    )
+
+    private suspend fun seedDeadlineTargets(fake: FakePacketRepository, rowTime: Long): DeadlineTargets {
+        val contactKey = "0" + NodeAddress.numToDefaultId(PEER)
+        val unclaimed = PersistedPacketId(myNodeNum = LOCAL_NODE, uuid = 771L)
+        fake.seedPacket(
+            unclaimed,
+            contactKey = contactKey,
+            packet =
+            DataPacket(
+                to = NodeAddress.numToDefaultId(PEER),
+                bytes = null,
+                dataType = PortNum.TEXT_MESSAGE_APP.value,
+                id = 771,
+                status = MessageStatus.ENROUTE,
+                time = rowTime,
+            ),
+            receivedTime = rowTime,
+        )
+        val queued =
+            fake.saveQueuedPacket(
+                myNodeNum = LOCAL_NODE,
+                contactKey = contactKey,
+                packet =
+                DataPacket(
+                    to = NodeAddress.numToDefaultId(PEER),
+                    bytes = null,
+                    dataType = PortNum.TEXT_MESSAGE_APP.value,
+                    id = 772,
+                    status = MessageStatus.QUEUED,
+                    time = rowTime,
+                ),
+                receivedTime = rowTime,
+            )
+        val claim = assertIs<QueuedClaim.Claimed>(fake.claimQueuedPacket(queued.id, queued.ownerToken))
+        fake.seedReaction(
+            Reaction(
+                replyId = 82,
+                user = User.Builder().also { u -> u.id = NodeAddress.numToDefaultId(PEER) }.build(),
+                emoji = "👍",
+                timestamp = rowTime,
+                snr = null,
+                rssi = null,
+                hopsAway = 0,
+                packetId = 773,
+                status = MessageStatus.ENROUTE,
+            ),
+        )
+        return DeadlineTargets(unclaimed = unclaimed, claim = claim, reactionPacketId = 773)
+    }
+
     private suspend fun claimedRow(fixture: Fixture, id: Int): QueuedClaim.Claimed {
         val source = fixture.databases.currentDb.value.source
         fixture.repository.publishMessageSource(source)
@@ -1474,7 +2143,9 @@ class PacketHandlerImplTest {
         sendPacedOverride: ((RadioSessionContext, MeshPacket) -> PacedMessageHandle?)? = null,
         repository: FakePacketRepository = FakePacketRepository(),
         handlerRepository: PacketRepository = repository,
+        databases: FakeDatabaseProvider = FakeDatabaseProvider(),
     ): Fixture {
+        repository.publishMessageSource(databases.currentDb.value.source)
         val transport =
             FakeRadioTransport(TransportIdentity("fake:outgoing"), autoHandshake = true, nodeNum = LOCAL_NODE)
         val client =
@@ -1506,7 +2177,6 @@ class PacketHandlerImplTest {
                     }
                 }
             }
-        val databases = FakeDatabaseProvider()
         val handler =
             PacketHandlerImpl(
                 lazy { handlerRepository },
@@ -1517,6 +2187,77 @@ class PacketHandlerImplTest {
                 backgroundScope.asServiceScope(),
             )
         return Fixture(handler, repository, databases, service, radio, transport, client, sendPacedIds)
+    }
+
+    /**
+     * Routes queued-send enumeration and timeout writes through the store registered for the current database's storage
+     * identity, so a reopened pool over the same storage shares one store while a distinct replacement storage resolves
+     * to its own store.
+     */
+    private class StorageScopedPacketRepository(
+        private val currentStorageIdentity: () -> String,
+        private val stores: MutableMap<String, FakePacketRepository>,
+        delegate: FakePacketRepository,
+    ) : PacketRepository by delegate {
+        data class TimeoutCall(
+            val storageIdentity: String,
+            val armedSource: DatabaseSource,
+            val id: PersistedPacketId,
+            val packetId: Int,
+            val expectedAttemptToken: Long?,
+        )
+
+        data class ReactionTimeoutCall(
+            val storageIdentity: String,
+            val armedSource: DatabaseSource,
+            val id: PersistedReactionId,
+            val packetId: Int,
+        )
+
+        val enrouteRequests = mutableListOf<List<PersistedPacket>>()
+        val reactionRequests = mutableListOf<List<PersistedReaction>>()
+        val timeoutCalls = mutableListOf<TimeoutCall>()
+        val reactionTimeoutCalls = mutableListOf<ReactionTimeoutCall>()
+
+        /** Runs inside [getEnroutePackets] once its rows resolved, so a test can land a switch mid-read. */
+        var onEnrouteRead: () -> Unit = {}
+
+        /** Runs inside [getEnrouteReactions] once its rows resolved, so a test can land a switch mid-read. */
+        var onEnrouteReactionRead: () -> Unit = {}
+
+        private fun currentStore(): FakePacketRepository = stores.getValue(currentStorageIdentity())
+
+        override suspend fun getEnroutePackets(): List<PersistedPacket> = currentStore().getEnroutePackets().also {
+            onEnrouteRead()
+            enrouteRequests += it
+        }
+
+        override suspend fun getEnrouteReactions(): List<PersistedReaction> =
+            currentStore().getEnrouteReactions().also {
+                onEnrouteReactionRead()
+                reactionRequests += it
+            }
+
+        override suspend fun timeOutEnroutePacket(
+            id: PersistedPacketId,
+            packetId: Int,
+            routingError: Int,
+            armedSource: DatabaseSource,
+            expectedAttemptToken: Long?,
+        ): Boolean {
+            timeoutCalls += TimeoutCall(currentStorageIdentity(), armedSource, id, packetId, expectedAttemptToken)
+            return currentStore().timeOutEnroutePacket(id, packetId, routingError, armedSource, expectedAttemptToken)
+        }
+
+        override suspend fun timeOutEnrouteReaction(
+            id: PersistedReactionId,
+            packetId: Int,
+            routingError: Int,
+            armedSource: DatabaseSource,
+        ): Boolean {
+            reactionTimeoutCalls += ReactionTimeoutCall(currentStorageIdentity(), armedSource, id, packetId)
+            return currentStore().timeOutEnrouteReaction(id, packetId, routingError, armedSource)
+        }
     }
 
     private class ScriptedPacketRepository(private val delegate: FakePacketRepository) : PacketRepository by delegate {

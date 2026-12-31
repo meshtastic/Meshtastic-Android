@@ -264,10 +264,13 @@ interface PacketRepository {
 
     /**
      * Atomically marks a still-[MessageStatus.ENROUTE] packet as failed with [routingError], leaving it untouched if an
-     * ACK/NAK already resolved it or a retry resent it under a packet ID other than [packetId]. When
-     * [expectedAttemptToken] is non-zero, the write applies only while that claim attempt still owns the row, so a
-     * timeout armed for an earlier attempt can never overwrite a replacement claim that reused the packet ID. A null or
-     * zero token never times out a row that has an active registered claim.
+     * ACK/NAK already resolved it or a retry resent it under a packet ID other than [packetId]. [armedSource] is the
+     * source of the database the timeout was armed on; the write applies only while the admitted database shares its
+     * backing storage incarnation ([DatabaseSource.sameStorageKey]), so a pool reopen over the same stored database
+     * still settles while a replacement or restored storage is untouched. When [expectedAttemptToken] is non-zero, the
+     * write applies only while that claim attempt still owns the row, so a timeout armed for an earlier attempt can
+     * never overwrite a replacement claim that reused the packet ID. A null or zero token never times out a row that
+     * has an active registered claim.
      *
      * @return true if the packet was timed out.
      */
@@ -275,16 +278,24 @@ interface PacketRepository {
         id: PersistedPacketId,
         packetId: Int,
         routingError: Int,
+        armedSource: DatabaseSource,
         expectedAttemptToken: Long? = null,
     ): Boolean
 
     /**
      * Atomically marks a still-[MessageStatus.ENROUTE] reaction as failed with [routingError], leaving it untouched if
-     * an ACK/NAK already resolved it or a retry resent it under a packet ID other than [packetId].
+     * an ACK/NAK already resolved it or a retry resent it under a packet ID other than [packetId]. [armedSource] is the
+     * source of the database the timeout was armed on; the write applies only while the admitted database shares its
+     * backing storage incarnation ([DatabaseSource.sameStorageKey]).
      *
      * @return true if a reaction was timed out.
      */
-    suspend fun timeOutEnrouteReaction(id: PersistedReactionId, packetId: Int, routingError: Int): Boolean
+    suspend fun timeOutEnrouteReaction(
+        id: PersistedReactionId,
+        packetId: Int,
+        routingError: Int,
+        armedSource: DatabaseSource,
+    ): Boolean
 
     /**
      * Persists a packet in the database.

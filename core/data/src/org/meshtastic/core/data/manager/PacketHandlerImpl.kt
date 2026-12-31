@@ -105,6 +105,9 @@ class PacketHandlerImpl(
          */
         internal val REARM_GRACE = 30.seconds
 
+        /** Pause before a re-arm pass superseded mid-read restarts, so publication churn cannot spin the pass. */
+        internal val REARM_RESTART_PAUSE = 100.milliseconds
+
         /** Firmware's `HOP_RELIABLE`, used when the radio's LoRa config sets no hop limit. */
         private const val DEFAULT_HOP_LIMIT = 3
     }
@@ -757,9 +760,32 @@ class PacketHandlerImpl(
 
     override fun rearmSendAckTimeouts() {
         val session = radioInterfaceService.activeSession.value ?: return
-        radioInterfaceService.launchSessionWork(scope, session) {
+        radioInterfaceService.launchSessionWork(scope, session) { armEnrouteAckTimeouts(session) }
+    }
+
+    /**
+     * Arms the selected storage's ENROUTE rows. The repository admits each enumeration against whatever database is
+     * published while the read runs, so the rows a pass holds pair with the database captured before it only when the
+     * publication never moved across both reads. Capture the database and its revision up front and arm rows only when
+     * both still hold after the reads: a replacement admitted mid-read must not have its rows armed with the previous
+     * storage's source, because that timer's write is rejected at expiry and the row stays ENROUTE until the next
+     * re-arm. A superseded pass restarts against the publication current then — even when the publication visited
+     * another storage and came back, which the revision covers — and the restart pause keeps a publication storm from
+     * spinning while session teardown still cancels the work promptly.
+     */
+    private suspend fun armEnrouteAckTimeouts(session: RadioSessionContext) {
+        while (currentCoroutineContext().isActive) {
             val database = databaseProvider.currentDb.value
-            packetRepository.value.getEnroutePackets().forEach { persisted ->
+            val revision = databaseProvider.currentDbRevision.value
+            val packets = packetRepository.value.getEnroutePackets()
+            val reactions = packetRepository.value.getEnrouteReactions()
+            val superseded =
+                databaseProvider.currentDb.value !== database || databaseProvider.currentDbRevision.value != revision
+            if (superseded) {
+                delay(REARM_RESTART_PAUSE)
+                continue
+            }
+            packets.forEach { persisted ->
                 val target = PersistedStatusTarget.DataPacket(persisted.id)
                 scheduleSendAckTimeout(
                     session,
@@ -770,7 +796,7 @@ class PacketHandlerImpl(
                     persisted.attemptToken,
                 )
             }
-            packetRepository.value.getEnrouteReactions().forEach { persisted ->
+            reactions.forEach { persisted ->
                 val target = PersistedStatusTarget.Reaction(persisted.id)
                 scheduleSendAckTimeout(
                     session,
@@ -780,6 +806,7 @@ class PacketHandlerImpl(
                     rearmDelay(database, target, persisted.reaction.timestamp),
                 )
             }
+            return
         }
     }
 
@@ -813,14 +840,27 @@ class PacketHandlerImpl(
         return remaining.milliseconds.coerceAtLeast(REARM_GRACE)
     }
 
+    // Pre-check: a timer writes while its armed storage is still published (including after disconnect and a
+    // same-storage pool reopen), or while a claimed attempt's captured session is active. Tokenless timers skip when
+    // the armed storage is no longer published, so a colliding unclaimed row in a replacement storage is not targeted.
+    // The timeout write itself rechecks the admitted database's source against the armed source inside withDb, because
+    // a switch can land after this snapshot is read.
+    private fun currentDbHasArmedStorage(database: MeshtasticDatabase): Boolean =
+        databaseProvider.currentDb.value.storageIdentity == database.storageIdentity
+
     /**
      * A send whose routing ACK/NAK never reaches the app (typically because it was disconnected when the radio's
      * response arrived) would stay ENROUTE — "Sending…" — forever. Stamp it as a retryable timeout instead; a late ACK
      * still upgrades it via handleAckNak.
      *
-     * Timers survive disconnects. One fires while [session] is still active or [database], the one selected when it was
-     * armed, is still selected; reconnecting re-arms the selected database's rows. A retry keeps the row but sends
-     * under a new packet ID, so the timer writes only while the row still carries [packetId].
+     * Timers survive disconnects and pool reopens. One fires while [database]'s backing storage is still published, or
+     * while [session] is still active for a claimed attempt; reconnecting re-arms the selected database's rows. A retry
+     * keeps the row but sends under a new packet ID, so the timer writes only while the row still carries [packetId].
+     * Both timeout writes carry [database]'s source as the armed source, and the repository applies them only against
+     * an admitted database over the same backing storage incarnation: a pool reopen over the same stored database
+     * (wedge recovery, association merge) keeps the write alive, while a replacement or restored storage rejects it
+     * even when the switch lands after the timer's pre-check. Claim attempt fencing still rejects a stale token within
+     * that storage.
      */
     private suspend fun scheduleSendAckTimeout(
         session: RadioSessionContext,
@@ -831,6 +871,7 @@ class PacketHandlerImpl(
         attemptToken: Long? = null,
         replaceExisting: Boolean = true,
     ) {
+        val armedSource = database.source
         val key =
             TimeoutKey(
                 storageIdentity = database.storageIdentity,
@@ -849,15 +890,21 @@ class PacketHandlerImpl(
                 scope.handledLaunch(start = CoroutineStart.LAZY) {
                     try {
                         delay(delayFor)
-                        // Any settlement that lands before the conditional transaction wins.
-                        if (mayWrite(session, database)) {
+                        // Any settlement that lands before the conditional transaction wins. Timeout writes carry
+                        // the armed storage's source so the repository rejects a database switch that lands after
+                        // this pre-check.
+                        if (
+                            currentDbHasArmedStorage(database) ||
+                            (key.attemptToken != null && mayWrite(session, database))
+                        ) {
                             when (target) {
                                 is PersistedStatusTarget.DataPacket ->
                                     packetRepository.value.timeOutEnroutePacket(
                                         target.id,
                                         packetId,
                                         Routing.Error.TIMEOUT.value,
-                                        attemptToken,
+                                        armedSource,
+                                        key.attemptToken,
                                     )
 
                                 is PersistedStatusTarget.Reaction ->
@@ -865,6 +912,7 @@ class PacketHandlerImpl(
                                         target.id,
                                         packetId,
                                         Routing.Error.TIMEOUT.value,
+                                        armedSource,
                                     )
                             }
                         }
