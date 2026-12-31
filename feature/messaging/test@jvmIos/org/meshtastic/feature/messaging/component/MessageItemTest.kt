@@ -23,16 +23,19 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import org.meshtastic.core.common.util.DateFormatter
 import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.model.Reaction
 import org.meshtastic.core.ui.component.preview.NodePreviewParameterProvider
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.core.ui.theme.StatusColors.StatusYellow
@@ -409,6 +412,54 @@ class MessageItemTest {
         }
         onNodeWithContentDescription("More message actions").performClick()
         waitForIdle()
+    }
+
+    @Test
+    fun tappingAReactionBadge_showsWhoReactedWithoutSending() = runComposeUiTest {
+        val calls = reactionBadgeCalls()
+
+        onNodeWithText("🎉").performClick()
+        waitForIdle()
+
+        assertEquals(listOf("show"), calls)
+    }
+
+    @Test
+    fun longPressingAReactionBadge_opensTheQuickBarWithoutSending() = runComposeUiTest {
+        val calls = reactionBadgeCalls()
+
+        onNodeWithText("🎉").performTouchInput { longClick() }
+        waitForIdle()
+
+        assertEquals(listOf("open quick bar"), calls)
+    }
+
+    private fun ComposeUiTest.reactionBadgeCalls(): List<String> {
+        val node = NodePreviewParameterProvider().mickeyMouse
+        val calls = mutableListOf<String>()
+        val reaction =
+            Reaction(
+                replyId = 1234,
+                user = node.user,
+                emoji = "🎉",
+                timestamp = 0L,
+                snr = null,
+                rssi = null,
+                hopsAway = 0,
+            )
+        setContent {
+            MessageItem(
+                message = localMessage(node = node, status = MessageStatus.RECEIVED),
+                node = node,
+                selected = false,
+                ourNode = node,
+                emojis = listOf(reaction),
+                sendReaction = { calls += "send $it" },
+                onShowReactions = { calls += "show" },
+                onQuickReactionsOpenChange = { open -> calls += if (open) "open quick bar" else "close quick bar" },
+            )
+        }
+        return calls
     }
 
     @Test
