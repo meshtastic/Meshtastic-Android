@@ -105,13 +105,21 @@ class MessageStatusDialogDatabaseScopeTest {
         chat.finishReload()
 
         openStatusDialog()
+        onNodeWithText(ORIGINAL_STATUS_TITLE).assertExists()
 
         // A same-database reload presents a new instance of the same row: same uuid, re-carried token — the dialog
-        // keeps tracking it and adopts its live status in place.
-        chat.publish(listOf(failedMessage(1, sourceA, receivedTime = 5L, routingError = Routing.Error.TIMEOUT.value)))
+        // keeps tracking it and adopts its live status in place. The replacement row carries a distinct rendered
+        // text, so its arrival proves the replacement page composed before the dialog's adoption is judged.
+        val republished = failedMessage(1, sourceA, receivedTime = 5L, routingError = Routing.Error.TIMEOUT.value)
+        chat.publish(listOf(republished.copy(text = "message 1 reloaded")))
         chat.finishReload()
 
-        waitUntil { onAllNodesWithText("Failed to deliver to mesh").fetchSemanticsNodes().isNotEmpty() }
+        waitUntil { onAllNodesWithText("message 1 reloaded").fetchSemanticsNodes().isNotEmpty() }
+        // The adopted TIMEOUT row renames the dialog's own headline — a stale dialog stuck on the original row keeps
+        // the original title and fails here — and adds the timeout detail, rendered only by the dialog, which
+        // distinguishes the live status inside the dialog from the identical label the underlying list row shows.
+        waitUntil { onAllNodesWithText(ADOPTED_STATUS_TITLE).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil { onAllNodesWithText(TIMEOUT_DETAIL).fetchSemanticsNodes().isNotEmpty() }
         waitUntil { onAllNodesWithText("Resend").fetchSemanticsNodes().isNotEmpty() }
     }
 
@@ -214,4 +222,14 @@ class MessageStatusDialogDatabaseScopeTest {
             replyId = null,
             source = source,
         )
+
+    private companion object {
+        /** Dialog-only strings: list rows render only the status text, never the dialog's title or detail line. */
+        const val ORIGINAL_STATUS_TITLE = "Message delivery status"
+        const val ADOPTED_STATUS_TITLE = "Error"
+
+        /** The timeout routing error's detail line, rendered by the dialog and never by the list row. */
+        const val TIMEOUT_DETAIL =
+            "No acknowledgment was received in time. Try again when you have better signal or more mesh coverage."
+    }
 }

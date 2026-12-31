@@ -130,10 +130,12 @@ class MessageListPublicationScopeTest {
         onNodeWithText(EMOJI).performClick()
         waitUntil { onAllNodesWithText(DIALOG_CHIP).fetchSemanticsNodes().isNotEmpty() }
 
-        // A same-database reload presents a new instance of the same row: same uuid, re-carried token.
-        chat.publish(listOf(message(1, sourceA, emojis = listOf(ownReaction()))))
+        // A same-database reload presents a new instance of the same row: same uuid, re-carried token, distinct
+        // rendered text, so its arrival proves the replacement page composed before the dialog claim is judged.
+        chat.publish(listOf(message(1, sourceA, emojis = listOf(ownReaction())).copy(text = "message 1 reloaded")))
         chat.finishReload()
 
+        waitUntil { onAllNodesWithText("message 1 reloaded").fetchSemanticsNodes().isNotEmpty() }
         waitUntil { onAllNodesWithText(DIALOG_CHIP).fetchSemanticsNodes().isNotEmpty() }
     }
 
@@ -164,10 +166,17 @@ class MessageListPublicationScopeTest {
         chat.finishReload()
         waitUntil { onAllNodesWithText(DIVIDER_TEXT).fetchSemanticsNodes().isNotEmpty() }
 
-        // A same-database reload presents new instances of the same rows: same uuids, re-carried token.
-        chat.publish(listOf(message(2, sourceA, read = false), message(1, sourceA)))
+        // A same-database reload presents new instances of the same rows: same uuids, re-carried token, distinct
+        // rendered text, so its arrival proves the replacement page composed before the divider claim is judged.
+        chat.publish(
+            listOf(
+                message(2, sourceA, read = false).copy(text = "message 2 reloaded"),
+                message(1, sourceA),
+            ),
+        )
         chat.finishReload()
 
+        waitUntil { onAllNodesWithText("message 2 reloaded").fetchSemanticsNodes().isNotEmpty() }
         waitUntil { onAllNodesWithText(DIVIDER_TEXT).fetchSemanticsNodes().isNotEmpty() }
     }
 
