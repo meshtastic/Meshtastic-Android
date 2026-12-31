@@ -16,6 +16,7 @@
  */
 package org.meshtastic.desktop.notification
 
+import co.touchlab.kermit.Logger
 import java.lang.foreign.Arena
 import java.lang.foreign.FunctionDescriptor
 import java.lang.foreign.Linker
@@ -23,42 +24,27 @@ import java.lang.foreign.MemoryLayout
 import java.lang.foreign.MemorySegment
 import java.lang.foreign.SymbolLookup
 import java.lang.foreign.ValueLayout.ADDRESS
+import java.lang.foreign.ValueLayout.JAVA_BYTE
 import java.lang.foreign.ValueLayout.JAVA_INT
 import java.lang.invoke.MethodHandle
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.UUID
-import java.util.concurrent.Callable
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
-
-private const val CALL_TIMEOUT_SECONDS = 5L
 
 /**
- * [WindowsToastBridge] over WinRT. Every call runs on one thread of its own, which [WinRt.start] puts in the
- * multithreaded apartment: no other code has chosen an apartment for it, and it needs no message loop.
+ * [WindowsToastBridge] over WinRT. [prepare] puts its thread in the multithreaded apartment, which needs no message
+ * loop, and [show] has to run on that same thread.
  */
 internal class WinRtToastBridge : WindowsToastBridge {
-    private val thread by lazy {
-        Executors.newSingleThreadExecutor { Thread(it, "windows-toast").apply { isDaemon = true } }
-    }
     private val winRt by lazy { WinRt() }
 
-    override fun prepare(appId: String): Boolean = onToastThread {
-        winRt.isRegistered(appId) &&
-            run {
-                winRt.start(appId)
-                true
-            }
-    }
+    override fun prepare(appId: String): Boolean = winRt.isRegistered(appId) &&
+        run {
+            winRt.start()
+            true
+        }
 
-    override fun show(appId: String, xml: String, tag: String, group: String): Boolean = onToastThread {
-        winRt.show(appId, xml, tag, group)
-        true
-    }
-
-    private fun onToastThread(block: () -> Boolean): Boolean =
-        thread.submit(Callable(block)).get(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+    override fun show(toast: Toast, isStillWanted: () -> Boolean): Boolean = winRt.show(toast, isStillWanted)
 }
 
 // IIDs and vtable slots are those of the Windows SDK's windows.ui.notifications.h and windows.data.xml.dom.h.
@@ -75,6 +61,7 @@ private const val SLOT_CREATE_TOAST_NOTIFICATION = 6
 private const val SLOT_SHOW = 6
 private const val SLOT_PUT_TAG = 6
 private const val SLOT_PUT_GROUP = 8
+private const val SLOT_PUT_SUPPRESS_POPUP = 10
 private const val SLOT_LOAD_XML = 6
 
 private const val RO_INIT_MULTITHREADED = 1
@@ -98,10 +85,24 @@ internal fun guidBytes(guid: String): ByteArray {
         .array()
 }
 
+/** Runs every release added to it, last first, on [close]; one that throws is logged and the rest still run. */
+internal class Releases : AutoCloseable {
+    private val releases = mutableListOf<() -> Unit>()
+
+    fun add(release: () -> Unit) {
+        releases.add(release)
+    }
+
+    override fun close() {
+        releases.asReversed().forEach { release ->
+            runCatching(release).onFailure { Logger.w(it) { "Releasing a Windows object failed" } }
+        }
+    }
+}
+
 private class WinRt {
     private val linker = Linker.nativeLinker()
     private val combase = SymbolLookup.libraryLookup("combase.dll", Arena.global())
-    private val shell32 = SymbolLookup.libraryLookup("shell32.dll", Arena.global())
     private val advapi32 = SymbolLookup.libraryLookup("advapi32.dll", Arena.global())
 
     private val roInitialize = function(combase, "RoInitialize", JAVA_INT)
@@ -109,7 +110,6 @@ private class WinRt {
     private val roActivateInstance = function(combase, "RoActivateInstance", ADDRESS, ADDRESS)
     private val windowsCreateString = function(combase, "WindowsCreateString", ADDRESS, JAVA_INT, ADDRESS)
     private val windowsDeleteString = function(combase, "WindowsDeleteString", ADDRESS)
-    private val setAppId = function(shell32, "SetCurrentProcessExplicitAppUserModelID", ADDRESS)
     private val regGetValue =
         function(advapi32, "RegGetValueW", ADDRESS, ADDRESS, ADDRESS, JAVA_INT, ADDRESS, ADDRESS, ADDRESS)
 
@@ -124,38 +124,40 @@ private class WinRt {
         }
     }
 
-    fun start(appId: String) {
+    fun start() {
         val initialized = roInitialize.invokeWithArguments(RO_INIT_MULTITHREADED) as Int
         if (initialized != RPC_E_CHANGED_MODE) check("RoInitialize", initialized)
-        Arena.ofConfined().use { check("set app ID", setAppId.invokeWithArguments(it.wide(appId)) as Int) }
     }
 
-    fun show(appId: String, xml: String, tag: String, group: String) {
-        ComScope().use { com ->
-            val document = com.activate("Windows.Data.Xml.Dom.XmlDocument")
-            com.call(com.query(document, IID_XML_DOCUMENT_IO), SLOT_LOAD_XML, com.string(xml))
+    fun show(toast: Toast, isStillWanted: () -> Boolean): Boolean = ComScope().use { com ->
+        val document = com.activate("Windows.Data.Xml.Dom.XmlDocument")
+        com.call(com.query(document, IID_XML_DOCUMENT_IO), SLOT_LOAD_XML, com.string(toast.xml))
 
-            val factory = com.factory("Windows.UI.Notifications.ToastNotification", IID_TOAST_FACTORY)
-            val content = com.query(document, IID_XML_DOCUMENT)
-            val toast = com.create { com.call(factory, SLOT_CREATE_TOAST_NOTIFICATION, content, it) }
+        val factory = com.factory("Windows.UI.Notifications.ToastNotification", IID_TOAST_FACTORY)
+        val content = com.query(document, IID_XML_DOCUMENT)
+        val notification = com.create { com.call(factory, SLOT_CREATE_TOAST_NOTIFICATION, content, it) }
 
-            if (tag.isNotEmpty()) {
-                val slotted = com.query(toast, IID_TOAST_2)
-                com.call(slotted, SLOT_PUT_TAG, com.string(tag))
-                com.call(slotted, SLOT_PUT_GROUP, com.string(group))
-            }
-
-            val manager = com.factory("Windows.UI.Notifications.ToastNotificationManager", IID_TOAST_MANAGER_STATICS)
-            val id = com.string(appId)
-            val notifier = com.create { com.call(manager, SLOT_CREATE_TOAST_NOTIFIER_WITH_ID, id, it) }
-            com.call(notifier, SLOT_SHOW, toast)
+        if (toast.tag.isNotEmpty()) {
+            val slotted = com.query(notification, IID_TOAST_2)
+            com.call(slotted, SLOT_PUT_TAG, com.string(toast.tag))
+            com.call(slotted, SLOT_PUT_GROUP, com.string(toast.group))
+            if (toast.suppressPopup) com.enable(slotted, SLOT_PUT_SUPPRESS_POPUP)
         }
+
+        val manager = com.factory("Windows.UI.Notifications.ToastNotificationManager", IID_TOAST_MANAGER_STATICS)
+        val id = com.string(toast.appId)
+        val notifier = com.create { com.call(manager, SLOT_CREATE_TOAST_NOTIFIER_WITH_ID, id, it) }
+        isStillWanted() &&
+            run {
+                com.call(notifier, SLOT_SHOW, notification)
+                true
+            }
     }
 
     /** The COM objects and strings of one toast, all released on [close], whether or not it was shown. */
     private inner class ComScope : AutoCloseable {
         private val arena = Arena.ofConfined()
-        private val releases = mutableListOf<() -> Unit>()
+        private val releases = Releases()
 
         fun string(value: String): MemorySegment {
             val out = arena.allocate(ADDRESS)
@@ -171,6 +173,7 @@ private class WinRt {
             val out = arena.allocate(ADDRESS)
             constructor(out)
             val created = out.get(ADDRESS, 0)
+            check(created.address() != 0L) { "Windows returned success and no object" }
             releases.add { method(created, SLOT_RELEASE, 0).invokeWithArguments(created) }
             return created
         }
@@ -197,9 +200,18 @@ private class WinRt {
             check("vtable slot $slot", result)
         }
 
+        /** Calls the setter in vtable [slot] of [target] with a WinRT `boolean` true. */
+        fun enable(target: MemorySegment, slot: Int) {
+            val setter = method(target, slot, FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_BYTE))
+            check("vtable slot $slot", setter.invokeWithArguments(target, 1.toByte()) as Int)
+        }
+
         override fun close() {
-            releases.asReversed().forEach { it() }
-            arena.close()
+            try {
+                releases.close()
+            } finally {
+                arena.close()
+            }
         }
 
         private fun guid(value: String): MemorySegment {
@@ -211,10 +223,14 @@ private class WinRt {
     }
 
     private fun method(target: MemorySegment, slot: Int, arguments: Int): MethodHandle {
+        val pointers = Array(arguments + 1) { ADDRESS }
+        return method(target, slot, FunctionDescriptor.of(JAVA_INT, *pointers))
+    }
+
+    private fun method(target: MemorySegment, slot: Int, descriptor: FunctionDescriptor): MethodHandle {
         val vtable = target.reinterpret(ADDRESS.byteSize()).get(ADDRESS, 0)
         val function = vtable.reinterpret((slot + 1) * ADDRESS.byteSize()).getAtIndex(ADDRESS, slot.toLong())
-        val pointers = Array(arguments + 1) { ADDRESS }
-        return linker.downcallHandle(function, FunctionDescriptor.of(JAVA_INT, *pointers))
+        return linker.downcallHandle(function, descriptor)
     }
 
     /** A function returning a 32-bit status, which all the ones used here do. */

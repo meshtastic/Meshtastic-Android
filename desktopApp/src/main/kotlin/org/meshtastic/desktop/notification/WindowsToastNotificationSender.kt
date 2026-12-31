@@ -18,6 +18,13 @@ package org.meshtastic.desktop.notification
 
 import co.touchlab.kermit.Logger
 import org.meshtastic.core.repository.Notification
+import java.util.concurrent.Callable
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /** The app ID Windows files the app's toasts under, registered by `desktopApp/packaging/windows/os-condition.wxf`. */
 internal const val WINDOWS_APP_ID = "org.meshtastic.MeshtasticDesktop"
@@ -26,48 +33,88 @@ internal const val WINDOWS_APP_ID = "org.meshtastic.MeshtasticDesktop"
 private const val MAX_TITLE_CODE_POINTS = 100
 private const val MAX_MESSAGE_CODE_POINTS = 500
 
-/** Shows Windows toasts. Returns false, leaving the notification to the tray icon, whenever one cannot be shown. */
-class WindowsToastNotificationSender internal constructor(private val bridge: WindowsToastBridge) :
-    NativeNotificationSender {
+/**
+ * Shows Windows toasts. Returns false, leaving the notification to the tray icon, whenever one cannot be shown.
+ *
+ * Every [bridge] call runs on one thread of this sender's own, so the apartment the bridge gives it is nobody else's.
+ */
+class WindowsToastNotificationSender
+internal constructor(
+    private val bridge: WindowsToastBridge,
+    private val callTimeout: Duration = 5.seconds,
+) : NativeNotificationSender {
     constructor() : this(WinRtToastBridge())
+
+    private val thread by lazy {
+        Executors.newSingleThreadExecutor { Thread(it, "windows-toast").apply { isDaemon = true } }
+    }
+
+    // Set for good by a call that outlives callTimeout: its notification is already in the tray, so it must not show.
+    @Volatile private var isTimedOut = false
+
+    private val shownTags = ConcurrentHashMap.newKeySet<String>()
 
     private val isReady: Boolean by lazy { attempt("setup") { bridge.prepare(WINDOWS_APP_ID) } }
 
-    override fun send(notification: Notification): Boolean = isReady &&
-        attempt("send") {
-            bridge.show(
-                appId = WINDOWS_APP_ID,
-                xml = toastXml(notification),
-                tag = notification.tag.orEmpty(),
-                group = notification.category.name,
-            )
-        }
+    override fun send(notification: Notification): Boolean {
+        if (isTimedOut || !isReady) return false
+        val tag = notification.tag.orEmpty()
+        val isUpdate = notification.onlyAlertOnce && tag in shownTags
+        val xml = toastXml(if (isUpdate) notification.copy(isSilent = true) else notification)
+        val isShown =
+            xml != null &&
+                attempt("send") {
+                    val toast = Toast(WINDOWS_APP_ID, xml, tag, notification.category.name, suppressPopup = isUpdate)
+                    bridge.show(toast) { !isTimedOut }
+                }
+        if (isShown && tag.isNotEmpty()) shownTags.add(tag)
+        return isShown
+    }
 
-    // runCatching, because a failed native lookup or link can throw an Error rather than an Exception.
-    private fun attempt(step: String, block: () -> Boolean): Boolean =
-        runCatching(block).onFailure { Logger.w(it) { "Windows toast $step failed" } }.getOrDefault(false)
+    private fun attempt(step: String, block: () -> Boolean): Boolean = runCatching {
+        thread.submit(Callable(block)).get(callTimeout.inWholeMilliseconds, TimeUnit.MILLISECONDS)
+    }
+        .onFailure {
+            if (it is TimeoutException) isTimedOut = true
+            if (it is InterruptedException) Thread.currentThread().interrupt()
+            Logger.w(it) { "Windows toast $step failed" }
+        }
+        .getOrDefault(false)
 }
+
+internal data class Toast(
+    val appId: String,
+    val xml: String,
+    val tag: String,
+    val group: String,
+    /** Goes to the notification center without popping up. */
+    val suppressPopup: Boolean,
+)
 
 /** The calls [WindowsToastNotificationSender] makes into Windows. */
 internal interface WindowsToastBridge {
-    /** Gets the process ready to show toasts; false when Windows would not show this app's. */
+    /** Gets the calling thread ready to show toasts; false when Windows would not show this app's. */
     fun prepare(appId: String): Boolean
 
-    /** Shows [xml]. A toast replaces the showing one with the same non-empty [tag] and [group]. */
-    fun show(appId: String, xml: String, tag: String, group: String): Boolean
+    /**
+     * Shows [toast], replacing the showing one with the same non-empty tag and group. Asks [isStillWanted] as late as
+     * it can, and returns false without showing when it says no.
+     */
+    fun show(toast: Toast, isStillWanted: () -> Boolean): Boolean
 }
 
-/** The only place mesh text enters a toast. */
-internal fun toastXml(notification: Notification): String {
+/** The only place mesh text enters a toast. Null when neither title nor message has anything to show. */
+internal fun toastXml(notification: Notification): String? {
     val texts =
         listOf(
             toastText(notification.title, MAX_TITLE_CODE_POINTS),
             toastText(notification.message, MAX_MESSAGE_CODE_POINTS),
         )
             .filter { it.isNotEmpty() }
-            .joinToString("") { "<text>$it</text>" }
+    if (texts.isEmpty()) return null
+    val lines = texts.joinToString("") { "<text>$it</text>" }
     val audio = if (notification.isSilent) """<audio silent="true"/>""" else ""
-    return """<toast><visual><binding template="ToastGeneric">$texts</binding></visual>$audio</toast>"""
+    return """<toast><visual><binding template="ToastGeneric">$lines</binding></visual>$audio</toast>"""
 }
 
 /** Cuts to [maxCodePoints], drops what XML 1.0 cannot hold, which would make Windows reject the toast, and escapes. */

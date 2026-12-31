@@ -19,20 +19,23 @@ package org.meshtastic.desktop.notification
 import org.meshtastic.core.repository.Notification
 import org.w3c.dom.Element
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 /** The WinRT calls themselves only run on Windows; this covers what reaches them and what happens when they fail. */
 class WindowsToastNotificationSenderTest {
 
-    private data class Shown(val appId: String, val xml: String, val tag: String, val group: String)
-
     private class FakeBridge(var prepare: () -> Boolean = { true }, var show: () -> Boolean = { true }) :
         WindowsToastBridge {
-        val shown = mutableListOf<Shown>()
+        val shown = CopyOnWriteArrayList<Toast>()
         var preparations = 0
 
         override fun prepare(appId: String): Boolean {
@@ -40,14 +43,16 @@ class WindowsToastNotificationSenderTest {
             return prepare.invoke()
         }
 
-        override fun show(appId: String, xml: String, tag: String, group: String): Boolean {
-            shown.add(Shown(appId, xml, tag, group))
+        override fun show(toast: Toast, isStillWanted: () -> Boolean): Boolean {
+            shown.add(toast)
             return show.invoke()
         }
     }
 
     private val bridge = FakeBridge()
     private val sender = WindowsToastNotificationSender(bridge)
+
+    private fun xml(notification: Notification) = assertNotNull(toastXml(notification))
 
     private fun elements(xml: String, name: String): List<Element> {
         val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(xml.byteInputStream())
@@ -62,7 +67,7 @@ class WindowsToastNotificationSenderTest {
         val title = "</text><text>injected & \"quoted\" 'too'"
         val message = "<toast launch='x'>&amp; ]]> line\nnext"
 
-        val xml = toastXml(Notification(title, message))
+        val xml = xml(Notification(title, message))
 
         assertEquals(listOf(title, message), texts(xml))
         assertEquals("", elements(xml, "toast").single().getAttribute("launch"))
@@ -71,30 +76,30 @@ class WindowsToastNotificationSenderTest {
 
     @Test
     fun `characters XML cannot hold are dropped`() {
-        val xml = toastXml(Notification("a\u0000b\u0007c\u001Bd", "e\uFFFEf\uFFFFg\uD800h 📡"))
+        val xml = xml(Notification("a\u0000b\u0007c\u001Bd", "e\uFFFEf\uFFFFg\uD800h 📡"))
 
         assertEquals(listOf("abcd", "efgh 📡"), texts(xml))
     }
 
     @Test
     fun `long text is cut so the toast stays within what Windows accepts`() {
-        val xml = toastXml(Notification(title = "'".repeat(10_000), message = "\"".repeat(10_000)))
+        val xml = xml(Notification(title = "'".repeat(10_000), message = "\"".repeat(10_000)))
 
-        assertTrue(xml.encodeToByteArray().size <= 5 * 1024, "toast XML is ${xml.length} characters")
+        assertTrue(xml.encodeToByteArray().size <= 5 * 1024, "toast XML is ${xml.encodeToByteArray().size} bytes")
         assertEquals(listOf(100, 500), texts(xml).map { it.length })
     }
 
     @Test
     fun `a cut never splits a character`() {
-        val xml = toastXml(Notification(title = "📡".repeat(200), message = "hi"))
+        val xml = xml(Notification(title = "📡".repeat(200), message = "hi"))
 
         assertEquals("📡".repeat(100), texts(xml).first())
     }
 
     @Test
     fun `only a silent notification silences the toast`() {
-        val silent = elements(toastXml(Notification("a", "b", isSilent = true)), "audio")
-        val loud = elements(toastXml(Notification("a", "b")), "audio")
+        val silent = elements(xml(Notification("a", "b", isSilent = true)), "audio")
+        val loud = elements(xml(Notification("a", "b")), "audio")
 
         assertEquals(listOf("true"), silent.map { it.getAttribute("silent") })
         assertEquals(emptyList(), loud)
@@ -140,6 +145,86 @@ class WindowsToastNotificationSenderTest {
         bridge.show = { true }
 
         assertTrue(sender.send(Notification("a", "b")))
+    }
+
+    @Test
+    fun `a notification with nothing to show goes to the tray`() {
+        assertFalse(sender.send(Notification(title = "\u0000", message = "")))
+        assertEquals(0, bridge.shown.size)
+    }
+
+    @Test
+    fun `a repeat that may only alert once updates without popping up or sounding`() {
+        val advisory = Notification("a", "b", category = Notification.Category.Client, id = 7, onlyAlertOnce = true)
+        bridge.show = { false }
+        sender.send(advisory)
+        bridge.show = { true }
+        sender.send(advisory)
+        sender.send(advisory)
+        sender.send(advisory.copy(onlyAlertOnce = false))
+
+        assertEquals(listOf(false, false, true, false), bridge.shown.map { it.suppressPopup })
+        assertEquals(listOf(0, 0, 1, 0), bridge.shown.map { elements(it.xml, "audio").size })
+    }
+
+    @Test
+    fun `a call that times out turns toasts off and its late toast is not shown`() {
+        val release = CountDownLatch(1)
+        val finished = CountDownLatch(1)
+        var wantedLate = true
+        val slow =
+            object : WindowsToastBridge {
+                var calls = 0
+
+                override fun prepare(appId: String) = true
+
+                override fun show(toast: Toast, isStillWanted: () -> Boolean): Boolean {
+                    calls++
+                    release.await()
+                    wantedLate = isStillWanted()
+                    finished.countDown()
+                    return true
+                }
+            }
+        val impatient = WindowsToastNotificationSender(slow, callTimeout = 200.milliseconds)
+
+        assertFalse(impatient.send(Notification("a", "b")))
+        release.countDown()
+        assertTrue(finished.await(5, TimeUnit.SECONDS))
+        assertFalse(wantedLate)
+        assertFalse(impatient.send(Notification("c", "d")))
+        assertEquals(1, slow.calls)
+    }
+
+    @Test
+    fun `an interrupted send stays interrupted`() {
+        val release = CountDownLatch(1)
+        assertTrue(sender.send(Notification("a", "b")))
+        bridge.show = {
+            release.await()
+            true
+        }
+
+        Thread.currentThread().interrupt()
+        val isShown = sender.send(Notification("c", "d"))
+        val wasInterrupted = Thread.interrupted()
+        release.countDown()
+
+        assertFalse(isShown)
+        assertTrue(wasInterrupted)
+    }
+
+    @Test
+    fun `one release that throws does not stop the others`() {
+        val released = mutableListOf<Int>()
+        val releases = Releases()
+        releases.add { released.add(1) }
+        releases.add { error("boom") }
+        releases.add { released.add(3) }
+
+        releases.close()
+
+        assertEquals(listOf(3, 1), released)
     }
 
     @Test
