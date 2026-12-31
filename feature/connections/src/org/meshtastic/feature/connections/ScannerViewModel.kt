@@ -142,6 +142,17 @@ private fun untranslatedScanStartFailureMessage(reason: BleScanStartFailureReaso
 private fun isBleAddress(address: String?): Boolean =
     address?.firstOrNull().let { it == InterfaceId.BLUETOOTH.id || it == '!' }
 
+private fun BleDevice.meaningfulName(): String? = name?.takeIf { it.isNotBlank() }
+
+private data class RetainedNameBleDevice(private val delegate: BleDevice, override val name: String) :
+    BleDevice by delegate {
+    override fun toString(): String =
+        "RetainedNameBleDevice(name=${name.anonymize}, address=${delegate.address.anonymize})"
+}
+
+private fun BleDevice.withRetainedName(retainedName: String?): BleDevice =
+    if (retainedName == null || name == retainedName) this else RetainedNameBleDevice(this, retainedName)
+
 private fun Duration.roundedUpWholeSeconds(): Long {
     val completeSeconds = inWholeSeconds
     return completeSeconds + if (this > completeSeconds.seconds) 1 else 0
@@ -357,12 +368,26 @@ open class ScannerViewModel(
                     }
 
             // For bonded devices, attach the latest scan RSSI (if we've seen an advertisement this session) so the
-            // UI can show the signal indicator, but keep them sorted by name for stability.
+            // UI can show the signal indicator, but keep them sorted by name for stability. Keep the bonded name
+            // when the advertisement carries none, without discarding the latest scan data.
             val bondedForUi =
                 bonded
                     .map { entry ->
                         val scanned = scannedMap[entry.address]
-                        if (scanned != null && scanned.rssi != null) entry.copy(device = scanned) else entry
+                        if (scanned == null) {
+                            entry
+                        } else {
+                            val scannedName = scanned.meaningfulName()
+                            if (scanned.rssi != null) {
+                                val retainedName = scannedName ?: entry.device.meaningfulName()
+                                entry.copy(device = scanned.withRetainedName(retainedName))
+                            } else if (scannedName != null) {
+                                // Keep the bonded device's known signal and state; only the label changes.
+                                entry.copy(device = entry.device.withRetainedName(scannedName))
+                            } else {
+                                entry
+                            }
+                        }
                     }
                     .sortedBy { it.name }
 
@@ -507,19 +532,30 @@ open class ScannerViewModel(
                         .collect { device ->
                             scannedBleDevices.update { current ->
                                 val existing = current[device.address]
-                                // Replace if RSSI changed so the UI reflects the latest advertisement. Keep the same
-                                // instance otherwise to avoid unnecessary recomposition.
-                                if (existing != null && existing.rssi == device.rssi) {
+                                // Keep the last meaningful name for this address while its scan entry exists, and
+                                // carry the latest scan data. Take every new nonblank name immediately, even when
+                                // RSSI is unchanged; otherwise keep the same instance to avoid unnecessary work.
+                                val retainedName = device.meaningfulName() ?: existing?.meaningfulName()
+                                if (
+                                    existing != null &&
+                                    existing.rssi == device.rssi &&
+                                    existing.meaningfulName() == retainedName
+                                ) {
                                     current
                                 } else {
-                                    current + (device.address to device)
+                                    current + (device.address to device.withRetainedName(retainedName))
                                 }
                             }
                             if (device.address !in discoveryOrder.value) {
                                 discoveryOrder.update { it + device.address }
                             }
                             // A chooser pick is the selection: connect now, while the browser still has the device.
-                            if (bleScanner.picksDevice) onSelected(DeviceListEntry.Ble(device = device, bonded = false))
+                            // Use the retained name accepted into the post-update map while delegating to this device.
+                            if (bleScanner.picksDevice) {
+                                val retainedName = scannedBleDevices.value[device.address]?.meaningfulName()
+                                val selected = device.withRetainedName(retainedName)
+                                onSelected(DeviceListEntry.Ble(device = selected, bonded = false))
+                            }
                         }
                 } catch (ex: BleScanStartException) {
                     handleBleScanStartFailure(ex, generation)

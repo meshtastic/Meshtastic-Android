@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
+import org.meshtastic.core.ble.BleConnectionState
 import org.meshtastic.core.ble.BleDevice
 import org.meshtastic.core.ble.BleScanStartException
 import org.meshtastic.core.ble.BleScanStartFailureReason
@@ -32,6 +33,7 @@ import org.meshtastic.core.datastore.model.PendingFirmwareRecovery
 import org.meshtastic.core.model.DeviceType
 import org.meshtastic.core.network.repository.DiscoveredService
 import org.meshtastic.core.testing.ble.FakeBleDevice
+import org.meshtastic.core.testing.support.TestDataFactory
 import org.meshtastic.feature.connections.domain.usecase.UsbScanner
 import org.meshtastic.feature.connections.model.DeviceListEntry
 import org.meshtastic.feature.connections.model.DiscoveredDevices
@@ -708,6 +710,298 @@ class ScannerViewModelTest : ScannerViewModelTestFixture() {
             assertEquals(3, afterRssiUpdate.size)
             assertEquals(device1.address, (afterRssiUpdate[1] as DeviceListEntry.Ble).address)
             assertEquals(-20, (afterRssiUpdate[1] as DeviceListEntry.Ble).device.rssi)
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `bleDevicesForUi retains the last named BLE device across unnamed advertisements`() = runTest {
+        val address = "01:02:03:04:05:06"
+        val scanFlow = MutableStateFlow<BleDevice?>(null)
+        bleScanner.defaultScan = scanFlow.filterNotNull()
+
+        viewModel.bleDevicesForUi.test {
+            testScheduler.runCurrent()
+            assertEquals(emptyList(), viewModel.bleDevicesForUi.value)
+            viewModel.startBleScan()
+            testScheduler.runCurrent()
+
+            scanFlow.value = FakeBleDevice(address = address, name = "Node A", rssi = -50)
+            testScheduler.runCurrent()
+            val named = viewModel.bleDevicesForUi.value.single() as DeviceListEntry.Ble
+            assertEquals("Node A", named.name)
+            assertEquals(-50, named.device.rssi)
+
+            scanFlow.value = FakeBleDevice(address = address, name = null, rssi = -60)
+            testScheduler.runCurrent()
+            val unnamed = viewModel.bleDevicesForUi.value.single() as DeviceListEntry.Ble
+            assertEquals("Node A", unnamed.name)
+            assertEquals(-60, unnamed.device.rssi)
+
+            scanFlow.value = FakeBleDevice(address = address, name = "   ", rssi = -70)
+            testScheduler.runCurrent()
+            val blank = viewModel.bleDevicesForUi.value.single() as DeviceListEntry.Ble
+            assertEquals("Node A", blank.name)
+            assertEquals(-70, blank.device.rssi)
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `bleDevicesForUi takes a new BLE name at the same RSSI and does not retain the old name`() = runTest {
+        val address = "01:02:03:04:05:06"
+        val scanFlow = MutableStateFlow<BleDevice?>(null)
+        bleScanner.defaultScan = scanFlow.filterNotNull()
+
+        viewModel.bleDevicesForUi.test {
+            testScheduler.runCurrent()
+            assertEquals(emptyList(), viewModel.bleDevicesForUi.value)
+            viewModel.startBleScan()
+            testScheduler.runCurrent()
+
+            scanFlow.value = FakeBleDevice(address = address, name = "Old Name", rssi = -50)
+            testScheduler.runCurrent()
+            assertEquals("Old Name", (viewModel.bleDevicesForUi.value.single() as DeviceListEntry.Ble).name)
+
+            scanFlow.value = FakeBleDevice(address = address, name = "New Name", rssi = -50)
+            testScheduler.runCurrent()
+            val renamed = viewModel.bleDevicesForUi.value.single() as DeviceListEntry.Ble
+            assertEquals("New Name", renamed.name)
+            assertEquals(-50, renamed.device.rssi)
+
+            scanFlow.value = FakeBleDevice(address = address, name = null, rssi = -60)
+            testScheduler.runCurrent()
+            val unnamed = viewModel.bleDevicesForUi.value.single() as DeviceListEntry.Ble
+            assertEquals("New Name", unnamed.name)
+            assertEquals(-60, unnamed.device.rssi)
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `bleDevicesForUi replaces the unnamed fallback with a name at the same RSSI`() = runTest {
+        val address = "01:02:03:04:05:06"
+        val scanFlow = MutableStateFlow<BleDevice?>(null)
+        bleScanner.defaultScan = scanFlow.filterNotNull()
+
+        viewModel.bleDevicesForUi.test {
+            testScheduler.runCurrent()
+            assertEquals(emptyList(), viewModel.bleDevicesForUi.value)
+            viewModel.startBleScan()
+            testScheduler.runCurrent()
+
+            scanFlow.value = FakeBleDevice(address = address, name = "   ", rssi = -50)
+            testScheduler.runCurrent()
+            val unnamed = viewModel.bleDevicesForUi.value.single() as DeviceListEntry.Ble
+            assertEquals("unnamed-01:02:03:04:05:06", unnamed.name)
+            assertEquals(-50, unnamed.device.rssi)
+
+            scanFlow.value = FakeBleDevice(address = address, name = "Node A", rssi = -50)
+            testScheduler.runCurrent()
+            val named = viewModel.bleDevicesForUi.value.single() as DeviceListEntry.Ble
+            assertEquals("Node A", named.name)
+            assertEquals(-50, named.device.rssi)
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `bleDevicesForUi keeps retained names isolated per address`() = runTest {
+        val addressA = "01:02:03:04:05:06"
+        val addressB = "01:02:03:04:05:07"
+        val scanFlow = MutableStateFlow<BleDevice?>(null)
+        bleScanner.defaultScan = scanFlow.filterNotNull()
+
+        viewModel.bleDevicesForUi.test {
+            testScheduler.runCurrent()
+            assertEquals(emptyList(), viewModel.bleDevicesForUi.value)
+            viewModel.startBleScan()
+            testScheduler.runCurrent()
+
+            scanFlow.value = FakeBleDevice(address = addressA, name = "Node A", rssi = -50)
+            testScheduler.runCurrent()
+            val named = viewModel.bleDevicesForUi.value.single() as DeviceListEntry.Ble
+            assertEquals("Node A", named.name)
+            assertEquals(-50, named.device.rssi)
+
+            scanFlow.value = FakeBleDevice(address = addressA, name = null, rssi = -70)
+            testScheduler.runCurrent()
+            val unnamedA = viewModel.bleDevicesForUi.value.single() as DeviceListEntry.Ble
+            assertEquals("Node A", unnamedA.name)
+            assertEquals(-70, unnamedA.device.rssi)
+
+            scanFlow.value = FakeBleDevice(address = addressB, name = null, rssi = -60)
+            testScheduler.runCurrent()
+            val rows = viewModel.bleDevicesForUi.value
+            assertEquals(2, rows.size)
+            val rowA = rows.first { it.address == addressA } as DeviceListEntry.Ble
+            val rowB = rows.first { it.address == addressB } as DeviceListEntry.Ble
+            assertEquals("Node A", rowA.name)
+            assertEquals("unnamed-01:02:03:04:05:07", rowB.name)
+            assertEquals(-70, rowA.device.rssi)
+            assertEquals(-60, rowB.device.rssi)
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `BLE picker saves the retained name for an unnamed repeat pick of the same address`() = runTest {
+        val address = "01:02:03:04:05:06"
+        bleScanner.picksDevice = true
+
+        bleScanner.defaultScan = flowOf(FakeBleDevice(address = address, name = "Node A", rssi = -50))
+        viewModel.startBleScan()
+        assertEquals("Node A", harness.radioPrefs.devName.value)
+
+        harness.radioPrefs.setDevName(null)
+        assertNull(harness.radioPrefs.devName.value)
+
+        bleScanner.defaultScan = flowOf(FakeBleDevice(address = address, name = null, rssi = -60))
+        viewModel.startBleScan()
+        assertEquals("Node A", harness.radioPrefs.devName.value)
+    }
+
+    @Test
+    fun `BLE picker does not reuse another address's retained name`() = runTest {
+        val addressA = "01:02:03:04:05:06"
+        val addressB = "01:02:03:04:05:07"
+        val addressC = "01:02:03:04:05:08"
+        bleScanner.picksDevice = true
+
+        bleScanner.defaultScan = flowOf(FakeBleDevice(address = addressA, name = "Node A", rssi = -50))
+        viewModel.startBleScan()
+        assertEquals("Node A", harness.radioPrefs.devName.value)
+
+        harness.radioPrefs.setDevName(null)
+        assertNull(harness.radioPrefs.devName.value)
+        bleScanner.defaultScan = flowOf(FakeBleDevice(address = addressB, name = "Node B", rssi = -40))
+        viewModel.startBleScan()
+        assertEquals("Node B", harness.radioPrefs.devName.value)
+
+        harness.radioPrefs.setDevName(null)
+        assertNull(harness.radioPrefs.devName.value)
+        bleScanner.defaultScan = flowOf(FakeBleDevice(address = addressB, name = "   ", rssi = -45))
+        viewModel.startBleScan()
+        assertEquals("Node B", harness.radioPrefs.devName.value)
+
+        harness.radioPrefs.setDevName(null)
+        assertNull(harness.radioPrefs.devName.value)
+        bleScanner.defaultScan = flowOf(FakeBleDevice(address = addressA, name = null, rssi = -60))
+        viewModel.startBleScan()
+        assertEquals("Node A", harness.radioPrefs.devName.value)
+
+        harness.radioPrefs.setDevName(null)
+        assertNull(harness.radioPrefs.devName.value)
+        bleScanner.defaultScan = flowOf(FakeBleDevice(address = addressC, name = "   ", rssi = -55))
+        viewModel.startBleScan()
+        assertEquals("unnamed-01:02:03:04:05:08", harness.radioPrefs.devName.value)
+    }
+
+    @Test
+    fun `bleDevicesForUi applies a meaningful RSSI-less bonded scan rename and preserves the bonded signal and node`() =
+        runTest {
+            val address = "0D:0E:0F:10:11:12"
+            val node = TestDataFactory.createTestNode(num = 42, longName = "Saved Node")
+            val bondedBle =
+                FakeBleDevice(
+                    address = address,
+                    name = "Bonded C",
+                    initialState = BleConnectionState.Connected,
+                    rssi = -70,
+                )
+            val bondedDevice = DeviceListEntry.Ble(device = bondedBle, bonded = true, node = node)
+            val scanFlow = MutableStateFlow<BleDevice?>(null)
+            bleScanner.defaultScan = scanFlow.filterNotNull()
+            harness.radioInterfaceService.setDeviceAddress(bondedDevice.fullAddress)
+
+            viewModel.bleDevicesForUi.test {
+                testScheduler.runCurrent()
+                assertEquals(emptyList(), viewModel.bleDevicesForUi.value)
+
+                baseDevicesFlow.value = DiscoveredDevices(bleDevices = listOf(bondedDevice))
+                testScheduler.runCurrent()
+                val selectedRow = viewModel.bleDevicesForUi.value.single() as DeviceListEntry.Ble
+                assertEquals("Bonded C", selectedRow.name)
+
+                viewModel.startBleScan()
+                testScheduler.runCurrent()
+                scanFlow.value = FakeBleDevice(address = address, name = "Renamed C", rssi = null)
+                testScheduler.runCurrent()
+                val renamed = viewModel.bleDevicesForUi.value.single() as DeviceListEntry.Ble
+                assertEquals("Renamed C", renamed.name)
+                assertEquals(-70, renamed.device.rssi)
+                assertTrue(renamed.device.isConnected)
+                assertTrue(renamed.bonded)
+                assertEquals(node, renamed.node)
+                assertEquals(bondedDevice.fullAddress, renamed.fullAddress)
+
+                scanFlow.value = FakeBleDevice(address = address, name = "   ", rssi = null)
+                testScheduler.runCurrent()
+                val retained = viewModel.bleDevicesForUi.value.single() as DeviceListEntry.Ble
+                assertEquals("Renamed C", retained.name)
+                assertEquals(-70, retained.device.rssi)
+                assertTrue(retained.device.isConnected)
+                assertTrue(retained.bonded)
+                assertEquals(node, retained.node)
+                assertEquals(bondedDevice.fullAddress, retained.fullAddress)
+
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `bleDevicesForUi keeps a bonded name and node when the first advertisement is unnamed`() = runTest {
+        val address = "0D:0E:0F:10:11:12"
+        val node = TestDataFactory.createTestNode(num = 42, longName = "Saved Node")
+        val bondedBle = FakeBleDevice(address = address, name = "Bonded C", rssi = null)
+        val bondedDevice = DeviceListEntry.Ble(device = bondedBle, bonded = true, node = node)
+        val scanFlow = MutableStateFlow<BleDevice?>(null)
+        bleScanner.defaultScan = scanFlow.filterNotNull()
+
+        harness.radioInterfaceService.setDeviceAddress(bondedDevice.fullAddress)
+
+        viewModel.bleDevicesForUi.test {
+            testScheduler.runCurrent()
+            assertEquals(emptyList(), viewModel.bleDevicesForUi.value)
+
+            baseDevicesFlow.value = DiscoveredDevices(bleDevices = listOf(bondedDevice))
+            testScheduler.runCurrent()
+            val selectedRow = viewModel.bleDevicesForUi.value.single() as DeviceListEntry.Ble
+            assertEquals("Bonded C", selectedRow.name)
+            assertEquals(bondedDevice.fullAddress, selectedRow.fullAddress)
+
+            viewModel.startBleScan()
+            testScheduler.runCurrent()
+            scanFlow.value = FakeBleDevice(address = address, name = "   ", rssi = -60)
+            testScheduler.runCurrent()
+            val merged = viewModel.bleDevicesForUi.value.single() as DeviceListEntry.Ble
+            assertEquals("Bonded C", merged.name)
+            assertEquals(-60, merged.device.rssi)
+            assertTrue(merged.bonded)
+            assertEquals(node, merged.node)
+            assertEquals(bondedDevice.fullAddress, merged.fullAddress)
+
+            scanFlow.value = FakeBleDevice(address = address, name = null, rssi = -55)
+            testScheduler.runCurrent()
+            val afterNull = viewModel.bleDevicesForUi.value.single() as DeviceListEntry.Ble
+            assertEquals("Bonded C", afterNull.name)
+            assertEquals(-55, afterNull.device.rssi)
+            assertEquals(node, afterNull.node)
+
+            scanFlow.value = FakeBleDevice(address = "01:02:03:04:05:06", name = "Node B", rssi = -40)
+            testScheduler.runCurrent()
+            val rows = viewModel.bleDevicesForUi.value
+            assertEquals(2, rows.size)
+            val afterOtherDevice = rows.first { it.address == address } as DeviceListEntry.Ble
+            assertEquals(afterNull, afterOtherDevice)
+            assertEquals("Bonded C", afterOtherDevice.name)
+            assertEquals(-55, afterOtherDevice.device.rssi)
+            assertEquals(node, afterOtherDevice.node)
 
             cancelAndIgnoreRemainingEvents()
         }
