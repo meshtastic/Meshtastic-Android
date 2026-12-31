@@ -26,12 +26,14 @@ import org.meshtastic.tak.TakPacketV2Data
  * imports: a MissionPackageManifest v2 zip holding the route as a KML LineString.
  *
  * The package is built from the decoded packet, never from CoT XML. Its coordinates are the packet's integers, its
- * names are constants or hashes, and the only sender text in it is the route name.
+ * names are constants, hashes or the cleaned uid, and the only sender text in it is the route name.
+ *
+ * ATAK copies the KML into one shared overlays folder under its entry name, so that name is unique to the route.
  */
 internal object RouteDataPackageGenerator {
 
-    const val KML_ENTRY_NAME = "route.kml"
-    const val MANIFEST_ENTRY_NAME = "manifest.xml"
+    /** The only path ATAK reads a manifest from. */
+    const val MANIFEST_ENTRY_NAME = "MANIFEST/manifest.xml"
 
     /** The SDK's limit for a route sent over several frames. */
     const val MAX_WAYPOINTS = 64
@@ -51,7 +53,7 @@ internal object RouteDataPackageGenerator {
     private const val NONCHARACTER_FFFE = 0xFFFE
     private val UNSAFE_FILE_NAME_CHARS = Regex("[^a-zA-Z0-9._-]")
 
-    data class RoutePackage(val fileName: String, val kml: String, val manifest: String)
+    data class RoutePackage(val fileName: String, val kmlEntryName: String, val kml: String, val manifest: String)
 
     /**
      * Returns null unless [packet] is a route with 2 to [MAX_WAYPOINTS] waypoints that are all on the globe. One bad
@@ -71,7 +73,10 @@ internal object RouteDataPackageGenerator {
         val name = routeName(packet.callsign, route.truncated).xmlEscaped()
         val uidHash = packet.uid.encodeUtf8().sha256().hex()
         val fileStem =
-            packet.uid.replace(UNSAFE_FILE_NAME_CHARS, "_").trim('.').take(MAX_FILE_STEM_LENGTH).ifEmpty { "route" }
+            packet.uid.replace(UNSAFE_FILE_NAME_CHARS, "_").trim('.').take(MAX_FILE_STEM_LENGTH).ifEmpty { "route" } +
+                "-" +
+                uidHash.take(FILE_HASH_LENGTH)
+        val kmlEntryName = "$fileStem.kml"
 
         val kml = buildString {
             appendLine("""<?xml version="1.0" encoding="UTF-8"?>""")
@@ -105,12 +110,12 @@ internal object RouteDataPackageGenerator {
             appendLine("""    <Parameter name="onReceiveDelete" value="true"/>""")
             appendLine("  </Configuration>")
             appendLine("  <Contents>")
-            appendLine("""    <Content ignore="false" zipEntry="$KML_ENTRY_NAME"/>""")
+            appendLine("""    <Content ignore="false" zipEntry="$kmlEntryName"/>""")
             appendLine("  </Contents>")
             append("</MissionPackageManifest>")
         }
 
-        return RoutePackage("$fileStem-${uidHash.take(FILE_HASH_LENGTH)}.zip", kml, manifest)
+        return RoutePackage("$fileStem.zip", kmlEntryName, kml, manifest)
     }
 
     /** Returns the package's file name and zip bytes, or null when [buildPackage] refuses the packet. */
@@ -119,7 +124,7 @@ internal object RouteDataPackageGenerator {
         val zipBytes =
             ZipArchiver.createZip(
                 mapOf(
-                    KML_ENTRY_NAME to pkg.kml.encodeToByteArray(),
+                    pkg.kmlEntryName to pkg.kml.encodeToByteArray(),
                     MANIFEST_ENTRY_NAME to pkg.manifest.encodeToByteArray(),
                 ),
             )

@@ -32,7 +32,7 @@ class RoutePackageZipTest {
     }
 
     @Test
-    fun `a route package holds only the kml and the manifest`() {
+    fun `a route package holds its own kml and the manifest where ATAK reads it`() {
         val link = TakPacketV2Data.Payload.Route.Link(latI = 400_000_000, lonI = -750_000_000)
         val packet =
             TakPacketV2Data(
@@ -43,12 +43,13 @@ class RoutePackageZipTest {
 
         val (_, zip) = assertNotNull(RouteDataPackageGenerator.generateDataPackage(packet))
 
-        assertEquals(listOf("route.kml", "manifest.xml"), entryNames(zip))
+        assertEquals(listOf("_.._evil-0fbfd372.kml", "MANIFEST/manifest.xml"), entryNames(zip))
     }
 
     @Test
-    fun `an entry name that is a path is refused`() {
-        for (name in listOf("../evil.kml", "dir/evil.kml", "dir\\evil.kml", "..", "")) {
+    fun `an entry name that climbs or is absolute is refused`() {
+        val names = listOf("../evil.kml", "dir/../../evil.kml", "/evil.kml", "dir//evil.kml", "dir\\evil.kml", "..", "")
+        for (name in names) {
             assertFailsWith<IllegalArgumentException>(name) { ZipArchiver.createZip(mapOf(name to ByteArray(1))) }
         }
     }

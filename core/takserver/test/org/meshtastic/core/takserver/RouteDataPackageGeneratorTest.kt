@@ -49,19 +49,22 @@ class RouteDataPackageGeneratorTest {
     // Hashes below are `printf '<uid>' | sha256sum`.
 
     @Test
-    fun `a uid holding a path names neither the entry nor the manifest`() {
+    fun `a uid holding a path gives names with no path in them`() {
         val pkg = packageOf(routePacket(uid = "../../evil"))
 
         assertEquals("_.._evil-0fbfd372.zip", pkg.fileName)
-        assertContains(pkg.manifest, """zipEntry="route.kml"""")
+        assertEquals("_.._evil-0fbfd372.kml", pkg.kmlEntryName)
+        assertContains(pkg.manifest, """zipEntry="_.._evil-0fbfd372.kml"""")
         assertContains(pkg.manifest, """value="Meshtastic Route.0fbfd372a48342dc27d6581c1a3f8766"""")
-        assertFalse(pkg.manifest.contains("evil"))
+        assertFalse(pkg.manifest.contains("/evil"))
     }
 
     @Test
     fun `uids that clean to the same text get different files`() {
         assertEquals("a_b-c14cddc0.zip", packageOf(routePacket(uid = "a/b")).fileName)
         assertEquals("a_b-648fa9b3.zip", packageOf(routePacket(uid = "a_b")).fileName)
+        assertEquals("a_b-c14cddc0.kml", packageOf(routePacket(uid = "a/b")).kmlEntryName)
+        assertEquals("a_b-648fa9b3.kml", packageOf(routePacket(uid = "a_b")).kmlEntryName)
     }
 
     @Test

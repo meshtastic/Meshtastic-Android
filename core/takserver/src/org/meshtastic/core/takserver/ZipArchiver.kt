@@ -22,13 +22,14 @@ package org.meshtastic.core.takserver
  * Each entry in [entries] is a mapping of zip entry name to its raw byte content.
  */
 internal expect object ZipArchiver {
-    /** @throws IllegalArgumentException if an entry name is not a plain file name, see [requirePlainZipEntryName]. */
+    /** @throws IllegalArgumentException if an entry name climbs or is absolute, see [requireSafeZipEntryName]. */
     fun createZip(entries: Map<String, ByteArray>): ByteArray
 }
 
-/** An entry name is written as given, so a path in it would place the file outside the folder it is unpacked to. */
-internal fun requirePlainZipEntryName(name: String) {
-    val plain =
-        name.isNotEmpty() && name != "." && name != ".." && name.none { it == '/' || it == '\\' || it.code == 0 }
-    require(plain) { "Zip entry name is not a plain file name" }
+/** An entry name is written as given, so one that climbs or is absolute would place the file outside the folder. */
+internal fun requireSafeZipEntryName(name: String) {
+    val safe =
+        name.none { it == '\\' || it.code == 0 } &&
+            name.split('/').all { segment -> segment.isNotEmpty() && segment != "." && segment != ".." }
+    require(safe) { "Zip entry name leaves the folder it is unpacked to" }
 }
