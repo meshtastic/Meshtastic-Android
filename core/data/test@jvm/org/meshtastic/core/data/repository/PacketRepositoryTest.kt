@@ -2784,6 +2784,69 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
     }
 
     @Test
+    fun `a newer failure survives an older requeue recovery during enumeration`() = runTest(testDispatcher) {
+        val contact = "0^all"
+        val initial = dbProvider.currentDb.value
+        val dir = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "packetQueueNewerFailure-${Uuid.random()}"
+        FileSystem.SYSTEM.createDirectories(dir)
+        val file = dir / "a.db"
+        val driver =
+            GatedSqliteDriver(
+                BusyTimeoutSQLiteDriver(BundledSQLiteDriver()),
+                pauseOnSql = { sql -> "UPDATE" in sql && "packet" in sql },
+            )
+        var oldHandle: MeshtasticDatabase? = null
+        var otherHandle: MeshtasticDatabase? = null
+        var enumeration: Deferred<List<PersistedQueuedPacket>>? = null
+        try {
+            val oldDb = openFileBackedDatabase(file, driver).also { oldHandle = it }
+            dbProvider.switchTo(oldDb)
+            val saved = repository.saveQueuedPacket(0, contact, queuedPacket(1, "unsent in A"), 1L)
+            val claim = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(saved.id, saved.ownerToken))
+            val otherDb = getInMemoryDatabaseBuilder().build().also { otherHandle = it }
+            dbProvider.switchTo(otherDb)
+            assertEquals(
+                QueuedSettlementOutcome.Deferred,
+                repository.rollbackEnroutePacket(claim, refusedBeforeSend = true),
+            )
+            dbProvider.switchTo(oldDb)
+
+            driver.arm()
+            enumeration = async(Dispatchers.IO) { repository.getQueuedPackets() }
+            assertTrue(driver.reached.await(5, TimeUnit.SECONDS), "the old pool must reach its requeue recovery")
+
+            dbProvider.switchTo(otherDb)
+            assertEquals(
+                QueuedSettlementOutcome.Deferred,
+                repository.markQueuedPacketFailed(claim),
+                "the newer failure is recorded while the older requeue recovery is in flight",
+            )
+            dbProvider.switchTo(oldDb)
+            driver.releaseGate()
+            withContext(Dispatchers.Default) { withTimeout(5_000L) { enumeration.await() } }
+
+            assertTrue(
+                repository.getQueuedPackets().isEmpty(),
+                "the newer failure survives enumeration and prevents dispatch",
+            )
+            assertEquals(
+                MessageStatus.ERROR,
+                oldDb.packetDao().getPacketByPersistedId(0, saved.id.uuid)?.data?.status,
+            )
+            assertIs<QueuedClaim.AlreadyHandled>(repository.claimQueuedPacket(saved.id, saved.ownerToken))
+            assertTrue(repository.getEnroutePackets().isEmpty())
+        } finally {
+            driver.releaseGate()
+            withContext(Dispatchers.Default) { withTimeoutOrNull(5_000L) { enumeration?.join() } }
+            if (dbProvider.currentDb.value !== initial) dbProvider.switchTo(initial)
+            oldHandle?.close()
+            otherHandle?.close()
+            dbProvider.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
     fun `a failed resend cleanup read rolls back the requeue atomically`() = runTest(testDispatcher) {
         val contact = "0^all"
         val driver = FailingSiblingReadDriver(BundledSQLiteDriver())
@@ -5606,6 +5669,115 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
     }
 
     @Test
+    fun `a stale unclaimed capture cannot overwrite a completed replacement attempt`() = runTest(testDispatcher) {
+        assertStaleCaptureBlockedAfterCompletedReplacement(
+            scope = this,
+            label = "updateMessageStatus(id) unclaimed",
+            barrier =
+            GatedSqliteDriver(
+                BusyTimeoutSQLiteDriver(BundledSQLiteDriver()),
+                pauseOnSql = { sql -> "SELECT * FROM packet" in sql && "uuid = ?" in sql },
+            ),
+            seedUnclaimed = true,
+        ) { _, id, _ ->
+            repository.updateMessageStatus(id, MessageStatus.DELIVERED)
+        }
+        assertStaleCaptureBlockedAfterCompletedReplacement(
+            scope = this,
+            label = "updateMessageStatus(data) unclaimed",
+            barrier =
+            GatedSqliteDriver(
+                BusyTimeoutSQLiteDriver(BundledSQLiteDriver()),
+                pauseOnSql = { sql -> "SELECT * FROM packet" in sql && "packet_id = ?" in sql },
+            ),
+            seedUnclaimed = true,
+        ) { _, _, data ->
+            repository.updateMessageStatus(data.copy(status = MessageStatus.DELIVERED), MessageStatus.DELIVERED)
+        }
+        assertStaleCaptureBlockedAfterCompletedReplacement(
+            scope = this,
+            label = "update unclaimed",
+            barrier =
+            GatedSqliteDriver(
+                BusyTimeoutSQLiteDriver(BundledSQLiteDriver()),
+                pauseOnSql = { sql -> "SELECT * FROM packet" in sql && "packet_id = ?" in sql },
+            ),
+            seedUnclaimed = true,
+        ) { _, _, data ->
+            repository.update(data.copy(status = MessageStatus.DELIVERED), routingError = 5)
+        }
+    }
+
+    @Test
+    fun `an unrelated colliding registration does not invalidate another row's key based status write`() =
+        runTest(testDispatcher) {
+            val contact = "0^all"
+            val initial = dbProvider.currentDb.value
+            val dir = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "packetQueueCollidingRegistration-${Uuid.random()}"
+            FileSystem.SYSTEM.createDirectories(dir)
+            val file = dir / "a.db"
+            val driver =
+                GatedSqliteDriver(
+                    BusyTimeoutSQLiteDriver(BundledSQLiteDriver()),
+                    pauseOnSql = { sql -> "SELECT * FROM packet" in sql && "packet_id = ?" in sql },
+                )
+            var oldHandle: MeshtasticDatabase? = null
+            var statusUpdate: Deferred<Unit>? = null
+            try {
+                val oldDb = openFileBackedDatabase(file, driver).also { oldHandle = it }
+                dbProvider.switchTo(oldDb)
+                val kept = seedRow(oldDb, contact, uuid = 41L, text = "kept row", packetId = 7)
+                val resent =
+                    seedRow(
+                        oldDb,
+                        contact,
+                        uuid = 42L,
+                        text = "resent row",
+                        status = MessageStatus.ENROUTE,
+                        packetId = 7,
+                    )
+                val keptRow = assertNotNull(oldDb.packetDao().getPacketByPersistedId(0, kept.uuid))
+                driver.arm()
+                statusUpdate =
+                    async(Dispatchers.IO) {
+                        repository.updateMessageStatus(
+                            keptRow.data.copy(status = MessageStatus.DELIVERED),
+                            MessageStatus.DELIVERED,
+                        )
+                    }
+                assertTrue(
+                    driver.reached.await(5, TimeUnit.SECONDS),
+                    "the key based write must capture before reaching its read barrier",
+                )
+
+                assertNotNull(
+                    repository.resendMessage(resent.uuid, packetId = 7, source = oldDb.source),
+                    "only the resent row's registration must land while the key based write is suspended",
+                )
+                driver.releaseGate()
+                withContext(Dispatchers.Default) { withTimeout(5_000L) { statusUpdate.await() } }
+
+                assertEquals(
+                    MessageStatus.DELIVERED,
+                    oldDb.packetDao().getPacketByPersistedId(0, kept.uuid)?.data?.status,
+                    "an unrelated row's colliding registration must not invalidate this row's capture",
+                )
+                assertEquals(
+                    MessageStatus.QUEUED,
+                    oldDb.packetDao().getPacketByPersistedId(0, resent.uuid)?.data?.status,
+                    "the registered row's replacement attempt keeps its own status",
+                )
+            } finally {
+                driver.releaseGate()
+                withContext(Dispatchers.Default) { withTimeoutOrNull(5_000L) { statusUpdate?.join() } }
+                if (dbProvider.currentDb.value !== initial) dbProvider.switchTo(initial)
+                oldHandle?.close()
+                dbProvider.close()
+                FileSystem.SYSTEM.deleteRecursively(dir)
+            }
+        }
+
+    @Test
     fun `a status write on a superseded database handle is fenced and retires no claim`() = runTest(testDispatcher) {
         assertSupersededHandleFenced(
             scope = this,
@@ -5818,6 +5990,7 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
         scope: CoroutineScope,
         label: String,
         barrier: StatusBarrierGate,
+        seedUnclaimed: Boolean = false,
         statusWrite: suspend (MeshtasticDatabase, PersistedPacketId, DataPacket) -> Unit,
     ) {
         val contact = "0^all"
@@ -5831,21 +6004,37 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
         try {
             val oldDb = openFileBackedDatabase(file, barrier).also { oldHandle = it }
             dbProvider.switchTo(oldDb)
-            val saved = repository.saveQueuedPacket(0, contact, queuedPacket(1, "stale capture"), 1L)
-            val first = assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(saved.id, saved.ownerToken))
-            val row = assertNotNull(oldDb.packetDao().getPacketByPersistedId(0, saved.id.uuid))
+            val savedId: PersistedPacketId
+            var firstToken: Long? = null
+            if (seedUnclaimed) {
+                savedId =
+                    seedRow(
+                        oldDb,
+                        contact,
+                        uuid = 42L,
+                        text = "stale capture",
+                        status = MessageStatus.ENROUTE,
+                        packetId = 1,
+                    )
+            } else {
+                val saved = repository.saveQueuedPacket(0, contact, queuedPacket(1, "stale capture"), 1L)
+                savedId = saved.id
+                firstToken =
+                    assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(saved.id, saved.ownerToken)).attemptToken
+            }
+            val row = assertNotNull(oldDb.packetDao().getPacketByPersistedId(0, savedId.uuid))
             barrier.arm()
-            statusUpdate = scope.async(Dispatchers.IO) { statusWrite(oldDb, saved.id, row.data) }
+            statusUpdate = scope.async(Dispatchers.IO) { statusWrite(oldDb, savedId, row.data) }
             assertTrue(barrier.reached.await(5, TimeUnit.SECONDS), "$label: status write must reach its barrier")
 
             val replacementDb = openFileBackedDatabase(file).also { replacementHandle = it }
             assertEquals(oldDb.storageIdentity, replacementDb.storageIdentity)
             dbProvider.switchTo(replacementDb)
             val requeued =
-                assertNotNull(repository.resendMessage(saved.id.uuid, packetId = 1, source = replacementDb.source))
+                assertNotNull(repository.resendMessage(savedId.uuid, packetId = 1, source = replacementDb.source))
             val replacement =
                 assertIs<QueuedClaim.Claimed>(repository.claimQueuedPacket(requeued.id, requeued.ownerToken))
-            assertNotEquals(first.attemptToken, replacement.attemptToken)
+            firstToken?.let { assertNotEquals(it, replacement.attemptToken) }
             assertEquals(
                 QueuedSettlementOutcome.Applied,
                 repository.markQueuedPacketFailed(replacement),
@@ -5853,27 +6042,27 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
             )
             assertEquals(
                 MessageStatus.ERROR,
-                oldDb.packetDao().getPacketByPersistedId(0, saved.id.uuid)?.data?.status,
+                oldDb.packetDao().getPacketByPersistedId(0, savedId.uuid)?.data?.status,
             )
 
             dbProvider.switchTo(oldDb)
             barrier.releaseGate()
             withContext(Dispatchers.Default) { withTimeout(5_000L) { statusUpdate.await() } }
 
-            val settled = assertNotNull(oldDb.packetDao().getPacketByPersistedId(0, saved.id.uuid))
+            val settled = assertNotNull(oldDb.packetDao().getPacketByPersistedId(0, savedId.uuid))
             assertEquals(
                 MessageStatus.ERROR,
                 settled.data.status,
-                "$label: a stale registered capture must not overwrite the completed replacement's status",
+                "$label: a stale capture must not overwrite the completed replacement's status",
             )
             assertNull(
-                repository.getActiveAttemptToken(saved.id),
+                repository.getActiveAttemptToken(savedId),
                 "$label: the completed replacement has no live claim",
             )
 
-            repository.setMessageTranslation(saved.id.uuid, "translated", oldDb.source)
+            repository.setMessageTranslation(savedId.uuid, "translated", oldDb.source)
             repository.update(settled.data.copy(status = MessageStatus.DELIVERED), routingError = 5)
-            val late = assertNotNull(oldDb.packetDao().getPacketByPersistedId(0, saved.id.uuid))
+            val late = assertNotNull(oldDb.packetDao().getPacketByPersistedId(0, savedId.uuid))
             assertEquals(MessageStatus.DELIVERED, late.data.status, "$label: a fresh late ACK still applies")
             assertEquals(5, late.routingError)
             assertEquals("translated", late.translatedText, "$label: unrelated row columns survive the status write")

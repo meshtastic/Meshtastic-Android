@@ -352,7 +352,7 @@ internal class QueuedSendSettlement(
             database.packetDao().getPacketByPersistedId(id.myNodeNum, id.uuid)?.takeUnless {
                 ContactKey(it.contact_key).isRetired
             }
-        ownership.settledClaim(database, owner, row, ownership.snapshot().rowOwner(id)) { claimedId, registration ->
+        ownership.settledClaim(database, owner, row, ownership.rowOwner(id)) { claimedId, registration ->
             when (
                 val result = database.fencedWrite { dao ->
                     if (!ownership.isClaimRegistrationCurrent(claimedId, owner, registration)) {
@@ -399,7 +399,7 @@ internal class QueuedSendSettlement(
         if (row != null && rowId != null && pending != null) {
             return@withDatabaseLock claimPendingRecovery(database, owner, rowId, pending, legacyPacketId = packetId)
         }
-        ownership.settledClaim(database, owner, row, ownership.snapshot().meshOwner(packetId)) { claimedId, registration ->
+        ownership.settledClaim(database, owner, row, ownership.meshOwner(packetId)) { claimedId, registration ->
             when (
                 val result = database.fencedWrite { dao ->
                     if (!ownership.isClaimRegistrationCurrent(claimedId, owner, registration)) {
@@ -560,8 +560,11 @@ internal class QueuedSendSettlement(
                     } ?: return@fencedWrite null
                 if (row.data.status == MessageStatus.ENROUTE && row.packetId == key.attemptPacketId) {
                     dao.failEnroutePacket(id.myNodeNum, id.uuid, key.attemptPacketId)
+                } else if (row.data.status == MessageStatus.QUEUED && row.packetId == key.attemptPacketId) {
+                    dao.update(row.copy(data = row.data.copy(status = MessageStatus.ERROR)))
                 }
-                dao.getPacketByPersistedId(id.myNodeNum, id.uuid)
+                // Both admitted transitions leave the row terminal, so the just-failed row is never reread.
+                row
             }
         ) {
             FencedResult.Superseded -> QueuedClaim.Deferred
@@ -763,28 +766,29 @@ internal class QueuedSendSettlement(
      */
     suspend fun updateMessageStatusByKey(database: MeshtasticDatabase, data: DataPacket, status: MessageStatus) {
         val owner = database.queuedOwner
-        val lookup = ownership.captureAttemptLookup()
-        val dao = database.packetDao()
-        val matches =
-            dao.findPacketsWithId(data.id).filter {
-                it.data.id == data.id && it.data.from == data.from && it.data.to == data.to
-            }
-        if (matches.isEmpty()) return
-        runFencedStatusWrite(database) { writeDao ->
-            val fresh =
-                writeDao.findPacketsWithId(data.id).filter {
+        ownership.withStatusAttempts(owner, data.id) { lookup ->
+            val dao = database.packetDao()
+            val matches =
+                dao.findPacketsWithId(data.id).filter {
                     it.data.id == data.id && it.data.from == data.from && it.data.to == data.to
                 }
-            val freshAttempts = fresh.map { row ->
-                val id = PersistedPacketId(row.myNodeNum, row.uuid)
-                lookup.attempt(id, owner, row.data.id)
+            if (matches.isEmpty()) return@withStatusAttempts
+            runFencedStatusWrite(database) { writeDao ->
+                val fresh =
+                    writeDao.findPacketsWithId(data.id).filter {
+                        it.data.id == data.id && it.data.from == data.from && it.data.to == data.to
+                    }
+                val freshAttempts = fresh.map { row ->
+                    val id = PersistedPacketId(row.myNodeNum, row.uuid)
+                    lookup.attempt(id, owner, row.data.id)
+                }
+                val target =
+                    fresh.indices.firstOrNull { index -> admitStatusWrite(fresh[index], freshAttempts[index]) }
+                        ?: return@runFencedStatusWrite emptyList()
+                writeDao.update(fresh[target].copy(data = data.copy(status = status)))
+                val attempt = freshAttempts[target]
+                if (shouldRetireAttempt(attempt, status)) listOf(attempt) else emptyList()
             }
-            val target =
-                fresh.indices.firstOrNull { index -> admitStatusWrite(fresh[index], freshAttempts[index]) }
-                    ?: return@runFencedStatusWrite emptyList()
-            writeDao.update(fresh[target].copy(data = data.copy(status = status)))
-            val attempt = freshAttempts[target]
-            if (shouldRetireAttempt(attempt, status)) listOf(attempt) else emptyList()
         }
     }
 
@@ -795,34 +799,35 @@ internal class QueuedSendSettlement(
      */
     suspend fun updatePacketByKey(database: MeshtasticDatabase, data: DataPacket, routingError: Int) {
         val owner = database.queuedOwner
-        val lookup = ownership.captureAttemptLookup()
-        val dao = database.packetDao()
-        val matches =
-            dao.findPacketsWithId(data.id).filter {
-                it.data.id == data.id && it.data.from == data.from && it.data.to == data.to
-            }
-        if (matches.isEmpty()) return
-        runFencedStatusWrite(database) { writeDao ->
-            val fresh =
-                writeDao.findPacketsWithId(data.id).filter {
+        ownership.withStatusAttempts(owner, data.id) { lookup ->
+            val dao = database.packetDao()
+            val matches =
+                dao.findPacketsWithId(data.id).filter {
                     it.data.id == data.id && it.data.from == data.from && it.data.to == data.to
                 }
-            val rowsToWrite = mutableListOf<RoomPacket>()
-            val writtenAttempts = mutableListOf<QueuedAttemptIdentity>()
-            for (row in fresh) {
-                val id = PersistedPacketId(row.myNodeNum, row.uuid)
-                val attempt = lookup.attempt(id, owner, row.data.id)
-                if (!admitStatusWrite(row, attempt)) continue
-                rowsToWrite +=
-                    if (routingError >= 0) {
-                        row.copy(data = data, routingError = routingError)
-                    } else {
-                        row.copy(data = data)
+            if (matches.isEmpty()) return@withStatusAttempts
+            runFencedStatusWrite(database) { writeDao ->
+                val fresh =
+                    writeDao.findPacketsWithId(data.id).filter {
+                        it.data.id == data.id && it.data.from == data.from && it.data.to == data.to
                     }
-                writtenAttempts += attempt
+                val rowsToWrite = mutableListOf<RoomPacket>()
+                val writtenAttempts = mutableListOf<QueuedAttemptIdentity>()
+                for (row in fresh) {
+                    val id = PersistedPacketId(row.myNodeNum, row.uuid)
+                    val attempt = lookup.attempt(id, owner, row.data.id)
+                    if (!admitStatusWrite(row, attempt)) continue
+                    rowsToWrite +=
+                        if (routingError >= 0) {
+                            row.copy(data = data, routingError = routingError)
+                        } else {
+                            row.copy(data = data)
+                        }
+                    writtenAttempts += attempt
+                }
+                if (rowsToWrite.isNotEmpty()) writeDao.updatePackets(rowsToWrite)
+                writtenAttempts.filter { shouldRetireAttempt(it, data.status) }
             }
-            if (rowsToWrite.isNotEmpty()) writeDao.updatePackets(rowsToWrite)
-            writtenAttempts.filter { shouldRetireAttempt(it, data.status) }
         }
     }
 
@@ -837,21 +842,17 @@ internal class QueuedSendSettlement(
         status: MessageStatus,
     ) {
         val owner = database.queuedOwner
-        val captured = ownership.captureAttempt(id, owner)
-        val dao = database.packetDao()
-        val current = dao.getPacketByPersistedId(id.myNodeNum, id.uuid) ?: return
-        val attempt =
-            if (captured.attemptToken == 0L) {
-                captured.copy(packetId = current.data.id)
-            } else {
-                captured
+        ownership.withStatusAttempts(owner, row = id) { lookup ->
+            val dao = database.packetDao()
+            val current = dao.getPacketByPersistedId(id.myNodeNum, id.uuid) ?: return@withStatusAttempts
+            val attempt = lookup.attempt(id, owner, current.data.id)
+            runFencedStatusWrite(database) { writeDao ->
+                val fresh =
+                    writeDao.getPacketByPersistedId(id.myNodeNum, id.uuid) ?: return@runFencedStatusWrite emptyList()
+                if (!admitStatusWrite(fresh, attempt)) return@runFencedStatusWrite emptyList()
+                writeDao.update(fresh.copy(data = fresh.data.copy(status = status)))
+                if (shouldRetireAttempt(attempt, status)) listOf(attempt) else emptyList()
             }
-        runFencedStatusWrite(database) { writeDao ->
-            val fresh =
-                writeDao.getPacketByPersistedId(id.myNodeNum, id.uuid) ?: return@runFencedStatusWrite emptyList()
-            if (!admitStatusWrite(fresh, attempt)) return@runFencedStatusWrite emptyList()
-            writeDao.update(fresh.copy(data = fresh.data.copy(status = status)))
-            if (shouldRetireAttempt(attempt, status)) listOf(attempt) else emptyList()
         }
     }
 
