@@ -36,6 +36,7 @@ import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.repository.ActiveConversationTracker
+import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.TransparentModeController
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
@@ -71,6 +72,48 @@ private const val SNACKBAR_NOT_REQUIRED = "already-in-your-language"
 private const val SNACKBAR_FAILED = "translation-failed"
 private const val SNACKBAR_DOWNLOAD_FAILED = "model-download-failed"
 
+/** One [PacketRepository.setMessageTranslation] attempt as forwarded by the view model, and whether it was admitted. */
+private data class TranslationAttempt(
+    val uuid: Long,
+    val translatedText: String,
+    val source: DatabaseSource?,
+    val applied: Boolean,
+)
+
+/** One [PacketRepository.setShowTranslated] attempt as forwarded by the view model, and whether it was admitted. */
+private data class ShowTranslatedAttempt(
+    val uuid: Long,
+    val showTranslated: Boolean,
+    val source: DatabaseSource?,
+    val applied: Boolean,
+)
+
+/**
+ * Recording front for the shared fake: the fake itself records only admitted writes, so assertions against it alone
+ * would pass even if the view model forwarded nothing at all. This delegates every call to the real fake gate and logs
+ * each attempt with the exact source token the view model forwarded and whether that gate applied it, so the tests pin
+ * the view model's forwarding instead of the fake's admission alone.
+ */
+private class RecordingTranslationRepository(private val delegate: FakePacketRepository) :
+    PacketRepository by delegate {
+    val translationAttempts = mutableListOf<TranslationAttempt>()
+    val showTranslatedAttempts = mutableListOf<ShowTranslatedAttempt>()
+
+    override suspend fun setMessageTranslation(uuid: Long, translatedText: String, source: DatabaseSource?) {
+        val admittedBefore = delegate.translationWrites.size
+        delegate.setMessageTranslation(uuid, translatedText, source)
+        translationAttempts +=
+            TranslationAttempt(uuid, translatedText, source, delegate.translationWrites.size > admittedBefore)
+    }
+
+    override suspend fun setShowTranslated(uuid: Long, showTranslated: Boolean, source: DatabaseSource?) {
+        val admittedBefore = delegate.showTranslatedWrites.size
+        delegate.setShowTranslated(uuid, showTranslated, source)
+        showTranslatedAttempts +=
+            ShowTranslatedAttempt(uuid, showTranslated, source, delegate.showTranslatedWrites.size > admittedBefore)
+    }
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class MessageViewModelTranslationTest {
 
@@ -95,6 +138,7 @@ class MessageViewModelTranslationTest {
     private val radioConfigRepository = FakeRadioConfigRepository()
     private val quickChatActionRepository = FakeQuickChatActionRepository()
     private val packetRepository = FakePacketRepository()
+    private val recordingRepository = RecordingTranslationRepository(packetRepository)
     private val connectionStateProvider = FakeServiceRepository()
     private val messagingController = FakeMessagingController()
     private val sendMessageUseCase = FakeSendMessageUseCase()
@@ -161,7 +205,7 @@ class MessageViewModelTranslationTest {
         quickChatActionRepository = quickChatActionRepository,
         connectionStateProvider = connectionStateProvider,
         messagingController = messagingController,
-        packetRepository = packetRepository,
+        packetRepository = recordingRepository,
         sendMessageUseCase = sendMessageUseCase,
         customEmojiPrefs = customEmojiPrefs,
         homoglyphEncodingPrefs = homoglyphPrefs,
@@ -216,12 +260,18 @@ class MessageViewModelTranslationTest {
     @Test
     fun translateSuccessPersistsTranslation() = runTest {
         translationService.translateResult = TranslationResult.Success("Hello, how are you?")
+        val admittedSource = packetRepository.currentMessageSource.first()
 
         viewModel.translateMessage(admittedMessage())
         advanceUntilIdle()
 
         assertEquals(1, translationService.translateCalls)
-        assertTrue((7L to "Hello, how are you?") in packetRepository.translationWrites)
+        // The write must carry the row's own token and the exact translated text, and be admitted.
+        assertEquals(
+            listOf(TranslationAttempt(7L, "Hello, how are you?", admittedSource, applied = true)),
+            recordingRepository.translationAttempts,
+        )
+        assertTrue(recordingRepository.showTranslatedAttempts.isEmpty())
         assertTrue(snackbarManager.messages.isEmpty())
     }
 
@@ -236,6 +286,12 @@ class MessageViewModelTranslationTest {
         advanceUntilIdle()
 
         assertEquals(1, translationService.translateCalls)
+        // The view model must still forward the write with the row's own stale token; the repository refuses it.
+        assertEquals(
+            listOf(TranslationAttempt(7L, "Hello, how are you?", staleToken, applied = false)),
+            recordingRepository.translationAttempts,
+        )
+        assertTrue(recordingRepository.showTranslatedAttempts.isEmpty())
         assertTrue(packetRepository.translationWrites.isEmpty())
         assertTrue(packetRepository.showTranslatedWrites.isEmpty())
     }
@@ -247,18 +303,30 @@ class MessageViewModelTranslationTest {
         viewModel.translateMessage(message.copy(source = null))
         advanceUntilIdle()
 
+        // The null token must be forwarded unchanged, not silently substituted or dropped by the view model.
+        assertEquals(
+            listOf(TranslationAttempt(7L, "Hello, how are you?", null, applied = false)),
+            recordingRepository.translationAttempts,
+        )
+        assertTrue(recordingRepository.showTranslatedAttempts.isEmpty())
         assertTrue(packetRepository.translationWrites.isEmpty())
         assertTrue(packetRepository.showTranslatedWrites.isEmpty())
     }
 
     @Test
     fun translateWithCachedTranslationOnlyTogglesDisplay() = runTest {
+        val admittedSource = packetRepository.currentMessageSource.first()
         viewModel.translateMessage(admittedMessage().copy(translatedText = "Hello", showTranslated = false))
         advanceUntilIdle()
 
         assertEquals(0, translationService.translateCalls)
-        assertTrue((7L to true) in packetRepository.showTranslatedWrites)
-        assertTrue(packetRepository.translationWrites.isEmpty())
+        // The pretranslated path only re-shows the persisted text: one admitted setShowTranslated(true) with the
+        // row's own token, and no translation write at all.
+        assertEquals(
+            listOf(ShowTranslatedAttempt(7L, true, admittedSource, applied = true)),
+            recordingRepository.showTranslatedAttempts,
+        )
+        assertTrue(recordingRepository.translationAttempts.isEmpty())
     }
 
     @Test
@@ -300,6 +368,7 @@ class MessageViewModelTranslationTest {
     fun confirmDownloadSuccessAutoContinuesToTranslation() = runTest {
         translationService.translateResult =
             TranslationResult.ModelDownloadRequired(languageTags = listOf("es"), estimatedSizeMb = 30)
+        val admittedSource = packetRepository.currentMessageSource.first()
         viewModel.translateMessage(admittedMessage())
         advanceUntilIdle()
 
@@ -309,7 +378,11 @@ class MessageViewModelTranslationTest {
 
         assertEquals(listOf(listOf("es")), translationService.downloadedTags)
         assertEquals(TranslationDialogState.Hidden, viewModel.translationDialogState.value)
-        assertTrue((7L to "Hello, how are you?") in packetRepository.translationWrites)
+        // The auto-continue writes the downloaded translation with the original prompt row's own token, admitted.
+        assertEquals(
+            listOf(TranslationAttempt(7L, "Hello, how are you?", admittedSource, applied = true)),
+            recordingRepository.translationAttempts,
+        )
     }
 
     @Test
@@ -364,20 +437,28 @@ class MessageViewModelTranslationTest {
         advanceUntilIdle()
         assertIs<TranslationDialogState.DownloadPrompt>(viewModel.translationDialogState.value)
 
-        advanceUntilIdle()
-
+        // Paired control for translationPromptClearedWhenADifferentSourcePublishes: with no new source published the
+        // prompt survives — only a real publication supersedes it.
         assertTrue(viewModel.translationDialogState.value is TranslationDialogState.DownloadPrompt)
     }
 
     @Test
     fun toggleShowTranslatedFlipsPersistedFlag() = runTest {
+        val admittedSource = packetRepository.currentMessageSource.first()
         viewModel.toggleShowTranslated(admittedMessage().copy(translatedText = "Hello", showTranslated = true))
         advanceUntilIdle()
-        assertTrue((7L to false) in packetRepository.showTranslatedWrites)
 
         viewModel.toggleShowTranslated(admittedMessage().copy(translatedText = "Hello", showTranslated = false))
         advanceUntilIdle()
-        assertTrue((7L to true) in packetRepository.showTranslatedWrites)
+
+        // Each toggle forwards the flipped value of the row it was given, under that row's own token, admitted.
+        assertEquals(
+            listOf(
+                ShowTranslatedAttempt(7L, false, admittedSource, applied = true),
+                ShowTranslatedAttempt(7L, true, admittedSource, applied = true),
+            ),
+            recordingRepository.showTranslatedAttempts,
+        )
     }
 
     @Test
@@ -390,6 +471,12 @@ class MessageViewModelTranslationTest {
         )
         advanceUntilIdle()
 
+        // The toggle must still be attempted with the row's own stale token (flipped to false); the repository
+        // refuses it.
+        assertEquals(
+            listOf(ShowTranslatedAttempt(7L, false, staleToken, applied = false)),
+            recordingRepository.showTranslatedAttempts,
+        )
         assertTrue(packetRepository.showTranslatedWrites.isEmpty())
     }
 
