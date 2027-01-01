@@ -18,6 +18,7 @@ package org.meshtastic.feature.connections.model
 
 import org.meshtastic.core.ble.addressOnlyBleDevice
 import org.meshtastic.core.model.InterfaceId
+import org.meshtastic.core.testing.ble.FakeBleDevice
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -44,6 +45,13 @@ class DeviceListEntryTest {
         assertEquals("ED:D2:65:9A:10:F7", entry.displayAddress)
         assertEquals("unnamed-ED:D2:65:9A:10:F7", entry.name)
         assertEquals("x" + raw, entry.fullAddress)
+    }
+
+    @Test
+    fun ble_entry_uses_fallback_for_blank_device_name() {
+        val entry = DeviceListEntry.Ble(FakeBleDevice(address = "AA:BB:CC:DD:EE:FF", name = "   "))
+
+        assertEquals("unnamed-AA:BB:CC:DD:EE:FF", entry.name)
     }
 
     @Test

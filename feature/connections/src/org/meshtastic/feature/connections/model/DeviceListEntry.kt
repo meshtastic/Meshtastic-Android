@@ -50,7 +50,7 @@ sealed class DeviceListEntry(
         override val bonded: Boolean = device.isBonded,
         override val node: Node? = null,
     ) : DeviceListEntry(
-        name = device.name ?: "unnamed-${normalizeBleAddress(device.address)}",
+        name = device.name?.takeIf { it.isNotBlank() } ?: "unnamed-${normalizeBleAddress(device.address)}",
         fullAddress = "${InterfaceId.BLUETOOTH.id}${device.address}",
         bonded = bonded,
         node = node,

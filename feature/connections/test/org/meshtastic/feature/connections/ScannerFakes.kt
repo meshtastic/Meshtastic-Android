@@ -35,6 +35,8 @@ import kotlin.uuid.Uuid
  * default never completes, so a scan stays active until its collector is cancelled.
  */
 class RecordingBleScanner : BleScanner {
+    override var picksDevice: Boolean = false
+
     /** One [scan] call. */
     data class Scan(val serviceUuid: Uuid?, val address: String?)
 
