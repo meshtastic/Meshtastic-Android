@@ -28,18 +28,11 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -50,14 +43,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -109,7 +100,6 @@ import org.meshtastic.core.resources.transmit_disabled
 import org.meshtastic.core.resources.transmit_disabled_summary
 import org.meshtastic.core.resources.unknown_device
 import org.meshtastic.core.resources.wifi_unavailable
-import org.meshtastic.core.ui.component.AdaptiveTwoPane
 import org.meshtastic.core.ui.component.ImportKind
 import org.meshtastic.core.ui.component.ListItem
 import org.meshtastic.core.ui.component.MainAppBar
@@ -118,7 +108,6 @@ import org.meshtastic.core.ui.component.PermissionRationaleDialog
 import org.meshtastic.core.ui.component.PermissionRecoveryCard
 import org.meshtastic.core.ui.component.RecoveryCard
 import org.meshtastic.core.ui.component.TransparentModeBanner
-import org.meshtastic.core.ui.component.isAdaptiveTwoPaneSplit
 import org.meshtastic.core.ui.icon.AppSettingsAlt
 import org.meshtastic.core.ui.icon.Bluetooth
 import org.meshtastic.core.ui.icon.CellTower
@@ -884,62 +873,17 @@ fun ConnectionsScreen(
                 )
             }
 
-        // Movable so the header's and the list's state survive a fold or resize across the breakpoint.
-        val currentHeader by rememberUpdatedState(connectionHeader)
-        val currentDeviceList by rememberUpdatedState(deviceListPane)
-        val header = remember { movableContentOf<ColumnScope> { currentHeader(it) } }
-        val deviceList = remember {
-            movableContentOf<Modifier, PaddingValues, (@Composable () -> Unit)?> {
-                    listModifier,
-                    listPadding,
-                    listHeader,
-                ->
-                currentDeviceList(listModifier, listPadding, listHeader)
-            }
-        }
-
-        val fabClearance = if (onConnectCode != null) FabClearance else 0.dp
-        if (isAdaptiveTwoPaneSplit()) {
-            Column(
-                modifier = Modifier.fillMaxSize().padding(paddingValues).padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Spacer(modifier = Modifier.height(4.dp))
-                // Each pane scrolls on its own, so a tall header (large font scale) can't push its own actions
-                // off screen.
-                AdaptiveTwoPane(
-                    first = {
-                        Column(
-                            modifier = Modifier.verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(HeaderItemSpacing),
-                        ) {
-                            header(this)
-                        }
-                    },
-                    second = {
-                        deviceList(Modifier.weight(1f).fillMaxWidth(), PaddingValues(bottom = fabClearance), null)
-                    },
-                )
-            }
-        } else {
-            val layoutDirection = LocalLayoutDirection.current
-            deviceList(
-                Modifier.fillMaxSize().consumeWindowInsets(paddingValues),
-                PaddingValues(
-                    start = paddingValues.calculateStartPadding(layoutDirection) + 16.dp,
-                    top = paddingValues.calculateTopPadding() + 20.dp,
-                    end = paddingValues.calculateEndPadding(layoutDirection) + 16.dp,
-                    bottom = paddingValues.calculateBottomPadding() + fabClearance,
-                ),
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(HeaderItemSpacing)) { header(this) }
-            }
-        }
+        ConnectionsPanes(
+            paddingValues = paddingValues,
+            fabClearance = if (onConnectCode != null) FabClearance else 0.dp,
+            header = connectionHeader,
+            deviceList = deviceListPane,
+        )
     }
 }
 
 /** The one gap between the header's cards and controls; the device list spaces its own items. */
-private val HeaderItemSpacing = 12.dp
+internal val HeaderItemSpacing = 12.dp
 
 /** Room under the last list row so the connect-code FAB never covers it. */
 private val FabClearance = 112.dp
