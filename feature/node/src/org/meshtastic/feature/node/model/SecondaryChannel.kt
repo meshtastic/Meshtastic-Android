@@ -14,23 +14,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-/*
- * Copyright (c) 2026 Meshtastic LLC
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
 package org.meshtastic.feature.node.model
 
 import androidx.compose.runtime.Immutable
@@ -41,7 +24,7 @@ import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.Config
 
 /** An enabled secondary channel (`index` in `1..7`) that can be picked for channel-encrypted node requests. */
-@Immutable data class SecondaryChannel(val index: Int, val name: String)
+@Immutable data class SecondaryChannel(val index: Int, val name: String, val positionEnabled: Boolean = false)
 
 /**
  * Extracts enabled secondary channels from this [ChannelSet], excluding channel 0 (Primary) and blank placeholder
@@ -53,7 +36,14 @@ fun ChannelSet.enabledSecondaryChannels(): List<SecondaryChannel> {
         if (index !in 1 until CHANNEL_REPLACEMENT_SLOT_COUNT || channelSettings.isChannelPlaceholder()) {
             null
         } else {
-            SecondaryChannel(index = index, name = Channel(channelSettings, loraConfig).name)
+            SecondaryChannel(
+                index = index,
+                name = Channel(channelSettings, loraConfig).name,
+                positionEnabled = (channelSettings.module_settings?.position_precision ?: 0) > 0,
+            )
         }
     }
 }
+
+/** Secondary channels with position sharing enabled (`position_precision > 0`). */
+fun List<SecondaryChannel>.withPositionSharing(): List<SecondaryChannel> = filter { it.positionEnabled }

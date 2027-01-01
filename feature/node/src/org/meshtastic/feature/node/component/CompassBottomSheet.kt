@@ -91,6 +91,7 @@ import org.meshtastic.core.ui.theme.primaryText
 import org.meshtastic.feature.node.compass.CompassUiState
 import org.meshtastic.feature.node.compass.CompassWarning
 import org.meshtastic.feature.node.model.SecondaryChannel
+import org.meshtastic.feature.node.model.withPositionSharing
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -209,7 +210,8 @@ private fun ExchangePositionButton(
     secondaryChannels: List<SecondaryChannel>,
     onRequestPositionOnChannel: (Int) -> Unit,
 ) {
-    if (secondaryChannels.isEmpty()) {
+    val positionChannels = secondaryChannels.withPositionSharing()
+    if (positionChannels.isEmpty()) {
         Button(onClick = onRequestPosition, modifier = Modifier.fillMaxWidth()) {
             Icon(imageVector = MeshtasticIcons.MyLocation, contentDescription = null)
             Spacer(modifier = Modifier.width(8.dp))
@@ -248,7 +250,7 @@ private fun ExchangePositionButton(
         }
         RequestChannelDropdownMenu(
             expanded = expanded,
-            secondaryChannels = secondaryChannels,
+            secondaryChannels = positionChannels,
             onSelectChannel = onRequestPositionOnChannel,
             onDismiss = { expanded = false },
         )

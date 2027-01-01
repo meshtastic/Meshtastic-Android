@@ -14,40 +14,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-/*
- * Copyright (c) 2026 Meshtastic LLC
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
-/*
- * Copyright (c) 2026 Meshtastic LLC
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
 package org.meshtastic.feature.node.domain.usecase
 
 import app.cash.turbine.test
@@ -66,9 +32,11 @@ import org.meshtastic.core.testing.radio.FakeRadioConfigRepository
 import org.meshtastic.feature.node.detail.FakeNodeRequestActions
 import org.meshtastic.feature.node.model.SecondaryChannel
 import org.meshtastic.feature.node.model.enabledSecondaryChannels
+import org.meshtastic.feature.node.model.withPositionSharing
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.ChannelSettings
 import org.meshtastic.proto.Config.LoRaConfig
+import org.meshtastic.proto.ModuleSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -96,13 +64,19 @@ class SecondaryChannelsUseCaseTest {
             eventFirmwareRepository = FixedEventFirmwareRepository(),
         )
 
-    private fun channelSettings(name: String = "", psk: ByteArray = ByteArray(0)): ChannelSettings =
-        ChannelSettings.Builder()
-            .also { wb ->
-                wb.name = name
-                wb.psk = psk.toByteString()
+    private fun channelSettings(
+        name: String = "",
+        psk: ByteArray = ByteArray(0),
+        positionPrecision: Int = 0,
+    ): ChannelSettings = ChannelSettings.Builder()
+        .also { wb ->
+            wb.name = name
+            wb.psk = psk.toByteString()
+            if (positionPrecision > 0) {
+                wb.module_settings = ModuleSettings.Builder().also { mb -> mb.position_precision = positionPrecision }.build()
             }
-            .build()
+        }
+        .build()
 
     @Test
     fun `only primary channel yields empty secondary channel list`() {
@@ -130,7 +104,7 @@ class SecondaryChannelsUseCaseTest {
                     wb.settings =
                         listOf(
                             channelSettings(name = "Primary", psk = byteArrayOf(1)),
-                            channelSettings(name = "Ops", psk = byteArrayOf(2)),
+                            channelSettings(name = "Ops", psk = byteArrayOf(2), positionPrecision = 15),
                             channelSettings(), // padded placeholder gap at index 2
                             channelSettings(name = "", psk = byteArrayOf(3)), // unnamed enabled secondary at index 3
                         )
@@ -140,13 +114,17 @@ class SecondaryChannelsUseCaseTest {
 
         val expected =
             listOf(
-                SecondaryChannel(index = 1, name = "Ops"),
-                SecondaryChannel(index = 3, name = "MediumFast"),
+                SecondaryChannel(index = 1, name = "Ops", positionEnabled = true),
+                SecondaryChannel(index = 3, name = "MediumFast", positionEnabled = false),
             )
         val state = useCase(NODE_X).first { it.secondaryChannels.isNotEmpty() }
 
         assertEquals(expected, state.secondaryChannels)
         assertEquals(expected, state.metricsState.secondaryChannels)
+        assertEquals(
+            listOf(SecondaryChannel(index = 1, name = "Ops", positionEnabled = true)),
+            state.secondaryChannels.withPositionSharing(),
+        )
     }
 
     @Test

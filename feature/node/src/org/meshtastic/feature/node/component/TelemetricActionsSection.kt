@@ -64,6 +64,7 @@ import org.meshtastic.core.ui.icon.Refresh
 import org.meshtastic.feature.node.model.LogsType
 import org.meshtastic.feature.node.model.NodeDetailAction
 import org.meshtastic.feature.node.model.SecondaryChannel
+import org.meshtastic.feature.node.model.withPositionSharing
 import org.meshtastic.proto.Telemetry
 
 private data class TelemetricFeature(
@@ -71,6 +72,7 @@ private data class TelemetricFeature(
     val icon: DrawableResource,
     val requestAction: ((Node) -> NodeMenuAction)?,
     val channelRequestAction: ((Node, Int) -> NodeMenuAction)? = null,
+    val requiresPositionSharing: Boolean = false,
     val logsType: LogsType? = null,
     val isVisible: (Node) -> Boolean = { true },
     val cooldownTimestamp: Long? = null,
@@ -239,6 +241,7 @@ private fun rememberTelemetricFeatures(
             icon = LogsType.POSITIONS.icon,
             requestAction = if (isLocal) null else { n -> NodeMenuAction.RequestPosition(n) },
             channelRequestAction = if (isLocal) null else { n, ch -> NodeMenuAction.RequestPosition(n, ch) },
+            requiresPositionSharing = true,
             logsType = LogsType.POSITIONS,
             content = { node, action -> PositionInlineContent(node, ourNode, displayUnits, action) },
             hasContent = { it.latitude != 0.0 || it.longitude != 0.0 },
@@ -298,7 +301,13 @@ private fun FeatureRow(
                     if (feature.requestAction != null) {
                         if (hasLogs) Spacer(modifier = Modifier.width(8.dp))
                         val channelAction = feature.channelRequestAction
-                        val hasChannelPicker = channelAction != null && secondaryChannels.isNotEmpty()
+                        val eligibleChannels =
+                            if (feature.requiresPositionSharing) {
+                                secondaryChannels.withPositionSharing()
+                            } else {
+                                secondaryChannels
+                            }
+                        val hasChannelPicker = channelAction != null && eligibleChannels.isNotEmpty()
                         var channelMenuExpanded by remember { mutableStateOf(false) }
                         val tooltipText =
                             if (hasChannelPicker) {
@@ -330,7 +339,7 @@ private fun FeatureRow(
                             if (hasChannelPicker) {
                                 RequestChannelDropdownMenu(
                                     expanded = channelMenuExpanded,
-                                    secondaryChannels = secondaryChannels,
+                                    secondaryChannels = eligibleChannels,
                                     onSelectChannel = { channelIndex ->
                                         onAction(
                                             NodeDetailAction.HandleNodeMenuAction(channelAction(node, channelIndex)),
