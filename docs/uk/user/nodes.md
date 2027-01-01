@@ -2,7 +2,7 @@
 title: Вузли
 parent: Посібник користувача
 nav_order: 4
-last_updated: 2026-12-30
+last_updated: 2027-01-01
 description: Переглядайте, фільтруйте та сортуйте вузли mesh-мережі — переглядайте подробиці, якість сигналу, ролі та швидкі дії.
 aliases:
   - node-list
@@ -128,6 +128,12 @@ heard on its current LoRa settings.
 - **Оновити статус** відкриває екран налаштувань користувача з курсором одразу в полі повідомлення про статус. Потрібна прошивка 2.7.20 або новіша з увімкненим модулем Status Message. Див. [Налаштування — Радіо та користувач](settings-radio-user) щодо самого поля.
 - **Редагувати назву** відкриває [Налаштування — Радіо та користувач](settings-radio-user), де ви змінюєте назву, яку ваш вузол транслює всім.
 - **Поділитися контактом** відкриває [діалогове вікно контакту](#sharing-a-contact) на прошивці 2.6.8 або новішій.
+
+### Requesting on a secondary channel
+
+To send a request on a secondary channel, go to the **Telemetry** section of the node's detail page, touch & hold or right-click the refresh button on the **User Info**, **Traceroute** or **Position** row, and pick a channel under **Request on channel**. The **Exchange position** button in the compass and the refresh buttons of the position and traceroute logs have the same menu. It lists your radio's enabled secondary channels, and doesn't open when there are none.
+
+The other node has to have that channel to read the request. Whether it answers with its position depends on its own position sharing for the channel, not yours.
 
 ## Поширення контакту
 

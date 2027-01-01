@@ -2,7 +2,7 @@
 title: 接続
 parent: User Guide
 nav_order: 2
-last_updated: 2026-12-25
+last_updated: 2027-01-01
 description: スマートフォン、デスクトップ、ブラウザを、Bluetooth、USB、TCP/IP、WebSocket で Meshtastic ノードに接続します。
 aliases:
   - bluetooth
@@ -78,7 +78,7 @@ Bluetooth LE のないハードウェアではセレクターに「**Bluetooth**
 
 ![接続中のステータス](../../assets/screenshots/connections_connecting.png)
 
-ステータスの行には、無線機への接続、設定の読み込み、ノードリストの読み込みのうち、今どの段階かが表示されます。 0.5 秒未満で終わる段階は表示されません。切断後は、次の試行までのカウントダウンを表示します。接続に失敗すると、その下の行に理由が表示されます：
+ステータスの行には、無線機への接続、設定の読み込み、ノードリストの読み込みのうち、今どの段階かが表示されます。 0.5 秒未満で終わる段階は表示されません。切断後は、次の試行までのカウントダウンを表示します。 **Waiting to connect** means something else in the app is using the link, such as a firmware update over USB; the connection starts when that finishes. 接続に失敗すると、その下の行に理由が表示されます：
 
 | メッセージ         | 対処方法                                                                                   |
 | ------------- | -------------------------------------------------------------------------------------- |

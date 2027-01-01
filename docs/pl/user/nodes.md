@@ -2,7 +2,7 @@
 title: Węzły
 parent: User Guide
 nav_order: 4
-last_updated: 2026-12-30
+last_updated: 2027-01-01
 description: Browse, filter, and sort mesh nodes — view details, signal quality, roles, and quick actions.
 aliases:
   - node-list
@@ -128,6 +128,12 @@ Touch & hold **your own node** instead and you get a menu of its own, with only 
 - **Update status** opens the User settings screen with the cursor already in the Status Message field. It needs firmware 2.7.20 or newer with the Status Message module included. See [Settings — Radio & User](settings-radio-user) for the field itself.
 - **Edit name** opens [Settings - Radio & User](settings-radio-user), where you change the name your node broadcasts to everyone.
 - **Share Contact** opens the [contact dialog](#sharing-a-contact), on firmware 2.6.8 or newer.
+
+### Requesting on a secondary channel
+
+To send a request on a secondary channel, go to the **Telemetry** section of the node's detail page, touch & hold or right-click the refresh button on the **User Info**, **Traceroute** or **Position** row, and pick a channel under **Request on channel**. The **Exchange position** button in the compass and the refresh buttons of the position and traceroute logs have the same menu. It lists your radio's enabled secondary channels, and doesn't open when there are none.
+
+The other node has to have that channel to read the request. Whether it answers with its position depends on its own position sharing for the channel, not yours.
 
 ## Sharing a contact
 
