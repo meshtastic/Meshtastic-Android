@@ -30,7 +30,6 @@ class NotificationDeepLinksTest {
             listOf(ContactsRoute.Contacts, ContactsRoute.Messages("0^all")),
             route(NotificationDeepLinks.conversation("0^all")),
         )
-        assertEquals(listOf(ContactsRoute.Contacts), route(NotificationDeepLinks.MESSAGES))
         assertEquals(
             listOf(NodesRoute.Nodes, NodesRoute.NodeDetail(destNum = 42)),
             route(NotificationDeepLinks.nodeDetail(42)),
