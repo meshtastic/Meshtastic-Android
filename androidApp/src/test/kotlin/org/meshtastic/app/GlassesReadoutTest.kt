@@ -29,13 +29,14 @@ class GlassesReadoutTest {
     private val readout = GlassesReadout(voice, focus)
 
     @Test
-    fun `a tap while a message plays stops it and gives up audio focus`() {
+    fun `a tap while a message plays stops it and keeps audio focus for the next tap`() {
+        readout.onFront()
         readout.say("3 new messages")
 
         readout.onTap()
 
         assertFalse(voice.playing)
-        assertFalse(focus.held)
+        assertTrue(focus.held)
         assertEquals(listOf("3 new messages"), voice.spoken)
     }
 
@@ -61,13 +62,70 @@ class GlassesReadoutTest {
     }
 
     @Test
-    fun `audio focus is given up when the message ends`() {
+    fun `audio focus outlasts the message while the activity is in front`() {
+        readout.onFront()
         readout.say("3 new messages")
-        assertTrue(focus.held)
 
         voice.finish(readout)
 
+        assertTrue(focus.held)
+    }
+
+    @Test
+    fun `audio focus is given up when the glasses take a silent activity away`() {
+        readout.onFront()
+        readout.say("3 new messages")
+        voice.finish(readout)
+
+        readout.onGone()
+
         assertFalse(focus.held)
+    }
+
+    @Test
+    fun `a message still playing when the activity is taken away keeps audio focus until it ends`() {
+        readout.onFront()
+        readout.say("3 new messages")
+
+        readout.onGone()
+        assertTrue(focus.held)
+        voice.finish(readout)
+
+        assertFalse(focus.held)
+    }
+
+    @Test
+    fun `a message cut off by another app is repeated by the next tap`() {
+        readout.onFront()
+        readout.say("3 new messages")
+
+        focus.held = false
+        readout.onFocusLost()
+        assertFalse(voice.playing)
+        readout.onTap()
+
+        assertEquals(listOf("3 new messages", "3 new messages"), voice.spoken)
+        assertTrue(focus.held)
+    }
+
+    @Test
+    fun `a message cut off after the activity was taken away does not wait to get audio focus back`() {
+        readout.onFront()
+        readout.say("3 new messages")
+        readout.onGone()
+
+        readout.onFocusLost()
+
+        assertFalse(focus.held)
+    }
+
+    @Test
+    fun `a tap with nothing to repeat is reported so a status can be loaded`() {
+        readout.onFront()
+        readout.begin()
+        readout.fail()
+
+        assertFalse(readout.onTap())
     }
 
     @Test
@@ -113,22 +171,24 @@ class GlassesReadoutTest {
     }
 
     @Test
-    fun `leaving while the message loads gives up audio focus`() {
+    fun `closing while the message loads gives up audio focus`() {
+        readout.onFront()
         readout.begin()
 
+        readout.onGone()
         readout.stop()
 
         assertFalse(focus.held)
     }
 
     @Test
-    fun `a new launch has said nothing until its own message starts`() {
+    fun `a new launch does not repeat the message before it`() {
         readout.say("3 new messages")
         voice.finish(readout)
-
         readout.begin()
+        readout.fail()
 
-        assertFalse(readout.hasSpoken)
+        assertFalse(readout.onTap())
     }
 
     @Test

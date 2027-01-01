@@ -25,12 +25,10 @@ import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.annotation.RequiresApi
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withResumed
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -46,24 +44,24 @@ import kotlin.time.Duration.Companion.seconds
  *
  * It is a projected activity: the manifest's `requiredDisplayCategory` keeps it off every phone display. Gemini starts
  * it on the glasses for "open Meshtastic", and the phone's settings screen starts it too. Its own context is the
- * glasses', so speech plays there. Back leaves it, and so does the system stopping it once it has spoken.
+ * glasses', so speech plays there. Only Back leaves it: the glasses stop it when it has been silent a while and bring
+ * it back through [GlassesInputReceiver], and a tap then speaks again.
  */
 @RequiresApi(Build.VERSION_CODES.BAKLAVA)
 class GlassesStatusActivity : ComponentActivity() {
 
     private val taps = TouchpadTapDetector()
-    private val focus = GlassesAudioFocus(this) { onAudioFocusLost() }
-    private val voice =
-        GlassesVoice(this) { utteranceId ->
-            readout.onUtteranceEnded(utteranceId)
-            // Glasses taken off before the first word leave a stopped activity that nothing else would close.
-            val waiting = announcement?.isActive == true
-            if (!waiting && !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) finish()
+
+    // Another app has the wearer's ears, so a message still loading must not take them back.
+    private val focus =
+        GlassesAudioFocus(this) {
+            announcement?.cancel()
+            readout.onFocusLost()
         }
+    private val voice = GlassesVoice(this) { readout.onUtteranceEnded(it) }
     private val readout: GlassesReadout = GlassesReadout(voice, focus)
     private val inputReceiver = GlassesInputReceiver(this)
     private var announcement: Job? = null
-    private var pausedAfterSpeech = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -81,7 +79,8 @@ class GlassesStatusActivity : ComponentActivity() {
 
     override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
         if (ev.isFromSource(InputDevice.SOURCE_TOUCH_NAVIGATION) && taps.onMotion(ev.actionMasked, ev.x, ev.y)) {
-            readout.onTap()
+            // Nothing to repeat after a status that never loaded, so the tap asks for it again.
+            if (!isFinishing && !readout.onTap()) announceStatus()
             return true
         }
         return super.dispatchGenericMotionEvent(ev)
@@ -96,35 +95,33 @@ class GlassesStatusActivity : ComponentActivity() {
         return super.onKeyUp(keyCode, event)
     }
 
-    override fun onPause() {
-        super.onPause()
-        pausedAfterSpeech = readout.hasSpoken
+    override fun onResume() {
+        super.onResume()
+        readout.onFront()
     }
 
     override fun onStop() {
         super.onStop()
         // Glasses that are asleep pause a launch until its sound wakes them, and that stop can arrive during speech.
-        if (pausedAfterSpeech && !isChangingConfigurations) finish()
+        readout.onGone()
     }
 
     override fun finish() {
         announcement?.cancel()
-        readout.stop()
+        silence()
         super.finish()
     }
 
     override fun onDestroy() {
-        readout.stop()
+        silence()
         voice.shutdown()
         inputReceiver.clear()
         super.onDestroy()
     }
 
-    /** Another app has the wearer's ears, so a message still loading must not take them back. */
-    private fun onAudioFocusLost() {
-        announcement?.cancel()
+    private fun silence() {
+        readout.onGone()
         readout.stop()
-        if (!readout.hasSpoken) finish()
     }
 
     private fun announceStatus() {
@@ -139,11 +136,7 @@ class GlassesStatusActivity : ComponentActivity() {
                 }
                     .onFailure { Logger.w(it) { "Mesh status was not spoken on the glasses" } }
                     .getOrNull() ?: false
-            if (!spoken) {
-                readout.fail()
-                delay(GlassesCue.LENGTH)
-                finish()
-            }
+            if (!spoken) readout.fail()
         }
     }
 
