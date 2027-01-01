@@ -129,7 +129,7 @@ Touch & hold **your own node** instead and you get a menu of its own, with only 
 
 ### Requesting on a secondary channel
 
-To send a request on a secondary channel, touch & hold **Request User Info**, **Request Traceroute** or **Request Position** on the node's detail page, or right-click it, and pick a channel under **Request on channel**. The **Exchange position** button in the compass and the refresh buttons of the position and traceroute logs have the same menu. It lists your radio's enabled secondary channels, and doesn't open when there are none.
+To send a request on a secondary channel, go to the **Telemetry** section of the node's detail page, touch & hold or right-click the refresh button on the **User Info**, **Traceroute** or **Position** row, and pick a channel under **Request on channel**. The **Exchange position** button in the compass and the refresh buttons of the position and traceroute logs have the same menu. It lists your radio's enabled secondary channels, and doesn't open when there are none.
 
 The other node has to have that channel to read the request. Whether it answers with its position depends on its own position sharing for the channel, not yours.
 
