@@ -57,6 +57,7 @@ import org.meshtastic.feature.node.component.DeviceModelDialog
 import org.meshtastic.feature.node.component.FirmwareReleaseSheetContent
 import org.meshtastic.feature.node.component.NodeMenuAction
 import org.meshtastic.feature.node.model.NodeDetailAction
+import org.meshtastic.feature.node.model.SecondaryChannel
 
 /** Starts the compass on a node in the given units and returns what stops it. */
 private typealias CompassStarter = (node: Node, units: MeasurementSystem) -> () -> Unit
@@ -113,7 +114,9 @@ fun NodeDetailScreen(
         },
         onSaveNotes = { num, notes -> viewModel.setNodeNotes(num, notes) },
         onSaveDisplayName = { num, name -> viewModel.setNodeDisplayName(num, name) },
-        onRequestPosition = { viewModel.handleNodeMenuAction(NodeMenuAction.RequestPosition(it)) },
+        onRequestPosition = { node, channelIndex ->
+            viewModel.handleNodeMenuAction(NodeMenuAction.RequestPosition(node, channelIndex))
+        },
         onNavigate = onNavigate,
         onNavigateUp = onNavigateUp,
         compassUiState = compassUiState,
@@ -148,7 +151,7 @@ private fun NodeDetailScaffold(
     onNodeAction: (NodeDetailAction) -> Unit,
     onSaveNotes: (nodeNum: Int, notes: String) -> Unit,
     onSaveDisplayName: (nodeNum: Int, name: String) -> Unit,
-    onRequestPosition: (Node) -> Unit,
+    onRequestPosition: (Node, Int?) -> Unit,
     onNavigate: (Route) -> Unit,
     onNavigateUp: () -> Unit,
     compassUiState: CompassUiState,
@@ -224,12 +227,14 @@ private fun NodeDetailScaffold(
             null
         },
         onRequestPosition = onRequestPosition,
+        secondaryChannels = uiState.secondaryChannels,
     )
     uiState.metricsState.deviceHardware
         ?.takeIf { deviceModelOpen }
         ?.let { DeviceModelDialog(it, onDismiss = { deviceModelOpen = false }, mirrorScreen = isLocalNode) }
 }
 
+@Suppress("LongParameterList")
 @Composable
 private fun NodeDetailOverlays(
     overlay: NodeDetailOverlay?,
@@ -239,7 +244,8 @@ private fun NodeDetailOverlays(
     startCompass: CompassStarter?,
     onDismiss: () -> Unit,
     onOpenMeshHud: ((Int) -> Unit)?,
-    onRequestPosition: (Node) -> Unit,
+    onRequestPosition: (Node, Int?) -> Unit,
+    secondaryChannels: List<SecondaryChannel>,
 ) {
     val locationPermission = org.meshtastic.core.ui.util.rememberLocationPermissionState()
     val openLocationSettings = org.meshtastic.core.ui.util.rememberOpenLocationSettings()
@@ -249,7 +255,7 @@ private fun NodeDetailOverlays(
     val currentOnRequestPosition by rememberUpdatedState(onRequestPosition)
     LaunchedEffect(locationPermission.status) {
         if (locationPermission.isGranted && positionPendingGrant) {
-            currentNode?.let { currentOnRequestPosition(it) }
+            currentNode?.let { currentOnRequestPosition(it, null) }
             positionPendingGrant = false
         }
     }
@@ -282,9 +288,13 @@ private fun NodeDetailOverlays(
                     uiState = compassUiState,
                     onRequestLocationPermission = onRequestLocationPermission,
                     onOpenLocationSettings = { openLocationSettings() },
-                    onRequestPosition = { node?.let { onRequestPosition(it) } },
+                    onRequestPosition = { node?.let { onRequestPosition(it, null) } },
                     modifier = Modifier.padding(bottom = 24.dp),
                     onOpenMeshHud = onOpenMeshHud?.let { open -> { open(overlay.nodeNum) } },
+                    secondaryChannels = secondaryChannels,
+                    onRequestPositionOnChannel = { channelIndex ->
+                        node?.let { onRequestPosition(it, channelIndex) }
+                    },
                 )
             }
         }

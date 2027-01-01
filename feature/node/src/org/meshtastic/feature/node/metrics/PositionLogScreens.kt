@@ -95,7 +95,11 @@ fun PositionLogScreen(
                 ClearPositionTrackButton(onConfirm = { viewModel.clearPosition() })
             }
             if (!state.isLocal) {
-                RequestPositionButton(onClick = { viewModel.requestPosition() })
+                RequestPositionButton(
+                    onClick = { viewModel.requestPosition() },
+                    secondaryChannels = state.secondaryChannels,
+                    onSelectChannel = { viewModel.requestPosition(it) },
+                )
             }
         },
         chartPart = { modifier, selectedX, _, onPointSelected ->

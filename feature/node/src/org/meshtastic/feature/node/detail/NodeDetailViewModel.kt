@@ -68,6 +68,7 @@ import org.meshtastic.feature.node.domain.usecase.GetNodeDetailsUseCase
 import org.meshtastic.feature.node.metrics.EnvironmentMetricsState
 import org.meshtastic.feature.node.model.LogsType
 import org.meshtastic.feature.node.model.MetricsState
+import org.meshtastic.feature.node.model.SecondaryChannel
 import org.meshtastic.proto.Routing
 import org.meshtastic.sdk.AdminSessionStatus
 
@@ -101,6 +102,8 @@ data class NodeDetailUiState(
      * conversation instead of the thread the message action was kept visible for.
      */
     val existingContactKey: String? = null,
+    /** Enabled secondary channels (index 1..7) available for channel-encrypted node requests. */
+    val secondaryChannels: List<SecondaryChannel> = emptyList(),
 ) {
     /** True when a direct-message thread with this node already exists, keyed either legacy or PKI. */
     val hasConversation: Boolean
@@ -208,7 +211,11 @@ class NodeDetailViewModel(
 
             is NodeMenuAction.RequestUserInfo ->
                 safeLaunch(tag = "requestUserInfo") {
-                    nodeRequestActions.requestUserInfo(action.node.num, action.node.effectiveLongName)
+                    nodeRequestActions.requestUserInfo(
+                        action.node.num,
+                        action.node.effectiveLongName,
+                        action.channelIndex,
+                    )
                 }
 
             is NodeMenuAction.RequestNeighborInfo ->
@@ -218,7 +225,11 @@ class NodeDetailViewModel(
 
             is NodeMenuAction.RequestPosition ->
                 safeLaunch(tag = "requestPosition") {
-                    nodeRequestActions.requestPosition(action.node.num, action.node.effectiveLongName)
+                    nodeRequestActions.requestPosition(
+                        action.node.num,
+                        action.node.effectiveLongName,
+                        channelIndex = action.channelIndex,
+                    )
                 }
 
             is NodeMenuAction.RequestTelemetry ->
@@ -228,7 +239,11 @@ class NodeDetailViewModel(
 
             is NodeMenuAction.TraceRoute ->
                 safeLaunch(tag = "requestTraceroute") {
-                    nodeRequestActions.requestTraceroute(action.node.num, action.node.effectiveLongName)
+                    nodeRequestActions.requestTraceroute(
+                        action.node.num,
+                        action.node.effectiveLongName,
+                        action.channelIndex,
+                    )
                 }
 
             else -> {}

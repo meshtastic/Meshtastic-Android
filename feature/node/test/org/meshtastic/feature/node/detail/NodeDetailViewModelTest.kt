@@ -136,6 +136,39 @@ class NodeDetailViewModelTest {
     }
 
     @Test
+    fun `handleNodeMenuAction forwards secondary channelIndex for channel-encrypted requests`() =
+        runTest(testDispatcher) {
+            val node =
+                Node(
+                    num = 1234,
+                    user =
+                    User.Builder()
+                        .also { wb ->
+                            wb.id = "!1234"
+                            wb.long_name = "Test Node"
+                        }
+                        .build(),
+                )
+
+            viewModel.handleNodeMenuAction(NodeMenuAction.RequestUserInfo(node, channelIndex = 2))
+            viewModel.handleNodeMenuAction(NodeMenuAction.RequestPosition(node, channelIndex = 3))
+            viewModel.handleNodeMenuAction(NodeMenuAction.TraceRoute(node, channelIndex = 1))
+
+            assertEquals(
+                listOf(FakeNodeRequestActions.Request(1234, "Test Node", channelIndex = 2)),
+                nodeRequestActions.userInfoRequests,
+            )
+            assertEquals(
+                listOf(3),
+                nodeRequestActions.positionRequests.map { it.channelIndex },
+            )
+            assertEquals(
+                listOf(FakeNodeRequestActions.Request(1234, "Test Node", channelIndex = 1)),
+                nodeRequestActions.tracerouteRequests,
+            )
+        }
+
+    @Test
     fun `openRemoteAdmin navigates to settings when session is already active`() = runTest(testDispatcher) {
         ensureRemoteAdminSession.answer = { EnsureSessionResult.AlreadyActive }
 

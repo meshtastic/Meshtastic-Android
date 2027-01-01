@@ -17,10 +17,17 @@
 package org.meshtastic.feature.node.metrics
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import org.jetbrains.compose.resources.StringResource
 import org.meshtastic.core.resources.Res
@@ -30,6 +37,7 @@ import org.meshtastic.core.resources.request_position
 import org.meshtastic.core.resources.request_telemetry
 import org.meshtastic.core.resources.request_traceroute
 import org.meshtastic.core.ui.theme.AppTheme
+import org.meshtastic.feature.node.model.SecondaryChannel
 import kotlin.test.Test
 
 /** Each refresh button is an icon alone, so its content description is all a screen reader can announce. */
@@ -63,5 +71,37 @@ class MetricRefreshButtonsTest {
         assertButtonNamed(Res.string.request_traceroute) {
             RequestTracerouteButton(onClick = {}, cooldownTimestamp = null)
         }
+    }
+
+    @Test
+    fun `position and traceroute buttons keep their names and suppress long press without secondary channels`() =
+        runComposeUiTest {
+            setContent { AppTheme { RequestPositionButton(onClick = {}, secondaryChannels = emptyList()) } }
+            onNode(hasClickAction()).assertContentDescriptionEquals(getString(Res.string.request_position))
+            onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)).assertCountEquals(0)
+        }
+
+    @Test
+    fun `position button keeps its name with secondary channels`() = runComposeUiTest {
+        val channels = listOf(SecondaryChannel(index = 1, name = "Ops"))
+        setContent { AppTheme { RequestPositionButton(onClick = {}, secondaryChannels = channels) } }
+        val button = onNode(hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick))
+        button.assertContentDescriptionEquals(getString(Res.string.request_position))
+        button.performTouchInput { longClick() }
+        onNode(hasText("Ops")).assertIsDisplayed()
+    }
+
+    @Test
+    fun `traceroute button keeps its name with secondary channels`() = runComposeUiTest {
+        val channels = listOf(SecondaryChannel(index = 1, name = "Ops"))
+        setContent {
+            AppTheme {
+                RequestTracerouteButton(onClick = {}, cooldownTimestamp = null, secondaryChannels = channels)
+            }
+        }
+        val button = onNode(hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick))
+        button.assertContentDescriptionEquals(getString(Res.string.request_traceroute))
+        button.performTouchInput { longClick() }
+        onNode(hasText("Ops")).assertIsDisplayed()
     }
 }

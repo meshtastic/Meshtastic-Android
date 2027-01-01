@@ -188,6 +188,8 @@ fun TracerouteLogScreen(
                 RequestTracerouteButton(
                     onClick = { viewModel.requestTraceroute() },
                     cooldownTimestamp = lastTracerouteTime,
+                    secondaryChannels = state.secondaryChannels,
+                    onSelectChannel = { viewModel.requestTraceroute(it) },
                 )
             }
         },

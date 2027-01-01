@@ -2104,6 +2104,8 @@ report
 ### REQUEST ###
 request
 request_air_quality_metrics
+request_channel_option
+request_channel_tooltip_hint
 request_device_metrics
 request_environment_metrics
 request_failed_from
@@ -2111,6 +2113,7 @@ request_host_metrics
 request_local_stats
 request_metadata
 request_neighbor_info
+request_on_channel
 request_pax_metrics
 request_position
 request_power_metrics
@@ -2118,6 +2121,7 @@ request_telemetry
 request_traceroute
 request_user_info
 requesting_from
+requesting_from_on_channel
 requesting_neighbor_info_from
 resend
 reset

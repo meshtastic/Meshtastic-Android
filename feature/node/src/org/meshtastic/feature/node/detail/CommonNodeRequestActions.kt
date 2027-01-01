@@ -47,6 +47,7 @@ import org.meshtastic.core.resources.request_metadata
 import org.meshtastic.core.resources.request_pax_metrics
 import org.meshtastic.core.resources.request_power_metrics
 import org.meshtastic.core.resources.requesting_from
+import org.meshtastic.core.resources.requesting_from_on_channel
 import org.meshtastic.core.resources.requesting_neighbor_info_from
 import org.meshtastic.core.resources.traceroute
 import org.meshtastic.core.resources.user_info
@@ -76,6 +77,13 @@ class CommonNodeRequestActions(
         snackbarManager.showSnackbar(message = resolveUiText(text))
     }
 
+    private fun requestFeedback(request: StringResource, longName: String, channelIndex: Int?): UiText =
+        if (channelIndex != null) {
+            UiText.Resource(Res.string.requesting_from_on_channel, request, longName, channelIndex)
+        } else {
+            UiText.Resource(Res.string.requesting_from, request, longName)
+        }
+
     /** Reports a later NAK of [pending] from [serviceScope], which outlives the screen that asked. */
     private fun watch(
         pending: NodeRequest,
@@ -103,11 +111,11 @@ class CommonNodeRequestActions(
         }
     }
 
-    override suspend fun requestUserInfo(destNum: Int, longName: String) = runRequest {
-        Logger.i { "Requesting UserInfo for '$destNum'" }
-        watch(radioController.requestUserInfo(destNum), Res.string.user_info, longName)
+    override suspend fun requestUserInfo(destNum: Int, longName: String, channelIndex: Int?) = runRequest {
+        Logger.i { "Requesting UserInfo for '$destNum' (channel=${channelIndex ?: "default"})" }
+        watch(radioController.requestUserInfo(destNum, channelIndex), Res.string.user_info, longName)
         analytics.trackAction("user_info_request")
-        showFeedback(UiText.Resource(Res.string.requesting_from, Res.string.user_info, longName))
+        showFeedback(requestFeedback(Res.string.user_info, longName, channelIndex))
     }
 
     override suspend fun requestNeighborInfo(destNum: Int, longName: String) = runRequest {
@@ -117,12 +125,13 @@ class CommonNodeRequestActions(
         showFeedback(UiText.Resource(Res.string.requesting_neighbor_info_from, longName))
     }
 
-    override suspend fun requestPosition(destNum: Int, longName: String, position: Position) = runRequest {
-        Logger.i { "Requesting position for '$destNum'" }
-        watch(radioController.requestPosition(destNum, position), Res.string.position, longName)
-        analytics.trackAction("position_request")
-        showFeedback(UiText.Resource(Res.string.requesting_from, Res.string.position, longName))
-    }
+    override suspend fun requestPosition(destNum: Int, longName: String, position: Position, channelIndex: Int?) =
+        runRequest {
+            Logger.i { "Requesting position for '$destNum' (channel=${channelIndex ?: "default"})" }
+            watch(radioController.requestPosition(destNum, position, channelIndex), Res.string.position, longName)
+            analytics.trackAction("position_request")
+            showFeedback(requestFeedback(Res.string.position, longName, channelIndex))
+        }
 
     override suspend fun requestTelemetry(destNum: Int, longName: String, type: TelemetryType) = runRequest {
         Logger.i { "Requesting telemetry for '$destNum'" }
@@ -142,7 +151,7 @@ class CommonNodeRequestActions(
         showFeedback(UiText.Resource(Res.string.requesting_from, typeRes, longName))
     }
 
-    override suspend fun requestTraceroute(destNum: Int, longName: String) = runRequest {
+    override suspend fun requestTraceroute(destNum: Int, longName: String, channelIndex: Int?) = runRequest {
         // Firmware allows one traceroute per 30 s window per app connection, whatever the destination.
         // The window is claimed before the suspending send so concurrent callers cannot both pass the guard.
         val claimed = nowMillis
@@ -154,10 +163,10 @@ class CommonNodeRequestActions(
                 return@runRequest
             }
         } while (!lastTracerouteTime.compareAndSet(previous, claimed))
-        Logger.i { "Requesting traceroute for '$destNum'" }
+        Logger.i { "Requesting traceroute for '$destNum' (channel=${channelIndex ?: "default"})" }
         var sent = false
         try {
-            val pending = radioController.requestTraceroute(destNum)
+            val pending = radioController.requestTraceroute(destNum, channelIndex)
             sent = true
             watch(pending, Res.string.traceroute, longName) { error ->
                 pending.requestId?.let { id -> tracerouteNaks.update { it + (id to error) } }
@@ -167,7 +176,7 @@ class CommonNodeRequestActions(
             if (!sent) lastTracerouteTime.compareAndSet(claimed, previous)
         }
         analytics.trackAction("traceroute_request")
-        showFeedback(UiText.Resource(Res.string.requesting_from, Res.string.traceroute, longName))
+        showFeedback(requestFeedback(Res.string.traceroute, longName, channelIndex))
     }
 
     override suspend fun refreshMetadata(destNum: Int, longName: String) = runRequest {

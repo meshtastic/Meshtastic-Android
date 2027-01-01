@@ -30,15 +30,15 @@ sealed class NodeMenuAction {
 
     data class DirectMessage(val node: Node) : NodeMenuAction()
 
-    data class RequestUserInfo(val node: Node) : NodeMenuAction()
+    data class RequestUserInfo(val node: Node, val channelIndex: Int? = null) : NodeMenuAction()
 
     data class RequestNeighborInfo(val node: Node) : NodeMenuAction()
 
-    data class RequestPosition(val node: Node) : NodeMenuAction()
+    data class RequestPosition(val node: Node, val channelIndex: Int? = null) : NodeMenuAction()
 
     data class RequestTelemetry(val node: Node, val type: TelemetryType) : NodeMenuAction()
 
-    data class TraceRoute(val node: Node) : NodeMenuAction()
+    data class TraceRoute(val node: Node, val channelIndex: Int? = null) : NodeMenuAction()
 
     data class MoreDetails(val node: Node) : NodeMenuAction()
 

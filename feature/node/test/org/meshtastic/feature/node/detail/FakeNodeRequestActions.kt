@@ -23,9 +23,14 @@ import org.meshtastic.core.model.TelemetryType
 
 /** Records each request by destination; the state flows are set directly. */
 class FakeNodeRequestActions : NodeRequestActions {
-    data class Request(val destNum: Int, val longName: String)
+    data class Request(val destNum: Int, val longName: String, val channelIndex: Int? = null)
 
-    data class PositionRequest(val destNum: Int, val longName: String, val position: Position)
+    data class PositionRequest(
+        val destNum: Int,
+        val longName: String,
+        val position: Position,
+        val channelIndex: Int? = null,
+    )
 
     data class TelemetryRequest(val destNum: Int, val longName: String, val type: TelemetryType)
 
@@ -41,24 +46,24 @@ class FakeNodeRequestActions : NodeRequestActions {
     val tracerouteRequests = mutableListOf<Request>()
     val metadataRefreshes = mutableListOf<Request>()
 
-    override suspend fun requestUserInfo(destNum: Int, longName: String) {
-        userInfoRequests += Request(destNum, longName)
+    override suspend fun requestUserInfo(destNum: Int, longName: String, channelIndex: Int?) {
+        userInfoRequests += Request(destNum, longName, channelIndex)
     }
 
     override suspend fun requestNeighborInfo(destNum: Int, longName: String) {
         neighborInfoRequests += Request(destNum, longName)
     }
 
-    override suspend fun requestPosition(destNum: Int, longName: String, position: Position) {
-        positionRequests += PositionRequest(destNum, longName, position)
+    override suspend fun requestPosition(destNum: Int, longName: String, position: Position, channelIndex: Int?) {
+        positionRequests += PositionRequest(destNum, longName, position, channelIndex)
     }
 
     override suspend fun requestTelemetry(destNum: Int, longName: String, type: TelemetryType) {
         telemetryRequests += TelemetryRequest(destNum, longName, type)
     }
 
-    override suspend fun requestTraceroute(destNum: Int, longName: String) {
-        tracerouteRequests += Request(destNum, longName)
+    override suspend fun requestTraceroute(destNum: Int, longName: String, channelIndex: Int?) {
+        tracerouteRequests += Request(destNum, longName, channelIndex)
     }
 
     override suspend fun refreshMetadata(destNum: Int, longName: String) {

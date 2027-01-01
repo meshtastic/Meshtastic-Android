@@ -712,4 +712,16 @@ class MetricsViewModelTest {
 
         assertTrue(lines[1].endsWith("\"requested\",\"\",\"\",\"\""), lines[1])
     }
+
+    @Test
+    fun `requestPosition and requestTraceroute forward optional channelIndex`() = runTest(testDispatcher) {
+        viewModel.requestPosition()
+        viewModel.requestPosition(channelIndex = 2)
+        viewModel.requestTraceroute()
+        viewModel.requestTraceroute(channelIndex = 4)
+        runCurrent()
+
+        assertEquals(listOf(null, 2), nodeRequestActions.positionRequests.map { it.channelIndex })
+        assertEquals(listOf(null, 4), nodeRequestActions.tracerouteRequests.map { it.channelIndex })
+    }
 }
