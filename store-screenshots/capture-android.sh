@@ -19,12 +19,12 @@
 # Google's Android CLI (`android`) and adb. The app is connected to Demo Mode's hidden showcase mesh and every screen is
 # reached by a deep link, so the flow does not depend on the display language.
 #
-#   capture-android.sh <google|foss> <output dir> [phone|tv|xr|foldable]
+#   capture-android.sh <google|foss> <output dir> [phone|tv|xr|foldable|desktop]
 #
 # Build the APK first: `./kotlin build -m android-<foss|google> -p android -v debug`. The PNGs land in
 # <output dir>/<flavor>/<type>Screenshots, or <output dir>/<flavor>-tv/tvScreenshots for the tv set, which needs an
-# Android TV image. The xr and foldable sets are the phone emulator at the sizes Play asks for: a 16:9 panel, and an
-# unfolded 1:1, an unfolded 4:3 and a folded 10:16 screen. The emulator's logcat lands in <output dir>/test-results/<name>.
+# Android TV image. The xr, foldable and desktop sets are the phone emulator at the sizes Play asks for: a 16:9 panel, an
+# unfolded 1:1, an unfolded 4:3 and a folded 10:16 screen, and a 16:9 window. The emulator's logcat lands in <output dir>/test-results/<name>.
 #
 # Environment:
 #   ANDROID_CLI   the Android CLI binary (default: android)
@@ -34,7 +34,7 @@
 set -euo pipefail
 ARGS=("$@")
 
-USAGE="usage: capture-android.sh <google|foss> <output dir> [phone|tv|xr|foldable]"
+USAGE="usage: capture-android.sh <google|foss> <output dir> [phone|tv|xr|foldable|desktop]"
 FLAVOR=${1:?$USAGE}
 OUT=${2:?$USAGE}
 GROUP=${3:-phone}
@@ -58,6 +58,13 @@ case "$GROUP" in
     IMAGE=${STORE_IMAGE:-system-images;android-36;google_apis;x86_64}
     PROFILE=pixel_6
     FORM_FACTORS=("xrScreenshots 1920 1080 240")
+    ;;
+  desktop)
+    NAME=$FLAVOR-desktop
+    AVD=${STORE_AVD:-store-phone}
+    IMAGE=${STORE_IMAGE:-system-images;android-36;google_apis;x86_64}
+    PROFILE=pixel_6
+    FORM_FACTORS=("chromebookScreenshots 1920 1080 200")
     ;;
   foldable)
     NAME=$FLAVOR-foldable
@@ -125,6 +132,8 @@ STARTED=false
 RESTARTS=${STORE_RESTARTS:-0}
 IS_TV=false
 [ "$GROUP" = tv ] && IS_TV=true
+FILL_DETAIL=$IS_TV
+[ "$GROUP" = desktop ] && FILL_DETAIL=true
 
 log() { echo "[$(date +%H:%M:%S)] $*" >&2; }
 adbd() { adb -s "$SERIAL" "$@"; }
@@ -422,7 +431,7 @@ capture_shot() {
   local folder=$1 file=$2 path=$3 tv_path=$4 timeout=$5 interval=$6 mode=$7
   local attempt shot=$RESULTS/shot.png
   if [ "$RESTARTS" -gt 0 ] && [ -f "$SHOTS/$folder/$file.png" ]; then return; fi
-  [ "$IS_TV" = true ] && [ -n "$tv_path" ] && path=$tv_path
+  [ "$FILL_DETAIL" = true ] && [ -n "$tv_path" ] && path=$tv_path
   mkdir -p "$SHOTS/$folder"
   for attempt in $(seq "$SHOT_ATTEMPTS"); do
     if ! status_bar_clean; then clean_status_bar; fi
@@ -474,7 +483,7 @@ for spec in "${FORM_FACTORS[@]}"; do
   if [ "$IS_TV" = false ]; then clean_status_bar; fi
   connect_to_showcase
   SHOWCASE_PID=$(app_pid)
-  # The TV list-detail would leave its right pane empty at the bare list; Ridge Top is already shot 4.
+  # The TV and desktop list-detail would leave the right pane empty at the bare list; Ridge Top is already shot 4.
   capture_shot "$folder" 1_messages "messages/0^all" "" 30 2 read
   capture_shot "$folder" 2_nodes nodes "nodes/$SUMMIT_SOLAR_NUM" 30 2 plain
   capture_shot "$folder" 3_map map "" 120 8 map
