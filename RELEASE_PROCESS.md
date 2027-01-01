@@ -124,7 +124,7 @@ The app declares Leanback as optional and ships `@drawable/tv_banner`, so one bu
 
 1.  Play Console → Setup → Advanced settings → Form factors → Android TV: add the form factor, then complete its listing.
 2.  `tvScreenshots/` is captured on every internal cut by the `google-tv` leg of `store-screenshots.yml` (an Android TV emulator at 1920×1080, 320 dpi) and uploaded with the other google-flavor screenshots. `tvBanner.png` (1280×720) is committed under `fastlane/metadata/android/en-US/images/` and goes up with the listing. The TV set is Play-only: F-Droid has no TV image type, so the foss zip carries none.
-3.  `xrScreenshots/`, `foldableScreenshots/` and `chromebookScreenshots/` are committed copies the release does not capture or upload; they go up by hand in Play Console. `store-screenshots/capture-android.sh foss out xr` and `... foldable` retake the first two at the sizes Play asks for: 16:9 for Android XR, and an unfolded 1:1, an unfolded 4:3 and a folded 10:16 screen for foldables.
+3.  `xrScreenshots/`, `foldableScreenshots/` and `chromebookScreenshots/` are committed copies the release does not capture or upload; they go up by hand in Play Console. `store-screenshots/capture-android.sh foss out xr`, `... foldable` and `... desktop` retake them at the sizes Play asks for: 16:9 for Android XR and desktop, and an unfolded 1:1, an unfolded 4:3 and a folded 10:16 screen for foldables.
 4.  Play reviews a TV listing separately from the phone listing, against its Android TV app quality requirements (D-pad navigation, a banner, no required touchscreen). The listing edit that first carries the TV assets goes to review like any other listing edit.
 
 ## Desktop Release Details
