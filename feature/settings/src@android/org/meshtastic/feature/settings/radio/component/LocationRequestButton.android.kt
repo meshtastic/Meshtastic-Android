@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -44,6 +45,14 @@ import org.meshtastic.core.ui.util.rememberPreciseLocationPermissionState
 internal actual fun LocationRequestButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val permission = rememberPreciseLocationPermissionState()
     var asking by rememberSaveable { mutableStateOf(false) }
+    var promptedWithoutButton by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(permission.isGranted) {
+        if (promptedWithoutButton && permission.isGranted) {
+            promptedWithoutButton = false
+            onClick()
+        }
+    }
 
     TextButton(
         onClick = { if (permission.isGranted) onClick() else asking = true },
@@ -67,7 +76,12 @@ internal actual fun LocationRequestButton(enabled: Boolean, onClick: () -> Unit,
                     LocationButton(
                         modifier = Modifier.fillMaxWidth().height(56.dp),
                         textType = LocationButtonTextType.UsePreciseLocation,
-                        onError = { Logger.w(it) { "The system location button failed" } },
+                        onError = {
+                            Logger.w(it) { "The system location button failed, asking with the permission prompt" }
+                            asking = false
+                            promptedWithoutButton = true
+                            permission.request()
+                        },
                         onPermissionResult = { granted ->
                             asking = false
                             if (granted) onClick()
