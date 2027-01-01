@@ -47,7 +47,6 @@ import org.meshtastic.feature.node.component.CooldownIconButton
 import org.meshtastic.feature.node.component.RequestChannelDropdownMenu
 import org.meshtastic.feature.node.component.onSecondaryClick
 import org.meshtastic.feature.node.model.SecondaryChannel
-import org.meshtastic.feature.node.model.withPositionSharing
 
 private val REFRESH_BUTTON_TOUCH_TARGET = 48.dp
 
@@ -65,8 +64,7 @@ internal fun RequestPositionButton(
     onSelectChannel: (Int) -> Unit = {},
 ) {
     val label = stringResource(Res.string.request_position)
-    val positionChannels = secondaryChannels.withPositionSharing()
-    if (positionChannels.isEmpty()) {
+    if (secondaryChannels.isEmpty()) {
         IconButton(onClick = onClick) { RefreshIcon(contentDescription = label) }
         return
     }
@@ -96,7 +94,7 @@ internal fun RequestPositionButton(
         }
         RequestChannelDropdownMenu(
             expanded = expanded,
-            secondaryChannels = positionChannels,
+            secondaryChannels = secondaryChannels,
             onSelectChannel = onSelectChannel,
             onDismiss = { expanded = false },
         )

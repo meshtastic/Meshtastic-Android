@@ -32,11 +32,9 @@ import org.meshtastic.core.testing.radio.FakeRadioConfigRepository
 import org.meshtastic.feature.node.detail.FakeNodeRequestActions
 import org.meshtastic.feature.node.model.SecondaryChannel
 import org.meshtastic.feature.node.model.enabledSecondaryChannels
-import org.meshtastic.feature.node.model.withPositionSharing
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.ChannelSettings
 import org.meshtastic.proto.Config.LoRaConfig
-import org.meshtastic.proto.ModuleSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -64,19 +62,13 @@ class SecondaryChannelsUseCaseTest {
             eventFirmwareRepository = FixedEventFirmwareRepository(),
         )
 
-    private fun channelSettings(
-        name: String = "",
-        psk: ByteArray = ByteArray(0),
-        positionPrecision: Int = 0,
-    ): ChannelSettings = ChannelSettings.Builder()
-        .also { wb ->
-            wb.name = name
-            wb.psk = psk.toByteString()
-            if (positionPrecision > 0) {
-                wb.module_settings = ModuleSettings.Builder().also { mb -> mb.position_precision = positionPrecision }.build()
+    private fun channelSettings(name: String = "", psk: ByteArray = ByteArray(0)): ChannelSettings =
+        ChannelSettings.Builder()
+            .also { wb ->
+                wb.name = name
+                wb.psk = psk.toByteString()
             }
-        }
-        .build()
+            .build()
 
     @Test
     fun `only primary channel yields empty secondary channel list`() {
@@ -104,7 +96,7 @@ class SecondaryChannelsUseCaseTest {
                     wb.settings =
                         listOf(
                             channelSettings(name = "Primary", psk = byteArrayOf(1)),
-                            channelSettings(name = "Ops", psk = byteArrayOf(2), positionPrecision = 15),
+                            channelSettings(name = "Ops", psk = byteArrayOf(2)),
                             channelSettings(), // padded placeholder gap at index 2
                             channelSettings(name = "", psk = byteArrayOf(3)), // unnamed enabled secondary at index 3
                         )
@@ -112,19 +104,11 @@ class SecondaryChannelsUseCaseTest {
                 .build()
         radioConfigRepository.setChannelSet(channelSet)
 
-        val expected =
-            listOf(
-                SecondaryChannel(index = 1, name = "Ops", positionEnabled = true),
-                SecondaryChannel(index = 3, name = "MediumFast", positionEnabled = false),
-            )
+        val expected = listOf(SecondaryChannel(index = 1, name = "Ops"), SecondaryChannel(index = 3, name = "MediumFast"))
         val state = useCase(NODE_X).first { it.secondaryChannels.isNotEmpty() }
 
         assertEquals(expected, state.secondaryChannels)
         assertEquals(expected, state.metricsState.secondaryChannels)
-        assertEquals(
-            listOf(SecondaryChannel(index = 1, name = "Ops", positionEnabled = true)),
-            state.secondaryChannels.withPositionSharing(),
-        )
     }
 
     @Test

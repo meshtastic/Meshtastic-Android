@@ -57,7 +57,6 @@ import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.feature.node.compass.CompassUiState
 import org.meshtastic.feature.node.metrics.RequestPositionButton
 import org.meshtastic.feature.node.metrics.RequestTracerouteButton
-import org.meshtastic.feature.node.model.LogsType
 import org.meshtastic.feature.node.model.NodeDetailAction
 import org.meshtastic.feature.node.model.SecondaryChannel
 import org.meshtastic.proto.User
@@ -67,11 +66,7 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class)
 class RequestChannelMenuTest {
 
-    private val testChannels =
-        listOf(
-            SecondaryChannel(index = 1, name = "Ops", positionEnabled = true),
-            SecondaryChannel(index = 2, name = "Backup", positionEnabled = true),
-        )
+    private val testChannels = listOf(SecondaryChannel(index = 1, name = "Ops"), SecondaryChannel(index = 2, name = "Backup"))
 
     private val remoteNode =
         Node(
@@ -305,77 +300,6 @@ class RequestChannelMenuTest {
         assertEquals(1, defaultClicks)
         button.performTouchInput { longClick() }
         onAllNodes(hasText("Ops")).assertCountEquals(0)
-    }
-
-    @Test
-    fun `position requests exclude channels without position sharing while user info keeps them`() = runComposeUiTest {
-        val mixedChannels =
-            listOf(
-                SecondaryChannel(index = 1, name = "NoPos", positionEnabled = false),
-                SecondaryChannel(index = 2, name = "WithPos", positionEnabled = true),
-            )
-        val actions = mutableListOf<NodeDetailAction>()
-
-        setContent {
-            AppTheme {
-                TelemetricActionsSection(
-                    node = remoteNode,
-                    ourNode = remoteNode.copy(num = 1),
-                    availableLogs = emptySet(),
-                    lastTracerouteTime = null,
-                    lastRequestNeighborsTime = null,
-                    displayUnits = MeasurementSystem.METRIC,
-                    isFahrenheit = false,
-                    onAction = { actions += it },
-                    secondaryChannels = mixedChannels,
-                )
-            }
-        }
-
-        // User Info still offers both channels.
-        val userInfoLabel = getString(Res.string.userinfo)
-        onNode(hasContentDescription(userInfoLabel, substring = true) and hasClickAction()).performTouchInput {
-            longClick()
-        }
-        onNode(hasText("NoPos")).assertIsDisplayed()
-        onNode(hasText("WithPos")).assertIsDisplayed().performClick()
-
-        // Position offers only the channel with position_precision > 0.
-        val positionLabel = getString(LogsType.POSITIONS.titleRes)
-        onNode(hasContentDescription(positionLabel, substring = true) and hasClickAction()).performTouchInput {
-            longClick()
-        }
-        onAllNodes(hasText("NoPos")).assertCountEquals(0)
-        onNode(hasText("WithPos")).assertIsDisplayed().performClick()
-
-        assertEquals<List<NodeDetailAction>>(
-            listOf(
-                NodeDetailAction.HandleNodeMenuAction(NodeMenuAction.RequestUserInfo(remoteNode, channelIndex = 2)),
-                NodeDetailAction.HandleNodeMenuAction(NodeMenuAction.RequestPosition(remoteNode, channelIndex = 2)),
-            ),
-            actions,
-        )
-    }
-
-    @Test
-    fun `compass button suppresses picker when no secondary channel shares position`() = runComposeUiTest {
-        val noPosChannels = listOf(SecondaryChannel(index = 1, name = "NoPos", positionEnabled = false))
-
-        setContent {
-            AppTheme {
-                Box(modifier = Modifier.width(400.dp)) {
-                    CompassSheetContent(
-                        uiState = CompassUiState(targetName = "Alice", lastUpdateAgeSeconds = 120L),
-                        onRequestLocationPermission = {},
-                        onOpenLocationSettings = {},
-                        onRequestPosition = {},
-                        secondaryChannels = noPosChannels,
-                    )
-                }
-            }
-        }
-
-        onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)).assertCountEquals(0)
     }
 
     @Test

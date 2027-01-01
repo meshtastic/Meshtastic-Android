@@ -24,7 +24,7 @@ import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.Config
 
 /** An enabled secondary channel (`index` in `1..7`) that can be picked for channel-encrypted node requests. */
-@Immutable data class SecondaryChannel(val index: Int, val name: String, val positionEnabled: Boolean = false)
+@Immutable data class SecondaryChannel(val index: Int, val name: String)
 
 /**
  * Extracts enabled secondary channels from this [ChannelSet], excluding channel 0 (Primary) and blank placeholder
@@ -36,14 +36,7 @@ fun ChannelSet.enabledSecondaryChannels(): List<SecondaryChannel> {
         if (index !in 1 until CHANNEL_REPLACEMENT_SLOT_COUNT || channelSettings.isChannelPlaceholder()) {
             null
         } else {
-            SecondaryChannel(
-                index = index,
-                name = Channel(channelSettings, loraConfig).name,
-                positionEnabled = (channelSettings.module_settings?.position_precision ?: 0) > 0,
-            )
+            SecondaryChannel(index = index, name = Channel(channelSettings, loraConfig).name)
         }
     }
 }
-
-/** Secondary channels with position sharing enabled (`position_precision > 0`). */
-fun List<SecondaryChannel>.withPositionSharing(): List<SecondaryChannel> = filter { it.positionEnabled }

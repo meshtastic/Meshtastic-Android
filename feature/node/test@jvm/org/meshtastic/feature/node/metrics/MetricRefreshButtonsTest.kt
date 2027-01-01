@@ -83,20 +83,12 @@ class MetricRefreshButtonsTest {
 
     @Test
     fun `position button keeps its name with secondary channels`() = runComposeUiTest {
-        val channels = listOf(SecondaryChannel(index = 1, name = "Ops", positionEnabled = true))
+        val channels = listOf(SecondaryChannel(index = 1, name = "Ops"))
         setContent { AppTheme { RequestPositionButton(onClick = {}, secondaryChannels = channels) } }
         val button = onNode(hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick))
         button.assertContentDescriptionEquals(getString(Res.string.request_position))
         button.performTouchInput { longClick() }
         onNode(hasText("Ops")).assertIsDisplayed()
-    }
-
-    @Test
-    fun `position button suppresses long press when no secondary channel shares position`() = runComposeUiTest {
-        val channels = listOf(SecondaryChannel(index = 1, name = "Ops", positionEnabled = false))
-        setContent { AppTheme { RequestPositionButton(onClick = {}, secondaryChannels = channels) } }
-        onNode(hasClickAction()).assertContentDescriptionEquals(getString(Res.string.request_position))
-        onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)).assertCountEquals(0)
     }
 
     @Test
