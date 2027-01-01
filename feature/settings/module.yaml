@@ -37,6 +37,7 @@ dependencies:
 
 dependencies@android:
   - $libs.androidx.appcompat
+  - $libs.androidx.core.locationbutton.compose
 
 dependencies@nonWeb:
   - //core/takserver

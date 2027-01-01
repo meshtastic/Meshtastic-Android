@@ -2008,6 +2008,7 @@
     <!-- POSITION -->
     <string name="position">Position</string>
     <string name="position_config_set_fixed_from_device">Set from this device's location</string>
+    <string name="position_config_set_fixed_from_device_summary">Fills in Latitude, Longitude and Altitude from this device's current location.</string>
     <string name="position_enabled">Position enabled</string>
     <string name="position_location_blocked">Location is blocked for this site. Allow it in the browser's site settings.</string>
     <string name="position_location_unavailable">The browser could not get a location.</string>

@@ -119,6 +119,7 @@ androidx-camera-compose = { module = "androidx.camera:camera-compose", version.r
 androidx-camera-effects = { module = "androidx.camera:camera-effects", version.ref = "camerax" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version = "1.20.0" }
 androidx-core-location-altitude = { module = "androidx.core:core-location-altitude", version = "1.0.1" }
+androidx-core-locationbutton-compose = { module = "androidx.core.locationbutton:locationbutton-compose", version = "1.0.0-alpha01" }
 androidx-core-splashscreen = { module = "androidx.core:core-splashscreen", version = "1.2.0" }
 androidx-security-crypto = { module = "androidx.security:security-crypto", version = "1.1.0" }
 androidx-datastore = { module = "androidx.datastore:datastore", version.ref = "datastore" }
