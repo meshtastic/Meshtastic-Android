@@ -77,14 +77,23 @@ class WindowsToastNotificationSenderTest {
     }
 
     @Test
-    fun `a toast carries its destination as the launch attribute, escaped`() {
-        val deepLink = "messages/0^all?text=a&b \"c\" <d> 'e'"
+    fun `a toast carries its destination as the launch attribute`() {
+        val deepLink = "messages/0!a1b2c3d4?x=1&y=%20"
 
         val xml = xml(Notification("Title", "Message", deepLink = deepLink))
 
         assertEquals(deepLink, elements(xml, "toast").single().getAttribute("launch"))
         assertEquals(listOf("Title", "Message"), texts(xml))
         assertFalse(elements(xml(Notification("Title", "Message")), "toast").single().hasAttribute("launch"))
+    }
+
+    @Test
+    fun `a destination holding a node's unusual ID is left off the toast`() {
+        val links = listOf("messages/0!a1 meshtastic://meshtastic/connections", "messages/0\"x", "messages/0<x>", "")
+
+        val toasts = links.map { elements(xml(Notification("Title", "Message", deepLink = it)), "toast").single() }
+
+        assertEquals(List(links.size) { false }, toasts.map { it.hasAttribute("launch") })
     }
 
     @Test

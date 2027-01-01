@@ -201,12 +201,13 @@ private class WinRt {
             Arena.global().allocate(ADDRESS).apply { set(ADDRESS, 0, vtable) }
         }
 
-        fun queryInterface(self: MemorySegment, iid: MemorySegment, out: MemorySegment): Int {
+        fun queryInterface(self: MemorySegment, iid: MemorySegment, out: MemorySegment): Int = runCatching {
             val asked = iid.reinterpret(GUID_BYTES).toArray(JAVA_BYTE)
             val isOurs = CLICK_HANDLER_IIDS.any { it.contentEquals(asked) }
             out.reinterpret(ADDRESS.byteSize()).set(ADDRESS, 0, if (isOurs) self else MemorySegment.NULL)
-            return if (isOurs) S_OK else E_NOINTERFACE
+            if (isOurs) S_OK else E_NOINTERFACE
         }
+            .getOrDefault(E_NOINTERFACE)
 
         /** `AddRef` and `Release`: the object is never freed, so the count they return is never zero. */
         @Suppress("FunctionOnlyReturningConstant") // Windows calls it through the vtable.
@@ -214,8 +215,13 @@ private class WinRt {
 
         @Suppress("UNUSED_PARAMETER") // This object and the toast: the event's arguments say all that is needed.
         fun invoke(self: MemorySegment, sender: MemorySegment, event: MemorySegment): Int {
-            runCatching { onClick(ComScope().use { it.launchArguments(event) }) }
+            // A click whose destination cannot be read still opens the app.
+            val launch = runCatching {
+                ComScope().use { it.launchArguments(event) }
+            }
                 .onFailure { Logger.w(it) { "Reading a clicked Windows toast failed" } }
+                .getOrDefault("")
+            runCatching { onClick(launch) }.onFailure { Logger.w(it) { "Opening a clicked Windows toast failed" } }
             return S_OK
         }
 

@@ -32,7 +32,10 @@ internal const val WINDOWS_APP_ID = "org.meshtastic.MeshtasticDesktop"
 // Windows rejects a toast whose XML is over 5 KB; these keep the worst case, all escaped characters, under it.
 private const val MAX_TITLE_CODE_POINTS = 100
 private const val MAX_MESSAGE_CODE_POINTS = 500
-private const val MAX_DEEP_LINK_CODE_POINTS = 150
+
+// A contact key holds a node's own ID, which the node chooses. Windows hands `launch` back as it was given, so only
+// a link made of these characters is put there; any other notification opens the app where it was.
+private val LAUNCH_SAFE = Regex("[A-Za-z0-9/^!._~?=&%-]{1,150}")
 
 /**
  * Shows Windows toasts. Returns false, leaving the notification to the tray icon, whenever one cannot be shown. A
@@ -114,7 +117,8 @@ internal interface WindowsToastBridge {
 
 /**
  * The only place mesh text enters a toast. Null when neither title nor message has anything to show. The `launch`
- * attribute is the [Notification.deepLink], which Windows hands back when the toast is clicked.
+ * attribute is the [Notification.deepLink], which Windows hands back when the toast is clicked, left out when it holds
+ * a character outside [LAUNCH_SAFE].
  */
 internal fun toastXml(notification: Notification): String? {
     val texts =
@@ -126,7 +130,11 @@ internal fun toastXml(notification: Notification): String? {
     if (texts.isEmpty()) return null
     val lines = texts.joinToString("") { "<text>$it</text>" }
     val audio = if (notification.isSilent) """<audio silent="true"/>""" else ""
-    val launch = notification.deepLink?.let { """ launch="${toastText(it, MAX_DEEP_LINK_CODE_POINTS)}"""" }.orEmpty()
+    val launch =
+        notification.deepLink
+            ?.takeIf(LAUNCH_SAFE::matches)
+            ?.let { """ launch="${it.replace("&", "&amp;")}"""" }
+            .orEmpty()
     return """<toast$launch><visual><binding template="ToastGeneric">$lines</binding></visual>$audio</toast>"""
 }
 
