@@ -1991,6 +1991,7 @@
     <!-- REQUEST -->
     <string name="request">Запрос</string>
     <string name="request_air_quality_metrics">Метрики качества воздуха</string>
+    <string name="request_channel_option">%1$d: %2$s</string>
     <string name="request_device_metrics">Метрики устройства</string>
     <string name="request_environment_metrics">Метрики окружения</string>
     <string name="request_failed_from">%1$s от %2$s не удалось: %3$s</string>
