@@ -2176,6 +2176,7 @@
     <!-- REQUEST -->
     <string name="request">Запросити</string>
     <string name="request_air_quality_metrics">Показники якості повітря</string>
+    <string name="request_channel_option">%1$d: %2$s</string>
     <string name="request_device_metrics">Показники пристрою</string>
     <string name="request_environment_metrics">Екологічні показники</string>
     <string name="request_failed_from">Запит %1$s від %2$s не вдався: %3$s</string>

@@ -2142,6 +2142,7 @@
     <!-- REQUEST -->
     <string name="request">要求</string>
     <string name="request_air_quality_metrics">大気質メトリクス</string>
+    <string name="request_channel_option">%1$d：%2$s</string>
     <string name="request_device_metrics">デバイスメトリクス</string>
     <string name="request_environment_metrics">環境メトリクス</string>
     <string name="request_failed_from">%2$s への %1$s の要求に失敗しました：%3$s</string>
