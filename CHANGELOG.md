@@ -8,7 +8,7 @@ See [GitHub Releases](https://github.com/meshtastic/Meshtastic-Android/releases)
 <!-- UNRELEASED_START -->
 ## [Unreleased]
 
-### Internal (v2.8.7-internal.5)
+### Internal (v2.8.7-internal.6)
 Changes since [`v2.8.6`](https://github.com/meshtastic/Meshtastic-Android/releases/tag/v2.8.6):
 
 #### 🏗️ Features
@@ -29,10 +29,13 @@ Changes since [`v2.8.6`](https://github.com/meshtastic/Meshtastic-Android/releas
 * feat(database): record the connection each log entry came in on by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8913
 * feat(settings): show how each logged packet reached the app by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8914
 * feat(connections): show the node count while a radio connects by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8921
+* feat(node): add secondary-channel context menu for node requests by @tylerpieper in https://github.com/meshtastic/Meshtastic-Android/pull/8988
 #### 🖥️ Desktop
 * fix(desktop): load Skiko and SQLite from the Windows install and log failed starts by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8864
 * fix(desktop): recommend libnotify in the .deb by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8926
 * fix(desktop): install the .deb on a system without a desktop by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8952
+* fix(desktop): show Windows notifications from the tray icon by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8969
+* fix(desktop): handle grouped tray menu clicks on Linux by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8974
 #### 🛠️ Fixes
 * fix(play): upload the store listing during a staged rollout by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8847
 * fix(widget): remove Glance's second crash-on-launch activity by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8846
@@ -76,6 +79,14 @@ Changes since [`v2.8.6`](https://github.com/meshtastic/Meshtastic-Android/releas
 * fix(firmware): wait longer for a slow bootloader to restart by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8951
 * fix(nodes): say what the unheard nodes banner means and removes by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8956
 * fix(nodes): don't treat UDP-bridged nodes as unheard on the current LoRa by @dzienisz in https://github.com/meshtastic/Meshtastic-Android/pull/8953
+* fix(messaging): show who reacted when a reaction badge is tapped by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8976
+* fix(tak): build route packages from the decoded route by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8982
+* fix(tak): name each route package entry so ATAK keeps every route by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8986
+* fix(app): survive a refused reportFullyDrawn on Android 8 and 9 by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8989
+* fix(connections): keep BLE names stable across unnamed advertisements by @jeremiah-k in https://github.com/meshtastic/Meshtastic-Android/pull/8985
+* fix(connections): stop the crash when the window narrows by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8992
+* fix(notifications): open Messages from the grouped message notification by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8991
+* fix(connections): show when a connection is waiting to resume by @jeremiah-k in https://github.com/meshtastic/Meshtastic-Android/pull/8957
 #### 📝 Other Changes
 * refactor(connections): read the connected card's strings in place by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8878
 * fix(ui): darken yellow and orange status text in light mode by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8891
