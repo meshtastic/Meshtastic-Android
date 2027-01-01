@@ -31,18 +31,28 @@ class GlassesAudioFocus(private val context: Context, private val onLost: () -> 
         context.createDeviceContext(Context.DEVICE_ID_DEFAULT).getSystemService(AudioManager::class.java)
     }
 
+    private var held = false
+
+    // Lasting focus, as the glasses route taps to its holder between messages too.
     private val request =
-        AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+        AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
             .setAudioAttributes(SPEECH_ATTRIBUTES)
             // Speech under other audio is not understood, so losing focus in any way ends the message.
             .setWillPauseWhenDucked(true)
-            .setOnAudioFocusChangeListener { change -> if (change < 0) onLost() }
+            .setOnAudioFocusChangeListener { change ->
+                held = change > 0
+                if (!held) onLost()
+            }
             .build()
 
-    override fun request() = audioManager.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+    override fun request(): Boolean {
+        if (!held) held = audioManager.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        return held
+    }
 
     override fun abandon() {
         audioManager.abandonAudioFocusRequest(request)
+        held = false
     }
 
     companion object {

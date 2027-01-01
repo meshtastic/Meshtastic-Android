@@ -24,7 +24,6 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import kotlin.math.PI
 import kotlin.math.sin
-import kotlin.time.Duration.Companion.milliseconds
 
 /** A soft two-note sound, played on the device [context] belongs to. */
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
@@ -60,8 +59,6 @@ class GlassesCue(context: Context, attributes: AudioAttributes, firstHz: Double,
         private const val SAMPLE_RATE = 48_000
         private const val NOTE_SAMPLES = SAMPLE_RATE / 8
         private const val VOLUME = 0.25
-
-        val LENGTH = 250.milliseconds
 
         /** Each note swells and fades, so it neither clicks nor startles. */
         private fun note(hz: Double) = ShortArray(NOTE_SAMPLES) { i ->
