@@ -37,9 +37,11 @@ class WindowsToastNotificationSenderTest {
         WindowsToastBridge {
         val shown = CopyOnWriteArrayList<Toast>()
         var preparations = 0
+        var click: (launch: String) -> Unit = {}
 
-        override fun prepare(appId: String): Boolean {
+        override fun prepare(appId: String, onClick: (launch: String) -> Unit): Boolean {
             preparations++
+            click = onClick
             return prepare.invoke()
         }
 
@@ -72,6 +74,29 @@ class WindowsToastNotificationSenderTest {
         assertEquals(listOf(title, message), texts(xml))
         assertEquals("", elements(xml, "toast").single().getAttribute("launch"))
         assertFalse('\'' in xml, "an unescaped single quote: $xml")
+    }
+
+    @Test
+    fun `a toast carries its destination as the launch attribute, escaped`() {
+        val deepLink = "messages/0^all?text=a&b \"c\" <d> 'e'"
+
+        val xml = xml(Notification("Title", "Message", deepLink = deepLink))
+
+        assertEquals(deepLink, elements(xml, "toast").single().getAttribute("launch"))
+        assertEquals(listOf("Title", "Message"), texts(xml))
+        assertFalse(elements(xml(Notification("Title", "Message")), "toast").single().hasAttribute("launch"))
+    }
+
+    @Test
+    fun `a clicked toast reports its destination, and none when it has none`() {
+        val clicks = CopyOnWriteArrayList<String?>()
+        val clickable = WindowsToastNotificationSender(bridge, onClick = { clicks.add(it) })
+        assertTrue(clickable.send(Notification("Title", "Message", deepLink = "messages/0^all")))
+
+        bridge.click("messages/0^all")
+        bridge.click("")
+
+        assertEquals(listOf("messages/0^all", null), clicks)
     }
 
     @Test
@@ -176,7 +201,7 @@ class WindowsToastNotificationSenderTest {
             object : WindowsToastBridge {
                 var calls = 0
 
-                override fun prepare(appId: String) = true
+                override fun prepare(appId: String, onClick: (launch: String) -> Unit) = true
 
                 override fun show(toast: Toast, isStillWanted: () -> Boolean): Boolean {
                     calls++

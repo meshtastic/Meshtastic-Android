@@ -70,6 +70,7 @@ import coil3.svg.SvgDecoder
 import coil3.util.DebugLogger
 import dev.zacsweers.metro.createGraph
 import dev.zacsweers.metrox.viewmodel.metroViewModel
+import kotlinx.coroutines.flow.filterNotNull
 import okio.Path.Companion.toPath
 import org.jetbrains.compose.resources.decodeToSvgPainter
 import org.jetbrains.compose.resources.stringResource
@@ -85,6 +86,7 @@ import org.meshtastic.core.common.util.createOwnerOnlyDirectories
 import org.meshtastic.core.common.util.desktopDataDir
 import org.meshtastic.core.model.EventFirmwareEdition
 import org.meshtastic.core.navigation.MultiBackstack
+import org.meshtastic.core.navigation.NotificationDeepLinks
 import org.meshtastic.core.navigation.SettingsRoute
 import org.meshtastic.core.navigation.TopLevelDestination
 import org.meshtastic.core.navigation.rememberMultiBackstack
@@ -103,6 +105,7 @@ import org.meshtastic.desktop.di.DesktopAppGraph
 import org.meshtastic.desktop.map.desktopMapViewProvider
 import org.meshtastic.desktop.mcp.DesktopMcpLifecycle
 import org.meshtastic.desktop.notification.DesktopOS
+import org.meshtastic.desktop.notification.NotificationClicks
 import org.meshtastic.desktop.power.DesktopScreenWakeLock
 import org.meshtastic.desktop.tray.TRAY_ICON_DARK
 import org.meshtastic.desktop.tray.canHideToTray
@@ -260,7 +263,7 @@ private fun ApplicationScope.DesktopShell(
 
 // ----- Deep link handling -----
 
-/** Processes deep-link URIs from CLI arguments and OS-level URI handlers. */
+/** Processes deep-link URIs from CLI arguments, OS-level URI handlers and clicked notifications. */
 @Composable
 private fun ApplicationScope.DeepLinkHandler(
     args: Array<String>,
@@ -278,6 +281,14 @@ private fun ApplicationScope.DeepLinkHandler(
                 onDeepLink(CommonUri.parse(arg)) {
                     Logger.e { "Invalid Meshtastic URI passed via args: $arg" }
                 }
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        NotificationClicks.deepLinks.filterNotNull().collect { deepLink ->
+            onDeepLink(CommonUri.parse(NotificationDeepLinks.uri(deepLink))) {
+                Logger.e { "Notification destination has no screen: $deepLink" }
             }
         }
     }
@@ -340,6 +351,14 @@ private fun ApplicationScope.MeshtasticDesktopApp(
 
     LaunchedEffect(Unit) {
         notificationManager.fallbackNotifications.collect { notification -> trayState.sendNotification(notification) }
+    }
+
+    // A clicked notification shows the window as the tray's Show does; the window brings itself to the front.
+    LaunchedEffect(Unit) {
+        NotificationClicks.deepLinks.collect {
+            isAppVisible = true
+            windowState.isMinimized = false
+        }
     }
 
     val updateInfo = rememberAvailableUpdate(notificationManager, accessors)
@@ -475,6 +494,13 @@ private fun ApplicationScope.MeshtasticWindow(
             // The graphics driver is first used by a drawn frame: the second callback means one has been.
             repeat(2) { withFrameNanos {} }
             startupLog.step("window drawn, renderer ${window.renderApi}")
+        }
+        LaunchedEffect(Unit) {
+            NotificationClicks.deepLinks.collect {
+                // A frame later, so a window the click has just unhidden is showing by then.
+                withFrameNanos {}
+                window.toFront()
+            }
         }
         WindowMenu(onPin = onPinBoard)
         MeshtasticWindowContent(theme, accessors) {

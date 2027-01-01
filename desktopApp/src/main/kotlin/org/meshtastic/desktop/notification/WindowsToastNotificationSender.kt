@@ -32,9 +32,12 @@ internal const val WINDOWS_APP_ID = "org.meshtastic.MeshtasticDesktop"
 // Windows rejects a toast whose XML is over 5 KB; these keep the worst case, all escaped characters, under it.
 private const val MAX_TITLE_CODE_POINTS = 100
 private const val MAX_MESSAGE_CODE_POINTS = 500
+private const val MAX_DEEP_LINK_CODE_POINTS = 150
 
 /**
- * Shows Windows toasts. Returns false, leaving the notification to the tray icon, whenever one cannot be shown.
+ * Shows Windows toasts. Returns false, leaving the notification to the tray icon, whenever one cannot be shown. A
+ * clicked toast calls [onClick] with its [Notification.deepLink], on a thread Windows owns, for as long as the app
+ * runs.
  *
  * Every [bridge] call runs on one thread of this sender's own, so the apartment the bridge gives it is nobody else's.
  */
@@ -42,8 +45,9 @@ class WindowsToastNotificationSender
 internal constructor(
     private val bridge: WindowsToastBridge,
     private val callTimeout: Duration = 5.seconds,
+    private val onClick: (deepLink: String?) -> Unit = {},
 ) : NativeNotificationSender {
-    constructor() : this(WinRtToastBridge())
+    constructor(onClick: (deepLink: String?) -> Unit) : this(WinRtToastBridge(), onClick = onClick)
 
     private val thread by lazy {
         Executors.newSingleThreadExecutor { Thread(it, "windows-toast").apply { isDaemon = true } }
@@ -54,7 +58,9 @@ internal constructor(
 
     private val shownTags = ConcurrentHashMap.newKeySet<String>()
 
-    private val isReady: Boolean by lazy { attempt("setup") { bridge.prepare(WINDOWS_APP_ID) } }
+    private val isReady: Boolean by lazy {
+        attempt("setup") { bridge.prepare(WINDOWS_APP_ID) { launch -> onClick(launch.ifEmpty { null }) } }
+    }
 
     override fun send(notification: Notification): Boolean {
         if (isTimedOut || !isReady) return false
@@ -93,8 +99,11 @@ internal data class Toast(
 
 /** The calls [WindowsToastNotificationSender] makes into Windows. */
 internal interface WindowsToastBridge {
-    /** Gets the calling thread ready to show toasts; false when Windows would not show this app's. */
-    fun prepare(appId: String): Boolean
+    /**
+     * Gets the calling thread ready to show toasts; false when Windows would not show this app's. From then on a
+     * clicked toast calls [onClick] with its `launch` attribute, empty when it has none, on a thread Windows owns.
+     */
+    fun prepare(appId: String, onClick: (launch: String) -> Unit): Boolean
 
     /**
      * Shows [toast], replacing the showing one with the same non-empty tag and group. Asks [isStillWanted] as late as
@@ -103,7 +112,10 @@ internal interface WindowsToastBridge {
     fun show(toast: Toast, isStillWanted: () -> Boolean): Boolean
 }
 
-/** The only place mesh text enters a toast. Null when neither title nor message has anything to show. */
+/**
+ * The only place mesh text enters a toast. Null when neither title nor message has anything to show. The `launch`
+ * attribute is the [Notification.deepLink], which Windows hands back when the toast is clicked.
+ */
 internal fun toastXml(notification: Notification): String? {
     val texts =
         listOf(
@@ -114,7 +126,8 @@ internal fun toastXml(notification: Notification): String? {
     if (texts.isEmpty()) return null
     val lines = texts.joinToString("") { "<text>$it</text>" }
     val audio = if (notification.isSilent) """<audio silent="true"/>""" else ""
-    return """<toast><visual><binding template="ToastGeneric">$lines</binding></visual>$audio</toast>"""
+    val launch = notification.deepLink?.let { """ launch="${toastText(it, MAX_DEEP_LINK_CODE_POINTS)}"""" }.orEmpty()
+    return """<toast$launch><visual><binding template="ToastGeneric">$lines</binding></visual>$audio</toast>"""
 }
 
 /** Cuts to [maxCodePoints], drops what XML 1.0 cannot hold, which would make Windows reject the toast, and escapes. */

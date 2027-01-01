@@ -26,7 +26,9 @@ import java.lang.foreign.SymbolLookup
 import java.lang.foreign.ValueLayout.ADDRESS
 import java.lang.foreign.ValueLayout.JAVA_BYTE
 import java.lang.foreign.ValueLayout.JAVA_INT
+import java.lang.foreign.ValueLayout.JAVA_LONG
 import java.lang.invoke.MethodHandle
+import java.lang.invoke.MethodHandles
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.UUID
@@ -38,9 +40,9 @@ import java.util.UUID
 internal class WinRtToastBridge : WindowsToastBridge {
     private val winRt by lazy { WinRt() }
 
-    override fun prepare(appId: String): Boolean = winRt.isRegistered(appId) &&
+    override fun prepare(appId: String, onClick: (launch: String) -> Unit): Boolean = winRt.isRegistered(appId) &&
         run {
-            winRt.start()
+            winRt.start(onClick)
             true
         }
 
@@ -53,6 +55,17 @@ private const val IID_TOAST_FACTORY = "04124b20-82c6-4229-b109-fd9ed4662b53"
 private const val IID_TOAST_2 = "9dfb9fd1-143a-490e-90bf-b9fba7132de7"
 private const val IID_XML_DOCUMENT = "f7f3a506-1e87-42d6-bcfb-b8c809fa5494"
 private const val IID_XML_DOCUMENT_IO = "6cd0e74e-ee65-4489-9ebf-ca43e87ba637"
+private const val IID_TOAST_ACTIVATED_EVENT_ARGS = "e3bf92f3-c197-436f-8265-0625824f8dac"
+
+// What the click handler answers to: IUnknown, IAgileObject, which lets Windows call it from any thread, and
+// ITypedEventHandler<ToastNotification, IInspectable>.
+private val CLICK_HANDLER_IIDS =
+    listOf(
+        "00000000-0000-0000-c000-000000000046",
+        "94ea2b94-e9cc-49e0-c0ff-ee64ca8f5b90",
+        "ab54de2d-97d9-5528-b6ad-105afe156530",
+    )
+        .map(::guidBytes)
 
 private const val SLOT_QUERY_INTERFACE = 0
 private const val SLOT_RELEASE = 2
@@ -63,6 +76,11 @@ private const val SLOT_PUT_TAG = 6
 private const val SLOT_PUT_GROUP = 8
 private const val SLOT_PUT_SUPPRESS_POPUP = 10
 private const val SLOT_LOAD_XML = 6
+private const val SLOT_ADD_ACTIVATED = 11
+private const val SLOT_GET_ARGUMENTS = 6
+
+private const val S_OK = 0
+private const val E_NOINTERFACE = 0x80004002.toInt()
 
 private const val RO_INIT_MULTITHREADED = 1
 private const val RPC_E_CHANGED_MODE = 0x80010106.toInt()
@@ -70,6 +88,7 @@ private const val HKEY_CURRENT_USER = 0x80000001.toInt()
 private const val HKEY_LOCAL_MACHINE = 0x80000002.toInt()
 private const val RRF_RT_REG_SZ = 0x2
 private const val HEX_RADIX = 16
+private const val GUID_BYTES = 16L
 
 /** The bytes of a Windows `GUID`: its first three fields are little-endian, the last eight bytes are in order. */
 internal fun guidBytes(guid: String): ByteArray {
@@ -110,8 +129,15 @@ private class WinRt {
     private val roActivateInstance = function(combase, "RoActivateInstance", ADDRESS, ADDRESS)
     private val windowsCreateString = function(combase, "WindowsCreateString", ADDRESS, JAVA_INT, ADDRESS)
     private val windowsDeleteString = function(combase, "WindowsDeleteString", ADDRESS)
+    private val windowsGetStringRawBuffer =
+        linker.downcallHandle(
+            combase.findOrThrow("WindowsGetStringRawBuffer"),
+            FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS),
+        )
     private val regGetValue =
         function(advapi32, "RegGetValueW", ADDRESS, ADDRESS, ADDRESS, JAVA_INT, ADDRESS, ADDRESS, ADDRESS)
+
+    private var clickHandler = MemorySegment.NULL
 
     /** Windows drops the toasts of an unregistered app ID without an error, so such a run must not send any. */
     fun isRegistered(appId: String): Boolean = Arena.ofConfined().use { arena ->
@@ -124,9 +150,10 @@ private class WinRt {
         }
     }
 
-    fun start() {
+    fun start(onClick: (launch: String) -> Unit) {
         val initialized = roInitialize.invokeWithArguments(RO_INIT_MULTITHREADED) as Int
         if (initialized != RPC_E_CHANGED_MODE) check("RoInitialize", initialized)
+        clickHandler = ClickHandler(onClick).pointer
     }
 
     fun show(toast: Toast, isStillWanted: () -> Boolean): Boolean = ComScope().use { com ->
@@ -144,6 +171,8 @@ private class WinRt {
             if (toast.suppressPopup) com.enable(slotted, SLOT_PUT_SUPPRESS_POPUP)
         }
 
+        com.call(notification, SLOT_ADD_ACTIVATED, clickHandler, com.registrationToken())
+
         val manager = com.factory("Windows.UI.Notifications.ToastNotificationManager", IID_TOAST_MANAGER_STATICS)
         val id = com.string(toast.appId)
         val notifier = com.create { com.call(manager, SLOT_CREATE_TOAST_NOTIFIER_WITH_ID, id, it) }
@@ -154,10 +183,71 @@ private class WinRt {
             }
     }
 
+    /**
+     * The COM object every toast reports a click to: one `ITypedEventHandler`, alive for the rest of the process, whose
+     * methods Windows calls on a thread of its own. Nothing may be thrown out of them, which would end the process.
+     */
+    private inner class ClickHandler(private val onClick: (launch: String) -> Unit) {
+        val pointer: MemorySegment = run {
+            val methods =
+                listOf(
+                    stub("queryInterface", ADDRESS, ADDRESS, ADDRESS),
+                    stub("keepAlive", ADDRESS),
+                    stub("keepAlive", ADDRESS),
+                    stub("invoke", ADDRESS, ADDRESS, ADDRESS),
+                )
+            val vtable = Arena.global().allocate(ADDRESS, methods.size.toLong())
+            methods.forEachIndexed { slot, method -> vtable.setAtIndex(ADDRESS, slot.toLong(), method) }
+            Arena.global().allocate(ADDRESS).apply { set(ADDRESS, 0, vtable) }
+        }
+
+        fun queryInterface(self: MemorySegment, iid: MemorySegment, out: MemorySegment): Int {
+            val asked = iid.reinterpret(GUID_BYTES).toArray(JAVA_BYTE)
+            val isOurs = CLICK_HANDLER_IIDS.any { it.contentEquals(asked) }
+            out.reinterpret(ADDRESS.byteSize()).set(ADDRESS, 0, if (isOurs) self else MemorySegment.NULL)
+            return if (isOurs) S_OK else E_NOINTERFACE
+        }
+
+        /** `AddRef` and `Release`: the object is never freed, so the count they return is never zero. */
+        @Suppress("FunctionOnlyReturningConstant") // Windows calls it through the vtable.
+        fun keepAlive(@Suppress("UNUSED_PARAMETER") self: MemorySegment): Int = 1
+
+        fun invoke(
+            @Suppress("UNUSED_PARAMETER") self: MemorySegment,
+            sender: MemorySegment,
+            event: MemorySegment,
+        ): Int {
+            runCatching { onClick(ComScope().use { it.launchArguments(event) }) }
+                .onFailure { Logger.w(it) { "Reading a clicked Windows toast failed (sender ${sender.address()})" } }
+            return S_OK
+        }
+
+        private fun stub(name: String, vararg arguments: MemoryLayout): MemorySegment {
+            val descriptor = FunctionDescriptor.of(JAVA_INT, *arguments)
+            val method = MethodHandles.lookup().bind(this, name, descriptor.toMethodType())
+            return linker.upcallStub(method, descriptor, Arena.global())
+        }
+    }
+
     /** The COM objects and strings of one toast, all released on [close], whether or not it was shown. */
     private inner class ComScope : AutoCloseable {
         private val arena = Arena.ofConfined()
         private val releases = Releases()
+
+        /** Where `add_Activated` writes the token that would remove the handler, which nothing here does. */
+        fun registrationToken(): MemorySegment = arena.allocate(JAVA_LONG)
+
+        /** The `launch` attribute of the toast a `ToastActivatedEventArgs` is about. */
+        fun launchArguments(event: MemorySegment): String {
+            val out = arena.allocate(ADDRESS)
+            call(query(event, IID_TOAST_ACTIVATED_EVENT_ARGS), SLOT_GET_ARGUMENTS, out)
+            val string = out.get(ADDRESS, 0)
+            releases.add { windowsDeleteString.invokeWithArguments(string) }
+            val length = arena.allocate(JAVA_INT)
+            val characters = windowsGetStringRawBuffer.invokeWithArguments(string, length) as MemorySegment
+            val bytes = characters.reinterpret(length.get(JAVA_INT, 0).toLong() * Char.SIZE_BYTES).toArray(JAVA_BYTE)
+            return String(bytes, Charsets.UTF_16LE)
+        }
 
         fun string(value: String): MemorySegment {
             val out = arena.allocate(ADDRESS)
@@ -216,7 +306,7 @@ private class WinRt {
 
         private fun guid(value: String): MemorySegment {
             val bytes = guidBytes(value)
-            val segment = arena.allocate(bytes.size.toLong(), Int.SIZE_BYTES.toLong())
+            val segment = arena.allocate(GUID_BYTES, Int.SIZE_BYTES.toLong())
             segment.asByteBuffer().put(bytes)
             return segment
         }
