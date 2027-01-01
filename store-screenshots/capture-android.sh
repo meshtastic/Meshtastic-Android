@@ -19,11 +19,12 @@
 # Google's Android CLI (`android`) and adb. The app is connected to Demo Mode's hidden showcase mesh and every screen is
 # reached by a deep link, so the flow does not depend on the display language.
 #
-#   capture-android.sh <google|foss> <output dir> [phone|tv]
+#   capture-android.sh <google|foss> <output dir> [phone|tv|xr|foldable]
 #
 # Build the APK first: `./kotlin build -m android-<foss|google> -p android -v debug`. The PNGs land in
 # <output dir>/<flavor>/<type>Screenshots, or <output dir>/<flavor>-tv/tvScreenshots for the tv set, which needs an
-# Android TV image. The emulator's logcat lands in <output dir>/test-results/<name>.
+# Android TV image. The xr and foldable sets are the phone emulator at the sizes Play asks for: a 16:9 panel, and an
+# unfolded 1:1, an unfolded 4:3 and a folded 10:16 screen. The emulator's logcat lands in <output dir>/test-results/<name>.
 #
 # Environment:
 #   ANDROID_CLI   the Android CLI binary (default: android)
@@ -33,7 +34,7 @@
 set -euo pipefail
 ARGS=("$@")
 
-USAGE="usage: capture-android.sh <google|foss> <output dir> [phone|tv]"
+USAGE="usage: capture-android.sh <google|foss> <output dir> [phone|tv|xr|foldable]"
 FLAVOR=${1:?$USAGE}
 OUT=${2:?$USAGE}
 GROUP=${3:-phone}
@@ -50,6 +51,21 @@ case "$GROUP" in
     PROFILE=pixel_6
     # <fastlane folder> <width> <height> <density>
     FORM_FACTORS=("phoneScreenshots 1080 1920 400" "sevenInchScreenshots 1080 1920 288" "tenInchScreenshots 2560 1440 320")
+    ;;
+  xr)
+    NAME=$FLAVOR-xr
+    AVD=${STORE_AVD:-store-phone}
+    IMAGE=${STORE_IMAGE:-system-images;android-36;google_apis;x86_64}
+    PROFILE=pixel_6
+    FORM_FACTORS=("xrScreenshots 1920 1080 240")
+    ;;
+  foldable)
+    NAME=$FLAVOR-foldable
+    AVD=${STORE_AVD:-store-phone}
+    IMAGE=${STORE_IMAGE:-system-images;android-36;google_apis;x86_64}
+    PROFILE=pixel_6
+    FORM_FACTORS=("foldableScreenshots/unfolded_1x1 1920 1920 360" "foldableScreenshots/unfolded_4x3 2160 1620 360"
+      "foldableScreenshots/folded_10x16 1200 1920 420")
     ;;
   tv)
     NAME=$FLAVOR-tv
