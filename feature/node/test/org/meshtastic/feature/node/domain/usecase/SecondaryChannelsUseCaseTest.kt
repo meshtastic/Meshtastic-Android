@@ -104,7 +104,11 @@ class SecondaryChannelsUseCaseTest {
                 .build()
         radioConfigRepository.setChannelSet(channelSet)
 
-        val expected = listOf(SecondaryChannel(index = 1, name = "Ops"), SecondaryChannel(index = 3, name = "MediumFast"))
+        val expected =
+            listOf(
+                SecondaryChannel(index = 1, name = "Ops"),
+                SecondaryChannel(index = 3, name = "MediumFast"),
+            )
         val state = useCase(NODE_X).first { it.secondaryChannels.isNotEmpty() }
 
         assertEquals(expected, state.secondaryChannels)

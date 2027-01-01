@@ -66,7 +66,11 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class)
 class RequestChannelMenuTest {
 
-    private val testChannels = listOf(SecondaryChannel(index = 1, name = "Ops"), SecondaryChannel(index = 2, name = "Backup"))
+    private val testChannels =
+        listOf(
+            SecondaryChannel(index = 1, name = "Ops"),
+            SecondaryChannel(index = 2, name = "Backup"),
+        )
 
     private val remoteNode =
         Node(
