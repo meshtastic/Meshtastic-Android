@@ -132,6 +132,8 @@ STARTED=false
 RESTARTS=${STORE_RESTARTS:-0}
 IS_TV=false
 [ "$GROUP" = tv ] && IS_TV=true
+FILL_DETAIL=$IS_TV
+[ "$GROUP" = desktop ] && FILL_DETAIL=true
 
 log() { echo "[$(date +%H:%M:%S)] $*" >&2; }
 adbd() { adb -s "$SERIAL" "$@"; }
@@ -429,7 +431,7 @@ capture_shot() {
   local folder=$1 file=$2 path=$3 tv_path=$4 timeout=$5 interval=$6 mode=$7
   local attempt shot=$RESULTS/shot.png
   if [ "$RESTARTS" -gt 0 ] && [ -f "$SHOTS/$folder/$file.png" ]; then return; fi
-  [ "$IS_TV" = true ] && [ -n "$tv_path" ] && path=$tv_path
+  [ "$FILL_DETAIL" = true ] && [ -n "$tv_path" ] && path=$tv_path
   mkdir -p "$SHOTS/$folder"
   for attempt in $(seq "$SHOT_ATTEMPTS"); do
     if ! status_bar_clean; then clean_status_bar; fi
@@ -481,7 +483,7 @@ for spec in "${FORM_FACTORS[@]}"; do
   if [ "$IS_TV" = false ]; then clean_status_bar; fi
   connect_to_showcase
   SHOWCASE_PID=$(app_pid)
-  # The TV list-detail would leave its right pane empty at the bare list; Ridge Top is already shot 4.
+  # The TV and desktop list-detail would leave the right pane empty at the bare list; Ridge Top is already shot 4.
   capture_shot "$folder" 1_messages "messages/0^all" "" 30 2 read
   capture_shot "$folder" 2_nodes nodes "nodes/$SUMMIT_SOLAR_NUM" 30 2 plain
   capture_shot "$folder" 3_map map "" 120 8 map
