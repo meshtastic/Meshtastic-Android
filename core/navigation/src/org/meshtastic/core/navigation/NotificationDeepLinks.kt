@@ -24,6 +24,9 @@ object NotificationDeepLinks {
     /** Messages, reactions and alerts open their conversation. */
     fun conversation(contactKey: String): String = "messages/$contactKey"
 
+    /** The messages group summary stands for several conversations, so it opens the conversation list. */
+    const val MESSAGES: String = "messages"
+
     /** New-node and low-battery notifications open the node. */
     fun nodeDetail(nodeNum: Int): String = "nodes/$nodeNum"
 
