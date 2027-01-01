@@ -54,7 +54,10 @@ class WorkManagerMessageQueueTest {
     @Test
     fun `a valid owner token forwards the row and its owner exactly once`() = runTest {
         queue.enqueue(QUEUED_ID, OWNER_TOKEN)
-        assertEquals(listOf(QUEUED_ID to OWNER_TOKEN), workerManager.sendMessageRequests)
+        assertEquals(
+            listOf<Pair<PersistedPacketId, String?>>(QUEUED_ID to OWNER_TOKEN),
+            workerManager.sendMessageRequests,
+        )
         assertEquals(listOf(QUEUED_ID), workerManager.enqueuedSendMessages)
         assertEquals(listOf<String?>(OWNER_TOKEN), workerManager.enqueuedSendOwners)
     }
