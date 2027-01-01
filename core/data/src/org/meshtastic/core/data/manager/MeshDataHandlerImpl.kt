@@ -36,6 +36,7 @@ import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.Reaction
+import org.meshtastic.core.model.alert.WEATHER_AND_ALERTS_PORT
 import org.meshtastic.core.model.destination
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.geofence.activeWaypointPackets
@@ -64,6 +65,8 @@ import org.meshtastic.core.repository.NeighborInfoHandler
 import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.PlatformAnalytics
+import org.meshtastic.core.repository.PublicAlertPacketHandler
+import org.meshtastic.core.repository.PublicAlertRepository
 import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioSessionContext
@@ -121,6 +124,8 @@ class MeshDataHandlerImpl(
     private val meshBeaconRepository: MeshBeaconRepository,
     private val radioInterfaceService: RadioInterfaceService,
     private val activeConversationTracker: ActiveConversationTracker,
+    private val publicAlertHandler: Lazy<PublicAlertPacketHandler>,
+    private val publicAlerts: Lazy<PublicAlertRepository>,
     private val scope: ServiceScope,
 ) : MeshDataHandler {
 
@@ -169,6 +174,10 @@ class MeshDataHandlerImpl(
         logInsertJob: Job?,
     ) {
         val decoded = packet.decoded ?: return
+        if (dataPacket.dataType == WEATHER_AND_ALERTS_PORT) {
+            publicAlertHandler.value.handlePublicAlert(packet, dataPacket, myNodeNum, session)
+            return
+        }
         when (decoded.portnum) {
             PortNum.TEXT_MESSAGE_APP -> handleTextMessage(packet, dataPacket, myNodeNum, session)
             PortNum.NODE_STATUS_APP -> handleNodeStatus(packet, dataPacket, myNodeNum, session)
@@ -505,10 +514,18 @@ class MeshDataHandlerImpl(
                 read = fromLocal || isFiltered,
                 filtered = isFiltered,
             )
-            if (!isFiltered) {
+            if (!isFiltered && !alertStandsForText(dataPacket)) {
                 handlePacketNotification(dataPacket, contactKey, updateNotification)
             }
         }
+    }
+
+    /** A text message that an accepted public alert already covers is stored, but it doesn't notify again. */
+    @Suppress("ReturnCount")
+    private suspend fun alertStandsForText(dataPacket: DataPacket): Boolean {
+        if (dataPacket.dataType != PortNum.TEXT_MESSAGE_APP.value) return false
+        val senderNum = nodeManager.getNodeById(dataPacket.from.orEmpty())?.num ?: return false
+        return publicAlerts.value.hasAlertForText(senderNum, dataPacket.id)
     }
 
     @Suppress("ReturnCount")

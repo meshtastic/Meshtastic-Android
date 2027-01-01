@@ -51,6 +51,7 @@ import org.meshtastic.core.ui.util.LocalTvMode
 import org.meshtastic.core.ui.util.MapViewProvider
 import org.meshtastic.core.ui.util.keepScreenOnWhile
 import org.meshtastic.feature.map.SharedMapViewModel
+import org.meshtastic.feature.map.alerts.PublicAlertsViewModel
 import org.meshtastic.feature.map.component.ClusterMemberEntry
 import org.meshtastic.feature.map.component.ClusterMembersDialog
 import org.meshtastic.feature.map.component.EditWaypointDialog
@@ -133,11 +134,13 @@ class MapLibreMapViewProvider(
     private val layersSheetExtra: @Composable () -> Unit = {},
 ) : MapViewProvider {
 
+    @Suppress("LongMethod")
     @Composable
     override fun MapView(
         modifier: Modifier,
         navigateToNodeDetails: (Int) -> Unit,
         onOpenMeshHud: (() -> Unit)?,
+        onOpenAlert: ((String?) -> Unit)?,
         waypointId: Int?,
         sitePlannerNodeNum: Int?,
     ) {
@@ -170,6 +173,7 @@ class MapLibreMapViewProvider(
                 location = location,
                 customLayers = layers,
                 navigateToNodeDetails = navigateToNodeDetails,
+                onOpenAlert = { key -> onOpenAlert?.invoke(key) },
             )
 
         SaveCameraPosition(mapState)
@@ -256,10 +260,13 @@ private fun rememberMapScreenMapState(
     location: LocationControls,
     customLayers: List<CustomLayer>,
     navigateToNodeDetails: (Int) -> Unit,
+    onOpenAlert: (String) -> Unit,
     viewModel: SharedMapViewModel = metroViewModel(),
     survey: SignalSurveyViewModel = metroViewModel(),
     layers: MapLayersViewModel = metroViewModel(),
+    publicAlerts: PublicAlertsViewModel = metroViewModel(),
 ): MapState {
+    val alerts by publicAlerts.alerts.collectAsStateWithLifecycle()
     val layerOpacity by layers.layerOpacity.collectAsStateWithLifecycle()
     val surveyCells by survey.cells.collectAsStateWithLifecycle()
     val surveyHeatPoints by survey.heatPoints.collectAsStateWithLifecycle()
@@ -286,6 +293,8 @@ private fun rememberMapScreenMapState(
         bearingUpdate = location.bearingUpdate,
         // Only when there was nothing stored: a remembered view is the user's own and is not yanked away.
         frameOnNodes = restored.position == null,
+        alerts = alerts,
+        onAlertClick = onOpenAlert.takeIf { waypoints.boxDraft == null },
     )
 }
 

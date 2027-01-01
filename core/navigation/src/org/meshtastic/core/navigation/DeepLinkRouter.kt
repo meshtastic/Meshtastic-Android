@@ -50,6 +50,8 @@ private typealias DeepLinkArgs = Map<String, List<String>>
  * - `/nodes/{destNum}/mesh-view` -> Camera mesh view finding that node
  * - `/nodes/{destNum}/position/mesh-view` -> Camera mesh view of that node's position track
  * - `/map/mesh-view` -> Camera mesh view of the whole mesh
+ * - `/map/alerts`, `/map/alerts?key={alertKey}` -> Public alerts list, or the alert with that group key
+ * - `/map/alerts/senders` -> Alert senders waiting for a decision
  * - `/messages` -> Conversation list
  * - `/messages/{contactKey}` -> Specific conversation
  * - `/settings` -> Settings root
@@ -186,6 +188,14 @@ object DeepLinkRouter {
             },
             pattern("discovery", DiscoveryRoute.DiscoveryGraph.serializer()) { key, _ -> listOf(key) },
             pattern("map/mesh-view", MapRoute.Map.serializer()) { key, _ -> listOf(key, MapRoute.MeshHud()) },
+            // Alert paths precede `map/{waypointId}`: a non-numeric segment there would open the plain map.
+            pattern("map/alerts/senders", MapRoute.AlertSenders.serializer()) { key, _ ->
+                listOf(MapRoute.Map(), MapRoute.Alerts(), key)
+            },
+            pattern("map/alerts?key={alertKey}", MapRoute.Alerts.serializer()) { key, _ ->
+                listOf(MapRoute.Map(), key)
+            },
+            pattern("map/alerts", MapRoute.Alerts.serializer()) { key, _ -> listOf(MapRoute.Map(), key) },
             pattern("map/{waypointId}", MapRoute.Map.serializer()) { key, _ -> listOf(key) },
             pattern("map?waypointId={waypointId}", MapRoute.Map.serializer()) { key, _ -> listOf(key) },
             // A non-numeric waypointId fails to decode above and opens the plain map.

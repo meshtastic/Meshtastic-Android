@@ -130,6 +130,7 @@ internal class AndroidNotificationSystem(private val context: Context) : Notific
         spec.style?.let { builder.setStyle(style(it)) }
         spec.showWhen?.let(builder::setShowWhen)
         spec.whenMillis?.let(builder::setWhen)
+        spec.timeoutAfterMillis?.let(builder::setTimeoutAfter)
         if (spec.countdownChronometer) builder.setUsesChronometer(true).setChronometerCountDown(true)
         if (spec.foregroundImmediate) {
             builder.setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
@@ -373,8 +374,18 @@ private fun NotificationChannelSpec.toChannel(
         ->
             channel.setSound(defaultSound(), soundAttributes(AudioAttributes.USAGE_NOTIFICATION))
 
+        NotificationChannelSpec.PublicAlertImportant ->
+            channel.setSound(defaultSound(), soundAttributes(AudioAttributes.USAGE_NOTIFICATION))
+
+        NotificationChannelSpec.PublicAlertEmergency -> {
+            channel.enableLights(true)
+            channel.enableVibration(true)
+            channel.setSound(defaultSound(), soundAttributes(AudioAttributes.USAGE_ALARM))
+        }
+
         NotificationChannelSpec.MeshBeacon,
         NotificationChannelSpec.Client,
+        NotificationChannelSpec.PublicAlertRoutine,
         -> Unit
     }
 }

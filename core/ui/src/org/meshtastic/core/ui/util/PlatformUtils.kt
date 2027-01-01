@@ -119,6 +119,9 @@ expect val bleScanRequiresLocationServices: Boolean
 /** Returns a function that opens this app's system settings page (where the user can change any permission). */
 @Composable expect fun rememberOpenAppSettings(): () -> Unit
 
+/** Opens the system settings of notification channel [channelId]. Null where the system has no such page. */
+@Composable expect fun rememberOpenNotificationChannel(channelId: String): (() -> Unit)?
+
 /**
  * Returns the reactive [PermissionUiState] for the location permissions, recomputed on `ON_RESUME`. On platforms
  * without runtime permissions the status is always [PermissionStatus.GRANTED].

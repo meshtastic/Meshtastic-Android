@@ -71,6 +71,12 @@ sealed interface MapRoute : Route {
         val tracerouteLogUuid: String? = null,
         val trackNodeNum: Int? = null,
     ) : MapRoute
+
+    /** The public alerts list, or the alert whose group key is [alertKey]. */
+    @Serializable data class Alerts(val alertKey: String? = null) : MapRoute
+
+    /** The senders waiting for a decision, and the accepted and ignored ones. */
+    @Serializable data object AlertSenders : MapRoute
 }
 
 @Serializable

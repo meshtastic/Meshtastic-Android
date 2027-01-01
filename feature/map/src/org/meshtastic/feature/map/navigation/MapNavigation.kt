@@ -31,6 +31,8 @@ import org.meshtastic.core.navigation.PanelOpener
 import org.meshtastic.core.navigation.PanelTarget
 import org.meshtastic.core.ui.component.OpenInPanelButton
 import org.meshtastic.core.ui.component.openAction
+import org.meshtastic.feature.map.alerts.AlertSendersScreen
+import org.meshtastic.feature.map.alerts.PublicAlertsScreen
 import org.meshtastic.feature.map.hud.MeshHudScreen
 
 fun EntryProviderScope<NavKey>.mapGraph(backStack: NavBackStack<NavKey>, panelOpener: PanelOpener? = null) {
@@ -43,6 +45,7 @@ fun EntryProviderScope<NavKey>.mapGraph(backStack: NavBackStack<NavKey>, panelOp
                 args.waypointId,
                 args.sitePlannerNodeNum,
                 { backStack.add(MapRoute.MeshHud()) }, // onOpenMeshHud
+                { key -> backStack.add(MapRoute.Alerts(key)) }, // onOpenAlert
             )
             // Each platform's map draws its own toolbars, so the action floats over the top edge's center.
             OpenInPanelButton(
@@ -50,6 +53,19 @@ fun EntryProviderScope<NavKey>.mapGraph(backStack: NavBackStack<NavKey>, panelOp
                 Modifier.align(Alignment.TopCenter).statusBarsPadding(),
             )
         }
+    }
+
+    entry<MapRoute.Alerts> { args ->
+        PublicAlertsScreen(
+            onNavigateUp = dropUnlessResumed { backStack.removeLastOrNull() },
+            onOpenAlert = { key -> backStack.add(MapRoute.Alerts(key)) },
+            onOpenSenders = { backStack.add(MapRoute.AlertSenders) },
+            alertKey = args.alertKey,
+        )
+    }
+
+    entry<MapRoute.AlertSenders> {
+        AlertSendersScreen(onNavigateUp = dropUnlessResumed { backStack.removeLastOrNull() })
     }
 
     // No pane metadata: the camera view takes the whole window.

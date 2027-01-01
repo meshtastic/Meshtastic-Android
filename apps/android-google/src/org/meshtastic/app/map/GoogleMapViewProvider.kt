@@ -34,6 +34,7 @@ class GoogleMapViewProvider : MapViewProvider {
         modifier: Modifier,
         navigateToNodeDetails: (Int) -> Unit,
         onOpenMeshHud: (() -> Unit)?,
+        onOpenAlert: ((String?) -> Unit)?,
         waypointId: Int?,
         sitePlannerNodeNum: Int?,
     ) {
@@ -45,6 +46,7 @@ class GoogleMapViewProvider : MapViewProvider {
             mapViewModel = mapViewModel,
             navigateToNodeDetails = navigateToNodeDetails,
             onOpenMeshHud = onOpenMeshHud,
+            onOpenAlert = onOpenAlert,
         )
     }
 }

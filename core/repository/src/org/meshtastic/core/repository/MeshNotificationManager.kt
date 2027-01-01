@@ -67,6 +67,17 @@ interface MeshNotificationManager {
 
     suspend fun showAlertNotification(contactKey: String, name: String, alert: String)
 
+    /** Posts or refreshes the notification for [notice]; its level picks the channel. A silent one never sounds. */
+    suspend fun showPublicAlertNotification(notice: PublicAlertNotice)
+
+    /** Removes the public alert notification for the group [key]. */
+    fun cancelPublicAlertNotification(key: String)
+
+    /** Asks the user to decide on a sender whose alerts are waiting. [title] and [message] arrive resolved. */
+    suspend fun showAlertSenderRequestNotification(title: String, message: String, silent: Boolean)
+
+    fun cancelAlertSenderRequestNotification()
+
     /** Tells the user a reply to [contactKey] was not sent because the connected node is in transparent mode. */
     suspend fun showTransparentModeSendBlocked(contactKey: String) {}
 

@@ -29,12 +29,14 @@ import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.data.manager.MeshConfigFlowManagerImpl
 import org.meshtastic.core.data.manager.NodeManagerImpl
 import org.meshtastic.core.data.manager.radioSessionProjection
+import org.meshtastic.core.model.alert.WEATHER_AND_ALERTS_PORT
 import org.meshtastic.core.repository.DisplayMirrorManager
 import org.meshtastic.core.repository.RadioSessionAuthority
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.RadioSessionHost
 import org.meshtastic.core.repository.TransportDisconnectReason
 import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.packet.FakeMeshDataHandler
 import org.meshtastic.core.testing.packet.FakeMeshLogRepository
 import org.meshtastic.core.testing.platform.FakeMeshNotificationManager
 import org.meshtastic.core.testing.platform.FakePlatformAnalytics
@@ -155,6 +157,8 @@ class SdkRadioLinkSessionRoutingTest {
                 radioInterfaceService = radio,
             )
         val host = RecordingHost(radio, log)
+        val transport = FakeRadioTransport(TransportIdentity("fake:a7"), autoHandshake = true, nodeNum = 1)
+        val dataHandler = FakeMeshDataHandler()
         val pipeline =
             RadioSessionPipeline(
                 lazy {
@@ -162,6 +166,7 @@ class SdkRadioLinkSessionRoutingTest {
                         nodeManager = nodeManager,
                         radio = radio,
                         scope = scope.backgroundScope,
+                        dataHandler = dataHandler,
                         meshLogRepository = logs,
                         nodeRepository = nodeRepository,
                         configFlowManager = lazy { configFlowManager },
@@ -178,7 +183,7 @@ class SdkRadioLinkSessionRoutingTest {
         ) = SdkRadioLink(
             client =
             RadioClient.Builder()
-                .transport(FakeRadioTransport(TransportIdentity("fake:a7"), autoHandshake = true, nodeNum = 1))
+                .transport(transport)
                 .storage(InMemoryStorageProvider())
                 .coroutineContext(scope.backgroundScope.coroutineContext)
                 .autoSyncTimeOnConnect(false)
@@ -287,6 +292,58 @@ class SdkRadioLinkSessionRoutingTest {
         yield()
         assertEquals(before + 1, rig.radio.sendActivityReports, "a request after the session closed does not pulse")
     }
+
+    // Regression: the SDK drops ports its protobufs don't name, so public alerts never reached the app. One queued on
+    // the radio arrives with the handshake, before the app session is installed.
+    @Test
+    fun `a public alert reaches the data handler during the handshake and after it and other unknown ports do not`() =
+        runTest {
+            val rig = Rig(this)
+            val link = rig.link { sessionReceive() }
+            backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { link.run(rig.host) }
+            val connecting = backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { link.client.connect() }
+            runCurrent()
+            assertNull(rig.host.open, "the first alert must arrive before the app session")
+            rig.transport.injectPacket(unknownPortPacket(id = 1, port = WEATHER_AND_ALERTS_PORT))
+            connecting.join()
+            runCurrent()
+            rig.transport.injectPacket(unknownPortPacket(id = 2, port = WEATHER_AND_ALERTS_PORT))
+            rig.transport.injectPacket(unknownPortPacket(id = 3, port = 15))
+            runCurrent()
+
+            assertEquals(listOf(1, 2), rig.dataHandler.receivedData.map { it.packet.id })
+            assertTrue(rig.dataHandler.receivedData.all { it.session == rig.host.open })
+        }
+
+    // Regression: an alert the radio had queued was thrown away when it beat the app's own session setup.
+    @Test
+    fun `an item that arrives before its session is installed is delivered once it is`() = runTest {
+        val rig = Rig(this)
+        val events = MutableSharedFlow<RadioSessionEvent>()
+        val link = rig.link()
+        pump(rig, link, events)
+        val delivered = mutableListOf<Pair<String, RadioSessionContext>>()
+        backgroundScope.launch {
+            link.routeOnceInstalled(SessionScoped(1L, "alert")) { item, session -> delivered += item to session }
+        }
+        runCurrent()
+        val myInfo = MyNodeInfo.Builder().also { it.my_node_num = 1 }.build()
+
+        send(
+            events,
+            RadioSessionEvent.Ready(1, myInfo, configBundle = null, channels = emptyList(), nodes = emptyMap()),
+        )
+
+        assertEquals(listOf("alert" to assertNotNull(rig.host.open)), delivered)
+    }
+
+    private fun unknownPortPacket(id: Int, port: Int) = MeshPacket.Builder()
+        .also {
+            it.id = id
+            it.from = 2
+            it.decoded = Data.ADAPTER.decode(byteArrayOf(0x08, port.toByte(), 0x12, 0x01, 0x00))
+        }
+        .build()
 
     // Regression: a paced send pulsed twice, once from the service and once from the outbound tap.
     @Test

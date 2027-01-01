@@ -22,6 +22,7 @@ dependencies:
   - $libs.kotlinx.atomicfu
   - $libs.kotlinx.collections.immutable
   - $libs.kotlinx.coroutines.core
+  - $libs.kotlinx.serialization.json
 
 dependencies@nonWeb:
   - $libs.androidx.datastore.preferences

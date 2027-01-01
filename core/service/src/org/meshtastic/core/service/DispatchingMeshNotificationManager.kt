@@ -21,11 +21,13 @@ import kotlinx.atomicfu.locks.synchronized
 import org.meshtastic.core.model.FirmwareUpdateNotice
 import org.meshtastic.core.model.MeshBeaconOffer
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.model.alert.AlertLevel
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.navigation.NotificationDeepLinks
 import org.meshtastic.core.repository.MeshNotificationManager
 import org.meshtastic.core.repository.Notification
 import org.meshtastic.core.repository.NotificationManager
+import org.meshtastic.core.repository.PublicAlertNotice
 import org.meshtastic.core.repository.notificationId
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.firmware_update_available
@@ -38,6 +40,8 @@ import org.meshtastic.core.resources.mesh_beacon_notification_title
 import org.meshtastic.proto.ClientNotification
 import org.meshtastic.proto.Telemetry
 import org.meshtastic.sdk.ConnectionState
+
+private const val ALERT_SENDER_REQUEST_ID = 1
 
 /**
  * The [MeshNotificationManager] for platforms that show plain notifications through a [NotificationManager] (desktop
@@ -136,6 +140,42 @@ class DispatchingMeshNotificationManager(private val notificationManager: Notifi
                 deepLink = NotificationDeepLinks.conversation(contactKey),
             ),
         )
+    }
+
+    override suspend fun showPublicAlertNotification(notice: PublicAlertNotice) {
+        notificationManager.dispatch(
+            Notification(
+                title = notice.title,
+                message = notice.body,
+                type = if (notice.level == AlertLevel.Routine) Notification.Type.Info else Notification.Type.Warning,
+                category = Notification.Category.Alert,
+                isSilent = notice.silent,
+                id = notice.key.hashCode(),
+                deepLink = NotificationDeepLinks.publicAlert(notice.key),
+                onlyAlertOnce = notice.silent,
+            ),
+        )
+    }
+
+    override fun cancelPublicAlertNotification(key: String) {
+        notificationManager.cancel(Notification.Category.Alert, key.hashCode())
+    }
+
+    override suspend fun showAlertSenderRequestNotification(title: String, message: String, silent: Boolean) {
+        notificationManager.dispatch(
+            Notification(
+                isSilent = silent,
+                title = title,
+                message = message,
+                category = Notification.Category.Alert,
+                id = ALERT_SENDER_REQUEST_ID,
+                deepLink = NotificationDeepLinks.ALERT_SENDERS,
+            ),
+        )
+    }
+
+    override fun cancelAlertSenderRequestNotification() {
+        notificationManager.cancel(Notification.Category.Alert, ALERT_SENDER_REQUEST_ID)
     }
 
     override suspend fun showMeshBeaconNotification(offer: MeshBeaconOffer) {

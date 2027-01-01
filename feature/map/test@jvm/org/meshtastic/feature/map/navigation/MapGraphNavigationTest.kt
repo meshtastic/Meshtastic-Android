@@ -46,7 +46,7 @@ class MapGraphNavigationTest {
             val backStack = remember { NavBackStack<NavKey>(route) }
             CompositionLocalProvider(
                 LocalMapMainScreenProvider provides
-                    { _, _, waypointId, sitePlannerNodeNum, _ ->
+                    { _, _, waypointId, sitePlannerNodeNum, _, _ ->
                         SideEffect {
                             receivedWaypointId = waypointId
                             receivedSitePlannerNodeNum = sitePlannerNodeNum
@@ -78,7 +78,7 @@ class MapGraphNavigationTest {
             backStack = remember { NavBackStack<NavKey>(route) }
             CompositionLocalProvider(
                 LocalMapMainScreenProvider provides
-                    { _, _, _, sitePlannerNodeNum, _ ->
+                    { _, _, _, sitePlannerNodeNum, _, _ ->
                         LaunchedEffect(sitePlannerNodeNum) { effectStarts += 1 }
                         DisposableEffect(Unit) { onDispose { disposals += 1 } }
                     },

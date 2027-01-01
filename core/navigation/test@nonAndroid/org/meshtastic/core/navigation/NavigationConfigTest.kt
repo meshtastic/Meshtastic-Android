@@ -57,6 +57,9 @@ class NavigationConfigTest {
             MapRoute.Map(),
             MapRoute.MeshHud(focusNodeNum = 100, tracerouteDestNum = 100, tracerouteRequestId = 7, trackNodeNum = 100),
             MapRoute.Map(waypointId = 42),
+            MapRoute.Alerts(),
+            MapRoute.Alerts(alertKey = "i:123:1"),
+            MapRoute.AlertSenders,
             // NodesRoute
             NodesRoute.Nodes,
             NodesRoute.NodeDetail(destNum = 5678),

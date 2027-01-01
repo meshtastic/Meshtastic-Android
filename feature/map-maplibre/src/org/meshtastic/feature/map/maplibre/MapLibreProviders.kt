@@ -44,13 +44,14 @@ fun mapLibreProviders(mapViewProvider: MapLibreMapViewProvider): Array<ProvidedV
     // back
     // to the "Map" placeholder.
     LocalMapMainScreenProvider provides
-        { onClickNodeChip, navigateToNodeDetails, waypointId, sitePlannerNodeNum, _ ->
+        { onClickNodeChip, navigateToNodeDetails, waypointId, sitePlannerNodeNum, _, onOpenAlert ->
             MapScreen(
                 viewModel = metroViewModel<SharedMapViewModel>(),
                 onClickNodeChip = onClickNodeChip,
                 navigateToNodeDetails = navigateToNodeDetails,
                 waypointId = waypointId,
                 sitePlannerNodeNum = sitePlannerNodeNum,
+                onOpenAlert = onOpenAlert,
             )
         },
     LocalInlineMapProvider provides { node, modifier -> MapLibreInlineMap(node, modifier) },

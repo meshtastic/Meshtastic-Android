@@ -212,6 +212,7 @@ import org.meshtastic.feature.map.MapBounds
 import org.meshtastic.feature.map.MapNodePolicy
 import org.meshtastic.feature.map.TRACK_FADE_LEVELS
 import org.meshtastic.feature.map.TRACK_STOP_RADIUS_METERS
+import org.meshtastic.feature.map.alerts.PublicAlertsViewModel
 import org.meshtastic.feature.map.component.ClusterMemberEntry
 import org.meshtastic.feature.map.component.ClusterMembersDialog
 import org.meshtastic.feature.map.component.DeleteWaypointDialog
@@ -391,12 +392,16 @@ fun MapView(
     mapViewModel: MapViewModel = assistedMetroViewModel(),
     navigateToNodeDetails: (Int) -> Unit = {},
     onOpenMeshHud: (() -> Unit)? = null,
+    /** Opens the alert with that group key, or the alerts list when the key is null. */
+    onOpenAlert: ((String?) -> Unit)? = null,
     mode: GoogleMapMode = GoogleMapMode.Main,
     survey: SignalSurveyViewModel = metroViewModel(),
+    alertsViewModel: PublicAlertsViewModel = metroViewModel(),
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val mapLayers by mapViewModel.mapLayers.collectAsStateWithLifecycle()
+    val alerts by alertsViewModel.alerts.collectAsStateWithLifecycle()
 
     // Collected here, not in a sheet: basemap selection and network layers report errors while no sheet is open.
     LaunchedEffect(mapViewModel) { mapViewModel.errorFlow.collectLatest { context.showToast(it) } }
@@ -903,6 +908,11 @@ fun MapView(
             }
 
             if (mode is GoogleMapMode.Main) {
+                AlertPolygons(
+                    alerts = alerts,
+                    clickable = boxAuthoringDraft == null,
+                    onAlertClick = { key -> onOpenAlert?.invoke(key) },
+                )
                 SignalSurveyPolygons(
                     surveyCells,
                     surveyColors,

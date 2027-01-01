@@ -31,7 +31,9 @@ import org.meshtastic.core.model.InterfaceId
 import org.meshtastic.core.model.MeshLog
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.ReceiveSession
+import org.meshtastic.core.model.alert.WEATHER_AND_ALERTS_PORT
 import org.meshtastic.core.model.util.RANGE_TEST_PORT
+import org.meshtastic.core.model.util.dataPortNumber
 import org.meshtastic.core.model.util.decodeOrNull
 import org.meshtastic.core.model.util.isLora
 import org.meshtastic.core.model.util.isNodeDbReplay
@@ -203,6 +205,19 @@ class RadioSessionProjection(
             ),
             session,
         )
+    }
+
+    /**
+     * Public alerts arrive on a port the published protobufs don't name, so the SDK reports them as dropped. Goes away
+     * once they do.
+     */
+    @Suppress("ReturnCount")
+    fun onUnknownPortPacket(packet: MeshPacket, session: RadioSessionContext) {
+        if (packet.decoded?.dataPortNumber() != WEATHER_AND_ALERTS_PORT) return
+        if (!radioInterfaceService.isSessionActive(session)) return
+        val myNodeNum = nodeManager.myNodeNum.value ?: return
+        radioInterfaceService.reportReceiveActivity()
+        dataHandler.value.handleReceivedData(packet, myNodeNum, session)
     }
 
     fun onDisplayImage(image: DisplayImage, session: RadioSessionContext) {

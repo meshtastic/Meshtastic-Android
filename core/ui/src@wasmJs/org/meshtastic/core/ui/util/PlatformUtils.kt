@@ -144,6 +144,8 @@ private suspend fun webBluetoothAdapterAvailable(): Boolean {
 
 @Composable actual fun rememberOpenAppSettings(): () -> Unit = {}
 
+@Composable actual fun rememberOpenNotificationChannel(channelId: String): (() -> Unit)? = null
+
 @Composable
 actual fun rememberLocationPermissionState(): PermissionUiState =
     rememberBrowserPermissionState("geolocation", "prompt") { requestGeolocationPermission(it) }

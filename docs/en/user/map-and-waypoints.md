@@ -2,7 +2,7 @@
 title: Map & Waypoints
 parent: User Guide
 nav_order: 6
-last_updated: 2026-12-24
+last_updated: 2026-12-28
 description: View node positions on the map, create and share waypoints, manage map layers, Site Planner and signal surveys, and control position sharing and privacy.
 aliases:
   - map
@@ -166,6 +166,20 @@ Since waypoints (and their geofences) are broadcast to the whole mesh, only the 
 - **Locked waypoints** can only be changed on the mesh by the node that locked them
 - Unlocked waypoints can be edited by any mesh member while connected to a node — saving re-broadcasts the waypoint
 - Confirming a delete removes your own copy. To remove it from everyone else's map too, select **Delete for everyone** in the delete dialog; that box appears only for a waypoint you may change (unlocked, or locked by you) and only while you are connected
+
+## Weather and Public Alerts
+
+Some nodes relay weather warnings and other public alerts to the mesh. When a node sends you its first alert, Meshtastic asks whether to accept alerts from it. Nothing it sends is shown as an alert until you accept.
+
+Once any node has sent an alert, an **Alerts** button appears at the top of the map and counts the active ones. It opens the list of active alerts, most severe first. Tap an alert for its area, times, hazards, the issuer's own text, and which node sent it.
+
+The map outlines each alert's area in the color of its severity. A dashed outline means the area is approximate, so the alert may cover only part of it. Tap an outline to open its alert. An alert with no area appears only in the list.
+
+**Alert senders**, the button at the top of the list, shows the nodes you accepted or ignored. **Ask again** clears your choice for a node. If an accepted node's key changes, Meshtastic asks again, because it may be a different node.
+
+By default only an alert with a verified signature can sound as an emergency. **Allow emergencies without a verified signature** lifts that for one node. Leave it off unless you trust everyone on the channel, since any node can pretend to be another when a packet has no signature.
+
+Which alerts make a sound is covered in [Notifications](notifications#weather-and-public-alerts).
 
 ## Map Layers
 

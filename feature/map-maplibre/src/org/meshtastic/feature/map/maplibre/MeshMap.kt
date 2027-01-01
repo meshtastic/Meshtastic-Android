@@ -71,6 +71,7 @@ import org.maplibre.spatialk.geojson.Point
 import org.maplibre.spatialk.geojson.Position
 import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.model.alert.AlertGroup
 import org.meshtastic.core.ui.component.Quality
 import org.meshtastic.feature.map.BaseMapViewModel
 import org.meshtastic.feature.map.MapNodePolicy
@@ -80,6 +81,7 @@ import org.meshtastic.feature.map.maplibre.component.MapRenderFailureOverlay
 import org.meshtastic.feature.map.maplibre.component.meshMapOrnaments
 import org.meshtastic.feature.map.maplibre.geojson.ClusterMember
 import org.meshtastic.feature.map.maplibre.geojson.rememberFeatureSource
+import org.meshtastic.feature.map.maplibre.layers.AlertLayers
 import org.meshtastic.feature.map.maplibre.layers.CustomLayer
 import org.meshtastic.feature.map.maplibre.layers.CustomLayers
 import org.meshtastic.feature.map.maplibre.layers.MapOverlayLayers
@@ -154,6 +156,10 @@ fun rememberMeshMapState(
     /** Lines from the tapped survey square to the nodes heard directly there. */
     surveyLinks: List<SurveyLink> = emptyList(),
     onSurveyCellClick: (String) -> Unit = {},
+    /** The active public alerts, drawn under the waypoints and nodes. */
+    alerts: List<AlertGroup> = emptyList(),
+    /** Called with the group key of a tapped alert area. Null lets the tap through to the map. */
+    onAlertClick: ((String) -> Unit)? = null,
 ): MapState {
     val nodes by viewModel.nodesWithPosition.collectAsStateWithLifecycle()
     val waypoints by viewModel.waypoints.collectAsStateWithLifecycle()
@@ -190,6 +196,7 @@ fun rememberMeshMapState(
             SignalSurveyLayer(surveyCells, surveyColors, onSurveyCellClick)
             SignalSurveyHeatmapLayer(surveyHeatPoints, surveyColors)
             SignalSurveyLinkLayer(surveyLinks, surveyColors)
+            AlertLayers(alerts = alerts, onAlertClick = onAlertClick)
 
             if (filterState.showWaypoints) {
                 WaypointLayers(waypoints = waypoints.values, onWaypointClick = onWaypointClick)

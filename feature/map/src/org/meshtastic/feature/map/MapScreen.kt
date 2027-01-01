@@ -29,6 +29,8 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.map
 import org.meshtastic.core.ui.component.MainAppBar
 import org.meshtastic.core.ui.util.LocalMapViewProvider
+import org.meshtastic.feature.map.alerts.AlertsMapButton
+import org.meshtastic.feature.map.alerts.PublicAlertsViewModel
 
 @Composable
 fun MapScreen(
@@ -40,9 +42,14 @@ fun MapScreen(
     sitePlannerNodeNum: Int? = null,
     /** Null leaves the mesh view out of the map's AR button, for platforms with no camera. */
     onOpenMeshHud: (() -> Unit)? = null,
+    /** Null leaves the alerts button out. Gets null for the alerts list, or an alert's key for its detail. */
+    onOpenAlert: ((String?) -> Unit)? = null,
+    alertsViewModel: PublicAlertsViewModel = metroViewModel(),
 ) {
     val ourNodeInfo by viewModel.ourNodeInfo.collectAsStateWithLifecycle()
     val isConnected by viewModel.isConnected.collectAsStateWithLifecycle()
+    val alerts by alertsViewModel.alerts.collectAsStateWithLifecycle()
+    val hasAlertSenders by alertsViewModel.hasSenders.collectAsStateWithLifecycle()
 
     @Suppress("ViewModelForwarding")
     Scaffold(
@@ -54,7 +61,11 @@ fun MapScreen(
                 showNodeChip = ourNodeInfo != null && isConnected,
                 canNavigateUp = false,
                 onNavigateUp = {},
-                actions = {},
+                actions = {
+                    if (onOpenAlert != null && hasAlertSenders) {
+                        AlertsMapButton(count = alerts.size, onClick = { onOpenAlert(null) })
+                    }
+                },
                 onClickChip = { onClickNodeChip(it.num) },
             )
         },
@@ -65,6 +76,7 @@ fun MapScreen(
             waypointId = waypointId,
             sitePlannerNodeNum = sitePlannerNodeNum,
             onOpenMeshHud = onOpenMeshHud,
+            onOpenAlert = onOpenAlert,
         )
     }
 }

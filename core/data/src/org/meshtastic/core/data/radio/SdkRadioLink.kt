@@ -26,10 +26,13 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.data.manager.PacketHandlerImpl
 import org.meshtastic.core.data.manager.RadioSessionProjection
@@ -41,6 +44,7 @@ import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.RadioSessionHost
 import org.meshtastic.core.repository.TransportDisconnectReason
 import org.meshtastic.sdk.AutoReconnectConfig
+import org.meshtastic.sdk.DroppedPacket
 import org.meshtastic.sdk.InMemoryStorageProvider
 import org.meshtastic.sdk.MeshEvent
 import org.meshtastic.sdk.MeshtasticException
@@ -51,6 +55,8 @@ import org.meshtastic.sdk.RadioTransportProvider
 import org.meshtastic.sdk.SessionScoped
 import org.meshtastic.sdk.TransportIdentity
 import kotlin.time.Duration.Companion.seconds
+
+private val SNAPSHOT_WAIT = 30.seconds
 
 /** The reconnect schedule: a BLE retry first waits for firmware to free its GATT session, and settles sooner. */
 fun radioReconnectConfig(ble: Boolean): AutoReconnectConfig = AutoReconnectConfig(
@@ -115,6 +121,7 @@ fun interface GattCacheRefresh {
 }
 
 /** One selected radio's SDK client, which owns reconnecting, and the app sessions it feeds through a host. */
+@Suppress("TooManyFunctions")
 internal class SdkRadioLink(
     override val client: RadioClient,
     private val pipeline: RadioSessionPipeline,
@@ -126,6 +133,9 @@ internal class SdkRadioLink(
     private data class Slot(val sdkId: Long, val context: RadioSessionContext)
 
     private val current = MutableStateFlow<Slot?>(null)
+
+    /** The newest SDK session whose snapshot is in the app. */
+    private val installedSession = MutableStateFlow<Long?>(null)
 
     override fun refreshGattCacheOnNextConnect(): Boolean {
         gattCache?.refreshOnNextConnect() ?: return false
@@ -200,6 +210,7 @@ internal class SdkRadioLink(
             return
         }
         Logger.i { "SDK session snapshot installed for app session ${session.generation}" }
+        installedSession.value = event.sessionId
         if (!host.isSessionActive(session)) return
         host.onSnapshotInstalled(session)
         safeCatching { pipeline.connections.onRadioConfigLoaded() }
@@ -225,6 +236,14 @@ internal class SdkRadioLink(
         }
     }
 
+    /** As [routeTagged], but holds an item that beats its session's snapshot, as the radio's queued packets can. */
+    internal suspend fun <T> routeOnceInstalled(item: SessionScoped<T>, deliver: (T, RadioSessionContext) -> Unit) {
+        withTimeoutOrNull(SNAPSHOT_WAIT) {
+            installedSession.first { installed -> installed != null && installed >= item.sessionId }
+        }
+        routeTagged(item, deliver)
+    }
+
     /** Hands [item] to [deliver] with the open session when the item's SDK session ID matches it; else drops it. */
     internal fun <T> routeTagged(item: SessionScoped<T>, deliver: (T, RadioSessionContext) -> Unit) {
         current.value?.takeIf { it.sdkId == item.sessionId }?.let { deliver(item.value, it.context) }
@@ -248,6 +267,15 @@ internal class SdkRadioLink(
             client.outboundPackets.collectGuarded("outbound packet") { item ->
                 routeTagged(item, projection::onOutboundPacket)
             }
+        }
+        launch {
+            client.droppedPackets
+                .filter { it.value.reason == DroppedPacket.Reason.UnknownPort }
+                .collectGuarded("unknown port packet") { item ->
+                    routeOnceInstalled(item) { dropped, session ->
+                        projection.onUnknownPortPacket(dropped.packet, session)
+                    }
+                }
         }
         launch {
             client.displayImage.filterNotNull().collectGuarded("display image") { image ->

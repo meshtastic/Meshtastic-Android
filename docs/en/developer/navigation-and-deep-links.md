@@ -2,7 +2,7 @@
 title: Navigation & Deep Links
 parent: Developer Guide
 nav_order: 4
-last_updated: 2026-12-21
+last_updated: 2026-12-28
 description: How typed Navigation 3 routes and DeepLinkRouter work together, the supported deep link URIs, and how to add a new one.
 aliases:
   - deeplinks
@@ -118,6 +118,8 @@ null for them, and the caller hands them to its import fallback.
 | `/share?message={text}` | `ContactsRoute.Share(message)` | Share-to-contact composer |
 | `/quickchat` | `ContactsRoute.QuickChat` | Quick chat picker |
 | `/map` | `MapRoute.Map(null)` | Map view |
+| `/map/alerts` | `MapRoute.Alerts(null)` | Active public alerts; `/map/alerts?key={alertKey}` opens one of them |
+| `/map/alerts/senders` | `MapRoute.AlertSenders` | Accepted and ignored alert senders |
 | `/map/{waypointId}` | `MapRoute.Map(waypointId)` | Map centered on a waypoint; `/map?waypointId={waypointId}` also works |
 | `/channels` | `ChannelsRoute.Channels` | Channel list |
 | `/firmware` | `FirmwareRoute.FirmwareGraph` | Firmware screen |

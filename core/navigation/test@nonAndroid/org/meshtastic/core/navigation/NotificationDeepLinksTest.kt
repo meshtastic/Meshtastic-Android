@@ -43,4 +43,16 @@ class NotificationDeepLinksTest {
         )
         assertEquals(listOf(ConnectionsRoute.Connections()), route(NotificationDeepLinks.CONNECTIONS))
     }
+
+    @Test
+    fun `public alert and sender request notifications open the alert screens`() {
+        assertEquals(
+            listOf(MapRoute.Map(), MapRoute.Alerts(alertKey = "i:7:0")),
+            route(NotificationDeepLinks.publicAlert("i:7:0")),
+        )
+        assertEquals(
+            listOf(MapRoute.Map(), MapRoute.Alerts(), MapRoute.AlertSenders),
+            route(NotificationDeepLinks.ALERT_SENDERS),
+        )
+    }
 }

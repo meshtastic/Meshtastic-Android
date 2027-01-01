@@ -117,6 +117,15 @@ class MeshNotificationManagerImplTest {
 
                     NotificationChannelSpec.DeviceStatus ->
                         NotificationManager.IMPORTANCE_DEFAULT to NotificationChannelGroupSpec.Device
+
+                    NotificationChannelSpec.PublicAlertEmergency ->
+                        NotificationManager.IMPORTANCE_HIGH to NotificationChannelGroupSpec.Mesh
+
+                    NotificationChannelSpec.PublicAlertImportant ->
+                        NotificationManager.IMPORTANCE_HIGH to NotificationChannelGroupSpec.Mesh
+
+                    NotificationChannelSpec.PublicAlertRoutine ->
+                        NotificationManager.IMPORTANCE_LOW to NotificationChannelGroupSpec.Mesh
                 }
             val channel = assertNotNull(h.system.channels[spec.id], spec.name)
             assertEquals(importance, spec.importance, spec.name)

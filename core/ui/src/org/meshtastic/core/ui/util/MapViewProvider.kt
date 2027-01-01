@@ -30,6 +30,8 @@ interface MapViewProvider {
         modifier: Modifier,
         navigateToNodeDetails: (Int) -> Unit,
         onOpenMeshHud: (() -> Unit)? = null,
+        /** Opens the alert with that group key, or the alerts list when the key is null. */
+        onOpenAlert: ((String?) -> Unit)? = null,
         waypointId: Int? = null,
         sitePlannerNodeNum: Int? = null,
     )

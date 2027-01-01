@@ -44,6 +44,8 @@ import org.meshtastic.core.repository.MeshBeaconPrefs
 import org.meshtastic.core.repository.MeshBeaconRepository
 import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.RadioSessionContext
+import org.meshtastic.core.testing.alert.FakePublicAlertPacketHandler
+import org.meshtastic.core.testing.alert.FakePublicAlertRepository
 import org.meshtastic.core.testing.message.FakeMessageFilter
 import org.meshtastic.core.testing.node.FakeNeighborInfoHandler
 import org.meshtastic.core.testing.node.FakeNodeManager
@@ -197,6 +199,8 @@ class MeshDataHandlerTest {
                 meshBeaconRepository = meshBeaconRepository,
                 radioInterfaceService = radioInterfaceService,
                 activeConversationTracker = activeConversationTracker,
+                publicAlertHandler = lazy { FakePublicAlertPacketHandler() },
+                publicAlerts = lazy { FakePublicAlertRepository() },
                 scope = testScope.asServiceScope(),
             )
 
