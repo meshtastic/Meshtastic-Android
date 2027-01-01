@@ -87,6 +87,26 @@ abstract class CommonNodeInfoDaoTest {
     }
 
     @Test
+    fun setFavoriteWritesOnlyTheFavoriteColumn() = runTest {
+        createDb()
+        fun nodeUser(longName: String) = User.Builder()
+            .also { wb ->
+                wb.long_name = longName
+                wb.id = "!test"
+            }
+            .build()
+        val node = NodeEntity(num = 1234, user = nodeUser("Before"), lastHeard = (nowMillis / 1000).toInt())
+        dao.upsert(node)
+        // Snapshot the favorite writer would have read, then land a concurrent full-row update with a newer user.
+        val stale = assertNotNull(dao.getNodeByNum(1234)).node
+        dao.upsert(stale.copy(user = nodeUser("After")))
+        assertEquals(1, dao.setFavorite(1234, true))
+        val stored = assertNotNull(dao.getNodeByNum(1234))
+        assertTrue(stored.node.isFavorite)
+        assertEquals("After", stored.node.user.long_name)
+    }
+
+    @Test
     fun installConfigRestsRowsTheRadioNoLongerHoldsAtHeard() = runTest {
         createDb()
         val dropped =

@@ -28,6 +28,7 @@ import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.DeviceAddress
 import org.meshtastic.core.model.InterfaceId
+import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.Position
 import org.meshtastic.core.model.TelemetryType
 import org.meshtastic.core.model.isBluetoothAddress
@@ -214,6 +215,24 @@ class FakeRadioController :
 
     /** Failure thrown by [sendSharedContact], when set. */
     var sendSharedContactFailure: Exception? = null
+
+    /** Runs inside every bound [setFavoriteOn] before it records or fails. */
+    var onSetFavoriteOn: suspend (Int) -> Unit = {}
+
+    data class FavoriteAdmission(
+        val session: RadioSessionContext,
+        val source: DatabaseSource,
+        val nodeNum: Int,
+        val favorite: Boolean,
+    )
+
+    data class SharedContactAdmission(val session: RadioSessionContext, val source: DatabaseSource, val nodeNum: Int)
+
+    /** Every session- and source-bound favorite side effect that was admitted. */
+    val favoriteAdmissions = mutableListOf<FavoriteAdmission>()
+
+    /** Every session- and source-bound shared-contact side effect that was admitted. */
+    val sharedContactAdmissions = mutableListOf<SharedContactAdmission>()
 
     /** One node-addressed request as it reached the controller; [detail] carries the position or telemetry type. */
     data class NodeRequestCall(
@@ -419,6 +438,9 @@ class FakeRadioController :
             requestNeighborInfoFailure = null
             setFavoriteFailure = null
             sendSharedContactFailure = null
+            onSetFavoriteOn = {}
+            favoriteAdmissions.clear()
+            sharedContactAdmissions.clear()
             neighborInfoRequests.clear()
             nodeRequests.clear()
             onNodeRequest = { NodeRequest.NONE }
@@ -483,10 +505,37 @@ class FakeRadioController :
         if (favorite) favoritedNodes.add(nodeNum) else favoritedNodes.remove(nodeNum)
     }
 
+    override suspend fun setFavoriteOn(
+        session: RadioSessionContext,
+        source: DatabaseSource,
+        node: Node,
+        favorite: Boolean,
+    ): Boolean {
+        if (activeSession.value != session) return false
+        onSetFavoriteOn(node.num)
+        setFavoriteFailure?.let { throw it }
+        if (favorite) favoritedNodes.add(node.num) else favoritedNodes.remove(node.num)
+        favoriteAdmissions += FavoriteAdmission(session, source, node.num, favorite)
+        return true
+    }
+
     override suspend fun sendSharedContact(nodeNum: Int): Boolean {
         onSendSharedContact(nodeNum)
         sendSharedContactFailure?.let { throw it }
         sentSharedContacts.add(nodeNum)
+        return true
+    }
+
+    override suspend fun sendSharedContactOn(
+        session: RadioSessionContext,
+        source: DatabaseSource,
+        node: Node,
+    ): Boolean {
+        if (activeSession.value != session) return false
+        onSendSharedContact(node.num)
+        sendSharedContactFailure?.let { throw it }
+        sentSharedContacts.add(node.num)
+        sharedContactAdmissions += SharedContactAdmission(session, source, node.num)
         return true
     }
 

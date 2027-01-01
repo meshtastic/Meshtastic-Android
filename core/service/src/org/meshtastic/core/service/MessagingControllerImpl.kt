@@ -25,6 +25,7 @@ import org.meshtastic.core.model.ContactKey
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.MessageStatus
+import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.Reaction
 import org.meshtastic.core.repository.DataPair
@@ -37,6 +38,7 @@ import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.PlatformAnalytics
 import org.meshtastic.core.repository.QueuedClaim
 import org.meshtastic.core.repository.RadioRequestRejectedException
+import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.proto.PortNum
 import org.meshtastic.proto.RemoteShell
 import org.meshtastic.proto.SharedContact
@@ -163,24 +165,45 @@ internal class MessagingControllerImpl(
     }
 
     override suspend fun sendSharedContact(nodeNum: Int): Boolean {
-        nodeManager.myNodeNum.value ?: return false
-        val nodeDef = nodeRepository.getNode(NodeAddress.numToDefaultId(nodeNum))
-        // Firmware assigns public_key unconditionally, so a keyless contact clears the key the radio already holds.
-        return if (nodeDef.user.public_key.size == 0) {
-            Logger.w { "sendSharedContact rejected: no public key on file for node $nodeNum" }
-            false
-        } else {
-            val contact =
-                SharedContact.Builder()
-                    .also { wb ->
-                        wb.node_num = nodeDef.num
-                        wb.user = nodeDef.user
-                        wb.manually_verified = nodeDef.manuallyVerified
-                    }
-                    .build()
-            safeCatching { sessionAdmin.await("Share contact") { addContact(contact) } is AdminResult.Success }
-                .getOrDefault(false)
-        }
+        val contact =
+            nodeManager.myNodeNum.value?.let {
+                verifiedContact(nodeRepository.getNode(NodeAddress.numToDefaultId(nodeNum)))
+            } ?: return false
+        return safeCatching { sessionAdmin.await("Share contact") { addContact(contact) } is AdminResult.Success }
+            .getOrDefault(false)
+    }
+
+    override suspend fun sendSharedContactOn(
+        session: RadioSessionContext,
+        source: DatabaseSource,
+        node: Node,
+    ): Boolean {
+        val contact = nodeManager.myNodeNum.value?.let { verifiedContact(node) } ?: return false
+        return sessionAdmin.awaitOn("Share contact", session) {
+            // The admin API was resolved for the captured session at the handoff; these checks drop the
+            // best-effort share if the session or source moved while the lookup ran, never retargeting it.
+            if (!sessionAdmin.isSessionActive(session)) return@awaitOn AdminResult.NodeUnreachable
+            if (packetRepository.value.activeSource() != source) return@awaitOn AdminResult.NodeUnreachable
+            if (!sessionAdmin.isSessionActive(session)) return@awaitOn AdminResult.NodeUnreachable
+            addContact(contact)
+        } is AdminResult.Success
+    }
+
+    /**
+     * The verified contact [node] presents to firmware, or null when the node has no public key on file: firmware
+     * assigns public_key unconditionally, so a keyless contact would clear the key the radio already holds.
+     */
+    private fun verifiedContact(node: Node): SharedContact? = if (node.user.public_key.size == 0) {
+        Logger.w { "sendSharedContact rejected: no public key on file for node ${node.num}" }
+        null
+    } else {
+        SharedContact.Builder()
+            .also { wb ->
+                wb.node_num = node.num
+                wb.user = node.user
+                wb.manually_verified = node.manuallyVerified
+            }
+            .build()
     }
 
     override suspend fun importContact(contact: SharedContact) {

@@ -40,6 +40,7 @@ import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.PersistedQueuedPacket
 import org.meshtastic.core.repository.PlatformAnalytics
 import org.meshtastic.core.repository.QueuedClaim
+import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.TransparentModeController
 import org.meshtastic.core.testing.message.FakeMessageQueue
 import org.meshtastic.core.testing.node.FakeNodeManager
@@ -74,6 +75,7 @@ class SendMessageUseCaseTest {
     private lateinit var messageQueue: FakeMessageQueue
     private lateinit var analytics: FakePlatformAnalytics
     private lateinit var useCase: SendMessageUseCase
+    private val radioSession = RadioSessionContext(generation = 1L, address = "tcp:test")
     private val radioConfigRepository = FakeRadioConfigRepository()
     private val serviceRepository = FakeServiceRepository()
     private val nodeManager = FakeNodeManager()
@@ -91,6 +93,8 @@ class SendMessageUseCaseTest {
         nodeRepository = FakeNodeRepository()
         packetRepository = FakePacketRepository()
         radioController = FakeRadioController()
+        radioController.setActiveSession(radioSession)
+        nodeRepository.publishSource(packetRepository.currentSource)
         appPreferences = FakeAppPreferences()
         messageQueue = FakeMessageQueue()
         analytics = FakePlatformAnalytics()
@@ -403,6 +407,7 @@ class SendMessageUseCaseTest {
         assertTrue(clear.saveCommitted, "the committed transaction records its persisted result before scheduling")
         assertEquals("", packetRepository.getDraft(contact, source), "the admitted composer clear stays durable")
         assertEquals(1, packetRepository.admittedSaves.size)
+        assertTrue(analytics.named("message_send").isEmpty(), "the refused handoff reports no send action")
     }
 
     @Test
@@ -756,6 +761,47 @@ class SendMessageUseCaseTest {
         )
         nodeRepository.upsert(Node(num = 12345, user = User.Builder().also { wb -> wb.id = "!dest" }.build()))
         appPreferences.homoglyph.homoglyphEncodingEnabled.value = false
+    }
+
+    @Test
+    fun `a source-less direct message binds its side effect to the captured source and session`() = runTest {
+        setUpDirectMessage(firmwareVersion = "2.0.0")
+
+        assertIs<SendMessageOutcome.Queued>(useCase("Direct message", "!dest", null))
+
+        val admission = radioController.favoriteAdmissions.single()
+        assertEquals(packetRepository.currentSource, admission.source)
+        assertEquals(radioSession, admission.session)
+        assertEquals(12345, admission.nodeNum)
+        assertTrue(admission.favorite)
+        assertEquals(1, messageQueue.enqueued.size)
+    }
+
+    @Test
+    fun `an offline direct message still queues without attempting side effects`() = runTest {
+        setUpDirectMessage(firmwareVersion = "2.7.12")
+        radioController.setActiveSession(null)
+
+        val outcome = useCase("Direct message", "!dest", null)
+
+        assertIs<SendMessageOutcome.Queued>(outcome)
+        assertTrue(radioController.sentSharedContacts.isEmpty())
+        assertTrue(radioController.sharedContactAdmissions.isEmpty())
+        assertEquals(1, packetRepository.savedPackets.size)
+        assertEquals(1, messageQueue.enqueued.size)
+    }
+
+    @Test
+    fun `a direct message whose node lookup fails still queues the message`() = runTest {
+        setUpDirectMessage(firmwareVersion = "2.7.12")
+        nodeRepository.onGetNodeForSource = { _, _ -> error("node database unavailable") }
+
+        val outcome = useCase("Direct message", "!dest", null)
+
+        assertIs<SendMessageOutcome.Queued>(outcome)
+        assertTrue(radioController.sentSharedContacts.isEmpty())
+        assertEquals(1, packetRepository.savedPackets.size)
+        assertEquals(1, messageQueue.enqueued.size)
     }
 
     @Test

@@ -18,6 +18,7 @@ package org.meshtastic.core.repository
 
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.DatabaseSource
+import org.meshtastic.core.model.Node
 import org.meshtastic.proto.RemoteShell
 import org.meshtastic.proto.SharedContact
 
@@ -60,6 +61,14 @@ interface MessagingController {
      * @return `true` if the radio accepted the contact, `false` on timeout or failure.
      */
     suspend fun sendSharedContact(nodeNum: Int): Boolean
+
+    /**
+     * Sends our shared contact for [node] through [session]'s SDK admin API only while [session] still owns admission
+     * and [source] still owns the selected database. The contact comes from the source-admitted lookup that supplied
+     * [node], so a replacement database's contact with the same id can never be sent. Best-effort: returns false
+     * without sending when the session or source is gone, the node has no key, or the radio refuses.
+     */
+    suspend fun sendSharedContactOn(session: RadioSessionContext, source: DatabaseSource, node: Node): Boolean
 
     /** A fresh non-zero remote shell session ID, or null without a radio session. */
     fun newRemoteShellSessionId(): Int?

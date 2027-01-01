@@ -358,15 +358,19 @@ class FakeRadioInterfaceService(val serviceScope: CoroutineScope = MainScope()) 
         return if (isSessionActive(session)) client else null
     }
 
-    /** What [adminForSession] returns; falls back to the [client]'s admin API when null. */
+    /** What [adminForSession] returns for an active session; falls back to the [client]'s admin API when null. */
     var adminApi: AdminApi? = null
+
+    /** Per-session admin answer for tests that bind separate admins to separate sessions. */
+    var adminForSessionOverride: ((RadioSessionContext) -> AdminApi?)? = null
 
     /** Every session [adminForSession] was asked about, in call order. */
     val adminRequestedSessions = mutableListOf<RadioSessionContext>()
 
     override fun adminForSession(session: RadioSessionContext): AdminApi? {
         adminRequestedSessions += session
-        return adminApi ?: super.adminForSession(session)
+        if (!isSessionActive(session)) return null
+        return adminForSessionOverride?.invoke(session) ?: adminApi ?: super.adminForSession(session)
     }
 
     /** Answers [adminSessionStatus] per node. */

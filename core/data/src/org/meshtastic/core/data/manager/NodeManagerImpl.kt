@@ -111,6 +111,12 @@ class NodeManagerImpl(
      */
     internal fun resolveNodePublicKeyHint(node: Node): ByteString? = nodePublicKeyHint(node)
 
+    /**
+     * A source favorite written to a node absent from the live index, kept for a cache load whose snapshot read began
+     * before the write: [revision] is the value the write assigned to [NodeState.revision].
+     */
+    private data class MissedFavorite(val favorite: Boolean, val revision: Long)
+
     private data class NodeState(
         val index: NodeIndex = NodeIndex(),
         val localNodeNum: Int? = null,
@@ -128,6 +134,11 @@ class NodeManagerImpl(
         val revision: Long = 0L,
         /** Numbers the user removed locally; the radio still holds them until the removeNode ack. */
         val pendingRemovals: PersistentSet<Int> = persistentSetOf(),
+        /**
+         * Source favorites written while their node was absent from [index], keyed by node number. A cache load whose
+         * snapshot read began before such a write applies the entry to its stale row, then drops the map.
+         */
+        val missedFavorites: PersistentMap<Int, MissedFavorite> = persistentMapOf(),
     ) {
         fun isRetiredAbsent(nodeNum: Int): Boolean = nodeNum in retiredNodeNums && nodeNum !in index.byNum
 
@@ -328,12 +339,17 @@ class NodeManagerImpl(
                     val retiredNums = state.retiredNodeNums
                     // Retirement always wins: rows for currently retired numbers never re-enter the live index from
                     // the snapshot, even if the cache still holds them.
-                    val filteredSnapshot = snapshot.filterKeys { it !in retiredNums }
+                    val filteredSnapshot =
+                        snapshot
+                            .filterKeys { it !in retiredNums }
+                            .withMissedFavorites(state.missedFavorites, revisionAtStart)
+                    // Pending favorites only patch stale rows this read returned; the install consumes them.
+                    val installing = state.copy(missedFavorites = persistentMapOf())
                     if (state.revision == revisionAtStart) {
                         // No live mutation since capture: install the filtered snapshot directly. Preserve any
                         // local-node number learned during the session; fall back to the persisted value only when
                         // we have none yet.
-                        state
+                        installing
                             .copy(
                                 index = NodeIndex.fromByNum(filteredSnapshot),
                                 localNodeNum = state.localNodeNum ?: persistedLocalNum,
@@ -347,7 +363,7 @@ class NodeManagerImpl(
                         val liveByNum = state.index.byNum
                         val merged = filteredSnapshot.toMutableMap()
                         liveByNum.forEach { (num, node) -> merged[num] = node }
-                        state
+                        installing
                             .copy(
                                 index = NodeIndex.fromByNum(merged),
                                 localNodeNum = state.localNodeNum ?: persistedLocalNum,
@@ -360,6 +376,19 @@ class NodeManagerImpl(
             // discarded, the published value is whatever clear()/setMyNodeNum() left behind.
             myNodeNum.value = nodeState.value.localNodeNum
         }
+    }
+
+    /**
+     * Patches rows of a cache snapshot with source favorites written to absent nodes while the snapshot read was in
+     * flight. Entries no newer than [revisionAtStart] were durable before the read began and need no patch.
+     */
+    private fun Map<Int, Node>.withMissedFavorites(
+        missedFavorites: PersistentMap<Int, MissedFavorite>,
+        revisionAtStart: Long,
+    ): Map<Int, Node> {
+        val newer = missedFavorites.filterValues { it.revision > revisionAtStart }
+        if (newer.isEmpty()) return this
+        return mapValues { (num, node) -> newer[num]?.let { node.copy(isFavorite = it.favorite) } ?: node }
     }
 
     override fun clear() {
@@ -510,6 +539,41 @@ class NodeManagerImpl(
         transform: (Node) -> Node,
     ) {
         updateNodeAndSchedulePersistence(nodeNum, channel, session, transform)
+    }
+
+    override suspend fun applySourceFavorite(nodeNum: Int, favorite: Boolean, write: suspend () -> Boolean): Boolean {
+        val generation = sessionGeneration.value
+        return persistenceLane(nodeNum).withLock {
+            val written = write()
+            if (written) updateFavoriteCache(nodeNum, favorite, generation)
+            written
+        }
+    }
+
+    /**
+     * Applies a durable source favorite to the cache, only within the session generation that started the operation. A
+     * cache miss records the written flag for a cache load already reading its stale row to apply.
+     */
+    private fun updateFavoriteCache(nodeNum: Int, favorite: Boolean, generation: Long) {
+        nodeState.update { state ->
+            if (generation != sessionGeneration.value || state.isSuppressed(nodeNum)) return@update state
+            val revision = state.revision + 1
+            val current = state.index.byNum[nodeNum]
+            if (current == null) {
+                state.copy(
+                    missedFavorites = state.missedFavorites.putting(nodeNum, MissedFavorite(favorite, revision)),
+                    revision = revision,
+                )
+            } else {
+                state
+                    .copy(
+                        index = state.index.put(nodeNum, current.copy(isFavorite = favorite)),
+                        missedFavorites = state.missedFavorites.removing(nodeNum),
+                        revision = revision,
+                    )
+                    .withBoundedIndex(alsoKeep = nodeNum)
+            }
+        }
     }
 
     /** [transform] may run more than once under compare-and-set contention, so it must be side-effect free. */

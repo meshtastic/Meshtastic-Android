@@ -40,11 +40,11 @@ import org.meshtastic.proto.Position as ProtoPosition
  * In-memory [NodeManager] for tests: state setters feed the matching flows, and node reads reflect node writes.
  *
  * Modeled as in `NodeManagerImpl`: the node map and its lookups ([getNodeById], [toNodeID], [getMyId]), [updateNode]
- * creating a default node for an unknown number, removal, [clear], [setFirmwareVersion] deriving
- * [reportsHeardOnCurrentLora], the connection identity operations, and node status. Simplified: [installNodeInfo],
- * [applySessionNode], [handleReceivedUser] and [handleReceivedPosition] keep only the number, the user and the position
- * (no merge rules, retirement, eviction or persistence). Record-only: [loadCachedNodeDB], [insertMetadata],
- * [cancelPendingRemoval] and [applySessionNodeRemoved]'s removal bookkeeping.
+ * creating a default node for an unknown number, [applySourceFavorite] updating a cached node only, removal, [clear],
+ * [setFirmwareVersion] deriving [reportsHeardOnCurrentLora], the connection identity operations, and node status.
+ * Simplified: [installNodeInfo], [applySessionNode], [handleReceivedUser] and [handleReceivedPosition] keep only the
+ * number, the user and the position (no merge rules, retirement, eviction or persistence). Record-only:
+ * [loadCachedNodeDB], [insertMetadata], [cancelPendingRemoval] and [applySessionNodeRemoved]'s removal bookkeeping.
  */
 @Suppress("TooManyFunctions")
 class FakeNodeManager :
@@ -339,6 +339,15 @@ class FakeNodeManager :
     ) {
         sessionNodeUpdates += SessionNodeUpdate(nodeNum, session, channel)
         updateNode(nodeNum, channel, transform)
+    }
+
+    override suspend fun applySourceFavorite(nodeNum: Int, favorite: Boolean, write: suspend () -> Boolean): Boolean {
+        if (!write()) return false
+        nodes.update { map ->
+            val node = map[nodeNum] ?: return@update map
+            map + (nodeNum to node.copy(isFavorite = favorite))
+        }
+        return true
     }
 
     override fun removeByNodenum(nodeNum: Int) {

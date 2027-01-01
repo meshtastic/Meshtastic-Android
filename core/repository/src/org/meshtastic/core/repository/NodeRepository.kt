@@ -18,6 +18,7 @@ package org.meshtastic.core.repository
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.MyNodeInfo
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeSortOption
@@ -81,6 +82,13 @@ interface NodeRepository {
      * @return The found [Node] or a fallback object.
      */
     fun getNode(userId: String): Node
+
+    /**
+     * Returns the [Node] associated with [userId] only while [source] still owns the selected database. The lookup
+     * reads the source's database rather than the process-wide node cache, so a replacement database's contact with the
+     * same node id is never returned. Returns null when [source] is superseded or the node is not stored.
+     */
+    suspend fun getNodeForSource(userId: String, source: DatabaseSource): Node?
 
     /**
      * Returns the [User] info for a given [nodeNum].
@@ -187,6 +195,12 @@ interface NodeRepository {
      * @param node The [Node] model to save.
      */
     suspend fun upsert(node: Node)
+
+    /**
+     * Sets the favorite flag of [nodeNum] in the database generation identified by [source]. Returns false without
+     * writing when [source] no longer owns the selected database or the node is not stored there.
+     */
+    suspend fun setFavoriteForSource(nodeNum: Int, favorite: Boolean, source: DatabaseSource): Boolean
 
     /**
      * Installs initial configuration data (local info and remote nodes) into the database.

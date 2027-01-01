@@ -49,6 +49,7 @@ import org.meshtastic.core.database.entity.MyNodeEntity
 import org.meshtastic.core.database.entity.toEntity
 import org.meshtastic.core.datastore.LocalStatsDataSource
 import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.MeshLog
 import org.meshtastic.core.model.MyNodeInfo
 import org.meshtastic.core.model.Node
@@ -159,6 +160,10 @@ class NodeRepositoryImpl(
     override fun getNode(userId: String): Node = nodeDBbyNum.value.values.find { it.user.id == userId }
         ?: Node(num = NodeAddress.idToNum(userId) ?: 0, user = getUser(userId))
 
+    override suspend fun getNodeForSource(userId: String, source: DatabaseSource): Node? = withContext(dispatchers.io) {
+        nodeInfoReadDataSource.getNodeForSource(userId, source)?.toModel()
+    }
+
     /** Returns the [User] info for a given [nodeNum]. */
     override fun getUser(nodeNum: Int): User = getUser(NodeAddress.numToDefaultId(nodeNum))
 
@@ -236,6 +241,9 @@ class NodeRepositoryImpl(
     /** Upserts a [Node] to the database. */
     override suspend fun upsert(node: Node) =
         withContext(dispatchers.io) { nodeInfoWriteDataSource.upsert(node.toEntity()) }
+
+    override suspend fun setFavoriteForSource(nodeNum: Int, favorite: Boolean, source: DatabaseSource): Boolean =
+        withContext(dispatchers.io) { nodeInfoWriteDataSource.setFavoriteForSource(nodeNum, favorite, source) }
 
     /** Installs initial configuration data (local info and remote nodes) into the database. */
     override suspend fun installConfig(mi: MyNodeInfo, nodes: List<Node>): List<Int> = withContext(dispatchers.io) {

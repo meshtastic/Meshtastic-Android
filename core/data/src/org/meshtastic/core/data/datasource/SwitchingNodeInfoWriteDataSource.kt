@@ -25,6 +25,7 @@ import org.meshtastic.core.database.entity.MetadataEntity
 import org.meshtastic.core.database.entity.MyNodeEntity
 import org.meshtastic.core.database.entity.NodeEntity
 import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.core.model.DatabaseSource
 
 @Suppress("TooManyFunctions") // One method per persisted node field; the count tracks the schema.
 @SingleIn(AppScope::class)
@@ -37,6 +38,15 @@ class SwitchingNodeInfoWriteDataSource(
     override suspend fun upsert(node: NodeEntity) {
         withContext(dispatchers.io) { dbManager.withDb { it.nodeInfoDao().upsert(node) } }
     }
+
+    override suspend fun setFavoriteForSource(num: Int, favorite: Boolean, source: DatabaseSource): Boolean =
+        withContext(dispatchers.io) {
+            dbManager.withDb { db ->
+                db.source == source &&
+                    db.nodeInfoDao().setFavorite(num, favorite) != 0 &&
+                    dbManager.currentDb.value.source == source
+            } == true
+        }
 
     override suspend fun installConfig(mi: MyNodeEntity, nodes: List<NodeEntity>): List<Int> =
         withContext(dispatchers.io) {

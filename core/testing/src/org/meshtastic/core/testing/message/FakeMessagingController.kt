@@ -18,8 +18,10 @@ package org.meshtastic.core.testing.message
 
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.DatabaseSource
+import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.MessagingController
 import org.meshtastic.core.repository.QueuedClaim
+import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.proto.RemoteShell
 import org.meshtastic.proto.SharedContact
 
@@ -61,6 +63,15 @@ class FakeMessagingController : MessagingController {
 
     override suspend fun sendSharedContact(nodeNum: Int): Boolean {
         sharedContactNums += nodeNum
+        return sharedContactResult
+    }
+
+    override suspend fun sendSharedContactOn(
+        session: RadioSessionContext,
+        source: DatabaseSource,
+        node: Node,
+    ): Boolean {
+        sharedContactNums += node.num
         return sharedContactResult
     }
 

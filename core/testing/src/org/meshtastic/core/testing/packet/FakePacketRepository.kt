@@ -328,6 +328,7 @@ class FakePacketRepository :
             activeClaims.clear()
             nextRecoverySequence = 0L
             nextAttemptToken = 1L
+            onResendMessageCommitted = {}
         }
     }
 
@@ -1516,6 +1517,13 @@ class FakePacketRepository :
 
     override val currentMessageSource: Flow<DatabaseSource> = messageSourceState
 
+    /** The token standing in for the currently active database. */
+    val currentSource: DatabaseSource
+        get() = messageSourceState.value
+
+    /** Runs in [resendMessage] after the requeued row commits and before the origin is returned. */
+    var onResendMessageCommitted: suspend (PersistedQueuedPacket) -> Unit = {}
+
     /** Simulates the active database moving: the previous token stops being admitted. */
     fun publishMessageSource(source: DatabaseSource) {
         messageSourceState.value = source
@@ -1562,7 +1570,9 @@ class FakePacketRepository :
         if (original.packet.id != packetId && original.packet.id != 0) {
             retireFakeAttemptOwnership(original.id, original.packet.id, owner)
         }
-        return PersistedQueuedPacket(original.id, owner.opaqueToken())
+        val queued = PersistedQueuedPacket(original.id, owner.opaqueToken())
+        onResendMessageCommitted(queued)
+        return queued
     }
 
     override suspend fun deleteContacts(contactList: List<String>) {

@@ -38,6 +38,7 @@ import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.PersistedQueuedPacket
 import org.meshtastic.core.repository.PlatformAnalytics
 import org.meshtastic.core.repository.RadioController
+import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.TransparentModeController
 import org.meshtastic.proto.Config
 import kotlin.random.Random
@@ -141,19 +142,24 @@ class SendMessageUseCaseImpl(
         clearDraftMatching: DraftClear?,
     ): SendMessageOutcome {
         val parsedKey = ContactKey(contactKey)
+        // Capture the radio session before validation so a switch after the source check cannot substitute the
+        // replacement session's admin API for the one the validated send acted on.
+        val radioSession = radioController.activeSession.value
+        val channel = parsedKey.channelOrNull
+        val sideEffectSource =
+            expectedSource ?: if (radioSession != null) captureSideEffectSource(parsedKey, channel) else null
         val refused =
             refusalFor(parsedKey)
                 ?: expectedSource?.takeIf { packetRepository.activeSource() != it }?.let { SendMessageOutcome.Refused }
         if (refused != null) {
             return refused
         }
-        val channel = parsedKey.channelOrNull
         val dest = parsedKey.addressString
 
         val ourNode = nodeRepository.ourNodeInfo.value
         val fromId = ourNode?.user?.id ?: NodeAddress.ID_LOCAL
 
-        sendDirectMessageSideEffects(channel, dest, ourNode)
+        sendDirectMessageSideEffects(channel, dest, ourNode, sideEffectSource, radioSession)
 
         // Apply homoglyph encoding
         val finalMessageText =
@@ -226,24 +232,54 @@ class SendMessageUseCaseImpl(
 
     // Direct message side-effects: share the contact's public key (PKI) or favorite the node (legacy) before sending
     // the first message. PKI DMs use channel == PKC_CHANNEL_INDEX (8); legacy DMs have no channel prefix
-    // (channel == null). Both formats target a specific node.
-    private suspend fun sendDirectMessageSideEffects(channel: Int?, dest: String, ourNode: Node?) {
+    // (channel == null). Both formats target a specific node. The destination lookup is admitted only against the
+    // captured source, and every radio or node update runs against the captured session, so a switch or replacement
+    // drops the best-effort effect instead of touching the replacement radio, contact, or database.
+    @Suppress("ReturnCount", "TooGenericExceptionCaught") // Best-effort side effects never fail the durable send.
+    private suspend fun sendDirectMessageSideEffects(
+        channel: Int?,
+        dest: String,
+        ourNode: Node?,
+        source: DatabaseSource?,
+        session: RadioSessionContext?,
+    ) {
         val isDirectMessage = channel == null || channel == NodeAddress.PKC_CHANNEL_INDEX
-        if (!isDirectMessage) return
-        val destNode = nodeRepository.getNode(dest)
+        if (!isDirectMessage || source == null || session == null) return
         val fwVersion = ourNode?.metadata?.firmware_version
         val isClientBase = ourNode?.user?.role == Config.DeviceConfig.Role.CLIENT_BASE
         val capabilities = Capabilities(fwVersion)
-
-        if (capabilities.canSendVerifiedContacts) {
-            // Best-effort: inform firmware of the destination's public key for its NodeDB cache. The MeshPacket
-            // itself carries the key directly, so the message can be encrypted regardless.
-            sendSharedContact(destNode)
-        } else if (channel == null) {
-            // Legacy favoriting only applies to old-style DMs without PKI
-            if (!destNode.isFavorite && !isClientBase) {
-                favoriteNode(destNode)
+        try {
+            if (capabilities.canSendVerifiedContacts) {
+                // Best-effort: inform firmware of the destination's public key for its NodeDB cache. The MeshPacket
+                // itself carries the key directly, so the message can be encrypted regardless.
+                val destNode = nodeRepository.getNodeForSource(dest, source) ?: return
+                sendSharedContact(destNode, source, session)
+                return
             }
+            // Legacy favoriting only applies to old-style DMs without PKI
+            if (channel != null || isClientBase) return
+            val destNode = nodeRepository.getNodeForSource(dest, source) ?: return
+            if (!destNode.isFavorite) {
+                favoriteNode(destNode, source, session)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (ex: Exception) {
+            Logger.w(ex) { "Direct message side effects skipped" }
+        }
+    }
+
+    /** Captures the active source for a source-less direct message, or null when it cannot be read. */
+    @Suppress("TooGenericExceptionCaught") // Side effects stay best-effort even when the active source cannot be read.
+    private suspend fun captureSideEffectSource(key: ContactKey, channel: Int?): DatabaseSource? {
+        if (key.isRetired || (channel != null && channel != NodeAddress.PKC_CHANNEL_INDEX)) return null
+        return try {
+            packetRepository.activeSource()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (ex: Exception) {
+            Logger.w(ex) { "Unable to capture the database source for direct message side effects" }
+            null
         }
     }
 
@@ -265,6 +301,9 @@ class SendMessageUseCaseImpl(
     @Suppress("ReturnCount") // Refusals return before the committed enqueue path.
     override suspend fun resend(uuid: Long, contactKey: String, source: DatabaseSource?): SendMessageOutcome {
         val parsedKey = ContactKey(contactKey)
+        // Capture the radio session before the commit so a switch after the row is queued cannot retarget its side
+        // effects to the replacement session.
+        val radioSession = radioController.activeSession.value
         refusalFor(parsedKey)?.let {
             return it
         }
@@ -274,11 +313,14 @@ class SendMessageUseCaseImpl(
         // stale source token), so no side effect or queue work may run. Pre-commit failures propagate untouched.
         val origin = packetRepository.resendMessage(uuid, packetId, source) ?: return SendMessageOutcome.Refused
 
-        // Side effects run only once the row is committed, so a missing message touches nothing.
+        // Side effects run only once the row is committed, so a missing message touches nothing. A switch during the
+        // commit or these side effects drops only the best-effort effect; the committed row keeps its own owner token.
         sendDirectMessageSideEffects(
             parsedKey.channelOrNull,
             parsedKey.addressString,
             nodeRepository.ourNodeInfo.value,
+            source,
+            radioSession,
         )
         scheduleQueued(origin)
         return SendMessageOutcome.Queued(packetId)
@@ -301,27 +343,20 @@ class SendMessageUseCaseImpl(
         }
     }
 
-    // Both side effects are best-effort: the message still goes out if the radio rejects or drops them.
-    private suspend fun favoriteNode(node: Node) {
-        try {
-            radioController.setFavorite(node.num, favorite = true)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (ex: Exception) {
-            Logger.w(ex) { "Favorite node error" }
+    // Both side effects are best-effort: the message still goes out if the radio rejects or drops them. The bound
+    // calls admit the radio command only on the captured session and update only the captured database source;
+    // sendDirectMessageSideEffects keeps every failure non-fatal for the durable send, so no per-effect wrapping.
+    private suspend fun favoriteNode(node: Node, source: DatabaseSource, session: RadioSessionContext) {
+        val accepted = radioController.setFavoriteOn(session, source, node, favorite = true)
+        if (!accepted) {
+            Logger.w { "Favorite node ${node.num} was not applied to its radio session" }
         }
     }
 
-    private suspend fun sendSharedContact(node: Node) {
-        try {
-            val accepted = radioController.sendSharedContact(node.num)
-            if (!accepted) {
-                Logger.w { "Shared contact for node ${node.num} was not acknowledged by the radio" }
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (ex: Exception) {
-            Logger.w(ex) { "Send shared contact error" }
+    private suspend fun sendSharedContact(node: Node, source: DatabaseSource, session: RadioSessionContext) {
+        val accepted = radioController.sendSharedContactOn(session, source, node)
+        if (!accepted) {
+            Logger.w { "Shared contact for node ${node.num} was not acknowledged by the radio" }
         }
     }
 }

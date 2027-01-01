@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.Flow
 import org.meshtastic.core.database.entity.MyNodeEntity
 import org.meshtastic.core.database.entity.NodeEntity
 import org.meshtastic.core.database.entity.NodeWithRelations
+import org.meshtastic.core.model.DatabaseSource
 
 interface NodeInfoReadDataSource {
     fun myNodeInfoFlow(): Flow<MyNodeEntity?>
@@ -43,4 +44,11 @@ interface NodeInfoReadDataSource {
      * may belong to a previous transport.
      */
     suspend fun getNodeDbSnapshot(): Map<Int, NodeWithRelations>
+
+    /**
+     * Reads one node by its user id only while [source] still owns the selected database, returning null when the
+     * source is superseded or the node is not stored. A replacement database's node with the same user id is never
+     * returned.
+     */
+    suspend fun getNodeForSource(userId: String, source: DatabaseSource): NodeWithRelations?
 }

@@ -25,6 +25,8 @@ import org.meshtastic.core.database.entity.MyNodeEntity
 import org.meshtastic.core.database.entity.NodeEntity
 import org.meshtastic.core.database.entity.NodeWithRelations
 import org.meshtastic.core.database.retryOnDbPoolFailure
+import org.meshtastic.core.model.DatabaseSource
+import org.meshtastic.core.model.NodeAddress
 
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
@@ -68,4 +70,16 @@ class SwitchingNodeInfoReadDataSource(private val dbManager: DatabaseProvider) :
     override suspend fun getNodeDbSnapshot(): Map<Int, NodeWithRelations> = dbManager.withReadDb {
         it.nodeInfoDao().nodeDBbyNumSnapshot()
     }
+
+    override suspend fun getNodeForSource(userId: String, source: DatabaseSource): NodeWithRelations? =
+        dbManager.withReadDb { db ->
+            if (db.source != source) return@withReadDb null
+            val direct =
+                NodeAddress.idToNum(userId)
+                    ?.let { db.nodeInfoDao().getNodeByNum(it) }
+                    ?.takeIf { it.node.user.id == userId }
+            val found =
+                direct ?: db.nodeInfoDao().nodeDBbyNumSnapshot().values.firstOrNull { it.node.user.id == userId }
+            found?.takeIf { dbManager.currentDb.value.source == source }
+        }
 }

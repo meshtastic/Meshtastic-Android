@@ -472,6 +472,10 @@ interface NodeInfoDao {
     @Query("UPDATE nodes SET notes = :notes WHERE num = :num")
     suspend fun setNodeNotes(num: Int, notes: String)
 
+    /** Changes only the favorite flag, returning zero if the contact no longer exists. */
+    @Query("UPDATE nodes SET is_favorite = :favorite WHERE num = :num")
+    suspend fun setFavorite(num: Int, favorite: Boolean): Int
+
     @Query("UPDATE nodes SET display_name = :displayName WHERE num = :num")
     suspend fun setNodeDisplayName(num: Int, displayName: String)
 
