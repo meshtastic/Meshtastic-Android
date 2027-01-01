@@ -34,6 +34,7 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -245,7 +246,11 @@ class MessageReplySendRouteTest {
         // addressed in the unmerged tree.
         onNodeWithContentDescription(CANCEL_REPLY).performSemanticsAction(SemanticsActions.OnClick)
         waitUntil { onAllNodesWithContentDescription(CANCEL_REPLY).fetchSemanticsNodes().isEmpty() }
-        onNodeWithText(ROW_TEXT).performTouchInput { doubleClick() }
+        // The queued send quotes the same row in its reply header, so select the original bubble by its long-press
+        // action instead of by text alone.
+        onNode(hasText(ROW_TEXT) and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)).performTouchInput {
+            doubleClick()
+        }
         waitUntil { onAllNodesWithContentDescription(MORE_ACTIONS_LABEL).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithContentDescription(MORE_ACTIONS_LABEL).performSemanticsAction(SemanticsActions.OnClick)
         waitUntil { onAllNodesWithText(REPLY_LABEL).fetchSemanticsNodes().isNotEmpty() }

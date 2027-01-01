@@ -807,13 +807,14 @@ class MessageViewModelTest {
             )
             assertDraftRead(source = sourceA)
             assertEquals(
-                listOf(
-                    FakePacketRepository.DraftReadRequest(draftContact, sourceA),
-                    FakePacketRepository.DraftReadRequest(draftContact, sourceB),
-                    FakePacketRepository.DraftReadRequest(draftContact, sourceA),
-                ),
-                packetRepository.draftReadRequests,
-                "returning to A reloads its admitted database instead of restoring a blank overlay",
+                "",
+                target.draftMessage.value,
+                "returning to A shows its admitted database's draft instead of a blank overlay",
+            )
+            assertEquals(
+                MessageViewModel.DraftRestore(draftContact, sourceA, "", generation = 2L, reset = false),
+                target.draftRestore.value,
+                "returning to A publishes the loaded database draft, not a reset blank overlay",
             )
             testDispatcher.scheduler.advanceTimeBy(300L)
             testDispatcher.scheduler.runCurrent()
