@@ -50,7 +50,7 @@ internal actual fun LocationRequestButton(enabled: Boolean, onClick: () -> Unit,
     LaunchedEffect(permission.isGranted) {
         if (promptedWithoutButton && permission.isGranted) {
             promptedWithoutButton = false
-            onClick()
+            if (enabled) onClick()
         }
     }
 
@@ -61,6 +61,8 @@ internal actual fun LocationRequestButton(enabled: Boolean, onClick: () -> Unit,
     ) {
         Text(text = stringResource(Res.string.position_config_set_fixed_from_device))
     }
+
+    if (asking && !enabled) asking = false
 
     if (asking) {
         // Android 17 draws the button in a surface above the window, which would cover the bars of a scrolling
@@ -84,7 +86,7 @@ internal actual fun LocationRequestButton(enabled: Boolean, onClick: () -> Unit,
                         },
                         onPermissionResult = { granted ->
                             asking = false
-                            if (granted) onClick()
+                            if (granted && enabled) onClick()
                         },
                     )
                 }
