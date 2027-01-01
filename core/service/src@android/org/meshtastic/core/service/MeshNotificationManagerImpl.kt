@@ -200,8 +200,7 @@ internal constructor(
         /** Newest rows read per notification: [MAX_HISTORY_MESSAGES] unread, with room for our replies between them. */
         private const val HISTORY_QUERY_LIMIT = 50
         private const val SNIPPET_LENGTH = 30
-        private const val GROUP_KEY_MESSAGES = "org.meshtastic.app.GROUP_MESSAGES"
-        private const val SUMMARY_ID = 1
+        private const val LEGACY_SUMMARY_ID = 1
         private const val STATS_UPDATE_MINUTES = 15
         private val STATS_UPDATE_INTERVAL = STATS_UPDATE_MINUTES.minutes
         private const val BULLET = "• "
@@ -219,7 +218,7 @@ internal constructor(
 
         /** Roughly a phone's lower half — enough conversation to reply in without covering what is underneath. */
         private const val BUBBLE_DESIRED_HEIGHT_DP = 600
-        private const val TAG_MESSAGE_SUMMARY = "message_summary"
+        private const val TAG_LEGACY_MESSAGE_SUMMARY = "message_summary"
         private const val TAG_WAYPOINT = "waypoint"
         private const val TAG_REACTION = "reaction"
         private const val TAG_ALERT = "alert"
@@ -293,6 +292,8 @@ internal constructor(
      */
     override fun initChannels() {
         system.removeChannels(NotificationChannels.LEGACY_CATEGORY_IDS)
+        // Conversations are no longer grouped; this clears the summary a version that grouped them left posted.
+        system.cancel(TAG_LEGACY_MESSAGE_SUMMARY, LEGACY_SUMMARY_ID)
         ensureServiceChannel()
         scope.launch { ensureChannels() }
     }
@@ -695,63 +696,6 @@ internal constructor(
                 isSilent = isSilent,
             )
         system.notify(TAG_MESSAGE, contactKey.hashCode(), notification)
-        showGroupSummary()
-    }
-
-    private suspend fun showGroupSummary(justCancelledId: Int? = null) {
-        // Exclude the summary itself by its group-summary flag rather than by id, so a conversation whose
-        // contactKey.hashCode() happens to equal SUMMARY_ID is still counted as an active conversation.
-        // Also exclude a conversation we just cancelled: activeNotifications does not reflect a cancel() issued
-        // moments earlier, so without this the summary would be rebuilt from stale state and orphaned in the shade
-        // (and Android Auto) after the last message is dismissed via reply / mark-as-read.
-        val activeNotifications =
-            system.activeNotifications().filter {
-                it.group == GROUP_KEY_MESSAGES &&
-                    !it.isGroupSummary &&
-                    !(it.tag == TAG_MESSAGE && it.id == justCancelledId)
-            }
-
-        // No conversations left — drop the summary too, otherwise it lingers in Android Auto after the
-        // last message notification is cancelled (e.g. on reply / mark-as-read).
-        if (activeNotifications.isEmpty()) {
-            system.cancel(TAG_MESSAGE_SUMMARY, SUMMARY_ID)
-            return
-        }
-
-        // InboxStyle, not MessagingStyle: the summary has no reply or mark-as-read actions, and Android Auto takes a
-        // MessagingStyle notification for a conversation it can answer.
-        val you = strings.string(Res.string.you)
-        val lines = activeNotifications.mapNotNull { active ->
-            // Prefer the child's real MessagingStyle: its latest message carries the actual sender, so the line
-            // reads "Hawk Ridge: …" rather than the conversation title.
-            val latest = active.latestMessage
-            val sender = latest?.sender ?: latest?.let { you }
-            if (sender != null && latest != null) {
-                "$sender: ${latest.text}"
-            } else if (active.title != null && active.text != null) {
-                "${active.title}: ${active.text}"
-            } else {
-                null
-            }
-        }
-        val appName = strings.string(Res.string.meshtastic_app_name)
-
-        val summary =
-            NotificationSpec(
-                channel = NotificationChannelSpec.DirectMessages,
-                tap = deepLink(NotificationDeepLinks.MESSAGES, SUMMARY_ID),
-                title = appName,
-                text = lines.lastOrNull(),
-                style = StyleSpec.Inbox(appName, lines),
-                group = GROUP_KEY_MESSAGES,
-                groupSummary = true,
-                // Only the child conversation notifications alert; without this the summary (posted on a HIGH channel)
-                // can buzz a second time for every message.
-                groupAlertChildrenOnly = true,
-                autoCancel = true,
-            )
-
-        system.notify(TAG_MESSAGE_SUMMARY, SUMMARY_ID, summary)
     }
 
     override suspend fun showAlertNotification(contactKey: String, name: String, alert: String) {
@@ -910,9 +854,6 @@ internal constructor(
         val id = contactKey.hashCode()
         system.cancel(TAG_MESSAGE, id)
         system.cancel(TAG_REACTION, id)
-        // Rebuild (or clear) the group summary so it doesn't keep showing the dismissed conversation in Android Auto.
-        // Pass the id we just cancelled so a stale activeNotifications snapshot doesn't keep the summary alive.
-        showGroupSummary(justCancelledId = id)
     }
 
     /**
@@ -1220,7 +1161,6 @@ internal constructor(
                 isGroup = channelName != null,
                 messages = messages,
             ),
-            group = GROUP_KEY_MESSAGES,
             visibility = Notification.VISIBILITY_PRIVATE,
             whenMillis = lastMessage.receivedTime,
             showWhen = true,

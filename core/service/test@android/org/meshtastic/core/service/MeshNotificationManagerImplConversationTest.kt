@@ -279,38 +279,25 @@ class MeshNotificationManagerImplConversationTest {
     }
 
     @Test
-    fun `group summary alerts via children only and is dropped with the last conversation`() =
-        runWithRenderScope { scope ->
-            val h = harness(scope, message(sender, "hello", read = false, receivedTime = 1_000))
+    fun `each conversation is its own notification, so a tap opens the one tapped`() = runWithRenderScope { scope ->
+        val h = harness(scope, message(sender, "hello", read = false, receivedTime = 1_000))
 
-            h.manager.updateMessageNotification(
-                "0^all",
-                "Hawk Ridge",
-                "hello",
-                isBroadcast = true,
-                channelName = "LongFast",
-            )
-            advanceUntilIdle()
+        h.manager.updateMessageNotification(
+            "0^all",
+            "Hawk Ridge",
+            "hello",
+            isBroadcast = true,
+            channelName = "LongFast",
+        )
+        advanceUntilIdle()
 
-            val summary = h.system.activeByTag("message_summary").values.single()
-            assertTrue(summary.groupAlertChildrenOnly)
-            assertEquals("meshtastic://meshtastic/messages", (summary.tap as TapTarget.DeepLink).uri)
-            // The summary line is rebuilt from the child's real MessagingStyle, so it carries the actual sender, but
-            // the
-            // summary itself is not a conversation Android Auto could try to answer.
-            assertFalse(summary.style is StyleSpec.Messaging)
-            assertEquals(listOf("Hawk Ridge: hello"), (summary.style as StyleSpec.Inbox).lines)
-
-            // The tray read right after a cancel can still list the cancelled conversation.
-            h.system.staleReadAfterCancel = true
-            h.manager.cancelMessageNotification("0^all")
-
-            assertTrue(h.system.activeByTag("message").isEmpty(), "conversation should be cancelled")
-            assertTrue(
-                h.system.activeByTag("message_summary").isEmpty(),
-                "summary must not outlive the last conversation",
-            )
-        }
+        // A grouped conversation collapses behind a summary, and a tap on the collapsed group opens the summary's
+        // destination whichever conversation was tapped.
+        val conversation = h.system.activeByTag("message").values.single()
+        assertNull(conversation.group)
+        assertEquals("meshtastic://meshtastic/messages/0^all", (conversation.tap as TapTarget.DeepLink).uri)
+        assertTrue(h.system.activeByTag("message_summary").isEmpty())
+    }
 
     @Test
     fun `notification ids are namespaced per type so a node num cannot clobber the service notification`() =

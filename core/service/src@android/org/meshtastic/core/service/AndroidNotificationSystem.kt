@@ -67,28 +67,6 @@ internal class AndroidNotificationSystem(private val context: Context) : Notific
 
     override fun cancelAll() = manager.cancelAll()
 
-    override fun activeNotifications(): List<ActiveNotification> = manager.activeNotifications.map { sbn ->
-        val notification = sbn.notification
-        val latest =
-            NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(notification)
-                ?.messages
-                ?.lastOrNull()
-                ?.let { message ->
-                    val text = message.text?.toString()
-                    val sender = message.person?.name?.toString()
-                    text?.let { ActiveNotification.LatestMessage(sender, it) }
-                }
-        ActiveNotification(
-            tag = sbn.tag,
-            id = sbn.id,
-            group = notification.group,
-            isGroupSummary = (notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0,
-            latestMessage = latest,
-            title = notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
-            text = notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString(),
-        )
-    }
-
     override fun isActive(tag: String?, id: Int): Boolean =
         manager.activeNotifications.any { it.tag == tag && it.id == id }
 
@@ -138,8 +116,6 @@ internal class AndroidNotificationSystem(private val context: Context) : Notific
         if (spec.requestPromotedOngoing) builder.setRequestPromotedOngoing(true)
         spec.shortCriticalText?.let(builder::setShortCriticalText)
         spec.group?.let(builder::setGroup)
-        if (spec.groupSummary) builder.setGroupSummary(true)
-        if (spec.groupAlertChildrenOnly) builder.setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
         spec.shortcutId?.let { builder.setShortcutId(it).setLocusId(LocusIdCompat(it)) }
         spec.people.forEach { builder.addPerson(person(it)) }
         spec.bubble?.let { builder.setBubbleMetadata(bubble(it)) }

@@ -63,35 +63,11 @@ internal class FakeNotificationSystem : NotificationSystem {
         _posts += slot to spec
     }
 
-    /** Makes the first read after a [cancel] still list the cancelled notification, as the platform tray can. */
-    var staleReadAfterCancel = false
-    private var staleSnapshot: List<ActiveNotification>? = null
-
     override fun cancel(tag: String?, id: Int) {
-        if (staleReadAfterCancel) staleSnapshot = activeNotifications()
         _active.remove(Slot(tag, id))
     }
 
     override fun cancelAll() = _active.clear()
-
-    override fun activeNotifications(): List<ActiveNotification> {
-        staleSnapshot?.let {
-            staleSnapshot = null
-            return it
-        }
-        return currentNotifications()
-    }
-
-    private fun currentNotifications(): List<ActiveNotification> = _active.map { (slot, spec) ->
-        val latest =
-            (spec.style as? StyleSpec.Messaging)
-                ?.messages
-                ?.lastOrNull { !it.historic }
-                ?.let {
-                    ActiveNotification.LatestMessage(it.person?.name, it.text)
-                }
-        ActiveNotification(slot.tag, slot.id, spec.group, spec.groupSummary, latest, spec.title, spec.text)
-    }
 
     override fun isActive(tag: String?, id: Int) = Slot(tag, id) in _active
 

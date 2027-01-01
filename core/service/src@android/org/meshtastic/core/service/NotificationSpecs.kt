@@ -147,28 +147,12 @@ internal data class NotificationSpec(
     val requestPromotedOngoing: Boolean = false,
     val shortCriticalText: String? = null,
     val group: String? = null,
-    val groupSummary: Boolean = false,
-    val groupAlertChildrenOnly: Boolean = false,
     val shortcutId: String? = null,
     val people: List<PersonSpec> = emptyList(),
     val bubble: BubbleSpec? = null,
     val largeIcon: AvatarSpec? = null,
     val actions: List<ActionSpec> = emptyList(),
 )
-
-/** A posted notification reduced to what the group summary needs. */
-internal data class ActiveNotification(
-    val tag: String?,
-    val id: Int,
-    val group: String?,
-    val isGroupSummary: Boolean,
-    val latestMessage: LatestMessage?,
-    val title: String?,
-    val text: String?,
-) {
-    /** [sender] is null when the message carries no person. */
-    data class LatestMessage(val sender: String?, val text: String)
-}
 
 internal data class ChannelLabel(val spec: NotificationChannelSpec, val name: String, val description: String)
 
@@ -181,8 +165,6 @@ internal interface NotificationPoster {
     fun cancel(tag: String?, id: Int)
 
     fun cancelAll()
-
-    fun activeNotifications(): List<ActiveNotification>
 
     fun isActive(tag: String?, id: Int): Boolean
 
