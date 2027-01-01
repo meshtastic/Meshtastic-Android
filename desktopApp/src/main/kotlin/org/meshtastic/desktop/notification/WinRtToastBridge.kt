@@ -212,13 +212,10 @@ private class WinRt {
         @Suppress("FunctionOnlyReturningConstant") // Windows calls it through the vtable.
         fun keepAlive(@Suppress("UNUSED_PARAMETER") self: MemorySegment): Int = 1
 
-        fun invoke(
-            @Suppress("UNUSED_PARAMETER") self: MemorySegment,
-            sender: MemorySegment,
-            event: MemorySegment,
-        ): Int {
+        @Suppress("UNUSED_PARAMETER") // This object and the toast: the event's arguments say all that is needed.
+        fun invoke(self: MemorySegment, sender: MemorySegment, event: MemorySegment): Int {
             runCatching { onClick(ComScope().use { it.launchArguments(event) }) }
-                .onFailure { Logger.w(it) { "Reading a clicked Windows toast failed (sender ${sender.address()})" } }
+                .onFailure { Logger.w(it) { "Reading a clicked Windows toast failed" } }
             return S_OK
         }
 
