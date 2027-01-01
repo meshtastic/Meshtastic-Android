@@ -259,10 +259,14 @@ case $id in
     ;;
   macos-*) build_dmg ;;
   windows-*)
+    # The resource directory replaces jpackage's os-condition.wxf with one that also registers the app ID toasts need,
+    # and names this icon for them.
+    cp "$res/icon.png" "$work/in/toast-icon.png"
     # The upgrade UUID makes an MSI replace the previous install instead of sitting beside it: never change it.
     for t in msi exe; do
       "$jdk/bin/jpackage" --type "$t" "${common[@]}" --win-menu --win-menu-group Meshtastic --win-shortcut --win-dir-chooser \
-        --win-upgrade-uuid 4974EA87-98AA-470E-B590-0BD5CF9FAE8E
+        --win-upgrade-uuid 4974EA87-98AA-470E-B590-0BD5CF9FAE8E \
+        --resource-dir "$root/desktopApp/packaging/windows"
     done
     cp "$work"/dist/*.msi "$work"/dist/*.exe "$out/"
     ;;

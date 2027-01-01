@@ -26,8 +26,3 @@ import org.meshtastic.core.repository.Notification
 interface NativeNotificationSender {
     fun send(notification: Notification): Boolean
 }
-
-/** For a platform with no native sender: every notification shows from the tray icon. */
-object TrayNotificationSender : NativeNotificationSender {
-    override fun send(notification: Notification): Boolean = false
-}
