@@ -1921,6 +1921,7 @@ pm2_5
 ### POSITION ###
 position
 position_config_set_fixed_from_device
+position_config_set_fixed_from_device_summary
 position_enabled
 position_location_blocked
 position_location_unavailable

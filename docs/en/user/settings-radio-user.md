@@ -187,7 +187,7 @@ On **Settings → Device configuration → Position**. These settings decide whe
 | Setting | Description | Default |
 |---------|-------------|---------|
 | Broadcast Interval | The longest the node goes without broadcasting its position: **Unset**, or 1 minute to 72 hours | 1 hour |
-| Fixed Position | Broadcast a manually entered **Latitude**, **Longitude** and **Altitude** instead of a live GPS fix. **Set from this device's location** fills them in from the phone or browser running the app | Off |
+| Fixed Position | Broadcast a manually entered **Latitude**, **Longitude** and **Altitude** instead of a live GPS fix. **Set from this device's location** fills them in from the phone or browser running the app. On Android, when the app has no precise location access, it first shows Android's own location button, which shares the location until the app is closed | Off |
 | GPS Enable GPIO / GPS Receive GPIO / GPS Transmit GPIO | Advanced: the pins an add-on GPS module is wired to. Hidden on boards whose maker wired the GPS, unless a pin already holds a value | 0 |
 | GPS Mode | **Enabled**, **Disabled**, or **Not Present**. Hidden while **Fixed Position** is on | Depends on the hardware |
 | Minimum Distance | In meters. With **Smart Position** on, how far you must move before a broadcast is considered | 100 m |
