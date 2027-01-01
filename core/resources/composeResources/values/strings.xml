@@ -404,6 +404,7 @@
     <string name="connection_retry_now">Retrying now (attempt %1$d)</string>
     <string name="connection_status">Current connections:</string>
     <string name="connection_stopped_retrying_select">Stopped retrying. Select Connect to try again.</string>
+    <string name="connection_waiting_to_resume">Waiting to connect</string>
     <string name="connections">Connection</string>
     <string name="contact_draft_prefix">Draft: %1$s</string>
     <string name="contact_muted_snackbar">Muted %1$s</string>

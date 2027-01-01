@@ -291,6 +291,9 @@ class RadioControllerImpl(
     override val connectionState: StateFlow<ConnectionState>
         get() = serviceRepository.connectionState
 
+    override val connectPending: StateFlow<Boolean>
+        get() = serviceRepository.connectPending
+
     override val clientNotification: StateFlow<ClientNotification?>
         get() = serviceRepository.clientNotification
 

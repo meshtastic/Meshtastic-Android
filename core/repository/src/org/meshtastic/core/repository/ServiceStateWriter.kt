@@ -33,6 +33,9 @@ interface ServiceStateWriter {
     /** Publishes the connection state. Only the radio service writes it. */
     fun setConnectionState(connectionState: ConnectionState)
 
+    /** Publishes whether a requested connect is held for the environment and will resume on its own. */
+    fun setConnectPending(pending: Boolean)
+
     /** Sets the current client notification. */
     fun setClientNotification(notification: ClientNotification?)
 

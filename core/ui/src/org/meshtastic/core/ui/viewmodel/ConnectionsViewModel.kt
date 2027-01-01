@@ -81,6 +81,10 @@ class ConnectionsViewModel(
         radioConfigRepository.localConfigFlow.stateInWhileSubscribed(initialValue = LocalConfig.Builder().build())
 
     val connectionState = serviceRepository.connectionState
+
+    /** Whether the service holds a requested connect that will open by itself once the environment allows. */
+    val connectPending = serviceRepository.connectPending
+
     val lockdownState = serviceRepository.lockdownState
 
     val myNodeInfo: StateFlow<MyNodeInfo?> = nodeRepository.myNodeInfo

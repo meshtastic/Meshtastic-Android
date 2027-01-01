@@ -28,6 +28,7 @@ import org.meshtastic.core.resources.connection_phase_handshake_channels
 import org.meshtastic.core.resources.connection_phase_handshake_config
 import org.meshtastic.core.resources.connection_phase_handshake_module_config
 import org.meshtastic.core.resources.connection_phase_handshake_nodes
+import org.meshtastic.core.resources.connection_waiting_to_resume
 import org.meshtastic.core.resources.node_restarting
 import org.meshtastic.core.resources.not_connected
 import org.meshtastic.core.resources.reconnecting
@@ -163,6 +164,25 @@ class ConnectionStatusDetailTest {
     @Test
     fun `a disconnect during an expected restart stays in progress`() {
         val detail = ConnectionState.Disconnected.toConnectionStatusDetail(now, restartExpected = true)
+
+        assertEquals(Res.string.node_restarting, detail.status)
+        assertFalse(detail.canConnect)
+    }
+
+    @Test
+    fun `a connect held for the environment waits to resume instead of offering Connect`() {
+        val detail = ConnectionState.Disconnected.toConnectionStatusDetail(now, connectPending = true)
+
+        assertEquals(Res.string.connection_waiting_to_resume, detail.status)
+        assertNull(detail.retry)
+        assertNull(detail.failure)
+        assertFalse(detail.canConnect)
+    }
+
+    @Test
+    fun `an expected restart keeps its meaning while a connect is held`() {
+        val detail =
+            ConnectionState.Disconnected.toConnectionStatusDetail(now, restartExpected = true, connectPending = true)
 
         assertEquals(Res.string.node_restarting, detail.status)
         assertFalse(detail.canConnect)

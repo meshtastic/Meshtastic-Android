@@ -48,6 +48,14 @@ class FakeServiceRepository : ServiceRepository {
         this.connectionState.value = connectionState
     }
 
+    /** Whether a requested connect is held for the environment — written by the service, read by UI tests. */
+    override val connectPending: StateFlow<Boolean>
+        field: MutableStateFlow<Boolean> = MutableStateFlow(false)
+
+    override fun setConnectPending(pending: Boolean) {
+        connectPending.value = pending
+    }
+
     override val clientNotification: StateFlow<ClientNotification?>
         field: MutableStateFlow<ClientNotification?> = MutableStateFlow(null)
 

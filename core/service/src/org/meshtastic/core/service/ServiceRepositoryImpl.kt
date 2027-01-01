@@ -48,6 +48,13 @@ open class ServiceRepositoryImpl : ServiceRepository {
         this.connectionState.value = connectionState
     }
 
+    final override val connectPending: StateFlow<Boolean>
+        field: MutableStateFlow<Boolean> = MutableStateFlow(false)
+
+    override fun setConnectPending(pending: Boolean) {
+        connectPending.value = pending
+    }
+
     final override val clientNotification: StateFlow<ClientNotification?>
         field: MutableStateFlow<ClientNotification?> = MutableStateFlow(null)
 

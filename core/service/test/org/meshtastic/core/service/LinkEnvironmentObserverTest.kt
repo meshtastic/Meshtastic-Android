@@ -46,6 +46,7 @@ class LinkEnvironmentObserverTest {
     private lateinit var lifecycleOwner: TestLifecycleOwner
     private val bluetooth = FakeBluetoothRepository()
     private val returnsFromOff = mutableListOf<Boolean>()
+    private var losses = 0
 
     @BeforeTest
     fun setUp() {
@@ -60,7 +61,7 @@ class LinkEnvironmentObserverTest {
         Dispatchers.resetMain()
     }
 
-    private fun observe() {
+    private fun observe(onBluetoothLost: () -> Unit = {}) {
         val observer =
             LinkEnvironmentObserver(
                 bluetoothRepository = bluetooth,
@@ -76,6 +77,7 @@ class LinkEnvironmentObserverTest {
             flowOf("xAA:BB:CC:DD:EE:FF"),
             onRecovered = {},
             onBluetoothRestored = { returned, _, _ -> returnsFromOff += returned },
+            onBluetoothLost = onBluetoothLost,
         ) {}
     }
 
@@ -139,5 +141,37 @@ class LinkEnvironmentObserverTest {
         advanceUntilIdle()
 
         assertEquals(true, returnsFromOff.single(), "the first on after starting off is a return from off")
+    }
+
+    @Test
+    fun `an off reading after an earlier reading reports a loss`() = runTest(testDispatcher) {
+        bluetooth.setBluetoothEnabled(true)
+
+        observe { losses += 1 }
+        advanceUntilIdle()
+        assertEquals(0, losses, "the enabled reading at start is not a loss")
+
+        bluetooth.setBluetoothEnabled(false)
+        advanceUntilIdle()
+
+        assertEquals(1, losses, "the off edge after an earlier reading is reported as a loss")
+    }
+
+    @Test
+    fun `an adapter off at start is not a loss and the next off edge is`() = runTest(testDispatcher) {
+        bluetooth.setBluetoothEnabled(false)
+
+        observe { losses += 1 }
+        advanceUntilIdle()
+        assertEquals(0, losses, "the off reading at start is not a loss")
+
+        bluetooth.setBluetoothEnabled(true)
+        advanceUntilIdle()
+        assertEquals(0, losses, "the adapter coming on is not a loss")
+
+        bluetooth.setBluetoothEnabled(false)
+        advanceUntilIdle()
+
+        assertEquals(1, losses, "the off edge after the adapter returned is reported as a loss")
     }
 }

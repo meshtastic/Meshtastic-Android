@@ -66,6 +66,7 @@ import org.meshtastic.core.model.service.LockdownState
 import org.meshtastic.core.navigation.FirmwareRoute
 import org.meshtastic.core.navigation.Route
 import org.meshtastic.core.navigation.SettingsRoute
+import org.meshtastic.core.repository.LinkAdmissionState
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.ble_scan_needs_location_services
 import org.meshtastic.core.resources.bluetooth_disabled
@@ -258,6 +259,7 @@ fun ConnectionsScreen(
 ) {
     val restartExpected by connectionsViewModel.restartExpected.collectAsStateWithLifecycle()
     val connectionState by connectionsViewModel.connectionState.collectAsStateWithLifecycle()
+    val connectPending by connectionsViewModel.connectPending.collectAsStateWithLifecycle()
     val ourNode by connectionsViewModel.ourNodeForDisplay.collectAsStateWithLifecycle()
     val firmwareUpdateNotice by connectionsViewModel.firmwareUpdateNotice.collectAsStateWithLifecycle()
     val regionUnset by connectionsViewModel.regionUnset.collectAsStateWithLifecycle()
@@ -570,6 +572,8 @@ fun ConnectionsScreen(
                                     connectionState = connectionState,
                                     restartExpected = restartExpected,
                                     linkActivation = linkActivation,
+                                    connectPending = connectPending,
+                                    linkAdmission = linkAdmission,
                                     onClickDisconnect = { scanModel.disconnect() },
                                     onClickConnect = scanModel::connect,
                                 )
@@ -978,6 +982,8 @@ private fun ConnectingDeviceContent(
     connectionState: ConnectionState,
     restartExpected: Boolean,
     linkActivation: LinkActivation,
+    connectPending: Boolean,
+    linkAdmission: LinkAdmissionState,
     onClickDisconnect: () -> Unit,
     onClickConnect: (String) -> Unit,
 ) {
@@ -1004,6 +1010,8 @@ private fun ConnectingDeviceContent(
         handshakeProgress = handshakeProgress,
         restartExpected = restartExpected,
         linkActivation = linkActivation,
+        connectPending = connectPending,
+        linkAdmission = linkAdmission,
         isBluetooth = selectedDevice.isBluetoothAddress,
         onClickDisconnect = onClickDisconnect,
         onClickConnect = { onClickConnect(selectedDevice) },

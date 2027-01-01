@@ -69,6 +69,10 @@ class FakeRadioController :
     override val connectionState: StateFlow<ConnectionState>
         field: MutableStateFlow<ConnectionState> = MutableStateFlow(ConnectionState.Disconnected)
 
+    /** Whether a requested connect is held for the environment, mirroring [ServiceRepository] semantics. */
+    override val connectPending: StateFlow<Boolean>
+        field: MutableStateFlow<Boolean> = MutableStateFlow(false)
+
     override val clientNotification: StateFlow<ClientNotification?>
         field: MutableStateFlow<ClientNotification?> = mutableStateFlow(null)
 
