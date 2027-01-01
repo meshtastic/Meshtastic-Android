@@ -2,7 +2,7 @@
 title: 连接数
 parent: User Guide
 nav_order: 2
-last_updated: 2026-12-25
+last_updated: 2027-01-01
 description: Connect your phone, desktop or browser to a Meshtastic node over Bluetooth, USB, TCP/IP or WebSocket.
 aliases:
   - bluetooth
@@ -78,7 +78,7 @@ When connecting, a status indicator shows the current connection state — tap *
 
 ![Connecting status](../../assets/screenshots/connections_connecting.png)
 
-The status line names the step in progress: connecting to the radio, then loading its config and its node list. A step that lasts under half a second is skipped rather than flashed. After a drop it counts down to the next attempt. When an attempt fails, a line under it says why:
+The status line names the step in progress: connecting to the radio, then loading its config and its node list. A step that lasts under half a second is skipped rather than flashed. After a drop it counts down to the next attempt. **Waiting to connect** means something else in the app is using the link, such as a firmware update over USB; the connection starts when that finishes. When an attempt fails, a line under it says why:
 
 | 信息                                   | What to do                                                                                                                                                             |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

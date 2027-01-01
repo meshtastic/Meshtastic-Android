@@ -2,7 +2,7 @@
 title: ノード
 parent: User Guide
 nav_order: 4
-last_updated: 2026-12-30
+last_updated: 2027-01-01
 description: メッシュ上のノードの一覧、絞り込み、並べ替えを説明します。詳細、信号品質、役割、クイック操作も扱います。
 aliases:
   - node-list
@@ -127,6 +127,12 @@ heard on its current LoRa settings.
 - 「**ステータスを更新**」は、ステータスメッセージの欄を選んだ状態でユーザー設定の画面を開きます。ステータスメッセージのモジュールを含むファームウェア 2.7.20 以降が必要です。この欄について詳しくは、[設定：無線機とユーザー](settings-radio-user)を参照してください。
 - 「**名前を編集**」は[設定：無線機とユーザー](settings-radio-user)を開き、そこで自分のノードが全員にブロードキャストする名前を変更します。
 - 「**連絡先を共有**」は、ファームウェア 2.6.8 以降で[連絡先のダイアログ](#sharing-a-contact)を開きます。
+
+### Requesting on a secondary channel
+
+To send a request on a secondary channel, go to the **Telemetry** section of the node's detail page, touch & hold or right-click the refresh button on the **User Info**, **Traceroute** or **Position** row, and pick a channel under **Request on channel**. The **Exchange position** button in the compass and the refresh buttons of the position and traceroute logs have the same menu. It lists your radio's enabled secondary channels, and doesn't open when there are none.
+
+The other node has to have that channel to read the request. Whether it answers with its position depends on its own position sharing for the channel, not yours.
 
 ## 連絡先を共有する
 
