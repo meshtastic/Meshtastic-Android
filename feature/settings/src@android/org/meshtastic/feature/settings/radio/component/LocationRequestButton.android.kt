@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -39,20 +38,13 @@ import org.meshtastic.core.resources.cancel
 import org.meshtastic.core.resources.position_config_set_fixed_from_device
 import org.meshtastic.core.resources.position_config_set_fixed_from_device_summary
 import org.meshtastic.core.ui.component.MeshtasticAlertDialog
+import org.meshtastic.core.ui.util.PermissionStatus
 import org.meshtastic.core.ui.util.rememberPreciseLocationPermissionState
 
 @Composable
 internal actual fun LocationRequestButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val permission = rememberPreciseLocationPermissionState()
     var asking by rememberSaveable { mutableStateOf(false) }
-    var promptedWithoutButton by rememberSaveable { mutableStateOf(false) }
-
-    LaunchedEffect(permission.isGranted) {
-        if (promptedWithoutButton && permission.isGranted) {
-            promptedWithoutButton = false
-            if (enabled) onClick()
-        }
-    }
 
     TextButton(
         onClick = { if (permission.isGranted) onClick() else asking = true },
@@ -81,8 +73,11 @@ internal actual fun LocationRequestButton(enabled: Boolean, onClick: () -> Unit,
                         onError = {
                             Logger.w(it) { "The system location button failed, asking with the permission prompt" }
                             asking = false
-                            promptedWithoutButton = true
-                            permission.request()
+                            if (permission.status == PermissionStatus.PERMANENTLY_DENIED) {
+                                permission.openAppSettings()
+                            } else {
+                                permission.request()
+                            }
                         },
                         onPermissionResult = { granted ->
                             asking = false
