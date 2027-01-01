@@ -294,6 +294,7 @@ class MeshNotificationManagerImplConversationTest {
 
             val summary = h.system.activeByTag("message_summary").values.single()
             assertTrue(summary.groupAlertChildrenOnly)
+            assertEquals("meshtastic://meshtastic/messages", (summary.tap as TapTarget.DeepLink).uri)
             // The summary line is rebuilt from the child's real MessagingStyle, so it carries the actual sender, but
             // the
             // summary itself is not a conversation Android Auto could try to answer.
