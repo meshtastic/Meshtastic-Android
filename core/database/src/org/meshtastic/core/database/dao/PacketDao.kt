@@ -390,15 +390,6 @@ interface PacketDao {
         return ClaimedQueuedPacket(packet, emptyList())
     }
 
-    /** Rolls back a failed send only while the exact claimed row is still ENROUTE, preserving any racing ACK update. */
-    @Transaction
-    suspend fun rollbackEnroutePacket(myNodeNum: Int, uuid: Long): Boolean {
-        val packet = getPacketByPersistedId(myNodeNum, uuid)
-        val canRollback = packet?.data?.status == MessageStatus.ENROUTE
-        if (canRollback) update(packet.copy(data = packet.data.copy(status = MessageStatus.QUEUED)))
-        return canRollback
-    }
-
     /**
      * Rolls back a failed send only while the exact claimed row is still ENROUTE under [packetId], so a newer resend or
      * a racing ACK is never overwritten by an older attempt's settlement.
@@ -409,15 +400,6 @@ interface PacketDao {
         val canRollback = packet?.data?.status == MessageStatus.ENROUTE && packet.packetId == packetId
         if (canRollback) update(packet.copy(data = packet.data.copy(status = MessageStatus.QUEUED)))
         return canRollback
-    }
-
-    /** Fails a permanent pre-submit rejection only while the exact claimed row is still ENROUTE. */
-    @Transaction
-    suspend fun failEnroutePacket(myNodeNum: Int, uuid: Long): Boolean {
-        val packet = getPacketByPersistedId(myNodeNum, uuid)
-        val canFail = packet?.data?.status == MessageStatus.ENROUTE
-        if (canFail) update(packet.copy(data = packet.data.copy(status = MessageStatus.ERROR)))
-        return canFail
     }
 
     /**
