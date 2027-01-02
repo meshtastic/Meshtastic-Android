@@ -24,6 +24,7 @@ import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.common.di.ApplicationCoroutineScope
 import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
 import org.meshtastic.core.repository.HomoglyphPrefs
+import org.meshtastic.core.repository.KeyVerificationController
 import org.meshtastic.core.repository.MeshBeaconPrefs
 import org.meshtastic.core.repository.MeshBeaconRepository
 import org.meshtastic.core.repository.MessageQueue
@@ -34,8 +35,10 @@ import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.PlatformAnalytics
 import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.RadioController
+import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.core.repository.TransparentModeController
+import org.meshtastic.core.repository.keyVerifiers
 import org.meshtastic.core.repository.usecase.SendMessageUseCase
 import org.meshtastic.core.repository.usecase.SendMessageUseCaseImpl
 
@@ -93,4 +96,11 @@ object CoreRepositoryBindings {
         nodeManager,
         applicationScope,
     )
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideKeyVerificationController(
+        radioInterfaceService: RadioInterfaceService,
+        applicationScope: ApplicationCoroutineScope,
+    ): KeyVerificationController = KeyVerificationController(radioInterfaceService.keyVerifiers(), applicationScope)
 }

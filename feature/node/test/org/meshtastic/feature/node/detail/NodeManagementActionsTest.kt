@@ -31,7 +31,9 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.remove
 import org.meshtastic.core.resources.remove_node_text
 import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.radio.FakeKeyVerifier
 import org.meshtastic.core.testing.radio.FakeRadioController
+import org.meshtastic.core.testing.radio.keyVerificationControllerFor
 import org.meshtastic.core.ui.util.AlertManager
 import org.meshtastic.proto.User
 import kotlin.test.BeforeTest
@@ -52,6 +54,7 @@ class NodeManagementActionsTest {
     private val resolveUiText = resolveNodeRequestFailureUiText
     private val analytics = NoopPlatformAnalytics()
 
+    private val verifier = FakeKeyVerifier()
     private val actions = actionsWith(radioController, alertManager)
 
     @BeforeTest
@@ -60,12 +63,23 @@ class NodeManagementActionsTest {
         snackbarManager.messages.clear()
     }
 
+    @Test
+    fun `verifying a key without a radio says so`() = runTest {
+        verifier.ready = false
+
+        actions.requestVerifyKey(this, Node(num = 123))
+        runCurrent()
+
+        assertEquals(1, snackbarManager.messages.size)
+    }
+
     private fun actionsWith(radio: RadioController, alerts: AlertManager) = NodeManagementActions(
         nodeRepository = nodeRepository,
         radioController = radio,
         alertManager = alerts,
         analytics = analytics,
         snackbarManager = snackbarManager,
+        keyVerification = keyVerificationControllerFor(verifier),
         resolveUiText = resolveUiText,
     )
 
@@ -210,6 +224,7 @@ class NodeManagementActionsTest {
                 alertManager = alertManager,
                 analytics = analytics,
                 snackbarManager = snackbarManager,
+                keyVerification = keyVerificationControllerFor(verifier),
                 resolveUiText = resolveUiText,
             )
 

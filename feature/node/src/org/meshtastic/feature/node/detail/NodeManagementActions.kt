@@ -30,6 +30,7 @@ import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.normalizeDisplayName
+import org.meshtastic.core.repository.KeyVerificationController
 import org.meshtastic.core.repository.LocalNodeUnavailableException
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.PlatformAnalytics
@@ -47,6 +48,7 @@ import org.meshtastic.core.resources.ignore_remove
 import org.meshtastic.core.resources.mute_add
 import org.meshtastic.core.resources.mute_notifications
 import org.meshtastic.core.resources.mute_remove
+import org.meshtastic.core.resources.not_connected
 import org.meshtastic.core.resources.remove
 import org.meshtastic.core.resources.remove_node_text
 import org.meshtastic.core.resources.remove_nodes_text
@@ -63,6 +65,7 @@ open class NodeManagementActions(
     private val alertManager: AlertManager,
     private val analytics: PlatformAnalytics,
     private val snackbarManager: SnackbarManager,
+    private val keyVerification: KeyVerificationController,
     private val resolveUiText: suspend (UiText) -> String = { it.resolve() },
 ) {
     open fun requestRemoveNode(scope: CoroutineScope, node: Node, onAfterRemove: () -> Unit = {}) {
@@ -148,6 +151,12 @@ open class NodeManagementActions(
     open suspend fun setFavorite(nodeNum: Int, favorite: Boolean) {
         radioController.setFavorite(nodeNum, favorite)
         analytics.trackAction("node_favorite", mapOf("favorite" to favorite))
+    }
+
+    /** Starts a key verification with [node]; the app-wide sheet takes it from there. */
+    open fun requestVerifyKey(scope: CoroutineScope, node: Node) {
+        if (keyVerification.start(node.num)) return
+        scope.launch { snackbarManager.showSnackbar(resolveUiText(UiText.Resource(Res.string.not_connected))) }
     }
 
     private fun launchRadioMutation(

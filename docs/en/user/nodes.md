@@ -88,7 +88,7 @@ Each node carries one security icon beside its name in the node list. Tap it to 
 
 | Icon | Meaning | Shown for |
 |------|---------|-----------|
-| Person with a shield check (green) | **Verified contact** — you verified this node's key in person by exchanging contact QR codes, so its identity is confirmed. The strongest trust the list shows. Your own connected node carries it too | Any firmware version |
+| Person with a shield check (green) | **Verified contact** — you verified this node's key by exchanging contact QR codes or [comparing codes](#verify-a-key), so its identity is confirmed. The strongest trust the list shows. Your own connected node carries it too | Any firmware version |
 | Nodes icon with a shield check (green) | **Signed node** — this node signs its broadcasts with its identity key, so its identity is consistent over time, but you haven't verified it in person. On firmware 2.8 the icon appears from the version alone, before any signed broadcast has been heard | Firmware 2.8 or newer, and any node whose signed broadcast your node has verified |
 | 🔒 Closed lock (green) | **Public Key Encryption**: a public key is on file and matches, so direct messages to this node are encrypted, unless your own node is licensed | Firmware before 2.8, or no reported version |
 | 🔓 Open lock (yellow) | **No public key**: no public key has been received for this node, so it can't be direct messaged unless your own node is licensed. Use **Request User Info** on the node detail page to ask for one | Firmware before 2.8, or no reported version |
@@ -138,6 +138,19 @@ The other node has to have that channel to read the request. Whether it answers 
 On a node's detail screen, tap **Share Contact** to produce a link and a QR code for that node. From the same dialog, **Share link** opens the Android share sheet with the QR code attached as an image, so the person you send it to can scan it from another screen (on desktop, **Save QR code** saves the code as a PNG instead), **Write to NFC tag** saves it to a writable NFC tag, and **Copy** puts it on the clipboard. While that dialog is open and in front of you, the phone also offers the same link to any NFC reader, so someone can take the contact by tapping their phone against yours with no tag involved.
 
 Sharing your own contact this way marks it as verified in person, so whoever imports it sees the **Verified contact** icon rather than the signed one. Relaying someone else's contact passes on only what your app had already recorded about them.
+
+### Verify a key
+
+Two people can check that their radios hold the right keys for each other. Stay in touch in person or on a call while you do it, and don't send the number or the code over the mesh.
+
+1. One of you opens the other's node and taps **Verify key**.
+2. The other screen shows a six-digit security number. They read it to you, and you type it in, zeros included.
+3. Both screens show a short code. Compare it character by character: capital and small letters count.
+4. Each of you taps **They match** or **They don't match**. When the codes match, your radio lists the other node as a **Verified contact**.
+
+Each radio keeps its own list, so your answer covers your radio only. Closing the screen cancels the verification, and your radio gives up after about a minute without a step.
+
+**Verify key** is shown once your own node has reported firmware 2.8.4 or newer, and not when either node is licensed. The other node's firmware has to support it too. While the app is in the background, a request arrives as a notification.
 
 ### Printing a name tag
 

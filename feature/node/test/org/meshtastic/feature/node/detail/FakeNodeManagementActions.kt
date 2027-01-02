@@ -21,6 +21,7 @@ import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.NoopPlatformAnalytics
 import org.meshtastic.core.testing.node.FakeNodeRepository
 import org.meshtastic.core.testing.radio.FakeRadioController
+import org.meshtastic.core.testing.radio.keyVerificationControllerFor
 import org.meshtastic.core.ui.util.AlertManager
 import org.meshtastic.core.ui.util.SnackbarManager
 
@@ -33,6 +34,7 @@ class FakeNodeManagementActions :
         alertManager = AlertManager(),
         analytics = NoopPlatformAnalytics(),
         snackbarManager = SnackbarManager(),
+        keyVerification = keyVerificationControllerFor(),
     ) {
     data class RemoveRequest(val node: Node, val onAfterRemove: () -> Unit)
 

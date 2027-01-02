@@ -71,6 +71,7 @@ import org.meshtastic.core.testing.prefs.FakeNotificationPrefs
 import org.meshtastic.core.testing.radio.FakeRadioConfigRepository
 import org.meshtastic.core.testing.radio.FakeRadioInterfaceService
 import org.meshtastic.core.testing.radio.FakeServiceRepository
+import org.meshtastic.core.testing.radio.keyVerificationControllerFor
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.ChannelSettings
 import org.meshtastic.proto.Data
@@ -284,6 +285,8 @@ class SdkRoomReplayTest {
                     serviceNotifications = notificationManager,
                     firmwareUpdateStatusRepository = FirmwareUpdateStatusRepository(),
                     radioInterfaceService = radio,
+                    keyVerification = keyVerificationControllerFor(),
+                    foreground = ActiveConversationTracker(),
                     scope = scope.asServiceScope(),
                 )
                     .apply { titleResolver = { it.key } }
