@@ -639,6 +639,59 @@ class NodeManagerImplTest {
         }
 
     @Test
+    fun `an SDK node add without firmware flags keeps a pending favorite`() = testScope.runTest {
+        val nodeNum = 1234
+        val source = DatabaseSource()
+        nodeRepository.setNodes(listOf(cacheableContact(nodeNum)))
+        nodeRepository.publishSource(source)
+        enableDbWrites()
+        admitSessionScope(liveSession)
+
+        assertTrue(applyFavorite(nodeNum, true, source))
+        assertNull(nodeManager.nodeDBbyNodeNum[nodeNum], "a cache-miss favorite creates no node")
+
+        nodeManager.applySessionNode(
+            sdkNode(num = nodeNum, favorite = false, user = null),
+            changed = null,
+            liveSession,
+        )
+        advanceUntilIdle()
+
+        val node = assertNotNull(nodeManager.nodeDBbyNodeNum[nodeNum])
+        assertTrue(node.isFavorite, "the SDK add must not apply its default false over the pending favorite")
+        assertEquals(1, nodeRepository.upserted.size)
+        assertTrue(nodeRepository.upserted.single().isFavorite, "the upsert writes the stored favorite")
+        assertTrue(nodeRepository.nodeDBbyNum.value.getValue(nodeNum).isFavorite)
+    }
+
+    @Test
+    fun `an SDK node add with firmware flags overrides a pending favorite`() = testScope.runTest {
+        val nodeNum = 1234
+        val source = DatabaseSource()
+        nodeRepository.setNodes(listOf(cacheableContact(nodeNum)))
+        nodeRepository.publishSource(source)
+        enableDbWrites()
+        admitSessionScope(liveSession)
+
+        assertTrue(applyFavorite(nodeNum, true, source))
+        assertNull(nodeManager.nodeDBbyNodeNum[nodeNum], "a cache-miss favorite creates no node")
+
+        nodeManager.applySessionNode(
+            sdkNode(num = nodeNum, favorite = false, muted = true, user = null),
+            changed = null,
+            liveSession,
+        )
+        advanceUntilIdle()
+
+        val node = assertNotNull(nodeManager.nodeDBbyNodeNum[nodeNum])
+        assertFalse(node.isFavorite, "firmware's NodeInfo flags supersede the pending favorite")
+        assertTrue(node.isMuted, "the radio's mute flag applies")
+        assertEquals(1, nodeRepository.upserted.size)
+        assertFalse(nodeRepository.upserted.single().isFavorite)
+        assertTrue(nodeRepository.upserted.single().isMuted)
+    }
+
+    @Test
     fun `radio NodeInfo false supersedes a pending favorite and stays false for later packets`() = testScope.runTest {
         val nodeNum = 1234
         val source = DatabaseSource()

@@ -770,11 +770,14 @@ class NodeManagerImpl(
         if (changed != null && info.num in nodeState.value.pendingRemovals) return
         if (changed == null) nodeState.update { it.copy(pendingRemovals = it.pendingRemovals.removing(info.num)) }
         val user = info.user
-        val held = nodeState.value.index.byNum[info.num]
+        val state = nodeState.value
+        val held = state.index.byNum[info.num]
+        val pendingFavorite = held == null && info.num in state.missedFavorites
         val heldUnknown = held?.isUnknownUser != false
         // The SDK builds a node it first hears in a packet with default flags, channel 0 and no signing bit, as
         // firmware does after evicting it; only firmware's NodeDB sets those, so a node the app holds keeps its own.
-        val keepLocalState = changed == null && held != null && !info.carriesFirmwareFlags()
+        // A pending favorite stands in for the held node until the add can seed it.
+        val keepLocalState = changed == null && (held != null || pendingFavorite) && !info.carriesFirmwareFlags()
         val userChanged = changed == null || NodeField.User in changed || NodeField.Name in changed
         if (user != null && (userChanged || heldUnknown)) {
             handleReceivedUser(info.num, sanitizeReceivedUser(user, info.via_mqtt), info.channel, session = session)
