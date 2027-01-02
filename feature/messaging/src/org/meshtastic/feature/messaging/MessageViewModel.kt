@@ -1398,8 +1398,9 @@ class MessageViewModel(
         safeLaunch(context = ioDispatcher, tag = "deleteMessages") { packetRepository.deleteMessages(uuidList, source) }
 
     /**
-     * Sends message [uuid] again in place: it keeps its position and reply link, and a refused or failed send leaves
-     * the row as it was.
+     * Sends message [uuid] again in place: it keeps its position and reply link. A refusal before the requeue commits
+     * (a retired conversation, transparent mode, a missing row, or a stale database token) leaves the row unchanged; a
+     * scheduling failure after the row commits as QUEUED leaves it QUEUED for recovery.
      */
     fun resendMessage(uuid: Long, contactKey: String, source: DatabaseSource?) {
         safeLaunch(errorEvents = sendErrorEvents, tag = "resendMessage") {
