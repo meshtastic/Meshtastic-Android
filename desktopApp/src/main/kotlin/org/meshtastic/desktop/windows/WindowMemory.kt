@@ -36,17 +36,11 @@ import kotlin.time.Duration.Companion.milliseconds
 
 /** The panel a saved deep link path reopens, or null for a path no panel opens on. */
 internal fun panelTargetOf(path: String): PanelTarget? {
-    val chatPrefix = NotificationDeepLinks.conversation("")
     val nodePrefix = NotificationDeepLinks.nodeDetail(0).removeSuffix("0")
     return when {
         path == PanelTarget.Map.deepLinkPath -> PanelTarget.Map
-
-        path.startsWith(chatPrefix) && path.length > chatPrefix.length ->
-            PanelTarget.Chat(path.removePrefix(chatPrefix))
-
         path.startsWith(nodePrefix) -> path.removePrefix(nodePrefix).toIntOrNull()?.let { PanelTarget.Node(it) }
-
-        else -> null
+        else -> NotificationDeepLinks.contactKeyOf(path)?.let { PanelTarget.Chat(it) }
     }
 }
 
