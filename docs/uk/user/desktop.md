@@ -2,7 +2,7 @@
 title: Настільний додаток
 parent: Посібник користувача
 nav_order: 14
-last_updated: 2026-12-27
+last_updated: 2026-12-31
 description: Встановлення та використання настільного додатка Meshtastic на Linux, macOS і Windows — підключення, відповідність функцій і клавіатурні скорочення.
 aliases:
   - desktop
@@ -114,6 +114,8 @@ Bluetooth Low Energy підтримується на комп'ютері чер�
 ### Налаштування сповіщень
 
 Настільний додаток містить внутрішні перемикачі для вибору того, які сповіщення показувати. Знайдіть їх у розділі **Сповіщення додатка** на екрані «Налаштування»: **Сповіщення про особисті повідомлення**, **Сповіщення про нові вузли**, **Сповіщення про низький заряд**, **Сповіщення про реакції** та **Сповіщення про дорожні точки**.
+
+On Windows, an app installed with the `.msi` or `.exe` installer shows Windows notifications, where a newer one for a conversation replaces the older one. Clicking one shows the app's window and opens the conversation or screen it is about; once the app has quit, a notification left in the notification center does nothing when clicked. An app run any other way, or one Windows notifications fail for, shows its notifications from the tray icon.
 
 ## Вбудований браузер документації
 

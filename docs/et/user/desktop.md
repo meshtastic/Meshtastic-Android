@@ -2,7 +2,7 @@
 title: Desktop App
 parent: Kasutusjuhend
 nav_order: 14
-last_updated: 2026-12-27
+last_updated: 2026-12-31
 description: Meshtastic arvuti rakendus pakub samu võrgusuhtluse funktsioone Linuxis, macOS-is ja Windowsis.
 aliases:
   - töölaud
@@ -114,6 +114,8 @@ Otseteed kasutavad macOS-is **⌘** (Command) ja Windowsis ning Linuxis **Ctrl**
 ### Notification Preferences
 
 The desktop app provides in-app toggles for controlling which notifications are shown. Find them in the **App Notifications** section of the Settings screen: **Direct message notifications**, **New node notifications**, **Low battery notifications**, **Reaction notifications**, and **Waypoint notifications**.
+
+On Windows, an app installed with the `.msi` or `.exe` installer shows Windows notifications, where a newer one for a conversation replaces the older one. Clicking one shows the app's window and opens the conversation or screen it is about; once the app has quit, a notification left in the notification center does nothing when clicked. An app run any other way, or one Windows notifications fail for, shows its notifications from the tray icon.
 
 ## Sisseehitatud dokumentatsioonibrauser
 

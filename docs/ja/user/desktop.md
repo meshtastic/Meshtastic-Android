@@ -2,7 +2,7 @@
 title: デスクトップアプリ
 parent: User Guide
 nav_order: 14
-last_updated: 2026-12-27
+last_updated: 2026-12-31
 description: Linux、macOS、Windows で Meshtastic デスクトップアプリをインストールして使う方法。接続、機能の対応状況、キーボードショートカットを説明します。
 aliases:
   - desktop
@@ -114,6 +114,8 @@ aliases:
 ### 通知の設定
 
 デスクトップアプリには、どの通知を表示するかを切り替えるアプリ内のトグルがあります。設定画面の「**アプリ通知**」セクションにあります：「**ダイレクトメッセージの通知**」「**新しいノードの通知**」「**バッテリー残量低下通知**」「**リアクションの通知**」「**ウェイポイントの通知**」。
+
+On Windows, an app installed with the `.msi` or `.exe` installer shows Windows notifications, where a newer one for a conversation replaces the older one. Clicking one shows the app's window and opens the conversation or screen it is about; once the app has quit, a notification left in the notification center does nothing when clicked. An app run any other way, or one Windows notifications fail for, shows its notifications from the tray icon.
 
 ## 組み込みのドキュメントブラウザ
 
