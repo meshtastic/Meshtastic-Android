@@ -79,14 +79,15 @@ class MessageReplyTargetUiTest {
     @Test
     fun snippetSurvivesASameDatabaseReloadOfTheSameUuidRow() = runComposeUiTest {
         val sourceA = DatabaseSource()
-        val published = mutableStateOf<DatabaseSource?>(sourceA)
         val presentedRow = mutableStateOf(row(1, sourceA))
+        var holder: MessageReplyTarget? = null
 
         setContent {
             MaterialTheme {
                 val target = remember { MessageReplyTarget() }
+                holder = target
                 LaunchedEffect(Unit) { target.set(row(1, sourceA)) }
-                LaunchedEffect(published.value) { target.onSourcePublished(published.value) }
+                LaunchedEffect(Unit) { target.onSourcePublished(sourceA) }
                 val targetPacketId = target.packetId
                 val snippet = targetPacketId?.let { id ->
                     presentedRow.value.takeIf { it.packetId == id && it.source == target.source }
@@ -95,12 +96,16 @@ class MessageReplyTargetUiTest {
             }
         }
         waitUntil { onAllNodesWithText("message 1").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(1, holder!!.packetId)
 
-        // A same-database reload presents a new instance of the same row: same uuid and packet id, re-carried token.
-        published.value = sourceA
-        presentedRow.value = row(1, sourceA, receivedTime = 5L)
+        // A same-database reload presents a new instance of the same row: same uuid, packet id, and re-carried
+        // token, with distinct rendered text so its arrival proves the replacement row composed before the snippet
+        // is judged.
+        presentedRow.value = row(1, sourceA, receivedTime = 5L).copy(text = "message 1 reloaded")
 
-        waitUntil { onAllNodesWithText("message 1").fetchSemanticsNodes().isNotEmpty() }
+        waitUntil { onAllNodesWithText("message 1 reloaded").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(1, holder!!.packetId, "the held reply target survives a same-database reload")
+        assertEquals(sourceA, holder!!.source)
     }
 
     @Test
