@@ -8,17 +8,14 @@ See [GitHub Releases](https://github.com/meshtastic/Meshtastic-Android/releases)
 <!-- UNRELEASED_START -->
 ## [Unreleased]
 
-### Unreleased (not yet in any build)
-
-#### 🖥️ Desktop
-* fix(navigation): percent-encode the contact key in a conversation deep link by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/9009
-
-### Internal (v2.8.7-internal.8)
+### Internal (v2.8.7-internal.9)
 Changes since [`v2.8.7-closed.1`](https://github.com/meshtastic/Meshtastic-Android/releases/tag/v2.8.7-closed.1):
 
 #### 🏗️ Features
 * feat(settings): ask for the fixed position's location with Android's location button by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/9001
 * feat(desktop): show native Windows toast notifications by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8984
+#### 🖥️ Desktop
+* fix(navigation): percent-encode the contact key in a conversation deep link by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/9009
 #### 🛠️ Fixes
 * fix(glasses): keep the status readout open so a later tap reaches it by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/9005
 * fix(notifications): post each conversation as its own notification by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/9007
