@@ -798,6 +798,7 @@ class NodeManagerImpl(
             state.copy(
                 index = state.index.remove(nodeNum),
                 pendingRemovals = state.pendingRemovals.removing(nodeNum),
+                missedFavorites = state.missedFavorites.removing(nodeNum),
                 revision = state.revision + 1,
             )
         }

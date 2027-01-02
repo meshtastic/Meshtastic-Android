@@ -698,7 +698,6 @@ class NodeManagerImplTest {
         val stored = cacheableContact(nodeNum)
         nodeRepository.setNodes(listOf(stored))
         nodeRepository.publishSource(source)
-        enableDbWrites()
         val snapshotRead = CompletableDeferred<Unit>()
         val snapshotRelease = CompletableDeferred<Unit>()
         nodeRepository.nodeDbSnapshotProvider = {
@@ -725,15 +724,17 @@ class NodeManagerImplTest {
             "the connected radio's NodeInfo wins over the pending favorite",
         )
 
-        // The SDK drops the node from the live index before the stale snapshot installs. A pending entry
-        // that survived the install would still patch the stale row to favorite=true.
-        nodeManager.applySessionNodeRemoved(nodeNum)
+        // The bounded index drops the node before the stale snapshot installs. A pending entry that the install
+        // did not consume would still patch the stale row to favorite=true.
+        floodPastCapAndAssertEvicted()
+        assertNull(nodeManager.nodeDBbyNodeNum[nodeNum], "the radio node must be evicted from the bounded index")
         snapshotRelease.complete(Unit)
         advanceUntilIdle()
 
         val installed = assertNotNull(nodeManager.nodeDBbyNodeNum[nodeNum])
         assertFalse(installed.isFavorite, "the superseded pending favorite must not patch the stale snapshot row")
 
+        enableDbWrites()
         nodeManager.handleReceivedPaxcounter(
             nodeNum,
             Paxcount.Builder().also { wb -> wb.wifi = 10 }.build(),
