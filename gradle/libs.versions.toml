@@ -79,7 +79,7 @@ camerax = "1.7.0"
 
 # Networking
 ktor = "3.6.3"
-mcp-kotlin-sdk = "0.17.1"
+mcp-kotlin-sdk = "0.17.2"
 
 # Other
 aboutlibraries = "15.3.0"
