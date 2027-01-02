@@ -78,6 +78,9 @@ internal data class ReceivedUserTransition(
  * A validated public key is only an in-memory correlation hint. It can choose/suppress duplicate presentations but
  * cannot authorize repository deletion, metadata removal, DM remapping, or durable node-number migration. Those
  * operations remain exclusively in the trusted config-install DAO path.
+ *
+ * [pendingFavorite] is a source favorite written for an absent [fromNum]; it seeds the default node created to
+ * represent a newly recreated node, while a node already in [before] keeps its own flags.
  */
 @Suppress("CyclomaticComplexMethod", "ReturnCount", "LongMethod")
 internal fun reduceReceivedUser(
@@ -90,9 +93,11 @@ internal fun reduceReceivedUser(
     retiredAbsent: Boolean,
     allowNotificationAtArrival: Boolean,
     retiredKeyHint: ByteString? = null,
+    pendingFavorite: Boolean? = null,
 ): ReceivedUserTransition {
     val resolvedKey = resolveValidatedPublicKeyHint(p.public_key)
     val existing = before.byNum[fromNum]
+    fun defaultNode(): Node = createDefaultNode(fromNum, channel, isFavorite = pendingFavorite == true)
 
     if (retiredAbsent) {
         // Suppress same-key replay even when canonical representative hasn't yet appeared in
@@ -140,7 +145,7 @@ internal fun reduceReceivedUser(
         return sameNumberUserTransition(
             before = before,
             fromNum = fromNum,
-            existing = createDefaultNode(fromNum, channel),
+            existing = defaultNode(),
             incoming = p,
             channel = channel,
             manuallyVerified = manuallyVerified,
@@ -159,7 +164,7 @@ internal fun reduceReceivedUser(
                 ?.let { key -> before.candidateNumsByPublicKey[key].orEmpty().filter { it != fromNum } }
                 .orEmpty()
         val afterRemovals = otherSameKeyNums.fold(before) { idx, num -> idx.remove(num) }
-        val localNode = afterRemovals.byNum[fromNum] ?: createDefaultNode(fromNum, channel)
+        val localNode = afterRemovals.byNum[fromNum] ?: defaultNode()
         val transformed = transformUserNode(localNode, p, channel, manuallyVerified)
         return ReceivedUserTransition(
             after = afterRemovals.put(fromNum, transformed, preferredNum = fromNum),
@@ -205,7 +210,7 @@ internal fun reduceReceivedUser(
             // Canonical presentation may replace its own default placeholder while preserving all non-user fields.
             // Same-key noncanonical representatives are removed from memory only.
             val afterRemovals = otherSameKeyNums.fold(before) { index, num -> index.remove(num) }
-            val baseNode = afterRemovals.byNum[fromNum] ?: createDefaultNode(fromNum, channel)
+            val baseNode = afterRemovals.byNum[fromNum] ?: defaultNode()
             val transformed =
                 transformUserNode(baseNode, p, channel, manuallyVerified).let { updated ->
                     if (existing != null && NodeIndex.isDefaultIdentityPlaceholder(existing)) {
@@ -252,7 +257,7 @@ internal fun reduceReceivedUser(
             // Public keys are broadcast, unauthenticated correlation hints. Installing the presentation here is
             // deliberately in-memory-only: it must never authorize persistence, migration, or deletion. Trusted
             // config installation remains the sole authority for durable identity changes.
-            val baseNode = existing ?: createDefaultNode(fromNum, channel)
+            val baseNode = existing ?: defaultNode()
             val transformed = transformUserNode(baseNode, p, channel, manuallyVerified)
             return ReceivedUserTransition(
                 after = before.put(fromNum, transformed, preferredNum = fromNum),
@@ -266,7 +271,7 @@ internal fun reduceReceivedUser(
     return sameNumberUserTransition(
         before,
         fromNum,
-        existing ?: createDefaultNode(fromNum, channel),
+        existing ?: defaultNode(),
         p,
         channel,
         manuallyVerified,
@@ -305,7 +310,7 @@ internal fun sameNumberUserTransition(
 }
 
 /** Pure factory for a placeholder [Node] at [num]. Kept side-effect-free so the reducer can call it safely. */
-internal fun createDefaultNode(num: Int, channel: Int): Node {
+internal fun createDefaultNode(num: Int, channel: Int, isFavorite: Boolean = false): Node {
     val userId = NodeAddress.numToDefaultId(num)
     return Node(
         num = num,
@@ -319,6 +324,7 @@ internal fun createDefaultNode(num: Int, channel: Int): Node {
             }
             .build(),
         channel = channel,
+        isFavorite = isFavorite,
     )
 }
 

@@ -112,8 +112,8 @@ class NodeManagerImpl(
     internal fun resolveNodePublicKeyHint(node: Node): ByteString? = nodePublicKeyHint(node)
 
     /**
-     * A source favorite written to a node absent from the live index, kept for a cache load whose snapshot read began
-     * before the write: [revision] is the value the write assigned to [NodeState.revision].
+     * A source favorite written to a node absent from the live index, kept until a cache load, live packet, or radio
+     * NodeInfo install resolves it: [revision] is the value the write assigned to [NodeState.revision].
      */
     private data class MissedFavorite(val favorite: Boolean, val revision: Long)
 
@@ -135,8 +135,10 @@ class NodeManagerImpl(
         /** Numbers the user removed locally; the radio still holds them until the removeNode ack. */
         val pendingRemovals: PersistentSet<Int> = persistentSetOf(),
         /**
-         * Source favorites written while their node was absent from [index], keyed by node number. A cache load whose
-         * snapshot read began before such a write applies the entry to its stale row, then drops the map.
+         * Source favorites written while their node was absent from [index], keyed by node number. An entry patches a
+         * cache snapshot row read before the write, seeds the node when a live packet recreates it, and is consumed
+         * once the node enters the index or the connected radio's authoritative NodeInfo supersedes it. A cache load
+         * leaves an entry pending when it did not place that node in the index; local removal and retirement drop it.
          */
         val missedFavorites: PersistentMap<Int, MissedFavorite> = persistentMapOf(),
     ) {
@@ -343,18 +345,19 @@ class NodeManagerImpl(
                         snapshot
                             .filterKeys { it !in retiredNums }
                             .withMissedFavorites(state.missedFavorites, revisionAtStart)
-                    // Pending favorites only patch stale rows this read returned; the install consumes them.
-                    val installing = state.copy(missedFavorites = persistentMapOf())
+                    // The install settles a pending favorite once its node is in the installed index; entries whose
+                    // node the snapshot did not place in the index stay pending for a later recreation.
                     if (state.revision == revisionAtStart) {
                         // No live mutation since capture: install the filtered snapshot directly. Preserve any
                         // local-node number learned during the session; fall back to the persisted value only when
                         // we have none yet.
-                        installing
+                        state
                             .copy(
                                 index = NodeIndex.fromByNum(filteredSnapshot),
                                 localNodeNum = state.localNodeNum ?: persistedLocalNum,
                             )
                             .withBoundedIndex()
+                            .withSettledMissedFavorites()
                     } else {
                         // Live state changed during the load window. Merge: current nodes (with their fresher
                         // fields) win over snapshot rows at the same num; snapshot rows only fill slots that the
@@ -363,12 +366,13 @@ class NodeManagerImpl(
                         val liveByNum = state.index.byNum
                         val merged = filteredSnapshot.toMutableMap()
                         liveByNum.forEach { (num, node) -> merged[num] = node }
-                        installing
+                        state
                             .copy(
                                 index = NodeIndex.fromByNum(merged),
                                 localNodeNum = state.localNodeNum ?: persistedLocalNum,
                             )
                             .withBoundedIndex()
+                            .withSettledMissedFavorites()
                     }
                 }
             }
@@ -389,6 +393,20 @@ class NodeManagerImpl(
         val newer = missedFavorites.filterValues { it.revision > revisionAtStart }
         if (newer.isEmpty()) return this
         return mapValues { (num, node) -> newer[num]?.let { node.copy(isFavorite = it.favorite) } ?: node }
+    }
+
+    /**
+     * Drops pending favorites that a snapshot install resolved: an entry whose node the installed [index] carries was
+     * applied to a stale snapshot row or superseded by the installed row. Entries for nodes the install left out of the
+     * index stay pending for a later recreation.
+     */
+    private fun NodeState.withSettledMissedFavorites(): NodeState {
+        if (missedFavorites.isEmpty()) return this
+        var settled = missedFavorites
+        for (num in missedFavorites.keys) {
+            if (num in index.byNum) settled = settled.removing(num)
+        }
+        return if (settled === missedFavorites) this else copy(missedFavorites = settled)
     }
 
     override fun clear() {
@@ -431,6 +449,7 @@ class NodeManagerImpl(
             state.copy(
                 index = state.index.remove(nodeNum),
                 pendingRemovals = state.pendingRemovals.adding(nodeNum),
+                missedFavorites = state.missedFavorites.removing(nodeNum),
                 revision = state.revision + 1,
             )
         }
@@ -460,6 +479,8 @@ class NodeManagerImpl(
                 state.retiredKeyHints.puttingAll(
                     committedHints.mapNotNull { (num, key) -> key?.let { num to it } }.toMap(),
                 ),
+                missedFavorites =
+                removedNums.fold(state.missedFavorites) { pending, nodeNum -> pending.removing(nodeNum) },
                 revision = state.revision + 1,
             )
         }
@@ -506,11 +527,23 @@ class NodeManagerImpl(
         nodeState.update { state ->
             change = null
             if (state.isSuppressed(nodeNum)) return@update state
-            val current = state.index.byNum[nodeNum] ?: createDefaultNode(nodeNum, channel)
+            val existing = state.index.byNum[nodeNum]
+            val pendingFavorite = if (existing == null) state.missedFavorites[nodeNum] else null
+            val current =
+                existing ?: createDefaultNode(nodeNum, channel, isFavorite = pendingFavorite?.favorite == true)
             val next = transform(current)
             change = NodeStateChange(previous = current, next = next)
             state
-                .copy(index = state.index.put(nodeNum, next), revision = state.revision + 1)
+                .copy(
+                    index = state.index.put(nodeNum, next),
+                    missedFavorites =
+                    if (pendingFavorite != null) {
+                        state.missedFavorites.removing(nodeNum)
+                    } else {
+                        state.missedFavorites
+                    },
+                    revision = state.revision + 1,
+                )
                 .withBoundedIndex(alsoKeep = nodeNum)
         }
         return change
@@ -607,6 +640,7 @@ class NodeManagerImpl(
                 Logger.d { "[NodeIdentity] user from=$fromNum discarded while its removal awaits the radio" }
                 return
             }
+            val pendingFavorite = before.missedFavorites[fromNum]?.takeIf { fromNum !in before.index.byNum }
             val transition =
                 reduceReceivedUser(
                     before.index,
@@ -618,9 +652,11 @@ class NodeManagerImpl(
                     before.isRetiredAbsent(fromNum),
                     allowNotificationAtArrival = allowNotificationAtArrival,
                     retiredKeyHint = before.retiredKeyHints[fromNum],
+                    pendingFavorite = pendingFavorite?.favorite,
                 )
             receivedUserReductionHook?.invoke()
             if (sessionGeneration.value != arrivalSessionGeneration) break
+            val consumedPendingFavorite = pendingFavorite != null && fromNum in transition.after.byNum
             val after =
                 before
                     .copy(
@@ -631,6 +667,12 @@ class NodeManagerImpl(
                         retiredKeyHints =
                         transition.unretireNodeNum?.let { before.retiredKeyHints.removing(it) }
                             ?: before.retiredKeyHints,
+                        missedFavorites =
+                        if (consumedPendingFavorite) {
+                            before.missedFavorites.removing(fromNum)
+                        } else {
+                            before.missedFavorites
+                        },
                         revision = before.revision + 1,
                     )
                     .withBoundedIndex(alsoKeep = fromNum)
