@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.messaging
 
+import androidx.compose.runtime.derivedStateOf
 import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.MessageStatus
@@ -38,14 +39,19 @@ class MessageReplyTargetTest {
     private val sourceB = DatabaseSource()
 
     @Test
-    fun `a current row sets the target and reads back its packet id and token`() {
+    fun `a current row publishes its target through the snapshot state the UI reads`() {
         val target = MessageReplyTarget()
         target.onSourcePublished(sourceA)
+        val observed = derivedStateOf { target.packetId to target.source }
+        assertNull(observed.value.first, "no target is published before a row is selected")
 
         target.set(row(1, sourceA, packetId = 500))
 
-        assertEquals(500, target.packetId)
-        assertEquals(sourceA, target.source)
+        assertEquals(
+            500 to sourceA,
+            observed.value,
+            "the snapshot state the UI reads publishes the selected row's packet id and token",
+        )
     }
 
     @Test
