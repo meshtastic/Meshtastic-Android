@@ -37,6 +37,7 @@ import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.LocalSendError
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.NodeAddress
+import org.meshtastic.core.model.isLicensedLocal
 import org.meshtastic.core.model.util.isWithinSizeLimit
 import org.meshtastic.core.repository.ConnectionStateProvider
 import org.meshtastic.core.repository.NodeManager
@@ -153,7 +154,9 @@ class PacketHandlerImpl(
     private fun meshPacketFor(p: DataPacket, data: Data): MeshPacket? {
         val client = activeClient() ?: return null
         val to = resolveNodeNum(NodeAddress.fromString(p.to))
-        val pki = p.channel == NodeAddress.PKC_CHANNEL_INDEX
+        val pkiConversation = p.channel == NodeAddress.PKC_CHANNEL_INDEX
+        // A licensed radio refuses a packet that asks for PKI, so its direct messages go out on the node's channel.
+        val pki = pkiConversation && !nodeManager.nodeDBbyNodeNum[nodeManager.myNodeNum.value].isLicensedLocal
         // Firmware raises a zero hop limit only on a want_ack packet, so a zero would go out unrelayed.
         val hopLimit =
             p.hopLimit.takeIf { it > 0 }
@@ -167,7 +170,12 @@ class PacketHandlerImpl(
                 wb.id = p.id
                 wb.want_ack = p.wantAck
                 wb.hop_limit = hopLimit
-                wb.channel = if (pki) 0 else p.channel
+                wb.channel =
+                    when {
+                        pki -> 0
+                        pkiConversation -> nodeManager.nodeDBbyNodeNum[to]?.channel ?: 0
+                        else -> p.channel
+                    }
                 if (pki) {
                     wb.pki_encrypted = true
                     wb.public_key = publicKeyOf(to)
