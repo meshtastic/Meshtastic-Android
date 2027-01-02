@@ -24,6 +24,7 @@ import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -86,6 +87,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -1241,16 +1244,18 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
         val dir = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "packetQueueStaleRegisteredClaim-${Uuid.random()}"
         FileSystem.SYSTEM.createDirectories(dir)
         val file = dir / "a.db"
+        val claimDispatcher = MarkedDispatcher(Dispatchers.IO, OldClaimMarker.Key)
         val driver =
             GatedSqliteDriver(
                 BusyTimeoutSQLiteDriver(BundledSQLiteDriver()),
                 pauseOnSql = { sql -> "BEGIN IMMEDIATE" in sql },
+                shouldPause = { claimDispatcher.isMarked },
             )
         var oldHandle: MeshtasticDatabase? = null
         var replacementHandle: MeshtasticDatabase? = null
         var oldClaim: Deferred<QueuedClaim>? = null
         try {
-            val oldDb = openFileBackedDatabase(file, driver).also { oldHandle = it }
+            val oldDb = openFileBackedDatabase(file, driver, claimDispatcher).also { oldHandle = it }
             dbProvider.switchTo(oldDb)
             val queuedRepository =
                 PacketRepositoryImpl(
@@ -1265,7 +1270,10 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
                 queuedRepository.rollbackEnroutePacket(initialClaim, refusedBeforeSend = true),
             )
             driver.arm()
-            oldClaim = async(Dispatchers.IO) { queuedRepository.claimQueuedPacket(saved.id, saved.ownerToken) }
+            oldClaim =
+                async(Dispatchers.IO + OldClaimMarker()) {
+                    queuedRepository.claimQueuedPacket(saved.id, saved.ownerToken)
+                }
             assertTrue(
                 driver.reached.await(5, TimeUnit.SECONDS),
                 "the old claim captures its registration before its DAO transaction starts",
@@ -4542,19 +4550,57 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
     }
 
     /** Opens a real file-backed Room pool, stamped like production [DatabaseManager] does for its backing file. */
-    private fun openFileBackedDatabase(file: Path): MeshtasticDatabase =
-        openFileBackedDatabase(file, BusyTimeoutSQLiteDriver(BundledSQLiteDriver()))
-
-    private fun openFileBackedDatabase(file: Path, driver: SQLiteDriver): MeshtasticDatabase {
+    private fun openFileBackedDatabase(
+        file: Path,
+        driver: SQLiteDriver = BusyTimeoutSQLiteDriver(BundledSQLiteDriver()),
+        queryCoroutineContext: CoroutineContext? = null,
+    ): MeshtasticDatabase {
         FileSystem.SYSTEM.createDirectories(file.parent!!)
-        return Room.databaseBuilder<MeshtasticDatabase>(
-            name = file.toString(),
-            factory = { MeshtasticDatabaseConstructor.initialize() },
-        )
-            .configureCommon()
-            .setDriver(driver)
-            .build()
-            .also { it.storageIdentity = file.toString() }
+        val builder =
+            Room.databaseBuilder<MeshtasticDatabase>(
+                name = file.toString(),
+                factory = { MeshtasticDatabaseConstructor.initialize() },
+            )
+                .configureCommon()
+                .setDriver(driver)
+        val configured =
+            if (queryCoroutineContext != null) {
+                builder.setQueryCoroutineContext(queryCoroutineContext)
+            } else {
+                builder
+            }
+        return configured.build().also { it.storageIdentity = file.toString() }
+    }
+
+    /** Marks the old-pool claim so the gate pauses only its transaction, not Room's invalidation-tracker refreshes. */
+    private class OldClaimMarker : AbstractCoroutineContextElement(Key) {
+        companion object Key : CoroutineContext.Key<OldClaimMarker>
+    }
+
+    /** Exposes whether the running task carries [markerKey], so a SQLite gate can target one coroutine's statements. */
+    private class MarkedDispatcher(
+        private val delegate: CoroutineDispatcher,
+        private val markerKey: CoroutineContext.Key<OldClaimMarker>,
+    ) : CoroutineDispatcher() {
+        private val markedThread = ThreadLocal<Boolean>()
+
+        val isMarked: Boolean
+            get() = markedThread.get() == true
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            val markedTask = context[markerKey] != null
+            delegate.dispatch(context) {
+                val previous = markedThread.get()
+                if (markedTask) markedThread.set(true)
+                try {
+                    block.run()
+                } finally {
+                    markedThread.set(previous)
+                }
+            }
+        }
+
+        override fun isDispatchNeeded(context: CoroutineContext): Boolean = delegate.isDispatchNeeded(context)
     }
 
     private interface StatusBarrierGate : SQLiteDriver {
@@ -4566,8 +4612,11 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
     }
 
     /** Pauses the first matching statement on a prepared connection before it runs. */
-    private class GatedSqliteDriver(private val delegate: SQLiteDriver, private val pauseOnSql: (String) -> Boolean) :
-        StatusBarrierGate {
+    private class GatedSqliteDriver(
+        private val delegate: SQLiteDriver,
+        private val pauseOnSql: (String) -> Boolean,
+        private val shouldPause: () -> Boolean = { true },
+    ) : StatusBarrierGate {
         private val armed = AtomicBoolean(false)
         override val reached = CountDownLatch(1)
         private val release = CountDownLatch(1)
@@ -4589,7 +4638,7 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
                         // Room caches prepared statements per connection, so a repeat of a cached statement never
                         // reaches prepare again; pausing at execution keeps the gate honest across cache hits.
                         override fun step(): Boolean {
-                            if (pauseOnSql(sql) && armed.compareAndSet(true, false)) {
+                            if (shouldPause() && pauseOnSql(sql) && armed.compareAndSet(true, false)) {
                                 reached.countDown()
                                 release.await()
                             }
