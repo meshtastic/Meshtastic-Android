@@ -116,6 +116,7 @@ class SendMessageWorkerTest {
 
         assertEquals(ListenableWorker.Result.success(), result)
         assertEquals(listOf(queued), radioController.sentPackets)
+        assertEquals(listOf(queued.id), repository.claimQueuedPacketByPacketIdCalls)
         assertTrue(repository.claimQueuedPacketCalls.isEmpty())
         assertEquals(MessageStatus.ENROUTE, repository.getPacketByPersistedId(saved.id)?.status)
     }

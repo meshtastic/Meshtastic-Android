@@ -113,6 +113,9 @@ class FakePacketRepository :
     /** Every [claimQueuedPacket] id, in call order. */
     val claimQueuedPacketCalls = mutableListOf<PersistedPacketId>()
 
+    /** Every [claimQueuedPacketByPacketIdIfUnique] packet id, in call order. */
+    val claimQueuedPacketByPacketIdCalls = mutableListOf<Int>()
+
     /** Every [rollbackEnroutePacket] id, in call order. */
     val rollbackEnroutePacketCalls = mutableListOf<PersistedPacketId>()
 
@@ -293,6 +296,7 @@ class FakePacketRepository :
             onDraftWriteAdmitted = null
             onReadAcknowledgmentAdmitted = null
             claimQueuedPacketCalls.clear()
+            claimQueuedPacketByPacketIdCalls.clear()
             rollbackEnroutePacketCalls.clear()
             rollbackEnroutePacketSources.clear()
             applyOutgoingQueueStatusCalls.clear()
@@ -1176,6 +1180,7 @@ class FakePacketRepository :
 
     @Suppress("ReturnCount") // Each guard maps to one distinct claim outcome.
     override suspend fun claimQueuedPacketByPacketIdIfUnique(packetId: Int, expectedOwner: String?): QueuedClaim {
+        claimQueuedPacketByPacketIdCalls += packetId
         val owner = currentQueuedOwner()
         if (expectedOwner != null && owner.opaqueToken() != expectedOwner) {
             return if (hasPendingForOwnerToken(null, packetId, expectedOwner)) {
