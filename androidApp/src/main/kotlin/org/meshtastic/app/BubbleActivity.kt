@@ -36,6 +36,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.meshtastic.app.di.AndroidAppGraph
 import org.meshtastic.core.navigation.DEEP_LINK_BASE_URI
+import org.meshtastic.core.navigation.NotificationDeepLinks
 import org.meshtastic.core.ui.di.MeshtasticDiRoot
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.core.ui.theme.MODE_DYNAMIC
@@ -102,8 +103,8 @@ class BubbleActivity : AppCompatActivity() {
                             navigateToNodeDetails = { nodeNum -> openInApp("nodes/$nodeNum") },
                             // Quick chat and message filters have no deep link of their own, so the full app opens on
                             // this conversation, the screen those menu items live on.
-                            navigateToQuickChatOptions = { openInApp("messages/$contactKey") },
-                            navigateToFilterSettings = { openInApp("messages/$contactKey") },
+                            navigateToQuickChatOptions = { openInApp(NotificationDeepLinks.conversation(contactKey)) },
+                            navigateToFilterSettings = { openInApp(NotificationDeepLinks.conversation(contactKey)) },
                             onNavigateBack = { finish() },
                         )
                     }

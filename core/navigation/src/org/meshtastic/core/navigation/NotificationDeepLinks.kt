@@ -21,8 +21,49 @@ package org.meshtastic.core.navigation
  * platform's notifications take their click target from here, so a notification opens the same screen everywhere.
  */
 object NotificationDeepLinks {
-    /** Messages, reactions and alerts open their conversation. */
-    fun conversation(contactKey: String): String = "messages/$contactKey"
+    /**
+     * Messages, reactions and alerts open their conversation. A direct message's [contactKey] ends in the other node's
+     * ID, which that node chooses, so every byte outside [KEY_SAFE] is percent-encoded to stay one path segment.
+     */
+    fun conversation(contactKey: String): String = CONVERSATION_PREFIX +
+        contactKey.encodeToByteArray().joinToString("") { byte ->
+            val char = byte.toInt().toChar()
+            if (char in KEY_SAFE) {
+                char.toString()
+            } else {
+                "%" + byte.toUByte().toString(HEX).uppercase().padStart(2, '0')
+            }
+        }
+
+    /** The contact key of a [conversation] path, or null for any other path. */
+    fun contactKeyOf(path: String): String? = path
+        .takeIf { it.startsWith(CONVERSATION_PREFIX) }
+        ?.removePrefix(CONVERSATION_PREFIX)
+        ?.ifEmpty { null }
+        ?.let { encoded ->
+            val key = StringBuilder()
+            val escapedBytes = ArrayList<Byte>()
+            var index = 0
+            while (index <= encoded.length) {
+                val byte =
+                    encoded
+                        .takeIf { index < it.length && it[index] == '%' }
+                        ?.substring(index + 1)
+                        ?.take(2)
+                        ?.takeIf { it.length == 2 && it.all { digit -> digit.digitToIntOrNull(HEX) != null } }
+                        ?.toIntOrNull(HEX)
+                if (byte != null) {
+                    escapedBytes += byte.toByte()
+                    index += ESCAPE_LENGTH
+                } else {
+                    key.append(escapedBytes.toByteArray().decodeToString())
+                    escapedBytes.clear()
+                    if (index < encoded.length) key.append(encoded[index])
+                    index++
+                }
+            }
+            key.toString()
+        }
 
     /** New-node and low-battery notifications open the node. */
     fun nodeDetail(nodeNum: Int): String = "nodes/$nodeNum"
@@ -38,6 +79,13 @@ object NotificationDeepLinks {
 
     /** The connection-state and reconnect notices open the connections screen. */
     const val CONNECTIONS: String = "connections"
+
+    private const val CONVERSATION_PREFIX = "messages/"
+    private const val HEX = 16
+    private const val ESCAPE_LENGTH = 3
+
+    // `!` and `^` stay as written, so the usual keys, `0^all` and `0!a1b2c3d4`, keep the paths already saved.
+    private val KEY_SAFE = (('a'..'z') + ('A'..'Z') + ('0'..'9') + "-._~!^".toList()).toSet()
 
     /** The full URI for [path]. */
     fun uri(path: String): String = "$DEEP_LINK_BASE_URI/$path"

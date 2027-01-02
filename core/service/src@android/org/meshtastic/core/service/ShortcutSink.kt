@@ -24,7 +24,7 @@ import androidx.core.content.LocusIdCompat
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.net.toUri
-import org.meshtastic.core.navigation.DEEP_LINK_BASE_URI
+import org.meshtastic.core.navigation.NotificationDeepLinks
 
 /** A long-lived conversation shortcut; a null [rank] leaves ranking to the platform. */
 internal data class ShortcutSpec(val id: String, val label: String, val rank: Int?, val person: PersonSpec)
@@ -58,9 +58,10 @@ internal class AndroidShortcutSink(private val context: Context) : ShortcutSink 
                 .apply { icon?.let { setIcon(it) } }
                 .build()
         val intent =
-            Intent(Intent.ACTION_VIEW, "$DEEP_LINK_BASE_URI/messages/${spec.id}".toUri()).apply {
-                setPackage(context.packageName)
-            }
+            Intent(Intent.ACTION_VIEW, NotificationDeepLinks.uri(NotificationDeepLinks.conversation(spec.id)).toUri())
+                .apply {
+                    setPackage(context.packageName)
+                }
         val shortcut =
             ShortcutInfoCompat.Builder(context, spec.id)
                 .setShortLabel(spec.label)
