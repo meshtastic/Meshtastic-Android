@@ -871,11 +871,21 @@ interface PacketDao {
         upsertContactSettings(listOf(settings))
     }
 
+    @Query("SELECT myNodeNum, uuid FROM packet")
+    suspend fun getAllPacketRowIds(): List<PacketRowId>
+
+    /**
+     * Atomically clears all packets, reactions and contact settings, returning the packet row identities removed. The
+     * ID lookup and packet deletion run in one transaction, so ownership cleanup can target only the rows this clear
+     * actually deleted.
+     */
     @Transaction
-    suspend fun deleteAll() {
+    suspend fun deleteAll(): List<PacketRowId> {
+        val deleted = getAllPacketRowIds()
         deleteAllPackets()
         deleteAllReactions()
         deleteAllContactSettings()
+        return deleted
     }
 
     @Query("DELETE FROM packet")

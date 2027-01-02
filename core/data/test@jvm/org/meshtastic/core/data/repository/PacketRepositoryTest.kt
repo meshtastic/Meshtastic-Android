@@ -5087,6 +5087,117 @@ class PacketRepositoryTest : CommonPacketRepositoryTest() {
     }
 
     @Test
+    fun `a replacement pool claim survives a clearPacketDB paused before its ownership cleanup`() =
+        runTest(testDispatcher) {
+            val contact = "0^all"
+            val initial = dbProvider.currentDb.value
+            val dir = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "packetQueueClearPacketDBReplacement-${Uuid.random()}"
+            FileSystem.SYSTEM.createDirectories(dir)
+            val file = dir / "a.db"
+            val driver = TransactionCommitGateDriver(BusyTimeoutSQLiteDriver(BundledSQLiteDriver()))
+            var oldHandle: MeshtasticDatabase? = null
+            var replacementHandle: MeshtasticDatabase? = null
+            var clear: Deferred<Unit>? = null
+            try {
+                val oldDb = openFileBackedDatabase(file, driver).also { oldHandle = it }
+                dbProvider.switchTo(oldDb)
+                val queuedRepository =
+                    PacketRepositoryImpl(
+                        dbProvider,
+                        CoroutineDispatchers(io = Dispatchers.IO, main = testDispatcher, default = testDispatcher),
+                    )
+                val oldSaved = queuedRepository.saveQueuedPacket(0, contact, queuedPacket(1, "cleared in old pool"), 1L)
+                val oldClaim =
+                    assertIs<QueuedClaim.Claimed>(
+                        queuedRepository.claimQueuedPacket(oldSaved.id, oldSaved.ownerToken),
+                    )
+                driver.arm()
+                clear = async(Dispatchers.IO) { queuedRepository.clearPacketDB() }
+                assertTrue(
+                    driver.commitReached.await(5, TimeUnit.SECONDS),
+                    "the clear must commit its packet delete before pausing ahead of ownership cleanup",
+                )
+                assertFalse(clear.isCompleted, "the clear is paused after its delete commit before cleanup")
+
+                val replacementDb = openFileBackedDatabase(file).also { replacementHandle = it }
+                assertEquals(oldDb.storageIdentity, replacementDb.storageIdentity)
+                dbProvider.switchTo(replacementDb)
+                val saved =
+                    withContext(Dispatchers.Default) {
+                        withTimeout(5_000L) {
+                            queuedRepository.saveQueuedPacket(
+                                0,
+                                contact,
+                                queuedPacket(2, "saved in replacement"),
+                                2L,
+                            )
+                        }
+                    }
+                val claim =
+                    assertIs<QueuedClaim.Claimed>(
+                        withContext(Dispatchers.Default) {
+                            withTimeout(5_000L) { queuedRepository.claimQueuedPacket(saved.id, saved.ownerToken) }
+                        },
+                    )
+                assertEquals(replacementDb.source, claim.source)
+                assertNotEquals(
+                    oldClaim.id,
+                    claim.id,
+                    "the replacement's row is distinct from the row the older clear deleted",
+                )
+                assertEquals(
+                    MessageStatus.ENROUTE,
+                    replacementDb.packetDao().getPacketByPersistedId(0, claim.id.uuid)?.data?.status,
+                )
+
+                dbProvider.switchTo(oldDb)
+                driver.releaseGate()
+                withContext(Dispatchers.Default) { withTimeout(5_000L) { clear.await() } }
+                assertNull(driver.failure.get(), "the commit gate must be released without timing out")
+
+                dbProvider.switchTo(replacementDb)
+                assertNull(
+                    queuedRepository.getActiveAttemptToken(oldSaved.id),
+                    "the claim on the row the clear deleted is forgotten",
+                )
+                assertEquals(
+                    claim.attemptToken,
+                    queuedRepository.getActiveAttemptToken(claim.id),
+                    "the replacement pool's later claim on the same storage survives the older clear",
+                )
+                assertTrue(queuedRepository.isCurrentQueuedClaim(claim))
+                assertEquals(1, queuedRepository.withCurrentQueuedClaim(claim) { 1 })
+                assertEquals(
+                    MessageStatus.ENROUTE,
+                    replacementDb.packetDao().getPacketByPersistedId(0, claim.id.uuid)?.data?.status,
+                    "the live claim's row stays ENROUTE",
+                )
+                assertEquals(
+                    QueuedSettlementOutcome.Applied,
+                    queuedRepository.rollbackEnroutePacket(claim, refusedBeforeSend = true),
+                    "the surviving claim can still roll its row back",
+                )
+                assertEquals(
+                    MessageStatus.QUEUED,
+                    replacementDb.packetDao().getPacketByPersistedId(0, claim.id.uuid)?.data?.status,
+                )
+                assertIs<QueuedClaim.Claimed>(
+                    withContext(Dispatchers.Default) {
+                        withTimeout(5_000L) { queuedRepository.claimQueuedPacket(claim.id, saved.ownerToken) }
+                    },
+                )
+            } finally {
+                driver.releaseGate()
+                withContext(Dispatchers.Default) { withTimeoutOrNull(5_000L) { clear?.join() } }
+                if (dbProvider.currentDb.value !== initial) dbProvider.switchTo(initial)
+                oldHandle?.close()
+                replacementHandle?.close()
+                dbProvider.close()
+                FileSystem.SYSTEM.deleteRecursively(dir)
+            }
+        }
+
+    @Test
     fun `deleteContacts with an empty contact list changes nothing`() = runTest(testDispatcher) {
         val contact = "0!kept"
         val db = dbProvider.currentDb.value

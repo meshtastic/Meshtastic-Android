@@ -1272,8 +1272,11 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
         withContext(dispatchers.io) {
             dbManager.withDb { database ->
                 queuedSettlement.withDatabaseLock(database) {
-                    database.packetDao().deleteAll()
-                    queuedOwnership.forgetOwnedRows(database.queuedOwner) { true }
+                    val deletedRows = database.packetDao().deleteAll()
+                    if (deletedRows.isNotEmpty()) {
+                        val deletedIds = deletedRows.map { PersistedPacketId(it.myNodeNum, it.uuid) }.toSet()
+                        queuedOwnership.forgetOwnedRows(database.queuedOwner) { it in deletedIds }
+                    }
                 }
             }
         }
