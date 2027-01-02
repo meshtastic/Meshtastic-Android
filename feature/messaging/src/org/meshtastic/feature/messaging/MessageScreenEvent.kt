@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.messaging
 
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.Node
 
@@ -27,17 +28,32 @@ internal sealed interface MessageScreenEvent {
     /** Toggle a translated message between showing the original and the translated text. */
     data class ToggleShowTranslated(val message: Message) : MessageScreenEvent
 
-    /** Send a new text message. */
-    data class SendMessage(val text: String, val replyingToPacketId: Int? = null) : MessageScreenEvent
+    /**
+     * Send a new text message. The reply, if any, is resolved from the screen's reply target at action time — the event
+     * never carries a bare packet id that a database switch could re-resolve against a replacement row.
+     */
+    data class SendMessage(val text: String) : MessageScreenEvent
 
-    /** Send an emoji reaction to a specific message. */
-    data class SendReaction(val emoji: String, val messageId: Int) : MessageScreenEvent
+    /**
+     * Send a quick chat action immediately as a plain message with no reply parent. This path never resolves or clears
+     * the screen's reply target and never consumes or clears the composer draft.
+     */
+    data class SendQuickChat(val text: String) : MessageScreenEvent
 
-    /** Delete one or more selected messages. */
-    data class DeleteMessages(val ids: List<Long>) : MessageScreenEvent
+    /**
+     * Send an emoji reaction to a specific message. The event carries the row's own database token: the controller
+     * refuses a null or superseded token before any radio work, so a captured reaction can neither send against nor
+     * persist onto a replacement row that reused its packet id.
+     */
+    data class SendReaction(val emoji: String, val messageId: Int, val source: DatabaseSource?) : MessageScreenEvent
 
-    /** Mark messages up to a certain message as read. */
-    data class ClearUnreadCount(val messageUuid: Long, val lastReadTimestamp: Long) : MessageScreenEvent
+    /**
+     * Mark messages up to a certain message as read. The acknowledgment carries the resolved row's own database token:
+     * the repository admits both of its writes against it as one, so a switch mid-flight cannot mark unseen rows read
+     * or split the acknowledgment across two databases.
+     */
+    data class ClearUnreadCount(val messageUuid: Long, val lastReadTimestamp: Long, val source: DatabaseSource?) :
+        MessageScreenEvent
 
     /** Handle an action from a node's context menu. */
     data class NodeDetails(val node: Node) : MessageScreenEvent
@@ -50,7 +66,4 @@ internal sealed interface MessageScreenEvent {
 
     /** Navigate back to the previous screen. */
     data object NavigateBack : MessageScreenEvent
-
-    /** Copy the given text to the clipboard. */
-    data class CopyToClipboard(val text: String) : MessageScreenEvent
 }

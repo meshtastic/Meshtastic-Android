@@ -19,6 +19,7 @@ package org.meshtastic.core.data.datasource
 import org.meshtastic.core.database.entity.MetadataEntity
 import org.meshtastic.core.database.entity.MyNodeEntity
 import org.meshtastic.core.database.entity.NodeEntity
+import org.meshtastic.core.model.DatabaseSource
 
 /** Records every write; [backfillFailure] makes the startup name backfill throw. */
 @Suppress("TooManyFunctions") // One method per persisted node field, mirroring the interface.
@@ -35,6 +36,18 @@ class FakeNodeInfoWriteDataSource : NodeInfoWriteDataSource {
 
     override suspend fun upsert(node: NodeEntity) {
         upsertedNodes += node
+    }
+
+    /** The source the fake counts as active; tests publish a replacement to model a database switch. */
+    var activeSource: DatabaseSource = DatabaseSource()
+
+    /** Every [setFavoriteForSource] call as the node number, flag and captured source. */
+    val favoriteWrites = mutableListOf<Triple<Int, Boolean, DatabaseSource>>()
+
+    override suspend fun setFavoriteForSource(num: Int, favorite: Boolean, source: DatabaseSource): Boolean {
+        if (source != activeSource) return false
+        favoriteWrites += Triple(num, favorite, source)
+        return true
     }
 
     override suspend fun installConfig(mi: MyNodeEntity, nodes: List<NodeEntity>): List<Int> = emptyList()

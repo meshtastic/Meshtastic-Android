@@ -212,7 +212,12 @@ class MeshConnectionManagerImplTest {
         manager.onRadioConfigLoaded()
         advanceUntilIdle()
 
-        assertEquals(listOf(packetId), workerManager.enqueuedSendMessages)
+        // The reconnect handoff must carry exactly the row the repository enumerated: its identity and its
+        // persisted
+        // owner token, not merely some nonempty binding.
+        val expected = packetRepository.getQueuedPackets().single()
+        assertEquals(listOf(expected.id), workerManager.enqueuedSendMessages)
+        assertEquals(listOf<String?>(expected.ownerToken), workerManager.enqueuedSendOwners)
     }
 
     @Test

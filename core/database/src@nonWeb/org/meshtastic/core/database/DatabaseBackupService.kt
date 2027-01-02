@@ -136,21 +136,27 @@ private fun SQLiteConnection.firstColumn(sql: String): String? =
  * database is opened, so no connection holds the old file or its `-wal`/`-shm` companions. The old files move aside to
  * `.bak` and come back if the staged file cannot take their place.
  */
-internal fun applyStagedRestore(dbName: String, dbFile: Path, fileSystem: FileSystem) {
-    try {
-        recoverInterruptedRestore(dbFile, fileSystem)
-        val staged = DatabaseBackup.stagedPath(dbFile)
-        if (!fileSystem.exists(staged)) return
-        if (validateBackupFile(staged, fileSystem) == Validation.Valid) {
+internal fun applyStagedRestore(dbName: String, dbFile: Path, fileSystem: FileSystem): Boolean = try {
+    recoverInterruptedRestore(dbFile, fileSystem)
+    val staged = DatabaseBackup.stagedPath(dbFile)
+    when {
+        !fileSystem.exists(staged) -> false
+
+        validateBackupFile(staged, fileSystem) == Validation.Valid -> {
             swapInStagedRestore(staged, dbFile, fileSystem)
             Logger.i { "Applied staged restore to ${anonymizeDbName(dbName)}" }
-        } else {
+            true
+        }
+
+        else -> {
             fileSystem.delete(staged)
             Logger.w { "Discarded invalid staged restore for ${anonymizeDbName(dbName)}" }
+            false
         }
-    } catch (e: IOException) {
-        Logger.w(e) { "Applying staged restore failed for ${anonymizeDbName(dbName)}" }
     }
+} catch (e: IOException) {
+    Logger.w(e) { "Applying staged restore failed for ${anonymizeDbName(dbName)}" }
+    false
 }
 
 private fun swapInStagedRestore(staged: Path, dbFile: Path, fileSystem: FileSystem) {
@@ -167,7 +173,15 @@ private fun swapInStagedRestore(staged: Path, dbFile: Path, fileSystem: FileSyst
         for (file in movedAside.asReversed()) fileSystem.atomicMove(DatabaseBackup.backupPath(file), file)
         throw e
     }
-    for (file in movedAside) fileSystem.delete(DatabaseBackup.backupPath(file))
+    // The staged file is installed: cleanup failures must not report the committed swap as failed or retain the old
+    // storage identity behind a completed replacement.
+    for (file in movedAside) {
+        try {
+            fileSystem.delete(DatabaseBackup.backupPath(file))
+        } catch (e: IOException) {
+            Logger.w(e) { "Failed to remove the backup copy of a restored database file" }
+        }
+    }
 }
 
 /**

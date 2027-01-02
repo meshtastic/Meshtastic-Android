@@ -23,7 +23,9 @@ import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.model.ContactKey
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.MessageStatus
+import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.Reaction
 import org.meshtastic.core.repository.DataPair
@@ -34,7 +36,9 @@ import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.PacketHandler
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.PlatformAnalytics
+import org.meshtastic.core.repository.QueuedClaim
 import org.meshtastic.core.repository.RadioRequestRejectedException
+import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.proto.PortNum
 import org.meshtastic.proto.RemoteShell
 import org.meshtastic.proto.SharedContact
@@ -66,6 +70,18 @@ internal class MessagingControllerImpl(
     override suspend fun sendMessage(packet: DataPacket) {
         packetHandler.sendData(packet)
         dataHandler.value.rememberDataPacket(packet, myNodeNum, false)
+        trackSentData(packet)
+    }
+
+    override suspend fun sendQueuedMessage(claim: QueuedClaim.Claimed) {
+        packetHandler.sendQueuedData(claim)
+        // A claimed row is already persisted in its owning database; never insert unscoped history for it. The
+        // unbound rememberDataPacket launches work accepted by whichever database is current when it runs, which can
+        // insert into a replacement database after a switch.
+        trackSentData(claim.packet)
+    }
+
+    private fun trackSentData(packet: DataPacket) {
         val bytes = packet.bytes ?: ByteString.EMPTY
         analytics.track("data_send", DataPair("num_bytes", bytes.size), DataPair("type", packet.dataType))
         // Text messages report their own action from SendMessageUseCase, where the user acted; this path runs on
@@ -89,12 +105,25 @@ internal class MessagingControllerImpl(
         }
     }
 
-    override suspend fun sendReaction(emoji: String, replyId: Int, contactKey: String) {
+    override suspend fun sendReaction(emoji: String, replyId: Int, contactKey: String, source: DatabaseSource?) {
         val myNum = nodeManager.myNodeNum.value ?: return
         val parsedKey = ContactKey(contactKey)
         // A retired conversation has no live slot; its absent channel prefix would otherwise read as the primary.
-        if (parsedKey.isRetired) {
-            Logger.w { "Refusing to react in a retired conversation" }
+        // A null or superseded token at this check refuses before any radio work, so it neither transmits nor
+        // persists, even when the replacement reuses its packet id. The token also rides into the radio submit,
+        // which re-checks it against the database current at that instant: a switch before radio admission still
+        // refuses transmission, while a switch after admission cannot recall the reaction but the insert re-admits
+        // against the token so the reaction is never attached to the replacement database.
+        val refusal =
+            if (parsedKey.isRetired) {
+                "Refusing to react in a retired conversation"
+            } else if (source == null || packetRepository.value.activeSource() != source) {
+                "Refusing to react without the row's database token"
+            } else {
+                null
+            }
+        if (refusal != null) {
+            Logger.w { refusal }
             return
         }
         val channel = parsedKey.channel
@@ -110,12 +139,12 @@ internal class MessagingControllerImpl(
                 emoji = EMOJI_INDICATOR,
             )
                 .apply { from = nodeManager.getMyId().takeIf { it.isNotEmpty() } ?: NodeAddress.ID_LOCAL }
-        packetHandler.sendData(dataPacket)
+        packetHandler.sendData(dataPacket, source)
         analytics.trackAction("reaction_send")
         val user =
             nodeManager.nodeDBbyNodeNum[myNum]?.user
                 ?: User.Builder().also { wb -> wb.id = nodeManager.getMyId() }.build()
-        packetRepository.value.insertReaction(
+        packetRepository.value.insertLocalReaction(
             Reaction(
                 replyId = replyId,
                 user = user,
@@ -131,28 +160,50 @@ internal class MessagingControllerImpl(
                 channel = channel,
             ),
             myNum,
+            source,
         )
     }
 
     override suspend fun sendSharedContact(nodeNum: Int): Boolean {
-        nodeManager.myNodeNum.value ?: return false
-        val nodeDef = nodeRepository.getNode(NodeAddress.numToDefaultId(nodeNum))
-        // Firmware assigns public_key unconditionally, so a keyless contact clears the key the radio already holds.
-        return if (nodeDef.user.public_key.size == 0) {
-            Logger.w { "sendSharedContact rejected: no public key on file for node $nodeNum" }
-            false
-        } else {
-            val contact =
-                SharedContact.Builder()
-                    .also { wb ->
-                        wb.node_num = nodeDef.num
-                        wb.user = nodeDef.user
-                        wb.manually_verified = nodeDef.manuallyVerified
-                    }
-                    .build()
-            safeCatching { sessionAdmin.await("Share contact") { addContact(contact) } is AdminResult.Success }
-                .getOrDefault(false)
-        }
+        val contact =
+            nodeManager.myNodeNum.value?.let {
+                verifiedContact(nodeRepository.getNode(NodeAddress.numToDefaultId(nodeNum)))
+            } ?: return false
+        return safeCatching { sessionAdmin.await("Share contact") { addContact(contact) } is AdminResult.Success }
+            .getOrDefault(false)
+    }
+
+    override suspend fun sendSharedContactOn(
+        session: RadioSessionContext,
+        source: DatabaseSource,
+        node: Node,
+    ): Boolean {
+        val contact = nodeManager.myNodeNum.value?.let { verifiedContact(node) } ?: return false
+        return sessionAdmin.awaitOn("Share contact", session) {
+            // The admin API was resolved for the captured session at the handoff; these checks drop the
+            // best-effort share if the session or source moved while the lookup ran, never retargeting it.
+            if (!sessionAdmin.isSessionActive(session)) return@awaitOn AdminResult.NodeUnreachable
+            if (packetRepository.value.activeSource() != source) return@awaitOn AdminResult.NodeUnreachable
+            if (!sessionAdmin.isSessionActive(session)) return@awaitOn AdminResult.NodeUnreachable
+            addContact(contact)
+        } is AdminResult.Success
+    }
+
+    /**
+     * The verified contact [node] presents to firmware, or null when the node has no public key on file: firmware
+     * assigns public_key unconditionally, so a keyless contact would clear the key the radio already holds.
+     */
+    private fun verifiedContact(node: Node): SharedContact? = if (node.user.public_key.size == 0) {
+        Logger.w { "sendSharedContact rejected: no public key on file for node ${node.num}" }
+        null
+    } else {
+        SharedContact.Builder()
+            .also { wb ->
+                wb.node_num = node.num
+                wb.user = node.user
+                wb.manually_verified = node.manuallyVerified
+            }
+            .build()
     }
 
     override suspend fun importContact(contact: SharedContact) {

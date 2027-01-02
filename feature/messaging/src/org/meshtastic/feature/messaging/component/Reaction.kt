@@ -52,11 +52,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.Reaction
 import org.meshtastic.core.model.getMessageStatusDetailRes
 import org.meshtastic.core.model.getMessageStatusStringRes
+import org.meshtastic.core.model.hasDisplayName
 import org.meshtastic.core.model.isAckProofForged
 import org.meshtastic.core.model.isMessageStatusRetryable
 import org.meshtastic.core.model.util.getShortDateTime
@@ -78,7 +80,9 @@ import org.meshtastic.core.ui.icon.ShieldCheck
 import org.meshtastic.core.ui.theme.StatusColors.StatusGreen
 import org.meshtastic.core.ui.theme.StatusColors.StatusYellow
 import org.meshtastic.feature.messaging.DeliveryInfo
+import org.meshtastic.feature.messaging.MessageListPagedState
 import org.meshtastic.feature.messaging.receivedRelayNode
+import org.meshtastic.feature.messaging.relayNodeLabel
 
 @Composable
 internal fun ReactionItem(
@@ -144,6 +148,8 @@ internal fun ReactionRow(
     myId: String? = null,
     /** False for an archived conversation: existing reactions still show, but nothing new can be added. */
     canReact: Boolean = true,
+    /** The row's database token, keyed into the picker's state so a replacement row cannot inherit it. */
+    rowSource: DatabaseSource? = null,
     onSendReaction: (String) -> Unit = {},
     onShowReactions: () -> Unit = {},
     /** Offers emoji to pick from. A press on a badge must not send, because a reaction cannot be taken back. */
@@ -169,15 +175,20 @@ internal fun ReactionRow(
                 )
             }
             if (canReact) {
-                item { AddReactionButton(onSendReaction = onSendReaction) }
+                item { AddReactionButton(rowSource = rowSource, onSendReaction = onSendReaction) }
             }
         }
     }
 }
 
 @Composable
-internal fun AddReactionButton(modifier: Modifier = Modifier, onSendReaction: (String) -> Unit = {}) {
-    var showEmojiPickerDialog by remember { mutableStateOf(false) }
+internal fun AddReactionButton(
+    modifier: Modifier = Modifier,
+    /** The row's database token: a picker on a replaced row must not survive the swap (see [ReactionRow]). */
+    rowSource: DatabaseSource? = null,
+    onSendReaction: (String) -> Unit = {},
+) {
+    var showEmojiPickerDialog by remember(rowSource) { mutableStateOf(false) }
     if (showEmojiPickerDialog) {
         KeepRowInList()
         EmojiPickerDialog(
@@ -202,6 +213,30 @@ internal fun AddReactionButton(modifier: Modifier = Modifier, onSendReaction: (S
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+/**
+ * The aggregated reactions dialog for one captured reaction list, resolved under the row's own database token by the
+ * caller (see MessageListPaged.ReactionDialogTarget): a superseded dialog's resend would aim at a replacement row.
+ */
+@Composable
+internal fun ReactionsDialog(
+    state: MessageListPagedState,
+    reactions: List<Reaction>,
+    onSendReaction: (Reaction) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val reactorNames =
+        remember(state.nodes) { state.nodes.filter { it.hasDisplayName }.associate { it.user.id to it.displayName } }
+    ReactionDialog(
+        reactions = reactions,
+        myId = state.ourNode?.user?.id,
+        reactorNames = reactorNames,
+        resolveRelay = { relay -> relayNodeLabel(relay, state.nodes, state.ourNode?.num) },
+        canReact = state.canReact,
+        onDismiss = onDismiss,
+        onResend = onSendReaction,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

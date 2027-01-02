@@ -24,21 +24,44 @@ import kotlin.test.assertNotEquals
 
 class SendMessageWorkSpecTest {
     @Test
-    fun `scheduling a row is unique per node and row and keeps work already running`() {
-        val spec = sendMessageWorkSpec(PersistedPacketId(myNodeNum = 42, uuid = 99L))
+    fun `scheduling a row is unique per node row and owning storage and appends behind finishing work`() {
+        val spec = sendMessageWorkSpec(PersistedPacketId(myNodeNum = 42, uuid = 99L), ownerToken = "owner-a")
 
-        assertEquals("send_message_uuid_42_99", spec.uniqueName)
-        assertEquals(ExistingWorkPolicy.KEEP, spec.existingWorkPolicy)
+        assertEquals("send_message_uuid_42_99_owner-a", spec.uniqueName)
+        assertEquals(ExistingWorkPolicy.APPEND_OR_REPLACE, spec.existingWorkPolicy)
         assertEquals(99L, spec.packetUuid)
         assertEquals(42, spec.myNodeNum)
+        assertEquals("owner-a", spec.ownerToken)
     }
 
     @Test
-    fun `the same row always maps to the same unique name and different rows never share one`() {
+    fun `pre-existing work without an owner keeps its legacy unique name and scope`() {
+        val spec = sendMessageWorkSpec(PersistedPacketId(myNodeNum = 42, uuid = 99L))
+
+        assertEquals("send_message_uuid_42_99", spec.uniqueName)
+        assertEquals(ExistingWorkPolicy.APPEND_OR_REPLACE, spec.existingWorkPolicy)
+        assertEquals(null, spec.ownerToken)
+    }
+
+    @Test
+    fun `the same row and owner maps to the same unique name while colliding storages never share one`() {
         val row = PersistedPacketId(myNodeNum = 42, uuid = 99L)
 
-        assertEquals(sendMessageWorkSpec(row).uniqueName, sendMessageWorkSpec(row.copy()).uniqueName)
-        assertNotEquals(sendMessageWorkSpec(row).uniqueName, sendMessageWorkSpec(row.copy(uuid = 100L)).uniqueName)
-        assertNotEquals(sendMessageWorkSpec(row).uniqueName, sendMessageWorkSpec(row.copy(myNodeNum = 43)).uniqueName)
+        assertEquals(
+            sendMessageWorkSpec(row, "owner-a").uniqueName,
+            sendMessageWorkSpec(row.copy(), "owner-a").uniqueName,
+        )
+        assertNotEquals(
+            sendMessageWorkSpec(row, "owner-a").uniqueName,
+            sendMessageWorkSpec(row.copy(uuid = 100L), "owner-a").uniqueName,
+        )
+        assertNotEquals(
+            sendMessageWorkSpec(row, "owner-a").uniqueName,
+            sendMessageWorkSpec(row.copy(myNodeNum = 43), "owner-a").uniqueName,
+        )
+        assertNotEquals(
+            sendMessageWorkSpec(row, "owner-a").uniqueName,
+            sendMessageWorkSpec(row, "owner-b").uniqueName,
+        )
     }
 }

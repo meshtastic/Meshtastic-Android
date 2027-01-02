@@ -28,6 +28,7 @@ import okio.ByteString
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.common.util.crc32
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.MyNodeInfo
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
@@ -440,6 +441,539 @@ class NodeManagerImplTest {
 
         assertEquals(42, nodeManager.nodeDBbyNodeNum[nodeNum]?.lastHeard)
         assertTrue(nodeRepository.upserted.isEmpty())
+    }
+
+    private suspend fun applyFavorite(nodeNum: Int, favorite: Boolean, source: DatabaseSource): Boolean =
+        nodeManager.applySourceFavorite(nodeNum, favorite) {
+            nodeRepository.setFavoriteForSource(nodeNum, favorite, source)
+        }
+
+    @Test
+    fun `cache-only favorite on a cached contact preserves fields and schedules no persistence`() = testScope.runTest {
+        val nodeNum = 1234
+        val source = DatabaseSource()
+        val stored = cacheableContact(nodeNum)
+        nodeManager.updateNode(nodeNum) { stored }
+        nodeRepository.setNodes(listOf(stored))
+        nodeRepository.publishSource(source)
+        enableDbWrites()
+
+        assertTrue(applyFavorite(nodeNum, true, source))
+        advanceUntilIdle()
+
+        assertContactFields(nodeRepository.nodeDBbyNum.value.getValue(nodeNum), stored, favorite = true)
+        assertContactFields(nodeManager.nodeDBbyNodeNum.getValue(nodeNum), stored, favorite = true)
+        assertTrue(nodeRepository.upserted.isEmpty(), "cache-only favorite must not schedule a full-row upsert")
+    }
+
+    @Test
+    fun `cache-only favorite on an absent contact creates no default and preserves stored fields`() =
+        testScope.runTest {
+            val nodeNum = 1234
+            val source = DatabaseSource()
+            val stored = cacheableContact(nodeNum)
+            nodeRepository.setNodes(listOf(stored))
+            nodeRepository.publishSource(source)
+            enableDbWrites()
+
+            assertTrue(applyFavorite(nodeNum, true, source))
+            advanceUntilIdle()
+
+            assertNull(nodeManager.nodeDBbyNodeNum[nodeNum])
+            assertContactFields(nodeRepository.nodeDBbyNum.value.getValue(nodeNum), stored, favorite = true)
+            assertTrue(nodeRepository.upserted.isEmpty())
+        }
+
+    @Test
+    fun `a refused favorite write leaves the cached contact untouched`() = testScope.runTest {
+        val nodeNum = 1234
+        val stored = cacheableContact(nodeNum)
+        nodeManager.updateNode(nodeNum) { stored }
+        enableDbWrites()
+
+        assertFalse(nodeManager.applySourceFavorite(nodeNum, true) { false })
+        advanceUntilIdle()
+
+        assertContactFields(nodeManager.nodeDBbyNodeNum.getValue(nodeNum), stored, favorite = false)
+        assertTrue(nodeRepository.upserted.isEmpty())
+    }
+
+    @Test
+    fun `a delayed full-row persist cannot overwrite a source-bound favorite`() = testScope.runTest {
+        val nodeNum = 1234
+        val session = RadioSessionContext(generation = 7L, address = "ble:same")
+        val source = DatabaseSource()
+        val stored = cacheableContact(nodeNum)
+        nodeManager.updateNode(nodeNum) { stored }
+        nodeRepository.setNodes(listOf(stored))
+        nodeRepository.publishSource(source)
+        enableDbWrites()
+        admitSessionScope(session)
+        val writeStarted = CompletableDeferred<Unit>()
+        val releaseWrite = CompletableDeferred<Unit>()
+        var firstWrite = true
+        nodeRepository.onUpsert = {
+            if (firstWrite) {
+                firstWrite = false
+                writeStarted.complete(Unit)
+                releaseWrite.await()
+            }
+        }
+
+        nodeManager.updateNodeForSession(nodeNum, session) { it.copy(lastHeard = 2_000) }
+        writeStarted.await()
+        val favorite = async { applyFavorite(nodeNum, true, source) }
+        runCurrent()
+        assertFalse(favorite.isCompleted, "the favorite must wait for the in-flight full-row persist")
+        releaseWrite.complete(Unit)
+        runCurrent()
+        assertTrue(favorite.await())
+        advanceUntilIdle()
+
+        val persisted = nodeRepository.nodeDBbyNum.value.getValue(nodeNum)
+        val expected = stored.copy(lastHeard = 2_000)
+        assertContactFields(persisted, expected, favorite = true)
+        assertContactFields(nodeManager.nodeDBbyNodeNum.getValue(nodeNum), expected, favorite = true)
+    }
+
+    @Test
+    fun `a cache-miss favorite survives a cache load whose read began before it`() = testScope.runTest {
+        val nodeNum = 1234
+        val source = DatabaseSource()
+        val stored = cacheableContact(nodeNum)
+        nodeRepository.setNodes(listOf(stored))
+        nodeRepository.publishSource(source)
+        enableDbWrites()
+        val snapshotRead = CompletableDeferred<Unit>()
+        val snapshotRelease = CompletableDeferred<Unit>()
+        nodeRepository.nodeDbSnapshotProvider = {
+            snapshotRead.complete(Unit)
+            snapshotRelease.await()
+            // The row as it was read before the favorite's durable write landed.
+            mapOf(nodeNum to stored)
+        }
+        nodeRepository.setMyNodeInfo(null)
+
+        nodeManager.loadCachedNodeDB()
+        snapshotRead.await()
+        // The node is absent from memory, so the favorite is a cache miss that leaves no live trace.
+        assertTrue(applyFavorite(nodeNum, true, source))
+        snapshotRelease.complete(Unit)
+        advanceUntilIdle()
+
+        val loaded = assertNotNull(nodeManager.nodeDBbyNodeNum[nodeNum])
+        assertContactFields(loaded, stored, favorite = true, expectedHeard = true)
+        assertTrue(nodeRepository.upserted.isEmpty(), "a cache load must not schedule a full-row upsert")
+
+        // The override dies with the install: a later load installs whatever its fresh snapshot read returns.
+        nodeRepository.setNodes(listOf(stored))
+        nodeRepository.nodeDbSnapshotProvider = null
+        nodeManager.loadCachedNodeDB()
+        advanceUntilIdle()
+
+        val reloaded = assertNotNull(nodeManager.nodeDBbyNodeNum[nodeNum])
+        assertContactFields(reloaded, stored, favorite = false, expectedHeard = true)
+    }
+
+    @Test
+    fun `a received paxcounter recreating a cache-miss favorite keeps it in memory and persisted`() =
+        testScope.runTest {
+            val nodeNum = 1234
+            val source = DatabaseSource()
+            val stored = cacheableContact(nodeNum)
+            nodeRepository.setNodes(listOf(stored))
+            nodeRepository.publishSource(source)
+            enableDbWrites()
+
+            assertTrue(applyFavorite(nodeNum, true, source))
+            assertNull(nodeManager.nodeDBbyNodeNum[nodeNum], "a cache-miss favorite creates no node")
+
+            nodeManager.handleReceivedPaxcounter(
+                nodeNum,
+                Paxcount.Builder().also { wb -> wb.wifi = 10 }.build(),
+            )
+            advanceUntilIdle()
+
+            val recreated = assertNotNull(nodeManager.nodeDBbyNodeNum[nodeNum])
+            assertTrue(recreated.isFavorite, "the recreated node starts from the pending favorite")
+            assertEquals(1, nodeRepository.upserted.size)
+            assertTrue(nodeRepository.upserted.single().isFavorite, "the upsert writes the stored favorite")
+            assertTrue(nodeRepository.nodeDBbyNum.value.getValue(nodeNum).isFavorite)
+        }
+
+    @Test
+    fun `a received paxcounter recreating a cache-miss favorite during a cache load keeps it persisted`() =
+        testScope.runTest {
+            val nodeNum = 1234
+            val source = DatabaseSource()
+            val stored = cacheableContact(nodeNum)
+            nodeRepository.setNodes(listOf(stored))
+            nodeRepository.publishSource(source)
+            enableDbWrites()
+            val snapshotRead = CompletableDeferred<Unit>()
+            val snapshotRelease = CompletableDeferred<Unit>()
+            nodeRepository.nodeDbSnapshotProvider = {
+                snapshotRead.complete(Unit)
+                snapshotRelease.await()
+                // The row as it was read before the favorite's durable write landed.
+                mapOf(nodeNum to stored)
+            }
+            nodeRepository.setMyNodeInfo(null)
+
+            nodeManager.loadCachedNodeDB()
+            snapshotRead.await()
+            assertTrue(applyFavorite(nodeNum, true, source))
+            // The packet lands while the snapshot read is still in flight and before the install commits.
+            nodeManager.handleReceivedPaxcounter(
+                nodeNum,
+                Paxcount.Builder().also { wb -> wb.wifi = 10 }.build(),
+            )
+            runCurrent()
+            snapshotRelease.complete(Unit)
+            advanceUntilIdle()
+
+            val merged = assertNotNull(nodeManager.nodeDBbyNodeNum[nodeNum])
+            assertTrue(merged.isFavorite, "the live recreated node keeps the favorite through the load merge")
+            assertEquals(1, nodeRepository.upserted.size)
+            assertTrue(nodeRepository.upserted.single().isFavorite, "the upsert writes the stored favorite")
+        }
+
+    @Test
+    fun `an SDK node add without firmware flags keeps a pending favorite`() = testScope.runTest {
+        val nodeNum = 1234
+        val source = DatabaseSource()
+        nodeRepository.setNodes(listOf(cacheableContact(nodeNum)))
+        nodeRepository.publishSource(source)
+        enableDbWrites()
+        admitSessionScope(liveSession)
+
+        assertTrue(applyFavorite(nodeNum, true, source))
+        assertNull(nodeManager.nodeDBbyNodeNum[nodeNum], "a cache-miss favorite creates no node")
+
+        nodeManager.applySessionNode(
+            sdkNode(num = nodeNum, favorite = false, user = null),
+            changed = null,
+            liveSession,
+        )
+        advanceUntilIdle()
+
+        val node = assertNotNull(nodeManager.nodeDBbyNodeNum[nodeNum])
+        assertTrue(node.isFavorite, "the SDK add must not apply its default false over the pending favorite")
+        assertEquals(1, nodeRepository.upserted.size)
+        assertTrue(nodeRepository.upserted.single().isFavorite, "the upsert writes the stored favorite")
+        assertTrue(nodeRepository.nodeDBbyNum.value.getValue(nodeNum).isFavorite)
+    }
+
+    @Test
+    fun `an SDK node add with firmware flags overrides a pending favorite`() = testScope.runTest {
+        val nodeNum = 1234
+        val source = DatabaseSource()
+        nodeRepository.setNodes(listOf(cacheableContact(nodeNum)))
+        nodeRepository.publishSource(source)
+        enableDbWrites()
+        admitSessionScope(liveSession)
+
+        assertTrue(applyFavorite(nodeNum, true, source))
+        assertNull(nodeManager.nodeDBbyNodeNum[nodeNum], "a cache-miss favorite creates no node")
+
+        nodeManager.applySessionNode(
+            sdkNode(num = nodeNum, favorite = false, muted = true, user = null),
+            changed = null,
+            liveSession,
+        )
+        advanceUntilIdle()
+
+        val node = assertNotNull(nodeManager.nodeDBbyNodeNum[nodeNum])
+        assertFalse(node.isFavorite, "firmware's NodeInfo flags supersede the pending favorite")
+        assertTrue(node.isMuted, "the radio's mute flag applies")
+        assertEquals(1, nodeRepository.upserted.size)
+        assertFalse(nodeRepository.upserted.single().isFavorite)
+        assertTrue(nodeRepository.upserted.single().isMuted)
+    }
+
+    @Test
+    fun `radio NodeInfo false supersedes a pending favorite and stays false for later packets`() = testScope.runTest {
+        val nodeNum = 1234
+        val source = DatabaseSource()
+        val stored = cacheableContact(nodeNum)
+        nodeRepository.setNodes(listOf(stored))
+        nodeRepository.publishSource(source)
+        val snapshotRead = CompletableDeferred<Unit>()
+        val snapshotRelease = CompletableDeferred<Unit>()
+        nodeRepository.nodeDbSnapshotProvider = {
+            snapshotRead.complete(Unit)
+            snapshotRelease.await()
+            // The stale row read before the favorite's durable write landed.
+            mapOf(nodeNum to stored)
+        }
+        nodeRepository.setMyNodeInfo(null)
+
+        nodeManager.loadCachedNodeDB()
+        snapshotRead.await()
+        assertTrue(applyFavorite(nodeNum, true, source))
+        nodeManager.installNodeInfo(
+            ProtoNodeInfo.Builder()
+                .also { wb ->
+                    wb.num = nodeNum
+                    wb.is_favorite = false
+                }
+                .build(),
+        )
+        assertFalse(
+            nodeManager.nodeDBbyNodeNum.getValue(nodeNum).isFavorite,
+            "the connected radio's NodeInfo wins over the pending favorite",
+        )
+
+        // The bounded index drops the node before the stale snapshot installs. A pending entry that the install
+        // did not consume would still patch the stale row to favorite=true.
+        floodPastCapAndAssertEvicted()
+        assertNull(nodeManager.nodeDBbyNodeNum[nodeNum], "the radio node must be evicted from the bounded index")
+        snapshotRelease.complete(Unit)
+        advanceUntilIdle()
+
+        val installed = assertNotNull(nodeManager.nodeDBbyNodeNum[nodeNum])
+        assertFalse(installed.isFavorite, "the superseded pending favorite must not patch the stale snapshot row")
+
+        enableDbWrites()
+        nodeManager.handleReceivedPaxcounter(
+            nodeNum,
+            Paxcount.Builder().also { wb -> wb.wifi = 10 }.build(),
+        )
+        advanceUntilIdle()
+
+        assertFalse(
+            nodeManager.nodeDBbyNodeNum.getValue(nodeNum).isFavorite,
+            "a later packet must not re-seed the superseded favorite",
+        )
+        assertEquals(1, nodeRepository.upserted.size)
+        assertFalse(nodeRepository.upserted.single().isFavorite)
+    }
+
+    @Test
+    fun `a cache load settles a pending favorite whose node it placed in the index`() = testScope.runTest {
+        val nodeNum = 1234
+        val source = DatabaseSource()
+        nodeRepository.setNodes(listOf(nodeManager.getOrCreateNode(nodeNum)))
+        nodeRepository.publishSource(source)
+        nodeRepository.setMyNodeInfo(null)
+        assertTrue(applyFavorite(nodeNum, true, source))
+
+        nodeManager.loadCachedNodeDB()
+        advanceUntilIdle()
+
+        val installed = assertNotNull(nodeManager.nodeDBbyNodeNum[nodeNum])
+        assertTrue(installed.isFavorite, "the cache load places the pending favorite's node in the index")
+        nodeManager.updateNode(nodeNum) { it.copy(isFavorite = false) }
+
+        floodPastCapAndAssertEvicted()
+        assertNull(nodeManager.nodeDBbyNodeNum[nodeNum], "the evicted placeholder must leave the index")
+
+        enableDbWrites()
+        nodeManager.handleReceivedPaxcounter(
+            nodeNum,
+            Paxcount.Builder().also { wb -> wb.wifi = 10 }.build(),
+        )
+        advanceUntilIdle()
+
+        val recreated = assertNotNull(nodeManager.nodeDBbyNodeNum[nodeNum])
+        assertFalse(recreated.isFavorite, "a settled pending favorite must not seed a later recreation")
+        assertEquals(1, nodeRepository.upserted.size)
+        assertFalse(nodeRepository.upserted.single().isFavorite)
+    }
+
+    @Test
+    fun `a received user consumes a pending favorite so eviction cannot re-seed it`() = testScope.runTest {
+        val nodeNum = 1234
+        val source = DatabaseSource()
+        nodeRepository.setNodes(listOf(cacheableContact(nodeNum)))
+        nodeRepository.publishSource(source)
+        assertTrue(applyFavorite(nodeNum, true, source))
+
+        val defaultUser = nodeManager.getOrCreateNode(nodeNum).user
+        nodeManager.handleReceivedUser(nodeNum, defaultUser)
+        val created = assertNotNull(nodeManager.nodeDBbyNodeNum[nodeNum])
+        assertTrue(created.isFavorite, "the pending favorite seeds the recreated node")
+        nodeManager.updateNode(nodeNum) { it.copy(isFavorite = false) }
+
+        floodPastCapAndAssertEvicted()
+        assertNull(nodeManager.nodeDBbyNodeNum[nodeNum], "the evicted placeholder must leave the index")
+
+        enableDbWrites()
+        nodeManager.handleReceivedPaxcounter(
+            nodeNum,
+            Paxcount.Builder().also { wb -> wb.wifi = 10 }.build(),
+        )
+        advanceUntilIdle()
+
+        val recreated = assertNotNull(nodeManager.nodeDBbyNodeNum[nodeNum])
+        assertFalse(recreated.isFavorite, "a consumed pending favorite must not seed a later recreation")
+        assertEquals(1, nodeRepository.upserted.size)
+        assertFalse(nodeRepository.upserted.single().isFavorite)
+    }
+
+    @Test
+    fun `removeByNodenum drops a pending favorite so a later recreation is not seeded`() = testScope.runTest {
+        val nodeNum = 1234
+        val source = DatabaseSource()
+        nodeRepository.setNodes(listOf(cacheableContact(nodeNum)))
+        nodeRepository.publishSource(source)
+        assertTrue(applyFavorite(nodeNum, true, source))
+
+        nodeManager.removeByNodenum(nodeNum)
+        nodeManager.cancelPendingRemoval(nodeNum)
+        enableDbWrites()
+        nodeManager.handleReceivedPaxcounter(
+            nodeNum,
+            Paxcount.Builder().also { wb -> wb.wifi = 10 }.build(),
+        )
+        advanceUntilIdle()
+
+        val recreated = assertNotNull(nodeManager.nodeDBbyNodeNum[nodeNum])
+        assertFalse(recreated.isFavorite, "a removed pending favorite must not seed a later recreation")
+        assertEquals(1, nodeRepository.upserted.size)
+        assertFalse(nodeRepository.upserted.single().isFavorite)
+    }
+
+    @Test
+    fun `radio node removal drops a pending favorite so a later recreation is not seeded`() = testScope.runTest {
+        val nodeNum = 1234
+        val source = DatabaseSource()
+        nodeRepository.setNodes(listOf(cacheableContact(nodeNum)))
+        nodeRepository.publishSource(source)
+        assertTrue(applyFavorite(nodeNum, true, source))
+
+        nodeManager.applySessionNodeRemoved(nodeNum)
+        enableDbWrites()
+        nodeManager.handleReceivedPaxcounter(
+            nodeNum,
+            Paxcount.Builder().also { wb -> wb.wifi = 10 }.build(),
+        )
+        advanceUntilIdle()
+
+        val recreated = assertNotNull(nodeManager.nodeDBbyNodeNum[nodeNum])
+        assertFalse(recreated.isFavorite, "a radio-removed pending favorite must not seed a later recreation")
+        assertEquals(1, nodeRepository.upserted.size)
+        assertFalse(nodeRepository.upserted.single().isFavorite)
+    }
+
+    @Test
+    fun `trusted retirement drops a pending favorite`() = testScope.runTest {
+        val nodeNum = 1234
+        val source = DatabaseSource()
+        nodeRepository.setNodes(listOf(cacheableContact(nodeNum)))
+        nodeRepository.publishSource(source)
+        assertTrue(applyFavorite(nodeNum, true, source))
+        assertTrue(nodeNum in nodeManager.pendingFavoriteNodeNums)
+
+        nodeManager.applyTrustedIdentityMigrations(listOf(nodeNum))
+
+        // Retirement suppresses every public consumer of the entry, so its removal is observed through the state seam.
+        assertFalse(nodeNum in nodeManager.pendingFavoriteNodeNums, "retirement discards the pending favorite")
+    }
+
+    @Test
+    fun `a pending favorite whose node is absent from a cache load seeds a later recreation`() = testScope.runTest {
+        val nodeNum = 1234
+        val source = DatabaseSource()
+        val stored = cacheableContact(nodeNum)
+        nodeRepository.setNodes(listOf(stored))
+        nodeRepository.publishSource(source)
+        enableDbWrites()
+
+        assertTrue(applyFavorite(nodeNum, true, source))
+        assertNull(nodeManager.nodeDBbyNodeNum[nodeNum])
+
+        nodeRepository.nodeDbSnapshotProvider = { emptyMap() }
+        nodeRepository.setMyNodeInfo(null)
+        nodeManager.loadCachedNodeDB()
+        advanceUntilIdle()
+
+        assertNull(nodeManager.nodeDBbyNodeNum[nodeNum], "the cache load did not place the node in the index")
+
+        nodeManager.handleReceivedPaxcounter(
+            nodeNum,
+            Paxcount.Builder().also { wb -> wb.wifi = 10 }.build(),
+        )
+        advanceUntilIdle()
+
+        val recreated = assertNotNull(nodeManager.nodeDBbyNodeNum[nodeNum])
+        assertTrue(recreated.isFavorite, "the surviving pending favorite seeds the recreated node")
+        assertEquals(1, nodeRepository.upserted.size)
+        assertTrue(nodeRepository.upserted.single().isFavorite, "the upsert writes the stored favorite")
+    }
+
+    @Test
+    fun `a received user recreating a cache-miss favorite keeps it in memory and persisted`() = testScope.runTest {
+        val nodeNum = 1234
+        val source = DatabaseSource()
+        nodeRepository.setNodes(listOf(cacheableContact(nodeNum)))
+        nodeRepository.publishSource(source)
+        enableDbWrites()
+
+        assertTrue(applyFavorite(nodeNum, true, source))
+        assertNull(nodeManager.nodeDBbyNodeNum[nodeNum])
+
+        nodeManager.handleReceivedUser(
+            nodeNum,
+            User.Builder()
+                .also { wb ->
+                    wb.id = NodeAddress.numToDefaultId(nodeNum)
+                    wb.long_name = "Recreated Contact"
+                    wb.short_name = "REC"
+                    wb.hw_model = HardwareModel.TLORA_V2
+                }
+                .build(),
+        )
+        advanceUntilIdle()
+
+        val recreated = assertNotNull(nodeManager.nodeDBbyNodeNum[nodeNum])
+        assertTrue(recreated.isFavorite, "the recreated node starts from the pending favorite")
+        assertEquals(1, nodeRepository.upserted.size)
+        assertTrue(nodeRepository.upserted.single().isFavorite, "the upsert writes the stored favorite")
+    }
+
+    @Test
+    fun `a favorite that resumes after clear leaves the next session's cached node untouched`() = testScope.runTest {
+        val nodeNum = 1234
+        val source = DatabaseSource()
+        val stored = cacheableContact(nodeNum)
+        nodeManager.updateNode(nodeNum) { stored }
+        nodeRepository.setNodes(listOf(stored))
+        nodeRepository.publishSource(source)
+        enableDbWrites()
+        val durableWriteDone = CompletableDeferred<Unit>()
+        val releaseWrite = CompletableDeferred<Unit>()
+        val favorite = async {
+            nodeManager.applySourceFavorite(nodeNum, true) {
+                val written = nodeRepository.setFavoriteForSource(nodeNum, true, source)
+                durableWriteDone.complete(Unit)
+                releaseWrite.await()
+                written
+            }
+        }
+        durableWriteDone.await()
+        assertFalse(favorite.isCompleted, "the favorite must pause after its durable write")
+
+        nodeManager.clear()
+        val replacement =
+            makeKnownNode(nodeNum, validPk, "Replacement Contact")
+                .copy(
+                    isFavorite = false,
+                    isMuted = false,
+                    heardOnCurrentLora = true,
+                    lastHeard = 4_321,
+                    notes = "replacement notes",
+                )
+        nodeRepository.setNodes(listOf(replacement))
+        nodeManager.loadCachedNodeDB()
+        advanceUntilIdle()
+        assertContactFields(nodeManager.nodeDBbyNodeNum.getValue(nodeNum), replacement, favorite = false)
+
+        releaseWrite.complete(Unit)
+        assertTrue(favorite.await())
+        advanceUntilIdle()
+
+        assertContactFields(nodeManager.nodeDBbyNodeNum.getValue(nodeNum), replacement, favorite = false)
     }
 
     @Test
@@ -1245,6 +1779,33 @@ class NodeManagerImplTest {
             .build(),
         publicKey = pk,
     )
+
+    private fun cacheableContact(num: Int, lastHeard: Int = 1_234, batteryLevel: Int = 77): Node =
+        makeKnownNode(num, validPk, "Stored Contact")
+            .copy(
+                isFavorite = false,
+                isMuted = true,
+                heardOnCurrentLora = false,
+                lastHeard = lastHeard,
+                deviceMetrics = DeviceMetrics.Builder().also { wb -> wb.battery_level = batteryLevel }.build(),
+                notes = "stored notes",
+            )
+
+    private fun assertContactFields(
+        actual: Node,
+        expected: Node,
+        favorite: Boolean,
+        expectedHeard: Boolean = expected.heardOnCurrentLora,
+    ) {
+        assertEquals(expected.user.id, actual.user.id)
+        assertEquals(expected.user.long_name, actual.user.long_name)
+        assertEquals(favorite, actual.isFavorite)
+        assertEquals(expected.isMuted, actual.isMuted)
+        assertEquals(expectedHeard, actual.heardOnCurrentLora)
+        assertEquals(expected.lastHeard, actual.lastHeard)
+        assertEquals(expected.deviceMetrics.battery_level, actual.deviceMetrics.battery_level)
+        assertEquals(expected.notes, actual.notes)
+    }
 
     private fun enableDbWrites() {
         nodeManager.setNodeDbReady(true)

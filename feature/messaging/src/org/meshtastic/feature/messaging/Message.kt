@@ -51,6 +51,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -68,7 +69,6 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -90,10 +90,12 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toPersistentMap
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.HomoglyphCharacterStringTransformer
 import org.meshtastic.core.model.ContactKey
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.MENTION_TOKEN_REGEX
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
@@ -114,13 +116,9 @@ import org.meshtastic.core.ui.icon.Send
 import org.meshtastic.core.ui.icon.Warning
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.core.ui.util.LocalTvMode
-import org.meshtastic.core.ui.util.createClipEntry
 import org.meshtastic.core.ui.util.isFromSoftKeyboard
-import org.meshtastic.feature.messaging.component.ActionModeTopBar
-import org.meshtastic.feature.messaging.component.DeleteMessageDialog
 import org.meshtastic.feature.messaging.component.FormattingToolbar
 import org.meshtastic.feature.messaging.component.MESSAGE_CHARACTER_LIMIT_BYTES
-import org.meshtastic.feature.messaging.component.MessageMenuAction
 import org.meshtastic.feature.messaging.component.MessageSearchBar
 import org.meshtastic.feature.messaging.component.MessageTopBar
 import org.meshtastic.feature.messaging.component.QuickChatRow
@@ -139,6 +137,14 @@ private const val FORMATTING_TOOLBAR_MIN_CHARS = 3
 
 // Byte counter appears only once the draft is within this much of the limit.
 private const val COUNTER_VISIBLE_WITHIN_BYTES = 20
+
+/** One composer field observation: the text, its ownership and revision, and the database token then published. */
+private data class ComposerFieldSnapshot(
+    val text: String,
+    val ownership: MessageViewModel.DraftOwner?,
+    val revision: Long,
+    val publishedSource: DatabaseSource?,
+)
 
 // The field's 4dp outer padding plus half of (56dp field - 48dp button) centres the button on a one-line field.
 private val SEND_BUTTON_TOP_PADDING = 8.dp
@@ -169,7 +175,6 @@ fun MessageScreen(
     onOpenInPanel: (() -> Unit)? = null,
 ) {
     val coroutineScope = rememberCoroutineScope()
-    val clipboardManager = LocalClipboard.current
     val focusManager = LocalFocusManager.current
 
     val nodes by viewModel.nodeList.collectAsStateWithLifecycle()
@@ -190,10 +195,28 @@ fun MessageScreen(
     val homoglyphEncodingEnabled by viewModel.homoglyphEncodingEnabled.collectAsStateWithLifecycle(initialValue = false)
 
     // UI State managed within this Composable
-    var replyingToPacketId by rememberSaveable { mutableStateOf<Int?>(null) }
-    var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
     var sharedContact by rememberSaveable { mutableStateOf<Node?>(null) }
-    val selectedMessageIds = rememberSaveable { mutableStateOf(emptySet<Long>()) }
+
+    val messageSource by viewModel.messageSource.collectAsStateWithLifecycle()
+
+    // The reply target is screen-lifetime state holding (packetId, row token) — never a bare packet id that a
+    // database switch could silently re-resolve against a replacement row (see MessageReplyTarget).
+    val replyTarget = remember { MessageReplyTarget() }
+
+    // Screen-lifetime selection flow (see MessageSelectionUi): the selection and the dialog acting on it are
+    // screen-lifetime state — a process restart starts clean instead of re-adopting rows a fresh process never
+    // displayed, and an Activity recreation clears them too, unlike a same-database list reload, which re-carries
+    // the row token and keeps both. Bare local row ids are never restored, so they can never be re-adopted under an
+    // unrelated database.
+    val selectionUi =
+        rememberMessageSelectionUi(
+            messageSource = messageSource,
+            deleteMessages = viewModel::deleteMessages,
+        )
+
+    // One publication invalidates every captured reply target, the same way it drops the selection: a different
+    // database's rows reuse local ids, so nothing captured before the switch may survive it.
+    LaunchedEffect(messageSource) { replyTarget.onSourcePublished(messageSource) }
     val messageInputState = rememberTextFieldState(message)
     val showQuickChat by viewModel.showQuickChat.collectAsStateWithLifecycle()
     val showFullMessageTimestamps by viewModel.showFullMessageTimestamps.collectAsStateWithLifecycle()
@@ -209,23 +232,177 @@ fun MessageScreen(
     val translationAvailable by viewModel.translationAvailable.collectAsStateWithLifecycle()
     val translationDialogState by viewModel.translationDialogState.collectAsStateWithLifecycle()
 
-    // Read the stored draft before wiring the composer up, so its initial empty value cannot erase one.
-    LaunchedEffect(contactKey) { viewModel.loadDraft(contactKey) }
+    // Read the stored draft before wiring the composer up, so its initial empty value cannot erase one. The
+    // navigation prefill rides along as unconsumed intent held by the view model, which survives a screen
+    // recreation and keeps a still-unconsumed prefill away from a late stored draft.
+    LaunchedEffect(contactKey) { viewModel.loadDraft(contactKey, prefill = message.takeIf { it.isNotEmpty() }) }
 
-    val storedDraft by viewModel.draftMessage.collectAsStateWithLifecycle()
+    val draftRestore by viewModel.draftRestore.collectAsStateWithLifecycle()
 
-    // Seed the composer once the draft arrives, unless the screen was opened with a message to prefill.
-    LaunchedEffect(storedDraft) {
-        val draft = storedDraft
-        if (!draft.isNullOrEmpty() && messageInputState.text.isEmpty()) {
-            messageInputState.setTextAndPlaceCursorAtEnd(draft)
+    // The last composer text installed from the view model or reported as a user edit. A snapshot equal to this value
+    // is the echo of a programmatic install (or the initial prefill) and never a new edit; anything else is typing,
+    // clearing, or an IME edit the composer must report.
+    var syncedFieldText by remember { mutableStateOf(messageInputState.text.toString()) }
+    var appliedGeneration by remember { mutableStateOf<Long?>(null) }
+    var fieldOwnership by remember { mutableStateOf<MessageViewModel.DraftOwner?>(null) }
+    var fieldRevision by remember { mutableLongStateOf(0L) }
+    // Provenance of typing the view model refused before any composer owner was installed: the database token the
+    // field showed when the keystroke landed (null when the field had not yet published one). The first restore may
+    // adopt that typing only for the database it was typed under, so a database that publishes late cannot claim
+    // keystrokes it never saw. Screen-lifetime on purpose: text that arrives through saved state has no attributable
+    // provenance.
+    var refusedEdit by remember { mutableStateOf<RefusedComposerEdit?>(null) }
+    fun adoptOwnership(owner: MessageViewModel.DraftOwner) {
+        if (fieldOwnership == owner) return
+        // An initial generation-0 restore adopts the prefill's owner without changing the text, so it is not a user
+        // edit that would invalidate a pending submission of that same prefill.
+        val initialAdoption = fieldOwnership == null && owner.contactKey == contactKey && owner.generation == 0L
+        fieldOwnership = owner
+        if (!initialAdoption) fieldRevision += 1
+    }
+    fun installDraftText(text: String, owner: MessageViewModel.DraftOwner) {
+        val current = messageInputState.text.toString()
+        val sameText = current == text
+        val initialAdoption =
+            sameText && fieldOwnership == null && owner.contactKey == contactKey && owner.generation == 0L
+        syncedFieldText = text
+        fieldOwnership = owner
+        if (!initialAdoption) fieldRevision += 1
+        if (sameText) return
+        if (text.isEmpty()) {
+            messageInputState.clearText()
+        } else {
+            messageInputState.setTextAndPlaceCursorAtEnd(text)
         }
     }
+    LaunchedEffect(draftRestore) {
+        val restore = draftRestore ?: return@LaunchedEffect
+        if (restore.contactKey != contactKey) return@LaunchedEffect
+        val source = restore.source ?: return@LaunchedEffect
+        // A newer publication (for example an accepted send's cleared draft) may have displaced this restore before
+        // the effect ran; applying a stale publication would reinstall stored or prefilled text over newer state.
+        if (viewModel.draftRestore.value != restore) return@LaunchedEffect
+        val restoreOwner = MessageViewModel.DraftOwner(restore.contactKey, source, restore.generation)
+        val current = messageInputState.text.toString()
+        val appliedBefore = appliedGeneration
+        // Consumption is read live: acceptance may have consumed the prefill after this publication was emitted.
+        val livePrefill = restore.prefill?.takeIf { viewModel.isPendingNavPrefill(source, restore.contactKey, it) }
+        val fieldOwnerForContact = fieldOwnership?.takeIf { it.contactKey == contactKey }
+        val decision =
+            decideDraftRestore(
+                ComposerDraftState(
+                    text = current,
+                    syncedText = syncedFieldText,
+                    appliedGeneration = appliedGeneration,
+                    hasOwnership = fieldOwnership != null,
+                    refusedEdit = refusedEdit,
+                    viewModelText = viewModel.draftMessage.value,
+                    fieldSource = fieldOwnerForContact?.source,
+                ),
+                DraftPublication(
+                    source = source,
+                    storedText = restore.text,
+                    generation = restore.generation,
+                    reset = restore.reset,
+                    prefill = livePrefill,
+                ),
+            )
+        when (decision) {
+            is DraftRestoreDecision.Install -> {
+                installDraftText(decision.text, restoreOwner)
+                appliedGeneration = restore.generation
+            }
 
-    // Sync text field changes back to ViewModel draft
-    LaunchedEffect(messageInputState) {
-        snapshotFlow { messageInputState.text.toString() }.collect { text -> viewModel.setDraftMessage(text) }
+            is DraftRestoreDecision.KeepPrefill -> {
+                // The view model still holds the navigation prefill as unconsumed intent: keep the field text (or
+                // re-install the prefill when the field arrived empty from the recreation) and adopt it as the owned
+                // draft instead of the stored text.
+                syncedFieldText = decision.text
+                adoptOwnership(restoreOwner)
+                appliedGeneration = restore.generation
+                if (current != decision.text) messageInputState.setTextAndPlaceCursorAtEnd(decision.text)
+                viewModel.adoptDraftMessage(decision.text, restoreOwner)
+            }
+
+            is DraftRestoreDecision.ForwardEdit -> {
+                // An edit the snapshot collector has not drained yet stays ahead of the late publication and is
+                // reported exactly as a drained edit would be, consuming any pending prefill intent and advancing the
+                // field revision so a pending acceptance cannot clear the edit.
+                syncedFieldText = decision.text
+                adoptOwnership(restoreOwner)
+                appliedGeneration = restore.generation
+                if (viewModel.setDraftMessage(decision.text, restoreOwner)) {
+                    fieldRevision += 1
+                }
+            }
+
+            is DraftRestoreDecision.AdoptRefusedEdit -> {
+                syncedFieldText = decision.text
+                adoptOwnership(restoreOwner)
+                appliedGeneration = restore.generation
+                viewModel.adoptDraftMessage(decision.text, restoreOwner)
+            }
+
+            DraftRestoreDecision.SyncField -> {
+                // The view model already owns this manual edit/clear (or the field already matches the owned state);
+                // a publication must not overwrite it or echo it back as a user edit.
+                syncedFieldText = current
+                adoptOwnership(restoreOwner)
+                appliedGeneration = restore.generation
+            }
+
+            DraftRestoreDecision.Ignore -> Unit
+        }
+        // Once any restore was applied, refused pre-owner typing is resolved (adopted or dropped) and has no
+        // provenance a later restore could act on.
+        if (appliedGeneration != appliedBefore) refusedEdit = null
     }
+
+    // Sync user edits back to the ViewModel draft. Both the text and the ownership/revision are read inside the
+    // snapshot, so an edit keeps the source and generation it was made under even when the collector drains after a
+    // handoff. Programmatic restores and resets update [syncedFieldText] first, so their snapshots are echoes and never
+    // persisted as user edits (in particular, a reset never clears the replacement database's stored draft).
+    LaunchedEffect(messageInputState) {
+        snapshotFlow {
+            ComposerFieldSnapshot(messageInputState.text.toString(), fieldOwnership, fieldRevision, messageSource)
+        }
+            .collect { snapshot ->
+                if (snapshot.revision != fieldRevision || snapshot.ownership != fieldOwnership) return@collect
+                val text = snapshot.text
+                if (text == syncedFieldText) return@collect
+                if (text != messageInputState.text.toString()) return@collect
+                // Sync state advances only when the view model accepts the edit: a refused edit — no composer
+                // owner yet — stays unsynced, so the first restore sees true typing instead of an echo, and the
+                // token the field showed then records where the typing belongs.
+                if (!viewModel.setDraftMessage(text, snapshot.ownership)) {
+                    refusedEdit = RefusedComposerEdit(snapshot.publishedSource)
+                    return@collect
+                }
+                refusedEdit = null
+                syncedFieldText = text
+                fieldRevision += 1
+            }
+    }
+    // A field stays usable only under the ownership the view model and the published source agree on. The null-owner
+    // branch admits an initial prefill before its first generation-0 restore; a handoff reset advances the generation
+    // and disables the stale field even if the screen's publication collector lags the view model's reset.
+    val restoreSnapshot = draftRestore
+    val draftOwnedByField =
+        when {
+            restoreSnapshot == null || restoreSnapshot.contactKey != contactKey -> true
+
+            fieldOwnership != null ->
+                fieldOwnership?.contactKey == contactKey &&
+                    fieldOwnership?.source == restoreSnapshot.source &&
+                    fieldOwnership?.generation == restoreSnapshot.generation
+
+            else ->
+                restoreSnapshot.generation == 0L && (messageSource == null || restoreSnapshot.source == messageSource)
+        }
+    val fieldOwned =
+        (fieldOwnership == null || fieldOwnership?.contactKey == contactKey) &&
+            (messageSource == null || fieldOwnership?.source == null || fieldOwnership?.source == messageSource) &&
+            draftOwnedByField
 
     // Prevent the message TextField from stealing focus when the screen opens
     SideEffect(contactKey) { focusManager.clearFocus() }
@@ -265,8 +442,6 @@ fun MessageScreen(
             channelIndex == NodeAddress.PKC_CHANNEL_INDEX && viewModel.getNode(nodeId).mismatchKey
         }
 
-    val inSelectionMode by remember { derivedStateOf { selectedMessageIds.value.isNotEmpty() } }
-
     // No cache window here: this pane renders inside ThreePaneScaffold's LookaheadScope, where a
     // prefetched item can reach the main placement pass before the lookahead pass has measured it.
     val listState = rememberLazyListState()
@@ -278,12 +453,15 @@ fun MessageScreen(
 
     var hasPerformedInitialScroll by rememberSaveable(contactKey) { mutableStateOf(false) }
 
-    // Find the index of the first unread message in the paged list
+    // Find the index of the first unread message in the paged list, over rows the published token supplied: the
+    // anchor uuid is only unique within one database, so a stale generation's row must not take the scroll.
     val firstUnreadIndex by
-        remember(pagedMessages.itemCount, firstUnreadMessageUuid) {
+        remember(pagedMessages.itemCount, firstUnreadMessageUuid, messageSource) {
             derivedStateOf {
                 firstUnreadMessageUuid?.let { uuid ->
-                    pagedMessages.itemSnapshotList.indexOfFirst { it?.uuid == uuid }.takeIf { it != -1 }
+                    pagedMessages.itemSnapshotList
+                        .indexOfFirst { it?.uuid == uuid && it?.source == messageSource }
+                        .takeIf { it != -1 }
                 }
             }
         }
@@ -295,6 +473,7 @@ fun MessageScreen(
         pagedMessages.itemCount,
         hasUnreadMessages,
         firstUnreadMessageUuid,
+        messageSource,
     ) {
         if (hasPerformedInitialScroll || pagedMessages.itemCount == 0) return@LaunchedEffect
         if (hasUnreadMessages == null) return@LaunchedEffect // Wait for DB state to initialize
@@ -319,13 +498,20 @@ fun MessageScreen(
         }
     }
 
-    // Scroll to the current search result when navigating prev/next
-    LaunchedEffect(currentSearchResult) {
-        val targetUuid = currentSearchResult?.uuid ?: return@LaunchedEffect
-        val index = pagedMessages.itemSnapshotList.indexOfFirst { it?.uuid == targetUuid }
-        if (index != -1) {
-            listState.animateScrollToItem(index)
+    // Scroll once per search target and publication: wait for the row the target names to appear among the loaded
+    // rows, then animate to it. The effect keys on the target identity and the published token only — the loaded rows
+    // are read through the wait, not through a key, so an index shift while the same target stays published (a newer
+    // row prepending, or the user scrolling away) neither restarts the wait nor repeats the scroll. A target captured
+    // under another token never scrolls, a replacement row that merely reused the uuid never matches, and a target or
+    // publication change cancels the pending wait.
+    LaunchedEffect(currentSearchResult, messageSource) {
+        val target = currentSearchResult ?: return@LaunchedEffect
+        if (target.source != messageSource) return@LaunchedEffect
+        val index = snapshotFlow {
+            pagedMessages.itemSnapshotList.indexOfFirst { it?.uuid == target.uuid && it?.source == target.source }
         }
+            .first { it >= 0 }
+        listState.animateScrollToItem(index)
     }
 
     // Who sent the newest unread message, for the jump-to-latest pill. Own messages are never unread, so this is
@@ -353,23 +539,76 @@ fun MessageScreen(
             fun handle(event: MessageScreenEvent) {
                 when (event) {
                     is MessageScreenEvent.SendMessage -> {
-                        viewModel.sendMessage(event.text, contactKey, event.replyingToPacketId)
-                        if (event.replyingToPacketId != null) replyingToPacketId = null
-                        messageInputState.clearText()
-                        viewModel.clearDraftMessage()
+                        // Read ownership, revision and the reply target at action time, not from this remembered
+                        // composition: a source publication between composition and click must reject both the old
+                        // field text and the old target instead of attaching them to the replacement database.
+                        val owner = fieldOwnership
+                        val fieldText = messageInputState.text.toString()
+                        if (fieldText != syncedFieldText && viewModel.setDraftMessage(fieldText, owner)) {
+                            // The snapshot collector has not reported this edit yet: advance the view model's draft
+                            // revision before admission so the send is reserved against the text the user sees.
+                            syncedFieldText = fieldText
+                            fieldRevision += 1
+                            refusedEdit = null
+                        }
+                        val sentRevision = fieldRevision
+                        val actionOwner =
+                            owner
+                                ?: viewModel.currentDraftOwner()?.takeIf {
+                                    it.contactKey == contactKey && it.generation == 0L
+                                }
+                        val sentText = event.text
+                        // The exact captured selection rides on the send: acceptance clears the target only while
+                        // it is still that same selection, so clearing and re-selecting an equal row while an
+                        // earlier send is suspended keeps the newer selection.
+                        val sentReply = replyTarget.capture()
+                        viewModel.sendMessage(
+                            str = sentText,
+                            contactKey = contactKey,
+                            replyId = sentReply?.packetId,
+                            owner = owner,
+                            replySource = sentReply?.source,
+                            onAccepted = {
+                                replyTarget.clearIfCurrent(sentReply)
+                                if (
+                                    sendOwnershipMatches(
+                                        capturedOwner = owner,
+                                        actionOwner = actionOwner,
+                                        fieldOwner = fieldOwnership,
+                                        viewModelOwner = viewModel.currentDraftOwner(),
+                                        contactKey = contactKey,
+                                    ) &&
+                                    fieldRevision == sentRevision &&
+                                    // The raw field text, not the trimmed submission, must still equal what was
+                                    // captured at submit: whitespace typed before a restore or the snapshot
+                                    // collector
+                                    // drains must survive the accepted send.
+                                    messageInputState.text.toString() == fieldText
+                                ) {
+                                    syncedFieldText = ""
+                                    fieldRevision += 1
+                                    messageInputState.clearText()
+                                }
+                            },
+                        )
+                    }
+
+                    is MessageScreenEvent.SendQuickChat -> {
+                        // Direct quick chat stays a plain send: it never resolves or clears the reply target and never
+                        // touches the composer draft or its pending submission. Ownership is read at action time so a
+                        // source publication between composition and click is refused by the view model.
+                        viewModel.sendQuickChatMessage(
+                            str = event.text,
+                            contactKey = contactKey,
+                            owner = fieldOwnership,
+                        )
                     }
 
                     is MessageScreenEvent.SendReaction ->
-                        viewModel.sendReaction(event.emoji, event.messageId, contactKey)
-
-                    is MessageScreenEvent.DeleteMessages -> {
-                        viewModel.deleteMessages(event.ids)
-                        selectedMessageIds.value = emptySet()
-                        showDeleteDialog = false
-                    }
+                        viewModel.sendReaction(event.emoji, event.messageId, contactKey, event.source)
 
                     is MessageScreenEvent.ClearUnreadCount ->
-                        viewModel.clearUnreadCount(contactKey, event.messageUuid, event.lastReadTimestamp)
+                        viewModel.clearUnreadCount(contactKey, event.messageUuid, event.lastReadTimestamp, event.source)
 
                     is MessageScreenEvent.NodeDetails -> navigateToNodeDetails(event.node.num)
 
@@ -378,11 +617,6 @@ fun MessageScreen(
                     is MessageScreenEvent.NavigateToNodeDetails -> navigateToNodeDetails(event.nodeNum)
 
                     MessageScreenEvent.NavigateBack -> onNavigateBack()
-
-                    is MessageScreenEvent.CopyToClipboard -> {
-                        coroutineScope.launch { clipboardManager.setClipEntry(createClipEntry(event.text, event.text)) }
-                        selectedMessageIds.value = emptySet()
-                    }
 
                     is MessageScreenEvent.TranslateMessage -> viewModel.translateMessage(event.message)
 
@@ -393,13 +627,7 @@ fun MessageScreen(
             ::handle
         }
 
-    if (showDeleteDialog) {
-        DeleteMessageDialog(
-            count = selectedMessageIds.value.size,
-            onConfirm = { onEvent(MessageScreenEvent.DeleteMessages(selectedMessageIds.value.toList())) },
-            onDismiss = { showDeleteDialog = false },
-        )
-    }
+    selectionUi.DeleteDialogIfPending()
 
     TranslationModelDownloadDialog(
         state = translationDialogState,
@@ -410,49 +638,28 @@ fun MessageScreen(
     sharedContact?.let { contact -> ShareContactDialog(contact = contact, onDismiss = { sharedContact = null }) }
 
     val originalMessage by
-        remember(replyingToPacketId, pagedMessages.itemCount) {
+        remember(pagedMessages.itemCount) {
             derivedStateOf {
-                replyingToPacketId?.let { id -> pagedMessages.itemSnapshotList.firstOrNull { it?.packetId == id } }
+                // Match the snippet on packet id AND the captured row token, so a colliding row from another
+                // database never shows up as the reply's snippet.
+                val targetPacketId = replyTarget.packetId
+                targetPacketId?.let { id ->
+                    pagedMessages.itemSnapshotList.firstOrNull {
+                        it?.packetId == id && it?.source == replyTarget.source
+                    }
+                }
             }
         }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
-            if (inSelectionMode) {
-                ActionModeTopBar(
-                    selectedCount = selectedMessageIds.value.size,
-                    onAction = { action ->
-                        when (action) {
-                            MessageMenuAction.ClipboardCopy -> {
-                                val copiedText =
-                                    (0 until pagedMessages.itemCount)
-                                        .mapNotNull { pagedMessages[it] }
-                                        .filter { it.uuid in selectedMessageIds.value }
-                                        .joinToString("\n") {
-                                            // Copy what the bubble displays (matches the sheet's Copy action)
-                                            it.displayedText(searching = isSearchActive && searchQuery.isNotEmpty())
-                                        }
-                                onEvent(MessageScreenEvent.CopyToClipboard(copiedText))
-                            }
-
-                            MessageMenuAction.Delete -> showDeleteDialog = true
-
-                            MessageMenuAction.Dismiss -> selectedMessageIds.value = emptySet()
-
-                            MessageMenuAction.SelectAll -> {
-                                // Note: Select All is disabled with pagination since we don't have
-                                // access to the full message list. This would need to be reworked
-                                // to select all currently loaded items instead.
-                                selectedMessageIds.value =
-                                    if (selectedMessageIds.value.size == pagedMessages.itemCount) {
-                                        emptySet()
-                                    } else {
-                                        (0 until pagedMessages.itemCount).mapNotNull { pagedMessages[it]?.uuid }.toSet()
-                                    }
-                            }
-                        }
-                    },
+            if (selectionUi.inSelectionMode) {
+                selectionUi.SelectionTopBar(
+                    // Copy what the bubble displays (matches the sheet's Copy action); read at action time.
+                    searching = { isSearchActive && searchQuery.isNotEmpty() },
+                    // The snapshot is read as the copy or select-all acts, never per recomposition.
+                    visibleSnapshot = { pagedMessages.itemSnapshotList.filterNotNull() },
                 )
             } else if (isSearchActive) {
                 MessageSearchBar(
@@ -503,25 +710,25 @@ fun MessageScreen(
                                 handleQuickChatAction(
                                     action = action,
                                     messageInputState = messageInputState,
-                                    onSendMessage = { text -> onEvent(MessageScreenEvent.SendMessage(text)) },
+                                    onSendMessage = { text -> onEvent(MessageScreenEvent.SendQuickChat(text)) },
                                 )
                             },
                         )
                     }
                     ReplySnippet(
                         originalMessage = originalMessage,
-                        onClearReply = { replyingToPacketId = null },
+                        onClearReply = { replyTarget.clear() },
                         ourNode = ourNode,
                     )
                     MessageInput(
-                        isEnabled = connectionState is ConnectionState.Connected,
+                        isEnabled = connectionState is ConnectionState.Connected && fieldOwned,
                         isHomoglyphEncodingEnabled = homoglyphEncodingEnabled,
                         textFieldState = messageInputState,
                         mentionCandidates = mentionCandidates,
                         onSendMessage = {
                             val messageText = messageInputState.text.toString().trim { it.isWhitespace() }
                             if (messageText.isNotEmpty()) {
-                                onEvent(MessageScreenEvent.SendMessage(messageText, replyingToPacketId))
+                                onEvent(MessageScreenEvent.SendMessage(messageText))
                             }
                         },
                     )
@@ -540,8 +747,9 @@ fun MessageScreen(
                     nodes = nodes,
                     ourNode = ourNode,
                     messages = pagedMessages,
-                    selectedIds = selectedMessageIds,
+                    selection = selectionUi.selection,
                     contactKey = contactKey,
+                    messageSource = messageSource,
                     firstUnreadMessageUuid = firstUnreadMessageUuid,
                     hasUnreadMessages = hasUnreadMessages == true,
                     filteredCount = filteredCount,
@@ -555,23 +763,26 @@ fun MessageScreen(
                 ),
                 handlers =
                 MessageListHandlers(
-                    onUnreadChanged = { messageUuid, timestamp ->
-                        onEvent(MessageScreenEvent.ClearUnreadCount(messageUuid, timestamp))
+                    onUnreadChanged = { message, timestamp ->
+                        onEvent(MessageScreenEvent.ClearUnreadCount(message.uuid, timestamp, message.source))
                     },
                     // A retired conversation is read-only; the send path refuses these anyway, so do not offer
                     // them.
                     onSendReaction =
                     if (isRetiredChannel) {
-                        { _, _ -> }
+                        { _, _, _ -> }
                     } else {
-                        { emoji, id -> onEvent(MessageScreenEvent.SendReaction(emoji, id)) }
+                        // The row's own database token rides along; the controller refuses a superseded one.
+                        { emoji, id, source -> onEvent(MessageScreenEvent.SendReaction(emoji, id, source)) }
                     },
                     onClickChip = { onEvent(MessageScreenEvent.NodeDetails(it)) },
-                    onDeleteMessages = { viewModel.deleteMessages(it) },
-                    onResendMessage = { message ->
-                        viewModel.resendMessage(message.uuid, contactKey)
+                    onDeleteMessages = { message ->
+                        viewModel.deleteMessages(listOf(message.uuid), message.source)
                     },
-                    onReply = { message -> if (!isRetiredChannel) replyingToPacketId = message?.packetId },
+                    onResendMessage = { message ->
+                        viewModel.resendMessage(message.uuid, contactKey, message.source)
+                    },
+                    onReply = { message -> if (!isRetiredChannel) replyTarget.set(message) },
                     onTranslate = { onEvent(MessageScreenEvent.TranslateMessage(it)) },
                     onToggleTranslation = { onEvent(MessageScreenEvent.ToggleShowTranslated(it)) },
                 ),
@@ -588,6 +799,35 @@ fun MessageScreen(
             }
         }
     }
+}
+
+private fun isInitialSameSourceOwner(
+    fieldOwner: MessageViewModel.DraftOwner?,
+    actionOwner: MessageViewModel.DraftOwner?,
+    contactKey: String,
+): Boolean = when {
+    fieldOwner == null -> true
+
+    actionOwner == null -> false
+
+    else ->
+        fieldOwner.contactKey == contactKey &&
+            fieldOwner.source == actionOwner.source &&
+            fieldOwner.generation == 0L
+}
+
+private fun sendOwnershipMatches(
+    capturedOwner: MessageViewModel.DraftOwner?,
+    actionOwner: MessageViewModel.DraftOwner?,
+    fieldOwner: MessageViewModel.DraftOwner?,
+    viewModelOwner: MessageViewModel.DraftOwner?,
+    contactKey: String,
+): Boolean = if (capturedOwner != null) {
+    fieldOwner == capturedOwner && viewModelOwner == capturedOwner
+} else {
+    actionOwner != null &&
+        viewModelOwner == actionOwner &&
+        isInitialSameSourceOwner(fieldOwner, actionOwner, contactKey)
 }
 
 /**

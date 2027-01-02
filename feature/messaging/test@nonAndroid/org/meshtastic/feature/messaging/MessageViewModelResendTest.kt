@@ -17,7 +17,10 @@
 package org.meshtastic.feature.messaging
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -25,6 +28,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.repository.ActiveConversationTracker
 import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.TransparentModeController
@@ -98,6 +102,7 @@ class MessageViewModelResendTest {
 
     @AfterTest
     fun tearDown() {
+        viewModel.viewModelScope.cancel()
         Dispatchers.resetMain()
     }
 
@@ -105,12 +110,32 @@ class MessageViewModelResendTest {
     fun `resend asks the use case to resend the stored row in place`() = runTest {
         packetRepository.seedPacket(PersistedPacketId(myNodeNum = 1, uuid = 42L), LIVE_CONTACT, sentPacket())
 
-        viewModel.resendMessage(uuid = 42L, contactKey = LIVE_CONTACT)
+        viewModel.resendMessage(uuid = 42L, contactKey = LIVE_CONTACT, packetRepository.currentMessageSource.first())
         advanceUntilIdle()
 
-        assertEquals(listOf(42L to LIVE_CONTACT), sendMessageUseCase.resent)
+        assertEquals(
+            listOf(FakeSendMessageUseCase.Resent(42L, LIVE_CONTACT, packetRepository.currentMessageSource.first())),
+            sendMessageUseCase.resent,
+        )
         assertTrue(sendMessageUseCase.sent.isEmpty())
         assertTrue(packetRepository.deleteMessagesCalls.isEmpty())
+    }
+
+    @Test
+    fun `resend forwards the row's own database token to the use case`() = runTest {
+        packetRepository.seedPacket(PersistedPacketId(myNodeNum = 1, uuid = 42L), LIVE_CONTACT, sentPacket())
+        // The row was displayed under the token captured here; the call must carry exactly it, even though the
+        // repository has since published a different token a re-resolving call would pick up instead.
+        val rowToken = packetRepository.currentMessageSource.first()
+        packetRepository.publishMessageSource(DatabaseSource())
+
+        viewModel.resendMessage(uuid = 42L, contactKey = LIVE_CONTACT, source = rowToken)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(FakeSendMessageUseCase.Resent(uuid = 42L, contactKey = LIVE_CONTACT, source = rowToken)),
+            sendMessageUseCase.resent,
+        )
     }
 
     @Test
@@ -118,11 +143,12 @@ class MessageViewModelResendTest {
         packetRepository.seedPacket(PersistedPacketId(myNodeNum = 1, uuid = 42L), LIVE_CONTACT, sentPacket())
         sendMessageUseCase.resendFailure = IllegalStateException("queue refused the message")
 
-        viewModel.resendMessage(uuid = 42L, contactKey = LIVE_CONTACT)
+        viewModel.resendMessage(uuid = 42L, contactKey = LIVE_CONTACT, packetRepository.currentMessageSource.first())
         advanceUntilIdle()
 
         assertTrue(packetRepository.deleteMessagesCalls.isEmpty())
-        assertEquals(1, packetRepository.storedPackets.size)
+        // The exact original row survives: a size check alone could hide a replacement under a colliding uuid.
+        assertEquals(listOf(42L), packetRepository.storedPackets.map { it.id.uuid })
     }
 
     private fun sentPacket() = DataPacket(to = LIVE_CONTACT, bytes = null, dataType = 1, id = 5)

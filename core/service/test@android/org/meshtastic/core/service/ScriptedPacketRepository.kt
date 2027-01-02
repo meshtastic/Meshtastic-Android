@@ -22,15 +22,24 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import org.meshtastic.core.model.ContactSettings
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.DatabaseSource
+import org.meshtastic.core.model.DraftClear
 import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.Reaction
+import org.meshtastic.core.repository.OutgoingQueueStatusResult
+import org.meshtastic.core.repository.OutgoingReactionQueueStatusResult
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.PersistedPacket
 import org.meshtastic.core.repository.PersistedPacketId
+import org.meshtastic.core.repository.PersistedQueuedPacket
 import org.meshtastic.core.repository.PersistedReaction
 import org.meshtastic.core.repository.PersistedReactionId
+import org.meshtastic.core.repository.QueuedClaim
+import org.meshtastic.core.repository.QueuedSendAttempt
+import org.meshtastic.core.repository.QueuedSettlementOutcome
+import org.meshtastic.core.repository.UnreadAnchor
 import org.meshtastic.proto.MeshPacket
 
 /** Serves a scripted message history, contact list and unread count; every other query is not used by these tests. */
@@ -67,9 +76,11 @@ internal class ScriptedPacketRepository : PacketRepository {
 
     override suspend fun getUnreadCount(contact: String): Int = error("not used")
 
+    override suspend fun getUnreadCount(contact: String, source: DatabaseSource?): Int? = error("not used")
+
     override fun getUnreadCountFlow(contact: String): Flow<Int> = error("not used")
 
-    override fun getFirstUnreadMessageUuid(contact: String): Flow<Long?> = error("not used")
+    override fun getFirstUnreadMessageAnchor(contact: String): Flow<UnreadAnchor> = error("not used")
 
     override fun hasUnreadMessages(contact: String): Flow<Boolean> = error("not used")
 
@@ -80,17 +91,42 @@ internal class ScriptedPacketRepository : PacketRepository {
     override suspend fun updateLastReadMessage(contact: String, messageUuid: Long, lastReadTimestamp: Long) =
         error("not used")
 
-    override suspend fun getQueuedPackets(): List<PersistedPacket> = error("not used")
+    override suspend fun markConversationRead(
+        contact: String,
+        messageUuid: Long,
+        lastReadTimestamp: Long,
+        source: DatabaseSource?,
+    ): Boolean = error("not used")
+
+    override suspend fun activeSource(): DatabaseSource = error("not used")
+
+    override suspend fun getQueuedPackets(): List<PersistedQueuedPacket> = error("not used")
 
     override suspend fun getEnroutePackets(): List<PersistedPacket> = error("not used")
 
+    override suspend fun getActiveAttemptToken(id: PersistedPacketId): Long? = error("not used")
+
+    override suspend fun isCurrentQueuedClaim(claim: QueuedClaim.Claimed): Boolean = error("not used")
+
+    override suspend fun <T : Any> withCurrentQueuedClaim(claim: QueuedClaim.Claimed, block: () -> T): T? =
+        error("not used")
+
     override suspend fun getEnrouteReactions(): List<PersistedReaction> = error("not used")
 
-    override suspend fun timeOutEnroutePacket(id: PersistedPacketId, packetId: Int, routingError: Int): Boolean =
-        error("not used")
+    override suspend fun timeOutEnroutePacket(
+        id: PersistedPacketId,
+        packetId: Int,
+        routingError: Int,
+        armedSource: DatabaseSource,
+        expectedAttemptToken: Long?,
+    ): Boolean = error("not used")
 
-    override suspend fun timeOutEnrouteReaction(id: PersistedReactionId, packetId: Int, routingError: Int): Boolean =
-        error("not used")
+    override suspend fun timeOutEnrouteReaction(
+        id: PersistedReactionId,
+        packetId: Int,
+        routingError: Int,
+        armedSource: DatabaseSource,
+    ): Boolean = error("not used")
 
     override suspend fun savePacket(
         myNodeNum: Int,
@@ -101,12 +137,32 @@ internal class ScriptedPacketRepository : PacketRepository {
         filtered: Boolean,
     ): PersistedPacketId = error("not used")
 
+    override suspend fun saveQueuedPacket(
+        myNodeNum: Int,
+        contactKey: String,
+        packet: DataPacket,
+        receivedTime: Long,
+        read: Boolean,
+        filtered: Boolean,
+    ): PersistedQueuedPacket = error("not used")
+
+    override suspend fun saveQueuedPacketAdmitted(
+        myNodeNum: Int,
+        contactKey: String,
+        packet: DataPacket,
+        receivedTime: Long,
+        read: Boolean,
+        filtered: Boolean,
+        source: DatabaseSource,
+        clearDraftMatching: DraftClear?,
+    ): PersistedQueuedPacket? = error("not used")
+
     override fun getMessagesFromPaged(contact: String, getNode: suspend (String?) -> Node): Flow<PagingData<Message>> =
         error("not used")
 
     override fun getMessagesFromPaged(
         contactKey: String,
-        includeFiltered: Boolean,
+        showFiltered: Boolean,
         getNode: suspend (String?) -> Node,
     ): Flow<PagingData<Message>> = error("not used")
 
@@ -114,11 +170,20 @@ internal class ScriptedPacketRepository : PacketRepository {
 
     override suspend fun updateMessageStatus(id: PersistedPacketId, status: MessageStatus) = error("not used")
 
-    override suspend fun claimQueuedPacket(id: PersistedPacketId): PersistedPacket? = error("not used")
+    override suspend fun claimQueuedPacket(id: PersistedPacketId, expectedOwner: String?): QueuedClaim =
+        error("not used")
 
-    override suspend fun claimQueuedPacketByPacketIdIfUnique(packetId: Int): PersistedPacket? = error("not used")
+    override suspend fun claimQueuedPacketByPacketIdIfUnique(packetId: Int, expectedOwner: String?): QueuedClaim =
+        error("not used")
 
-    override suspend fun rollbackEnroutePacket(id: PersistedPacketId): Boolean = error("not used")
+    override suspend fun rollbackEnroutePacket(
+        claim: QueuedClaim.Claimed,
+        refusedBeforeSend: Boolean,
+    ): QueuedSettlementOutcome = error("not used")
+
+    override suspend fun markQueuedPacketFailed(claim: QueuedClaim.Claimed): QueuedSettlementOutcome = error("not used")
+
+    override suspend fun awaitQueuedSendRecovery(id: PersistedPacketId, ownerToken: String): Boolean = error("not used")
 
     override suspend fun updateOutgoingMessageStatus(packet: MeshPacket, status: MessageStatus): PersistedPacketId? =
         error("not used")
@@ -128,28 +193,33 @@ internal class ScriptedPacketRepository : PacketRepository {
     override suspend fun applyOutgoingQueueStatus(
         packet: MeshPacket,
         status: MessageStatus,
+        source: DatabaseSource,
         routingError: Int?,
-    ): PersistedPacket? = error("not used")
+        expectedAttempt: QueuedSendAttempt?,
+    ): OutgoingQueueStatusResult = error("not used")
 
     override suspend fun applyOutgoingReactionQueueStatus(
         packetId: Int,
         status: MessageStatus,
+        source: DatabaseSource,
         routingError: Int?,
-    ): PersistedReaction? = error("not used")
+    ): OutgoingReactionQueueStatusResult = error("not used")
 
     override suspend fun updateMessageId(d: DataPacket, id: Int) = error("not used")
 
-    override suspend fun setMessageTranslation(uuid: Long, translatedText: String) = error("not used")
+    override suspend fun setMessageTranslation(uuid: Long, translatedText: String, source: DatabaseSource?) =
+        error("not used")
 
-    override suspend fun setShowTranslated(uuid: Long, showTranslated: Boolean) = error("not used")
+    override suspend fun setShowTranslated(uuid: Long, showTranslated: Boolean, source: DatabaseSource?) =
+        error("not used")
 
-    override suspend fun deleteMessages(uuidList: List<Long>) = error("not used")
+    override val currentMessageSource: Flow<DatabaseSource>
+        get() = error("not used")
 
-    override suspend fun resendMessage(
-        uuid: Long,
-        packetId: Int,
-        enqueue: suspend (PersistedPacketId) -> Unit,
-    ): PersistedPacketId? = error("not used")
+    override suspend fun deleteMessages(uuidList: List<Long>, source: DatabaseSource?) = error("not used")
+
+    override suspend fun resendMessage(uuid: Long, packetId: Int, source: DatabaseSource?): PersistedQueuedPacket? =
+        error("not used")
 
     override suspend fun deleteContacts(contactList: List<String>) = error("not used")
 
@@ -167,9 +237,10 @@ internal class ScriptedPacketRepository : PacketRepository {
 
     override suspend fun setContactFilteringDisabled(contactKey: String, disabled: Boolean) = error("not used")
 
-    override suspend fun setDraft(contactKey: String, draft: String) = error("not used")
+    override suspend fun setDraft(contactKey: String, draft: String, source: DatabaseSource?): Boolean =
+        error("not used")
 
-    override suspend fun getDraft(contactKey: String): String = error("not used")
+    override suspend fun getDraft(contactKey: String, source: DatabaseSource?): String? = error("not used")
 
     override suspend fun setPinned(contactKeys: List<String>, pinned: Boolean) = error("not used")
 
@@ -199,6 +270,9 @@ internal class ScriptedPacketRepository : PacketRepository {
     override suspend fun update(packet: DataPacket, routingError: Int) = error("not used")
 
     override suspend fun insertReaction(reaction: Reaction, myNodeNum: Int) = error("not used")
+
+    override suspend fun insertLocalReaction(reaction: Reaction, myNodeNum: Int, source: DatabaseSource?) =
+        error("not used")
 
     override suspend fun updateReaction(reaction: Reaction) = error("not used")
 

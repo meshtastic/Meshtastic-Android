@@ -300,6 +300,21 @@ class TAKMeshIntegrationTest {
     // ── Dropped-outcome discrimination (regression: #6583 self-test blind spot) ────────
 
     @Test
+    fun `an ambiguous submission fails without retrying on either TAK protocol`() =
+        runTest(UnconfinedTestDispatcher()) {
+            for (v2 in listOf(false, true)) {
+                val h = TestHarness()
+                h.packetHandler.onSendData = { error("submission uncertain") }
+
+                val outcome = h.integration.sendCoTToMeshForTest(createPli("uncertain"), forceV2 = v2)
+
+                assertEquals(TakSendOutcome.Failed("submission uncertain"), outcome)
+                val expectedPort = if (v2) PortNum.ATAK_PLUGIN_V2 else PortNum.ATAK_PLUGIN
+                assertEquals(expectedPort.value, h.packetHandler.sentPackets.single().dataType)
+            }
+        }
+
+    @Test
     fun `v1 drop of an unsupported CoT type is schema-limited`() = runTest(UnconfinedTestDispatcher()) {
         // a-h-G is a shape/marker type the legacy v1 TAKPacket schema has no field for at all —
         // this is the "permanent limitation" case, not a size problem.

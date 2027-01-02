@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.DateFormatter
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
@@ -152,6 +153,12 @@ fun MessageItem(
     /** False for an archived conversation: its channel is gone, so there is nothing to reply into. */
     canReply: Boolean = true,
     /**
+     * The row's own database token, keyed into the emoji picker's state so a same-uuid row from another database cannot
+     * inherit an open picker (same lifetime rule as [activeSheet]). Defaults to the row's own token so an omitted
+     * parameter still guards the picker.
+     */
+    rowSource: DatabaseSource? = message.source,
+    /**
      * Hoisted so the list can keep at most one bar open and close it on a tap anywhere else; owning it here would leave
      * every row's bar independent, and none of them able to see a tap outside their own bubble.
      */
@@ -189,7 +196,9 @@ fun MessageItem(
             },
         ),
 ) {
-    var activeSheet by remember { mutableStateOf<ActiveSheet?>(null) }
+    // Keyed on the row's own database token: a same-uuid row from another database is a different row and cannot
+    // inherit this slot's sheet, while a same-database reload re-carries the token and keeps the sheet open.
+    var activeSheet by remember(message.source) { mutableStateOf<ActiveSheet?>(null) }
     val clipboardManager = LocalClipboard.current
     val coroutineScope = rememberCoroutineScope()
     val sheetState =
@@ -606,6 +615,7 @@ fun MessageItem(
         reactions = if (message.fromLocal) emojis.reversed() else emojis,
         myId = ourNode.user.id,
         canReact = canReact,
+        rowSource = rowSource,
         onSendReaction = sendReaction,
         onShowReactions = onShowReactions,
         onReact = { if (!inSelectionMode) onQuickReactionsOpenChange(true) },

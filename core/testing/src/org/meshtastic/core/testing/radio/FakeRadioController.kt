@@ -20,12 +20,15 @@ import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.meshtastic.core.common.util.NO_DEVICE_SELECTED
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.DeviceAddress
 import org.meshtastic.core.model.InterfaceId
+import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.Position
 import org.meshtastic.core.model.TelemetryType
 import org.meshtastic.core.model.isBluetoothAddress
@@ -33,6 +36,7 @@ import org.meshtastic.core.repository.AdminEditScope
 import org.meshtastic.core.repository.EditSettingsTransactionException
 import org.meshtastic.core.repository.FirmwareUpdateAuthorization
 import org.meshtastic.core.repository.NodeRequest
+import org.meshtastic.core.repository.QueuedClaim
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.repository.RadioOwnership
 import org.meshtastic.core.repository.RadioRequestRejectedException
@@ -86,6 +90,16 @@ class FakeRadioController :
     }
 
     val sentPackets = mutableListOf<DataPacket>()
+
+    /** Every queued claim passed to [sendQueuedMessage], in order. */
+    val sentQueuedClaims = mutableListOf<QueuedClaim.Claimed>()
+
+    private val sentAdmittedSourceLog = mutableStateFlow<List<DatabaseSource?>>(emptyList())
+
+    /** The admitted database token each send carried, aligned with [sentPackets]. */
+    val sentAdmittedSources: List<DatabaseSource?>
+        get() = sentAdmittedSourceLog.value
+
     val favoritedNodes = mutableListOf<Int>()
     val sentSharedContacts = mutableListOf<Int>()
 
@@ -175,7 +189,14 @@ class FakeRadioController :
     /** Test hook invoked after a standalone general-config write. */
     var onStandaloneConfig: suspend (Config) -> Unit = {}
 
+    /** When true, [sendMessage] fails with a generic error: an ambiguous send result. */
     var throwOnSend: Boolean = false
+
+    /** When true, [sendMessage] is refused before dispatch through [RadioRequestRejectedException]. */
+    var rejectOnSend: Boolean = false
+
+    /** Runs inside every [sendSharedContact] before it records or fails, so a test can suspend or switch databases. */
+    var onSendSharedContact: suspend (nodeNum: Int) -> Unit = {}
 
     /** Deterministic suspension/fault hook invoked before a packet is recorded as sent. */
     var onSendMessage: suspend (DataPacket) -> Unit = {}
@@ -195,6 +216,24 @@ class FakeRadioController :
     /** Failure thrown by [sendSharedContact], when set. */
     var sendSharedContactFailure: Exception? = null
 
+    /** Runs inside every bound [setFavoriteOn] before it records or fails. */
+    var onSetFavoriteOn: suspend (Int) -> Unit = {}
+
+    data class FavoriteAdmission(
+        val session: RadioSessionContext,
+        val source: DatabaseSource,
+        val nodeNum: Int,
+        val favorite: Boolean,
+    )
+
+    data class SharedContactAdmission(val session: RadioSessionContext, val source: DatabaseSource, val nodeNum: Int)
+
+    /** Every session- and source-bound favorite side effect that was admitted. */
+    val favoriteAdmissions = mutableListOf<FavoriteAdmission>()
+
+    /** Every session- and source-bound shared-contact side effect that was admitted. */
+    val sharedContactAdmissions = mutableListOf<SharedContactAdmission>()
+
     /** One node-addressed request as it reached the controller; [detail] carries the position or telemetry type. */
     data class NodeRequestCall(
         val kind: String,
@@ -210,7 +249,7 @@ class FakeRadioController :
     var onNodeRequest: suspend (NodeRequestCall) -> NodeRequest = { NodeRequest.NONE }
 
     /** One [sendReaction] call. */
-    data class ReactionSend(val emoji: String, val replyId: Int, val contactKey: String)
+    data class ReactionSend(val emoji: String, val replyId: Int, val contactKey: String, val source: DatabaseSource?)
 
     val reactions = mutableListOf<ReactionSend>()
 
@@ -363,6 +402,8 @@ class FakeRadioController :
         registerResetAction {
             connectionState.value = ConnectionState.Disconnected
             sentPackets.clear()
+            sentQueuedClaims.clear()
+            sentAdmittedSourceLog.value = emptyList()
             favoritedNodes.clear()
             sentSharedContacts.clear()
             factoryResetCalls.clear()
@@ -389,12 +430,17 @@ class FakeRadioController :
             onStandaloneModuleConfig = {}
             onStandaloneConfig = {}
             throwOnSend = false
+            rejectOnSend = false
             onSendMessage = {}
+            onSendSharedContact = {}
             throwOnSetLocalConfig = false
             rejectLocalChannelWritesRemaining = 0
             requestNeighborInfoFailure = null
             setFavoriteFailure = null
             sendSharedContactFailure = null
+            onSetFavoriteOn = {}
+            favoriteAdmissions.clear()
+            sharedContactAdmissions.clear()
             neighborInfoRequests.clear()
             nodeRequests.clear()
             onNodeRequest = { NodeRequest.NONE }
@@ -429,9 +475,25 @@ class FakeRadioController :
     }
 
     override suspend fun sendMessage(packet: DataPacket) {
+        prepareSend(packet)
+        recordSent(packet, source = null)
+    }
+
+    override suspend fun sendQueuedMessage(claim: QueuedClaim.Claimed) {
+        prepareSend(claim.packet)
+        sentQueuedClaims.add(claim)
+        recordSent(claim.packet, claim.source)
+    }
+
+    private suspend fun prepareSend(packet: DataPacket) {
         onSendMessage(packet)
         if (throwOnSend) error("Fake send failure")
+        if (rejectOnSend) throw RadioRequestRejectedException("Data packet")
+    }
+
+    private fun recordSent(packet: DataPacket, source: DatabaseSource?) {
         sentPackets.add(packet)
+        sentAdmittedSourceLog.update { it + source }
     }
 
     override fun clearClientNotification() {
@@ -443,9 +505,37 @@ class FakeRadioController :
         if (favorite) favoritedNodes.add(nodeNum) else favoritedNodes.remove(nodeNum)
     }
 
+    override suspend fun setFavoriteOn(
+        session: RadioSessionContext,
+        source: DatabaseSource,
+        node: Node,
+        favorite: Boolean,
+    ): Boolean {
+        if (activeSession.value != session) return false
+        onSetFavoriteOn(node.num)
+        setFavoriteFailure?.let { throw it }
+        if (favorite) favoritedNodes.add(node.num) else favoritedNodes.remove(node.num)
+        favoriteAdmissions += FavoriteAdmission(session, source, node.num, favorite)
+        return true
+    }
+
     override suspend fun sendSharedContact(nodeNum: Int): Boolean {
+        onSendSharedContact(nodeNum)
         sendSharedContactFailure?.let { throw it }
         sentSharedContacts.add(nodeNum)
+        return true
+    }
+
+    override suspend fun sendSharedContactOn(
+        session: RadioSessionContext,
+        source: DatabaseSource,
+        node: Node,
+    ): Boolean {
+        if (activeSession.value != session) return false
+        onSendSharedContact(node.num)
+        sendSharedContactFailure?.let { throw it }
+        sentSharedContacts.add(node.num)
+        sharedContactAdmissions += SharedContactAdmission(session, source, node.num)
         return true
     }
 
@@ -453,8 +543,8 @@ class FakeRadioController :
 
     override suspend fun toggleMuted(nodeNum: Int) {}
 
-    override suspend fun sendReaction(emoji: String, replyId: Int, contactKey: String) {
-        reactions += ReactionSend(emoji, replyId, contactKey)
+    override suspend fun sendReaction(emoji: String, replyId: Int, contactKey: String, source: DatabaseSource?) {
+        reactions += ReactionSend(emoji, replyId, contactKey, source)
         sendReactionFailure?.let { throw it }
     }
 

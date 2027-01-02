@@ -19,13 +19,22 @@ package org.meshtastic.core.testing.message
 import org.meshtastic.core.repository.MessageQueue
 import org.meshtastic.core.repository.PersistedPacketId
 
-/** Recording [MessageQueue]: every enqueued id is kept in order, and [failure] makes [enqueue] throw instead. */
+/**
+ * Recording [MessageQueue]: every enqueue attempt is kept in order — including one [failure] makes throw, so a caller's
+ * retry behavior stays observable — and [failure] additionally makes the attempt throw after being recorded.
+ */
 class FakeMessageQueue : MessageQueue {
     val enqueued = mutableListOf<PersistedPacketId>()
+
+    /** The owning storage token aligned with [enqueued], in call order. */
+    val enqueuedOwners = mutableListOf<String?>()
     var failure: Throwable? = null
 
-    override suspend fun enqueue(persistedId: PersistedPacketId) {
-        failure?.let { throw it }
+    override suspend fun enqueue(persistedId: PersistedPacketId, ownerToken: String?) {
+        // Mirrors the real queues' admission: a blank token is no owning storage binding and schedules nothing.
+        if (ownerToken.isNullOrBlank()) return
         enqueued += persistedId
+        enqueuedOwners += ownerToken
+        failure?.let { throw it }
     }
 }

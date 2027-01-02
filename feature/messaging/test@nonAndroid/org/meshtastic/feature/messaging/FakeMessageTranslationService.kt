@@ -16,6 +16,9 @@
  */
 package org.meshtastic.feature.messaging
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import org.meshtastic.feature.messaging.translation.DownloadResult
 import org.meshtastic.feature.messaging.translation.MessageTranslationService
 import org.meshtastic.feature.messaging.translation.TranslationResult
@@ -28,8 +31,21 @@ internal class FakeMessageTranslationService : MessageTranslationService {
     var availabilityChecks = 0
     val downloadedTags = mutableListOf<List<String>>()
 
+    /**
+     * When set, translate awaits this deferred inside [NonCancellable] and returns its value even though the caller's
+     * operation was cancelled — the delayed, non-cooperative completion the ViewModel's guarded completions must act on
+     * nothing.
+     */
+    var forcedTranslationResult: CompletableDeferred<TranslationResult>? = null
+
+    /** The download-side twin of [forcedTranslationResult]. */
+    var forcedDownloadResult: CompletableDeferred<DownloadResult>? = null
+
     override suspend fun translate(text: String, targetLocale: String): TranslationResult {
         translateCalls++
+        forcedTranslationResult?.let { forced ->
+            return withContext(NonCancellable) { forced.await() }
+        }
         return translateResult
     }
 
@@ -40,6 +56,9 @@ internal class FakeMessageTranslationService : MessageTranslationService {
 
     override suspend fun downloadLanguageModels(languageTags: List<String>): DownloadResult {
         downloadedTags += languageTags
+        forcedDownloadResult?.let { forced ->
+            return withContext(NonCancellable) { forced.await() }
+        }
         return downloadResult
     }
 }

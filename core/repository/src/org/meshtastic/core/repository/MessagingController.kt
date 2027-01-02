@@ -17,6 +17,8 @@
 package org.meshtastic.core.repository
 
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.DatabaseSource
+import org.meshtastic.core.model.Node
 import org.meshtastic.proto.RemoteShell
 import org.meshtastic.proto.SharedContact
 
@@ -29,11 +31,25 @@ import org.meshtastic.proto.SharedContact
  */
 interface MessagingController {
 
-    /** Sends a data packet to the mesh. */
+    /**
+     * Sends an unbound data packet to the mesh. The send is not tied to a queued row, so local history is recorded for
+     * it; queued rows submit through [sendQueuedMessage] with their claim.
+     */
     suspend fun sendMessage(packet: DataPacket)
 
-    /** Sends an emoji reaction to a message. Awaits local DB persistence. */
-    suspend fun sendReaction(emoji: String, replyId: Int, contactKey: String)
+    /**
+     * Sends the packet owned by [claim], a queued-row claim from the packet store. The packet handler validates the
+     * original claim at the radio submission boundary, so a settled or superseded attempt refuses without transmitting
+     * or settling its replacement. No local history is inserted because the claimed row already exists.
+     */
+    suspend fun sendQueuedMessage(claim: QueuedClaim.Claimed)
+
+    /**
+     * Sends an emoji reaction to a message. [source] is the token of the database that supplied the reacted row: a null
+     * or superseded token sends and persists nothing, and no admission is held across the radio send. Awaits local DB
+     * persistence.
+     */
+    suspend fun sendReaction(emoji: String, replyId: Int, contactKey: String, source: DatabaseSource?)
 
     /** Imports a shared contact into the firmware's NodeDB. */
     suspend fun importContact(contact: SharedContact)
@@ -45,6 +61,14 @@ interface MessagingController {
      * @return `true` if the radio accepted the contact, `false` on timeout or failure.
      */
     suspend fun sendSharedContact(nodeNum: Int): Boolean
+
+    /**
+     * Sends our shared contact for [node] through [session]'s SDK admin API only while [session] still owns admission
+     * and [source] still owns the selected database. The contact comes from the source-admitted lookup that supplied
+     * [node], so a replacement database's contact with the same id can never be sent. Best-effort: returns false
+     * without sending when the session or source is gone, the node has no key, or the radio refuses.
+     */
+    suspend fun sendSharedContactOn(session: RadioSessionContext, source: DatabaseSource, node: Node): Boolean
 
     /** A fresh non-zero remote shell session ID, or null without a radio session. */
     fun newRemoteShellSessionId(): Int?

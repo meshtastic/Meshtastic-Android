@@ -16,11 +16,23 @@
  */
 package org.meshtastic.core.service
 
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import org.meshtastic.core.model.DatabaseSource
+import org.meshtastic.core.repository.TransparentModeController
 import org.meshtastic.core.repository.usecase.SendMessageOutcome
+import org.meshtastic.core.repository.usecase.SendMessageUseCaseImpl
+import org.meshtastic.core.testing.message.FakeMessageQueue
 import org.meshtastic.core.testing.message.FakeSendMessageUseCase
+import org.meshtastic.core.testing.node.FakeNodeManager
+import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.packet.FakePacketRepository
 import org.meshtastic.core.testing.platform.FakeMeshNotificationManager
+import org.meshtastic.core.testing.platform.FakePlatformAnalytics
+import org.meshtastic.core.testing.prefs.FakeHomoglyphPrefs
+import org.meshtastic.core.testing.radio.FakeRadioConfigRepository
 import org.meshtastic.core.testing.radio.FakeRadioController
+import org.meshtastic.core.testing.radio.FakeServiceRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -31,12 +43,17 @@ class ConversationActionHandlerTest {
     private val notifications = FakeMeshNotificationManager()
     private val markedRead = mutableListOf<String>()
     private val contactKey = "0!12345678"
+
+    /** Stands in for the database current at action time; a notification action captures no row token. */
+    private var reactionSource: DatabaseSource? = DatabaseSource()
+
     private val handler =
         ConversationActionHandler(
             sendMessageUseCase = sendMessageUseCase,
             radioController = radioController,
             notifications = notifications,
             clearUnreadCount = { key, _ -> markedRead += key },
+            reactionSource = { reactionSource },
         )
 
     private suspend fun reply(text: String?) = handler.handle(
@@ -101,6 +118,50 @@ class ConversationActionHandlerTest {
     }
 
     @Test
+    fun `a reply whose durable save succeeded but queue scheduling failed is treated as sent`() = runTest {
+        val packetRepository = FakePacketRepository()
+        val queue = FakeMessageQueue().apply { failure = IllegalStateException("queue refused") }
+        val analytics = FakePlatformAnalytics()
+        val notifications = FakeMeshNotificationManager()
+        val markedRead = mutableListOf<String>()
+        val radioController = FakeRadioController()
+        val useCase =
+            SendMessageUseCaseImpl(
+                nodeRepository = FakeNodeRepository(),
+                packetRepository = packetRepository,
+                radioController = radioController,
+                homoglyphEncodingPrefs = FakeHomoglyphPrefs(),
+                messageQueue = queue,
+                analytics = analytics,
+                transparentMode =
+                TransparentModeController(
+                    FakeRadioConfigRepository(),
+                    FakeServiceRepository(),
+                    FakeRadioController(),
+                    FakeNodeManager(),
+                    TestScope(),
+                ),
+            )
+        val wired =
+            ConversationActionHandler(
+                sendMessageUseCase = useCase,
+                radioController = radioController,
+                notifications = notifications,
+                clearUnreadCount = { key, _ -> markedRead += key },
+                reactionSource = { packetRepository.currentSource },
+            )
+
+        wired.handle(ConversationActionHandler.ACTION_REPLY, contactKey, "hello back", null, 0)
+
+        assertEquals(1, packetRepository.savedPackets.size)
+        assertEquals(1, queue.enqueued.size, "the failed handoff is attempted once")
+        assertTrue(analytics.named("message_send").isEmpty(), "a refused handoff reports no send action")
+        assertEquals(listOf(contactKey), markedRead)
+        assertEquals(listOf(contactKey), notifications.refreshedConversations)
+        assertTrue(notifications.cancelledMessages.isEmpty())
+    }
+
+    @Test
     fun `a reply without text sends nothing`() = runTest {
         reply(null)
         reply("   ")
@@ -121,7 +182,7 @@ class ConversationActionHandlerTest {
         react("\uD83D\uDC4D")
 
         assertEquals(
-            listOf(FakeRadioController.ReactionSend("\uD83D\uDC4D", 42, contactKey)),
+            listOf(FakeRadioController.ReactionSend("\uD83D\uDC4D", 42, contactKey, reactionSource)),
             radioController.reactions,
         )
         assertEquals(listOf(contactKey), notifications.refreshedConversations)
@@ -143,5 +204,28 @@ class ConversationActionHandlerTest {
 
         assertTrue(markedRead.isEmpty())
         assertTrue(notifications.cancelledMessages.isEmpty())
+    }
+
+    @Test
+    fun `successive taps resolve the reaction against the database current at each tap`() = runTest {
+        val database = FakePacketRepository()
+        val firstDatabase = DatabaseSource()
+        val secondDatabase = DatabaseSource()
+        database.publishMessageSource(firstDatabase)
+        // Built once, the way ConversationActionService wires it: the reaction source must come from the repository
+        // at tap time, so a token captured at construction would keep sending with the first database.
+        val wired =
+            ConversationActionHandler(
+                sendMessageUseCase = sendMessageUseCase,
+                radioController = radioController,
+                notifications = notifications,
+                packetRepository = database,
+            )
+
+        wired.handle(ConversationActionHandler.ACTION_REACT, contactKey, null, "\uD83D\uDC4D", 42)
+        database.publishMessageSource(secondDatabase)
+        wired.handle(ConversationActionHandler.ACTION_REACT, contactKey, null, "\uD83D\uDC4D", 42)
+
+        assertEquals(listOf(firstDatabase, secondDatabase), radioController.reactions.map { it.source })
     }
 }

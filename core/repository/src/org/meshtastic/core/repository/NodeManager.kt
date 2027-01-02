@@ -185,6 +185,17 @@ interface NodeManager : NodeIdLookup {
     /** Session-bound counterpart to [updateNode]; deferred persistence is admitted only for [session]. */
     fun updateNodeForSession(nodeNum: Int, session: RadioSessionContext, channel: Int = 0, transform: (Node) -> Node)
 
+    /**
+     * Runs the source- and session-admitted partial favorite [write] serialized with this node's scheduled full-row
+     * persistence. When [write] returns true, a cached node changes only its favorite flag; a cache miss creates no
+     * default node and schedules no persistence, because the partial write is the favorite's only persistence. A
+     * cache-miss favorite survives a cache load whose snapshot read began before it, so the stale row cannot restore
+     * the previous flag. The cache update applies only within the session generation that started the operation. A
+     * refused [write] leaves the cache untouched. The caller performs radio, session, and source admission inside
+     * [write].
+     */
+    suspend fun applySourceFavorite(nodeNum: Int, favorite: Boolean, write: suspend () -> Boolean): Boolean
+
     /** Removes a node from the in-memory database by its number. */
     fun removeByNodenum(nodeNum: Int)
 

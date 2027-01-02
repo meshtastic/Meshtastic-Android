@@ -45,15 +45,20 @@ import org.meshtastic.core.common.state.RadioOperationLock
 import org.meshtastic.core.common.util.NO_DEVICE_SELECTED
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.Position
 import org.meshtastic.core.network.repository.SerialDevicePresence
 import org.meshtastic.core.repository.ConnectionIdentity
+import org.meshtastic.core.repository.DatabaseOwner
 import org.meshtastic.core.repository.EditSettingsTransactionException
 import org.meshtastic.core.repository.LinkAdmissionState
 import org.meshtastic.core.repository.LocalNodeUnavailableException
+import org.meshtastic.core.repository.PersistedPacket
+import org.meshtastic.core.repository.PersistedPacketId
+import org.meshtastic.core.repository.QueuedClaim
 import org.meshtastic.core.repository.REMOTE_READ_TIMEOUT
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioRequestRejectedException
@@ -518,6 +523,29 @@ class RadioControllerImplTest {
             listOf(FakeMeshDataHandler.RememberedPacket(packet, 456, updateNotification = false, session = null)),
             dataHandler.rememberedPackets,
         )
+    }
+
+    @Test
+    fun queuedClaimSendSkipsUnboundHistoryPersistenceAndKeepsAnalytics() = runTest {
+        val controller = createController(scope = backgroundScope, myNodeNum = 456)
+        val packet = DataPacket(to = NodeAddress.ID_BROADCAST, channel = 1, text = "queued")
+        val source = packetRepository.activeSource()
+        val claim =
+            QueuedClaim.Claimed(
+                persisted = PersistedPacket(PersistedPacketId(456, 42L), packet, source, attemptToken = 7L),
+                owner = DatabaseOwner("storage-1"),
+            )
+
+        controller.sendQueuedMessage(claim)
+
+        assertEquals(listOf(claim), packetHandler.sentQueuedClaims)
+        assertEquals(listOf(packet), packetHandler.sentPackets)
+        assertEquals(listOf(source), packetHandler.sentAdmittedSources)
+        assertTrue(
+            dataHandler.rememberedPackets.isEmpty(),
+            "a queued claim send must not write history through the unbound path",
+        )
+        assertEquals(listOf("data_send"), analytics.events.map { it.first })
     }
 
     @Test
@@ -2610,18 +2638,14 @@ class RadioControllerImplTest {
     @Test
     fun sendReactionPersistsToDatabase() = runTest {
         val controller = createController(scope = backgroundScope)
-        val user =
-            User.Builder()
-                .also { wb ->
-                    wb.id = "!abcd1234"
-                    wb.long_name = "Test"
-                    wb.short_name = "T"
-                }
-                .build()
-        val node = Node(num = 1234, user = user)
-        nodeManager.setNodes(listOf(node))
+        nodeManager.setNodes(listOf(destinationNode()))
 
-        controller.sendReaction(emoji = "👍", replyId = 42, contactKey = "0!dest5678")
+        controller.sendReaction(
+            emoji = "👍",
+            replyId = 42,
+            contactKey = "0!dest5678",
+            source = packetRepository.activeSource(),
+        )
 
         // Reaction must be persisted (not fire-and-forget) with the queue-admission QUEUED status.
         assertEquals(1, packetHandler.sentPackets.size)
@@ -2629,23 +2653,95 @@ class RadioControllerImplTest {
     }
 
     @Test
+    fun sendReactionWithoutASourceSendsAndPersistsNothing() = runTest {
+        val controller = createController(scope = backgroundScope)
+        nodeManager.setNodes(listOf(destinationNode()))
+
+        controller.sendReaction(emoji = "👍", replyId = 42, contactKey = "0!dest5678", source = null)
+
+        // A deliberate reaction always carries its row's database token; without one, neither the radio nor the
+        // store may act.
+        assertEquals(0, packetHandler.sentPackets.size)
+        assertTrue(packetRepository.insertedReactions.isEmpty())
+    }
+
+    @Test
+    fun sendReactionOnASupersededSourceSendsAndPersistsNothing() = runTest {
+        val controller = createController(scope = backgroundScope)
+        nodeManager.setNodes(listOf(destinationNode()))
+        val captured = packetRepository.activeSource()
+        packetRepository.publishMessageSource(DatabaseSource())
+
+        controller.sendReaction(emoji = "👍", replyId = 42, contactKey = "0!dest5678", source = captured)
+
+        // A switch that completed before the send refuses the captured token outright: the replacement database's
+        // colliding packet id is never reached, and nothing transmits either.
+        assertEquals(0, packetHandler.sentPackets.size)
+        assertTrue(packetRepository.insertedReactions.isEmpty())
+    }
+
+    @Test
+    fun sendReactionCarriesTheRowTokenToTheRadioSubmit() = runTest {
+        val controller = createController(scope = backgroundScope)
+        nodeManager.setNodes(listOf(destinationNode()))
+        val source = packetRepository.activeSource()
+
+        controller.sendReaction(emoji = "👍", replyId = 42, contactKey = "0!dest5678", source = source)
+
+        // The token rides into the send itself, where the submit re-checks it against the database current at that
+        // instant; a switch landing after the pre-send refusal is caught at the radio boundary instead.
+        assertEquals(1, packetHandler.sentPackets.size)
+        assertEquals(listOf(source), packetHandler.sentAdmittedSources)
+    }
+
+    @Test
+    fun sendReactionInARetiredConversationSendsAndPersistsNothing() = runTest {
+        val controller = createController(scope = backgroundScope)
+        nodeManager.setNodes(listOf(destinationNode()))
+
+        controller.sendReaction(
+            emoji = "👍",
+            replyId = 42,
+            contactKey = "~retired^all",
+            source = packetRepository.activeSource(),
+        )
+
+        // A retired key refuses even under the token that is current right now: a frozen conversation has no live
+        // channel to transmit on and no row to attach to.
+        assertEquals(0, packetHandler.sentPackets.size)
+        assertTrue(packetRepository.insertedReactions.isEmpty())
+    }
+
+    @Test
+    fun sendReactionRefusesTheInsertWhenTheDatabaseSwitchesMidSend() = runTest {
+        val controller = createController(scope = backgroundScope)
+        nodeManager.setNodes(listOf(destinationNode()))
+        val captured = packetRepository.activeSource()
+        // The switch happens while the radio send is suspended: the reaction can neither attach to the replacement
+        // database's row nor trigger a second send.
+        packetHandler.onSendData = { packetRepository.publishMessageSource(DatabaseSource()) }
+
+        controller.sendReaction(emoji = "👍", replyId = 42, contactKey = "0!dest5678", source = captured)
+
+        assertEquals(1, packetHandler.sentPackets.size)
+        assertTrue(packetRepository.insertedReactions.isEmpty())
+    }
+
+    @Test
     fun sendReactionDoesNotPersistWhenQueueRejects() = runTest {
         val controller = createController(scope = backgroundScope)
-        val user =
-            User.Builder()
-                .also { wb ->
-                    wb.id = "!abcd1234"
-                    wb.long_name = "Test"
-                    wb.short_name = "T"
-                }
-                .build()
-        nodeManager.setNodes(listOf(Node(num = 1234, user = user)))
+        nodeManager.setNodes(listOf(destinationNode()))
         val rejection = RadioRequestRejectedException("Reaction")
         packetHandler.sendDataFailure = rejection
 
         val failure =
             assertFailsWith<RadioRequestRejectedException> {
-                controller.sendReaction(emoji = "👍", replyId = 42, contactKey = "0!dest5678")
+                controller.sendReaction(
+                    emoji = "👍",
+                    replyId = 42,
+                    contactKey = "0!dest5678",
+                    source = packetRepository.activeSource(),
+                )
             }
 
         assertSame(rejection, failure)
@@ -2655,18 +2751,15 @@ class RadioControllerImplTest {
     @Test
     fun sendReactionFallsBackToQueuedWhenSenderLeavesStatusNull() = runTest {
         val controller = createController(scope = backgroundScope)
-        val user =
-            User.Builder()
-                .also { wb ->
-                    wb.id = "!abcd1234"
-                    wb.long_name = "Test"
-                    wb.short_name = "T"
-                }
-                .build()
-        nodeManager.setNodes(listOf(Node(num = 1234, user = user)))
+        nodeManager.setNodes(listOf(destinationNode()))
         packetHandler.onSendData = { it.status = null }
 
-        controller.sendReaction(emoji = "👍", replyId = 42, contactKey = "0!dest5678")
+        controller.sendReaction(
+            emoji = "👍",
+            replyId = 42,
+            contactKey = "0!dest5678",
+            source = packetRepository.activeSource(),
+        )
 
         assertEquals(MessageStatus.QUEUED, packetRepository.insertedReactions.single().first.status)
     }
@@ -3235,6 +3328,19 @@ class RadioControllerImplTest {
                 .build()
         return transport to client
     }
+
+    /** The destination node the reaction tests address. */
+    private fun destinationNode() = Node(
+        num = 1234,
+        user =
+        User.Builder()
+            .also { wb ->
+                wb.id = "!dest5678"
+                wb.long_name = "Test"
+                wb.short_name = "T"
+            }
+            .build(),
+    )
 
     private fun hamAdminOf(packet: MeshPacket): AdminMessage? =
         packet.decoded?.takeIf { it.portnum == PortNum.ADMIN_APP }?.let { AdminMessage.ADAPTER.decode(it.payload) }

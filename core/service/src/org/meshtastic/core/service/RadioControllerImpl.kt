@@ -175,6 +175,7 @@ class RadioControllerImpl(
     NodeController by NodeControllerImpl(
         sessionAdmin,
         nodeManager,
+        nodeRepository,
         serviceNotifications,
         packetRepository,
         scope,

@@ -34,15 +34,19 @@ import org.meshtastic.core.database.entity.MyNodeEntity
 import org.meshtastic.core.database.entity.Packet
 import org.meshtastic.core.database.entity.ReactionEntity
 import org.meshtastic.core.database.getInMemoryDatabaseBuilder
+import org.meshtastic.core.model.ContactKey
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.NodeAddress
+import org.meshtastic.proto.Data
+import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -198,6 +202,113 @@ class PacketDaoAtomicTransactionTest {
         assertFails { packetDao.updateLastReadMessage(contact, messageUuid = 42L, lastReadTimestamp = 1000L) }
 
         assertNull(packetDao.getContactSettings(contact), "the preceding insert must roll back with the failed update")
+    }
+
+    @Test
+    fun admitReadAcknowledgmentRollsBackWatermarkAndUnreadRowsWhenClearFails() = runTest {
+        seedMyNodeInfo()
+        val contact = "ack-rollback"
+        packetDao.insertContactSettingsIgnore(
+            listOf(ContactSettings(contact_key = contact, lastReadMessageUuid = 7L, lastReadMessageTimestamp = 100L)),
+        )
+        packetDao.insert(textPacket(contact, "unread in window", time = 500L, packetId = 1).copy(read = false))
+        packetDao.insert(textPacket(contact, "unread after marker", time = 1500L, packetId = 2).copy(read = false))
+        database.useWriterConnection {
+            it.executeSQL(
+                """
+                CREATE TRIGGER fail_unread_clear
+                BEFORE UPDATE ON packet
+                WHEN OLD.contact_key = '$contact' AND OLD.read = 0
+                BEGIN
+                    SELECT RAISE(ABORT, 'forced unread clear failure');
+                END
+                """
+                    .trimIndent(),
+            )
+        }
+
+        // The watermark update advances first in the transaction, then the unread clear aborts: both writes must
+        // roll back together so the watermark cannot stay advanced over unread rows.
+        assertFails { packetDao.admitReadAcknowledgment(contact, messageUuid = 8L, lastReadTimestamp = 1000L) }
+
+        val rolledBack = assertNotNull(packetDao.getContactSettings(contact))
+        assertEquals(7L, rolledBack.lastReadMessageUuid, "the watermark uuid must roll back")
+        assertEquals(100L, rolledBack.lastReadMessageTimestamp, "the watermark timestamp must roll back")
+        assertFalse(packetDao.findPacketsWithId(1).single().read, "unread rows must stay unread after rollback")
+        assertFalse(packetDao.findPacketsWithId(2).single().read, "later unread rows must also stay unread")
+
+        database.useWriterConnection { it.executeSQL("DROP TRIGGER fail_unread_clear") }
+        assertTrue(
+            packetDao.admitReadAcknowledgment(contact, messageUuid = 8L, lastReadTimestamp = 1000L),
+            "a retry after the failed clear advances from the untouched watermark",
+        )
+        val recovered = assertNotNull(packetDao.getContactSettings(contact))
+        assertEquals(8L, recovered.lastReadMessageUuid)
+        assertEquals(1000L, recovered.lastReadMessageTimestamp)
+        assertTrue(packetDao.findPacketsWithId(1).single().read, "the retry clears the unread row in its window")
+        assertFalse(packetDao.findPacketsWithId(2).single().read, "rows after the retry timestamp stay unread")
+    }
+
+    @Test
+    fun admitReadAcknowledgmentReturnsTrueOnAdvanceAndFalseOnCoveredTimestamp() = runTest {
+        seedMyNodeInfo()
+        val contact = "0${NodeAddress.ID_BROADCAST}"
+        packetDao.insert(textPacket(contact, "unread covered", time = 500L, packetId = 1).copy(read = false))
+        packetDao.insert(textPacket(contact, "after marker", time = 1500L, packetId = 2).copy(read = false))
+
+        assertTrue(
+            packetDao.admitReadAcknowledgment(contact, messageUuid = 10L, lastReadTimestamp = 1000L),
+            "an acknowledgment newer than the watermark advances it",
+        )
+        val settings = assertNotNull(packetDao.getContactSettings(contact))
+        assertEquals(10L, settings.lastReadMessageUuid)
+        assertEquals(1000L, settings.lastReadMessageTimestamp)
+        assertTrue(packetDao.findPacketsWithId(1).single().read, "rows at or before the watermark clear")
+        assertFalse(packetDao.findPacketsWithId(2).single().read, "rows after the watermark stay unread")
+
+        packetDao.insert(textPacket(contact, "covered unread", time = 600L, packetId = 3).copy(read = false))
+        assertFalse(
+            packetDao.admitReadAcknowledgment(contact, messageUuid = 11L, lastReadTimestamp = 1000L),
+            "a covered equal timestamp does not advance",
+        )
+        assertFalse(
+            packetDao.admitReadAcknowledgment(contact, messageUuid = 12L, lastReadTimestamp = 900L),
+            "a covered older timestamp does not advance",
+        )
+        assertEquals(10L, packetDao.getContactSettings(contact)?.lastReadMessageUuid)
+        assertEquals(1000L, packetDao.getContactSettings(contact)?.lastReadMessageTimestamp)
+        assertFalse(
+            packetDao.findPacketsWithId(3).single().read,
+            "a covered acknowledgment must not clear an unread row inside its timestamp window",
+        )
+    }
+
+    @Test
+    fun concurrentReadAcknowledgmentsAdvanceOnceAndClearUnreadRows() = runTest {
+        seedMyNodeInfo()
+        val contact = "concurrent-read-ack"
+        packetDao.insert(textPacket(contact, "unread", time = 500L, packetId = 1).copy(read = false))
+        val start = CompletableDeferred<Unit>()
+        val acknowledgments =
+            List(2) {
+                async(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
+                    start.await()
+                    packetDao.admitReadAcknowledgment(contact, messageUuid = 42L, lastReadTimestamp = 1000L)
+                }
+            }
+
+        start.complete(Unit)
+        val results = acknowledgments.awaitAll()
+
+        assertEquals(
+            1,
+            results.count { it },
+            "exactly one concurrent acknowledgment advances the watermark; the covered one applies nothing",
+        )
+        val settings = assertNotNull(packetDao.getContactSettings(contact))
+        assertEquals(42L, settings.lastReadMessageUuid)
+        assertEquals(1000L, settings.lastReadMessageTimestamp)
+        assertTrue(packetDao.findPacketsWithId(1).single().read, "the advancing acknowledgment clears unread rows")
     }
 
     @Test
@@ -873,6 +984,188 @@ class PacketDaoAtomicTransactionTest {
         assertEquals(MessageStatus.UNKNOWN, packet.data.status, "unrelated hash should be untouched")
     }
 
+    // ── claimQueuedPacket / rollbackEnroutePacket / failEnroutePacket ────────────
+
+    @Test
+    fun claimQueuedPacketCollectsOnlyMatchingQueuedSiblings() = runTest {
+        seedMyNodeInfo()
+        val mainUuid =
+            packetDao.insertAndGetId(
+                textPacket("main", "main", 100, packetId = 400, status = MessageStatus.QUEUED),
+            )
+        val siblingUuid =
+            packetDao.insertAndGetId(
+                textPacket("sibling", "sibling", 200, packetId = 400, status = MessageStatus.QUEUED),
+            )
+        val otherPacketIdUuid =
+            packetDao.insertAndGetId(
+                textPacket("other", "other", 250, packetId = 401, status = MessageStatus.QUEUED),
+            )
+        val retiredUuid =
+            packetDao.insertAndGetId(
+                textPacket(
+                    ContactKey.retiredBroadcast("old").value,
+                    "retired",
+                    300,
+                    packetId = 400,
+                    status = MessageStatus.QUEUED,
+                ),
+            )
+        val enrouteUuid =
+            packetDao.insertAndGetId(
+                textPacket("enroute", "enroute", 400, packetId = 400, status = MessageStatus.ENROUTE),
+            )
+        val otherNodeUuid =
+            packetDao.insertAndGetId(
+                textPacket(
+                    "main",
+                    "other node",
+                    500,
+                    packetId = 400,
+                    status = MessageStatus.QUEUED,
+                    ownerNodeNum = myNodeNum + 1,
+                ),
+            )
+
+        val claimed = assertNotNull(packetDao.claimQueuedPacket(myNodeNum, mainUuid))
+
+        assertEquals(MessageStatus.QUEUED, claimed.packet.data.status, "claim returns the pre-transition row")
+        assertEquals(setOf(siblingUuid), claimed.queuedSiblings.map { it.uuid }.toSet())
+        assertEquals(
+            MessageStatus.ENROUTE,
+            packetDao.getPacketByPersistedId(myNodeNum, mainUuid)?.data?.status,
+        )
+        assertEquals(
+            MessageStatus.QUEUED,
+            packetDao.getPacketByPersistedId(myNodeNum, siblingUuid)?.data?.status,
+        )
+        assertEquals(MessageStatus.QUEUED, packetDao.getPacketByUuid(otherPacketIdUuid)?.data?.status)
+        assertEquals(MessageStatus.QUEUED, packetDao.getPacketByUuid(retiredUuid)?.data?.status)
+        assertEquals(MessageStatus.ENROUTE, packetDao.getPacketByUuid(enrouteUuid)?.data?.status)
+        assertEquals(MessageStatus.QUEUED, packetDao.getPacketByUuid(otherNodeUuid)?.data?.status)
+    }
+
+    @Test
+    fun rollbackAndFailEnroutePacketRejectMismatchedPacketId() = runTest {
+        seedMyNodeInfo()
+        val uuid =
+            packetDao.insertAndGetId(
+                textPacket("contact", "message", 100, packetId = 500, status = MessageStatus.ENROUTE),
+            )
+
+        assertFalse(packetDao.rollbackEnroutePacket(myNodeNum, uuid, 501))
+        assertFalse(packetDao.failEnroutePacket(myNodeNum, uuid, 501))
+        assertEquals(MessageStatus.ENROUTE, packetDao.getPacketByPersistedId(myNodeNum, uuid)?.data?.status)
+
+        assertTrue(packetDao.rollbackEnroutePacket(myNodeNum, uuid, 500))
+        assertEquals(MessageStatus.QUEUED, packetDao.getPacketByPersistedId(myNodeNum, uuid)?.data?.status)
+
+        packetDao.requeueMessage(uuid, 501)
+        assertNotNull(packetDao.claimQueuedPacket(myNodeNum, uuid))
+        assertFalse(packetDao.rollbackEnroutePacket(myNodeNum, uuid, 500))
+        assertFalse(packetDao.failEnroutePacket(myNodeNum, uuid, 500))
+        assertEquals(MessageStatus.ENROUTE, packetDao.getPacketByPersistedId(myNodeNum, uuid)?.data?.status)
+
+        assertTrue(packetDao.failEnroutePacket(myNodeNum, uuid, 501))
+        assertEquals(MessageStatus.ERROR, packetDao.getPacketByPersistedId(myNodeNum, uuid)?.data?.status)
+    }
+
+    // ── deleteContacts ───────────────────────────────────────────────────────────
+
+    @Test
+    fun deleteContactsBatchesLookupAndDeleteAcrossBindLimit() = runTest {
+        seedMyNodeInfo()
+        val contacts = (0..SQLITE_MAX_BIND_PARAMETERS).map { "0!batch$it" }
+        val deletedUuids = mutableSetOf<Long>()
+        var firstContactUuid = 0L
+        contacts.forEachIndexed { index, contact ->
+            val uuid =
+                packetDao.insertAndGetId(
+                    textPacket(contact, "message $index", time = index.toLong(), packetId = 1000 + index),
+                )
+            if (index == 0) firstContactUuid = uuid
+            deletedUuids += uuid
+        }
+        val nodeZeroUuid =
+            packetDao.insertAndGetId(
+                textPacket(
+                    contacts.first(),
+                    "node zero",
+                    2000,
+                    packetId = 2000,
+                    ownerNodeNum = 0,
+                ),
+            )
+        deletedUuids += nodeZeroUuid
+        val otherNodeUuid =
+            packetDao.insertAndGetId(
+                textPacket(
+                    contacts.last(),
+                    "other node",
+                    2001,
+                    packetId = 2001,
+                    ownerNodeNum = myNodeNum + 1,
+                ),
+            )
+        val unrelatedContact = "0!unrelated"
+        val unrelatedUuid = packetDao.insertAndGetId(textPacket(unrelatedContact, "keep", 2002, packetId = 2002))
+        packetDao.setDraft(contacts.first(), "first draft")
+        packetDao.setDraft(contacts.last(), "last draft")
+        packetDao.setDraft(unrelatedContact, "keep draft")
+
+        assertTrue(packetDao.deleteContacts(emptyList()).isEmpty(), "an empty contact list is a no-op")
+        assertTrue(packetDao.deleteContacts(listOf("")).isEmpty(), "an empty contact key matches no rows")
+        assertEquals("keep draft", packetDao.getDraft(unrelatedContact))
+        assertNotNull(packetDao.getPacketByUuid(unrelatedUuid))
+
+        val deleted = packetDao.deleteContacts(contacts)
+
+        assertEquals(deletedUuids, deleted.map { it.uuid }.toSet())
+        assertEquals(contacts.size + 1, deleted.size)
+        assertNull(packetDao.getPacketByUuid(firstContactUuid))
+        assertNull(packetDao.getPacketByUuid(nodeZeroUuid))
+        assertNotNull(packetDao.getPacketByUuid(otherNodeUuid), "an unrelated node's row survives")
+        assertNotNull(packetDao.getPacketByUuid(unrelatedUuid), "an unrelated contact's row survives")
+        assertEquals(1, packetDao.getAllPackets(PortNum.TEXT_MESSAGE_APP.value).first().size)
+        assertEquals("first draft", packetDao.getDraft(contacts.first()), "contact settings survive packet deletion")
+        assertEquals("last draft", packetDao.getDraft(contacts.last()), "contact settings survive packet deletion")
+        assertEquals("keep draft", packetDao.getDraft(unrelatedContact))
+    }
+
+    @Test
+    fun deleteContactsRollsBackEarlierChunkWhenLaterChunkFails() = runTest {
+        seedMyNodeInfo()
+        val contacts = (0..SQLITE_MAX_BIND_PARAMETERS).map { "0!rollback$it" }
+        val firstUuid = packetDao.insertAndGetId(textPacket(contacts.first(), "first", 100, packetId = 300))
+        val secondUuid = packetDao.insertAndGetId(textPacket(contacts.last(), "second", 200, packetId = 301))
+        packetDao.setDraft(contacts.first(), "first draft")
+        packetDao.setDraft(contacts.last(), "second draft")
+        database.useWriterConnection {
+            it.executeSQL(
+                """
+                CREATE TRIGGER fail_contact_delete_chunk
+                BEFORE DELETE ON packet
+                WHEN OLD.uuid = $secondUuid
+                BEGIN
+                    SELECT RAISE(ABORT, 'forced later contact-delete chunk failure');
+                END
+                """
+                    .trimIndent(),
+            )
+        }
+
+        assertFails { packetDao.deleteContacts(contacts) }
+
+        assertNotNull(packetDao.getPacketByUuid(firstUuid), "the first chunk's packet must roll back")
+        assertNotNull(packetDao.getPacketByUuid(secondUuid), "the failing chunk's packet must remain")
+        assertEquals(
+            "first draft",
+            packetDao.getDraft(contacts.first()),
+            "contact settings are not part of the packet deletion",
+        )
+        assertEquals("second draft", packetDao.getDraft(contacts.last()))
+    }
+
     // ── deleteMessagesAtomic ─────────────────────────────────────────────────────
 
     @Test
@@ -970,5 +1263,100 @@ class PacketDaoAtomicTransactionTest {
         assertEquals(1, packetDao.findPacketsWithId(firstPacketId).size, "the first chunk must roll back")
         assertEquals(1, packetDao.findPacketsWithId(secondPacketId).size, "the failing row must remain")
         assertEquals(1, packetDao.findReactionsWithId(firstPacketId).size, "first-chunk reactions must roll back")
+    }
+
+    @Test
+    fun updatePacketsWritesOnlySuppliedRows() = runTest {
+        seedMyNodeInfo()
+        val contact = "0!updated"
+        val firstUuid =
+            packetDao.insertAndGetId(
+                textPacket(contact, "first", 100, packetId = 601, status = MessageStatus.QUEUED),
+            )
+        val secondUuid =
+            packetDao.insertAndGetId(
+                textPacket(contact, "second", 200, packetId = 602, status = MessageStatus.QUEUED),
+            )
+        val untouchedUuid =
+            packetDao.insertAndGetId(
+                textPacket(contact, "untouched", 300, packetId = 603, status = MessageStatus.QUEUED),
+            )
+        val first = assertNotNull(packetDao.getPacketByPersistedId(myNodeNum, firstUuid))
+        val second = assertNotNull(packetDao.getPacketByPersistedId(myNodeNum, secondUuid))
+        val untouched = assertNotNull(packetDao.getPacketByPersistedId(myNodeNum, untouchedUuid))
+
+        packetDao.updatePackets(
+            listOf(
+                first.copy(data = first.data.copy(status = MessageStatus.ENROUTE), messageText = "first updated"),
+                second.copy(data = second.data.copy(status = MessageStatus.DELIVERED), messageText = "second updated"),
+            ),
+        )
+
+        val updatedFirst = assertNotNull(packetDao.getPacketByPersistedId(myNodeNum, firstUuid))
+        val updatedSecond = assertNotNull(packetDao.getPacketByPersistedId(myNodeNum, secondUuid))
+        val retained = assertNotNull(packetDao.getPacketByPersistedId(myNodeNum, untouchedUuid))
+        assertEquals(MessageStatus.ENROUTE, updatedFirst.data.status)
+        assertEquals("first updated", updatedFirst.messageText)
+        assertEquals(MessageStatus.DELIVERED, updatedSecond.data.status)
+        assertEquals("second updated", updatedSecond.messageText)
+        assertEquals(untouched, retained, "a row outside the supplied list stays untouched")
+    }
+
+    @Test
+    fun resolveOutgoingMessageStatusMatchReturnsMatchingRowWithoutUpdatingIt() = runTest {
+        seedMyNodeInfo()
+        val packetId = 701
+        val outgoingUuid =
+            packetDao.insertAndGetId(
+                textPacket(
+                    "0!22222222",
+                    "outgoing",
+                    100,
+                    packetId = packetId,
+                    to = "!22222222",
+                    status = MessageStatus.QUEUED,
+                ),
+            )
+        val inboundUuid =
+            packetDao.insertAndGetId(
+                textPacket(
+                    "0!33333333",
+                    "inbound",
+                    200,
+                    packetId = packetId,
+                    from = "!33333333",
+                    to = "!11111111",
+                    status = MessageStatus.RECEIVED,
+                ),
+            )
+        val outgoingPacket =
+            MeshPacket.Builder()
+                .also { builder ->
+                    builder.from = 0x11111111
+                    builder.to = 0x22222222
+                    builder.id = packetId
+                    builder.decoded =
+                        Data.Builder().also { decoded -> decoded.portnum = PortNum.TEXT_MESSAGE_APP }.build()
+                }
+                .build()
+        val before = assertNotNull(packetDao.getPacketByPersistedId(myNodeNum, outgoingUuid))
+
+        val resolved =
+            assertNotNull(
+                packetDao.resolveOutgoingMessageStatusMatch(outgoingPacket, MessageStatus.DELIVERED),
+                "the resolver matches the outgoing row and ignores the inbound collision",
+            )
+
+        assertEquals(outgoingUuid, resolved.uuid)
+        assertEquals(before, resolved, "resolution returns the stored row unchanged")
+        assertEquals(
+            before,
+            assertNotNull(packetDao.getPacketByPersistedId(myNodeNum, outgoingUuid)),
+            "resolution does not write the row",
+        )
+        assertEquals(
+            MessageStatus.RECEIVED,
+            assertNotNull(packetDao.getPacketByPersistedId(myNodeNum, inboundUuid)).data.status,
+        )
     }
 }

@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import org.meshtastic.core.model.DatabaseSource
 import org.meshtastic.core.model.MyNodeInfo
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeSortOption
@@ -63,6 +64,20 @@ class FakeNodeRepository :
 
     private val _nodeDBbyNum = mutableStateFlow<Map<Int, Node>>(emptyMap())
     override val nodeDBbyNum: StateFlow<Map<Int, Node>> = _nodeDBbyNum
+
+    /** The token standing in for the active database for source-bound reads and writes. */
+    private val nodeSource = mutableStateFlow(DatabaseSource())
+
+    /** Simulates the active node database moving. */
+    fun publishSource(source: DatabaseSource) {
+        nodeSource.value = source
+    }
+
+    /** Runs inside [getNodeForSource] before admission, so a test can switch the database or session mid-lookup. */
+    var onGetNodeForSource: suspend (String, DatabaseSource) -> Unit = { _, _ -> }
+
+    /** Runs inside [setFavoriteForSource] before admission, so a test can switch the database mid-write. */
+    var onSetFavoriteForSource: suspend (Int, Boolean, DatabaseSource) -> Unit = { _, _, _ -> }
 
     private val countsOverride = mutableStateFlow<Pair<Int, Int>?>(null)
 
@@ -114,6 +129,8 @@ class FakeNodeRepository :
             setNodeDisplayNameFailure = null
             nodeDbSnapshotProvider = null
             onMyNodeInfoSet = null
+            onGetNodeForSource = { _, _ -> }
+            onSetFavoriteForSource = { _, _, _ -> }
         }
     }
 
@@ -125,6 +142,12 @@ class FakeNodeRepository :
 
     override fun getNode(userId: String): Node = _nodeDBbyNum.value.values.find { it.user.id == userId }
         ?: Node(num = 0, user = User.Builder().also { wb -> wb.id = userId }.build())
+
+    override suspend fun getNodeForSource(userId: String, source: DatabaseSource): Node? {
+        onGetNodeForSource(userId, source)
+        if (source != nodeSource.value) return null
+        return _nodeDBbyNum.value.values.find { it.user.id == userId }
+    }
 
     override fun getUser(nodeNum: Int): User = _nodeDBbyNum.value[nodeNum]?.user ?: User.Builder().build()
 
@@ -236,6 +259,14 @@ class FakeNodeRepository :
         upserted += node
         onUpsert(node)
         _nodeDBbyNum.value = _nodeDBbyNum.value + (node.num to node)
+    }
+
+    override suspend fun setFavoriteForSource(nodeNum: Int, favorite: Boolean, source: DatabaseSource): Boolean {
+        onSetFavoriteForSource(nodeNum, favorite, source)
+        val node = _nodeDBbyNum.value[nodeNum]
+        if (source != nodeSource.value || node == null) return false
+        _nodeDBbyNum.value = _nodeDBbyNum.value + (nodeNum to node.copy(isFavorite = favorite))
+        return true
     }
 
     override suspend fun installConfig(mi: MyNodeInfo, nodes: List<Node>): List<Int> {

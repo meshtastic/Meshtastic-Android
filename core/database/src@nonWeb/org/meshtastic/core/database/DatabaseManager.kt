@@ -68,6 +68,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -83,6 +84,7 @@ import org.meshtastic.core.di.CoroutineDispatchers
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration
 import kotlin.time.TimeSource
+import kotlin.uuid.Uuid
 import org.meshtastic.core.common.database.DatabaseManager as SharedDatabaseManager
 
 internal const val MAX_CONSECUTIVE_FLOW_POOL_RECOVERIES = 3
@@ -132,6 +134,7 @@ internal fun pendingRouteDbNames(preferences: Preferences): Set<String> = prefer
 @OptIn(ExperimentalCoroutinesApi::class)
 open class DatabaseManager(private val datastore: DatabaseDataStore, private val dispatchers: CoroutineDispatchers) :
     DatabaseProvider,
+    StorageRetirementSource,
     SharedDatabaseManager {
 
     private val managerScope = CoroutineScope(SupervisorJob() + dispatchers.default)
@@ -403,6 +406,17 @@ open class DatabaseManager(private val datastore: DatabaseDataStore, private val
     override val currentDb: StateFlow<MeshtasticDatabase>
         get() = _currentDb
 
+    private val _currentDbRevision = MutableStateFlow(0L)
+    override val currentDbRevision: StateFlow<Long> = _currentDbRevision
+
+    /** Publishes [database] and advances the publication revision only when the active value actually changes. */
+    private fun publishCurrentDb(database: MeshtasticDatabase) {
+        if (_currentDb.value !== database) {
+            _currentDb.value = database
+            _currentDbRevision.update { it + 1 }
+        }
+    }
+
     /**
      * Re-latches long-lived DAO flows on database switches and recovers the active Room pool when a latch stalls
      * ([DbFlowStalledException]). A failed query is never replayed on the same pool; publishing the replacement causes
@@ -473,6 +487,19 @@ open class DatabaseManager(private val datastore: DatabaseDataStore, private val
             // reported it and marked the file to move aside on its next open (markCorruptForNextOpen).
             if (failure is CancellationException || !isDbCorruptException(failure)) throw failure
         }
+
+    /**
+     * Arms only the first-emission watchdog for a nested latch; the enclosing [observeCurrentDb] collector catches the
+     * resulting [DbFlowStalledException] and owns pool recovery and the shared consecutive-recovery budget.
+     */
+    override fun <T> observeFirstEmissionOn(
+        database: MeshtasticDatabase,
+        name: String?,
+        query: (MeshtasticDatabase) -> Flow<T>,
+    ): Flow<T> = query(database).requireFirstEmissionWithin(
+        FLOW_FIRST_EMISSION_TIMEOUT_MS,
+        CoroutineName(name ?: callerOf(query)),
+    ) {}
 
     /**
      * Fails the flow with [DbFlowStalledException] if the first value does not arrive within [timeoutMs].
@@ -751,6 +778,7 @@ open class DatabaseManager(private val datastore: DatabaseDataStore, private val
         for (file in sidecars + dbFile) {
             if (fileSystem.exists(file)) fileSystem.atomicMove(file, DatabaseBackup.sibling(file, suffix))
         }
+        forgetStorageIdentity(dbName)
     }
 
     private fun checkOpen() {
@@ -786,10 +814,38 @@ open class DatabaseManager(private val datastore: DatabaseDataStore, private val
     }
 
     /**
-     * Builds a new [MeshtasticDatabase] for [dbName]. Tests override this to control file placement (temp directory
-     * instead of the platform data dir). Production delegates to the platform-specific [getDatabaseBuilder].
+     * Builds a new [MeshtasticDatabase] for [dbName]. The default builds the platform file-backed pool and stamps
+     * [MeshtasticDatabase.storageIdentity] with the identity of the backing storage incarnation. Tests override this to
+     * control file placement (temp directory instead of the platform data dir); an override that still builds a
+     * file-backed pool must stamp [backingStorageIdentity], while an in-memory override leaves the fresh per-pool
+     * identity so distinct pools never alias each other's storage.
      */
-    protected open fun buildDatabase(dbName: String): MeshtasticDatabase = getDatabaseBuilder(dbName).build()
+    protected open fun buildDatabase(dbName: String): MeshtasticDatabase =
+        getDatabaseBuilder(dbName).build().also { it.storageIdentity = backingStorageIdentity(dbName) }
+
+    /**
+     * Identity of [dbName]'s backing storage within this manager lifetime. It is stable across legitimate pool reopens
+     * over the same stored database (including wedge recovery) and changes when the stored database is deleted,
+     * retired, moved aside as corrupt, or replaced by a staged restore, so work bound to an evicted database can never
+     * claim a colliding row of the recreated one. A new process mints a fresh identity; queued rows are rebound to it
+     * when the reconnect enumeration runs. In-memory overrides have no backing storage and keep their fresh identity.
+     */
+    protected open fun backingStorageIdentity(dbName: String): String = synchronized(storageIdentitiesLock) {
+        storageIdentities.getOrPut(dbName) { "${databaseFileFor(dbName)}#${Uuid.random()}" }
+    }
+
+    private val storageIdentitiesLock = SynchronizedObject()
+    private val storageIdentities = mutableMapOf<String, String>()
+    private val _storageRetirementRevision = MutableStateFlow(0L)
+    override val storageRetirementRevision: StateFlow<Long> = _storageRetirementRevision
+
+    override fun isStorageIdentityLive(storageIdentity: String): Boolean =
+        synchronized(storageIdentitiesLock) { storageIdentity in storageIdentities.values }
+
+    private fun forgetStorageIdentity(dbName: String) {
+        val retired = synchronized(storageIdentitiesLock) { storageIdentities.remove(dbName) }
+        if (retired != null) _storageRetirementRevision.update { it + 1 }
+    }
 
     /** Guarded by [builtDbNamesLock]. Every database name this manager has built a pool for. */
     private val builtDbNames = mutableSetOf<String>()
@@ -804,12 +860,21 @@ open class DatabaseManager(private val datastore: DatabaseDataStore, private val
     private fun newDatabase(dbName: String): MeshtasticDatabase {
         val isFirstBuild = synchronized(builtDbNamesLock) { builtDbNames.add(dbName) }
         if (isFirstBuild) applyPendingRestore(dbName)
-        return buildDatabase(dbName)
+        val database = buildDatabase(dbName)
+        val replaced =
+            synchronized(storageIdentitiesLock) {
+                val previous = storageIdentities.put(dbName, database.storageIdentity)
+                previous?.takeIf { it != database.storageIdentity }
+            }
+        if (replaced != null) _storageRetirementRevision.update { it + 1 }
+        return database
     }
 
     /** Swaps a staged restore into place for [dbName]. Tests override it: in-memory databases have no files. */
     protected open fun applyPendingRestore(dbName: String) {
-        applyStagedRestore(dbName, getDatabaseFile(dbName), getFileSystem())
+        if (applyStagedRestore(dbName, databaseFileFor(dbName), getFileSystem())) {
+            forgetStorageIdentity(dbName)
+        }
     }
 
     /**
@@ -930,7 +995,7 @@ open class DatabaseManager(private val datastore: DatabaseDataStore, private val
                 // the new value is emitted. Closing the old pool first would race with those
                 // collectors, causing "Connection pool is closed" crashes.
                 writerTrackerMutex.withLock {
-                    _currentDb.value = db
+                    publishCurrentDb(db)
                     currentDbName = dbName
                     completeReadySwitchLocked(switchGeneration, address)
                     readyFinished = true
@@ -1093,7 +1158,7 @@ open class DatabaseManager(private val datastore: DatabaseDataStore, private val
                                         false
                                     } else {
                                         writerGate = null
-                                        _currentDb.value = canonicalDb
+                                        publishCurrentDb(canonicalDb)
                                         currentDbName = canonicalName
                                         true
                                     }
@@ -1424,7 +1489,7 @@ open class DatabaseManager(private val datastore: DatabaseDataStore, private val
             if (expectedDbName == DatabaseConstants.DEFAULT_DB_NAME) {
                 synchronized(initializationLock) { initializedDefaultDb = reopened }
             }
-            _currentDb.value = reopened
+            publishCurrentDb(reopened)
             recordRecovery(origin)
             if (detachedDatabases.none { it.database === expectedDb }) {
                 detachedDatabases.add(NamedDatabase(expectedDbName, expectedDb))
@@ -2294,15 +2359,19 @@ open class DatabaseManager(private val datastore: DatabaseDataStore, private val
     protected open fun deleteDatabaseFiles(dbName: String) = deleteDatabase(dbName)
 
     /**
-     * A marker left beside deleted files would move the next fresh database on this name aside, and a staged restore
-     * would replace what that database has collected by the next start. The restore stays while its database does:
-     * platforms do not report a file they could not delete.
+     * Removes a database's files and invalidates state describing that backing storage only after the main database
+     * file is gone. Platforms do not all report a failed delete (JVM `File.delete()` returns false without throwing),
+     * so the cross-platform existence check after deletion is the removal proof. Once removal is proven, the storage
+     * identity retires before fallible corrupt-marker and staged-restore cleanup, so a failed cleanup cannot leave a
+     * recreated database aliasing the deleted storage; a marker or staged restore beside a retained database stays
+     * while the database does.
      */
     private fun deleteDatabaseFilesAndMark(dbName: String) {
         deleteDatabaseFiles(dbName)
-        forgetCorruption(dbName)
         val dbFile = databaseFileFor(dbName)
         if (!getFileSystem().exists(dbFile)) {
+            forgetStorageIdentity(dbName)
+            forgetCorruption(dbName)
             getFileSystem().delete(DatabaseBackup.stagedPath(dbFile), mustExist = false)
         }
     }

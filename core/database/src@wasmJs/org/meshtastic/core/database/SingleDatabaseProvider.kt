@@ -28,7 +28,9 @@ import kotlinx.coroutines.flow.StateFlow
  * legacy-database migration or cross-transport merge. `DatabaseManager`, which does those on the other platforms, is
  * built on `DataStore<Preferences>`, which has no wasmJs variant.
  *
- * The database opens on first access, not when the graph constructs this singleton.
+ * The database opens on first access, not when the graph constructs this singleton. A staged restore is applied on the
+ * next page load, which starts a new provider lifetime, so no storage incarnation retires within one provider lifetime;
+ * this provider deliberately does not implement [StorageRetirementSource].
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
@@ -37,6 +39,8 @@ class SingleDatabaseProvider : DatabaseProvider {
     private val database: MeshtasticDatabase by lazy { getDatabaseBuilder(DatabaseConstants.DEFAULT_DB_NAME).build() }
 
     override val currentDb: StateFlow<MeshtasticDatabase> by lazy { MutableStateFlow(database) }
+
+    override val currentDbRevision: StateFlow<Long> = MutableStateFlow(0L)
 
     override fun <T> observeCurrentDb(name: String?, query: (MeshtasticDatabase) -> Flow<T>): Flow<T> = query(database)
 

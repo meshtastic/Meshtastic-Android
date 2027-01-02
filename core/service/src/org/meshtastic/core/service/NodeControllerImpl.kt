@@ -19,11 +19,15 @@ package org.meshtastic.core.service
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CoroutineScope
 import org.meshtastic.core.common.util.handledLaunch
+import org.meshtastic.core.model.DatabaseSource
+import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.MeshNotificationManager
 import org.meshtastic.core.repository.NodeController
 import org.meshtastic.core.repository.NodeManager
+import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.RadioRequestRejectedException
+import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.sdk.AdminResult
 import org.meshtastic.sdk.NodeId
 
@@ -37,6 +41,7 @@ import org.meshtastic.sdk.NodeId
 internal class NodeControllerImpl(
     private val sessionAdmin: SessionAdmin,
     private val nodeManager: NodeManager,
+    private val nodeRepository: NodeRepository,
     private val serviceNotifications: MeshNotificationManager,
     private val packetRepository: Lazy<PacketRepository>,
     private val scope: CoroutineScope,
@@ -51,6 +56,32 @@ internal class NodeControllerImpl(
             // Only favorites are warned about, so a warning left on an unfavorited node would never clear.
             if (!favorite && node.num != myNum) serviceNotifications.cancelLowBatteryNotification(node.num)
         }
+    }
+
+    @Suppress("ReturnCount") // Each refusal drops an unverifiable best-effort favorite.
+    override suspend fun setFavoriteOn(
+        session: RadioSessionContext,
+        source: DatabaseSource,
+        node: Node,
+        favorite: Boolean,
+    ): Boolean {
+        nodeManager.myNodeNum.value ?: return false
+        if (node.isFavorite == favorite) return false
+        return sessionAdmin.onSession(session) {
+            if (packetRepository.value.activeSource() != source) return@onSession false
+            // Admit the radio command on the captured session before recording it locally: a false launch must leave
+            // the captured database and cache untouched, or a later send would skip the never-submitted favorite.
+            if (!sessionAdmin.launchOn("Set favorite", session) { setFavorite(NodeId(node.num), favorite) }) {
+                return@onSession false
+            }
+            // The partial database write is the favorite's only persistence: the node manager orders it against
+            // scheduled full-row writes and changes only a cached contact's flag, never recreating an evicted one.
+            nodeManager.applySourceFavorite(node.num, favorite) {
+                nodeRepository.setFavoriteForSource(node.num, favorite, source) &&
+                    sessionAdmin.isSessionActive(session) &&
+                    packetRepository.value.activeSource() == source
+            }
+        } ?: false
     }
 
     override suspend fun setIgnored(nodeNum: Int, ignored: Boolean) {

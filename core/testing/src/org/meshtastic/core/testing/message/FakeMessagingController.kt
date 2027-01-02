@@ -17,17 +17,22 @@
 package org.meshtastic.core.testing.message
 
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.DatabaseSource
+import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.MessagingController
+import org.meshtastic.core.repository.QueuedClaim
+import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.proto.RemoteShell
 import org.meshtastic.proto.SharedContact
 
 /** Recording [MessagingController]. */
 class FakeMessagingController : MessagingController {
-    data class Reaction(val emoji: String, val replyId: Int, val contactKey: String)
+    data class Reaction(val emoji: String, val replyId: Int, val contactKey: String, val source: DatabaseSource?)
 
     data class Shell(val destNum: Int, val frame: RemoteShell)
 
     val sentMessages = mutableListOf<DataPacket>()
+    val sentQueuedClaims = mutableListOf<QueuedClaim.Claimed>()
     val reactions = mutableListOf<Reaction>()
     val importedContacts = mutableListOf<SharedContact>()
     val sharedContactNums = mutableListOf<Int>()
@@ -43,8 +48,13 @@ class FakeMessagingController : MessagingController {
         sentMessages += packet
     }
 
-    override suspend fun sendReaction(emoji: String, replyId: Int, contactKey: String) {
-        reactions += Reaction(emoji, replyId, contactKey)
+    override suspend fun sendQueuedMessage(claim: QueuedClaim.Claimed) {
+        sentQueuedClaims += claim
+        sentMessages += claim.packet
+    }
+
+    override suspend fun sendReaction(emoji: String, replyId: Int, contactKey: String, source: DatabaseSource?) {
+        reactions += Reaction(emoji, replyId, contactKey, source)
     }
 
     override suspend fun importContact(contact: SharedContact) {
@@ -53,6 +63,15 @@ class FakeMessagingController : MessagingController {
 
     override suspend fun sendSharedContact(nodeNum: Int): Boolean {
         sharedContactNums += nodeNum
+        return sharedContactResult
+    }
+
+    override suspend fun sendSharedContactOn(
+        session: RadioSessionContext,
+        source: DatabaseSource,
+        node: Node,
+    ): Boolean {
+        sharedContactNums += node.num
         return sharedContactResult
     }
 

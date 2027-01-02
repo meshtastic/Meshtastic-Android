@@ -18,6 +18,8 @@ package org.meshtastic.core.service.worker
 
 import android.content.Context
 import androidx.work.CoroutineWorker
+import androidx.work.Data
+import androidx.work.ListenableWorker
 import androidx.work.WorkerParameters
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
@@ -27,6 +29,7 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.binding
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.PersistedPacketId
+import org.meshtastic.core.repository.QueuedClaim
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.service.QueuedPacketClaims
 import org.meshtastic.core.service.SendQueuedMessage
@@ -45,45 +48,66 @@ class SendMessageWorker(
     @AssistedFactory
     interface Factory : MetroWorkerFactory.WorkerInstanceFactory<SendMessageWorker>
 
-    // A failed or cancelled send rolls its claim back (NonCancellable in the repository); cancellation is rethrown.
-    private val sender =
-        SendQueuedMessage(
-            object : QueuedPacketClaims {
-                override suspend fun claimQueuedPacket(id: PersistedPacketId) = packetRepository.claimQueuedPacket(id)
+    // A definite pre-send refusal rolls its claim back non-cancellably; an ambiguous result leaves it ENROUTE.
+    private val sender = SendQueuedMessage(packetRepositoryClaims(packetRepository), radioController)
 
-                override suspend fun claimQueuedPacketByPacketIdIfUnique(packetId: Int) =
-                    packetRepository.claimQueuedPacketByPacketIdIfUnique(packetId)
-
-                override suspend fun rollbackEnroutePacket(id: PersistedPacketId) =
-                    packetRepository.rollbackEnroutePacket(id)
-            },
-            radioController,
-        )
-
-    override suspend fun doWork(): Result {
-        @Suppress("DEPRECATION")
-        val legacyPacketId = inputData.getInt(KEY_PACKET_ID, 0)
-        return when (
-            sender.run(
-                persistedUuid = inputData.getLong(KEY_PACKET_UUID, 0L),
-                myNodeNum = inputData.getInt(KEY_MY_NODE_NUM, 0),
-                legacyPacketId = legacyPacketId,
-            )
-        ) {
-            WorkOutcome.Success -> Result.success()
-            WorkOutcome.Failure -> Result.failure()
-            WorkOutcome.Retry -> Result.retry()
-        }
-    }
+    override suspend fun doWork(): Result = runSendMessageWorker(inputData, sender)
 
     companion object {
         const val KEY_PACKET_UUID = "packet_uuid"
         const val KEY_MY_NODE_NUM = "my_node_num"
+        const val KEY_OWNER_TOKEN = "owner_token"
 
         /** Input key retained only so WorkManager jobs persisted by older app versions can finish after an upgrade. */
         @Deprecated("New work must use KEY_PACKET_UUID and KEY_MY_NODE_NUM")
         const val KEY_PACKET_ID = "packet_id"
 
         const val WORK_NAME_PREFIX = "send_message_uuid_"
+    }
+}
+
+internal fun packetRepositoryClaims(packetRepository: PacketRepository): QueuedPacketClaims =
+    object : QueuedPacketClaims {
+        override suspend fun claimQueuedPacket(id: PersistedPacketId, expectedOwner: String?) =
+            packetRepository.claimQueuedPacket(id, expectedOwner)
+
+        override suspend fun claimQueuedPacketByPacketIdIfUnique(packetId: Int, expectedOwner: String?) =
+            packetRepository.claimQueuedPacketByPacketIdIfUnique(packetId, expectedOwner)
+
+        override suspend fun getQueuedPackets() = packetRepository.getQueuedPackets()
+
+        override suspend fun rollbackEnroutePacket(claim: QueuedClaim.Claimed, refusedBeforeSend: Boolean) =
+            packetRepository.rollbackEnroutePacket(claim, refusedBeforeSend)
+
+        override suspend fun markQueuedPacketFailed(claim: QueuedClaim.Claimed) =
+            packetRepository.markQueuedPacketFailed(claim)
+    }
+
+/**
+ * Runs one WorkManager send input through [SendQueuedMessage] and maps its [WorkOutcome] onto the WorkManager result.
+ * Kept free of the Android worker context so the Android test suite exercises the real input parsing and result mapping
+ * on the JVM.
+ *
+ * A terminal [WorkOutcome.Failure] ends this job successfully so a failed link cannot block later sends in the same
+ * unique-work chain. This says nothing about delivery: a refused or unavailable send needs no further work here, while
+ * an ambiguous submission stays ENROUTE for ACK or timeout reconciliation rather than risking a duplicate.
+ */
+internal suspend fun runSendMessageWorker(inputData: Data, sender: SendQueuedMessage): ListenableWorker.Result {
+    @Suppress("DEPRECATION")
+    val legacyPacketId = inputData.getInt(SendMessageWorker.KEY_PACKET_ID, 0)
+    // A job persisted before owning storage tokens has no KEY_OWNER_TOKEN and keeps its legacy fallback; every newly
+    // scheduled job carries a non-empty token, so a blank token fails closed in SendQueuedMessage instead of falling
+    // back to an unbounded claim.
+    return when (
+        sender.run(
+            persistedUuid = inputData.getLong(SendMessageWorker.KEY_PACKET_UUID, 0L),
+            myNodeNum = inputData.getInt(SendMessageWorker.KEY_MY_NODE_NUM, 0),
+            legacyPacketId = legacyPacketId,
+            ownerToken = inputData.getString(SendMessageWorker.KEY_OWNER_TOKEN),
+        )
+    ) {
+        WorkOutcome.Success -> ListenableWorker.Result.success()
+        WorkOutcome.Failure -> ListenableWorker.Result.success()
+        WorkOutcome.Retry -> ListenableWorker.Result.retry()
     }
 }

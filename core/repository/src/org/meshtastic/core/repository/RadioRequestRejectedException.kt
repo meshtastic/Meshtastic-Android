@@ -20,9 +20,10 @@ import org.meshtastic.core.common.log.ExpectedCondition
 
 /**
  * Thrown when an operation never reaches the radio: no session is active, a precondition such as the peer's key fails,
- * the SDK send queue declines it, or a local request goes unanswered.
+ * the SDK send queue declines it, or a local request goes unanswered. [permanent] marks invalid data that can never be
+ * admitted without user correction, so a durable queue fails the row instead of retrying it forever.
  */
-class RadioRequestRejectedException(operation: String) :
+class RadioRequestRejectedException(operation: String, val permanent: Boolean = false) :
     IllegalStateException("$operation was not accepted by the app's radio session"),
     ExpectedCondition {
     override val expectedConditionLabel: String = "radio-request-rejected"

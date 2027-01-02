@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.meshtastic.core.database.entity.MyNodeEntity
 import org.meshtastic.core.database.entity.NodeEntity
 import org.meshtastic.core.database.entity.NodeWithRelations
+import org.meshtastic.core.model.DatabaseSource
 
 /**
  * [NodeInfoReadDataSource] backed by [myNodeInfo] and [nodeDb]; the filtered node lists and the cleanup queries are
@@ -53,4 +54,12 @@ class FakeNodeInfoReadDataSource : NodeInfoReadDataSource {
     override suspend fun getUnknownNodes(): List<NodeEntity> = emptyList()
 
     override suspend fun getNodeDbSnapshot(): Map<Int, NodeWithRelations> = nodeDb.value
+
+    /** The source the fake counts as active; tests publish a replacement to model a database switch. */
+    var activeSource: DatabaseSource = DatabaseSource()
+
+    override suspend fun getNodeForSource(userId: String, source: DatabaseSource): NodeWithRelations? {
+        if (source != activeSource) return null
+        return nodeDb.value.values.firstOrNull { it.node.user.id == userId }
+    }
 }

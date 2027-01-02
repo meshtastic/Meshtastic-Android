@@ -35,12 +35,19 @@ import org.meshtastic.core.database.entity.PacketEntity
 import org.meshtastic.core.database.entity.ReactionEntity
 import org.meshtastic.core.model.ContactKey
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.DraftClear
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.util.ChannelKeyChange
 import org.meshtastic.core.model.util.ConversationSlot
 import org.meshtastic.core.model.util.TimeConstants
 import org.meshtastic.proto.MeshPacket
+
+/** A claimed queued row and the other queued rows in the same storage that still carry its mesh packet ID. */
+data class ClaimedQueuedPacket(val packet: Packet, val queuedSiblings: List<Packet>)
+
+/** Stable row identity collected before deleting a contact batch so queued ownership can be retired after commit. */
+data class PacketRowId(val myNodeNum: Int, val uuid: Long)
 
 @Suppress("TooManyFunctions", "LargeClass")
 @Dao
@@ -171,6 +178,30 @@ interface PacketDao {
     /** Inserts a new packet row and returns its auto-generated stable database UUID. */
     @Insert suspend fun insertAndGetId(packet: Packet): Long
 
+    /**
+     * Persists a queued outgoing row and, in the same transaction after the insert, reads the conversation's stored
+     * composer draft and retires it only when [submittedDraft] is still live and the stored text equals its positively
+     * known [DraftClear.priorStoredDraft] or [DraftClear.text] modulo surrounding whitespace. The clear targets the
+     * exact stored bytes read, so a stored draft the composer edited past before its debounce is retired while an
+     * unrelated or newer draft is preserved. An accepted composer send binds the draft clear to the admitted insert: a
+     * database switch after the user sent must not leave an already-sent draft stored for a fresh view model to
+     * restore, while a token invalidated before or during the read no longer matches and clears nothing.
+     *
+     * The transaction's first step wins [DraftClear.admitInsert], so a caller that abandoned the save before this
+     * transaction entered returns null without inserting the row or touching the draft; an invalidated token still
+     * admits its intended insert while suppressing the clear.
+     */
+    @Transaction
+    suspend fun insertQueuedAndClearMatchingDraft(packet: Packet, contact: String, submittedDraft: DraftClear): Long? {
+        if (!submittedDraft.admitInsert()) return null
+        val uuid = insertAndGetId(packet)
+        val storedDraft = getDraft(contact)
+        if (storedDraft != null && submittedDraft.matchesStoredDraft(storedDraft)) {
+            clearDraftMatching(contact, storedDraft)
+        }
+        return uuid
+    }
+
     @Transaction
     @Query(
         """
@@ -232,12 +263,38 @@ interface PacketDao {
 
     @Query(
         """
+    SELECT myNodeNum, uuid FROM packet
+    WHERE (myNodeNum = 0 OR myNodeNum = (SELECT myNodeNum FROM my_node))
+        AND contact_key IN (:contactList)
+    """,
+    )
+    suspend fun getPacketRowIdsForContacts(contactList: List<String>): List<PacketRowId>
+
+    @Query(
+        """
     DELETE FROM packet
     WHERE (myNodeNum = 0 OR myNodeNum = (SELECT myNodeNum FROM my_node))
         AND contact_key IN (:contactList)
     """,
     )
-    suspend fun deleteContacts(contactList: List<String>)
+    suspend fun deleteContactsChunk(contactList: List<String>)
+
+    /**
+     * Atomically deletes the packets for [contactList] and returns the stable packet row identities removed. The ID
+     * lookup and packet deletion carry the identical node-scoped predicate and bind only the contact-list argument, so
+     * each chunk may use the full SQLite bind budget; every chunk participates in the same transaction. Contact
+     * settings, including drafts, are intentionally not part of this packet deletion.
+     */
+    @Transaction
+    suspend fun deleteContacts(contactList: List<String>): List<PacketRowId> {
+        if (contactList.isEmpty()) return emptyList()
+        val deleted = mutableListOf<PacketRowId>()
+        for (chunk in contactList.chunked(SQLITE_MAX_BIND_PARAMETERS)) {
+            deleted += getPacketRowIdsForContacts(chunk)
+            deleteContactsChunk(chunk)
+        }
+        return deleted
+    }
 
     @Query("DELETE FROM packet WHERE uuid=:uuid")
     suspend fun delete(uuid: Long)
@@ -270,6 +327,12 @@ interface PacketDao {
 
     @Update suspend fun update(packet: Packet)
 
+    /** Applies each already-read row replacement atomically, keeping the caller's guarded row set intact. */
+    @Transaction
+    suspend fun updatePackets(packets: List<Packet>) {
+        packets.forEach { update(it) }
+    }
+
     @Transaction
     suspend fun updateMessageStatus(data: DataPacket, m: MessageStatus) {
         val new = data.copy(status = m)
@@ -285,8 +348,10 @@ interface PacketDao {
     }
 
     /**
-     * Atomically claims one stable packet row for sending. A returned QUEUED packet means this call performed the
-     * QUEUED -> ENROUTE transition and owns the send; any other returned status means another path already handled it.
+     * Atomically claims one stable packet row for sending and collects the other queued rows that still carry its mesh
+     * packet ID. A returned QUEUED packet means this call performed the QUEUED -> ENROUTE transition and owns the send;
+     * any other returned status means another path already handled it. The sibling rows are read in the same
+     * transaction so ownership cleanup never needs a database read after the status commit.
      *
      * A packet whose conversation was archived while it sat in the queue is never claimed. Its stored channel index
      * still points at the slot it was composed for, and something else occupies that slot now, so sending it would put
@@ -294,34 +359,59 @@ interface PacketDao {
      * is what makes the check hold against a reconciliation landing mid-send.
      */
     @Transaction
-    suspend fun claimQueuedPacket(myNodeNum: Int, uuid: Long): Packet? {
+    suspend fun claimQueuedPacket(myNodeNum: Int, uuid: Long): ClaimedQueuedPacket? {
         val packet =
             getPacketByPersistedId(myNodeNum, uuid)?.takeUnless { ContactKey(it.contact_key).isRetired } ?: return null
-        if (packet.data.status == MessageStatus.QUEUED) {
-            update(packet.copy(data = packet.data.copy(status = MessageStatus.ENROUTE)))
-        }
-        return packet
+        val claiming = packet.data.status == MessageStatus.QUEUED
+        if (claiming) update(packet.copy(data = packet.data.copy(status = MessageStatus.ENROUTE)))
+        val queuedSiblings =
+            if (claiming && packet.data.id != 0) {
+                findPacketsWithId(packet.data.id).filter { candidate ->
+                    val sameRow = candidate.myNodeNum == myNodeNum && candidate.uuid == uuid
+                    !sameRow &&
+                        candidate.data.status == MessageStatus.QUEUED &&
+                        !ContactKey(candidate.contact_key).isRetired
+                }
+            } else {
+                emptyList()
+            }
+        return ClaimedQueuedPacket(packet, queuedSiblings)
     }
 
     /** Legacy claim used only by pre-upgrade WorkManager jobs whose mesh packet ID still resolves to one row. */
     @Transaction
-    suspend fun claimQueuedPacketByPacketIdIfUnique(packetId: Int): Packet? {
+    suspend fun claimQueuedPacketByPacketIdIfUnique(packetId: Int): ClaimedQueuedPacket? {
         val packet =
             findPacketsWithId(packetId).singleOrNull()?.takeUnless { ContactKey(it.contact_key).isRetired }
                 ?: return null
         if (packet.data.status == MessageStatus.QUEUED) {
             update(packet.copy(data = packet.data.copy(status = MessageStatus.ENROUTE)))
         }
-        return packet
+        return ClaimedQueuedPacket(packet, emptyList())
     }
 
-    /** Rolls back a failed send only while the exact claimed row is still ENROUTE, preserving any racing ACK update. */
+    /**
+     * Rolls back a failed send only while the exact claimed row is still ENROUTE under [packetId], so a newer resend or
+     * a racing ACK is never overwritten by an older attempt's settlement.
+     */
     @Transaction
-    suspend fun rollbackEnroutePacket(myNodeNum: Int, uuid: Long): Boolean {
+    suspend fun rollbackEnroutePacket(myNodeNum: Int, uuid: Long, packetId: Int): Boolean {
         val packet = getPacketByPersistedId(myNodeNum, uuid)
-        val canRollback = packet?.data?.status == MessageStatus.ENROUTE
+        val canRollback = packet?.data?.status == MessageStatus.ENROUTE && packet.packetId == packetId
         if (canRollback) update(packet.copy(data = packet.data.copy(status = MessageStatus.QUEUED)))
         return canRollback
+    }
+
+    /**
+     * Fails a permanent pre-submit rejection only while the exact claimed row is still ENROUTE under [packetId], so a
+     * newer resend or a racing ACK is never overwritten by an older attempt's settlement.
+     */
+    @Transaction
+    suspend fun failEnroutePacket(myNodeNum: Int, uuid: Long, packetId: Int): Boolean {
+        val packet = getPacketByPersistedId(myNodeNum, uuid)
+        val canFail = packet?.data?.status == MessageStatus.ENROUTE && packet.packetId == packetId
+        if (canFail) update(packet.copy(data = packet.data.copy(status = MessageStatus.ERROR)))
+        return canFail
     }
 
     /**
@@ -383,18 +473,30 @@ interface PacketDao {
         }
     }
 
+    private fun selectOutgoingMessageStatusMatch(matches: List<Packet>, status: MessageStatus): Packet? {
+        val alreadyAtStatus = matches.filter { it.data.status == status }
+        return when {
+            alreadyAtStatus.size == 1 -> alreadyAtStatus.single()
+            alreadyAtStatus.isNotEmpty() -> null
+            else -> matches.singleOrNull()
+        }
+    }
+
+    /** Resolves the row an outgoing status write would target without modifying it. */
+    @Transaction
+    suspend fun resolveOutgoingMessageStatusMatch(packet: MeshPacket, status: MessageStatus): Packet? =
+        selectOutgoingMessageStatusMatch(outgoingCandidates(packet, findPacketsWithId(packet.id)), status)
+
     /** Updates the unique outgoing row, preferring the only candidate already at [status] when duplicates exist. */
     @Transaction
     suspend fun updateOutgoingMessageStatus(packet: MeshPacket, status: MessageStatus): Packet? {
-        val matches = outgoingCandidates(packet, findPacketsWithId(packet.id))
-        val alreadyAtStatus = matches.filter { it.data.status == status }
         val match =
-            when {
-                alreadyAtStatus.size == 1 -> alreadyAtStatus.single()
-                alreadyAtStatus.isNotEmpty() -> null
-                else -> matches.singleOrNull()
-            }
-        return match?.also { if (it.data.status != status) update(it.copy(data = it.data.copy(status = status))) }
+            selectOutgoingMessageStatusMatch(outgoingCandidates(packet, findPacketsWithId(packet.id)), status)
+                ?: return null
+        if (match.data.status != status) {
+            update(match.copy(data = match.data.copy(status = status)))
+        }
+        return match
     }
 
     @Transaction
@@ -566,6 +668,9 @@ interface PacketDao {
     @Query("SELECT * FROM contact_settings WHERE contact_key = :contact")
     suspend fun getContactSettings(contact: String): ContactSettings?
 
+    @Query("SELECT * FROM contact_settings WHERE contact_key = :contact LIMIT 1")
+    fun getContactSettingsFlow(contact: String): Flow<ContactSettings?>
+
     @Upsert suspend fun upsertContactSettings(contacts: List<ContactSettings>)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
@@ -586,6 +691,10 @@ interface PacketDao {
         insertContactSettingsIgnore(listOf(ContactSettings(contact_key = contact)))
         updateDraft(contact, draft)
     }
+
+    /** Clears the stored draft of [contact] only when it still equals [submittedDraft]; a missing row is a no-op. */
+    @Query("UPDATE contact_settings SET draft = '' WHERE contact_key = :contact AND draft = :submittedDraft")
+    suspend fun clearDraftMatching(contact: String, submittedDraft: String)
 
     @Query("SELECT draft FROM contact_settings WHERE contact_key = :contact LIMIT 1")
     suspend fun getDraft(contact: String): String?
@@ -744,11 +853,21 @@ interface PacketDao {
         upsertContactSettings(listOf(settings))
     }
 
+    @Query("SELECT myNodeNum, uuid FROM packet")
+    suspend fun getAllPacketRowIds(): List<PacketRowId>
+
+    /**
+     * Atomically clears all packets, reactions and contact settings, returning the packet row identities removed. The
+     * ID lookup and packet deletion run in one transaction, so ownership cleanup can target only the rows this clear
+     * actually deleted.
+     */
     @Transaction
-    suspend fun deleteAll() {
+    suspend fun deleteAll(): List<PacketRowId> {
+        val deleted = getAllPacketRowIds()
         deleteAllPackets()
         deleteAllReactions()
         deleteAllContactSettings()
+        return deleted
     }
 
     @Query("DELETE FROM packet")
@@ -922,6 +1041,23 @@ interface PacketDao {
     suspend fun updateLastReadMessage(contact: String, messageUuid: Long, lastReadTimestamp: Long) {
         insertContactSettingsIgnore(listOf(ContactSettings(contact_key = contact)))
         updateLastReadMessageIfNewer(contact, messageUuid, lastReadTimestamp)
+    }
+
+    /**
+     * Admits one read acknowledgment for [contact] as a single transaction: the contact-settings row is created when
+     * absent, the last-read marker advances only over a strictly older watermark, and the unread rows clear only when
+     * that advance landed. A covered timestamp therefore clears nothing, a racing newer writer reports no advance of
+     * its own, and a cancellation or crash can never strand unread rows under an advanced watermark - a retry finds the
+     * watermark untouched and applies both writes again.
+     *
+     * Returns whether the acknowledgment advanced the watermark.
+     */
+    @Transaction
+    suspend fun admitReadAcknowledgment(contact: String, messageUuid: Long, lastReadTimestamp: Long): Boolean {
+        insertContactSettingsIgnore(listOf(ContactSettings(contact_key = contact)))
+        val advanced = updateLastReadMessageIfNewer(contact, messageUuid, lastReadTimestamp) > 0
+        if (advanced) clearUnreadCount(contact, lastReadTimestamp)
+        return advanced
     }
 
     /**

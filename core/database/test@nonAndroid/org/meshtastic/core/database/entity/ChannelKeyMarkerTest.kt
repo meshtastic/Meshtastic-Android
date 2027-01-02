@@ -72,9 +72,13 @@ class ChannelKeyMarkerTest {
         ),
         reactions = emptyList(),
     )
-        .toMessage { userId ->
-            Node(num = 1, user = User.Builder().also { wb -> wb.id = userId.orEmpty() }.build())
-        }
+        // Labeled because toMessage's optional source parameter trails getNode: an unlabeled trailing lambda
+        // would bind to it.
+        .toMessage(
+            getNode = { userId ->
+                Node(num = 1, user = User.Builder().also { wb -> wb.id = userId.orEmpty() }.build())
+            },
+        )
 
     private companion object {
         const val MY_NODE_NUM = 42

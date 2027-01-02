@@ -16,6 +16,9 @@
  */
 package org.meshtastic.core.repository
 
+import org.meshtastic.core.model.DatabaseSource
+import org.meshtastic.core.model.Node
+
 /**
  * Node management operations — favorite, ignore, mute, and remove nodes.
  *
@@ -33,6 +36,21 @@ interface NodeController {
      * Boolean)` — an explicit target state rather than a toggle, so concurrent callers can't race a read-modify-write.
      */
     suspend fun setFavorite(nodeNum: Int, favorite: Boolean)
+
+    /**
+     * Sets the favorite flag of [node] through [session]'s SDK admin API only while [session] still owns admission and
+     * [source] still owns the selected database. Implicit direct-message side effects use this session- and
+     * source-bound admission; a switch, a same-address replacement, or a superseded source drops the best-effort effect
+     * instead of applying it to the replacement radio, contact, or database. Explicit user actions keep [setFavorite].
+     *
+     * @return true when the favorite command was admitted and the local node updated.
+     */
+    suspend fun setFavoriteOn(
+        session: RadioSessionContext,
+        source: DatabaseSource,
+        node: Node,
+        favorite: Boolean,
+    ): Boolean
 
     /**
      * Sets the ignore status of a node on the radio.
