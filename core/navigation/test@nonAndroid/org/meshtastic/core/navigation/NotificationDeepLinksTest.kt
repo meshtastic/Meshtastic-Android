@@ -66,6 +66,7 @@ class NotificationDeepLinksTest {
         assertNull(NotificationDeepLinks.contactKeyOf("messages/"))
         assertNull(NotificationDeepLinks.contactKeyOf("nodes/42"))
         assertEquals("0!a%zz", NotificationDeepLinks.contactKeyOf("messages/0!a%zz"))
+        assertEquals("0!a%+1", NotificationDeepLinks.contactKeyOf("messages/0!a%+1"))
         // A path saved before keys were encoded holds the key as written.
         assertEquals("0!\ud83d\ude00", NotificationDeepLinks.contactKeyOf("messages/0!\ud83d\ude00"))
     }

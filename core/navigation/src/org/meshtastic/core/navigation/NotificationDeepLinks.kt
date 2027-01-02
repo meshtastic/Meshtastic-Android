@@ -50,7 +50,7 @@ object NotificationDeepLinks {
                         .takeIf { index < it.length && it[index] == '%' }
                         ?.substring(index + 1)
                         ?.take(2)
-                        ?.takeIf { it.length == 2 }
+                        ?.takeIf { it.length == 2 && it.all { digit -> digit.digitToIntOrNull(HEX) != null } }
                         ?.toIntOrNull(HEX)
                 if (byte != null) {
                     escapedBytes += byte.toByte()
