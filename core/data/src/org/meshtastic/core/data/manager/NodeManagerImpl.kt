@@ -1015,6 +1015,10 @@ class NodeManagerImpl(
     /** Test seam invoked after reduction but before CAS to deterministically race a concurrent node-state update. */
     internal var receivedUserReductionHook: (() -> Unit)? = null
 
+    /** Test seam exposing node numbers whose pending favorite is still unresolved. */
+    internal val pendingFavoriteNodeNums: Set<Int>
+        get() = nodeState.value.missedFavorites.keys
+
     override fun toNodeID(nodeNum: Int): String = if (nodeNum == NodeAddress.NODENUM_BROADCAST) {
         NodeAddress.ID_BROADCAST
     } else {

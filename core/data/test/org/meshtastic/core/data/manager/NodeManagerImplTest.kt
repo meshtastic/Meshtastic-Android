@@ -750,6 +750,128 @@ class NodeManagerImplTest {
     }
 
     @Test
+    fun `a cache load settles a pending favorite whose node it placed in the index`() = testScope.runTest {
+        val nodeNum = 1234
+        val source = DatabaseSource()
+        nodeRepository.setNodes(listOf(nodeManager.getOrCreateNode(nodeNum)))
+        nodeRepository.publishSource(source)
+        nodeRepository.setMyNodeInfo(null)
+        assertTrue(applyFavorite(nodeNum, true, source))
+
+        nodeManager.loadCachedNodeDB()
+        advanceUntilIdle()
+
+        val installed = assertNotNull(nodeManager.nodeDBbyNodeNum[nodeNum])
+        assertTrue(installed.isFavorite, "the cache load places the pending favorite's node in the index")
+        nodeManager.updateNode(nodeNum) { it.copy(isFavorite = false) }
+
+        floodPastCapAndAssertEvicted()
+        assertNull(nodeManager.nodeDBbyNodeNum[nodeNum], "the evicted placeholder must leave the index")
+
+        enableDbWrites()
+        nodeManager.handleReceivedPaxcounter(
+            nodeNum,
+            Paxcount.Builder().also { wb -> wb.wifi = 10 }.build(),
+        )
+        advanceUntilIdle()
+
+        val recreated = assertNotNull(nodeManager.nodeDBbyNodeNum[nodeNum])
+        assertFalse(recreated.isFavorite, "a settled pending favorite must not seed a later recreation")
+        assertEquals(1, nodeRepository.upserted.size)
+        assertFalse(nodeRepository.upserted.single().isFavorite)
+    }
+
+    @Test
+    fun `a received user consumes a pending favorite so eviction cannot re-seed it`() = testScope.runTest {
+        val nodeNum = 1234
+        val source = DatabaseSource()
+        nodeRepository.setNodes(listOf(cacheableContact(nodeNum)))
+        nodeRepository.publishSource(source)
+        assertTrue(applyFavorite(nodeNum, true, source))
+
+        val defaultUser = nodeManager.getOrCreateNode(nodeNum).user
+        nodeManager.handleReceivedUser(nodeNum, defaultUser)
+        val created = assertNotNull(nodeManager.nodeDBbyNodeNum[nodeNum])
+        assertTrue(created.isFavorite, "the pending favorite seeds the recreated node")
+        nodeManager.updateNode(nodeNum) { it.copy(isFavorite = false) }
+
+        floodPastCapAndAssertEvicted()
+        assertNull(nodeManager.nodeDBbyNodeNum[nodeNum], "the evicted placeholder must leave the index")
+
+        enableDbWrites()
+        nodeManager.handleReceivedPaxcounter(
+            nodeNum,
+            Paxcount.Builder().also { wb -> wb.wifi = 10 }.build(),
+        )
+        advanceUntilIdle()
+
+        val recreated = assertNotNull(nodeManager.nodeDBbyNodeNum[nodeNum])
+        assertFalse(recreated.isFavorite, "a consumed pending favorite must not seed a later recreation")
+        assertEquals(1, nodeRepository.upserted.size)
+        assertFalse(nodeRepository.upserted.single().isFavorite)
+    }
+
+    @Test
+    fun `removeByNodenum drops a pending favorite so a later recreation is not seeded`() = testScope.runTest {
+        val nodeNum = 1234
+        val source = DatabaseSource()
+        nodeRepository.setNodes(listOf(cacheableContact(nodeNum)))
+        nodeRepository.publishSource(source)
+        assertTrue(applyFavorite(nodeNum, true, source))
+
+        nodeManager.removeByNodenum(nodeNum)
+        nodeManager.cancelPendingRemoval(nodeNum)
+        enableDbWrites()
+        nodeManager.handleReceivedPaxcounter(
+            nodeNum,
+            Paxcount.Builder().also { wb -> wb.wifi = 10 }.build(),
+        )
+        advanceUntilIdle()
+
+        val recreated = assertNotNull(nodeManager.nodeDBbyNodeNum[nodeNum])
+        assertFalse(recreated.isFavorite, "a removed pending favorite must not seed a later recreation")
+        assertEquals(1, nodeRepository.upserted.size)
+        assertFalse(nodeRepository.upserted.single().isFavorite)
+    }
+
+    @Test
+    fun `radio node removal drops a pending favorite so a later recreation is not seeded`() = testScope.runTest {
+        val nodeNum = 1234
+        val source = DatabaseSource()
+        nodeRepository.setNodes(listOf(cacheableContact(nodeNum)))
+        nodeRepository.publishSource(source)
+        assertTrue(applyFavorite(nodeNum, true, source))
+
+        nodeManager.applySessionNodeRemoved(nodeNum)
+        enableDbWrites()
+        nodeManager.handleReceivedPaxcounter(
+            nodeNum,
+            Paxcount.Builder().also { wb -> wb.wifi = 10 }.build(),
+        )
+        advanceUntilIdle()
+
+        val recreated = assertNotNull(nodeManager.nodeDBbyNodeNum[nodeNum])
+        assertFalse(recreated.isFavorite, "a radio-removed pending favorite must not seed a later recreation")
+        assertEquals(1, nodeRepository.upserted.size)
+        assertFalse(nodeRepository.upserted.single().isFavorite)
+    }
+
+    @Test
+    fun `trusted retirement drops a pending favorite`() = testScope.runTest {
+        val nodeNum = 1234
+        val source = DatabaseSource()
+        nodeRepository.setNodes(listOf(cacheableContact(nodeNum)))
+        nodeRepository.publishSource(source)
+        assertTrue(applyFavorite(nodeNum, true, source))
+        assertTrue(nodeNum in nodeManager.pendingFavoriteNodeNums)
+
+        nodeManager.applyTrustedIdentityMigrations(listOf(nodeNum))
+
+        // Retirement suppresses every public consumer of the entry, so its removal is observed through the state seam.
+        assertFalse(nodeNum in nodeManager.pendingFavoriteNodeNums, "retirement discards the pending favorite")
+    }
+
+    @Test
     fun `a pending favorite whose node is absent from a cache load seeds a later recreation`() = testScope.runTest {
         val nodeNum = 1234
         val source = DatabaseSource()
