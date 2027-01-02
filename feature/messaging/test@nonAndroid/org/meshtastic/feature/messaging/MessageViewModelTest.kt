@@ -2424,6 +2424,7 @@ class MessageViewModelTest {
                 MessageViewModel.DraftRestore(draftContact, sourceA, "sent in A", generation = 0L),
             )
             assertDraftRead(source = sourceA)
+            val readsBeforeSend = packetRepository.draftReadRequests.size
             target.setDraftMessage("sent in A")
             var accepted = false
             assertTrue(
@@ -2453,6 +2454,14 @@ class MessageViewModelTest {
                 },
                 "a cancelled send must not re-arm a flush that re-inserts its admitted draft",
             )
+            // The settled send's visible reload publishes its reset state before launching its IO draft read; let
+            // that read log before another conversation's read so the later last-read assertion cannot race it.
+            eventually {
+                assertTrue(
+                    packetRepository.draftReadRequests.size > readsBeforeSend,
+                    "the settled send's reload must finish its draft read before another load",
+                )
+            }
 
             val otherContact = "0!87654321"
             target.loadDraft(otherContact)
